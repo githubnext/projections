@@ -52,9 +52,9 @@ Built-in extractors that use it by default:
   check constraints appear as rows beneath the columns, showing their kind
   (`PK`, `FK`, `UK`, `IX`, `CK`), the columns they cover, and their name when it
   differs from the column list (such as `IX_Users_Email`).
-- **Views and enums.** Views render as dashed-outline cards labeled _view_.
-  Enums render as cards labeled _enum_ with one row per value, and any column
-  typed by an enum connects to it with a dotted line.
+- **Views and enums.** Views render as dashed-border cards labeled _view_. Enums
+  render as cards labeled _enum_ with one row per value, and any column typed by
+  an enum connects to it with a dotted line.
 - **Foreign keys** connect the dependent column to its referenced column, routed
   cleanly around other cards. Implicit many-to-many relations (as in Prisma)
   link the two table headers without arrowheads. Referenced tables sit on the
@@ -95,7 +95,7 @@ Animated, and Swipe. Use `presentation.mode` to open in a different mode.
   existing ones, and a column's name and type swap halfway through its step.
 - **Diff** renders both revisions in a single static diagram. Added cards and
   rows are green, removed ones are red with struck-through names (and dashed
-  outlines and links), and modified cards have an amber border. Each modified
+  borders and links), and modified cards have an amber border. Each modified
   column or key spells out what changed directly underneath: **Type changed**
   (old type struck through beneath the new one), **Made required** or **Made
   optional**, **Renamed** (old name struck through), **Columns changed**, or

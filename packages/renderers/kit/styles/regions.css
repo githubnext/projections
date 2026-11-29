@@ -31,7 +31,9 @@
  * inside them: each is one stroke outside the run, over the neighbouring line (a row's, a header's, its frame's edge),
  * so every boundary is one line, in the change's hue. They are one spread shadow (`::before`), so where the run turns a
  * frame's corner (its radius the frame's inner radius) its edge turns with the frame's, at the frame's radius, and a
- * clip keeps the sides it draws: `--pk-run-out-top`, `-right`, `-bottom` and `-left`, each a stroke or `0px`. A side
+ * clip keeps the sides it draws: `--pk-run-out-top`, `-right`, `-bottom` and `-left`, each a stroke or `0px`. The
+ * shadow spreads two strokes, so at a frame's corner the frame's clip is its only edge there: a curve of its own on the
+ * frame's would cut its antialiased pixels twice, and the frame's edge under it would show through them. A side
  * whose line the run draws itself (its own border, in `--pk-region-line`, which fades to `--pk-line`, the divider by
  * default) or leaves to a neighbour sets its `--pk-run-out-*` to `0px`. The edges paint above the frame's own edge and
  * every fill (`--pk-layer-change-edge`, see the group in layout.css), in document order among runs, so where two runs
@@ -62,8 +64,9 @@
   inset: 0;
   z-index: var(--pk-layer-change-edge);
   border-radius: inherit;
+  /* Twice a stroke, clipped to one: where a frame's corner clips it, its own curve lies past the frame's, whole. */
   box-shadow:
-    0 0 0 var(--stroke) var(--pk-region-edge-color),
+    0 0 0 calc(2 * var(--stroke)) var(--pk-region-edge-color),
     inset calc(var(--stroke-strong) - var(--stroke)) 0 0 0 var(--pk-region-edge-color);
   clip-path: inset(
     calc(-1 * var(--pk-run-out-top)) calc(-1 * var(--pk-run-out-right)) calc(-1 * var(--pk-run-out-bottom))

@@ -34,7 +34,8 @@ export function rowGeometry(model: SchemaModel, cardWidth: number, sizer: TextSi
 }
 export const cardHeight = (model: SchemaModel, table: string, geometry: Geometry) => {
   const rows = model.columns.get(table)!
-  return geometry.headers.get(table)! + (rows.length ? rows.reduce((sum, id) => sum + geometry.heights.get(id)!, 0) : schemaMetrics.row)
+  const body = rows.length ? rows.reduce((sum, id) => sum + geometry.heights.get(id)!, 0) : schemaMetrics.row
+  return geometry.headers.get(table)! + body + schemaMetrics.edge
 }
 export const anchor = (geometry: Geometry, box: SchemaBox, table: string, column?: string) =>
   anchorY(box, column === undefined ? undefined : geometry.offsets.get(column), geometry.headers.get(table)!)

@@ -4,8 +4,9 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 import {scenarios} from './scenarios.js'
 
 /**
- * Every built-in renderer's kit frames keep their borders whole around their corners, in pixels: a `Group` (which draws
- * its border again over its contents) and a data table (whose frame draws its top again outside its scroll box). Each
+ * Every built-in renderer's kit frames keep their borders whole around their corners, in pixels: a `Group` and a
+ * database card (a `pk-frame`), which draw their borders again over their contents, and a data table (whose frame
+ * draws its top again outside its scroll box). Each
  * corner's arc, its thickness averaged around the curve, stays within 93% to 160% of its sides': a fill or a clip
  * against the curve, even concentric with it, dilutes the border's antialiased pixels and thins it, which only a border
  * painted over its contents, outside any clip, avoids. And nothing between a frame and a change run inside it forms a
@@ -15,9 +16,13 @@ test.use({deviceScaleFactor: 2})
 
 const frames = [
   {selector: '.pk-group:not(:has(> .pk-table-frame))', options: {}},
+  {selector: '.database-table.pk-frame', options: {}},
   {selector: '.pk-table-scroll', options: {frame: 1}},
 ] as const
-/** Frames measured per kind and scenario: the first ones, as a renderer draws every one alike. */
+/**
+ * Frames measured per kind and scenario: the first ones, as a renderer draws every one alike, and then those holding a
+ * change run, whose edge may turn the frame's corners, up to twice as many.
+ */
 const perScenario = 4
 
 async function attachPictures(report: CornerReport, label: string) {
@@ -54,8 +59,8 @@ for (const {key} of scenarios) {
               )
             }
             const found: string[] = []
-            for (const run of body.querySelectorAll('.pk-group .pk-region-run[data-change]')) {
-              const frame = run.closest('.pk-group')
+            for (const run of body.querySelectorAll(':is(.pk-group, .pk-frame) .pk-region-run[data-change]')) {
+              const frame = run.closest('.pk-group, .pk-frame')
               for (let element = run.parentElement; element && element !== frame; element = element.parentElement) {
                 if (stacks(element)) {
                   found.push(
@@ -70,8 +75,13 @@ for (const {key} of scenarios) {
       }
       for (const {selector, options} of frames) {
         const all = stage.frame.locator(selector)
-        const count = Math.min(await all.count(), perScenario)
-        for (let index = 0; index < count; index++) {
+        const runs = await all.evaluateAll(frames => frames.map(frame => !!frame.querySelector('.pk-region-run[data-change]')))
+        const indices = runs
+          .map((holds, index) => ({holds, index}))
+          .filter(({holds, index}) => index < perScenario || holds)
+          .slice(0, 2 * perScenario)
+          .map(({index}) => index)
+        for (const index of indices) {
           const label = `${colorMode} ${selector}#${index}`
           const report = await cornerReport(page, all.nth(index), {label, contrast: 6, minRatio: 0.93, ...options})
           measured += report.corners.length
@@ -119,6 +129,27 @@ for (const {what, scenario, selector, options, css} of [
     ).toBe(true)
   })
 }
+
+// A change run's edge turning a frame's corner (database/prisma-shop's OrderStatus card, its last rows added) spreads two
+// strokes, so the frame's clip is its only edge there. Spread a stroke, its curve lies on the frame's and both cut its
+// antialiased pixels: the frame's edge under it (white here, to show it) comes through them, and the check says so.
+test("a change run's edge spread a stroke at a frame's corner lets the frame's edge through it, and the check says so", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the check reads the thinning.')
+  const stage = await openStage(page, harnessInspector(), {scenario: 'database/prisma-shop', progress: 1, comparisonMode: 'diff'})
+  await stage.measure('settle')
+  await stage.frame.locator('head').evaluate(head => {
+    const style = document.createElement('style')
+    style.textContent =
+      '.pk .database-table.pk-frame { border-color: #fff !important } .pk .pk-region.pk-region-run[data-change]::before { box-shadow: 0 0 0 var(--stroke) var(--pk-region-edge-color), inset calc(var(--stroke-strong) - var(--stroke)) 0 0 0 var(--pk-region-edge-color) !important }'
+    head.append(style)
+  })
+  await stage.measure('settle')
+  const card = stage.frame.locator('.database-table.database-enum-card').filter({hasText: 'CANCELLED'})
+  const report = await cornerReport(page, card, {contrast: 6, minRatio: 0.93})
+  expect(report.failures.some(failure => /bottom-right corner: the border is [\d.]+ px around the curve, under/u.test(failure))).toBe(true)
+})
 
 // The `frame-edges` check's probe, on the gallery's scenario stage: a rounded, bordered box its note and nested drawing
 // fill to its edge. As a kit frame its border is drawn over them; as it was before (its own border, clipping them

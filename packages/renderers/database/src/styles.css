@@ -50,23 +50,18 @@
 .database-link-hit:focus {
   outline: none;
 }
-/* A table is a raised card on the stage, edged with the divider; its name is a header band. */
 /*
- * The card's edge is its own outline, inside its box; the SDK's ring restyles that outline. The card is a stacking
- * context and its positioned rows sit at z-index -1 in it, above its background and under its outline: browsers paint
- * an outline under positioned descendants at z-index auto.
+ * A table is a raised card on the stage, edged with the divider, its name a header band: the kit's frame (`pk-frame`),
+ * whose edge is drawn again over everything in it, so no row's fill or change edge thins its corners, and a changed
+ * row's edges (the kit's change runs) are drawn over it in the change's hue. Its header and rows lie inside its edge
+ * (src/text.ts counts it), and what reaches its bottom corners takes its inner radius. While the SDK rings it, the ring
+ * (an outline) is its edge, and its positioned rows sit under it.
  */
-.database-table {
+.pk .database-table.pk-frame {
   position: absolute;
-  isolation: isolate;
-  overflow: hidden;
   background: var(--raised);
-  border-radius: var(--projections-radius);
-  outline: var(--projections-border-width) solid var(--divider);
-  outline-offset: calc(-1 * var(--projections-border-width));
+  border: var(--projections-border-width) solid var(--divider);
 }
-/* In normal flow at the card's top: a positioned header would paint over the card's ring (browsers paint outlines
-   under positioned descendants). */
 :is(.database-table, .database-measure-card) header {
   position: static;
   height: 38px;
@@ -78,6 +73,26 @@
   line-height: 18px;
   background: var(--band);
   box-shadow: inset 0 calc(-1 * var(--projections-border-width)) 0 var(--divider);
+}
+/* Under the card's top edge, its bottom line its own border: centred between them, in the 38px the layout counts. */
+.database-table > header {
+  box-shadow: none;
+  border-bottom: var(--projections-border-width) solid var(--divider);
+  border-start-start-radius: var(--pk-group-inner-radius);
+  border-start-end-radius: var(--pk-group-inner-radius);
+}
+.database-table > :is(.database-column, .database-fold, .database-empty) {
+  /* A row's top is measured from the card's outer edge, which its edge sets the rows' box in from. */
+  margin-top: calc(-1 * var(--projections-border-width));
+}
+.database-table > [data-last] {
+  border-bottom-left-radius: var(--pk-group-inner-radius);
+  border-bottom-right-radius: var(--pk-group-inner-radius);
+}
+@container pk-frame style(--projections-ringed: 1) {
+  .database-table > :is(.database-column, .database-fold, .database-empty) {
+    z-index: -1;
+  }
 }
 .database-table header + .database-column {
   border-top-color: transparent;
@@ -100,15 +115,15 @@
   flex-wrap: wrap;
   align-content: center;
   row-gap: 0;
-  padding-block: 8px;
+  padding-block: calc(8px - var(--projections-border-width));
 }
 .database-table header.wrapped .entity-link {
   flex: 1 1 100%;
   min-width: 0;
 }
 /* A view's card is dashed and labeled, so it isn't mistaken for a stored table. */
-.database-view-card {
-  outline-style: dashed;
+.pk .database-table.database-view-card {
+  border-style: dashed;
 }
 .database-kind {
   margin-right: auto;
@@ -118,8 +133,6 @@
 :is(.database-column, .database-measure-row) {
   --key-width: calc(var(--projections-font-size-xs) * 1.75);
   position: absolute;
-  /* Under the card's own paint, where its ring is: rows reach the card's sides (see .database-table). */
-  z-index: -1;
   left: 0;
   right: 0;
   height: 32px;
@@ -132,6 +145,9 @@
   gap: var(--projections-space-2);
   border-top: var(--projections-border-width) solid var(--border);
 }
+.database-table > .database-column {
+  --pk-line: var(--border);
+}
 /*
  * A fold of the columns the Changes scope leaves out of a shown table: a row like the others, on the inset surface, its
  * count in muted text beside the chevrons; the whole row is the button that opens them.
@@ -139,7 +155,6 @@
 .database-fold {
   --key-width: calc(var(--projections-font-size-xs) * 1.75);
   position: absolute;
-  z-index: -1;
   left: 0;
   right: 0;
   display: flex;
@@ -189,7 +204,8 @@
  * composite PK…), the columns they cover, and their own name when they have one. A single-column primary key or foreign
  * key is its column's marker instead, selectable as the constraint it stands for.
  */
-.database-keyrow.first {
+.database-table > .database-keyrow.first {
+  --pk-line: var(--divider);
   border-top-color: var(--divider);
 }
 .database-column .database-key,
@@ -326,7 +342,6 @@
 }
 .database-empty {
   position: absolute;
-  z-index: -1;
   left: 0;
   right: 0;
   padding: var(--projections-space-2) var(--projections-space-3);

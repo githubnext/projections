@@ -33,7 +33,7 @@ export interface CornerReport {
 /**
  * The box a locator draws, scrolled into view (`align`: its top or its bottom edge first, for a box taller than the
  * view): an element's border box, radii and solid border widths, or its solid outline where it has no border (an edge
- * drawn inside its box with a negative `outline-offset`, as database cards do), or an SVG `rect`'s stroked outline (its
+ * drawn inside its box with a negative `outline-offset`), or an SVG `rect`'s stroked outline (its
  * stroke centred on its edge; none when dashed). `frame` is the width of an edge its contents draw instead, along its
  * rounded edge: a data table's scroll box, whose rows draw its lines. `null` when it has no rounded, edged corner.
  */

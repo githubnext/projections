@@ -9,7 +9,7 @@ import type {ChangeLine} from './change-lines.js'
 import {baseType, columnType, declaredType} from './types.js'
 import type {FrameColumn, SchemaFrame} from './frame.js'
 import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './row-parts.js'
-import {placeAttributes, rowPlaces, type RowPlace} from './row-edges.js'
+import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
 
 /** What every row of one card is drawn with. */
 interface Card {
@@ -43,8 +43,8 @@ function mark(card: Card, row: EntityChange<Entity>, lines: readonly ChangeLine[
   const place = placeAttributes(card.places.get(row.id))
   return diff
     ? {
-        attributes: {...changeMark(row), ...place},
-        className: `${survives && isChanged(row) ? ' pk-region' : ''}${lines ? ' database-spanning' : ''}`,
+        attributes: {...changeMark(row), ...place, ...(survives && isChanged(row) ? runAttributes(card.places.get(row.id)) : {})},
+        className: `${survives && isChanged(row) ? ' pk-region pk-region-run' : ''}${lines ? ' database-spanning' : ''}`,
         style: {'--emphasis': rowEmphasis} as CSSProperties,
       }
     : {attributes: place, className: '', style: {}}
@@ -291,7 +291,8 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
     <header
       role="presentation"
       className={`database-row${headerFits ? '' : ' wrapped'}`}
-      style={{height: header, '--database-status-width': `${status}px`} as CSSProperties}
+      // The header's height includes the card's top edge, which it lies inside.
+      style={{height: `calc(${header}px - var(--projections-border-width))`, '--database-status-width': `${status}px`} as CSSProperties}
       onClick={() => props.onSelect(change.id)}
     >
       <button
@@ -337,7 +338,7 @@ export function Table({table, props, diff, wrap}: {table: SchemaFrame['tables'][
   }
   const view = entity.kind === 'view'
   const enumCard = entity.kind === 'enum'
-  const classes = `database-table${view ? ' database-view-card' : ''}${enumCard ? ' database-enum-card' : ''}`
+  const classes = `database-table pk-frame${view ? ' database-view-card' : ''}${enumCard ? ' database-enum-card' : ''}`
   return (
     <section
       className={`${classes}${props.selectedId === change.id ? ' selected' : ''}`}

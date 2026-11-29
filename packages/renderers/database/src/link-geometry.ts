@@ -15,7 +15,7 @@ import type {FrameLink} from './frame.js'
  * a table's side horizontally, moving right into a left side and left into a
  * right side. Its painted tip stops `outset` outside the side, on the outer
  * edge of the table's border, touching it without covering it: none for the
- * view's tables, whose edges (an outline, restyled by rings) are inside them.
+ * view's tables, whose edges (their borders, restyled by rings) are inside them.
  */
 export function linkHead(link: FrameLink, outset = 0) {
   const direction = {x: link.sides[1] === 'left' ? 1 : -1, y: 0}

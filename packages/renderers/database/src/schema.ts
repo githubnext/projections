@@ -16,10 +16,14 @@ export interface SchemaBox {
   height: number
 }
 
-/** Geometry shared with styles.css: 38px headers, 32px rows. */
+/**
+ * Geometry shared with styles.css: 38px headers, 32px rows, and the card's edge under its last row. A card is the kit's
+ * frame, bordered: the header's 38 include its top edge, and its rows lie inside its edges, so its bottom edge is one more.
+ */
 export const schemaMetrics = {
   header: 38,
   row: 32,
+  edge: 1,
   /**
    * Room between ranks for a link's tail stub, two turns of about 22 (short of the view's `linkRadius`, so measured
    * card widths keep their share of a narrow frame) and its arrowhead's lead-in.

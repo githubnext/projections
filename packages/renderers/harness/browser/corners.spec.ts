@@ -40,8 +40,8 @@ for (const colorMode of ['light', 'dark'] as const) {
 
 /**
  * Table frames: a data table's frame, which its heading and rows draw (`frame`: the line's width), and a database
- * card's, its inset outline over its header band and rows; each at rest, then with the row in its bottom corners (or
- * its first row) selected and hovered, whose ring and hue reach those corners.
+ * card's, a kit frame drawing its edge over its header band and rows; each at rest, then with the row in its bottom
+ * corners (or its first row) selected and hovered, whose ring and hue reach those corners.
  */
 const tables = [
   {what: "a data table's frame", scenario: 'code-statistics/gateway-table', selector: '.pk-table-scroll', frame: 1, rows: '.pk-table-row'},

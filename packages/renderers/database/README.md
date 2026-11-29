@@ -14,7 +14,7 @@ renderer names `database` and `schema` (the prototype's name).
 | Entity kind | Presented as | Data |
 |---|---|---|
 | `table` | A card | |
-| `view` | A card with a dashed outline, labeled *view* | |
+| `view` | A card with a dashed border, labeled *view* | |
 | `column` | A row of the table that `contains` it (any relationship from a table to a column) | `type` (required), `databaseType`, `nullable` |
 | `enum` | A card, labeled *enum*, with a row per value; a column typed by it (any relationship from the column to the enum) links to it with a dotted line | `values` (strings or `{name}`) |
 | `primary-key`, `index`, EF Core's `unique-key` and `check-constraint`, or `constraint` with `data.type` (`primary-key`, `foreign-key`, `unique`, `index`, `check`) | Part of its table (below) | `columns` or Prisma's `fields` (column names), optional `table` |

@@ -43,6 +43,7 @@ export function useTextMeasure(): {probe: ReactNode; measure?: MeasureText; chro
         Number.parseFloat(getComputedStyle(element.querySelector(selector)!).getPropertyValue(property)) || 0
       const status = getComputedStyle(element.querySelector('[data-measure="status"]')!)
       const chrome: TextChrome = {
+        edge: Number.parseFloat(getComputedStyle(element).getPropertyValue('--projections-border-width')) || 1,
         headerPad: px('header', 'padding-left'),
         headerGap: px('header', 'column-gap'),
         // A status part: an icon 1em square, 0.3em before its word (the kit's .pk-status-part); parts are a gap apart.

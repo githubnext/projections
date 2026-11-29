@@ -34,6 +34,13 @@
 .pk .database-table > .database-row.pk-region.pk-region-run[data-change][data-first] {
   border-top-color: transparent;
 }
+/*
+ * A changed row's edges (the kit's change run, `::before`) start at its border's top, not inside it, so its sides cover
+ * its own top rule's ends on the card's edge, and a first row's top edge lies over the header's line.
+ */
+.pk .database-table > .database-row.pk-region.pk-region-run[data-change]::before {
+  top: calc(-1 * var(--projections-border-width));
+}
 /* Selection stays visible on a changed row: the accent tint and bar, inside the change edge. */
 .pk .database-table > .database-column.pk-region.pk-region-run[data-change].selected {
   background-color: var(--accent-soft);

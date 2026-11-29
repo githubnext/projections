@@ -1,7 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
-import {createTextSizer, estimateText, segments, subsegments, textMetrics, wrapText} from '../node_modules/.cache/test/text.js'
+import {
+  createTextSizer,
+  defaultChrome,
+  estimateText,
+  segments,
+  subsegments,
+  textMetrics,
+  wrapText,
+} from '../node_modules/.cache/test/text.js'
+import {cardHeight, rowGeometry} from '../node_modules/.cache/test/geometry.js'
 
 const mono = text => text.length * 8
 
@@ -54,4 +63,24 @@ test('a card is sized for its header (name, kind label and status cell) and rows
   // Narrow: the header wraps with its kind and status under the name; the key row puts its name under its columns.
   assert.ok(sizer.header('enum', 140) > textMetrics.header)
   assert.ok(sizer.row('key', 180) >= 2 * textMetrics.rowPad + 2 * textMetrics.line)
+})
+
+test("a card's edge, the host's border width, is counted inside its size: its height adds its bottom edge, its width both", () => {
+  const sizer = edge =>
+    createTextSizer(
+      () => [{label: 'catalog_loan'}],
+      () => [{kind: 'column', name: 'title', type: 'varchar(120)'}],
+      estimateText,
+      {...defaultChrome, edge},
+    )
+  const model = {tables: ['card'], columns: new Map([['card', ['column']]])}
+  const sized = edge => {
+    const width = sizer(edge).cardNeed('card', ['column'])
+    return {width, height: cardHeight(model, 'card', rowGeometry(model, width, sizer(edge)))}
+  }
+  const thin = sized(1),
+    thick = sized(2)
+  assert.equal(thin.height, textMetrics.header + 2 * textMetrics.rowPad + textMetrics.line + 1)
+  assert.equal(thick.height, thin.height + 1)
+  assert.equal(thick.width, thin.width + 2)
 })

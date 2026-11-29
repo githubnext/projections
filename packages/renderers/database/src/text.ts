@@ -169,6 +169,8 @@ export interface CardText {
 export type TextArea = 'header' | 'row' | 'pill' | 'header-pill'
 
 export interface TextSizer {
+  /** The card's edge, each side (the measured border width): its header and rows lie inside it. */
+  edge: number
   /** The narrowest card that shows this card's header and every row's text on one line. */
   cardNeed: (card: string, rows: readonly string[]) => number
   /** The header's height on a card `width` wide: one line when it fits, else its name wraps and the kind and status go under it. */
@@ -247,6 +249,7 @@ export function createTextSizer(
     return value
   }
   return {
+    edge: chrome.edge,
     cardNeed: (card, ids) =>
       Math.ceil(
         Math.max(

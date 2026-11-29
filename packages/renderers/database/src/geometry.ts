@@ -12,6 +12,8 @@ export interface Geometry {
   heights: Map<string, number>
   headers: Map<string, number>
   statuses: Map<string, number>
+  /** The card's edge under its last row (the sizer's measured border width). */
+  edge: number
 }
 export function rowGeometry(model: SchemaModel, cardWidth: number, sizer: TextSizer): Geometry {
   const offsets = new Map<string, number>(),
@@ -30,12 +32,12 @@ export function rowGeometry(model: SchemaModel, cardWidth: number, sizer: TextSi
       top += height
     }
   }
-  return {offsets, heights, headers, statuses}
+  return {offsets, heights, headers, statuses, edge: sizer.edge}
 }
 export const cardHeight = (model: SchemaModel, table: string, geometry: Geometry) => {
   const rows = model.columns.get(table)!
   const body = rows.length ? rows.reduce((sum, id) => sum + geometry.heights.get(id)!, 0) : schemaMetrics.row
-  return geometry.headers.get(table)! + body + schemaMetrics.edge
+  return geometry.headers.get(table)! + body + geometry.edge
 }
 export const anchor = (geometry: Geometry, box: SchemaBox, table: string, column?: string) =>
   anchorY(box, column === undefined ? undefined : geometry.offsets.get(column), geometry.headers.get(table)!)

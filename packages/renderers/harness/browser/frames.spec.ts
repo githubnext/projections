@@ -75,7 +75,7 @@ for (const {key} of scenarios) {
       }
       for (const {selector, options} of frames) {
         const all = stage.frame.locator(selector)
-        const runs = await all.evaluateAll(frames => frames.map(frame => !!frame.querySelector('.pk-region-run[data-change]')))
+        const runs = await all.evaluateAll(found => found.map(frame => !!frame.querySelector('.pk-region-run[data-change]')))
         const indices = runs
           .map((holds, index) => ({holds, index}))
           .filter(({holds, index}) => index < perScenario || holds)

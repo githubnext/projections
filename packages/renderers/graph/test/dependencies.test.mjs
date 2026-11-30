@@ -207,6 +207,11 @@ test('a project with several target frameworks, or one retargeted or renamed, ke
   for (const id of ['nuget-target:Api:net8.0', 'nuget-target:Api:net9.0']) assert.ok(ids(retargeted).includes(id), id)
   // One framework each: both fold.
   assert.deepEqual(projects(dependencyView(extractionModel(graph(['net9.0'])), [], new Set())), [])
+  // A project that starts or stops targeting its framework while both stay keeps its card, so the change shows.
+  const untargeted = graph(['net9.0'])
+  untargeted.relationships = untargeted.relationships.filter(row => row.id !== 'targets:nuget-project:Api:nuget-target:Api:net9.0')
+  const targeted = await compare(untargeted, graph(['net9.0']))
+  assert.deepEqual(projects(dependencyView(targeted, scheduleSteps(targeted), new Set())), ['nuget-project:Api', 'nuget-project:Cli'])
   // A renamed project keeps its card, so its rename shows.
   const model9 = extractionModel(graph(['net9.0']))
   const renamed = {

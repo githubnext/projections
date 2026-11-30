@@ -64,8 +64,12 @@ export function DependencyGraph(props: RendererProps) {
   // A project folded into its framework's card is that card: selected, focused and found by the host there.
   const onCard = (id: string) => view.folded.get(id) ?? id
   const selectedId = props.selectedId && onCard(props.selectedId)
-  const focusId = props.focusRequest?.id
-  const focusRequest = focusId === undefined ? props.focusRequest : {...props.focusRequest, id: onCard(focusId)}
+  // A new request only when the host's or the fold changes: the canvas frames a focus once per request.
+  const focusRequest = useMemo(() => {
+    const request = props.focusRequest
+    const card = request?.id === undefined ? undefined : view.folded.get(request.id)
+    return card === undefined ? request : {...request, id: card}
+  }, [props.focusRequest, view.folded])
   const aliases = useMemo(() => {
     const byCard = new Map<string, string[]>()
     for (const [project, card] of view.folded) byCard.set(card, [...(byCard.get(card) ?? []), project])

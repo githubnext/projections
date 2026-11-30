@@ -2699,9 +2699,6 @@
     }
   },
   "packages/renderers/sdk/src/interactions/badges.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
     }

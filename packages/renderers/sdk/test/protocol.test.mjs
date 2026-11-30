@@ -1114,3 +1114,21 @@ test('a paint finished after the host sent a new init echoes the generation of t
   assert.deepEqual(parseRendererMessage(fake.posted.at(-1).data, channel), {type: 'rendered', progress: 1, generation: 1})
   client.dispose()
 })
+
+test('badges at one corner of one item sit side by side, kept inside a clipped item as a strip', async () => {
+  const {badgePositions} = await import('../dist/interactions/badges.js')
+  const spot = (x, width = 100) => ({
+    rect: {x, y: 50, width, height: 40},
+    size: {width: 20, height: 16},
+    corner: 'top-left',
+    bounds: {x: 0, y: 0, width: 748, height: 600},
+  })
+  // An item's own badge and an alias's: the second along the edge, 4px on.
+  assert.deepEqual(badgePositions([spot(100), spot(100)]), [
+    {left: 94, top: 45},
+    {left: 118, top: 45},
+  ])
+  // Cut off at the right: both pull back inside, still apart.
+  const [first, second] = badgePositions([spot(743, 5), spot(743, 5)])
+  assert.deepEqual([first.left, second.left], [704, 728])
+})

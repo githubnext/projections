@@ -1,4 +1,4 @@
-import type {Entity} from '@githubnext/projections-schemas'
+import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel, ModelStep} from '@githubnext/projections-renderer-kit'
 import {sideOf} from './kinds.js'
@@ -40,8 +40,8 @@ export function foldTargetFrameworks(model: ComparisonModel): Folded {
   const frameworks = model.entities.filter(row => sideOf(row).kind === 'target-framework')
   if (!frameworks.length) return none
   const rows = new Map(model.entities.map(row => [row.id, row]))
-  const {projectsOf, frameworksOf, targets} = targetRows(model)
-  const sameRevisions = (a: EntityChange<Entity>, b: EntityChange<Entity>) =>
+  const {projectsOf, frameworksOf, targets, between} = targetRows(model)
+  const sameRevisions = (a: EntityChange<unknown>, b: EntityChange<unknown>) =>
     Boolean(a.before) === Boolean(b.before) && Boolean(a.after) === Boolean(b.after)
   const projects = new Map<string, string>()
   for (const framework of frameworks) {
@@ -52,7 +52,9 @@ export function foldTargetFrameworks(model: ComparisonModel): Folded {
       sideOf(project).kind === 'project' &&
       frameworksOf.get(project.id)?.size === 1 &&
       sameRevisions(project, framework) &&
-      [project, framework].every(row => row.status !== 'modified' && row.renamed !== true)
+      [project, framework].every(row => row.status !== 'modified' && row.renamed !== true) &&
+      // The project targets the framework in every revision both are in: it arrives and leaves with them, if at all.
+      sameTarget(between.get(`${project.id}>${framework.id}`), project)
     if (!foldable) return none
     projects.set(project.id, framework.id)
   }
@@ -99,6 +101,8 @@ function targetRows(model: ComparisonModel) {
   const projectsOf = new Map<string, Set<string>>()
   const frameworksOf = new Map<string, Set<string>>()
   const targets = new Set<string>()
+  /** The `targets` rows between a project and a framework, by `project>framework`. */
+  const between = new Map<string, EntityChange<Relationship>[]>()
   for (const row of model.relationships) {
     if (sideOf(row).kind !== targetsKind) continue
     targets.add(row.id)
@@ -109,9 +113,23 @@ function targetRows(model: ComparisonModel) {
       if (!from || !to) continue
       projectsOf.set(to, new Set([...(projectsOf.get(to) ?? []), from]))
       frameworksOf.set(from, new Set([...(frameworksOf.get(from) ?? []), to]))
+      const pair = between.get(`${from}>${to}`) ?? []
+      if (!pair.includes(row)) between.set(`${from}>${to}`, [...pair, row])
     }
   }
-  return {projectsOf, frameworksOf, targets}
+  return {projectsOf, frameworksOf, targets, between}
+}
+
+/** Whether one unmodified `targets` row joins a project to its framework, in exactly the revisions the project is in. */
+function sameTarget(rows: readonly EntityChange<Relationship>[] | undefined, project: EntityChange<Entity>): boolean {
+  const [row] = rows ?? []
+  return (
+    rows?.length === 1 &&
+    row !== undefined &&
+    row.status !== 'modified' &&
+    Boolean(row.before) === Boolean(project.before) &&
+    Boolean(row.after) === Boolean(project.after)
+  )
 }
 
 /** Steps without the projects and relationships a fold removed. */

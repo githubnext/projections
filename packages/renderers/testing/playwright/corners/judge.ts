@@ -23,7 +23,7 @@ function arcFailures(corner: CornerMeasure, sides: number[], label: string, rati
 
 /**
  * Within a quarter CSS pixel, plus half a device pixel of antialiasing, of its sides; between them where they differ
- * (a change run's strong side edge turning into a plain bottom border). With `ratio`, the arc's mean thickness against
+ * (a side edge of one width turning into a bottom border of another). With `ratio`, the arc's mean thickness against
  * its sides' instead, ray by ray.
  */
 export function cornerFailures(corner: CornerMeasure, scale: number, label: string, ratio?: {min: number; max: number}): string[] {

@@ -92,8 +92,8 @@ no `animated` or `swipe` mode.
   rule's conditions or effect, a policy's mode or nodes. A scope change is the
   old workloads chip struck and the new one beside it.
 - **Side by side.** Each pane draws one revision.
-- **Change marks.** A changed row is filled and edged (a border, with a thicker
-  leading edge) in its change's hue, and its change column states the change as
+- **Change marks.** A changed row is filled and edged (a border, one stroke wide
+  on every side) in its change's hue, and its change column states the change as
   a stack of icon-led lines with no separators: the change first, a badge and a
   word (`Removed`), then one line per interpretation of the comparator's, an
   outline icon and words (`No longer covered`): an interpretation is a note, not

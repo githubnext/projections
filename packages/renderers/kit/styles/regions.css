@@ -26,8 +26,8 @@
   --pk-region-edge: var(--violet-border);
 }
 /*
- * A run of rows (`pk-region-run`, in a list or table whose rows meet edge to edge): a strong left edge and a right
- * edge, with `data-run-start` and `data-run-end` adding its top and bottom. Its edges lie on the lines around it, not
+ * A run of rows (`pk-region-run`, in a list or table whose rows meet edge to edge): a left and a right edge, with
+ * `data-run-start` and `data-run-end` adding its top and bottom, every side one stroke wide. Its edges lie on the lines around it, not
  * inside them: each is one stroke outside the run, over the neighbouring line (a row's, a header's, its frame's edge),
  * so every boundary is one line, in the change's hue. They are one spread shadow (`::before`), so where the run turns a
  * frame's corner (its radius the frame's inner radius) its edge turns with the frame's, at the frame's radius, and a
@@ -65,9 +65,7 @@
   z-index: var(--pk-layer-change-edge);
   border-radius: inherit;
   /* Twice a stroke, clipped to one: where a frame's corner clips it, its own curve lies past the frame's, whole. */
-  box-shadow:
-    0 0 0 calc(2 * var(--stroke)) var(--pk-region-edge-color),
-    inset calc(var(--stroke-strong) - var(--stroke)) 0 0 0 var(--pk-region-edge-color);
+  box-shadow: 0 0 0 calc(2 * var(--stroke)) var(--pk-region-edge-color);
   clip-path: inset(
     calc(-1 * var(--pk-run-out-top)) calc(-1 * var(--pk-run-out-right)) calc(-1 * var(--pk-run-out-bottom))
       calc(-1 * var(--pk-run-out-left))

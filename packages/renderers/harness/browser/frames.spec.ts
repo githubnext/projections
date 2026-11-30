@@ -142,7 +142,7 @@ test("a change run's edge spread a stroke at a frame's corner lets the frame's e
   await stage.frame.locator('head').evaluate(head => {
     const style = document.createElement('style')
     style.textContent =
-      '.pk .database-table.pk-frame { border-color: #fff !important } .pk .pk-region.pk-region-run[data-change]::before { box-shadow: 0 0 0 var(--stroke) var(--pk-region-edge-color), inset calc(var(--stroke-strong) - var(--stroke)) 0 0 0 var(--pk-region-edge-color) !important }'
+      '.pk .database-table.pk-frame { border-color: #fff !important } .pk .pk-region.pk-region-run[data-change]::before { box-shadow: 0 0 0 var(--stroke) var(--pk-region-edge-color) !important }'
     head.append(style)
   })
   await stage.measure('settle')

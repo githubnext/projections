@@ -81,4 +81,20 @@ test('the lines probe finds a line drawn over another of a different color, and 
   const found = (await stage.measure<HiddenLine[]>('lines')).map(({line, other}) => [line, other].join(' and '))
   expect(found.length).toBeGreaterThan(0)
   expect(found.every(pair => pair.includes('[data-entity-id="removed"]'))).toBe(true)
+  // A rewired relationship's old route over its new one: one entity, two drawn parts, two colors.
+  await stage.frame
+    .locator('g.graph-link:not([data-change]) path[data-projections-edge="line"]')
+    .nth(1)
+    .evaluate(line => {
+      const owner = line.closest('[data-entity-id]')
+      const group = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+      group.setAttribute('data-entity-id', owner?.getAttribute('data-entity-id') ?? '')
+      group.setAttribute('data-edge-key', 'rewired:before')
+      const drawn = line.cloneNode()
+      if (drawn instanceof SVGElement) drawn.style.stroke = 'rgb(209, 36, 47)'
+      group.append(drawn)
+      line.parentElement?.parentElement?.append(group)
+    })
+  const rewired = (await stage.measure<HiddenLine[]>('lines')).map(({line, other}) => [line, other].join(' and '))
+  expect(rewired.some(pair => pair.includes('rewired:before'))).toBe(true)
 })

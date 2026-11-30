@@ -103,8 +103,9 @@ function corridorAttempt(ctx: RoutingContext, segment: Segment, own: readonly st
     if (!smoothed || !clear(smoothed, own)) return undefined
     const close = crowded(jog, across(start), value) + crowded(turn, value, across(end))
     const hidden = hides(value, jog, turn)
+    // A lane on another's hides a line: worse than any crossing, which leaves both lines in sight.
     const base =
-      hidden * 1e4 +
+      hidden * 1e8 +
       close * 1e3 +
       Math.abs(value - across(start)) +
       Math.abs(value - across(end)) +
@@ -132,8 +133,8 @@ function corridorAttempt(ctx: RoutingContext, segment: Segment, own: readonly st
     }
     if (loses(crossings)) return undefined
     const score =
+      hidden * 1e8 +
       crossings * 1e6 +
-      hidden * 1e4 +
       close * 1e3 +
       Math.abs(value - across(start)) +
       Math.abs(value - across(end)) +

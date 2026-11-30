@@ -69,14 +69,16 @@ export function hiddenLines(root: Element = document.body): HiddenLine[] {
     const opacity = effectiveOpacity(element) * Number(style.strokeOpacity || 1) * (color?.[3] ?? 0)
     if (!color || style.visibility === 'hidden' || opacity < 0.2 || Number.parseFloat(style.strokeWidth) <= 0) return []
     const {points, width} = sampled(element, Number.parseFloat(style.strokeWidth))
-    const owner = element.closest('[data-entity-id]') ?? element
-    return [{element, name: describe(owner), color, points, width, grid: cells(points)}]
+    // Named by its drawn part where it has one (a rewired relationship's old and new routes share its entity).
+    const owner = element.closest('[data-edge-key], [data-entity-id]') ?? element
+    const name = owner.getAttribute('data-edge-key') ?? describe(owner)
+    return [{element, name, color, points, width, grid: cells(points)}]
   })
   const found: HiddenLine[] = []
   for (const [index, a] of lines.entries()) {
     for (const b of lines.slice(index + 1)) {
       if (
-        a.name === b.name ||
+        a.element === b.element ||
         Math.max(...a.color.slice(0, 3).map((value, channel) => Math.abs(value - (b.color[channel] ?? 0)))) <= apart
       ) {
         continue

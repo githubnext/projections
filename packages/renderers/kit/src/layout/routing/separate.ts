@@ -1,4 +1,5 @@
 // Separating parallel runs: routes leaving one port turn together, and runs sharing a gap take separate tracks.
+import {routeRadius} from '../../routes/s-bend.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import type {RoutingContext, Segment} from './context.js'
 import {moveRun, turnOf, type Run} from './runs.js'
@@ -27,7 +28,7 @@ export function separateRuns(ctx: RoutingContext): void {
       middle: along(segment.start) + (segment.band[0] + segment.band[1]) / 2,
     })
   }
-  for (const group of overlappingClusters(runs)) separateBundles(ctx, all, runs, group)
+  for (const group of overlappingClusters(ctx, runs)) separateBundles(ctx, all, runs, group)
   moveTrunksOff(ctx, all, runs)
 }
 
@@ -54,13 +55,21 @@ function alignTrunks(ctx: RoutingContext, all: readonly Segment[]): void {
 }
 
 /** Groups of runs that lie on one another (transitively), each group with at least one run. */
-function overlappingClusters(runs: ReadonlyMap<Segment, Run>): Segment[][] {
+function overlappingClusters(ctx: RoutingContext, runs: ReadonlyMap<Segment, Run>): Segment[][] {
   const overlapping = (a: Segment, b: Segment) => {
     const p = runs.get(a)!,
       q = runs.get(b)!
-    // Routes leaving one port the same way are one trunk: always in one group, so the group moves them as one (a group
-    // of one trunk has nothing to separate).
-    if (p.sign === q.sign && Math.hypot(a.start.x - b.start.x, a.start.y - b.start.y) < 0.5) return true
+    // Routes leaving one port the same way that can turn in one place (their bands share room for a full turn) are one
+    // trunk: in one group, so the group moves them as one (a group of one trunk has nothing to separate). Turning in
+    // different gaps, they are not.
+    if (p.sign === q.sign && Math.hypot(a.start.x - b.start.x, a.start.y - b.start.y) < 0.5) {
+      const reach = (segment: Segment) => {
+        const [near, far] = segment.band ?? [0, 0]
+        return [ctx.along(segment.start) + near, ctx.along(segment.start) + far] as const
+      }
+      const [low, high] = [Math.max(reach(a)[0], reach(b)[0]), Math.min(reach(a)[1], reach(b)[1])]
+      return high - low >= 2 * routeRadius
+    }
     return Math.abs(p.along - q.along) < trackSpacing && Math.min(p.high, q.high) - Math.max(p.low, q.low) > 2
   }
   const members = [...runs.keys()]

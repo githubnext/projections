@@ -3,6 +3,13 @@ import {changeMark, describeChange, isChanged, type EmphasisOf} from '@githubnex
 import {signed} from './timeline.js'
 import type {Series} from './series.js'
 
+/** Each line kind's noun, singular and plural, for a row's note. */
+const lineNouns = {
+  code: ['line of code', 'lines of code'],
+  comment: ['comment line', 'comment lines'],
+  blank: ['blank line', 'blank lines'],
+} as const
+
 /** No status: composition rows and unchanged languages still reserve the status cell. */
 export const unchanged = {status: 'unchanged'} as const
 
@@ -30,7 +37,20 @@ export function rowPresentation({diff, grouping, noun, highlighting, emphasis, s
       : (item.entity ? emphasis({status: item.status, renamed: Boolean(item.renamed)}, item.id) : highlighting) * item.emphasis
   /** A language's status while its own step is emphasized. */
   const statusEmphasis = (item: Series) => (item.entity ? emphasis({status: item.status, renamed: Boolean(item.renamed)}, item.id) : 0)
-  const described = (item: Series) => (item.entity && isChanged(item) && statusEmphasis(item) > 0.01 ? `, ${describeChange(item)}` : '')
+  /**
+   * Diff mode's word on a modified row whose count didn't change: how its other line kinds changed (`+2 comment
+   * lines`), or that only its contents did, so "Modified" beside an unchanged count still says what changed.
+   */
+  const note = (item: Series) => {
+    if (!diff || !item.sameCount) return undefined
+    const parts = item.sameCount.map(({key, delta}) => `${signed(delta, number)} ${lineNouns[key][Math.abs(delta) === 1 ? 0 : 1]}`)
+    return parts.length ? parts.join(', ') : grouping === 'language' ? 'edited, same line counts' : 'changed, same count'
+  }
+  const described = (item: Series) => {
+    if (!(item.entity && isChanged(item) && statusEmphasis(item) > 0.01)) return ''
+    const said = note(item)
+    return `, ${describeChange(item)}${said ? `, ${said}` : ''}`
+  }
   /** How strongly diff mode marks a row's change: its own emphasis for a language, the host's highlighting for a line kind. */
   const regionEmphasis = (item: Series) => (item.change === 'unchanged' ? 0 : item.entity ? statusEmphasis(item) : highlighting)
   /** Diff mode's marking of a row (fill and same-hue edge, as strong as its emphasis); nothing outside diff mode. */
@@ -58,6 +78,7 @@ export function rowPresentation({diff, grouping, noun, highlighting, emphasis, s
     count,
     value,
     signedDelta,
+    note,
     emphasisOf,
     statusEmphasis,
     described,
@@ -93,16 +114,33 @@ export interface Arc {
   end: number
 }
 
-/** Slices of one ring, in series order: a ring of `amount`s that add up to a whole turn. */
-export function ring(shown: readonly Series[], amountOf: (item: Series) => number, sum: number): Map<string, Arc> {
+/**
+ * Slices of one ring, in series order: a ring of `amount`s that add up to a whole turn. A slice is at least `minimum`
+ * radians, the rest sharing what remains in proportion, so a one-line language still shows its color (and its change's
+ * edge) beside one of thousands; the counts beside the ring stay exact.
+ */
+export function ring(shown: readonly Series[], amountOf: (item: Series) => number, sum: number, minimum = 0): Map<string, Arc> {
+  const counted = shown.filter(item => amountOf(item) > 0)
+  const amounts = (items: readonly Series[]) => items.reduce((total, item) => total + amountOf(item), 0)
+  // The part of the turn the shown rows take: all of it unless rows past the limit count too.
+  const span = sum > 0 ? (amounts(counted) / sum) * Math.PI * 2 : 0
+  const floor = Math.min(minimum, counted.length ? span / counted.length : 0)
+  // Raise the smallest slices to the floor until the rest, scaled into the room left, all clear it.
+  const raised = new Set<Series>()
+  const room = () => span - raised.size * floor
+  for (;;) {
+    const rest = amounts(counted.filter(item => !raised.has(item)))
+    const under = counted.filter(item => !raised.has(item) && (amountOf(item) / rest) * room() < floor)
+    if (!under.length) break
+    for (const item of under) raised.add(item)
+  }
+  const rest = amounts(counted.filter(item => !raised.has(item)))
   let offset = -Math.PI / 2
   return new Map(
-    shown
-      .filter(item => amountOf(item) > 0)
-      .map(item => {
-        const start = offset
-        offset += sum > 0 ? (amountOf(item) / sum) * Math.PI * 2 : 0
-        return [item.id, {start, end: offset}] as const
-      }),
+    counted.map(item => {
+      const start = offset
+      offset += raised.has(item) ? floor : (amountOf(item) / rest) * room()
+      return [item.id, {start, end: offset}] as const
+    }),
   )
 }

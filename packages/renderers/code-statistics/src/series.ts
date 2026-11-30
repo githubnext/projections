@@ -31,6 +31,11 @@ export interface Series {
   previousLabel?: string | undefined
   /** Whether the row addresses a presented entity and can therefore be inspected. */
   entity: boolean
+  /**
+   * A modified row whose count is the same at both revisions: how the line kinds it doesn't count changed (empty when
+   * only its contents did), so the row can say what changed. Absent for every other row.
+   */
+  sameCount?: {key: LineKind; delta: number}[] | undefined
   /** The count shown at this progress. */
   value: number
   size: number
@@ -41,6 +46,9 @@ export interface Series {
   /** What `color` paints, for the host's legend: a language's color or a theme token. */
   swatch: {color: string} | {token: ThemeTokenName}
 }
+
+/** The line kinds a language's count splits into. */
+export type LineKind = 'code' | 'comment' | 'blank'
 
 /** A language's count of `key` in `scope`; a missing measurement or side counts as 0. */
 export function amount(entity: Entity | undefined, key: StatisticsKey, scope: CodeStatisticsScope): number {
@@ -81,15 +89,23 @@ export function languageSeries({tracked, motions, measure, scope, diff, palette,
     .map(change => {
       const motion = motions.get(change.id)!
       const shownLabel = label(change, motion.local)
+      const [before, after] = [amount(change.before, measure, scope), amount(change.after, measure, scope)]
       return {
         id: change.id,
         label: shownLabel,
         previousLabel: diff && change.before && change.after && change.before.label !== shownLabel ? change.before.label : undefined,
-        before: amount(change.before, measure, scope),
-        after: amount(change.after, measure, scope),
+        before,
+        after,
         status: change.status,
         renamed: change.renamed,
         change: classifyChange(change),
+        sameCount:
+          change.status === 'modified' && before === after
+            ? (['code', 'comment', 'blank'] as const)
+                .filter(key => key !== measure)
+                .map(key => ({key, delta: amount(change.after, key, scope) - amount(change.before, key, scope)}))
+                .filter(({delta}) => delta !== 0)
+            : undefined,
         entity: true,
         value: interpolated(change, measure, scope, motion),
         size: motion.size,

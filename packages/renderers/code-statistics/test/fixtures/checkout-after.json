@@ -1,0 +1,265 @@
+{
+  "protocolVersion": 0,
+  "schema": "metrics/v0",
+  "entities": [
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 0,
+        "bytes": 410,
+        "code": 8,
+        "comment": 2,
+        "files": 1,
+        "language": "Dockerfile",
+        "lines": 10,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 8
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "apps/worker/Dockerfile"
+        }
+      ],
+      "id": "language:Dockerfile",
+      "kind": "language",
+      "label": "Dockerfile"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 0,
+        "bytes": 1541,
+        "code": 90,
+        "comment": 0,
+        "files": 9,
+        "language": "JSON",
+        "lines": 90,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 90
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "apps/api/package.json"
+        }
+      ],
+      "id": "language:JSON",
+      "kind": "language",
+      "label": "JSON"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 2,
+        "bytes": 783,
+        "code": 24,
+        "comment": 1,
+        "files": 1,
+        "language": "JavaScript",
+        "lines": 27,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 24
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "tools/shop-admin.mjs"
+        }
+      ],
+      "id": "language:JavaScript",
+      "kind": "language",
+      "label": "JavaScript"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 3,
+        "bytes": 758,
+        "code": 0,
+        "comment": 12,
+        "files": 1,
+        "language": "Markdown",
+        "lines": 15,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 0
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "README.md"
+        }
+      ],
+      "id": "language:Markdown",
+      "kind": "language",
+      "label": "Markdown"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 2,
+        "bytes": 378,
+        "code": 4,
+        "comment": 3,
+        "files": 1,
+        "language": "SQL",
+        "lines": 9,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 4
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "packages/database/migrations/20261120090000_payment_attempts/migration.sql"
+        }
+      ],
+      "id": "language:SQL",
+      "kind": "language",
+      "label": "SQL"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 0,
+        "bytes": 128,
+        "code": 1,
+        "comment": 2,
+        "files": 1,
+        "language": "TOML",
+        "lines": 3,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 1
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "packages/database/migrations/migration_lock.toml"
+        }
+      ],
+      "id": "language:TOML",
+      "kind": "language",
+      "label": "TOML"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 4,
+        "bytes": 1358,
+        "code": 22,
+        "comment": 1,
+        "files": 1,
+        "language": "TSX",
+        "lines": 27,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 22
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "apps/storefront/src/CheckoutPage.tsx"
+        }
+      ],
+      "id": "language:TSX",
+      "kind": "language",
+      "label": "TSX"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 19,
+        "bytes": 8673,
+        "code": 147,
+        "comment": 31,
+        "files": 6,
+        "language": "TypeScript",
+        "lines": 197,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 147
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": "apps/api/src/server.ts"
+        }
+      ],
+      "id": "language:TypeScript",
+      "kind": "language",
+      "label": "TypeScript"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "blank": 8,
+        "bytes": 1915,
+        "code": 66,
+        "comment": 1,
+        "files": 1,
+        "language": "YAML",
+        "lines": 75,
+        "testBlank": 0,
+        "testCode": 0,
+        "testComment": 0,
+        "testFiles": 0,
+        "testLines": 0,
+        "unit": "lines of code",
+        "value": 66
+      },
+      "evidence": [
+        {
+          "kind": "counted-file",
+          "source": ".github/workflows/delivery.yml"
+        }
+      ],
+      "id": "language:YAML",
+      "kind": "language",
+      "label": "YAML"
+    }
+  ],
+  "relationships": [],
+  "metadata": {
+    "presentation": "code-statistics",
+    "limitations": [
+      "Synthetic language counts; no extractor ran."
+    ]
+  }
+}

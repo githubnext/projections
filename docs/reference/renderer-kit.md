@@ -453,7 +453,9 @@ renderer so a language is the same color everywhere:
 - Programming and markup languages take their GitHub Linguist color
   (`@githubnext/projections/renderer`), adjusted per theme
   for contrast. TypeScript is Linguist's blue in file packing and in code
-  statistics alike.
+  statistics alike. Two languages whose colors look alike (TSX is drawn as
+  TypeScript) don't share it: the heavier keeps it and the other takes a
+  palette slot, so no two categories in one palette read as one.
 - Everything else (data, configuration, prose and assets: JSON, YAML,
   TOML, Markdown, images) takes a slot of the theme's categorical palette
   (`chart-1` … `chart-16`): its preferred slot when free and clear of the
@@ -466,7 +468,7 @@ from Before to After.
 
 | Member | Signature | Description |
 |---|---|---|
-| `key` | `"key": string` | Identity: the language's presented name (`TypeScript` for TSX too), or `.ext`, `none` or a kind. |
+| `key` | `"key": string` | Identity: the language's presented name (`TypeScript` for a `.tsx` path too; a tool's own variant, such as code statistics' `TSX`, keeps its own), or `.ext`, `none` or a kind. |
 | `label` | `"label": string` | Shown in the legend and tooltips. |
 | `language` | `"language"?: Language` | The Linguist language, which gives the category its color; absent for categories that take a palette slot. |
 
@@ -1919,7 +1921,8 @@ How many characters of a card's label fit on a line of a card `width` wide, with
 languageCategory(name: string): Category
 ```
 
-The category of a language named by another tool (code statistics' tokei names), keeping that tool's label.
+The category of a language named by another tool (code statistics' tokei names), keeping that tool's label. A
+variant keeps its own key (TSX beside TypeScript is two rows), so the palette tells their alike colors apart.
 
 ### `largestTurn`
 

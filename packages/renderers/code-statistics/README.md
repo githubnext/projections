@@ -35,6 +35,13 @@ values in `options`; invalid values fall back to the default:
 
 ## Legend
 
+The bars stand in one raised panel, whose surface their tracks read against. The
+share chart stands directly on the stage as one centred drawing (it fills its
+frame, or reports its own height to a host that sizes the frame to the content),
+its rows the cards. Languages Linguist colours alike (TSX is drawn as
+TypeScript) don't share a colour: the larger keeps it and the other takes a
+palette colour.
+
 In the share chart, the host draws the colour key once beside every pane
 (`Languages`, or `Line kinds` for the composition): one item per row, with the
 same color the slice paints (a language's color, or a `chart-n` token) and the
@@ -108,8 +115,12 @@ same form the controls choose:
   ghost in the removed hue where the Before bar ended.
 - Share: paired rings, After outside and Before inside, so a removed language
   keeps its slice in the inner ring and an added one has only an outer slice
-  (each edged in its change's hue). The marked rows beside them list both counts
-  and the change.
+  (each edged in its change's hue). Every slice is at least a sliver wide, so a
+  one-line language still shows its colour inside its edge; the counts stay
+  exact. The marked rows beside them list both counts and the change.
+- A modified language whose count is the same at both revisions says what did
+  change instead of a delta: its other line kinds (`+2 comment lines`), or
+  `edited, same line counts` when only its contents changed.
 - Composition: each line kind with both counts, marked modified when it changed.
 
 Marks follow the host's highlighting (`--emphasis`), so with highlighting off
@@ -125,6 +136,6 @@ npm run test:browser -w @githubnext/projections-renderer-harness -- code-statist
 ```
 
 `test/fixtures/` holds synthetic before/after pairs of plain protocol-v0
-extractions (`languages`, `gateway`; see `test/fixtures.mjs`), and
+extractions (`languages`, `gateway`, `checkout`; see `test/fixtures.mjs`), and
 `test/invariants.mjs` exports frame checks (`measureRenderedFrame`,
 `checkRenderedFrame`, `checkFrameSequence`) shared with browser scrubbing tests.

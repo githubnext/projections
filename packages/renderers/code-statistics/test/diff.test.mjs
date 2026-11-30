@@ -171,3 +171,37 @@ test('the composition marks each line kind that changed and states it in words',
   assert.equal([...html.matchAll(/data-change-status="modified"/gu)].length, 3)
   assert.match(html, /aria-label="Code, 2,700 lines, was 2,240, \+460"/u)
 })
+
+test('the share rings: a modified row whose count held says what changed, alike languages differ, slivers show', async () => {
+  const {html} = await renderDiff('checkout', {controls: {chart: 'share'}})
+  const row = id =>
+    html
+      .split('<li class="stat-slot"')
+      .slice(1)
+      .find(part => part.includes(`data-statistics-id="language:${id}"`)) ?? ''
+  // TSX (22 to 22, only its bytes changed) and Markdown (0 to 0, two more comment lines) are modified: marked, with a
+  // status, no Before count, and a note in place of the change their count doesn't show.
+  for (const [id, note] of [
+    ['TSX', 'edited, same line counts'],
+    ['Markdown', '+2 comment lines'],
+  ]) {
+    assert.match(row(id), /data-change="modified"/u, id)
+    assert.match(row(id), /data-change-status="modified"/u, id)
+    assert.doesNotMatch(row(id), /stat-was|stat-diff-delta/u, id)
+    assert.match(row(id), new RegExp(`<span class="stat-note" aria-hidden="true">${note.replace('+', '\\+')}</span>`, 'u'), id)
+    assert.match(row(id), new RegExp(`aria-label="Inspect ${id}, [^"]*, Modified, ${note.replace('+', '\\+')}"`, 'u'), id)
+  }
+  assert.doesNotMatch(row('TypeScript'), /stat-note/u, 'a row whose count changed shows the change itself')
+  // TSX is drawn as TypeScript, so its own row takes a palette color instead of TypeScript's.
+  const fill = id =>
+    html.match(new RegExp(`stat-ring-slice after"[^>]*data-projections-category="language:${id}" fill="([^"]+)"`, 'u'))?.[1]
+  assert.ok(fill('TypeScript') && fill('TSX'))
+  assert.notEqual(fill('TSX'), fill('TypeScript'))
+  // TOML's one line in 362 still takes a slice wide enough to show its color inside its arrival's edge.
+  const path = html.match(
+    /class="stat-ring-slice after" data-projections-edge="" d="M([\d.]+),([\d.]+) A122,122 0 0 1 ([\d.]+),([\d.]+) L[^"]*" data-projections-category="language:TOML"/u,
+  )
+  assert.ok(path, 'TOML has an After slice')
+  const [x1, y1, x2, y2] = path.slice(1).map(Number)
+  assert.ok(Math.hypot(x2 - x1, y2 - y1) >= 6 * (122 / 92) - 0.1, 'at least the sliver along the outer edge')
+})

@@ -1,8 +1,14 @@
 import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
-import {DiffValue} from './diff.js'
+import {DiffValue, StatNote} from './diff.js'
 import {donutSlice} from './timeline.js'
 import {ring, sliceSemantics, type RowPresentation} from './presentation.js'
 import type {Series} from './series.js'
+
+/**
+ * The narrowest slice the rings draw, in view-box units along a ring's inner edge: wide enough that a one-line
+ * language's color shows inside its change's edge. Diff mode draws still rings, so no slice jumps to it mid-motion.
+ */
+const sliver = 6
 
 const percent = (amount: number, sum: number) => (sum > 0 ? Math.round((amount / sum) * 100) : 0)
 
@@ -25,8 +31,8 @@ interface ShareProps {
 /** Diff mode's paired rings, After outside and Before inside, so a removed language keeps its slice where it was. */
 function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
   const {noun, count, selectedId, labelText, counted, described, region} = p
-  const outer = ring(shown, p.value, total)
-  const inner = ring(shown, item => item.before, totalBefore)
+  const outer = ring(shown, p.value, total, sliver / 92)
+  const inner = ring(shown, item => item.before, totalBefore, sliver / 62)
   return (
     <figure className="stat-rings">
       <svg viewBox="0 0 320 320" role="group" aria-label={`Share of ${noun} by ${p.grouping}, After and Before`}>
@@ -113,6 +119,7 @@ export function DiffShareChart(props: ShareProps) {
                 ) : (
                   <span className="pk-diff-text">{item.label}</span>
                 )}
+                <StatNote text={p.note(item)} />
                 <DiffValue
                   before={item.before}
                   after={item.after}

@@ -18,7 +18,9 @@ type KindHue = (typeof kindHues)[number]
  * - Programming and markup languages take their GitHub Linguist color
  *   (`@githubnext/projections/renderer`), adjusted per theme
  *   for contrast. TypeScript is Linguist's blue in file packing and in code
- *   statistics alike.
+ *   statistics alike. Two languages whose colors look alike (TSX is drawn as
+ *   TypeScript) don't share it: the heavier keeps it and the other takes a
+ *   palette slot, so no two categories in one palette read as one.
  * - Everything else (data, configuration, prose and assets: JSON, YAML,
  *   TOML, Markdown, images) takes a slot of the theme's categorical palette
  *   (`chart-1` … `chart-16`): its preferred slot when free and clear of the
@@ -30,7 +32,10 @@ type KindHue = (typeof kindHues)[number]
  * from Before to After.
  */
 export interface Category {
-  /** Identity: the language's presented name (`TypeScript` for TSX too), or `.ext`, `none` or a kind. */
+  /**
+   * Identity: the language's presented name (`TypeScript` for a `.tsx` path too; a tool's own variant, such as code
+   * statistics' `TSX`, keeps its own), or `.ext`, `none` or a kind.
+   */
   key: string
   /** Shown in the legend and tooltips. */
   label: string
@@ -50,10 +55,12 @@ export function fileCategory(path: string): Category {
   return extension ? {key: `.${extension}`, label: `.${extension}`} : {key: 'none', label: 'No extension'}
 }
 
-/** The category of a language named by another tool (code statistics' tokei names), keeping that tool's label. */
+/**
+ * The category of a language named by another tool (code statistics' tokei names), keeping that tool's label. A
+ * variant keeps its own key (TSX beside TypeScript is two rows), so the palette tells their alike colors apart.
+ */
 export function languageCategory(name: string): Category {
-  const found = languageNamed(name)
-  const language = found && (languageNamed(found.group) ?? found)
+  const language = languageNamed(name)
   return language ? {key: language.name, label: name, language} : {key: name, label: name}
 }
 
@@ -122,6 +129,8 @@ function distance(a: string, b: string): number {
 }
 /** How far (OKLab ΔE) a palette slot keeps from the language colors in use. */
 const clearance = 0.06
+/** How near (OKLab ΔE) two language colors are to read as one: TSX drawn as TypeScript, not Python's blue beside it. */
+const alike = 0.02
 
 /** The hue each meaning takes: danger red, warning amber, success green, info blue. */
 const toneHues: Record<Exclude<KindTone, 'neutral'>, KindHue> = {danger: 'red', warning: 'amber', success: 'green', info: 'blue'}
@@ -205,11 +214,22 @@ export function categoryPalette(
     ...mode.languages,
     ...[...taken].map(slot => mode.tokens[`chart-${slot}` as ThemeTokenName]),
   ]
+  // Language colors drawn so far, in both themes: a later language that looks like one of them takes a slot instead.
+  const drawn: {light: string; dark: string}[] = []
   const ranked = order.map(({category, weight}): PaletteEntry => {
     const set = pinned.get(category.key)
     if (set) return {category, weight, pinned: true, paint: `var(--projections-${set})`, swatch: {token: set}, slot: slotOf(set)}
-    const color = category.language ? languageColor(category.language, colorMode) : undefined
-    if (color) return {category, weight, paint: color, swatch: {color}, slot: 0}
+    const colors = category.language && {
+      light: languageColor(category.language, 'light') ?? '',
+      dark: languageColor(category.language, 'dark') ?? '',
+    }
+    const color = colors?.[colorMode]
+    const lookalike = (other: {light: string; dark: string}) =>
+      colors !== undefined && (distance(colors.light, other.light) < alike || distance(colors.dark, other.dark) < alike)
+    if (colors && color && !drawn.some(lookalike)) {
+      drawn.push(colors)
+      return {category, weight, paint: color, swatch: {color}, slot: 0}
+    }
     if (options.distinct) {
       const slot = farthestSlot(taken, modes, used)
       if (slot) {

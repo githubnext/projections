@@ -1,5 +1,5 @@
 import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
-import {DiffValue} from './diff.js'
+import {DiffValue, StatNote} from './diff.js'
 import {Bar, Delta} from './marks.js'
 import type {RowPresentation} from './presentation.js'
 import type {Series} from './series.js'
@@ -11,9 +11,12 @@ function BarRow({item, scale, p}: {item: Series; scale: number; p: RowPresentati
   const delta = item.after - item.before
   return (
     <>
-      <span className="stat-label pk-diff-text" title={labelText(item)}>
-        {item.previousLabel && <del className="stat-was-label">{item.previousLabel}</del>}
-        {item.label}
+      <span className="stat-label-cell">
+        <span className="stat-label pk-diff-text" title={labelText(item)}>
+          {item.previousLabel && <del className="stat-was-label">{item.previousLabel}</del>}
+          {item.label}
+        </span>
+        <StatNote text={p.note(item)} />
       </span>
       <span className="stat-track">
         <Bar

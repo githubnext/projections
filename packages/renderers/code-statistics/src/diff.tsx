@@ -55,3 +55,13 @@ export function DiffValue({
     </span>
   )
 }
+
+/** A row's note (`RowPresentation.note`), in muted text; nothing without one. Screen readers hear it in the row's label. */
+export function StatNote({text}: {text: string | undefined}) {
+  if (!text) return null
+  return (
+    <span className="stat-note" aria-hidden="true">
+      {text}
+    </span>
+  )
+}

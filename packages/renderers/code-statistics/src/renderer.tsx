@@ -1,4 +1,4 @@
-import {useEffect, useId, useMemo} from 'react'
+import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
 import {
   codeStatisticsControlsFor,
   codeStatisticsOptions,
@@ -125,14 +125,16 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
     ? tracked.flatMap(change => [change.before?.label ?? '', change.after?.label ?? ''])
     : composition.map(part => part.label)
   const columns = statisticsColumns({shown, tracked, labels, count: p.count, number, diff, highlighting})
-  // A host that sizes the frame itself (a tab, a gallery's stage) gets the share chart grown to the frame's height; a
-  // content-sized host gets it at its own size, as before.
-  const fills = useFrameSizing() !== 'content' && chart === 'share' && shown.length > 0
+  // The share chart is one centred drawing on the stage, not cards, so it always fills its frame (`.pk[data-fill]`). A
+  // host that sizes the frame itself (a tab, a gallery's stage) gets it grown to the frame's height; a content-sized
+  // host gets it at its own size, its natural height reported as the content's.
+  const share = chart === 'share' && shown.length > 0
+  const fills = useFrameSizing() !== 'content' && share
+  const panel = useRef<HTMLDivElement>(null)
 
   return (
     <div className="statistics-view pk-stage" style={columns} data-diff-highlighting={comparing} data-fills={fills ? '' : undefined}>
-      {fills && <FillsFrame />}
-      <div className="statistics-panel" data-chart={chart} data-projections-content="">
+      <div ref={panel} className="statistics-panel" data-chart={chart} data-projections-content="">
         {/* The host's summary bar states the total, its change and the languages; the chart starts at the top. */}
         {/* The table lists every language whatever the measure counts, so only an extraction without any is empty. */}
         {(chart === 'table' ? !tracked.length : !shown.length) ? (
@@ -165,6 +167,8 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
           <p className="domain-caption">Every physical line counts once. A line carrying both code and a comment counts as code.</p>
         )}
       </div>
+      {/* After the panel, so its ref is set when this measures it. */}
+      {fills ? <FillsFrame /> : share && <NaturalFill panel={panel} />}
     </div>
   )
 }
@@ -172,5 +176,29 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
 /** While mounted, the renderer fills its frame's height (see `useFrameFill`), reporting no content height of its own. */
 function FillsFrame() {
   useFrameFill(undefined)
+  return null
+}
+
+/**
+ * While mounted, the renderer fills its frame's height at its own size: it reports the panel's height and the stage's
+ * padding around it as the content's, for a host that sizes the frame to the content.
+ */
+function NaturalFill({panel}: {panel: RefObject<HTMLDivElement | null>}) {
+  const [height, setHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const element = panel.current
+    const view = element?.parentElement
+    if (!element || !view) return undefined
+    // A ResizeObserver reports each observed box once when it starts, so this measures at mount too.
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(view)
+      const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
+      setHeight(Math.ceil(element.getBoundingClientRect().height + padding))
+    })
+    observer.observe(element)
+    observer.observe(view)
+    return () => observer.disconnect()
+  }, [panel])
+  useFrameFill(height)
   return null
 }

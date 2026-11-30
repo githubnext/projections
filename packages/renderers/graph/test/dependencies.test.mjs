@@ -121,18 +121,92 @@ test('summary cards arrive and leave in the step of the package that owns them',
   }
 })
 
-test('NuGet projects and target frameworks are roots; membership relationships are not dependencies', () => {
+test("a NuGet project and its one target framework are one card, the framework's shown as its project; membership relationships are not dependencies", () => {
   const view = dependencyView(extractionModel(fixture('nuget-after')), [], 'all')
-  assert.ok(
-    [...view.roots].every(id => id.startsWith('nuget-project') || id.startsWith('nuget-target')),
-    [...view.roots].join(','),
-  )
-  assert.ok(!view.model.relationships.some(edge => edge.after.kind === 'resolved'))
+  assert.deepEqual([...view.roots].toSorted(), ['nuget-target:Api:net9.0', 'nuget-target:Worker:net9.0'])
+  assert.ok(!ids(view).some(id => id.startsWith('nuget-project')), ids(view).join(','))
+  // The framework's card names its project, with the framework beside it; the project's rows map to it.
+  const card = viewRow(view, 'nuget-target:Api:net9.0').after
+  assert.deepEqual([card.kind, card.label, card.data.targetFramework], ['project', 'Api', 'net9.0'])
+  assert.equal(view.model.entityRow.after.get('nuget-project:Api'), 'nuget-target:Api:net9.0')
+  assert.equal(view.folded.get('nuget-project:Api'), 'nuget-target:Api:net9.0')
+  assert.ok(!view.model.relationships.some(edge => ['resolved', 'targets'].includes(edge.after.kind)))
   assert.ok(view.direct.size > 0)
   assert.ok(
     [...view.direct].every(id => id.startsWith('nuget-library')),
     [...view.direct].join(','),
   )
+})
+
+test('a fold keeps every change: steps leave out only the folded projects, and a project arrives with its framework', async () => {
+  const model = await compare(fixture('nuget-library-before'), fixture('nuget-library-after'))
+  const schedule = scheduleSteps(model)
+  const view = dependencyView(model, schedule, new Set(), 'primary')
+  const project = 'nuget-project:Orders.Storage'
+  for (const steps of [view.model.steps, view.schedule]) {
+    assert.ok(steps.every(step => !step.entities.includes(project)))
+  }
+  for (const id of [
+    'nuget-library:Orders.Storage:net9.0:polly',
+    'nuget-library:Orders.Storage:net9.0:polly.core',
+    'nuget-library:Orders.Storage:net9.0:newtonsoft.json',
+  ]) {
+    assert.ok(
+      view.model.steps.some(step => step.entities.includes(id)),
+      id,
+    )
+  }
+  // A project added with its framework folds too.
+  const after = fixture('nuget-after')
+  const before = {
+    ...after,
+    entities: after.entities.filter(entity => !entity.id.includes('Worker')),
+    relationships: after.relationships.filter(edge => !edge.id.includes('Worker')),
+  }
+  const added = await compare(before, after)
+  const grown = dependencyView(added, scheduleSteps(added), new Set())
+  assert.ok(!ids(grown).some(id => id.startsWith('nuget-project')))
+  assert.equal(viewRow(grown, 'nuget-target:Worker:net9.0').status, 'added')
+  assert.ok(grown.model.steps.some(step => step.entities.includes('nuget-target:Worker:net9.0')))
+})
+
+test('a project with several target frameworks, or one retargeted, keeps every project and framework a card, in every project', async () => {
+  const entity = (id, kind, label = id.split(':').at(-1)) => ({id, kind, label, data: kind === 'package' ? {version: '1.0.0'} : {}})
+  const edge = (kind, from, to) => ({id: `${kind}:${from}:${to}`, kind, from, to})
+  const graph = frameworks => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      entity('nuget-project:Api', 'project'),
+      entity('nuget-project:Cli', 'project'),
+      entity('nuget-target:Cli:net9.0', 'target-framework'),
+      entity('nuget-library:Cli:net9.0:serilog', 'package'),
+      ...frameworks.flatMap(framework => [
+        entity(`nuget-target:Api:${framework}`, 'target-framework'),
+        entity(`nuget-library:Api:${framework}:polly`, 'package'),
+      ]),
+    ],
+    relationships: [
+      edge('targets', 'nuget-project:Cli', 'nuget-target:Cli:net9.0'),
+      edge('direct-dependency', 'nuget-target:Cli:net9.0', 'nuget-library:Cli:net9.0:serilog'),
+      ...frameworks.flatMap(framework => [
+        edge('targets', 'nuget-project:Api', `nuget-target:Api:${framework}`),
+        edge('direct-dependency', `nuget-target:Api:${framework}`, `nuget-library:Api:${framework}:polly`),
+      ]),
+    ],
+  })
+  const projects = view => ids(view).filter(id => id.startsWith('nuget-project'))
+  // Two frameworks: each a card beside its project, and Cli's too, so every project's packages line up in one column.
+  const several = dependencyView(extractionModel(graph(['net8.0', 'net9.0'])), [], new Set())
+  assert.deepEqual(projects(several), ['nuget-project:Api', 'nuget-project:Cli'])
+  assert.equal(viewRow(several, 'nuget-target:Cli:net9.0').after.kind, 'target-framework')
+  // Retargeted from net8.0 to net9.0: projects and frameworks stay cards, so the change shows.
+  const model = await compare(graph(['net8.0']), graph(['net9.0']))
+  const retargeted = dependencyView(model, scheduleSteps(model), new Set())
+  assert.deepEqual(projects(retargeted), ['nuget-project:Api', 'nuget-project:Cli'])
+  for (const id of ['nuget-target:Api:net8.0', 'nuget-target:Api:net9.0']) assert.ok(ids(retargeted).includes(id), id)
+  // One framework each: both fold.
+  assert.deepEqual(projects(dependencyView(extractionModel(graph(['net9.0'])), [], new Set())), [])
 })
 
 test('Swift package targets and products are roots; the packages they use are direct dependencies', () => {
@@ -215,6 +289,7 @@ test('while scrubbing a dependency graph, no visible relationship passes through
     ['npm-workspace-v2', 'npm-workspace-v3'],
     ['npm-workspace-v3', 'npm-workspace-v2'],
     ['nuget-before', 'nuget-after'],
+    ['nuget-library-before', 'nuget-library-after'],
   ]) {
     const {transition} = await dependencyTransition(from, to)
     assert.deepEqual(crossings(transition, frames).slice(0, 8), [], `${from} to ${to}`)
@@ -230,6 +305,7 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
     ['npm-workspace-v1', 'npm-workspace-v2'],
     ['npm-workspace-v2', 'npm-workspace-v3'],
     ['nuget-before', 'nuget-after'],
+    ['nuget-library-before', 'nuget-library-after'],
   ]) {
     const model = await compare(fixture(beforeFixture), fixture(afterFixture))
     const every = dependencyView(model, scheduleSteps(model), new Set(), 'all')

@@ -2,6 +2,7 @@ import type {ScheduledStep} from '@githubnext/projections-renderer-sdk/presentat
 import type {ComparisonModel, ModelStep} from '@githubnext/projections-renderer-kit'
 import {collapse, summaryCards} from './collapse.js'
 import {dependencyGraph} from './graph.js'
+import {foldTargetFrameworks, withoutFolded} from './fold.js'
 import {displayed, transitiveEdgePrefix} from './kinds.js'
 import {shownEdges} from './paths.js'
 
@@ -19,8 +20,10 @@ export type Paths = 'all' | 'primary'
 export interface DependencyView {
   model: ComparisonModel
   schedule: ScheduledStep[]
-  /** Workspace members, projects and target frameworks. */
+  /** Workspace members, projects and target frameworks: a project folded into its framework's card is that card. */
   roots: ReadonlySet<string>
+  /** Each project folded into its one target framework's card, and that card (see `foldTargetFrameworks`). */
+  folded: ReadonlyMap<string, string>
   /** Packages a root depends on directly. */
   direct: ReadonlySet<string>
   /** Packages hidden inside summary cards. */
@@ -42,11 +45,14 @@ export interface DependencyView {
  * by ID, so the same documents always present the same graph.
  */
 export function dependencyView(
-  model: ComparisonModel,
+  input: ComparisonModel,
   schedule: readonly ScheduledStep[],
   expansion: Expansion,
   paths: Paths = 'all',
 ): DependencyView {
+  const folded = foldTargetFrameworks(input)
+  const {model} = folded
+  const steps = withoutFolded(schedule, folded)
   const graph = dependencyGraph(model)
   const {visible, owner, owned, opened} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, owned, opened)
@@ -76,8 +82,9 @@ export function dependencyView(
       steps: model.steps.map(withSummaries),
       ...(model.reverseSteps ? {reverseSteps: model.reverseSteps.map(withSummaries)} : {}),
     },
-    schedule: schedule.map(withSummaries),
+    schedule: steps.map(withSummaries),
     roots: graph.rootSet,
+    folded: folded.projects,
     direct: graph.direct,
     collapsed: owner.size,
     otherDependents,

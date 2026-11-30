@@ -47,6 +47,15 @@ export interface GraphCanvasProps extends RendererProps {
    * two crossfade with the card's own step.
    */
   detail?: ((entity: Entity) => string | undefined) | undefined
+  /**
+   * Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its
+   * dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an
+   * ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for
+   * each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest
+   * wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows
+   * them whole. A file card's path stays on one line; diff cards wrap their text whole anyway.
+   */
+  labelLines?: number | undefined
   /** Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. */
   prose?: ((entity: Entity) => boolean) | undefined
   /**

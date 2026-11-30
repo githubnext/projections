@@ -153,7 +153,9 @@ A left-to-right package dependency graph starting from workspace members
 (`data.workspaceMember`), NuGet projects and target frameworks, or Swift targets
 and products, showing direct and transitive dependencies. Each card displays its
 kind (Workspace, Package, or an extractor-specific kind like Project) above the
-package name and version in monospace.
+package name and version in monospace. A long dotted package name
+(`Microsoft.Extensions.Logging.Abstractions`) wraps after its dots onto up to
+three lines instead of being cut short, so cards stay narrow and names whole.
 
 Because lockfiles often resolve hundreds of packages, this presentation surfaces
 what explains a change and summarizes the rest:
@@ -175,7 +177,14 @@ what explains a change and summarizes the rest:
   the footer (`3 packages depend on debug; it depends on 1 package`).
 
 NuGet's `resolved` relationships indicate target-framework membership rather
-than dependencies and aren't drawn.
+than dependencies and aren't drawn. When every project targets one framework,
+the same in both revisions, a project and its framework share one card: the
+framework's (selecting it selects the framework), named for its project, with
+the framework at the right of its kind line where a package shows its version. A
+typical .NET graph then reads project, packages, transitive packages, without a
+column of framework cards. A project with several frameworks, or one that
+changes framework, keeps every project and framework a card, in every project,
+so each project's packages line up in one column.
 
 ## Options
 

@@ -3,6 +3,7 @@ import {sentenceCase, type EntityChange} from '@githubnext/projections-renderer-
 import {svgStatusWidth} from './svg-status.js'
 import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
+import {wrapText} from './wrap.js'
 
 /** A card's kind line, the small text above its label (see `GraphCanvasProps.kindLine` and `entityKindLine`). */
 export interface KindLineText {
@@ -43,6 +44,8 @@ export const cardTextMetrics = {
   /** Baselines from a card's top: its first line (the kind line, or a file's path), and the label under a kind line. */
   firstBaseline: 21,
   labelBaseline: 41,
+  /** Space between the baselines of a label wrapped onto more lines (see `GraphCanvasProps.labelLines`). */
+  labelLine: 16,
   /** Advance of a character of code (identifiers, versions, paths), of human text, and of a semibold label in sans. */
   monoAdvance: 7.4,
   proseAdvance: 6.6,
@@ -125,6 +128,38 @@ export function proseLines(text: string, room: number, textScale = 1, max: numbe
   return shown
 }
 
+/** How many characters of a card's label fit on a line of a card `width` wide, with `reserve` kept free at its right. */
+export function labelRoom(width: number, prose: boolean, textScale = 1, reserve = 0): number {
+  return Math.floor((width - 2 * cardTextMetrics.inset - reserve) / cardTextWidth('x', prose ? 'label' : 'mono', textScale))
+}
+
+/**
+ * A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
+ * other separators (see `wrapText`) onto at most `max` lines, the last ending in an ellipsis when that isn't enough.
+ * With `max` 1 (the default) a longer label is cut to one line.
+ */
+export function cardLabelLines(label: string, room: number, max = 1): string[] {
+  if (label.length <= room || max <= 1) return [cutText(label, room)]
+  const lines = wrapText(label, room)
+  if (lines.length <= max) return lines
+  return [...lines.slice(0, max - 1), cutText(lines.slice(max - 1).join(''), room)]
+}
+
+/**
+ * The fewest characters a line of a label wrapped onto at most `max` lines needs (see `cardLabelLines`): its whole
+ * length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
+ * name takes a balanced block, not one long line and a short one.
+ */
+export function wrappedLabelRoom(label: string, room: number, max = 1): number {
+  if (label.length <= room) return label.length
+  if (max <= 1) return room
+  const lines = Math.min(max, wrapText(label, room).length)
+  for (let narrower = Math.ceil(label.length / lines); narrower < room; narrower++) {
+    if (wrapText(label, narrower).length <= lines) return narrower
+  }
+  return room
+}
+
 /** Most characters of a kind line a boundary's heading shows; longer ones keep their end, the most specific part. */
 export const kindLineLength = 25
 
@@ -168,15 +203,17 @@ export interface GraphCardText {
   status?: ((row: EntityChange<Entity>) => readonly StatusPart[] | undefined) | undefined
   /** Whether the card shows a comparison, so its width also holds the status footer; one revision has none. */
   comparing?: boolean
+  /** Most lines a label wraps onto (`GraphCanvasProps.labelLines`): the card then needs only its widest line's width. */
+  labelLines?: number | undefined
   /** The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. */
   textScale?: number
 }
 
 /**
  * The width a graph card's text needs: its widest line in either revision (the kind line with its icon, its note and
- * the detail at its right, the label, and in a comparison the status footer), between `cardWidthRange.min` and `.max`,
- * rounded up to a multiple of 4. A graph's cards share the widest of their widths (see `graphCardsWidth`), the same
- * at every progress, so no card resizes while scrubbing.
+ * the detail at its right, the label or its widest wrapped line, and in a comparison the status footer), between
+ * `cardWidthRange.min` and `.max`, rounded up to a multiple of 4. A graph's cards share the widest of their widths
+ * (see `graphCardsWidth`), the same at every progress, so no card resizes while scrubbing.
  */
 export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = {}): number {
   const m = cardTextMetrics
@@ -187,7 +224,11 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
   const iconRoom = hasIcon(row, text.icon) ? cardIconRoom : 0
   let need = 0
   for (const entity of sides) {
-    const label = cardTextWidth(entity.label, text.prose?.(entity) ? 'label' : 'mono', scale)
+    const style = text.prose?.(entity) ? 'label' : 'mono'
+    // A label that wraps needs only its widest line; one cut short, the widest card.
+    const room = labelRoom(cardWidthRange.max, style === 'label', scale)
+    const wrapped = entity.kind === 'file' ? room : wrappedLabelRoom(entity.label, room, text.labelLines)
+    const label = wrapped < room ? wrapped * cardTextWidth('x', style, scale) : cardTextWidth(entity.label, style, scale)
     if (entity.kind === 'file') {
       need = Math.max(need, m.fileInset + label + m.inset)
       continue

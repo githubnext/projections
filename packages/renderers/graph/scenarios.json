@@ -928,10 +928,18 @@
     {
       "id": "nuget-update",
       "title": "NuGet package update",
-      "description": "Two projects. Package IDs are independent of versions, so a bump is one modified package, read as upgraded or downgraded; Newtonsoft.Json is replaced by System.Text.Json and the worker gains OpenTelemetry.",
+      "description": "Two projects, each drawn as one card with its one target framework. Package IDs are independent of versions, so a bump is one modified package, read as upgraded or downgraded; Newtonsoft.Json is replaced by System.Text.Json and the worker gains OpenTelemetry.",
       "renderer": "dependencies",
       "before": "fixtures/nuget-before.json",
       "after": "fixtures/nuget-after.json"
+    },
+    {
+      "id": "nuget-library",
+      "title": "NuGet library with long package names",
+      "description": "One project and its one target framework, drawn as one card. Polly gives way to Polly.Core and Newtonsoft.Json leaves; long dotted package IDs wrap onto narrower cards, so the graph fits a narrow stage.",
+      "renderer": "dependencies",
+      "before": "fixtures/nuget-library-before.json",
+      "after": "fixtures/nuget-library-after.json"
     },
     {
       "id": "module-graph-layered",

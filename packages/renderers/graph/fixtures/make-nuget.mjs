@@ -1,5 +1,6 @@
-// Writes the NuGet-style dependency graph fixture (nuget-before.json and nuget-after.json): two projects whose package IDs, like the NuGet extractor's,
-// are independent of the resolved version, which is package data.
+// Writes the NuGet-style dependency graph fixtures: two projects whose package IDs, like the NuGet extractor's, are independent of the resolved
+// version, which is package data (nuget-before.json and nuget-after.json), and one library with long dotted package IDs, a project reference and a
+// transitive package, which moves from Polly to Polly.Core and drops Newtonsoft.Json (nuget-library-before.json and nuget-library-after.json).
 import {writeFileSync} from 'node:fs'
 
 const key = parts => parts.map(part => encodeURIComponent(part)).join(':')
@@ -51,6 +52,40 @@ const after = state([
   ['Worker', 'Azure.Core', '1.36.0', false, 'Azure.Messaging.ServiceBus'],
   ['Worker', 'OpenTelemetry', '1.9.0', true],
 ])
+function library(packages) {
+  const entities = [], relationships = []
+  const rel = (kind, from, to) => relationships.push({id: key([kind, from, to]), kind, from, to, confidence: 'authoritative'})
+  const project = 'Orders.Storage'
+  const projectId = key(['nuget-project', project]), framework = key(['nuget-target', project, 'net9.0'])
+  entities.push({id: projectId, kind: 'project', label: project, data: {}, confidence: 'authoritative'},
+    {id: framework, kind: 'target-framework', label: 'net9.0', data: {framework: 'net9.0'}, confidence: 'authoritative'})
+  rel('targets', projectId, framework)
+  const id = name => key(['nuget-library', project, 'net9.0', name.toLowerCase()])
+  entities.push({id: id('Orders.Domain'), kind: 'project-reference', label: 'Orders.Domain', data: {version: '1.0.0', target: 'net9.0', type: 'project'},
+    confidence: 'authoritative'})
+  rel('resolved', framework, id('Orders.Domain'))
+  for (const [name, version, direct] of packages) {
+    entities.push({id: id(name), kind: 'package', label: name, data: {version, target: 'net9.0', type: 'package'}, confidence: 'authoritative'})
+    rel('resolved', framework, id(name))
+    if (direct) rel('direct-dependency', framework, id(name))
+  }
+  const names = new Set(packages.map(([name]) => name))
+  for (const [from, to] of [
+    ['Microsoft.Extensions.Logging.Abstractions', 'Microsoft.Extensions.DependencyInjection.Abstractions'],
+    ['Microsoft.Extensions.Options', 'Microsoft.Extensions.DependencyInjection.Abstractions'],
+    ['Microsoft.Extensions.Options', 'Microsoft.Extensions.Primitives'],
+  ]) if (names.has(from) && names.has(to)) rel('depends-on', id(from), id(to))
+  return {protocolVersion: 0, schema: 'graph/v0', entities, relationships,
+    metadata: {limitations: ['Synthetic fixture modelled on the NuGet extractor; no repository was examined.']}}
+}
+const shared = [
+  ['Microsoft.Extensions.DependencyInjection.Abstractions', '8.0.2', true],
+  ['Microsoft.Extensions.Logging.Abstractions', '8.0.2', true],
+  ['Microsoft.Extensions.Options', '8.0.2', true],
+  ['Microsoft.Extensions.Primitives', '8.0.0', false],
+]
 const write = (name, value) => writeFileSync(new URL(`./${name}`, import.meta.url), JSON.stringify(value, null, 2) + '\n')
 write('nuget-before.json', before)
 write('nuget-after.json', after)
+write('nuget-library-before.json', library([...shared, ['Newtonsoft.Json', '13.0.3', true], ['Polly', '7.2.4', true]]))
+write('nuget-library-after.json', library([...shared, ['Polly.Core', '8.5.0', true]]))

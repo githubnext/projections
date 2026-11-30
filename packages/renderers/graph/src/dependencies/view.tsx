@@ -7,6 +7,7 @@ import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
 import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
 import {versionOf, versionStatus} from './versions.js'
+import {foldedFramework} from './fold.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
 export const dependencyControls: readonly RendererControl[] = [
@@ -32,6 +33,12 @@ export const dependencyControls: readonly RendererControl[] = [
 ]
 
 /**
+ * Lines a package name wraps onto, after its dots: NuGet's long dotted IDs (`Microsoft.Extensions.Logging.Abstractions`)
+ * show whole on narrower cards instead of cut short on one line.
+ */
+export const packageLabelLines = 3
+
+/**
  * A package dependency graph, left to right from the workspace members or
  * projects: what each one pulls in, directly and transitively. Changed packages
  * and the path that pulls them in are always shown; unchanged transitive
@@ -53,7 +60,9 @@ export function DependencyGraph(props: RendererProps) {
     () => stepEmphasis(view.schedule, progress, highlighting, props.pane),
     [view.schedule, progress, highlighting, props.pane],
   )
-  const {diff, locale, selectedId} = props
+  const {diff, locale} = props
+  // A project folded into its framework's card is selected as that card.
+  const selectedId = props.selectedId && (view.folded.get(props.selectedId) ?? props.selectedId)
   const select = (id: string | null) => {
     if (id === null || !isTransitiveSummary(id)) {
       onSelect(id)
@@ -110,13 +119,15 @@ export function DependencyGraph(props: RendererProps) {
       {...props}
       model={view.model}
       schedule={view.schedule}
+      selectedId={selectedId}
       emphasis={emphasis}
       onSelect={select}
       orientation="horizontal"
-      detail={entity => (entity.kind === 'transitive' ? undefined : versionOf(entity))}
+      detail={entity => (entity.kind === 'transitive' ? undefined : (versionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
       focus={focus}
       describeStatus={diff ? bumpStatus : versionStatus}
+      labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
       synthetic={id => id.startsWith('transitive')}
       syntheticAction={syntheticAction}

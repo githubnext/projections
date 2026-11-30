@@ -2516,9 +2516,6 @@
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/card-lines.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }

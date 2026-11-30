@@ -28,7 +28,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const {fileNode, top, labelY, whole} = text
   const subtitle = props.subtitle?.(entity)
   // The subtitle goes under the card's last line of text: the label, or a diff card's last line.
-  const textBottom = card ? top + Math.max(0, ...card.lines.map(line => line.y)) : text.labelY
+  const textBottom = card ? top + Math.max(0, ...card.lines.map(line => line.y)) : text.labelBottom
   return (
     <g
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}

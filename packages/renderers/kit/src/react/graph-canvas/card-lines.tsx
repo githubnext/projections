@@ -1,11 +1,11 @@
 // A card's own text: its kind line with the detail at its right, then its label, each cut to fit.
-import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {
+  cardLabelLines,
   cardTextMetrics,
   cardTextWidth,
-  cutText,
   detailText,
   entityKindLine,
   kindNote,
@@ -31,8 +31,11 @@ export interface CardLinesLayout {
   kindY: number
   labelY: number
   labelFont: object
-  /** Characters of label that fit. */
-  labelRoom: number
+  /** The label on its lines (see `GraphCanvasProps.labelLines`), and each revision's, Before then After. */
+  shown: string[]
+  labels: string[][]
+  /** The baseline of the label's last line, in the revision with the most. */
+  labelBottom: number
   /** Each revision's detail, and as drawn. */
   details: (string | undefined)[]
   shownDetails: (string | undefined)[]
@@ -80,9 +83,13 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     kindLine.text,
     Math.max(6, Math.floor(kindRoom / cardTextWidth('x', kindLine.identifier ? 'mono' : 'prose', textScale))),
   )
+  const lineLimit = fileNode ? 1 : props.labelLines
+  const shown = cardLabelLines(entity.label, labelRoom, lineLimit)
+  const labels = [node.before, node.after].map(side => (side ? cardLabelLines(side.label, labelRoom, lineLimit) : shown))
+  const labelBottom = labelY + (Math.max(...labels.map(lines => lines.length)) - 1) * cardTextMetrics.labelLine
   const whole = [
     !card && !fileNode && kindShown !== kindLine.text ? kindLine.text : undefined,
-    !card && cutText(entity.label, labelRoom) !== entity.label ? entity.label : undefined,
+    !card && shown.join('') !== entity.label ? entity.label : undefined,
   ].filter(Boolean) as string[]
   return {
     entity,
@@ -94,7 +101,9 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     kindY,
     labelY,
     labelFont,
-    labelRoom,
+    shown,
+    labels,
+    labelBottom,
     details,
     shownDetails,
     kindLine,
@@ -105,7 +114,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
 }
 
 export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLayout}) {
-  const {entity, fileNode, textLeft, kindLeft, kindY, labelY, labelFont, labelRoom, kindLine, kindShown, note} = text
+  const {fileNode, textLeft, kindLeft, kindY, labelY, labelFont, shown, labels, kindLine, kindShown, note} = text
   const relabeled = node.before && node.after && node.before.label !== node.after.label
   return (
     <>
@@ -113,12 +122,7 @@ export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLa
       <CardDetail node={node} text={text} />
       {relabeled ? (
         // The old name rises out as the new one rises in.
-        (
-          [
-            ['before', node.before!],
-            ['after', node.after!],
-          ] as const
-        ).map(([side, item], index) => (
+        (['before', 'after'] as const).map((side, index) => (
           <text
             key={side}
             x={textLeft}
@@ -127,16 +131,26 @@ export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLa
             className={`node-label${fileNode ? ' file-path' : ''}`}
             opacity={index ? node.local : 1 - node.local}
           >
-            {cutText(item.label, labelRoom)}
+            <LabelLines lines={labels[index] ?? []} x={textLeft} />
           </text>
         ))
       ) : (
         <text x={textLeft} y={labelY} {...labelFont} className={`node-label pk-diff-text${fileNode ? ' file-path' : ''}`}>
-          {cutText(entity.label, labelRoom)}
+          <LabelLines lines={shown} x={textLeft} />
         </text>
       )}
     </>
   )
+}
+
+/** A label's lines: its text, or a line under the first for each line it wraps onto. */
+function LabelLines({lines, x}: {lines: readonly string[]; x: number}) {
+  if (lines.length === 1) return lines[0]
+  return keyed(lines, line => line).map(([key, line], index) => (
+    <tspan key={key} x={x} dy={index ? cardTextMetrics.labelLine : 0}>
+      {line}
+    </tspan>
+  ))
 }
 
 /** The detail at the right of a card's kind line (a file's path line); when it differs between revisions, the two crossfade. */

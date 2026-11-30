@@ -182,13 +182,25 @@ the structure that explains a change and summarizes the rest:
   footer says how many ("3 packages depend on debug; it depends on 1 package").
 - **Cards** name the kind (`workspace`, `package`, or the extractor's own such
   as `project`) and show the package name and version as identifiers in the
-  theme's monospace font; a version change crossfades with the card's step.
-  While emphasized, a version change reads Upgraded or Downgraded, beside the
-  `upgraded` or `downgraded` icon, in the card's reserved status footer
-  (Modified when the versions can't be ordered), and its accessible name says
-  so; the summary label is sans.
+  theme's monospace font; a version change crossfades with the card's step. A
+  long name wraps after its dots onto up to three lines (the kit's
+  `GraphCanvasProps.labelLines`), so NuGet's dotted IDs show whole on cards no
+  wider than their widest line needs. While emphasized, a version change reads
+  Upgraded or Downgraded, beside the `upgraded` or `downgraded` icon, in the
+  card's reserved status footer (Modified when the versions can't be ordered),
+  and its accessible name says so; the summary label is sans.
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
+- **Target frameworks:** when every NuGet project targets exactly one, the same
+  row in both revisions, and neither changes by itself
+  (`src/dependencies/fold.ts`), a project and its framework are one card: the
+  framework's, whose dependencies it draws and which selecting it (or the
+  project) selects, shown with the project's kind and name and the framework at
+  the right of its kind line. The column of framework cards (each repeating its
+  project) goes, so a .NET library fits a narrow stage. A project with several
+  frameworks, a retargeted one or a framework without a project keeps every
+  project and framework a card, in every project, so the packages each project
+  pulls in stay in one column.
 
 Fixtures: `fixtures/npm-workspace-v{1,2,3}.json` are real extractions of the npm
 workspace revisions in `fixtures/npm-workspace/`, regenerated with

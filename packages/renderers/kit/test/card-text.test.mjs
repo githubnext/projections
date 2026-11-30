@@ -6,6 +6,7 @@ import {
   cardHeight,
   cardIconNames,
   cardIconRoom,
+  cardLabelLines,
   cardWidthRange,
   comparisonModel,
   createGraphTransition,
@@ -17,7 +18,9 @@ import {
   graphCardsWidth,
   graphCardWidth,
   kindText,
+  labelRoom,
   scheduleSteps,
+  wrappedLabelRoom,
 } from '../dist/index.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
@@ -60,6 +63,32 @@ test("a graph's cards share the width its widest text needs", () => {
   const rows = ['api', 'payments-gateway-v2', 'db'].map(label => ({after: {id: label, kind: 'service', label}}))
   assert.equal(graphCardsWidth(rows), graphCardWidth(rows[1]))
   assert.equal(graphCardsWidth([]), cardWidthRange.min)
+})
+
+test('a label wraps after its dots onto as many lines as it may, on a card no wider than its widest line needs', () => {
+  const name = 'Microsoft.Extensions.DependencyInjection.Abstractions'
+  const widest = labelRoom(cardWidthRange.max, false)
+  assert.equal(widest, 24)
+  // One line by default: cut short, as before.
+  assert.deepEqual(cardLabelLines(name, widest), ['Microsoft.Extensions.De…'])
+  // Wrapped, whole, after its dots.
+  assert.deepEqual(cardLabelLines(name, widest, 3), ['Microsoft.Extensions.', 'DependencyInjection.', 'Abstractions'])
+  // Too few lines: the last ends in an ellipsis.
+  assert.deepEqual(cardLabelLines(name, widest, 2), ['Microsoft.Extensions.', 'DependencyInjection.Abs…'])
+  // A label that fits stays on one line.
+  assert.deepEqual(cardLabelLines('Polly.Core', widest, 3), ['Polly.Core'])
+  // The narrowest line that wraps it onto no more lines than the widest card does.
+  assert.equal(wrappedLabelRoom(name, widest, 3), 21)
+  assert.equal(wrappedLabelRoom('Azure.Messaging.ServiceBus', widest, 3), 16)
+  assert.equal(wrappedLabelRoom('Polly.Core', widest, 3), 10)
+  assert.equal(wrappedLabelRoom(name, widest), widest)
+  // So a card of long dotted names is narrower than the widest card, and one that may not wrap is the widest.
+  const row = {after: {id: 'p', kind: 'package', label: name}}
+  assert.equal(graphCardWidth(row, {labelLines: 3}), Math.ceil((32 + 21 * 7.4) / 4) * 4)
+  assert.equal(graphCardWidth(row), cardWidthRange.max)
+  // A file's path stays on one line.
+  const file = {after: {id: 'f', kind: 'file', label: `src/${'nested/'.repeat(6)}gateway.ts`}}
+  assert.equal(graphCardWidth(file, {labelLines: 3}), graphCardWidth(file))
 })
 
 test('text cut short keeps its start, and a kind line its end', () => {

@@ -1,0 +1,218 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "nuget-project:Orders.Storage",
+      "kind": "project",
+      "label": "Orders.Storage",
+      "data": {},
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-target:Orders.Storage:net9.0",
+      "kind": "target-framework",
+      "label": "net9.0",
+      "data": {
+        "framework": "net9.0"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Orders.Storage:net9.0:orders.domain",
+      "kind": "project-reference",
+      "label": "Orders.Domain",
+      "data": {
+        "version": "1.0.0",
+        "target": "net9.0",
+        "type": "project"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions",
+      "kind": "package",
+      "label": "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "data": {
+        "version": "8.0.2",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.logging.abstractions",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Logging.Abstractions",
+      "data": {
+        "version": "8.0.2",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.options",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Options",
+      "data": {
+        "version": "8.0.2",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.primitives",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Primitives",
+      "data": {
+        "version": "8.0.0",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Orders.Storage:net9.0:newtonsoft.json",
+      "kind": "package",
+      "label": "Newtonsoft.Json",
+      "data": {
+        "version": "13.0.3",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    },
+    {
+      "id": "nuget-library:Orders.Storage:net9.0:polly",
+      "kind": "package",
+      "label": "Polly",
+      "data": {
+        "version": "7.2.4",
+        "target": "net9.0",
+        "type": "package"
+      },
+      "confidence": "authoritative"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "targets:nuget-project%3AOrders.Storage:nuget-target%3AOrders.Storage%3Anet9.0",
+      "kind": "targets",
+      "from": "nuget-project:Orders.Storage",
+      "to": "nuget-target:Orders.Storage:net9.0",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Aorders.domain",
+      "kind": "resolved",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:orders.domain",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.dependencyinjection.abstractions",
+      "kind": "resolved",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.dependencyinjection.abstractions",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.logging.abstractions",
+      "kind": "resolved",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.logging.abstractions",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.logging.abstractions",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.logging.abstractions",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.options",
+      "kind": "resolved",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.options",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.options",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.options",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.primitives",
+      "kind": "resolved",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.primitives",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Anewtonsoft.json",
+      "kind": "resolved",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:newtonsoft.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Anewtonsoft.json",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:newtonsoft.json",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "resolved:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Apolly",
+      "kind": "resolved",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:polly",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "direct-dependency:nuget-target%3AOrders.Storage%3Anet9.0:nuget-library%3AOrders.Storage%3Anet9.0%3Apolly",
+      "kind": "direct-dependency",
+      "from": "nuget-target:Orders.Storage:net9.0",
+      "to": "nuget-library:Orders.Storage:net9.0:polly",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.logging.abstractions:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.dependencyinjection.abstractions",
+      "kind": "depends-on",
+      "from": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.logging.abstractions",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.options:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.dependencyinjection.abstractions",
+      "kind": "depends-on",
+      "from": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.options",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions",
+      "confidence": "authoritative"
+    },
+    {
+      "id": "depends-on:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.options:nuget-library%3AOrders.Storage%3Anet9.0%3Amicrosoft.extensions.primitives",
+      "kind": "depends-on",
+      "from": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.options",
+      "to": "nuget-library:Orders.Storage:net9.0:microsoft.extensions.primitives",
+      "confidence": "authoritative"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Synthetic fixture modelled on the NuGet extractor; no repository was examined."
+    ]
+  }
+}

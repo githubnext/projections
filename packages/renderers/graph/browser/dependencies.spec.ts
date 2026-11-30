@@ -136,6 +136,45 @@ test('a shared package keeps the edge that pulls it in and counts its other depe
   ).toBeAttached()
 })
 
+test('a NuGet library with one target framework and long package names opens fitted in a 748px stage', async ({page}) => {
+  // The size of a gallery slide: one project, its framework, five direct packages (two of them long dotted IDs) and a
+  // transitive one, as a library moving from Polly to Polly.Core reads.
+  const library = {before: fixture('nuget-library-before'), after: fixture('nuget-library-after')}
+  const name = 'Microsoft.Extensions.DependencyInjection.Abstractions'
+  // The stage is the slide's, whatever the device: a phone's page would hide part of it.
+  await page.setViewportSize({width: 800, height: 700})
+  for (const progress of [0, 1]) {
+    const renderer = await openRenderer(page, {renderer: 'dependencies', ...library, progress, width: 748, height: 606})
+    await renderer.measure('settle')
+    const {canvases} = await renderer.measure<{
+      canvases: {zoom: number; scrolls: boolean; outside: string[]; smallestText: number | null}[]
+    }>('opening')
+    // Fitted, every card in view and nothing to scroll sideways, at a size above the text floor.
+    expect(
+      canvases.map(({zoom, scrolls, outside}) => ({zoom, scrolls, outside})),
+      `at ${progress}`,
+    ).toEqual([{zoom: 1, scrolls: false, outside: []}])
+    expect(canvases[0]?.smallestText, `at ${progress}`).toBeGreaterThanOrEqual(9)
+    const frame = renderer.frame
+    // The project and its framework are one card, not two columns: the framework's, named for its project.
+    await expect(frame.locator('[data-entity-id^="nuget-project:"]')).toHaveCount(0)
+    const project = frame.locator('[data-entity-id="nuget-target:Orders.Storage:net9.0"]')
+    await expect(project.locator('.node-label')).toHaveText('Orders.Storage')
+    await expect(project.locator('.node-detail')).toHaveText('net9.0')
+    // A long dotted package ID wraps whole onto its card instead of being cut short.
+    const card = frame.locator(`[data-entity-id="nuget-library:Orders.Storage:net9.0:${name.toLowerCase()}"]`)
+    await expect(card.locator('.node-label')).toHaveText(name)
+    await expect(card.locator('.node-label tspan')).toHaveCount(3)
+    const surface = await card.locator('.node-surface').boundingBox()
+    for (const line of await card.locator('.node-label tspan').all()) {
+      const box = await line.boundingBox()
+      if (!surface || !box) throw new Error('The card is not drawn.')
+      expect(box.x + box.width).toBeLessThanOrEqual(surface.x + surface.width)
+      expect(box.y + box.height).toBeLessThanOrEqual(surface.y + surface.height)
+    }
+  }
+})
+
 test('the first paint the renderer acknowledges is drawn at its final fit', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'Timing of the first acknowledgement, once.')
   // A member with a column of dependencies, taller than the stage measures before the renderer fills its frame:

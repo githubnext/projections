@@ -19,6 +19,7 @@ import {expanderMetrics} from './entity-card.js'
 import {badgeCardWidth, badgeGrowth} from '../../graph-canvas/badges.js'
 import {fanInWidths} from '../../graph-canvas/fan-in.js'
 import {subtitleGrowth} from './subtitle.js'
+import {labelGrowth, totalGrowth} from './card-growth.js'
 
 /**
  * The room a row's card keeps at the right of its kind line for its expander, when it has one (see `EntityCard`): on
@@ -94,8 +95,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
   // from changes, without relaying out when a renderer passes new but equivalent ones.
   const textScale = useCardTextScale()
   // Cards with badges grow a row for each row of them, and are at least as wide as their widest badge needs.
-  const {badges, icon} = props
-  const textInputs = [diff, model, fields, textScale, badges, icon, comparing, orientation]
+  const {badges, icon, labelLines} = props
+  const textInputs = [diff, model, fields, textScale, badges, icon, comparing, orientation, labelLines]
   const [text, setText] = useState({inputs: textInputs, props})
   if (!sameItems(text.inputs, textInputs)) setText({inputs: textInputs, props})
   const badgeWidth = useMemo(() => badgeCardWidth(model.entities, badges, textScale), [model, badges, textScale])
@@ -129,15 +130,15 @@ export function GraphCanvas(props: GraphCanvasProps) {
     if (cards) return fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation)
     const {kindLine, detail, prose, describeStatus} = text.props
     const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
-    const rowText = {kindLine, detail, prose, icon, status, comparing, textScale}
+    const rowText = {kindLine, detail, prose, icon, status, comparing, textScale, labelLines}
     const width = Math.max(
       badgeWidth,
       cardWidthRange.min,
       ...model.entities.map(row => graphCardWidth(row, rowText) + expanderRoom(text.props, row)),
     )
     return fanInWidths(model, new Map(model.entities.map(row => [row.id, width] as const)), orientation)
-  }, [cards, model, comparing, textScale, badgeWidth, orientation, icon, text])
-  // Cards grow for their badge rows and their subtitle's lines.
+  }, [cards, model, comparing, textScale, badgeWidth, orientation, icon, labelLines, text])
+  // Cards grow for their badge rows, their label's wrapped lines and their subtitle's lines.
   const badgeRows = useMemo(
     () => (badges ? badgeGrowth(model.entities, badges, widths, textScale) : undefined),
     [badges, model, widths, textScale],
@@ -146,12 +147,12 @@ export function GraphCanvas(props: GraphCanvasProps) {
     () => (subtitle ? subtitleGrowth(model.entities, subtitle, widths, textScale) : undefined),
     [subtitle, model, widths, textScale],
   )
-  const grow = useMemo(() => {
-    if (!badgeRows && !subtitleRows) return undefined
-    const total = new Map(badgeRows)
-    for (const [id, height] of subtitleRows ?? []) total.set(id, (total.get(id) ?? 0) + height)
-    return total
-  }, [badgeRows, subtitleRows])
+  // Diff cards lay out their text whole, wrapped labels and all.
+  const labelRows = useMemo(
+    () => (cards ? undefined : labelGrowth(model.entities, text.props, widths, textScale, row => expanderRoom(text.props, row))),
+    [cards, model, text, widths, textScale],
+  )
+  const grow = useMemo(() => totalGrowth(badgeRows, labelRows, subtitleRows), [badgeRows, labelRows, subtitleRows])
   const inputs = useMemo(
     () => [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held],
     [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held],

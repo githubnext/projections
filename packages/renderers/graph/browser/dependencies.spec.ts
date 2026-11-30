@@ -175,6 +175,26 @@ test('a NuGet library with one target framework and long package names opens fit
   }
 })
 
+test("the host's selection, hover and filter of a project find it on its framework's card", async ({page}) => {
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: fixture('nuget-library-before'),
+    after: fixture('nuget-library-after'),
+  })
+  const project = 'nuget-project:Orders.Storage'
+  const card = renderer.frame.locator('[data-entity-id="nuget-target:Orders.Storage:net9.0"]')
+  const polly = renderer.frame.locator('[data-entity-id="nuget-library:Orders.Storage:net9.0:polly.core"]')
+  await expect(card).toHaveAttribute('data-entity-aliases', JSON.stringify([project]))
+  renderer.select(project)
+  await expect(card).toHaveClass(/\bselected\b/u)
+  await expect(card).toHaveAttribute('data-projections-ring-selected', '')
+  renderer.hover(project)
+  await expect(card).toHaveAttribute('data-projections-hovered', '')
+  renderer.filter({query: '', changesOnly: false, ids: [project], scope: null})
+  await expect(polly).toHaveAttribute('data-projections-filtered', '')
+  await expect(card).not.toHaveAttribute('data-projections-filtered', '')
+})
+
 test('the first paint the renderer acknowledges is drawn at its final fit', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'Timing of the first acknowledgement, once.')
   // A member with a column of dependencies, taller than the stage measures before the renderer fills its frame:

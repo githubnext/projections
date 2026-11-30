@@ -3,6 +3,7 @@
 import type {AnchorRect} from '../protocol.js'
 import {annotatedAttribute, filteredAttribute, hoveredAttribute, toggle} from './attributes.js'
 import {visibleRect} from './geometry.js'
+import {elementsPresenting, entityIds} from '../entity-aliases.js'
 
 /** The entity elements in `root`: those with `attribute`, the selection ID, apart from any `excluded` (badges). */
 export interface Entities {
@@ -17,9 +18,9 @@ export function entityOf({root, attribute}: Entities, target: EventTarget | null
   return element && root.contains(element) ? element.getAttribute(attribute) : null
 }
 
-/** An item's elements, in document order. */
+/** An item's elements, those that present it as an alias too (`entityAliasesAttribute`), in document order. */
 export function elementsOf({root, attribute, excluded}: Entities, id: string): Element[] {
-  return [...root.querySelectorAll(`[${attribute}="${CSS.escape(id)}"]`)].filter(element => !excluded(element))
+  return elementsPresenting(root, attribute, id).filter(element => !excluded(element))
 }
 
 /**
@@ -32,8 +33,10 @@ export function markFiltered(entities: Entities, isVisible: (id: string) => bool
   const {root, attribute, excluded} = entities
   const elements = [...root.querySelectorAll(`[${attribute}]`)].filter(element => !excluded(element))
   const holding = new Set<Element>()
+  // An element is kept, and annotated, when any item it presents is: its own or an alias.
+  const kept = (element: Element) => entityIds(element, attribute).some(isVisible)
   for (const element of elements) {
-    if (!isVisible(element.getAttribute(attribute) ?? '')) continue
+    if (!kept(element)) continue
     for (let parent = element.parentElement; parent && parent !== root && !holding.has(parent); parent = parent.parentElement) {
       holding.add(parent)
     }
@@ -41,12 +44,11 @@ export function markFiltered(entities: Entities, isVisible: (id: string) => bool
   // Elements in document order, so each one's enclosing entity is decided before it.
   const receding = new Set<Element>()
   for (const element of elements) {
-    const id = element.getAttribute(attribute) ?? ''
     const enclosing = element.parentElement?.closest(`[${attribute}]`)
     const within = !!enclosing && receding.has(enclosing)
-    if (within || (!isVisible(id) && !holding.has(element))) receding.add(element)
+    if (within || (!kept(element) && !holding.has(element))) receding.add(element)
     toggle(element, filteredAttribute, !within && receding.has(element))
-    toggle(element, annotatedAttribute, isAnnotated(id))
+    toggle(element, annotatedAttribute, entityIds(element, attribute).some(isAnnotated))
   }
 }
 
@@ -54,7 +56,7 @@ export function markFiltered(entities: Entities, isVisible: (id: string) => bool
 export function markHovered(entities: Entities, hovered: string | null) {
   const {root, attribute} = entities
   for (const element of root.querySelectorAll(`[${hoveredAttribute}]`)) {
-    if (!hovered || element.getAttribute(attribute) !== hovered) element.removeAttribute(hoveredAttribute)
+    if (!hovered || !entityIds(element, attribute).includes(hovered)) element.removeAttribute(hoveredAttribute)
   }
   if (!hovered) return
   for (const element of elementsOf(entities, hovered)) {
@@ -73,11 +75,13 @@ export function annotatedRects(
   const {root, attribute, excluded} = entities
   const annotated = new Map<string, AnchorRect>()
   for (const element of root.querySelectorAll(`[${attribute}]`)) {
-    const id = element.getAttribute(attribute)
-    if (id === null || !isAnnotated(id) || annotated.has(id) || excluded(element)) continue
-    if (!isVisible(id)) continue
-    const rect = visibleRect(view, element, clips)
-    if (rect) annotated.set(id, rect)
+    if (excluded(element)) continue
+    // An element's own ID and its aliases each badge where it is.
+    for (const id of entityIds(element, attribute)) {
+      if (!isAnnotated(id) || annotated.has(id) || !isVisible(id)) continue
+      const rect = visibleRect(view, element, clips)
+      if (rect) annotated.set(id, rect)
+    }
   }
   return annotated
 }

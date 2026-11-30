@@ -61,8 +61,16 @@ export function DependencyGraph(props: RendererProps) {
     [view.schedule, progress, highlighting, props.pane],
   )
   const {diff, locale} = props
-  // A project folded into its framework's card is selected as that card.
-  const selectedId = props.selectedId && (view.folded.get(props.selectedId) ?? props.selectedId)
+  // A project folded into its framework's card is that card: selected, focused and found by the host there.
+  const onCard = (id: string) => view.folded.get(id) ?? id
+  const selectedId = props.selectedId && onCard(props.selectedId)
+  const focusId = props.focusRequest?.id
+  const focusRequest = focusId === undefined ? props.focusRequest : {...props.focusRequest, id: onCard(focusId)}
+  const aliases = useMemo(() => {
+    const byCard = new Map<string, string[]>()
+    for (const [project, card] of view.folded) byCard.set(card, [...(byCard.get(card) ?? []), project])
+    return (id: string) => byCard.get(id)
+  }, [view.folded])
   const select = (id: string | null) => {
     if (id === null || !isTransitiveSummary(id)) {
       onSelect(id)
@@ -120,6 +128,8 @@ export function DependencyGraph(props: RendererProps) {
       model={view.model}
       schedule={view.schedule}
       selectedId={selectedId}
+      focusRequest={focusRequest}
+      aliases={aliases}
       emphasis={emphasis}
       onSelect={select}
       orientation="horizontal"

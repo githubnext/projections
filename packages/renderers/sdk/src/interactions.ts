@@ -11,6 +11,7 @@ export {
   pulseAttribute,
 } from './interactions/attributes.js'
 export type {AnnotationAnchor} from './interactions/attributes.js'
+export {entityAliasesAttribute} from './entity-aliases.js'
 export {annotationName} from './interactions/names.js'
 export {interactionCapabilities, connectInteractions} from './interactions/connect.js'
 export type {InteractionOptions, InteractionController} from './interactions/connect.js'

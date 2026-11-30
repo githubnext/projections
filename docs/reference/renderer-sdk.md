@@ -256,11 +256,25 @@ in `data-entity-id` (or `attribute`):
   mirroring that scroll to the other pane, and briefly pulses its elements
   (`data-projections-pulse`, never under reduced motion), so the counterpart
   of a selection is in view and easy to find.
+- An element may present other items besides its own, by their IDs in
+  `data-entity-aliases` (see `entityAliasesAttribute`): the host's hover,
+  selection, filter and annotations of those find it too.
 - The host's `annotations` mark annotated entity elements with
   `data-projections-annotated` and draw a badge button on each visible one,
   in an overlay outside `root`. Activating a badge selects the item and
   reports `annotation`. Visible annotated items' anchors are reported too,
   at a bounded rate.
+
+### `entityAliasesAttribute`
+
+```ts
+entityAliasesAttribute: "data-entity-aliases"
+```
+
+Attribute listing, as a JSON array of strings, the other selection IDs an entity element presents besides its own
+(`data-entity-id`): one card drawn for two items, such as a NuGet project drawn on its one target framework's card.
+The host's hover, selection, filter and annotations of an alias find the element as they find its own ID; what the
+element reports (a click, a hover) is still its own ID.
 
 ### `filteredAttribute`
 

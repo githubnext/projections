@@ -69,6 +69,9 @@ export const interactionCapabilities = {hover: true, anchors: true, scrollSync: 
  *   mirroring that scroll to the other pane, and briefly pulses its elements
  *   (`data-projections-pulse`, never under reduced motion), so the counterpart
  *   of a selection is in view and easy to find.
+ * - An element may present other items besides its own, by their IDs in
+ *   `data-entity-aliases` (see `entityAliasesAttribute`): the host's hover,
+ *   selection, filter and annotations of those find it too.
  * - The host's `annotations` mark annotated entity elements with
  *   `data-projections-annotated` and draw a badge button on each visible one,
  *   in an overlay outside `root`. Activating a badge selects the item and

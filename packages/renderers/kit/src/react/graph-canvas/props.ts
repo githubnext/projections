@@ -56,6 +56,12 @@ export interface GraphCanvasProps extends RendererProps {
    * them whole. A file card's path stays on one line; diff cards wrap their text whole anyway.
    */
   labelLines?: number | undefined
+  /**
+   * Other items a row's card presents besides its own, by their IDs, such as a project drawn on its one target
+   * framework's card: the card carries them in `data-entity-aliases` (the SDK's `entityAliasesAttribute`), so the
+   * host's hover, selection, filter and annotations of them find it. The card still reports its own row's ID.
+   */
+  aliases?: ((id: string) => readonly string[] | undefined) | undefined
   /** Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. */
   prose?: ((entity: Entity) => boolean) | undefined
   /**

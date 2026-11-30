@@ -10,6 +10,7 @@ import type {Drawing} from './drawing.js'
 import {CardSubtitle} from './subtitle.js'
 import {CardIcon} from './card-icon.js'
 import {SvgIcon} from '../icons.js'
+import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
 /** The expander a card that opens or closes a group draws in its top-right corner: its size and inset. */
 export const expanderMetrics = {size: 14, inset: 10}
@@ -22,6 +23,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const {width, height} = node
   const card = props.cards?.get(node.id)
   const synthetic = props.synthetic?.(node.id) ?? false
+  const aliases = synthetic ? undefined : props.aliases?.(node.id)
   const action = synthetic ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + 4 : 0)
@@ -32,6 +34,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   return (
     <g
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}
+      {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
       transform={`translate(${node.x} ${node.y}) scale(${0.9 + node.opacity * 0.1})`}
       {...mark(node, emphasis)}
       opacity={node.opacity}

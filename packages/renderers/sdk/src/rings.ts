@@ -37,6 +37,7 @@
  * never inherited), so an edge drawn over its content (the kit's frame) can
  * give way to the ring: an outline paints under positioned descendants.
  */
+import {elementsPresenting} from './entity-aliases.js'
 
 /** Set by the SDK on the units (and ring-with pieces) of the hovered entity. */
 export const ringHoverAttribute = 'data-projections-ring-hover'
@@ -174,7 +175,7 @@ export function connectRings(view: Window, options: RingOptions = {}): RingContr
     }
     return unit
   }
-  const elementsOf = (id: string) => [...document.querySelectorAll(`[${CSS.escape(attribute)}="${CSS.escape(id)}"]`)]
+  const elementsOf = (id: string) => elementsPresenting(document, attribute, id)
   const unitsOf = (id: string | null) => (id === null ? [] : [...new Set(elementsOf(id).map(unitOf))])
   const piecesOf = (units: Element[]) => {
     const ids = new Set(units.map(unit => unit.getAttribute(attribute)).filter((id): id is string => id !== null))

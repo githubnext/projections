@@ -108,9 +108,15 @@
 .api-signature-change {
   min-width: 0;
 }
-/* Signatures leave a gutter for the `+`/`−` marker, so every line's text starts at the same edge. */
+/*
+ * Signatures leave a gutter for the `+`/`−` marker, so every line's text starts at the same edge. A line is as wide as
+ * its text (its marker, text and inset), so a whole added or removed line's tint hugs it; a long one wraps in the column.
+ */
 .api-signature {
   position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
   margin: 0;
   padding: calc(var(--projections-space-1) / 2) var(--projections-space-2) calc(var(--projections-space-1) / 2) var(--projections-space-5);
   /* Its text is a label (`pk-label`), centred on its capitals inside this inset. */

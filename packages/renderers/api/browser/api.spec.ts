@@ -85,6 +85,47 @@ test('the diff lists every declaration once, with its status as text and inline 
   expect(await paint(page.locator('iframe').first().contentFrame().locator('[data-entity-id="stable"]'))).toBe(stable)
 })
 
+/**
+ * A whole added or removed signature's box hugs its text: its `+`/`−` marker, the signature and the box's inset, not
+ * the column's width. Its text starts where unchanged signatures' does, and a long one wraps inside the column.
+ */
+test("a whole added or removed signature's box is as wide as its text, aligned with the others, wrapping in the column", async ({page}) => {
+  for (const width of [1280, 390]) {
+    const renderer = await openRenderer(page, {renderer: 'api', before, after, comparisonMode: 'diff', width})
+    const measured = await renderer.frame.locator('.api-view').evaluate(view => {
+      const of = (id: string) => {
+        const pre = view.querySelector<HTMLElement>(`[data-entity-id="${id}"] pre`)
+        const column = pre?.parentElement
+        if (!pre || !column) throw new Error(`${id} has no signature`)
+        const text = [...pre.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
+        const range = document.createRange()
+        if (text) range.selectNodeContents(text)
+        const box = pre.getBoundingClientRect()
+        const lines = text ? [...range.getClientRects()] : []
+        return {
+          box: {left: box.left, right: box.right},
+          column: column.getBoundingClientRect().right,
+          textLeft: Math.min(...lines.map(line => line.left)),
+          textRight: Math.max(...lines.map(line => line.right)),
+          lines: new Set(lines.map(line => Math.round(line.top))).size,
+          inset: Number.parseFloat(getComputedStyle(pre).paddingRight),
+        }
+      }
+      return {legacy: of('legacy'), added: of('added'), stable: of('stable')}
+    })
+    const {legacy, added, stable} = measured
+    // A short line ends its inset past its text, well short of the column.
+    expect(legacy.box.right - legacy.textRight, `${width}: legacy's box ends its inset past its text`).toBeCloseTo(legacy.inset, 0)
+    expect(legacy.box.right, `${width}: legacy's box`).toBeLessThan(legacy.column - 40)
+    // Text starts where an unchanged signature's does.
+    expect(Math.abs(legacy.textLeft - stable.textLeft), `${width}: aligned`).toBeLessThan(0.5)
+    expect(Math.abs(added.textLeft - stable.textLeft), `${width}: aligned`).toBeLessThan(0.5)
+    // Every box stays in its column; at a phone's width the long one wraps there.
+    expect(added.box.right).toBeLessThanOrEqual(added.column + 0.5)
+    if (width === 390) expect(added.lines, 'the long signature wraps').toBeGreaterThan(1)
+  }
+})
+
 test('without highlighting the diff keeps its content and layout and drops only the change tint and status words', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'api', before, after, comparisonMode: 'diff', highlighting: 'off'})
   const view = renderer.frame.locator('.api-view')

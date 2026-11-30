@@ -1930,6 +1930,7 @@ A relationship to lay out (see `layoutGraph`). One with an endpoint missing from
 
 | Member | Signature | Description |
 |---|---|---|
+| `bundle` | `"bundle"?: string` | How its route is drawn: its change (removed, added, renamed…), or undefined for a plain one. Routes leaving one card share a port and a trunk only when their bundles are the same: a route drawn in one change's color never runs on another's, hidden under it. |
 | `from` | `"from": string` | The source node's ID. |
 | `id` | `"id": string` | Unique among the edges: the key of its route in `GraphLayout.routes`. |
 | `kind` | `"kind": string` | The relationship's kind: a `contains` edge from a compound boundary draws as the boundary, with no route. |

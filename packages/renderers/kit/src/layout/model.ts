@@ -17,6 +17,12 @@ export interface LayoutEdge {
   to: string
   /** The relationship's kind: a `contains` edge from a compound boundary draws as the boundary, with no route. */
   kind: string
+  /**
+   * How its route is drawn: its change (removed, added, renamed…), or undefined for a plain one. Routes leaving one card
+   * share a port and a trunk only when their bundles are the same: a route drawn in one change's color never runs on
+   * another's, hidden under it.
+   */
+  bundle?: string
 }
 
 /** A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Shared: never change it. */

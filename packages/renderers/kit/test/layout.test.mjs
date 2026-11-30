@@ -990,3 +990,54 @@ test('a laid-out graph renders at every progress, and in the diff, without updat
     assert.match(markup, /<svg/u, JSON.stringify(view))
   }
 })
+
+/** The longest stretch, in layout units, along which two routes lie within a unit of one another. */
+function sharedStretch(a, b) {
+  const p = sampleSpline(a, 1),
+    q = sampleSpline(b, 1)
+  let run = 0,
+    best = 0
+  for (const point of q) {
+    run = p.some(other => Math.hypot(other.x - point.x, other.y - point.y) < 1) ? run + 1 : 0
+    best = Math.max(best, run)
+  }
+  return best
+}
+
+test('routes leaving one card drawn differently (removed, added, plain) leave from ports of their own and never run together', async () => {
+  const nodes = ['source', 'one', 'two', 'three', 'four', 'five'].map(id => ({id, kind: 'resource'}))
+  const edges = [
+    {id: 'plain', from: 'source', to: 'one', kind: 'references'},
+    {id: 'removed', from: 'source', to: 'two', kind: 'references', bundle: 'removed'},
+    {id: 'removed-too', from: 'source', to: 'three', kind: 'references', bundle: 'removed'},
+    {id: 'added', from: 'source', to: 'four', kind: 'references', bundle: 'added'},
+    {id: 'plain-too', from: 'source', to: 'five', kind: 'references'},
+  ]
+  for (const orientation of ['vertical', 'horizontal']) {
+    const layout = await layoutGraph(nodes, edges, {orientation})
+    const across = point => (orientation === 'vertical' ? point.x : point.y)
+    const source = layout.points.get('source')
+    const heading = edge => Math.sign(Math.round(across(layout.points.get(edge.to)) - across(source)))
+    const start = edge => {
+      const point = layout.routes.get(edge.id)[0]
+      return `${point.x.toFixed(1)},${point.y.toFixed(1)}`
+    }
+    for (const [index, a] of edges.entries()) {
+      for (const b of edges.slice(index + 1)) {
+        const alike = (a.bundle ?? '') === (b.bundle ?? '')
+        // Drawn alike and heading one way, one port and trunk; drawn differently, a port each, never running together.
+        if (alike && heading(a) === heading(b)) assert.equal(start(a), start(b), `${orientation}: ${a.id} and ${b.id}`)
+        if (alike) continue
+        assert.notEqual(start(a), start(b), `${orientation}: ${a.id} and ${b.id} leave from one port`)
+        const together = sharedStretch(layout.routes.get(a.id), layout.routes.get(b.id))
+        assert.ok(together < 6, `${orientation}: ${a.id} and ${b.id} run together for ${together}`)
+      }
+    }
+  }
+  // Drawn alike, as every route in a graph without a comparison: one port, one trunk, as before.
+  const plain = await layoutGraph(
+    nodes,
+    edges.map(({bundle, ...edge}) => edge),
+  )
+  assert.equal(new Set(edges.map(edge => `${plain.routes.get(edge.id)[0].x.toFixed(1)}`)).size, 1)
+})

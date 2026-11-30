@@ -33,8 +33,24 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   }
   const order = [...bundles.values()].toSorted((a, b) => key(a)[0] - key(b)[0] || key(a)[1] - key(b)[1] || compareIds(a[0]!.key, b[0]!.key))
   const mean = group.reduce((sum, segment) => sum + runs.get(segment)!.along, 0) / group.length
-  const centre = highest - lowest >= need ? Math.max(lowest + need / 2, Math.min(highest - need / 2, mean)) : (lowest + highest) / 2
+  const middle = highest - lowest >= need ? Math.max(lowest + need / 2, Math.min(highest - need / 2, mean)) : (lowest + highest) / 2
+  // A bundle whose port also launches a route through a corridor (which jogs where it must) stays on that jog, so the
+  // two leave as one trunk; the others take tracks either side of it.
+  const anchors = new Map(
+    order.flatMap(bundle => {
+      const anchor = bundle[0] && anchorOf(ctx, all, bundle[0])
+      return anchor === undefined ? [] : [[bundle, anchor] as const]
+    }),
+  )
+  const centreFor = () => {
+    const anchored = order.findIndex(bundle => anchors.has(bundle))
+    const anchor = anchors.get(order[anchored] ?? [])
+    if (anchors.size !== 1 || anchor === undefined) return middle
+    const centre = anchor - (anchored - (order.length - 1) / 2) * trackSpacing
+    return centre - need / 2 >= lowest - 0.01 && centre + need / 2 <= highest + 0.01 ? centre : middle
+  }
   const place = () => {
+    const centre = centreFor()
     for (const [index, bundle] of order.entries()) {
       for (const segment of bundle) {
         segment.run = centre + (index - (order.length - 1) / 2) * trackSpacing - along(segment.start)
@@ -64,7 +80,10 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
     }
     if (!improved) break
   }
-  if (related() > relatedBefore) for (const [segment, run] of saved) restoreRun(ctx, segment, run)
+  // Runs drawn differently (a removed route and a plain one) stay apart even across a crossing: on one another, the
+  // one painted under is hidden. Runs drawn alike go back if parting them crosses more.
+  const drawnAlike = new Set(group.map(segment => segment.bundle ?? '')).size < 2
+  if (drawnAlike && related() > relatedBefore) for (const [segment, run] of saved) restoreRun(ctx, segment, run)
 }
 
 /** Distinct places where the bundles' routes cross: a trunk crossing a bundle's run is one crossing, not one per route pair. */
@@ -116,4 +135,17 @@ function relatedCrossings(ctx: RoutingContext, all: readonly Segment[], group: r
         ).length,
       0,
     )
+}
+
+/** Where a route through a corridor from the same port as `segment` first runs across: the jog its trunk keeps. */
+function anchorOf(ctx: RoutingContext, all: readonly Segment[], segment: Segment): number | undefined {
+  const heading = (route: Segment) => (route.end ? Math.sign(ctx.across(route.end) - ctx.across(route.start)) : NaN)
+  const corridor = all.find(
+    other =>
+      other !== segment &&
+      !other.band &&
+      Math.hypot(other.start.x - segment.start.x, other.start.y - segment.start.y) < 0.5 &&
+      heading(other) === heading(segment),
+  )
+  return corridor?.route ? ctx.crossRuns(corridor.route)[0]?.along : undefined
 }

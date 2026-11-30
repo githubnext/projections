@@ -40,7 +40,7 @@ function pathSpline(d) {
   return chain
 }
 
-test("diff mode, as drafted: every arrow is axis-aligned lines and quarter circles at the standard radius, runs a track apart, no crossings among a card's own arrows", async () => {
+test("diff mode, as drafted: every arrow is axis-aligned lines and quarter circles at the standard radius, runs a track apart, no crossings among a card's own arrows drawn alike", async () => {
   for (const name of ['orders', 'scoring', 'nestjs-orders', 'spring-orders']) {
     const {before, after} = loadPair(name)
     const {model} = await compared(before, after)
@@ -54,6 +54,7 @@ test("diff mode, as drafted: every arrow is axis-aligned lines and quarter circl
       key: link.key,
       fromId: link.fromId,
       toId: link.toId,
+      status: link.status,
       points: pathSpline(routes.get(link.key).d),
     }))
     const issues = []
@@ -62,7 +63,9 @@ test("diff mode, as drafted: every arrow is axis-aligned lines and quarter circl
     for (let i = 0; i < arrows.length; i++) {
       for (let j = i + 1; j < arrows.length; j++) {
         const [a, b] = [arrows[i], arrows[j]]
-        if (a.fromId !== b.fromId) continue
+        // Arrows drawn differently (a removed one and a plain one) leave from ports of their own rather than hide one
+        // under the other, and may cross; arrows drawn alike never do.
+        if (a.fromId !== b.fromId || a.status !== b.status) continue
         const shared = [a.points[0], b.points[0], ...(a.toId === b.toId ? [a.points.at(-1), b.points.at(-1)] : [])]
         if (routesCross(a.points, b.points, shared, 6)) issues.push(`${a.key} crosses ${b.key}, which leaves the same card`)
       }

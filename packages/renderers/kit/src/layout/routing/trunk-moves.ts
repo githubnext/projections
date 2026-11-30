@@ -6,7 +6,8 @@ import {fitsBands, moveRun, runAt, type Run} from './runs.js'
 
 /** A run another trunk's runs keep a track away from. */
 interface Neighbour {
-  from: string
+  /** The port its route leaves (`portOf`): a trunk's own runs are no neighbours of it. */
+  port: string
   along: number
   low: number
   high: number
@@ -24,7 +25,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
       straightRuns(segment.route!)
         .filter(run => Math.abs(along(run.to) - along(run.from)) < 0.01)
         .map(run => ({
-          from: segment.from,
+          port: portOf(segment),
           along: along(run.from),
           low: Math.min(across(run.from), across(run.to)),
           high: Math.max(across(run.from), across(run.to)),
@@ -42,14 +43,14 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
       ...fixed,
       ...[...runs.keys()]
         .filter(segment => !trunk.includes(segment))
-        .map(segment => ({from: segment.from, along: middleOf(segment), low: runs.get(segment)!.low, high: runs.get(segment)!.high})),
+        .map(segment => ({port: portOf(segment), along: middleOf(segment), low: runs.get(segment)!.low, high: runs.get(segment)!.high})),
     ]
     const close = (position: number) =>
       trunk.some(segment => {
         const run = runs.get(segment)!
         return near.some(
           other =>
-            other.from !== segment.from &&
+            other.port !== portOf(segment) &&
             Math.abs(other.along - position) < trackSpacing - 0.01 &&
             Math.min(other.high, run.high) - Math.max(other.low, run.low) > 2,
         )
@@ -80,4 +81,9 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
     // No room to move off: the gap must grow by a track.
     if (!moved) ctx.crowding = Math.max(ctx.crowding, trackSpacing)
   }
+}
+
+/** The port a route leaves: routes out of one card that are drawn differently leave from ports of their own. */
+function portOf(segment: Segment): string {
+  return `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)}`
 }

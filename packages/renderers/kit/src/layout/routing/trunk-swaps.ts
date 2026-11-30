@@ -29,18 +29,41 @@ export function swapTrunks(ctx: RoutingContext, a: Segment, b: Segment): boolean
   const moving = [...trunkA, ...trunkB]
   const count = () => moving.reduce((sum, segment) => sum + ctx.crossingsOf(segment), 0)
   const before = count()
+  const hiddenBefore = hidden(ctx, moving)
   const saved = moving.map(segment => segment.run)
   const [ra, rb] = [runAt(ctx, a), runAt(ctx, b)]
   for (const segment of trunkA) segment.run = rb - along(segment.start)
   for (const segment of trunkB) segment.run = ra - along(segment.start)
   moving.forEach(segment => build(ctx, segment))
-  if (count() < before) return true
+  if (count() < before && hidden(ctx, moving) <= hiddenBefore) return true
   moving.forEach((segment, index) => {
     if (saved[index] === undefined) delete segment.run
     else segment.run = saved[index]
     build(ctx, segment)
   })
   return false
+}
+
+/**
+ * How many runs of the routes lie on a run of a route drawn differently (`Segment.bundle`), so that one hides the
+ * other: a swap that adds one is undone, as separating them did.
+ */
+function hidden(ctx: RoutingContext, moving: readonly Segment[]): number {
+  const others = ctx.all().flatMap(other => (other.route && !moving.includes(other) ? [{other, route: other.route}] : []))
+  return moving.reduce(
+    (count, segment) =>
+      count +
+      (segment.route ? ctx.crossRuns(segment.route) : []).filter(run =>
+        others.some(
+          ({other, route}) =>
+            (other.bundle ?? '') !== (segment.bundle ?? '') &&
+            ctx
+              .crossRuns(route)
+              .some(near => Math.abs(near.along - run.along) < 1.5 && Math.min(near.high, run.high) - Math.max(near.low, run.low) > 2),
+        ),
+      ).length,
+    0,
+  )
 }
 
 /** Last, two direct routes into one card that still cross change places with their trunks. */

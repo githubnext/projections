@@ -4,12 +4,15 @@ import {routeRadius, routeTail} from '../../routes/s-bend.js'
 import {smoothRoute} from '../../routes/smooth.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import type {Spline} from '../../splines.js'
+import {straightRuns} from '../geometry.js'
 import {routeClearance, type RoutingContext, type Segment} from './context.js'
 
 interface Attempt {
   route: Spline
   score: number
   close: number
+  /** Lanes of routes drawn differently that this one's lane lies on (see `corridorAttempt`). */
+  hidden: number
   value: number
   crossings: number
 }
@@ -43,15 +46,19 @@ export function corridorRoute(ctx: RoutingContext, segment: Segment, own: readon
   const attempt = corridorAttempt(ctx, segment, own, first, last)
   let best: Attempt | undefined
   // The four shortest clear corridors.
-  const nearest = candidates
+  // A lane a route drawn differently already takes is shared only a track or two aside, so neither hides the other.
+  const shifted = candidates.flatMap(value =>
+    attempt.hides(value, first, last) ? [value, ...[1, -1, 2, -2].map(step => value + step * trackSpacing)] : [value],
+  )
+  const nearest = shifted
     .filter(value => !blocked(value))
     .toSorted((a, b) => Math.abs(a - across(start)) + Math.abs(a - across(end)) - Math.abs(b - across(start)) - Math.abs(b - across(end)))
-    .slice(0, 4)
-  // Shortest first: the first with no crossings and nothing beside it is the best there is.
+    .slice(0, 8)
+  // Shortest first: the first with no crossings, no lane on another's and nothing beside it is the best there is.
   for (const value of nearest) {
     const tried = attempt.route(value, first, last, best?.score)
     if (tried && (!best || tried.score < best.score)) best = tried
-    if (best && !best.crossings && !best.close) break
+    if (best && !best.crossings && !best.hidden && !best.close) break
   }
   // Turns beside another route's run move a track or two either way, where they keep the full radius.
   if (best?.close !== undefined && best.close !== 0) best = shiftTurns(ctx, segment, attempt, best, first, last, finish)
@@ -72,6 +79,21 @@ function corridorAttempt(ctx: RoutingContext, segment: Segment, own: readonly st
         Math.abs(run.along - position) < trackSpacing - 0.01 &&
         Math.min(run.high, Math.max(from, to)) - Math.max(run.low, Math.min(from, to)) > 2,
     ).length
+  // Lanes along the axis of routes drawn differently: a lane on one of them hides one line under the other.
+  const lanes = ctx.all().flatMap(other =>
+    other !== segment && other.route && (other.bundle ?? '') !== (segment.bundle ?? '')
+      ? straightRuns(other.route)
+          .filter(run => Math.abs(across(run.to) - across(run.from)) < 0.01)
+          .map(run => ({
+            across: across(run.from),
+            low: Math.min(ctx.along(run.from), ctx.along(run.to)),
+            high: Math.max(ctx.along(run.from), ctx.along(run.to)),
+          }))
+      : [],
+  )
+  const hides = (value: number, from: number, to: number) =>
+    lanes.filter(lane => Math.abs(lane.across - value) < trackSpacing - 0.01 && Math.min(lane.high, to) - Math.max(lane.low, from) > 2)
+      .length
   // An attempt that can't score below `beat` (the best so far) is dropped as soon as that is certain: each crossing
   // outweighs everything else, so counting stops at the first one too many.
   const route = (value: number, jog: number, turn: number, beat = Infinity): Attempt | undefined => {
@@ -80,8 +102,14 @@ function corridorAttempt(ctx: RoutingContext, segment: Segment, own: readonly st
     const smoothed = smoothRoute(course, axis, {lead: segment.lead})
     if (!smoothed || !clear(smoothed, own)) return undefined
     const close = crowded(jog, across(start), value) + crowded(turn, value, across(end))
+    const hidden = hides(value, jog, turn)
     const base =
-      close * 1e3 + Math.abs(value - across(start)) + Math.abs(value - across(end)) + Math.abs(jog - first) + Math.abs(turn - last)
+      hidden * 1e4 +
+      close * 1e3 +
+      Math.abs(value - across(start)) +
+      Math.abs(value - across(end)) +
+      Math.abs(jog - first) +
+      Math.abs(turn - last)
     // Clear of rounding: only an attempt certain to lose is dropped.
     const loses = (count: number) => count * 1e6 + base > beat + 1
     let crossings = 0
@@ -105,14 +133,15 @@ function corridorAttempt(ctx: RoutingContext, segment: Segment, own: readonly st
     if (loses(crossings)) return undefined
     const score =
       crossings * 1e6 +
+      hidden * 1e4 +
       close * 1e3 +
       Math.abs(value - across(start)) +
       Math.abs(value - across(end)) +
       Math.abs(jog - first) +
       Math.abs(turn - last)
-    return {route: smoothed, score, close, value, crossings}
+    return {route: smoothed, score, close, hidden, value, crossings}
   }
-  return {route, crowded}
+  return {route, crowded, hides}
 }
 
 /** The best corridor route's turns moved a track or two either way, off another route's run. */

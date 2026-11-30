@@ -148,6 +148,7 @@ export type ProbeCall =
   | 'frames'
   | 'labels'
   | 'pixels'
+  | 'lines'
   | 'routes'
   | 'viewport'
 
@@ -309,6 +310,17 @@ export interface CoveredFrame {
   fill?: string
   /** The rule drawing in the kit frame's `::after`: its selector and what it sets there. */
   rule?: string
+}
+
+/** Two lines drawn in different colors along one another, so one hides the other (probe call `lines`). */
+export interface HiddenLine {
+  /** The lines' entities (or the lines), described. */
+  line: string
+  other: string
+  /** How far they run together, in CSS px, and where (the stretch's ends, in the page's CSS px). */
+  length: number
+  from: {x: number; y: number}
+  to: {x: number; y: number}
 }
 
 /** A painted box centred in a bar, chip or button off whole pixels (probe call `pixels`). */

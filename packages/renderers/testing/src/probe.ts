@@ -10,6 +10,7 @@ import {
   nestedAccents,
   offCentreLabels,
   offPixelChildren,
+  hiddenLines,
   clickBackground,
   clickEntity,
   clippedContent,
@@ -65,6 +66,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   frames: () => [...coveredFrames(), ...claimedOverlays()],
   labels: () => offCentreLabels(),
   pixels: () => offPixelChildren(),
+  lines: () => hiddenLines(),
   routes: () => linkRoutes(),
 }
 

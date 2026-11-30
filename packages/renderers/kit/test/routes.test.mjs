@@ -471,7 +471,17 @@ test('diff mode draws the union with the same drafted routes and touching arrowh
   }
 })
 
-test("diff mode, as drafted: every stretch an axis-aligned line or a quarter circle at the standard radius, parallel runs a track apart, no crossings among a card's own routes", async () => {
+/** How the diff draws an edge: a rewired relationship's old route removed and its new one added, else its change. */
+const drawn = edge =>
+  edge.part === 'before'
+    ? 'removed'
+    : edge.part === 'after'
+      ? 'added'
+      : edge.renamed && edge.status === 'unchanged'
+        ? 'renamed'
+        : edge.status
+
+test("diff mode, as drafted: every stretch an axis-aligned line or a quarter circle at the standard radius, parallel runs a track apart, no crossings among a card's own routes drawn alike", async () => {
   const subjects = [
     ['terraform', infrastructure],
     ['azure', infrastructure],
@@ -493,7 +503,9 @@ test("diff mode, as drafted: every stretch an axis-aligned line or a quarter cir
     for (let i = 0; i < edges.length; i++) {
       for (let j = i + 1; j < edges.length; j++) {
         const [a, b] = [edges[i], edges[j]]
-        if (a.fromId !== b.fromId) continue
+        // Routes drawn differently (a removed one and a plain one) leave from ports of their own rather than hide one
+        // under the other, and may cross; routes drawn alike never do.
+        if (a.fromId !== b.fromId || drawn(a) !== drawn(b)) continue
         const shared = [a.points[0], b.points[0], ...(a.toId === b.toId ? [a.points.at(-1), b.points.at(-1)] : [])]
         if (routesCross(a.points, b.points, shared, 6)) issues.push(`${a.key} crosses ${b.key}, which leaves the same card`)
       }

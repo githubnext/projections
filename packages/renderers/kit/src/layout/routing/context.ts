@@ -4,6 +4,7 @@ import {polylinesCross} from '../../routes/crossings.js'
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
+import {leaveByBundle} from './departures.js'
 
 export interface RouteBox {
   /** Centre. */
@@ -55,6 +56,8 @@ export interface Segment {
   around?: boolean
   /** Leaves its card's out face across from its port (see `slide`), being the card's only route out. */
   slides?: boolean
+  /** How its relationship's route is drawn (`LayoutEdge.bundle`): only routes of one bundle share a port. */
+  bundle?: string | undefined
 }
 
 export interface RoutingContext {
@@ -120,7 +123,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     const keys = input.parts.get(edge.id)!
     const list = keys.map((key, index): Segment => {
       const {from, to} = input.ends.get(key)!
-      return {key, from, to, lead: index === keys.length - 1, start: outPort(from)}
+      return {key, from, to, lead: index === keys.length - 1, start: outPort(from), bundle: edge.bundle}
     })
     for (const segment of list) {
       if (!cards.has(segment.to)) segment.end = {x: box(segment.to).x, y: box(segment.to).y}
@@ -141,6 +144,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     ...(arriving.get(segment.to) ?? []),
     ...(leaving.get(segment.from) ?? []).filter(other => other.to !== segment.to),
   ]
+  leaveByBundle(every, cards, {along, across, at, box, breadth, outPort})
   const leavers = new Map<string, number>()
   for (const segment of all()) leavers.set(segment.from, (leavers.get(segment.from) ?? 0) + 1)
   for (const segment of all()) {

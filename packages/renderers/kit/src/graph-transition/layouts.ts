@@ -3,6 +3,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Point} from '../edge-arrows.js'
 import {cardHeight, cardWidth, compareIds, layoutGraph, type GraphLayout, type LayoutEdge, type LayoutNode} from '../layout.js'
+import {classifyChange} from '../emphasis.js'
 import type {ComparisonModel} from '../model.js'
 import type {GraphTransitionOptions} from '../graph-transition.js'
 import type {Timing} from './timing.js'
@@ -34,20 +35,28 @@ export function stageLayout(
    * relationship of either revision whose endpoints are both present keeps
    * shaping the layout, so dropping a link between survivors before its
    * replacement arrives never strands a card in a rank that implies a
-   * structure neither revision has.
+   * structure neither revision has. Each carries how it is drawn (`LayoutEdge.bundle`), so differently drawn routes
+   * never share a port or a trunk: its relationship's change, except that the diff draws a rewired relationship's old
+   * route removed and its new one added (see `diffFrame`) where the animation draws both as the relationship's own.
+   * One key holds in every layout, as a frame of either mode may take its routes from any of them.
    */
   function graphEdges(active: Set<string>, moment: number, bridge = false): LayoutEdge[] {
     const result: LayoutEdge[] = []
     for (const {change, old, next, same, oldEvent, nextEvent} of edgeAliases) {
+      const own = classifyChange(change)
+      // How the diff draws it, then the animation, when they differ.
+      const bundle = (diff: string) => (diff === own ? (own === 'unchanged' ? {} : {bundle: own}) : {bundle: `${diff}/${own}`})
       if (same && old) {
-        if (active.has(old.from) && active.has(old.to)) result.push({...old, id: change.id, kind: displayed(change, moment).kind})
+        if (active.has(old.from) && active.has(old.to)) {
+          result.push({...old, id: change.id, kind: displayed(change, moment).kind, ...bundle(own)})
+        }
         continue
       }
       if (old && (bridge || moment < oldEvent) && active.has(old.from) && active.has(old.to)) {
-        result.push({...old, id: `${change.id}:before`, kind: change.before!.kind})
+        result.push({...old, id: `${change.id}:before`, kind: change.before!.kind, ...bundle(next ? 'removed' : own)})
       }
       if (next && (bridge || moment >= nextEvent) && active.has(next.from) && active.has(next.to)) {
-        result.push({...next, id: `${change.id}:after`, kind: change.after!.kind})
+        result.push({...next, id: `${change.id}:after`, kind: change.after!.kind, ...bundle(old ? 'added' : own)})
       }
     }
     return result

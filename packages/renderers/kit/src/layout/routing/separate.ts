@@ -58,8 +58,9 @@ function overlappingClusters(runs: ReadonlyMap<Segment, Run>): Segment[][] {
   const overlapping = (a: Segment, b: Segment) => {
     const p = runs.get(a)!,
       q = runs.get(b)!
-    // Routes leaving one port the same way share their first stretch: a trunk (lined up separately), not an overlap.
-    if (p.sign === q.sign && Math.hypot(a.start.x - b.start.x, a.start.y - b.start.y) < 0.5) return false
+    // Routes leaving one port the same way are one trunk: always in one group, so the group moves them as one (a group
+    // of one trunk has nothing to separate).
+    if (p.sign === q.sign && Math.hypot(a.start.x - b.start.x, a.start.y - b.start.y) < 0.5) return true
     return Math.abs(p.along - q.along) < trackSpacing && Math.min(p.high, q.high) - Math.max(p.low, q.low) > 2
   }
   const members = [...runs.keys()]

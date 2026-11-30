@@ -27,7 +27,7 @@ export interface Folded {
 /**
  * The model with each NuGet project and its one target framework drawn as one card, when every project targets
  * exactly one framework, the same row in both revisions, and neither changes by itself (both exist in the same
- * revisions, and neither is modified). The card is the framework's (whose `direct-dependency` relationships it draws,
+ * revisions, and neither is modified or renamed). The card is the framework's (whose `direct-dependency` relationships it draws,
  * and which selecting it selects), shown as its project: the project's kind and name, with the framework at the right
  * of its kind line, where a package shows its version. That saves a column of framework cards that would each repeat
  * their project, so the common .NET graph reads project, packages, transitive packages. A project with several
@@ -52,8 +52,7 @@ export function foldTargetFrameworks(model: ComparisonModel): Folded {
       sideOf(project).kind === 'project' &&
       frameworksOf.get(project.id)?.size === 1 &&
       sameRevisions(project, framework) &&
-      project.status !== 'modified' &&
-      framework.status !== 'modified'
+      [project, framework].every(row => row.status !== 'modified' && row.renamed !== true)
     if (!foldable) return none
     projects.set(project.id, framework.id)
   }

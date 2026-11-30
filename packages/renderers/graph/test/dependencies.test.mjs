@@ -170,7 +170,7 @@ test('a fold keeps every change: steps leave out only the folded projects, and a
   assert.ok(grown.model.steps.some(step => step.entities.includes('nuget-target:Worker:net9.0')))
 })
 
-test('a project with several target frameworks, or one retargeted, keeps every project and framework a card, in every project', async () => {
+test('a project with several target frameworks, or one retargeted or renamed, keeps every project and framework a card, in every project', async () => {
   const entity = (id, kind, label = id.split(':').at(-1)) => ({id, kind, label, data: kind === 'package' ? {version: '1.0.0'} : {}})
   const edge = (kind, from, to) => ({id: `${kind}:${from}:${to}`, kind, from, to})
   const graph = frameworks => ({
@@ -207,6 +207,13 @@ test('a project with several target frameworks, or one retargeted, keeps every p
   for (const id of ['nuget-target:Api:net8.0', 'nuget-target:Api:net9.0']) assert.ok(ids(retargeted).includes(id), id)
   // One framework each: both fold.
   assert.deepEqual(projects(dependencyView(extractionModel(graph(['net9.0'])), [], new Set())), [])
+  // A renamed project keeps its card, so its rename shows.
+  const model9 = extractionModel(graph(['net9.0']))
+  const renamed = {
+    ...model9,
+    entities: model9.entities.map(row => (row.id === 'nuget-project:Api' ? {...row, renamed: true} : row)),
+  }
+  assert.deepEqual(projects(dependencyView(renamed, [], new Set())), ['nuget-project:Api', 'nuget-project:Cli'])
 })
 
 test('Swift package targets and products are roots; the packages they use are direct dependencies', () => {

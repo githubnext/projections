@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {expect, test} from '@playwright/test'
-import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {paneStatusSuite} from '../../kit/browser/status.js'
 
@@ -193,6 +193,20 @@ test("the host's selection, hover and filter of a project find it on its framewo
   await renderer.filter({query: '', changesOnly: false, ids: [project], scope: null})
   await expect(polly).toHaveAttribute('data-projections-filtered', '')
   await expect(card).not.toHaveAttribute('data-projections-filtered', '')
+})
+
+test('a project and its framework, both annotated, badge their card side by side', async ({page}) => {
+  await page.goto(harnessInspector().page({scenario: 'graph/nuget-library', annotate: '', mode: 'animated'}))
+  await expect(page.locator('.ph')).toHaveAttribute('data-renderer-status', 'ready')
+  const frame = page.frameLocator('iframe.ph-frame')
+  const badges = ['nuget-project:Orders.Storage', 'nuget-target:Orders.Storage:net9.0'].map(id =>
+    frame.locator(`[data-projections-annotation="${id}"]`),
+  )
+  for (const badge of badges) await expect(badge).toBeVisible()
+  const [project, framework] = await Promise.all(badges.map(badge => badge.boundingBox()))
+  if (!project || !framework) throw new Error('A badge is not drawn.')
+  const overlaps = project.x < framework.x + framework.width && framework.x < project.x + project.width
+  expect(overlaps && project.y < framework.y + framework.height && framework.y < project.y + project.height).toBe(false)
 })
 
 test('the first paint the renderer acknowledges is drawn at its final fit', async ({page}, info) => {

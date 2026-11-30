@@ -37,7 +37,7 @@
  * never inherited), so an edge drawn over its content (the kit's frame) can
  * give way to the ring: an outline paints under positioned descendants.
  */
-import {elementsPresenting} from './entity-aliases.js'
+import {elementsPresenting, entityAliasesAttribute} from './entity-aliases.js'
 
 /** Set by the SDK on the units (and ring-with pieces) of the hovered entity. */
 export const ringHoverAttribute = 'data-projections-ring-hover'
@@ -223,7 +223,7 @@ export function connectRings(view: Window, options: RingOptions = {}): RingContr
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: [attribute, unitAttribute, ringWithAttribute],
+    attributeFilter: [attribute, entityAliasesAttribute, unitAttribute, ringWithAttribute],
   })
   const onFocus = () => schedule()
   document.addEventListener('focusin', onFocus, true)

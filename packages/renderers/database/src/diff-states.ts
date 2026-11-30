@@ -4,6 +4,7 @@ import {sameValue, type ComparisonModel} from '@githubnext/projections-renderer-
 import {buildModel} from './schema-model.js'
 import {enumValues, isEnum} from './vocabulary.js'
 import type {SchemaModel, SchemaState} from './schema.js'
+import {roleChanges} from './role-lines.js'
 import {columnChanges, keyChanges, markerChanges, both, type ChangeLine} from './change-lines.js'
 
 /** An enum's values in both revisions: After's order, each removed value after the value it followed in Before. */
@@ -102,6 +103,14 @@ export function analyse(model: ComparisonModel): Analysis {
       const found = kind === 'key' ? keyChanges(row) : columnChanges(row)
       if (found.length) lines.set(id, found)
     }
+  }
+  // A column of both revisions that gains or loses a key role says so under it (`Now a foreign key to Order`): its row
+  // reads as modified, not as the key's arrival or departure.
+  for (const column of new Set([...before.roles.keys(), ...after.roles.keys()])) {
+    const row = rows.get(column)
+    if (!row || !both(row) || !owner.has(column)) continue
+    const found = roleChanges(column, before, after, states)
+    if (found.length) lines.set(column, [...(lines.get(column) ?? []), ...found])
   }
   for (const [column, marker] of union.markers) {
     if (!marker.key || !owner.has(column)) continue

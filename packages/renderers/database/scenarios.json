@@ -12,6 +12,13 @@
       "after": "fixtures/prisma-shop-after.json"
     },
     {
+      "id": "payments",
+      "title": "Prisma: an existing column becomes a foreign key",
+      "description": "A payments worker arrives: Payment.orderId, already a column, now references Order, and its unique constraint goes. The orderId row reads as modified with a note saying it is now a foreign key, not as an added column.",
+      "before": "fixtures/payments-before.json",
+      "after": "fixtures/payments-after.json"
+    },
+    {
       "id": "django-library",
       "title": "Django: publishers and loans",
       "description": "A Django library app read by django-schema from its model registry: a Publisher table arrives and books gain a nullable foreign key to it, author names widen to 200 characters, page counts become a PositiveIntegerField and the check constraint it replaces is dropped, and loans gain a member/due-date index.",

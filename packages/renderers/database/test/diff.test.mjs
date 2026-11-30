@@ -320,3 +320,25 @@ for (const [what, edit] of [
     assert.ok(references.includes('Order → Customer'), `the link reaches Customer: ${references}`)
   })
 }
+
+test('a column that only gains or loses a key role reads as modified, with the role in words', async () => {
+  // Payment.orderId stays; at After a foreign key to Order covers it (and its unique constraint goes).
+  const orderId = 'column:table%3A%2FPayment/orderId'
+  const scenario = scenarios.find(item => item.id === 'payments')
+  const [before, after] = [load(scenario.before), load(scenario.after)]
+  for (const [from, to, word, key] of [
+    [before, after, 'Now a foreign key to Order', 'added'],
+    [after, before, 'No longer a foreign key to Order', 'removed'],
+  ]) {
+    const model = comparisonModel(from, to, await engine.compare(from, to))
+    assert.equal(row(model, orderId).status, 'unchanged', 'the column itself is unchanged')
+    assert.deepEqual(analyse(model).lines.get(orderId), [{key: 'role', word}])
+    const html = render(model, true)
+    const own = html.slice(html.indexOf(`data-entity-id="${orderId}"`) - 200, html.indexOf(word) + word.length)
+    assert.match(own, /<div[^>]*data-change="modified"[^>]*data-entity-id="column|data-entity-id="column[^>]*data-change="modified"/u)
+    // The row's status is Modified; only the FK marker carries the key's own arrival or departure.
+    assert.match(own, /data-change-status="modified"/u)
+    assert.doesNotMatch(own, /data-change-status="(added|removed)"/u)
+    assert.match(own, new RegExp(`class="database-key database-marker[^"]*"[^>]*data-change="${key}"`, 'u'))
+  }
+})

@@ -53,7 +53,7 @@ Built-in Projections database renderer: relationship-aware ERD cards with staged
 - Handles: `database`, `schema`
 - Comparison modes: `diff`, `side-by-side`, `animated`, `swipe`
 - Package: `@githubnext/projections-renderer-database`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/database/scenarios.json)): Prisma: addresses and order states; Django: publishers and loans; Prisma: tables that reference each other; Postgres extensions beside the tables; Organizations arrive; Users table removed, types tightened; Invoicing schema
+- Example scenarios ([`scenarios.json`](../../packages/renderers/database/scenarios.json)): Prisma: addresses and order states; Prisma: an existing column becomes a foreign key; Django: publishers and loans; Prisma: tables that reference each other; Postgres extensions beside the tables; Organizations arrive; Users table removed, types tightened; Invoicing schema
 
 ## `dependency-injection`
 

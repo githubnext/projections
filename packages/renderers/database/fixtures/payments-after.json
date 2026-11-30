@@ -1,0 +1,1781 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/Customer",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCustomer/cardToken",
+      "kind": "column",
+      "label": "cardToken"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Customer",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCustomer/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Customer",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCustomer/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "now"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Order",
+        "type": "DateTime",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrder/createdAt",
+      "kind": "column",
+      "label": "createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Order",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrder/customerId",
+      "kind": "column",
+      "label": "customerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Order",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrder/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Order",
+        "type": "enum:OrderStatus",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrder/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Order",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrder/totalCents",
+      "kind": "column",
+      "label": "totalCents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/OrderLine",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrderLine/orderId",
+      "kind": "column",
+      "label": "orderId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/OrderLine",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrderLine/quantity",
+      "kind": "column",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/OrderLine",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrderLine/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/OrderLine",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FOrderLine/unitPriceCents",
+      "kind": "column",
+      "label": "unitPriceCents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/Payment",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayment/chargeId",
+      "kind": "column",
+      "label": "chargeId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "now"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payment",
+        "type": "DateTime",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayment/createdAt",
+      "kind": "column",
+      "label": "createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payment",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayment/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Payment",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPayment/orderId",
+      "kind": "column",
+      "label": "orderId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Product",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProduct/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Product",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProduct/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Product",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProduct/stock",
+      "kind": "column",
+      "label": "stock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Customer",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCustomer/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "email"
+          }
+        ],
+        "table": "table:/Customer",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCustomer/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "customerId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Order",
+        "target": "table:/Customer",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FOrder/foreign-key/%5B%22customerId%22%5D/table%3A%2FCustomer",
+      "kind": "constraint",
+      "label": "foreign-key (customerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Order",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FOrder/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "orderId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/OrderLine",
+        "target": "table:/Order",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FOrderLine/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder",
+      "kind": "constraint",
+      "label": "foreign-key (orderId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "orderId"
+          },
+          {
+            "name": "sku"
+          }
+        ],
+        "table": "table:/OrderLine",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FOrderLine/primary-key/%5B%22orderId%22%2C%22sku%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (orderId, sku)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "orderId"
+        ],
+        "onDelete": "Cascade",
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Payment",
+        "target": "table:/Order",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPayment/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder",
+      "kind": "constraint",
+      "label": "foreign-key (orderId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Payment",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPayment/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "chargeId"
+          }
+        ],
+        "table": "table:/Payment",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPayment/unique/%5B%22chargeId%22%5D",
+      "kind": "constraint",
+      "label": "unique (chargeId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Product",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProduct/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "sku"
+          }
+        ],
+        "table": "table:/Product",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProduct/unique/%5B%22sku%22%5D",
+      "kind": "constraint",
+      "label": "unique (sku)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "AWAITING_PAYMENT",
+          "PAID",
+          "SHIPPED",
+          "PAYMENT_FAILED",
+          "CANCELLED"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "enum:OrderStatus",
+      "kind": "enum",
+      "label": "OrderStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "table:/Customer",
+      "kind": "table",
+      "label": "Customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "table:/Order",
+      "kind": "table",
+      "label": "Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "table:/OrderLine",
+      "kind": "table",
+      "label": "OrderLine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "table:/Payment",
+      "kind": "table",
+      "label": "Payment"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "id": "table:/Product",
+      "kind": "table",
+      "label": "Product"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "packages/database/schema.prisma"
+    ]
+  },
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCustomer/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FCustomer%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FCustomer%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCustomer/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCustomer/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FCustomer%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253A%252FCustomer%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCustomer/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FOrder/foreign-key/%5B%22customerId%22%5D/table%3A%2FCustomer",
+      "id": "constrains:constraint%3Atable%253A%252FOrder%2Fforeign-key%2F%255B%2522customerId%2522%255D%2Ftable%253A%252FCustomer/column%3Atable%253A%252FOrder%2FcustomerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FOrder/customerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FOrder/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FOrder%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FOrder%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FOrder/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FOrderLine/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder",
+      "id": "constrains:constraint%3Atable%253A%252FOrderLine%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder/column%3Atable%253A%252FOrderLine%2ForderId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FOrderLine/orderId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FOrderLine/primary-key/%5B%22orderId%22%2C%22sku%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FOrderLine%2Fprimary-key%2F%255B%2522orderId%2522%252C%2522sku%2522%255D/column%3Atable%253A%252FOrderLine%2ForderId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FOrderLine/orderId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FOrderLine/primary-key/%5B%22orderId%22%2C%22sku%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FOrderLine%2Fprimary-key%2F%255B%2522orderId%2522%252C%2522sku%2522%255D/column%3Atable%253A%252FOrderLine%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FOrderLine/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayment/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder",
+      "id": "constrains:constraint%3Atable%253A%252FPayment%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder/column%3Atable%253A%252FPayment%2ForderId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPayment/orderId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayment/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FPayment%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FPayment%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPayment/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayment/unique/%5B%22chargeId%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FPayment%2Funique%2F%255B%2522chargeId%2522%255D/column%3Atable%253A%252FPayment%2FchargeId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPayment/chargeId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProduct/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FProduct%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FProduct%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProduct/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProduct/unique/%5B%22sku%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FProduct%2Funique%2F%255B%2522sku%2522%255D/column%3Atable%253A%252FProduct%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProduct/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Customer",
+      "id": "contains:table%3A%2FCustomer/column%3Atable%253A%252FCustomer%2FcardToken/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCustomer/cardToken"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Customer",
+      "id": "contains:table%3A%2FCustomer/column%3Atable%253A%252FCustomer%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCustomer/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Customer",
+      "id": "contains:table%3A%2FCustomer/column%3Atable%253A%252FCustomer%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCustomer/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Customer",
+      "id": "contains:table%3A%2FCustomer/constraint%3Atable%253A%252FCustomer%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCustomer/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Customer",
+      "id": "contains:table%3A%2FCustomer/constraint%3Atable%253A%252FCustomer%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCustomer/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Order",
+      "id": "contains:table%3A%2FOrder/column%3Atable%253A%252FOrder%2FcreatedAt/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrder/createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Order",
+      "id": "contains:table%3A%2FOrder/column%3Atable%253A%252FOrder%2FcustomerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrder/customerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Order",
+      "id": "contains:table%3A%2FOrder/column%3Atable%253A%252FOrder%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrder/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Order",
+      "id": "contains:table%3A%2FOrder/column%3Atable%253A%252FOrder%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrder/status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Order",
+      "id": "contains:table%3A%2FOrder/column%3Atable%253A%252FOrder%2FtotalCents/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrder/totalCents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Order",
+      "id": "contains:table%3A%2FOrder/constraint%3Atable%253A%252FOrder%2Fforeign-key%2F%255B%2522customerId%2522%255D%2Ftable%253A%252FCustomer/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FOrder/foreign-key/%5B%22customerId%22%5D/table%3A%2FCustomer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Order",
+      "id": "contains:table%3A%2FOrder/constraint%3Atable%253A%252FOrder%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FOrder/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/OrderLine",
+      "id": "contains:table%3A%2FOrderLine/column%3Atable%253A%252FOrderLine%2ForderId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrderLine/orderId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/OrderLine",
+      "id": "contains:table%3A%2FOrderLine/column%3Atable%253A%252FOrderLine%2Fquantity/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrderLine/quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/OrderLine",
+      "id": "contains:table%3A%2FOrderLine/column%3Atable%253A%252FOrderLine%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrderLine/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/OrderLine",
+      "id": "contains:table%3A%2FOrderLine/column%3Atable%253A%252FOrderLine%2FunitPriceCents/",
+      "kind": "contains",
+      "to": "column:table%3A%2FOrderLine/unitPriceCents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/OrderLine",
+      "id": "contains:table%3A%2FOrderLine/constraint%3Atable%253A%252FOrderLine%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FOrderLine/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/OrderLine",
+      "id": "contains:table%3A%2FOrderLine/constraint%3Atable%253A%252FOrderLine%2Fprimary-key%2F%255B%2522orderId%2522%252C%2522sku%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FOrderLine/primary-key/%5B%22orderId%22%2C%22sku%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Payment",
+      "id": "contains:table%3A%2FPayment/column%3Atable%253A%252FPayment%2FchargeId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayment/chargeId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Payment",
+      "id": "contains:table%3A%2FPayment/column%3Atable%253A%252FPayment%2FcreatedAt/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayment/createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Payment",
+      "id": "contains:table%3A%2FPayment/column%3Atable%253A%252FPayment%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayment/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Payment",
+      "id": "contains:table%3A%2FPayment/column%3Atable%253A%252FPayment%2ForderId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPayment/orderId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Payment",
+      "id": "contains:table%3A%2FPayment/constraint%3Atable%253A%252FPayment%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPayment/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Payment",
+      "id": "contains:table%3A%2FPayment/constraint%3Atable%253A%252FPayment%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPayment/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Payment",
+      "id": "contains:table%3A%2FPayment/constraint%3Atable%253A%252FPayment%2Funique%2F%255B%2522chargeId%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPayment/unique/%5B%22chargeId%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Product",
+      "id": "contains:table%3A%2FProduct/column%3Atable%253A%252FProduct%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProduct/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Product",
+      "id": "contains:table%3A%2FProduct/column%3Atable%253A%252FProduct%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProduct/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Product",
+      "id": "contains:table%3A%2FProduct/column%3Atable%253A%252FProduct%2Fstock/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProduct/stock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Product",
+      "id": "contains:table%3A%2FProduct/constraint%3Atable%253A%252FProduct%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProduct/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "table:/Product",
+      "id": "contains:table%3A%2FProduct/constraint%3Atable%253A%252FProduct%2Funique%2F%255B%2522sku%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProduct/unique/%5B%22sku%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FOrder/status",
+      "id": "enum-type:column%3Atable%253A%252FOrder%2Fstatus/enum%3AOrderStatus/",
+      "kind": "enum-type",
+      "to": "enum:OrderStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FOrder/customerId",
+      "id": "foreign-key:column%3Atable%253A%252FOrder%2FcustomerId/column%3Atable%253A%252FCustomer%2Fid/constraint%3Atable%253A%252FOrder%2Fforeign-key%2F%255B%2522customerId%2522%255D%2Ftable%253A%252FCustomer",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FCustomer/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FOrderLine/orderId",
+      "id": "foreign-key:column%3Atable%253A%252FOrderLine%2ForderId/column%3Atable%253A%252FOrder%2Fid/constraint%3Atable%253A%252FOrderLine%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FOrder/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FPayment/orderId",
+      "id": "foreign-key:column%3Atable%253A%252FPayment%2ForderId/column%3Atable%253A%252FOrder%2Fid/constraint%3Atable%253A%252FPayment%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FOrder/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FOrder/foreign-key/%5B%22customerId%22%5D/table%3A%2FCustomer",
+      "id": "references:constraint%3Atable%253A%252FOrder%2Fforeign-key%2F%255B%2522customerId%2522%255D%2Ftable%253A%252FCustomer/table%3A%2FCustomer/",
+      "kind": "references",
+      "to": "table:/Customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FOrderLine/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder",
+      "id": "references:constraint%3Atable%253A%252FOrderLine%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder/table%3A%2FOrder/",
+      "kind": "references",
+      "to": "table:/Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "packages/database/schema.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPayment/foreign-key/%5B%22orderId%22%5D/table%3A%2FOrder",
+      "id": "references:constraint%3Atable%253A%252FPayment%2Fforeign-key%2F%255B%2522orderId%2522%255D%2Ftable%253A%252FOrder/table%3A%2FOrder/",
+      "kind": "references",
+      "to": "table:/Order"
+    }
+  ],
+  "schema": "database/v0"
+}

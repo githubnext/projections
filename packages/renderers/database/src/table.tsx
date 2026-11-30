@@ -226,20 +226,20 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   const {props, rowBadges, wrap, text} = card
   const {change: column, entity: version, top, height, opacity, marker, lines, slots} = row
   const fits = oneLine(slots?.[0] ?? height)
-  const emphasis = props.emphasis(column)
-  const columnEmphasis = rowBadges ? emphasis : 0
   const selected = props.selectedId === column.id
-  const marked = mark(card, column, lines, emphasis)
   const type = columnType(version)
   // A column's key marker is the single-column key or foreign-key constraint it stands for: selectable, with its own status.
   const markerChange = marker?.change
   const markerChanged = markerChange !== undefined && isChanged(markerChange)
   const markerEmphasis = markerChanged ? props.emphasis(markerChange) : 0
   const markerTint = rowBadges ? markerEmphasis : 0
-  const glyph =
-    !isChanged(column) && markerChanged && markerTint > 0.01
-      ? {change: markerChange, emphasis: markerTint}
-      : {change: column, emphasis: columnEmphasis}
+  // A column that stays while its key changes, or it gains or loses a key role, is modified: the row never claims the
+  // key's own arrival or departure (that is the marker's), and its lines say what changed (`Now a foreign key to Order`).
+  const keyed = !isChanged(column) && (markerChanged || lines?.some(line => line.key === 'role') === true)
+  const shown: EntityChange<Entity> = keyed ? {...column, status: 'modified'} : column
+  const emphasis = keyed && markerChanged ? markerEmphasis : props.emphasis(shown)
+  const marked = mark(card, shown, lines, emphasis)
+  const glyph = {change: shown, emphasis: rowBadges ? emphasis : 0}
   return (
     <div
       role="presentation"
@@ -270,7 +270,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
           </span>
           <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} />
           {/* A row of a wholly added or removed table shows its table's status; assistive technology still hears its own. */}
-          {!rowBadges && emphasis > 0.05 && isChanged(column) && <span className="sr-only">{describeColumn(column)}</span>}
+          {!rowBadges && emphasis > 0.05 && isChanged(shown) && <span className="sr-only">{describeColumn(shown)}</span>}
         </>,
         lines,
         [version.label, baseType(version)],

@@ -87,7 +87,10 @@ times so nothing moves when it appears: each table header ends in a status cell
 with the word (`+ Added`, `− Removed`, `~ Modified`, `→ Renamed`); each column,
 key and value row ends in a two-character glyph cell (`+ − ~ →`), with the word
 for assistive technology and as its tooltip, so types keep nearly all their room
-(a column whose own marker constraint changed shows that change); and each free
+(a column that stays while its marker constraint changes, or while it gains or
+loses a key role, is modified: its glyph says `~`, never the constraint's own
+`+` or `−`, which its marker carries, and the diff says the role under it, such
+as `Now a foreign key to Order` or `No longer the primary key`); and each free
 tag has a status tab under it. Rows of a wholly added or removed table share
 their table's status (screen readers still hear each row's). Leaving links are
 dashed while emphasized. Status text, link colors and tag tints use only the

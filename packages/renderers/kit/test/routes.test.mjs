@@ -630,8 +630,13 @@ test('ports on a side divide it evenly (two routes enter at its thirds), clear o
         )
         for (const [i, p] of list.entries()) {
           for (const q of list.slice(i + 1)) {
-            // In diff mode, routes drawn differently may cross (see the diff drafting test); none else may.
-            if (p.edge.drawn !== q.edge.drawn && routesCross(p.route, q.route, [p.route.at(-1), q.route.at(-1)], 3)) continue
+            // In diff mode, routes drawn differently may cross (see the diff drafting test); none else may, anywhere: an
+            // order sampled where the later turns can't see a crossing before it.
+            const shared = [p.route.at(-1), q.route.at(-1), ...(p.edge.from === q.edge.from ? [p.route[0]] : [])]
+            if (routesCross(p.route, q.route, shared, shared.length > 2 ? 6 : 3)) {
+              if (p.edge.drawn === q.edge.drawn) issues.push(`${p.edge.id} crosses ${q.edge.id}`)
+              continue
+            }
             const level = Math.max(turning(p.route), turning(q.route))
             const order = at(p.route, level) - at(q.route, level)
             if (Math.abs(order) > 0.5 && Math.sign(order) !== Math.sign(across(p.route.at(-1)) - across(q.route.at(-1)))) {

@@ -52,6 +52,8 @@ struct Field {
     on: &'static str,
     name: String,
     kind: String,
+    /// The kinds whose `data` it types, in the schema's order; none for every kind.
+    applies: Option<Vec<String>>,
     required: Required,
 }
 
@@ -125,12 +127,24 @@ fn walk(node: &Value, on: Option<&'static str>, kinds: Option<&[String]>, fields
                         (true, Some(kinds)) => Required::On(kinds.to_vec()),
                         (true, None) => Required::Always,
                     };
+                    let applies = kinds.map(<[String]>::to_vec);
                     match fields.iter_mut().find(|field| field.on == on && field.name == *name) {
-                        Some(field) => field.required = merge(std::mem::replace(&mut field.required, Required::Never), here),
+                        Some(field) => {
+                            field.required = merge(std::mem::replace(&mut field.required, Required::Never), here);
+                            field.applies = match (field.applies.take(), applies) {
+                                (Some(mut a), Some(b)) => {
+                                    let more: Vec<String> = b.into_iter().filter(|kind| !a.contains(kind)).collect();
+                                    a.extend(more);
+                                    Some(a)
+                                }
+                                _ => None,
+                            };
+                        }
                         None => fields.push(Field {
                             on,
                             name: name.clone(),
                             kind: kind(schema),
+                            applies,
                             required: here,
                         }),
                     }
@@ -148,9 +162,8 @@ fn merge(a: Required, b: Required) -> Required {
     match (a, b) {
         (Required::Always, _) | (_, Required::Always) => Required::Always,
         (Required::On(mut a), Required::On(b)) => {
-            a.extend(b);
-            a.sort();
-            a.dedup();
+            let more: Vec<String> = b.into_iter().filter(|kind| !a.contains(kind)).collect();
+            a.extend(more);
             Required::On(a)
         }
         (Required::On(kinds), Required::Never) | (Required::Never, Required::On(kinds)) => Required::On(kinds),
@@ -185,15 +198,27 @@ fn kind(schema: &Value) -> String {
 }
 
 fn describe(field: &Field, definitions: &Value) -> String {
+    let named = |kinds: &[String]| list(&kinds.iter().map(|kind| format!("`{kind}`")).collect::<Vec<_>>());
+    // Typed on some kinds only: other kinds' `data` may use the name freely.
+    let applies = field
+        .applies
+        .as_deref()
+        .map(|kinds| format!(" on {}", named(kinds)))
+        .unwrap_or_default();
     let required = match &field.required {
         Required::Always => ", required".to_owned(),
-        Required::On(kinds) => format!(
-            ", required on {}",
-            list(&kinds.iter().map(|kind| format!("`{kind}`")).collect::<Vec<_>>())
-        ),
+        Required::On(kinds)
+            if field
+                .applies
+                .as_deref()
+                .is_some_and(|applies| applies.len() == kinds.len() && applies.iter().all(|kind| kinds.contains(kind))) =>
+        {
+            ", required".to_owned()
+        }
+        Required::On(kinds) => format!(", required on {}", named(kinds)),
         Required::Never => String::new(),
     };
-    let mut text = format!("`data.{}` ({}{required})", field.name, field.kind);
+    let mut text = format!("`data.{}` ({}{applies}{required})", field.name, field.kind);
     // A closed object it refers to: no fields beyond its own, and the ones it requires.
     let closed = field
         .kind
@@ -239,7 +264,7 @@ mod tests {
     fn api_s_contract_is_closed_with_its_required_facts() {
         let api = note("api/v0").unwrap();
         assert!(
-            api.contains("on entities, `data.signature` (string, required on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`)"),
+            api.contains("on entities, `data.signature` (string on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`, required)"),
             "{api}"
         );
         assert!(
@@ -252,10 +277,18 @@ mod tests {
         assert!(note("metrics/v0").unwrap().contains("`data.value` (number, required)"));
         let database = note("database/v0").unwrap();
         assert!(database.contains("; and on relationships, `data.columns`"), "{database}");
-        assert!(database.contains("`data.type` (string, required on `column`)"), "{database}");
+        assert!(database.contains("`data.nullable` (boolean on `column`)"), "{database}");
+        assert!(
+            database.contains("`data.type` (string on `column` and `constraint`, required on `column`)"),
+            "{database}"
+        );
+        assert!(
+            database.contains("`data.columns` (array of string on `foreign-key` and `relation`)"),
+            "{database}"
+        );
         let scenarios = note("scenarios/v0").unwrap();
         assert!(
-            scenarios.contains("`data.renderer` (string, required on `scenario`)"),
+            scenarios.contains("`data.renderer` (string on `scenarios` and `scenario`, required on `scenario`)"),
             "{scenarios}"
         );
         assert!(note("graph/v0").unwrap().starts_with("Fields and strictness: no typed `data`"));

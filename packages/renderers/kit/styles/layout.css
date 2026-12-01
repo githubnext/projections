@@ -165,8 +165,9 @@
 .pk .pk-group-actions + .pk-group-status {
   margin-inline-start: 0;
 }
-/* A body that isn't a table, such as a card grid, keeps the band's inset from the group's edge. */
-.pk .pk-group > .pk-card-grid {
+/* A body that isn't a table, such as a card grid or a padded group's body (`padded`), keeps the band's inset from the
+   group's edge. */
+.pk .pk-group > :is(.pk-card-grid, .pk-group-body) {
   padding: var(--projections-space-3);
 }
 .pk .pk-card-grid {

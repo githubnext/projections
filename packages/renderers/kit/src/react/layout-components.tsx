@@ -74,6 +74,11 @@ export interface GroupProps {
   className?: string
   /** Inline style, such as custom properties the body reads. */
   style?: CSSProperties
+  /**
+   * Inset the body by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title.
+   * By default the body is flush with the group's sides, as a table's rows are.
+   */
+  padded?: boolean
   /** The body: a table, list or rows, which reach the group's sides under its header band; a card grid keeps its inset. */
   children: ReactNode
 }
@@ -85,6 +90,7 @@ export interface GroupProps {
  * its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
  * is the button that selects it.
  * The body is flush with the group's sides, so a table's rows run edge to edge; the group clips them to its corners.
+ * `padded` insets it instead, by the header band's inset, for content that isn't a table.
  */
 export function Group({
   title,
@@ -102,6 +108,7 @@ export function Group({
   holdsChanges = false,
   className,
   style,
+  padded = false,
   children,
 }: GroupProps) {
   const heading = useId()
@@ -141,7 +148,7 @@ export function Group({
         {actions !== undefined && <div className="pk-group-actions">{actions}</div>}
         {change && <ChangeStatus className="pk-group-status" change={change} emphasis={emphasis} />}
       </header>
-      {children}
+      {padded ? <div className="pk-group-body">{children}</div> : children}
     </section>
   )
 }

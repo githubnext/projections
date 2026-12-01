@@ -294,7 +294,10 @@ accept token scale steps rather than raw lengths or colors—this is how
   `emphasis` render status text in a reserved `--pk-status-width` cell, and in
   diff mode `mark` styles the group and strikes through removed titles. Passing
   `id`, `selected`, and `onSelect` turns the group itself into a selectable ring
-  unit whose title acts as the select button.
+  unit whose title acts as the select button. Set `padded` for a body that isn't
+  a table (prose, chips, a short list): it is inset by the header band's own
+  inset, so it lines up with the title. Tables stay unpadded, so their rows run
+  edge to edge.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
   on phones.
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a

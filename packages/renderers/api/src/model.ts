@@ -52,8 +52,10 @@ export function readableId(id: string): string {
 
 /**
  * Each declaration's name as code would spell it: the labels of the declarations that contain it and its own, joined
- * with `.` (`Response.headers`), from one extraction's `contains` relationships. Where two declarations would share a
- * name (the same export from two entry points), each is named by its readable ID instead.
+ * with `.` (`Response.headers`), from one extraction's `contains` relationships. A label that already starts with its
+ * container's label and a separator (`specify bundle add` in `specify bundle`) spells the path itself, so it replaces
+ * that label instead of repeating it. Where two declarations would share a name (the same export from two entry
+ * points), each is named by its readable ID instead.
  */
 export function qualifiedNames(extraction: Extraction): Map<string, string> {
   const labels = new Map(extraction.entities.map(entity => [entity.id, entity.label]))
@@ -63,13 +65,19 @@ export function qualifiedNames(extraction: Extraction): Map<string, string> {
   }
   const names = new Map<string, string>()
   for (const {id, label} of extraction.entities) {
-    const parts = [label]
+    const chain = [label]
     const seen = new Set([id])
     for (let up = parent.get(id); up !== undefined && !seen.has(up); up = parent.get(up)) {
       seen.add(up)
-      parts.unshift(labels.get(up)!)
+      chain.unshift(labels.get(up)!)
     }
-    names.set(id, parts.join('.'))
+    let [name, outer] = ['', '']
+    for (const inner of chain) {
+      if (name === '') name = inner
+      else name = spellsPath(inner, outer) ? name.slice(0, name.length - outer.length) + inner : `${name}.${inner}`
+      outer = inner
+    }
+    names.set(id, name)
   }
   const counts = new Map<string, number>()
   for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
@@ -96,4 +104,9 @@ export function limitEntries<T>(entries: readonly Folded<T>[], limit: number): {
     drawn++
   }
   return {entries: kept, drawn, total}
+}
+
+/** Whether `label` starts with its container's label and a separator, as a full path does (`specify bundle add`). */
+function spellsPath(label: string, container: string): boolean {
+  return label.length > container.length && label.startsWith(container) && /[^\p{L}\p{N}_$]/u.test(label.charAt(container.length))
 }

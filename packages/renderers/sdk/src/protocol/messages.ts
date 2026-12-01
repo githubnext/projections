@@ -96,7 +96,7 @@ export interface AnnotationMark {
 /**
  * Marker tones, deliberately unlike change colors: `neutral`, `attention`
  * (something to act on, in the accent color), `done` (resolved, muted) and
- * `subtle` (for example outdated, with a dashed outline).
+ * `subtle` (for example outdated, quieter, with a muted fill).
  */
 export const annotationTones = ['neutral', 'attention', 'done', 'subtle'] as const
 /** One of `annotationTones`: how a marker reads, independent of the item's change status. */

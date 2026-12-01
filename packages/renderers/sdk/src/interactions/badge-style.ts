@@ -18,7 +18,10 @@ export const badgeStyle = (scope: string) => `
   border-color: var(--projections-color-bg, #ffffff); background: var(--projections-color-accent-emphasis, #0969da); color: var(--projections-color-fg-on-emphasis, #ffffff);
 }
 .${scope} > button[data-tone="done"] { border-color: transparent; }
-.${scope} > button[data-tone="subtle"] { border-style: dashed; background: var(--projections-color-bg, #ffffff); }
+/* Subtle: quieter than neutral, a muted fill with no edge or shadow (never dashed, which means removed). */
+.${scope} > button[data-tone="subtle"] {
+  border-color: transparent; box-shadow: none; background: var(--projections-color-surface-header, #e6e5df); color: var(--projections-color-fg-muted, #5c5e61);
+}
 .${scope} > button[data-dot]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .${scope} > button:hover { filter: brightness(1.1); }
 .${scope} > button:focus { outline: none; }

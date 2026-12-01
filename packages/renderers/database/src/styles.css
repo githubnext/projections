@@ -121,9 +121,9 @@
   flex: 1 1 100%;
   min-width: 0;
 }
-/* A view's card is dashed and labeled, so it isn't mistaken for a stored table. */
+/* A view's card is dotted and labeled, so it isn't mistaken for a stored table (dashes mean removed). */
 .pk .database-table.database-view-card {
-  border-style: dashed;
+  border-style: dotted;
 }
 .database-kind {
   margin-right: auto;

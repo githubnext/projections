@@ -72,7 +72,7 @@ annotationTones: readonly ["neutral", "attention", "done", "subtle"]
 
 Marker tones, deliberately unlike change colors: `neutral`, `attention`
 (something to act on, in the accent color), `done` (resolved, muted) and
-`subtle` (for example outdated, with a dashed outline).
+`subtle` (for example outdated, quieter, with a muted fill).
 
 ### `badgeDiscValue`
 

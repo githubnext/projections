@@ -1,4 +1,4 @@
-// A compound boundary: a dashed outline round its children, with its heading and status footer.
+// A compound boundary: a dotted outline round its children (dashes mean removed), with its heading and status footer.
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, mixedChange} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
@@ -36,7 +36,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         width={node.width}
         height={node.height}
         rx="8"
-        style={{fill: 'none', strokeDasharray: '4 4'}}
+        style={{fill: 'none', strokeDasharray: '1.5 3', strokeLinecap: 'round'}}
       />
       {emphasis > 0.01 && (
         <rect

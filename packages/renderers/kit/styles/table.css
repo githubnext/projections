@@ -143,7 +143,7 @@
 }
 /*
  * A fold (the Changes scope's `Fold`) is a row like the others: one cell across the table, its line the row's top line,
- * so the fold's own dashed lines give way to the table's single ones. Its words stay in view when the table scrolls.
+ * so the fold's own dotted lines give way to the table's single ones. Its words stay in view when the table scrolls.
  */
 .pk .pk-table > .pk-table-fold {
   background: var(--inset);

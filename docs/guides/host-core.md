@@ -401,9 +401,9 @@ walkthrough.
 - **Annotations** take a list of
   `TargetAnnotation {target, count?, label?, tone?: 'neutral' | 'attention' | 'done' | 'subtle'}`.
   Tones avoid change colors (`attention` uses accent, `done` is muted, `subtle`
-  uses a dashed outline for outdated items). The core aggregates them per row
-  into `annotationMarks` for renderers declaring `annotations`, while built-in
-  UIs also display them in table, text, and detail card views. Use
+  uses a quieter muted fill for outdated items). The core aggregates them per
+  row into `annotationMarks` for renderers declaring `annotations`, while
+  built-in UIs also display them in table, text, and detail card views. Use
   `annotationsFor(rowId)` for one row's annotations and `unplacedAnnotations`
   for targets not present in the current subject. Activating a badge selects the
   item and invokes `onAnnotationActivate({rowId, targets, annotations})` (UIs

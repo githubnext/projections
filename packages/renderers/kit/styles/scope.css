@@ -21,7 +21,7 @@
   margin: 0;
   padding: 0 var(--projections-space-3);
   border: 0;
-  border-block: var(--projections-border-width) dashed var(--border);
+  border-block: var(--projections-border-width) dotted var(--border);
   color: var(--muted);
   background: var(--inset);
   font: inherit;

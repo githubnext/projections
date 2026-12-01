@@ -111,16 +111,10 @@
 }
 
 /*
- * A link's own line styles, on the kit's edge (`graph-edge`): a collection, a runtime resolution, an alias. A removed
- * link's dash (its `stroke-dasharray`) wins over its kind's, with highlighting on or off.
+ * A link's own line style, on the kit's edge (`graph-edge`): an alias is dotted, so it never reads as an injection. A
+ * removed link's dash (its `stroke-dasharray`) wins over it, with highlighting on or off. Collections and runtime
+ * resolutions keep a plain line, as dashes mean removed only: their links name them in words.
  */
-.graph-edge.collection:not([stroke-dasharray]) {
-  stroke-dasharray: 6 3;
-}
-.graph-edge.resolution:not([stroke-dasharray]) {
-  stroke-dasharray: 4 4;
-}
-/* An alias forwards to another registration: dotted, so it never reads as an injection. */
 .graph-edge.alias:not([stroke-dasharray]) {
   stroke-dasharray: 1 4;
 }

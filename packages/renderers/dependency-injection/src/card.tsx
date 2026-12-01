@@ -430,8 +430,9 @@ export function LifetimeMark({lifetime, top, bottom, dash}: {lifetime: Lifetime;
  * The key the host draws once beside every pane, on one line: each lifetime's
  * swatch is its mark (solid, dashed or dotted) and its meaning is short (the
  * registration's accessible label says it in full, `lifetimeDescription`),
- * then the link styles beyond a plain constructor dependency that the
- * composition draws.
+ * then the alias's dotted line when the composition draws one. Collections and
+ * runtime resolutions draw plain lines, as dashes mean removed: their links
+ * name them (label, tooltip and accessible name) and their cards' footers.
  */
 export function diLegend(runtimeResolution: boolean, aliases = false): RendererLegend {
   return {
@@ -439,7 +440,6 @@ export function diLegend(runtimeResolution: boolean, aliases = false): RendererL
       {label: `${lifetimeNames.singleton}: one per app`, token: 'color-fg', shape: 'line'},
       {label: `${lifetimeNames.scoped}: one per scope`, token: 'color-fg', shape: 'dashed'},
       {label: `${lifetimeNames.transient}: one per injection`, token: 'color-fg', shape: 'dotted'},
-      ...(runtimeResolution ? [{label: 'Resolved at runtime', token: 'color-fg-muted' as const, shape: 'dashed' as const}] : []),
       ...(aliases ? [{label: 'Alias: the same instance', token: 'color-fg-muted' as const, shape: 'dotted' as const}] : []),
     ],
   }

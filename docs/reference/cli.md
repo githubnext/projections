@@ -637,6 +637,7 @@ projections help [OPTIONS] [COMMAND|TOPIC]...
 | Argument | Description |
 |---|---|
 | `<COMMAND\|TOPIC>...` | A command, `authoring` for the guide to building a projection, or `agents [NAME]` for the prompts a coding agent follows. |
+| `--all` | With `agents NAME`, the whole prompt, not its overview and table of sections. |
 
 ## `projections licenses`
 

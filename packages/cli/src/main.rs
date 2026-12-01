@@ -122,6 +122,9 @@ enum Commands {
         /// agent follows
         #[arg(value_name = "COMMAND|TOPIC")]
         topic: Vec<String>,
+        /// With `agents NAME`, the whole prompt, not its overview and table of sections
+        #[arg(long)]
+        all: bool,
     },
     /// The license and third-party notices of this executable
     Licenses,
@@ -151,7 +154,7 @@ enum Commands {
     Reference,
 }
 
-fn help(topic: &[String]) -> Result<()> {
+fn help(topic: &[String], all: bool) -> Result<()> {
     match topic {
         [one] if one == "authoring" => {
             io::stdout().lock().write_all(scaffold::authoring_guide().as_bytes())?;
@@ -163,10 +166,9 @@ fn help(topic: &[String]) -> Result<()> {
                 .write_all(projections_cli::docs::agent_prompt_list().as_bytes())?;
             Ok(())
         }
-        [one, name] if one == "agents" => {
-            let prompt = projections_cli::docs::agent_prompt(name)
-                .with_context(|| format!("No agent prompt named {name}; `projections help agents` lists them"))?;
-            io::stdout().lock().write_all(prompt.as_bytes())?;
+        [one, name, sections @ ..] if one == "agents" => {
+            let text = projections_cli::docs::agent_prompt_text(name, sections, all).map_err(anyhow::Error::msg)?;
+            io::stdout().lock().write_all(text.as_bytes())?;
             Ok(())
         }
         [] => Ok(Cli::command().print_long_help()?),
@@ -294,7 +296,7 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         Commands::Pr(args) => commands::pull_request(directory, args),
         Commands::Extractor(command) => commands::extractor(command),
         Commands::Validate(args) => commands::validate(args),
-        Commands::Help { topic } => help(&topic),
+        Commands::Help { topic, all } => help(&topic, all),
         Commands::Licenses => {
             let licenses = assets::licenses().context(
                 "This build does not include the Inspector client, whose notices cover the executable; build the browser client before rebuilding the native CLI",

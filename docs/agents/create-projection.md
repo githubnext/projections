@@ -381,6 +381,10 @@ prepared.
 ```
 
 `schema` is one of these. Pick the closest; domain detail goes in `data`.
+An entity or relationship takes only the fields its schema names (an unknown
+field is an error; put extensions in `data`), and each schema below says which
+`data` fields the engine checks, which of those are required and which objects
+are closed, with a link to every field.
 
 **In Python, don't write this JSON yourself.** Projections puts its
 `projections` module on the extractor's `PYTHONPATH` (nothing to install):
@@ -416,17 +420,24 @@ result({entities: {'service:payments': {kind: 'service', label: 'Payments'}}})
 In other languages, write the JSON above.
 
 - `graph/v0`: entities and directed relationships between them; the general choice. Built-in extractors present it with `dependencies`, `file-packing`, `gallery`, `graph`, `text-diff`.
-  - With `"vocabularies": ["scenarios/v0"]`: renderer fixture scenarios: `scenarios` documents that `contains` `scenario` entities, each with its renderer and synthetic extraction or comparison; the engine checks its typed `data`.
+  - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/graph.md).
+  - With `"vocabularies": ["scenarios/v0"]`: renderer fixture scenarios: `scenarios` documents that `contains` `scenario` entities, each with its renderer and synthetic extraction or comparison. Fields and strictness: the engine checks, on entities, `data.path` (string, required on the kinds that carry it), `data.renderer` (string, required on the kinds that carry it), `data.scenarios` (array of string), `data.after` (object), `data.before` (object), `data.bundle` (string), `data.comparator` (string), `data.comparison` (object), `data.description` (string), `data.extraction` (object), `data.group` (string), `data.mode` (one of its values, required on the kinds that carry it) and `data.presentation` (object); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-scenarios.md).
 - `dag/v0`: like `graph/v0`, with no cycles: steps, stages, job or build order. Built-in extractors present it with `dag`.
+  - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/dag.md).
 - `treemap/v0`: a containment forest (at most one parent each, no cycles) whose leaves carry a nonnegative numeric `data.value`.
+  - Fields and strictness: the engine checks, on entities, `data.value` (number); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/treemap.md).
 - `metrics/v0`: measurements: every entity carries a numeric `data.value` and optionally a string `data.unit`. Built-in extractors present it with `code-statistics`.
+  - Fields and strictness: the engine checks, on entities, `data.unit` (string) and `data.value` (number, required); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/metrics.md).
 - `api/v0`: public API declarations; `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum` entities carry a string `data.signature` and optionally a `data.contract` object of compatibility facts. Built-in extractors present it with `api`.
+  - Fields and strictness: the engine checks, on entities, `data.signature` (string, required on the kinds that carry it) and `data.contract` (`contract`), a closed object: no fields beyond its schema's, and `declaration`, `term` and `visibility` required; other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/api.md).
 - `database/v0`: tables, columns, keys and constraints; `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`. Built-in extractors present it with `database`.
+  - Fields and strictness: the engine checks, on entities, `data.databaseType` (string or null), `data.nullable` (boolean), `data.primaryKey` (boolean), `data.type` (string, required on the kinds that carry it), `data.columns` (array of string) and `data.table` (string); and on relationships, `data.columns` (array of string) and `data.principalColumns` (array of string); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
 - `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `dependency-injection`, `infrastructure`, `runtime-policy`.
-  - With `"vocabularies": ["dependency-injection/v0"]`: `service`, `registration` and `implementation` entities and `dependsOn` relationships of a dependency-injection container, with lifetimes and keys; the engine checks its typed `data`.
-  - With `"vocabularies": ["infrastructure/v0"]`: resources, data sources, modules and resource groups with their `data.type`, `data.provider` and planned `data.action`; the engine checks its typed `data`.
-  - With `"vocabularies": ["runtime-policy/v0"]`: kernel runtime policies (such as Tetragon): `policy`, `hook`, `selector` and `subject` entities; the engine checks its typed `data`.
-  - With `"vocabularies": ["agentic-workflows/v0"]`: agentic workflows (such as GitHub Agentic Workflows): `workflow` and `group` entities; the engine checks its typed `data`.
+  - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/architecture.md).
+  - With `"vocabularies": ["dependency-injection/v0"]`: `service`, `registration` and `implementation` entities and `dependsOn` relationships of a dependency-injection container, with lifetimes and keys. Fields and strictness: the engine checks, on entities, `data.key` (string), `data.module` (string), `data.name` (string), `data.type` (string), `data.declaredLifetime` (string), `data.implementation` (string), `data.lifetime` (string), `data.ordinal` (number) and `data.scope` (string); and on relationships, `data.collection` (boolean), `data.optional` (boolean) and `data.parameter` (string); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-dependency-injection.md).
+  - With `"vocabularies": ["infrastructure/v0"]`: resources, data sources, modules and resource groups with their `data.type`, `data.provider` and planned `data.action`. Fields and strictness: the engine checks, on entities, `data.action` (string), `data.provider` (string), `data.replaceOrder` (string) and `data.type` (string); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-infrastructure.md).
+  - With `"vocabularies": ["runtime-policy/v0"]`: kernel runtime policies (such as Tetragon): `policy`, `hook`, `selector` and `subject` entities. Fields and strictness: the engine checks, on entities, `data.effect` (string), `data.mode` (string), `data.namespace` (string or null), `data.nodes` (string), `data.scope` (string), `data.category` (string), `data.hookType` (string), `data.stability` (string), `data.enforcement` (string), `data.ordinal` (number) and `data.subjectKind` (string); and on relationships, `data.operator` (string) and `data.parent` (boolean); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-runtime-policy.md).
+  - With `"vocabularies": ["agentic-workflows/v0"]`: agentic workflows (such as GitHub Agentic Workflows): `workflow` and `group` entities. Fields and strictness: the engine checks, on entities, `data.group` (string), `data.name` (string or null), `data.path` (string, required on the kinds that carry it), `data.secrets` (array of string), `data.strict` (boolean), `data.tools` (array of string), `data.unrecognized` (array of string) and `data.workflows` (array of string); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-agentic-workflows.md).
 
 - Every entity has `id`, `kind`, `label`; every relationship `id`, `kind`,
   `from`, `to`, and both ends must exist. Renderers draw a relationship as an
@@ -546,6 +557,16 @@ it, the person can build it from a Git submodule
 ([Install @githubnext/projections](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections));
 never replace it with a `file:` link to a package directory.
 
+**Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:
+'src/view.tsx', name, title, comparisonModes, capabilities})` is the only
+place the renderer says what it does, and the host and the checks read it from
+there. `comparisonModes` lists the modes it draws, `'diff'` first. In
+`capabilities`, declare `drawsRelationships: false` when it deliberately draws
+no relationships, or shows them only as nesting or order; otherwise the
+`relationships` check expects every relationship drawn and marked. The other
+capabilities (`hover`, `filter`, `annotations`, …) are off unless declared,
+and the kit declares the ones it implements.
+
 ```sh
 cd .github/projections/<id>/renderer
 npm install
@@ -606,8 +627,8 @@ animated from the same view if time allows. The starter does this:
   `status-text` checks hold the diff to these rules.
 
 The renderer has no entry of its own: `vite.config.ts`
-(`rendererConfig({view: 'src/view.tsx', …})`) declares its capabilities once,
-and the build generates the entry that mounts `src/view.tsx`'s `View` with
+(`rendererConfig({view: 'src/view.tsx', …})`) declares its capabilities once
+(above), and the build generates the entry that mounts `src/view.tsx`'s `View` with
 them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 `controls`). The shell gives `View` `RendererProps`:
 `model` (rows pairing each entity across the comparison), `diff`,
@@ -640,9 +661,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
-  fails when none is marked). A renderer that deliberately draws none, or
-  shows them only as nesting, declares `capabilities: {drawsRelationships:
-  false}` in `vite.config.ts`'s `rendererConfig`.
+  fails when none is marked), unless it declares `drawsRelationships: false`
+  (above).
 - Put `data-entity-id` on the element that draws the item's visible edge (its
   **unit**, or **item**; mark it `data-projections-unit` where entity elements
   nest). Hover, keyboard focus and selection rings are the renderer SDK's,

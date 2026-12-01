@@ -374,6 +374,10 @@ prepared.
 ```
 
 `schema` is one of these. Pick the closest; domain detail goes in `data`.
+An entity or relationship takes only the fields its schema names (an unknown
+field is an error; put extensions in `data`), and each schema below says which
+`data` fields the engine checks, which of those are required and which objects
+are closed, with a link to every field.
 
 **In Python, don't write this JSON yourself.** Projections puts its
 `projections` module on the extractor's `PYTHONPATH` (nothing to install):
@@ -519,6 +523,16 @@ it, the person can build it from a Git submodule
 ([Install @githubnext/projections](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections));
 never replace it with a `file:` link to a package directory.
 
+**Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:
+'src/view.tsx', name, title, comparisonModes, capabilities})` is the only
+place the renderer says what it does, and the host and the checks read it from
+there. `comparisonModes` lists the modes it draws, `'diff'` first. In
+`capabilities`, declare `drawsRelationships: false` when it deliberately draws
+no relationships, or shows them only as nesting or order; otherwise the
+`relationships` check expects every relationship drawn and marked. The other
+capabilities (`hover`, `filter`, `annotations`, …) are off unless declared,
+and the kit declares the ones it implements.
+
 ```sh
 cd .github/projections/<id>/renderer
 npm install
@@ -579,8 +593,8 @@ animated from the same view if time allows. The starter does this:
   `status-text` checks hold the diff to these rules.
 
 The renderer has no entry of its own: `vite.config.ts`
-(`rendererConfig({view: 'src/view.tsx', …})`) declares its capabilities once,
-and the build generates the entry that mounts `src/view.tsx`'s `View` with
+(`rendererConfig({view: 'src/view.tsx', …})`) declares its capabilities once
+(above), and the build generates the entry that mounts `src/view.tsx`'s `View` with
 them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 `controls`). The shell gives `View` `RendererProps`:
 `model` (rows pairing each entity across the comparison), `diff`,
@@ -613,9 +627,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
-  fails when none is marked). A renderer that deliberately draws none, or
-  shows them only as nesting, declares `capabilities: {drawsRelationships:
-  false}` in `vite.config.ts`'s `rendererConfig`.
+  fails when none is marked), unless it declares `drawsRelationships: false`
+  (above).
 - Put `data-entity-id` on the element that draws the item's visible edge (its
   **unit**, or **item**; mark it `data-projections-unit` where entity elements
   nest). Hover, keyboard focus and selection rings are the renderer SDK's,

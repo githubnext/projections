@@ -6,6 +6,7 @@
 use serde_json::Value;
 use std::collections::BTreeSet;
 
+mod formats;
 pub mod health;
 pub mod install;
 
@@ -139,12 +140,17 @@ fn schemas() -> String {
                 .filter(|(_, schemas)| schemas.contains(schema))
                 .map(|(vocabulary, _)| {
                     format!(
-                        "  - With `\"vocabularies\": [\"{vocabulary}\"]`: {}; the engine checks its typed `data`.\n",
-                        vocabulary_summary(vocabulary)
+                        "  - With `\"vocabularies\": [\"{vocabulary}\"]`: {}. {}\n",
+                        vocabulary_summary(vocabulary),
+                        formats::note(vocabulary).unwrap_or_default()
                     )
                 })
                 .collect();
-            format!("- `{schema}`: {}.{used}\n{vocabularies}", schema_summary(schema))
+            format!(
+                "- `{schema}`: {}.{used}\n  - {}\n{vocabularies}",
+                schema_summary(schema),
+                formats::note(schema).unwrap_or_default()
+            )
         })
         .collect()
 }

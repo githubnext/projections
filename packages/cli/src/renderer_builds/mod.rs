@@ -146,11 +146,13 @@ impl RendererBuilds {
             return Ok(());
         };
         let sources = renderer_sources(definition);
-        let running = {
+        let (running, failed) = {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            builds
-                .get(projection)
-                .map(|build| (build.pid.is_some(), build.state.script.clone(), build.sources))
+            let build = builds.get(projection);
+            (
+                build.map(|build| (build.pid.is_some(), build.state.script.clone(), build.sources)),
+                build.is_some_and(|build| build.run > 0 && build.state.phase == Phase::Failed),
+            )
         };
         match event {
             "closed" => self.stop(projection),
@@ -158,12 +160,10 @@ impl RendererBuilds {
                 if running.is_some_and(|(alive, ..)| alive) {
                     return Ok(());
                 }
-                // Built while no view showed it: only when its sources are newer than its bundle.
-                let bundle = std::fs::metadata(self.root.join(&package).join("dist").join("index.html"))
-                    .and_then(|metadata| metadata.modified())
-                    .ok();
+                // Built while no view showed it: only when its sources are newer than its bundle, or its last build
+                // failed (what failed it, its dependencies say, may be fixed now).
                 let (newest, _) = fingerprint(&self.root, &sources);
-                if newest > bundle {
+                if failed || newest > bundle_modified(&self.root.join(&package)) {
                     self.start(projection, definition, &package);
                 } else {
                     self.remember(projection, &sources);
@@ -277,6 +277,13 @@ impl RendererBuilds {
         json!({"sequence": sequence, "builds": list})
     }
 
+    /// Whether a projection's renderer package has a bundle to show, whatever its last build did.
+    pub fn bundled(&self, projection: &str) -> bool {
+        self.state(projection)
+            .and_then(|state| state.package)
+            .is_some_and(|package| bundle_modified(&self.root.join(package)).is_some())
+    }
+
     /// One projection's build state, if it has built.
     pub fn state(&self, projection: &str) -> Option<BuildState> {
         let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
@@ -285,6 +292,13 @@ impl RendererBuilds {
             .filter(|build| build.run > 0)
             .map(|build| build.state.clone())
     }
+}
+
+/// When a renderer package's bundle was last written, if it has one.
+fn bundle_modified(package: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(package.join("dist").join("index.html"))
+        .and_then(|metadata| metadata.modified())
+        .ok()
 }
 
 impl Drop for RendererBuilds {

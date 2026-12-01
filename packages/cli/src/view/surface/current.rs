@@ -76,9 +76,11 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
     if let Some(line) = theme_line(&page["theme"]) {
         lines.push(line);
     }
-    let build = shared.service.renderer_builds().and_then(|builds| builds.state(projection));
+    let builds = shared.service.renderer_builds();
+    let build = builds.as_ref().and_then(|builds| builds.state(projection));
+    let bundled = builds.is_some_and(|builds| builds.bundled(projection));
     if let Some(build) = &build {
-        lines.push(build_line(build));
+        lines.push(build_line(build, bundled));
     }
     lines.push(if view_of.is_default() {
         "compare, check, screenshot and set_part default to this projection, and compare without before and after compares exactly these revisions."
@@ -111,7 +113,7 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
             "selection": if current_page { view["selection"].clone() } else { Value::Null },
             "page": if current_page { view.clone() } else { Value::Null },
             "failures": if current_page { summary["failures"].clone() } else { Value::Null },
-            "rendererBuild": build.map(|build| json!({"phase": build.phase.name(), "error": build.error, "script": build.script, "package": build.package})),
+            "rendererBuild": build.map(|build| json!({"phase": build.phase.name(), "error": build.error, "script": build.script, "package": build.package, "bundled": bundled})),
         }),
     )
 }
@@ -243,7 +245,7 @@ fn revisions(
 }
 
 /// The shown projection's custom renderer build.
-fn build_line(build: &BuildState) -> String {
+fn build_line(build: &BuildState, bundled: bool) -> String {
     let how = format!(
         "npm run {}{}",
         build.script.as_deref().unwrap_or("build"),
@@ -253,8 +255,13 @@ fn build_line(build: &BuildState) -> String {
         Phase::Building => format!("Renderer build: building ({how})."),
         Phase::Built => format!("Renderer build: built ({how}); the page reloads the renderer when its bundle changes."),
         Phase::Failed => format!(
-            "Renderer build: failed ({how}): {}. The page says only that the renderer didn't build.",
-            build.error.as_deref().unwrap_or("see its output")
+            "Renderer build: failed ({how}): {}. {}",
+            build.error.as_deref().unwrap_or("see its output").trim_end_matches('.'),
+            if bundled {
+                "The page shows the renderer's last bundle, which may not have the latest sources, and says only that the renderer didn't rebuild."
+            } else {
+                "The page says only that the renderer didn't build."
+            }
         ),
         Phase::Untrusted => format!(
             "Renderer build: saving its sources would rebuild it ({how}), which runs repository code: the viewer runs without --trust. {}",

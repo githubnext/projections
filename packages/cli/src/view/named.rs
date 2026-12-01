@@ -31,7 +31,7 @@ pub(super) struct NamedView {
     pub shown: Mutex<Option<(Instant, Value)>>,
     /// The shown projection's custom renderer build phase, and a version bumped when it changes: the page's status
     /// line, sent with the state so a page holds one long poll, not one per subject.
-    pub build: watch::Sender<(u64, Option<&'static str>)>,
+    pub build: watch::Sender<(u64, Option<&'static str>, bool)>,
 }
 
 impl NamedView {
@@ -44,7 +44,7 @@ impl NamedView {
             }),
             pages: Mutex::new(HashMap::new()),
             shown: Mutex::new(None),
-            build: watch::Sender::new((0, None)),
+            build: watch::Sender::new((0, None, false)),
         }
     }
 

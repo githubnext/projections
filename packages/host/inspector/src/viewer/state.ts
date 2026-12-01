@@ -71,13 +71,18 @@ export interface MountedViewer {
 
 /**
  * The status line: what the page is doing, in a few words; empty when there is nothing to say. `build` is the shown
- * projection's custom renderer build (`building`, `built`, `failed` or `untrusted`), when it has one.
+ * projection's custom renderer build (`building`, `built`, `failed` or `untrusted`), when it has one; `bundled`, whether
+ * its renderer has a bundle to show all the same.
  */
-export function statusText(state: ViewerState | undefined, summary: InspectorSummary | undefined, build?: string): string {
+export function statusText(state: ViewerState | undefined, summary: InspectorSummary | undefined, build?: string, bundled = false): string {
   if (!state) return 'Connecting…'
   if (!state.projection) return 'Waiting for the agent…'
   if (build === 'building') return 'Building renderer…'
-  if (build === 'failed') return "The renderer didn't build. The agent has the details."
+  if (build === 'failed') {
+    return bundled
+      ? "The renderer didn't rebuild: this is its last build. The agent has the details."
+      : "The renderer didn't build. The agent has the details."
+  }
   if (!summary) return 'Starting…'
   // An extraction says so in the stage: its loading state, or "Updating…" over the last drawing (`UpdatingChip`).
   if (summary.status === 'extracting') return ''

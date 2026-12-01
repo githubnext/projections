@@ -20,16 +20,19 @@ pub(super) fn track_builds(shared: &Arc<Shared>) {
             }
             let Some(shared) = weak.upgrade() else { return };
             for view in shared.views.all() {
-                let phase = view
-                    .projection()
-                    .and_then(|projection| builds.state(&projection))
+                let projection = view.projection();
+                let phase = projection
+                    .as_deref()
+                    .and_then(|projection| builds.state(projection))
                     .map(|state| state.phase.name());
-                view.build.send_if_modified(|(version, current)| {
-                    if *current == phase {
+                // A failed build leaves the last bundle, which the page still shows.
+                let bundled = projection.as_deref().is_some_and(|projection| builds.bundled(projection));
+                view.build.send_if_modified(|(version, current, has)| {
+                    if (*current, *has) == (phase, bundled) {
                         return false;
                     }
                     *version += 1;
-                    *current = phase;
+                    (*current, *has) = (phase, bundled);
                     true
                 });
             }

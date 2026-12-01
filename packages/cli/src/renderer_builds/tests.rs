@@ -167,3 +167,32 @@ fn with_trust_its_script_runs_and_its_output_says_how_it_went() {
     builds.stop_all();
     assert_eq!(builds.snapshot(0)["builds"], json!([]));
 }
+
+#[test]
+fn a_workspace_s_hoisted_dependencies_count_and_opening_again_retries_a_failed_build() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("renderers/r");
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"console.log('built in 5ms')\""}}).to_string(),
+    )
+    .unwrap();
+    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
+    builds.event("map", &definition, "opened").unwrap();
+    let missing = builds.state("map").unwrap();
+    assert_eq!(missing.phase, Phase::Failed);
+    assert!(missing.error.unwrap().contains("dependencies aren't installed"));
+    assert!(!builds.bundled("map"));
+    // Installed at the workspace's root, as npm hoists them, and built by hand since: opening again builds.
+    std::fs::create_dir_all(root.path().join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(package.join("dist/index.html"), "built").unwrap();
+    builds.event("map", &definition, "opened").unwrap();
+    let done = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
+    assert_eq!(done["phase"], "built", "{done}");
+    assert!(builds.bundled("map"));
+    builds.stop_all();
+}

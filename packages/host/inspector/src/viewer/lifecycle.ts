@@ -9,6 +9,8 @@ import type {ViewerState} from './state.js'
 export interface Build {
   readonly version: number
   readonly phase: string | null
+  /** Whether its renderer package has a bundle, which the page shows even when the last build failed. */
+  readonly bundled?: boolean
 }
 
 /** One answer of the long poll: the state, and the server's instance and build with it. */

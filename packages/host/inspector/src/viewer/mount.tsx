@@ -120,13 +120,18 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
     effects: {
       show: ({state: next, mount}) => {
         viewer.state = next
-        store.set({state: next, status: statusText(next, viewer.handle?.summary(), buildPhase()), choosing: undefined, failed: undefined})
+        store.set({
+          state: next,
+          status: statusText(next, viewer.handle?.summary(), buildPhase(), buildBundled()),
+          choosing: undefined,
+          failed: undefined,
+        })
         if (next.title) document.title = `${next.title} · Projections`
         if (mount) start(next)
         apply(viewer)
       },
       build: () => {
-        if (viewer.state) store.set({status: statusText(viewer.state, viewer.handle?.summary(), buildPhase())})
+        if (viewer.state) store.set({status: statusText(viewer.state, viewer.handle?.summary(), buildPhase(), buildBundled())})
       },
       // The server stopped answering (it exited, or the machine slept): the page says so over the stage, which takes no
       // input since nothing done there can reach the server, and keeps asking, so it resumes if the same viewer answers again.
@@ -136,7 +141,7 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
         disable()
       },
       resume: ({state: next}) => {
-        store.set({stopped: false, status: statusText(next, viewer.handle?.summary(), buildPhase())})
+        store.set({stopped: false, status: statusText(next, viewer.handle?.summary(), buildPhase(), buildBundled())})
         disable()
       },
       // Another server answers at this URL (one started with --trust replaced the last): what the page learned from the
@@ -174,7 +179,7 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
     const {handle, state} = viewer
     if (!handle || !state || connection.getState().kind !== 'live') return
     settle(viewer, handle.view())
-    store.set({status: statusText(state, handle.summary(), buildPhase())})
+    store.set({status: statusText(state, handle.summary(), buildPhase(), buildBundled())})
     markReady(viewer, handle, buildPhase())
     const body = reportBody(page, named, viewer, handle, state, themed.report)
     if (!capture) connection.send({type: 'report', report: {body, text: JSON.stringify(body)}})
@@ -213,8 +218,16 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
 
   /** The shown projection's custom renderer build phase, as the server sends it with the state. */
   function buildPhase() {
+    return shownBuild()?.phase ?? undefined
+  }
+
+  function buildBundled() {
+    return shownBuild()?.bundled ?? false
+  }
+
+  function shownBuild() {
     const current = connection.getState()
-    return (current.kind === 'live' || current.kind === 'stopped' ? current.build?.phase : undefined) ?? undefined
+    return current.kind === 'live' || current.kind === 'stopped' ? current.build : undefined
   }
 
   function start(first: ViewerState) {

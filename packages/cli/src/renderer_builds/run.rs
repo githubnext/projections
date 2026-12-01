@@ -56,7 +56,9 @@ impl RendererBuilds {
             );
             return;
         }
-        if !directory.join("node_modules").is_dir() {
+        // Node resolves a package's dependencies from its own node_modules or any ancestor's: an npm workspace
+        // hoists them to its root.
+        if !directory.ancestors().any(|ancestor| ancestor.join("node_modules").is_dir()) {
             self.set(
                 projection,
                 failed(format!("Its dependencies aren't installed: run npm install in {package}.")),

@@ -46,14 +46,14 @@ pub(super) async fn page_state(shared: &Arc<Shared>, view: &NamedView, query: &H
         let mut closing = shared.closing.subscribe();
         tokio::select! {
             _ = tokio::time::timeout(LONG_POLL, receiver.wait_for(|state| state.generation != since)) => {}
-            _ = builds.wait_for(|(version, _)| build_since.is_some_and(|since| *version != since)) => {}
+            _ = builds.wait_for(|(version, ..)| build_since.is_some_and(|since| *version != since)) => {}
             _ = closing.wait_for(|closing| *closing) => {}
         }
         seen(shared);
     }
     let mut value = view.state.borrow().json();
-    let (version, phase) = *view.build.borrow();
-    value["build"] = json!({"version": version, "phase": phase});
+    let (version, phase, bundled) = *view.build.borrow();
+    value["build"] = json!({"version": version, "phase": phase, "bundled": bundled});
     value["instance"] = json!(shared.instance);
     value["viewer"] = json!(view.name);
     json_response(StatusCode::OK, &value)

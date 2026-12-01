@@ -9,6 +9,7 @@ use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::path::Path;
 
+mod django;
 mod typescript;
 mod vendored;
 
@@ -140,6 +141,9 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         };
         let id = descriptor["id"].as_str().unwrap_or_default();
+        if django::excluded(id, root, &files) {
+            continue;
+        }
         if id == typescript::EXTRACTOR {
             specific.extend(typescript::candidates(root, descriptor, &files, &authored, pattern, matched.len()));
             continue;

@@ -18,6 +18,11 @@ or removed, and how types, nullability, constraints, and relations shift.
 
 <!-- end generated: facts -->
 
+`projections explore` proposes it only when the project also has a `manage.py`,
+or a Python dependency manifest (`pyproject.toml`, `setup.py`, `setup.cfg`,
+`Pipfile` or a `requirements` text file) that names Django: a `models.py` alone
+may be any Python package's module.
+
 ## When to use it
 
 Use this extractor in a Django project when you want to review model changes as

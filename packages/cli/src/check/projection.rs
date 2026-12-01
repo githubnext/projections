@@ -13,6 +13,9 @@ use anyhow::Result;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
+/// Why a narrowed run skips a step.
+const NARROWED: &str = "--scenario names only renderer scenarios, so nothing is extracted";
+
 /// What every projection's check shares.
 pub(super) struct Checker<'a> {
     pub(super) runner: &'a Runner,
@@ -29,7 +32,8 @@ pub(super) struct Checker<'a> {
 pub(super) struct Rendered<'a> {
     pub(super) id: &'a str,
     pub(super) definition: &'a Value,
-    pub(super) document: &'a Value,
+    /// The working tree's extraction; none when only renderer scenarios are checked.
+    pub(super) document: Option<&'a Value>,
     pub(super) comparison: Option<&'a Value>,
     pub(super) bundle: Option<PathBuf>,
 }
@@ -40,7 +44,14 @@ impl Checker<'_> {
         let id = definition["id"].as_str().unwrap_or_default().to_owned();
         let options = self.options;
         let mut steps = vec![step("definition", "Definition", "pass", "Valid")];
-        let extraction = self.extract(&id, &mut steps);
+        // Only renderer scenarios are checked: nothing is extracted, compared or tested.
+        let narrowed = options.renderer_only();
+        let extraction = if narrowed {
+            steps.push(step("extract", self.source(), "skip", NARROWED));
+            None
+        } else {
+            self.extract(&id, &mut steps)
+        };
         if let (Some(document), None) = (&extraction, &options.from) {
             steps.push(determinism_step(self.runner, &id, definition, document, options.strict_determinism));
             if let Some(step) = scope_step(self.runner, &id) {
@@ -62,13 +73,11 @@ impl Checker<'_> {
             steps.push(parity_step(self.runner, &id, reference));
         }
         // Tests use their own fixtures, so they run even when extraction failed.
-        steps.push(crate::comparator_tests::check_step(
-            &self.root,
-            self.runner,
-            definition,
-            options.update,
-            options.coverage,
-        ));
+        steps.push(if narrowed {
+            step(crate::comparator_tests::STEP, "Comparator tests", "skip", NARROWED)
+        } else {
+            crate::comparator_tests::check_step(&self.root, self.runner, definition, options.update, options.coverage)
+        });
         let (renderer, bundle) = renderer_step(&self.root, definition);
         let renderer_failed = renderer["status"] == "fail";
         steps.push(renderer);
@@ -79,22 +88,22 @@ impl Checker<'_> {
         let skipped = |message: String| step("render", "Renderer checks", "skip", message);
         match (&extraction, &self.executable) {
             (_, None) => steps.push(skipped("--no-render".into())),
-            (None, _) => steps.push(skipped("Nothing extracted to render".into())),
-            (Some(_), _) if renderer_failed => {
+            (None, _) if !narrowed => steps.push(skipped("Nothing extracted to render".into())),
+            (_, _) if renderer_failed => {
                 steps.push(skipped("The renderer bundle isn't available".into()));
             }
-            (Some(_), _) if bundle.is_some() && self.renderer_withheld(definition) => steps.push(step(
+            (_, _) if bundle.is_some() && self.renderer_withheld(definition) => steps.push(step(
                 "render",
                 "Renderer checks",
                 "fail",
                 "The custom renderer is repository code that differs from the default branch's, so it runs only with --trust: pass --trust (in VS Code, trust the workspace), or --no-render to skip its checks",
             )),
-            (Some(_), Some(Err(error))) => steps.push(skipped(format!("{error:#}. Pass --browser, or --no-render to skip them"))),
-            (Some(document), Some(Ok(executable))) => {
+            (_, Some(Err(error))) => steps.push(skipped(format!("{error:#}. Pass --browser, or --no-render to skip them"))),
+            (document, Some(Ok(executable))) => {
                 let target = Rendered {
                     id: &id,
                     definition,
-                    document,
+                    document: document.as_ref(),
                     comparison: comparison.as_ref(),
                     bundle,
                 };
@@ -233,10 +242,10 @@ impl Rendered<'_> {
     }
 
     /// The scenarios file the check writes, and a custom renderer's own.
-    pub(super) fn sources(&self, root: &Path, written: PathBuf) -> Vec<PathBuf> {
+    pub(super) fn sources(&self, root: &Path, written: Option<PathBuf>) -> Vec<PathBuf> {
         // A custom renderer's own scenarios are checked too: they
         // exercise comparisons the working tree may not have.
-        let mut sources = vec![written];
+        let mut sources: Vec<PathBuf> = written.into_iter().collect();
         if let Some(file) = crate::dev_server::package(root, self.definition)
             .map(|package| package.join("scenarios.json"))
             .filter(|file| file.is_file())

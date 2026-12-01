@@ -60,3 +60,26 @@ fn scenarios_present_as_the_definition_does() {
         assert_eq!(scenario["presentation"], presentation, "{}", scenario["id"]);
     }
 }
+
+#[test]
+fn naming_only_renderer_scenarios_skips_extracting() {
+    let options = |scenarios: &[&str]| super::Options {
+        ids: Vec::new(),
+        render: true,
+        scenarios: scenarios.iter().map(|id| (*id).to_owned()).collect(),
+        only: Vec::new(),
+        browser: None,
+        png: None,
+        from: None,
+        timeout: std::time::Duration::from_secs(1),
+        cancel: std::sync::Arc::default(),
+        update: false,
+        coverage: false,
+        parity: None,
+        strict_determinism: false,
+    };
+    assert!(!options(&[]).renderer_only());
+    assert!(options(&["core-edit"]).renderer_only());
+    assert!(!options(&["core-edit", "head"]).renderer_only());
+    assert!(!options(&["working-tree"]).renderer_only());
+}

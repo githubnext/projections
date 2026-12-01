@@ -29,6 +29,8 @@ const run: Checks = {
 
 /** Runs the checks in order against one subject. A failure to load or measure fails that check, not the run. */
 export async function runChecks(driver: CheckDriver, subject: StageSubject, options: CheckOptions = {}): Promise<CheckResult[]> {
+  const unknown = (options.checks ?? []).filter(id => !(allChecks as readonly string[]).includes(id))
+  if (unknown.length) throw new Error(`No renderer check is named ${unknown.join(', ')}; the checks are ${allChecks.join(', ')}`)
   const results: CheckResult[] = []
   let modes: readonly ComparisonMode[] = progressModes
   try {

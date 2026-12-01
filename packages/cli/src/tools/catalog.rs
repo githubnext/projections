@@ -109,6 +109,8 @@ pub fn catalog() -> Vec<Tool> {
                 json!({
                     "projections": projection_ids("The projections to check; default the current view's (current_view), else every one the working tree defines"),
                     "render": {"type": "boolean", "description": "Also run the renderer checks in a headless browser (slower; default false)"},
+                    "scenarios": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 20, "description": "With render, run the renderer checks on these scenarios only, for one projection: working-tree, head (HEAD → working tree) or its renderer package's scenarios.json IDs. Naming only scenarios.json ones skips extracting and comparing, for a fast loop on a renderer change"},
+                    "checks": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 40, "description": "With render, run only these renderer checks, by ID (opens-fitted, neutral-endpoints, …); a failed scenario's report names the command that reruns just its failed checks"},
                 }),
                 &[],
             ),

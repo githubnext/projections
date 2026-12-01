@@ -985,6 +985,16 @@
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
+            "checks": {
+              "description": "With render, run only these renderer checks, by ID (opens-fitted, neutral-endpoints, …); a failed scenario's report names the command that reruns just its failed checks",
+              "items": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
             "projections": {
               "description": "The projections to check; default the current view's (current_view), else every one the working tree defines",
               "items": {
@@ -1000,6 +1010,16 @@
             "render": {
               "description": "Also run the renderer checks in a headless browser (slower; default false)",
               "type": "boolean"
+            },
+            "scenarios": {
+              "description": "With render, run the renderer checks on these scenarios only, for one projection: working-tree, head (HEAD → working tree) or its renderer package's scenarios.json IDs. Naming only scenarios.json ones skips extracting and comparing, for a fast loop on a renderer change",
+              "items": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
             },
             "folder": {
               "type": "string",

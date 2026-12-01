@@ -807,3 +807,10 @@ test('a paint difference names the part only one side draws, when the parts they
     'its paint changes (div 0: background-color: rgb(255, 255, 255) → rgb(1, 1, 1))',
   )
 })
+
+test('runChecks names the checks when asked for one that does not exist', async () => {
+  await assert.rejects(
+    runChecks({}, {mode: 'extraction'}, {checks: ['opens-fitted', 'no-such-check']}),
+    /No renderer check is named no-such-check; the checks are neutral-endpoints, /u,
+  )
+})

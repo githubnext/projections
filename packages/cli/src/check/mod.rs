@@ -32,6 +32,10 @@ pub struct Options {
     pub ids: Vec<String>,
     /// Run the renderer checks in a headless browser.
     pub render: bool,
+    /// The scenarios to run the renderer checks on, by ID; empty for every one.
+    pub scenarios: Vec<String>,
+    /// The renderer checks to run, by ID; empty for every one.
+    pub only: Vec<String>,
     /// The browser executable, when not found automatically.
     pub browser: Option<PathBuf>,
     /// Write a PNG of the (single) projection's working tree here.
@@ -49,6 +53,14 @@ pub struct Options {
     pub parity: Option<String>,
     /// Fail, rather than warn, when a rerun of the working tree differs.
     pub strict_determinism: bool,
+}
+
+impl Options {
+    /// Whether only renderer scenarios are checked, none of them the working tree's or HEAD's, so nothing is
+    /// extracted.
+    fn renderer_only(&self) -> bool {
+        !self.scenarios.is_empty() && !self.scenarios.iter().any(|id| id == "working-tree" || id == "head")
+    }
 }
 
 /// One check's outcome: `pass`, `fail`, `warn` or `skip`.
@@ -88,6 +100,10 @@ pub async fn check(runner: &Runner, options: Options) -> Result<Value> {
     ensure!(
         options.from.is_none() || selected.len() + broken.len() == 1,
         "--from checks one projection's extraction: select it with -p"
+    );
+    ensure!(
+        options.scenarios.is_empty() || selected.len() + broken.len() == 1,
+        "--scenario names one projection's scenarios: select it with -p"
     );
     let checker = Checker {
         runner,

@@ -279,6 +279,23 @@ These checks work on any renderer that marks entities with `data-entity-id` and
 units with `data-projections-unit`, which the SDK's interaction helpers add for
 you.
 
+`projections check` runs the same checks on the projection's working tree, its
+comparison with `HEAD` and every scenario in the renderer package's
+`scenarios.json`. While you work on the renderer, narrow it to what you're
+fixing: `--scenario <id>` checks one scenario (repeat it for more), and naming
+only `scenarios.json` scenarios skips extracting and comparing, so a run takes
+seconds; `--only <check>` runs one check by its ID (`opens-fitted`,
+`neutral-endpoints`, …). When a scenario fails, the report ends its step with
+the command that reruns just its failed checks:
+
+```text
+  fail Renderer checks, scenarios.json core-edit: 27 passed, 1 failed, 4 skipped
+         - Neutral endpoints: At Before, "core" is emphasized: …
+         Rerun just this: projections check -p turn-cost --scenario core-edit --only neutral-endpoints --trust
+```
+
+The full run stays the default, and it's what CI should run.
+
 ## 4. Test it in CI
 
 You can run the exact same checks in Playwright inside the real host frame using

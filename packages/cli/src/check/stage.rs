@@ -22,6 +22,8 @@ pub(super) struct Scenarios<'a> {
     pub bundle: Option<PathBuf>,
     pub trust: bool,
     pub keys: &'a [String],
+    /// The checks to run, by ID; empty for every one.
+    pub checks: &'a [String],
 }
 
 /// Runs the host's renderer checks on `scenarios` in a headless browser.
@@ -31,6 +33,7 @@ pub(super) async fn renderer_checks(
         bundle,
         trust,
         keys,
+        checks,
     }: Scenarios<'_>,
     executable: &Path,
     browsers: &browser::Pool,
@@ -61,6 +64,7 @@ pub(super) async fn renderer_checks(
     let (served, handle) = (host.clone(), tokio::runtime::Handle::current());
     let executable = executable.to_path_buf();
     let keys = keys.to_vec();
+    let options = if checks.is_empty() { json!({}) } else { json!({"checks": checks}) };
     let browsers = browsers.clone();
     let results = tokio::task::spawn_blocking(move || -> Result<Vec<(String, Value)>> {
         let mut browser = browsers.take(browser::LaunchOptions {
@@ -78,7 +82,7 @@ pub(super) async fn renderer_checks(
         let page = browser.open_page(deadline)?;
         let results = served
             .attach(&mut browser, &page.session, handle, deadline)
-            .and_then(|()| run_stage(&mut browser, &page.session, &url, keys, timeout, deadline));
+            .and_then(|()| run_stage(&mut browser, &page.session, &url, (keys, &options), timeout, deadline));
         browsers.give(browser, page)?;
         results
     })
@@ -93,7 +97,7 @@ fn run_stage(
     browser: &mut browser::Browser,
     session: &str,
     url: &str,
-    keys: Vec<String>,
+    (keys, options): (Vec<String>, &Value),
     timeout: Duration,
     deadline: Instant,
 ) -> Result<Vec<(String, Value)>> {
@@ -110,8 +114,9 @@ fn run_stage(
             session,
             deadline,
             &format!(
-                "window.projectionsStage.runChecks({}, {{}}).then(results => JSON.stringify(results))",
-                serde_json::to_string(&key)?
+                "window.projectionsStage.runChecks({}, {}).then(results => JSON.stringify(results))",
+                serde_json::to_string(&key)?,
+                options
             ),
         )
         .map_err(|error| {

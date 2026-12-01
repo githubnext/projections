@@ -123,6 +123,8 @@ projections check [OPTIONS]
 | `--png <FILE>` | Also write a PNG of the (one) projection's working tree, drawn by its renderer. |
 | `--from <FILE>` | Check this extractor output (what the extractor writes to stdout) for the one projection instead of extracting the working tree; nothing runs, so hand-made extractions can be drawn and checked. |
 | `--no-render` | Skip the renderer checks, which need Chrome, Chromium or Edge. |
+| `--scenario <ID>` | Run the renderer checks on this scenario only, for the one projection: `working-tree`, `head` (HEAD → working tree) or a scenario of its renderer package's scenarios.json. Naming only scenarios.json ones skips extracting and comparing, for a fast loop on renderer changes. Repeat it for several. Default: every scenario. Repeatable. |
+| `--only <CHECK>` | Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several. Default: every check. Repeatable. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: `120`. |
 | `--update` | Write or rewrite the snapshots of comparator tests (never their expectations). |

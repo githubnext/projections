@@ -95,6 +95,15 @@ pub struct Check {
     /// Skip the renderer checks, which need Chrome, Chromium or Edge
     #[arg(long, conflicts_with = "png")]
     pub no_render: bool,
+    /// Run the renderer checks on this scenario only, for the one projection: `working-tree`, `head` (HEAD → working
+    /// tree) or a scenario of its renderer package's scenarios.json. Naming only scenarios.json ones skips extracting
+    /// and comparing, for a fast loop on renderer changes. Repeat it for several [default: every scenario]
+    #[arg(long = "scenario", value_name = "ID", conflicts_with_all = ["no_render", "png", "from"])]
+    pub scenarios: Vec<String>,
+    /// Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several [default:
+    /// every check]
+    #[arg(long = "only", value_name = "CHECK", conflicts_with = "no_render")]
+    pub only: Vec<String>,
     /// Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location
     #[arg(long, value_name = "PATH")]
     pub browser: Option<PathBuf>,
@@ -479,6 +488,8 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
         check::Options {
             ids: args.projections,
             render: !args.no_render,
+            scenarios: args.scenarios,
+            only: args.only,
             browser: args.browser,
             png: args.png,
             from: args.from,

@@ -35,6 +35,9 @@ fn step_text(text: &mut String, step: &Value) {
     for detail in step["details"].as_array().into_iter().flatten() {
         text.push_str(&format!("         - {}\n", detail.as_str().unwrap_or_default()));
     }
+    if let Some(rerun) = step["rerun"].as_str() {
+        text.push_str(&format!("         Rerun just this: {rerun}\n"));
+    }
     let Some(error) = step.get("error") else {
         return;
     };

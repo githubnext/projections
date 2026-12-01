@@ -69,17 +69,22 @@ pub(super) async fn prepare(service: &Service, input: &Value) -> Answer {
 
 pub(super) async fn check(service: &Service, input: &Value) -> Answer {
     let runner = service.runner().without_trials();
-    let ids: Vec<String> = input["projections"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|id| id.as_str().map(str::to_owned))
-        .collect();
+    let strings = |key: &str| -> Vec<String> {
+        input[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|item| item.as_str().map(str::to_owned))
+            .collect()
+    };
+    let ids = strings("projections");
     let cancel = runner.cancel.clone();
     let _cancel = OnDrop(Some(move || cancel.store(true, std::sync::atomic::Ordering::SeqCst)));
     let options = crate::check::Options {
         ids,
         render: input["render"] == true,
+        scenarios: strings("scenarios"),
+        only: strings("checks"),
         browser: None,
         png: None,
         from: None,
@@ -100,7 +105,13 @@ pub(super) async fn check(service: &Service, input: &Value) -> Answer {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .map(|step| json!({"id": step["id"], "title": step["title"], "status": step["status"], "message": step["message"]}))
+                .map(|step| {
+                    let mut value = json!({"id": step["id"], "title": step["title"], "status": step["status"], "message": step["message"]});
+                    if let Some(rerun) = step.get("rerun") {
+                        value["rerun"] = rerun.clone();
+                    }
+                    value
+                })
                 .collect();
             json!({"id": projection["id"], "title": projection["title"], "ok": projection["ok"], "steps": steps})
         })

@@ -6,6 +6,7 @@ import {lerp, lerpBox, longestIncreasing, smooth, VISIBLE} from './fading.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import type {LinkShape} from './links.js'
 import {columnKey, type fades} from './stages.js'
+import {roleSource} from './role-lines.js'
 
 /** Everything a frame is interpolated from: the stages, their layouts and drawings, and every item's fade. */
 export interface Staged extends ReturnType<typeof fades> {
@@ -86,6 +87,8 @@ function frameColumns(
     const kind = pick(stage => stage.kinds.get(column)) ?? 'column'
     const marker = kind === 'column' ? pick(stage => stage.markers.get(column)) : undefined
     const key = kind === 'key' ? pick(stage => stage.keyRows.get(column)) : undefined
+    const [first, last] = [models[0], models.at(-1)]
+    const source = kind === 'column' && row.before && row.after && first && last ? roleSource(column, first, last) : undefined
     columns.push({
       change: row,
       kind,
@@ -94,6 +97,7 @@ function frameColumns(
       height,
       opacity: rowOpacity,
       ...(columnRole ? {role: columnRole} : {}),
+      ...(source ? {roleSource: source} : {}),
       ...(marker ? {marker: {...marker, ...(marker.key ? {change: rows.get(marker.key)!} : {})}} : {}),
       ...(key ? {key} : {}),
     })

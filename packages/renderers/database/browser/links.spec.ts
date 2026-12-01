@@ -43,12 +43,13 @@ function linksBehindCards(content: Element, [reach, slack]: readonly [number, nu
 test('a link never runs behind a card: in every scenario, layout (ranks, stacked, phone) and frame of the animation and the diff', async ({
   page,
 }) => {
-  test.setTimeout(300_000)
   const read = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
   const load = (value: unknown) => (typeof value === 'string' ? read(value) : Promise.resolve(value))
   const {scenarios} = JSON.parse(await readFile(new URL('../scenarios.json', import.meta.url), 'utf8')) as {
     scenarios: {id: string; before?: unknown; after?: unknown; extraction?: unknown}[]
   }
+  // Every scenario at four widths, each frame of its animation and its diff: a minute each, the slowest engine included.
+  test.setTimeout(60_000 * scenarios.length)
   let checked = 0
   for (const scenario of scenarios) {
     const subject =

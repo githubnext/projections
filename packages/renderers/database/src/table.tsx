@@ -224,7 +224,7 @@ function FoldRow({card, row}: {card: Card; row: FrameColumn}) {
 /** A column: its key marker, then its name and type whole, on one line when the card has room. */
 function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   const {props, rowBadges, wrap, text} = card
-  const {change: column, entity: version, top, height, opacity, marker, lines, slots} = row
+  const {change: column, entity: version, top, height, opacity, marker, lines, slots, roleSource} = row
   const fits = oneLine(slots?.[0] ?? height)
   const selected = props.selectedId === column.id
   const type = columnType(version)
@@ -235,9 +235,10 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   const markerTint = rowBadges ? markerEmphasis : 0
   // A column that stays while its key changes, or it gains or loses a key role, is modified: the row never claims the
   // key's own arrival or departure (that is the marker's), and its lines say what changed (`Now a foreign key to Order`).
-  const keyed = !isChanged(column) && (markerChanged || lines?.some(line => line.key === 'role') === true)
+  const keyed = !isChanged(column) && (markerChanged || roleSource !== undefined)
   const shown: EntityChange<Entity> = keyed ? {...column, status: 'modified'} : column
-  const emphasis = keyed && markerChanged ? markerEmphasis : props.emphasis(shown)
+  // In the step of the key that changed: its marker's, else the change that gives or takes the role.
+  const emphasis = keyed ? (markerChanged ? markerEmphasis : props.emphasis(shown, roleSource)) : props.emphasis(column)
   const marked = mark(card, shown, lines, emphasis)
   const glyph = {change: shown, emphasis: rowBadges ? emphasis : 0}
   return (

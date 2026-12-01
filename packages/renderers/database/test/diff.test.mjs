@@ -4,7 +4,14 @@ import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import {changesScope, comparisonModel, extractionModel, scopedModel} from '@githubnext/projections-renderer-kit'
+import {
+  changesScope,
+  comparisonModel,
+  extractionModel,
+  scheduleSteps,
+  scopedModel,
+  stepEmphasis,
+} from '@githubnext/projections-renderer-kit'
 import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {columnChanges, keyChanges, referentialAction} from '../node_modules/.cache/test/change-lines.js'
@@ -175,33 +182,32 @@ test('the diff keeps removed things where they were and marks links by revision'
   assert.equal(hidden.tables.length, prisma.tables.length)
 })
 
+const renderProps = (model, diff, highlighting = 1) => ({
+  init: {},
+  model,
+  direction: 1,
+  onOpen: noop,
+  reportSteps: noop,
+  declareControls: noop,
+  onAction: () => noop,
+  viewport: undefined,
+  schedule: [],
+  progress: 1,
+  highlighting,
+  emphasis: item => (highlighting && item.status !== 'unchanged' ? highlighting : 0),
+  comparing: true,
+  diff,
+  selectedId: null,
+  hoveredId: null,
+  onSelect: noop,
+  controls: {},
+  options: {},
+  reducedMotion: true,
+  locale: 'en',
+  rendererName: 'database',
+})
 const render = (model, diff, highlighting = 1) =>
-  renderToStaticMarkup(
-    createElement(DatabaseRenderer, {
-      init: {},
-      model,
-      direction: 1,
-      onOpen: noop,
-      reportSteps: noop,
-      declareControls: noop,
-      onAction: () => noop,
-      viewport: undefined,
-      schedule: [],
-      progress: 1,
-      highlighting,
-      emphasis: item => (highlighting && item.status !== 'unchanged' ? highlighting : 0),
-      comparing: true,
-      diff,
-      selectedId: null,
-      hoveredId: null,
-      onSelect: noop,
-      controls: {},
-      options: {},
-      reducedMotion: true,
-      locale: 'en',
-      rendererName: 'database',
-    }),
-  )
+  renderToStaticMarkup(createElement(DatabaseRenderer, renderProps(model, diff, highlighting)))
 
 test('the diff marks changes in place, in words, and leaves the summary to the host', async () => {
   const model = await modelOf('cleanup')
@@ -332,7 +338,7 @@ test('a column that only gains or loses a key role reads as modified, with the r
   ]) {
     const model = comparisonModel(from, to, await engine.compare(from, to))
     assert.equal(row(model, orderId).status, 'unchanged', 'the column itself is unchanged')
-    assert.deepEqual(analyse(model).lines.get(orderId), [{key: 'role', word}])
+    assert.deepEqual(analyse(model).lines.get(orderId), [{key: 'role-foreign', word}])
     const html = render(model, true)
     const own = html.slice(html.indexOf(`data-entity-id="${orderId}"`) - 200, html.indexOf(word) + word.length)
     assert.match(own, /<div[^>]*data-change="modified"[^>]*data-entity-id="column|data-entity-id="column[^>]*data-change="modified"/u)
@@ -341,4 +347,49 @@ test('a column that only gains or loses a key role reads as modified, with the r
     assert.doesNotMatch(own, /data-change-status="(added|removed)"/u)
     assert.match(own, new RegExp(`class="database-key database-marker[^"]*"[^>]*data-change="${key}"`, 'u'))
   }
+})
+
+test('a composite primary key over existing columns: each is part of it, each role its own line, in the animation too', async () => {
+  // At Before, OrderLine has no primary key and productId no foreign key; at After both arrive over the same columns.
+  const after = load(scenarios.find(item => item.id === 'prisma-shop').before)
+  const dropped = new Set([
+    'constraint:table%3A%2FOrderLine/primary-key/%5B%22orderId%22%2C%22productId%22%5D',
+    'constraint:table%3A%2FOrderLine/foreign-key/%5B%22productId%22%5D/table%3A%2FProduct',
+  ])
+  const before = {
+    ...after,
+    entities: after.entities.filter(entity => !dropped.has(entity.id)),
+    // The constraints' own relationships, and the column-to-column foreign key that names its constraint.
+    relationships: after.relationships.filter(
+      relationship =>
+        !dropped.has(relationship.from) && !dropped.has(relationship.to) && !relationship.id.includes('productId%2522%255D%2Ftable'),
+    ),
+  }
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const {lines} = analyse(model)
+  const [orderId, productId] = ['orderId', 'productId'].map(name => `column:table%3A%2FOrderLine/${name}`)
+  assert.deepEqual(lines.get(orderId), [{key: 'role-primary', word: 'Now part of the primary key'}])
+  assert.deepEqual(lines.get(productId), [
+    {key: 'role-primary', word: 'Now part of the primary key'},
+    {key: 'role-foreign', word: 'Now a foreign key to Product'},
+  ])
+  // Animated, with no change lines: orderId's FK marker holds, yet its row is modified while the key's step shows, and
+  // plain at both ends.
+  const schedule = scheduleSteps(model)
+  const glyphAt = (progress, highlighting) => {
+    const markup = renderToStaticMarkup(
+      createElement(DatabaseRenderer, {
+        ...renderProps(model, false, highlighting),
+        progress,
+        schedule,
+        emphasis: stepEmphasis(schedule, progress, highlighting),
+      }),
+    )
+    const own = markup.slice(markup.indexOf(`data-entity-id="${orderId}"`))
+    return own.slice(0, own.indexOf('</div>')).match(/data-change-status="(\w+)"/u)?.[1]
+  }
+  const statuses = new Set(Array.from({length: 39}, (_, index) => glyphAt((index + 1) / 40, 1)))
+  assert.ok(statuses.has('modified'), 'modified in its step')
+  assert.ok(!statuses.has('added'), "never the key's own arrival")
+  for (const progress of [0, 1]) assert.equal(glyphAt(progress, 0), undefined, `plain at ${progress}`)
 })

@@ -9,6 +9,7 @@ import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'
 import {analyse, type Analysis} from './diff-states.js'
 import {diffLinks} from './diff-links.js'
+import {roleSource} from './role-lines.js'
 
 /**
  * Diff mode: the union of both revisions laid out once, in the renderer's
@@ -66,7 +67,7 @@ function addChangeSlots({rows, union, lines}: Analysis) {
 }
 
 /** Every card of the union, fully present, with its rows and their change line slots. */
-function diffTables({rows, union, state, lines}: Analysis, layout: SchemaLayout): FrameTable[] {
+function diffTables({rows, union, state, lines, before, after}: Analysis, layout: SchemaLayout): FrameTable[] {
   return union.tables.map(id => {
     const change = rows.get(id)!
     const columns: FrameColumn[] = []
@@ -80,6 +81,7 @@ function diffTables({rows, union, state, lines}: Analysis, layout: SchemaLayout)
       const role = union.roles.get(column)
       const marker = kind === 'column' ? union.markers.get(column) : undefined
       const key = kind === 'key' ? union.keyRows.get(column) : undefined
+      const source = kind === 'column' && row.before && row.after ? roleSource(column, before, after) : undefined
       columns.push({
         change: row,
         kind,
@@ -90,6 +92,7 @@ function diffTables({rows, union, state, lines}: Analysis, layout: SchemaLayout)
         slots,
         opacity: 1,
         ...(role ? {role} : {}),
+        ...(source ? {roleSource: source} : {}),
         ...(marker ? {marker: {...marker, ...(marker.key ? {change: rows.get(marker.key)!} : {})}} : {}),
         ...(key ? {key} : {}),
         ...(lines.has(column) ? {lines: lines.get(column)!} : {}),

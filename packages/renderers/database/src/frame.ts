@@ -21,6 +21,11 @@ export interface FrameColumn {
   height: number
   opacity: number
   role?: SchemaColumnRole
+  /**
+   * For a column of both revisions that gains or loses a key role, the ID of the change that gives or takes it (see
+   * `roleSource`): the row reads as modified in that change's step.
+   */
+  roleSource?: string
   /** A column's key marker, and the change of the constraint it stands for. */
   marker?: SchemaMarker & {change?: EntityChange<Entity>}
   /** A key row's marker, columns and name. */

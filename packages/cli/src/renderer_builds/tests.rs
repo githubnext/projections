@@ -196,3 +196,48 @@ fn a_workspace_s_hoisted_dependencies_count_and_opening_again_retries_a_failed_b
     assert!(builds.bundled("map"));
     builds.stop_all();
 }
+
+#[test]
+fn opening_again_restarts_a_failed_watcher_and_a_build_that_failed_before_a_view_stopped_it() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    let script = |name: &str, script: &str| {
+        std::fs::write(package.join("package.json"), json!({"scripts": {name: script}}).to_string()).unwrap();
+    };
+    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    // A watcher that fails and keeps watching.
+    script(
+        "watch",
+        "node -e \"console.error('/r/src/a.ts:1:2: ERROR: Nope'); setInterval(() => {}, 1000)\"",
+    );
+    builds.event("map", &definition, "opened").unwrap();
+    let failed = wait_for(&builds, |build| build["phase"] == "failed");
+    assert_eq!(
+        (failed["run"].as_u64(), failed["running"].as_bool()),
+        (Some(1), Some(true)),
+        "{failed}"
+    );
+    script("watch", "node -e \"console.log('built in 5ms')\"");
+    builds.event("map", &definition, "opened").unwrap();
+    let built = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
+    assert_eq!(built["phase"], "built", "{built}");
+    // A build that failed, then a view showing another projection, and its bundle newer than its sources.
+    script(
+        "build",
+        "node -e \"console.error('/r/src/a.ts:1:2: ERROR: Nope'); process.exit(1)\"",
+    );
+    builds.event("map", &definition, "saved").unwrap();
+    wait_for(&builds, |build| build["run"] == 3 && build["exit"].is_number());
+    builds.stop("map");
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(package.join("dist/index.html"), "built").unwrap();
+    script("build", "node -e \"console.log('built in 5ms')\"");
+    builds.event("map", &definition, "opened").unwrap();
+    let again = wait_for(&builds, |build| build["exit"].is_number());
+    assert_eq!(again["phase"], "built", "{again}");
+    builds.stop_all();
+}

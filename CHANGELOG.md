@@ -7,6 +7,7 @@ What changed in each release of Projections. A version's section is the body of 
 ### Fixes
 
 - **`explore` proposes .NET extractors for a repository's own projects** (#262). `projections explore` used to propose `dotnet-public-api` and `dotnet-di` once each with the template's placeholder `inputs.project` (`src/App/App.csproj`), a path no repository has. Now it proposes `dotnet-public-api` once per `.csproj` (with IDs like `dotnet-public-api-<name>`) and `dotnet-di` once per `Program.cs` or `Startup.cs` whose directory holds exactly one `.csproj`, each with `inputs.project` set to that `.csproj`. Files that each get their own proposal (as workflows and these projects do) now get distinct IDs when they share a name.
+- **`projections init` shows where `execution` goes in its scope hint** (#263). Its "Next:" hint showed only `"execution": {"scope": …}`, and putting it under `extractor` failed with "extractor has unknown field execution". Now it says `execution` is a top-level field beside `extractor` (not inside it) and shows it in a whole definition.
 
 ## v0.3.1
 

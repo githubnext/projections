@@ -17,6 +17,9 @@ use anyhow::{Context, Result, anyhow, ensure};
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
 
+/// How long one Git command may run.
+pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
+
 impl Runner {
     pub fn run_argv(
         &self,
@@ -266,7 +269,14 @@ impl Runner {
             "core.hooksPath=/dev/null".into(),
         ];
         argv.extend(args.iter().map(|part| (*part).to_owned()));
-        Ok(self.run_bytes(&argv, root, input, 30_000, &environment, maximum)?.0)
+        self.run_bytes(&argv, root, input, GIT_TIMEOUT_MS, &environment, maximum)
+            .map(|(output, _)| output)
+            .map_err(|mut error| {
+                if let Some(failure) = error.downcast_mut::<ProcessFailure>().filter(|failure| failure.timed_out) {
+                    failure.message = self.git_timeout(root, args);
+                }
+                error
+            })
     }
 
     pub fn git_text(&self, root: &Path, args: &[&str]) -> Result<String> {
@@ -329,12 +339,11 @@ impl ProcessFailure {
 }
 impl std::fmt::Display for ProcessFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            formatter,
-            "{}: {}",
-            self.message,
-            String::from_utf8_lossy(&self.stderr).chars().take(4096).collect::<String>()
-        )
+        let stderr = String::from_utf8_lossy(&self.stderr);
+        if stderr.trim().is_empty() {
+            return write!(formatter, "{}", self.message);
+        }
+        write!(formatter, "{}: {}", self.message, stderr.chars().take(4096).collect::<String>())
     }
 }
 impl std::error::Error for ProcessFailure {}

@@ -1,6 +1,9 @@
 //! Runner failures as diagnostics, and protocol prose helpers.
 
 use serde_json::{Value, json};
+use std::path::Path;
+
+use super::Runner;
 
 /// Running an extractor that executes repository code requires explicit trust.
 #[derive(Debug)]
@@ -168,9 +171,33 @@ pub fn code(text: &str) -> String {
     span
 }
 
+impl Runner {
+    /// What a Git timeout says: the command and, in a partial clone, why it
+    /// may be slow (Git fetches each missing object from the remote as it reads it).
+    pub(super) fn git_timeout(&self, root: &Path, args: &[&str]) -> String {
+        let command: String = format!("git {}", args.join(" ")).chars().take(120).collect();
+        let mut message = format!("`{command}` timed out after {} ms", super::process::GIT_TIMEOUT_MS);
+        // The probe below is a `git config`: its own timeout isn't probed again.
+        if args.first() == Some(&"config") {
+            return message;
+        }
+        let filters = self
+            .git_text(root, &["config", "--get-regexp", r"^remote\..*\.partialclonefilter$"])
+            .unwrap_or_default();
+        if let Some(filter) = filters.lines().next() {
+            message.push_str(&format!(
+                ". This is a partial clone ({}), so Git fetches each file it lacks from the remote as it reads it: \
+                 download them first with `git backfill` (Git 2.49 or later)",
+                filter.replacen(' ', "=", 1)
+            ));
+        }
+        message
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::reported;
+    use super::{Runner, reported};
 
     #[test]
     fn node_reports_the_error_after_its_location_and_source_excerpt() {
@@ -262,5 +289,33 @@ error: could not compile `helper`
         );
         assert_eq!(reported("\n  \n"), None);
         assert_eq!(reported("src/main.rs:3:5\n"), None);
+    }
+
+    #[test]
+    fn a_git_timeout_names_the_command_and_says_when_the_clone_is_partial() {
+        let root = tempfile::tempdir().unwrap();
+        let runner = Runner::new(root.path().into(), false);
+        runner.git(root.path(), &["init", "--quiet", "--template="], None, 1024).unwrap();
+        let message = runner.git_timeout(root.path(), &["cat-file", "--batch"]);
+        assert_eq!(message, "`git cat-file --batch` timed out after 30000 ms");
+        runner
+            .git(
+                root.path(),
+                &["config", "remote.origin.partialclonefilter", "blob:none"],
+                None,
+                1024,
+            )
+            .unwrap();
+        let message = runner.git_timeout(root.path(), &["cat-file", "--batch"]);
+        assert!(
+            message.starts_with(
+                "`git cat-file --batch` timed out after 30000 ms. This is a partial clone (remote.origin.partialclonefilter=blob:none)"
+            ),
+            "{message}"
+        );
+        assert!(message.contains("`git backfill`"), "{message}");
+        // The partial-clone probe's own timeout says only that.
+        let message = runner.git_timeout(root.path(), &["config", "--get-regexp", "x"]);
+        assert_eq!(message, "`git config --get-regexp x` timed out after 30000 ms");
     }
 }

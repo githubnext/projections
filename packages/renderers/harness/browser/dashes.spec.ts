@@ -32,14 +32,23 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
         <line class="dot-line" x1="0" y1="20" x2="200" y2="20" stroke="#888" stroke-dasharray="1.5 3" />
         <line class="dash-odd" x1="0" y1="30" x2="200" y2="30" stroke="#888" stroke-dasharray="1 2 5" />
       </svg>
-      <svg width="200" height="200" viewBox="0 0 1000 1000">
-        <line class="dash-percent" x1="0" y1="10" x2="1000" y2="10" stroke="#888" stroke-dasharray="1% 1%" />
+      <svg width="200" height="200" viewBox="0 0 200 200">
+        <line class="dash-percent" x1="0" y1="10" x2="200" y2="10" stroke="#888" stroke-dasharray="2% 2%" />
         <g class="focused-unit" data-projections-unit="" tabindex="0">
-          <rect data-projections-edge="" x="10" y="100" width="200" height="100" fill="none" stroke="#888" stroke-dasharray="12 4" />
+          <rect data-projections-edge="" x="10" y="100" width="100" height="50" fill="none" stroke="#888" stroke-dasharray="12 4" />
         </g>
       </svg>
+      <svg width="200" height="40" viewBox="0 0 100 20">
+        <line class="dot-scaled-up" x1="0" y1="10" x2="100" y2="10" stroke="#888" stroke-dasharray="1.5 3" />
+        <line class="dot-non-scaling" x1="0" y1="15" x2="100" y2="15" stroke="#888" stroke-dasharray="1.5 3" vector-effect="non-scaling-stroke" />
+      </svg>
+      <svg width="100" height="100" viewBox="0 0 1000 1000">
+        <line class="dash-scaled-down" x1="0" y1="10" x2="1000" y2="10" stroke="#888" stroke-width="10" stroke-dasharray="15 15" />
+      </svg>
       <style>.pseudo-hidden::after { content: ''; display: block; height: 4px; border: 1px dashed #888; visibility: hidden }</style>
-      <div class="pseudo-hidden"></div>`
+      <div class="pseudo-hidden"></div>
+      <style>.pseudo-shown::after { content: ''; position: absolute; width: 40px; height: 4px; border: 1px dashed #888 }</style>
+      <div class="pseudo-shown"></div>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff'
     body.append(fixture)
     // A unit with keyboard focus, its edge drawn dashed as the SDK's focus ring draws it.
@@ -51,9 +60,11 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
   expect(found.toSorted()).toEqual(
     [
       ...['top', 'right', 'bottom', 'left'].map(side => `div.dash-border border-${side}`),
+      ...['top', 'right', 'bottom', 'left'].map(side => `div.pseudo-shown::after border-${side}`),
       'line.dash-line stroke',
       'line.dash-odd stroke',
       'line.dash-percent stroke',
+      'line.dot-scaled-up stroke',
     ].toSorted(),
   )
 })

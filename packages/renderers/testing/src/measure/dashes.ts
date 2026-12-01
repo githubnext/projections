@@ -20,6 +20,13 @@ function percentBase(element: SVGElement): number {
   return Math.hypot(width, height) / Math.SQRT2
 }
 
+/** How many CSS px one of an SVG shape's units is drawn as: its stroke's scale (1 for a non-scaling stroke). */
+function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): number {
+  if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') return 1
+  const matrix = element.getScreenCTM()
+  return matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) : 1
+}
+
 /** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */
 function longestDash(pattern: string, element: SVGElement): number {
   if (!pattern || pattern === 'none') return 0
@@ -66,12 +73,14 @@ export function unremovedDashes(root: Element = document.body): UnremovedDash[] 
     element.hasAttribute(ringFocusAttribute) ||
     (!!focused && element.hasAttribute('data-projections-edge') && focused.contains(element))
   for (const element of root.querySelectorAll('*')) {
-    if (markedRemoved(element) || focusRing(element) || !visible(element)) continue
+    if (markedRemoved(element) || focusRing(element)) continue
     const opacity = effectiveOpacity(element)
     if (opacity <= 0.01) continue
     const style = getComputedStyle(element)
     if (element instanceof SVGGeometryElement) {
-      const dash = longestDash(style.strokeDasharray, element)
+      if (!visible(element)) continue
+      // Drawn length: a dot drawn larger is a dash.
+      const dash = longestDash(style.strokeDasharray, element) * strokeScale(element, style)
       if (
         dash > dotted &&
         style.stroke !== 'none' &&
@@ -84,11 +93,15 @@ export function unremovedDashes(root: Element = document.body): UnremovedDash[] 
       }
       continue
     }
-    if (!(element instanceof HTMLElement)) continue
+    if (!(element instanceof HTMLElement) || !element.checkVisibility()) continue
+    // A box with no size draws no edges of its own, but its pseudo-elements may.
+    const box = element.getBoundingClientRect()
+    const sized = box.width > 0 || box.height > 0
     for (const pseudo of ['', '::before', '::after'] as const) {
       const own = pseudo ? getComputedStyle(element, pseudo) : style
+      if (!pseudo && !sized) continue
       if (pseudo && (own.content === 'none' || own.content === 'normal' || own.display === 'none')) continue
-      if (pseudo && (own.visibility === 'hidden' || opacity * Number(own.opacity) <= 0.01)) continue
+      if (own.visibility === 'hidden' || (pseudo && opacity * Number(own.opacity) <= 0.01)) continue
       for (const edge of dashedEdges(own)) {
         if (removedHue(edge.color)) continue
         found.push({element: `${describe(element)}${pseudo}`, property: edge.property, dash: Math.round(edge.dash * 100) / 100})

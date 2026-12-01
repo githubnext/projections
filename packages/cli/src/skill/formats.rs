@@ -37,14 +37,22 @@ fn schema(id: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// Where a field is required.
+#[derive(PartialEq)]
+enum Required {
+    Never,
+    /// On these kinds, whose condition requires it.
+    On(Vec<String>),
+    Always,
+}
+
 /// One typed `data` field.
 struct Field {
     /// `entity` or `relationship`.
     on: &'static str,
     name: String,
     kind: String,
-    /// Required wherever it applies, or only on the kinds a condition selects.
-    required: Option<bool>,
+    required: Required,
 }
 
 /// The note on schema or vocabulary `id`: its typed `data` fields, required ones and closed objects, then the link to
@@ -53,7 +61,7 @@ pub(super) fn note(id: &str) -> Option<String> {
     let (text, page) = schema(id)?;
     let document: Value = serde_json::from_str(text).ok()?;
     let mut fields = Vec::new();
-    walk(&document["$defs"]["refinement"], None, false, &mut fields);
+    walk(&document["$defs"]["refinement"], None, None, &mut fields);
     let link = format!("{}docs/reference/schemas/{page}.md", crate::docs::DOCS_BASE);
     if fields.is_empty() {
         return Some(format!(
@@ -78,22 +86,32 @@ pub(super) fn note(id: &str) -> Option<String> {
 }
 
 /// Collects the `data` fields a refinement types, under `entities` or `relationships`, following `allOf`, `anyOf`,
-/// `oneOf`, array items and a condition's `then` (whose requirements hold only on the kinds it selects).
-fn walk(node: &Value, on: Option<&'static str>, conditional: bool, fields: &mut Vec<Field>) {
+/// `oneOf`, array items and a condition's `then`, whose requirements hold only on the kinds its `if` selects.
+fn walk(node: &Value, on: Option<&'static str>, kinds: Option<&[String]>, fields: &mut Vec<Field>) {
     for key in ["allOf", "anyOf", "oneOf"] {
         for item in node[key].as_array().into_iter().flatten() {
-            walk(item, on, conditional, fields);
+            walk(item, on, kinds, fields);
         }
     }
-    walk_child(&node["items"], on, conditional, fields);
-    walk_child(&node["then"], on, true, fields);
+    walk_child(&node["items"], on, kinds, fields);
+    if node["then"].is_object() {
+        let kind = &node["if"]["properties"]["kind"];
+        let selected: Vec<String> = kind["enum"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .chain(kind.get("const"))
+            .filter_map(|kind| kind.as_str().map(str::to_owned))
+            .collect();
+        walk(&node["then"], on, Some(&selected), fields);
+    }
     let Some(properties) = node["properties"].as_object() else {
         return;
     };
     for (key, child) in properties {
         match (key.as_str(), on) {
-            ("entities", _) => walk(child, Some("entity"), conditional, fields),
-            ("relationships", _) => walk(child, Some("relationship"), conditional, fields),
+            ("entities", _) => walk(child, Some("entity"), kinds, fields),
+            ("relationships", _) => walk(child, Some("relationship"), kinds, fields),
             ("data", Some(on)) => {
                 let required: Vec<&str> = child["required"]
                     .as_array()
@@ -102,28 +120,47 @@ fn walk(node: &Value, on: Option<&'static str>, conditional: bool, fields: &mut 
                     .filter_map(Value::as_str)
                     .collect();
                 for (name, schema) in child["properties"].as_object().into_iter().flatten() {
-                    let needed = required.contains(&name.as_str());
+                    let here = match (required.contains(&name.as_str()), kinds) {
+                        (false, _) => Required::Never,
+                        (true, Some(kinds)) => Required::On(kinds.to_vec()),
+                        (true, None) => Required::Always,
+                    };
                     match fields.iter_mut().find(|field| field.on == on && field.name == *name) {
-                        Some(field) if needed => field.required = Some(field.required.unwrap_or(true) && conditional),
-                        Some(_) => {}
+                        Some(field) => field.required = merge(std::mem::replace(&mut field.required, Required::Never), here),
                         None => fields.push(Field {
                             on,
                             name: name.clone(),
                             kind: kind(schema),
-                            required: needed.then_some(conditional),
+                            required: here,
                         }),
                     }
                 }
-                walk(child, Some(on), conditional, fields);
+                walk(child, Some(on), kinds, fields);
             }
             _ => {}
         }
     }
 }
 
-fn walk_child(node: &Value, on: Option<&'static str>, conditional: bool, fields: &mut Vec<Field>) {
+/// A field's requirement where two branches type it: required always if either requires it always, else on the kinds
+/// either requires it on.
+fn merge(a: Required, b: Required) -> Required {
+    match (a, b) {
+        (Required::Always, _) | (_, Required::Always) => Required::Always,
+        (Required::On(mut a), Required::On(b)) => {
+            a.extend(b);
+            a.sort();
+            a.dedup();
+            Required::On(a)
+        }
+        (Required::On(kinds), Required::Never) | (Required::Never, Required::On(kinds)) => Required::On(kinds),
+        (Required::Never, Required::Never) => Required::Never,
+    }
+}
+
+fn walk_child(node: &Value, on: Option<&'static str>, kinds: Option<&[String]>, fields: &mut Vec<Field>) {
     if node.is_object() {
-        walk(node, on, conditional, fields);
+        walk(node, on, kinds, fields);
     }
 }
 
@@ -148,10 +185,13 @@ fn kind(schema: &Value) -> String {
 }
 
 fn describe(field: &Field, definitions: &Value) -> String {
-    let required = match field.required {
-        Some(false) => ", required",
-        Some(true) => ", required on the kinds that carry it",
-        None => "",
+    let required = match &field.required {
+        Required::Always => ", required".to_owned(),
+        Required::On(kinds) => format!(
+            ", required on {}",
+            list(&kinds.iter().map(|kind| format!("`{kind}`")).collect::<Vec<_>>())
+        ),
+        Required::Never => String::new(),
     };
     let mut text = format!("`data.{}` ({}{required})", field.name, field.kind);
     // A closed object it refers to: no fields beyond its own, and the ones it requires.
@@ -199,7 +239,7 @@ mod tests {
     fn api_s_contract_is_closed_with_its_required_facts() {
         let api = note("api/v0").unwrap();
         assert!(
-            api.contains("on entities, `data.signature` (string, required on the kinds that carry it)"),
+            api.contains("on entities, `data.signature` (string, required on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`)"),
             "{api}"
         );
         assert!(
@@ -210,7 +250,14 @@ mod tests {
         );
         assert!(api.ends_with("docs/reference/schemas/api.md)."), "{api}");
         assert!(note("metrics/v0").unwrap().contains("`data.value` (number, required)"));
-        assert!(note("database/v0").unwrap().contains("; and on relationships, `data.columns`"));
+        let database = note("database/v0").unwrap();
+        assert!(database.contains("; and on relationships, `data.columns`"), "{database}");
+        assert!(database.contains("`data.type` (string, required on `column`)"), "{database}");
+        let scenarios = note("scenarios/v0").unwrap();
+        assert!(
+            scenarios.contains("`data.renderer` (string, required on `scenario`)"),
+            "{scenarios}"
+        );
         assert!(note("graph/v0").unwrap().starts_with("Fields and strictness: no typed `data`"));
         for id in projections_engine::SCHEMAS {
             assert!(note(id).is_some(), "{id} has no note");

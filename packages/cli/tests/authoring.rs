@@ -579,10 +579,28 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
         .iter()
         .find(|item| item["id"] == "go-public-api")
         .unwrap();
-    assert_eq!(go["definition"]["execution"]["environment"], json!(["HOME"]));
+    let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]);
+    assert_eq!(go["definition"]["execution"]["environment"], grants);
     succeed(cli(root, &["adopt", "go-public-api", "--bookmarks", "0"]));
     let written: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api.json")).unwrap()).unwrap();
-    assert_eq!(written["execution"]["environment"], json!(["HOME"]));
+    assert_eq!(written["execution"]["environment"], grants);
+
+    // Initializing an existing definition with it keeps the definition's own execution settings.
+    fs::write(
+        root.join(".github/projections/mine.json"),
+        serde_json::to_vec(&json!({"id": "mine", "renderer": "api", "extractor": "go-public-api",
+            "execution": {"timeoutMs": 300000, "environment": ["GOMODCACHE", "HOME"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    succeed(cli(root, &["init", "mine", "--extractor", "go-public-api"]));
+    let mine: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/mine.json")).unwrap()).unwrap();
+    assert_eq!(mine["execution"]["timeoutMs"], 300000, "{mine}");
+    assert_eq!(
+        mine["execution"]["environment"],
+        json!(["GOMODCACHE", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]),
+        "{mine}"
+    );
 }
 
 #[test]

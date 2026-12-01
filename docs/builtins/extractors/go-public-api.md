@@ -147,7 +147,10 @@ full rule list.
 {
   "execution": {
     "environment": [
-      "HOME"
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA"
     ]
   },
   "extractor": "go-public-api",

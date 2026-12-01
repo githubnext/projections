@@ -75,7 +75,9 @@ impl Draft<'_> {
             .map(|descriptor| descriptor["template"].clone())
             .with_context(|| format!("Unknown extractor {builtin}; projections extractor list shows them"))?;
         for (key, value) in template.as_object().context("Invalid extractor template")? {
-            if key != "id" && key != "title" && (key != "renderer" || !self.existing) {
+            if key == "execution" {
+                merge_execution(&mut self.definition["execution"], value);
+            } else if key != "id" && key != "title" && (key != "renderer" || !self.existing) {
                 self.definition[key] = value.clone();
             }
         }
@@ -126,5 +128,24 @@ impl Draft<'_> {
             fill(COMPARATOR_TESTS, self.values),
         ));
         self.definition["comparator"] = json!(self.declared(&file));
+    }
+}
+
+/// A template's `execution` settings added to a definition's own: settings it
+/// already has are kept, and the environment variables it grants are added to.
+fn merge_execution(execution: &mut Value, template: &Value) {
+    if !execution.is_object() {
+        *execution = json!({});
+    }
+    for (key, value) in template.as_object().into_iter().flatten() {
+        if execution.get(key).is_none() {
+            execution[key] = value.clone();
+        } else if let (Some(granted), "environment") = (execution[key].as_array_mut(), key.as_str()) {
+            for name in value.as_array().into_iter().flatten() {
+                if !granted.contains(name) {
+                    granted.push(name.clone());
+                }
+            }
+        }
     }
 }

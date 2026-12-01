@@ -376,6 +376,7 @@ const lines = (entity: Entity) => entity.data?.lines as number | undefined
 const {scale} = useSharedScale(props.model, lines)
 // …
 <span className="bar" {...scaleAttributes('lines')} style={{width: `${scale(lines(item) ?? 0) * 100}%`}} />
+```
 
 ## Categories
 

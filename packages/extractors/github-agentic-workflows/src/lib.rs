@@ -49,6 +49,7 @@ pub fn descriptor() -> Descriptor {
             "classes": "An object of class name (such as guardrail) to globs of import paths and skill references; the comparator warns when a classified import or skill is removed",
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &[".github/workflows/*.md"],
     }
 }

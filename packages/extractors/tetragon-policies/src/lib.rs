@@ -47,6 +47,7 @@ pub fn descriptor() -> Descriptor {
             "workloadPaths":"Array of globs selecting Kubernetes workload manifests, to show which policies cover which workloads",
         }),
         template_inputs: Some(json!({"paths":["**/*.yaml","**/*.yml"]})),
+        template_execution: None,
         detects: &[],
     }
 }

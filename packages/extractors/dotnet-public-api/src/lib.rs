@@ -28,6 +28,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"project":"Project path to compile","dotnet":"The dotnet executable path, not a shell command; default dotnet on PATH","snapshot":"Pre-exported graph-backed API state","framework":"Target framework","configuration":"Build configuration; default Release"}),
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),
+        template_execution: None,
         detects: &["**/*.csproj"],
     }
 }

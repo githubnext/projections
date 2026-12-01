@@ -36,6 +36,7 @@ pub fn descriptor() -> Descriptor {
             "snapshot": "Pre-exported effective schema",
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["db/schema.rb", "**/db/schema.rb", "db/*_schema.rb", "**/db/*_schema.rb"],
     }
 }

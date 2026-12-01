@@ -37,6 +37,7 @@ pub fn descriptor() -> Descriptor {
             "inflections": "Inflections initializer; default config/initializers/inflections.rb beside config/routes.rb",
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["config/routes.rb", "**/config/routes.rb"],
     }
 }

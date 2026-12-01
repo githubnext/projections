@@ -45,6 +45,7 @@ pub fn descriptor() -> Descriptor {
             "rustdocJson": "Pre-generated rustdoc JSON file; otherwise runs cargo rustdoc"
         }),
         template_inputs: Some(json!({"toolchain": "nightly"})),
+        template_execution: None,
         detects: &["Cargo.toml", "**/Cargo.toml"],
     }
 }

@@ -50,6 +50,7 @@ pub fn descriptor() -> Descriptor {
             "azPath":"Azure CLI executable; default `az`"
         }),
         template_inputs: Some(json!({"whatIfJsonPath":".projections/inputs/what-if.json"})),
+        template_execution: None,
         detects: &["*.bicep", "**/*.bicep"],
     }
 }

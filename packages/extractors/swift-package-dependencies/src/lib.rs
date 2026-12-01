@@ -30,6 +30,7 @@ pub fn descriptor() -> Descriptor {
             "swiftPath": "Swift executable for dump-package; default swift"
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["Package.swift"],
     }
 }

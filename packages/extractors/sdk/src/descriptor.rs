@@ -89,6 +89,9 @@ pub struct Descriptor {
     pub inputs: Value,
     /// Inputs written into a newly initialized definition, if any.
     pub template_inputs: Option<Value>,
+    /// `execution` settings written into a newly initialized or proposed
+    /// definition, if any: for example the environment variables it needs.
+    pub template_execution: Option<Value>,
     /// Repository-relative glob patterns (`*` within a path segment, `**/`
     /// any directories) whose matching files mean the extractor may apply,
     /// so `projections explore` can propose it. Empty: never proposed.

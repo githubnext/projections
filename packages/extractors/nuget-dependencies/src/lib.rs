@@ -30,6 +30,7 @@ pub fn descriptor() -> Descriptor {
             "dotnet":"The dotnet executable that restores; default dotnet"
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["**/*.csproj", "**/*.fsproj", "**/*.vbproj"],
     }
 }

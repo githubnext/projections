@@ -65,6 +65,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"include":"Array of globs to count; default every file","exclude":"Array of globs to skip in addition to the defaults","defaultExcludes":"Set false to count dependency, output and lockfile paths too","languages":"Map of file extension to a tokei language name","tests":"Array of globs classifying test files; default common test conventions; [] classifies none"}),
         template_inputs: None,
+        template_execution: None,
         detects: &["*", "**/*"],
     }
 }

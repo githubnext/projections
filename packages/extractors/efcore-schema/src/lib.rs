@@ -38,6 +38,7 @@ pub fn descriptor() -> Descriptor {
             "snapshot": "Pre-exported effective schema",
         }),
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),
+        template_execution: None,
         detects: &["**/*DbContext.cs"],
     }
 }

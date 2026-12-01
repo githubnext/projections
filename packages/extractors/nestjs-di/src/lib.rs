@@ -24,6 +24,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"entry":"Bootstrap file calling NestFactory; default src/main.ts or the one file that does","module":"Root module as <file>#<class>, instead of the bootstrap file's","tsconfig":"tsconfig.json path; default the nearest to the root module","include":"application (default: application modules and the framework providers they inject) or all","snapshot":"Pre-exported DI state"}),
         template_inputs: None,
+        template_execution: None,
         detects: &["**/*.module.ts"],
     }
 }

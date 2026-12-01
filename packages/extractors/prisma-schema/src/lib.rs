@@ -30,6 +30,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"schema":"Prisma schema file or folder; otherwise discovers .prisma files","schemas":"Multiple schema files or folders","snapshot":"Pre-exported effective schema"}),
         template_inputs: None,
+        template_execution: None,
         detects: &["*.prisma", "**/*.prisma"],
     }
 }

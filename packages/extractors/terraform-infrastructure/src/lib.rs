@@ -47,6 +47,7 @@ pub fn descriptor() -> Descriptor {
             "terraformPath":"Terraform (or OpenTofu) executable; default `terraform`"
         }),
         template_inputs: Some(json!({"planJsonPath":".projections/inputs/terraform.json"})),
+        template_execution: None,
         detects: &["*.tf", "**/*.tf"],
     }
 }

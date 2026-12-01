@@ -19,6 +19,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"include":"Array of globs to map; default every file","exclude":"Array of globs to skip","lines":"Boolean; also count the lines of each text file (default false)"}),
         template_inputs: None,
+        template_execution: None,
         detects: &["*", "**/*"],
     }
 }

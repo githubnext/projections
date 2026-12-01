@@ -20,6 +20,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"commands":"Array of {id, label, command} with stable ID and executable argv; each command runs in both revisions (requires --trust)"}),
         template_inputs: None,
+        template_execution: None,
         detects: &[],
     }
 }

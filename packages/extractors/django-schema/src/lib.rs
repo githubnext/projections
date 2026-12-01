@@ -23,6 +23,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"settings":"Django settings module","python":"Python interpreter; default python3","database":"Database alias whose backend gives column types; default default","snapshot":"Pre-exported effective schema"}),
         template_inputs: Some(json!({"settings":"app.settings"})),
+        template_execution: None,
         detects: &["**/models.py", "**/models/__init__.py"],
     }
 }

@@ -566,6 +566,26 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
+fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let go = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "go-public-api")
+        .unwrap();
+    assert_eq!(go["definition"]["execution"]["environment"], json!(["HOME"]));
+    succeed(cli(root, &["adopt", "go-public-api", "--bookmarks", "0"]));
+    let written: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api.json")).unwrap()).unwrap();
+    assert_eq!(written["execution"]["environment"], json!(["HOME"]));
+}
+
+#[test]
 fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_trees() {
     let repo = repository(None);
     let root = repo.path();

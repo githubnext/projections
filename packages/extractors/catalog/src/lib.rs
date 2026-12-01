@@ -69,6 +69,9 @@ fn template(descriptor: &Descriptor) -> Value {
     if let Some(inputs) = &descriptor.template_inputs {
         template["inputs"] = inputs.clone();
     }
+    if let Some(execution) = &descriptor.template_execution {
+        template["execution"] = execution.clone();
+    }
     template
 }
 

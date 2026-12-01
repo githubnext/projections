@@ -140,13 +140,31 @@ fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, 
         .collect();
     let mut environment = cx.environment(&granted);
     environment.extend(env);
-    let output = cx.run(helper, &argv, None, &environment).with_context(|| {
-        format!(
-            "Extractor tool {} failed; install the selected ecosystem's required tool explicitly",
-            argv[0]
-        )
+    let output = cx.run(helper, &argv, None, &environment).map_err(|error| {
+        let advice = toolchain_advice(&format!("{error:#}")).unwrap_or_else(|| {
+            format!(
+                "Extractor tool {} failed; install the selected ecosystem's required tool explicitly",
+                argv[0]
+            )
+        });
+        error.context(advice)
     })?;
     parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")
+}
+
+/// What to do when the module needs a newer Go than the one that ran, which
+/// `GOTOOLCHAIN=local` keeps from switching: Go says
+/// `go: go.mod requires go >= 1.27.4 (running go 1.27.1; GOTOOLCHAIN=local)`.
+fn toolchain_advice(failure: &str) -> Option<String> {
+    let rest = &failure[failure.find("requires go >= ")? + "requires go >= ".len()..];
+    let (needed, rest) = rest.split_once(" (running go ")?;
+    let (running, _) = rest.split_once("; GOTOOLCHAIN=local)")?;
+    Some(format!(
+        "The module needs Go {needed}, and this `go` is {running}. Projections runs Go with GOTOOLCHAIN=local, so it \
+         never switches toolchains by itself: install Go {needed} and put it first on PATH or name it in inputs.goPath, \
+         or set GOTOOLCHAIN=auto and grant it through execution.environment, so Go switches to go{needed} (from its \
+         module cache, or downloading it)"
+    ))
 }
 
 /// A cache directory the user's own Go configuration selects, such as
@@ -289,19 +307,24 @@ mod tests {
         version: Option<&'static str>,
         granted: BTreeMap<String, String>,
         runs: Arc<Mutex<Vec<Run>>>,
+        /// What `go run` fails with, if it fails.
+        failure: Option<&'static str>,
     }
 
     impl Fake {
         /// A trusted context whose environment is the granted variables and whose
         /// `go` answers from the fake toolchain.
         fn context(&self, root: &Path, definition: Value) -> Context {
-            let (version, runs) = (self.version, self.runs.clone());
+            let (version, runs, failure) = (self.version, self.runs.clone(), self.failure);
             testing::trusted(root, definition)
                 .with_environment(self.granted.clone())
                 .with_tools(move |call| {
                     let (argv, environment) = (call.argv, call.environment);
                     runs.lock().unwrap().push((argv.to_vec(), environment.clone()));
                     let version = version.with_context(|| format!("No such file: {}", argv[0]))?;
+                    if let Some(failure) = failure.filter(|_| argv[1] == "run") {
+                        bail!("go exited with exit status: 1: {failure}");
+                    }
                     let stdout = if argv[1..] == ["env", "GOVERSION"] {
                         format!("{version}\n")
                     } else if argv[1..] == ["env", "GOMODCACHE"] {
@@ -353,6 +376,7 @@ mod tests {
             version,
             granted: granted.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect(),
             runs: Arc::default(),
+            failure: None,
         }
     }
 
@@ -422,6 +446,25 @@ mod tests {
         let runs = go.runs.lock().unwrap();
         assert_eq!(runs.len(), 2, "granted caches need no query");
         assert_eq!(runs[1].1["GOCACHE"], "/ci/build");
+    }
+
+    #[test]
+    fn a_module_needing_a_newer_go_names_the_toolchain_to_install() {
+        let failure = "Extractor tool failed: go: go.mod requires go >= 1.27.4 (running go 1.27.1; GOTOOLCHAIN=local)";
+        let advice = toolchain_advice(failure).unwrap();
+        assert!(
+            advice.starts_with("The module needs Go 1.27.4, and this `go` is 1.27.1."),
+            "{advice}"
+        );
+        assert!(
+            advice.contains("install Go 1.27.4") && advice.contains("GOTOOLCHAIN=auto"),
+            "{advice}"
+        );
+        assert_eq!(toolchain_advice("go: cannot find main module"), None);
+        let mut go = fake(Some("go1.27.1"), &[("HOME", FAKE_HOME)]);
+        go.failure = Some("go: go.mod requires go >= 1.27.4 (running go 1.27.1; GOTOOLCHAIN=local)");
+        let error = format!("{:#}", collect_with(&go, &["HOME"]).unwrap_err());
+        assert!(error.starts_with("The module needs Go 1.27.4"), "{error}");
     }
 
     #[test]

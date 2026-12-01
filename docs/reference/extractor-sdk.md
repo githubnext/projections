@@ -498,6 +498,7 @@ The catalog entry an extractor publishes about itself.
 | `inputs` | `pub inputs: Value` | Input name to human-readable description. |
 | `renderer` | `pub renderer: &'static str` |  |
 | `schema` | `pub schema: &'static str` |  |
+| `template_execution` | `pub template_execution: Option<Value>` | `execution` settings written into a newly initialized or proposed definition, if any: for example the environment variables it needs. |
 | `template_inputs` | `pub template_inputs: Option<Value>` | Inputs written into a newly initialized definition, if any. |
 | `title` | `pub title: &'static str` |  |
 | `trust` | `pub trust: Trust` |  |

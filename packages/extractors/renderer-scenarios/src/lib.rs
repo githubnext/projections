@@ -47,6 +47,7 @@ pub fn descriptor() -> Descriptor {
             "exclude": "Globs of documents to leave out"
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["**/scenarios.json"],
     }
 }

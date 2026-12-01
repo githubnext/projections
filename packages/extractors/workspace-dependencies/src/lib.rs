@@ -30,6 +30,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"root":"Repository-relative workspace root; default \".\"","packageManager":"npm, pnpm or yarn; default from package.json packageManager or the lockfile present"}),
         template_inputs: None,
+        template_execution: None,
         detects: &["package.json"],
     }
 }

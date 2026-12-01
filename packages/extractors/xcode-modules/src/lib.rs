@@ -37,6 +37,7 @@ pub fn descriptor() -> Descriptor {
             "imports": "Read the modules each target's Swift files import; default true"
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["**/*.xcodeproj/project.pbxproj"],
     }
 }

@@ -24,6 +24,8 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"patterns":"Go package patterns; default [\"./...\"]","goHelperPath":"Optional compatible helper executable","goPath":"Go executable"}),
         template_inputs: None,
+        // Go finds the user's module cache through HOME.
+        template_execution: Some(json!({"environment": ["HOME"]})),
         detects: &["go.mod", "**/go.mod"],
     }
 }

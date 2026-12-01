@@ -39,6 +39,7 @@ pub fn descriptor() -> Descriptor {
             "root":"Repository-relative directory the indexer runs in and the index's document paths are relative to; default \".\""
         }),
         template_inputs: Some(json!({"indexer":["scip-typescript","index","--output",OUTPUT]})),
+        template_execution: None,
         detects: &["*.scip", "**/*.scip"],
     }
 }

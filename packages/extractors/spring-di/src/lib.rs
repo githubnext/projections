@@ -86,6 +86,7 @@ pub fn descriptor() -> Descriptor {
             "snapshot": "Pre-exported DI state",
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["**/*Application.java", "**/*Application.kt"],
     }
 }

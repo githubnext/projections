@@ -19,6 +19,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"workflowPath":"GitHub Actions workflow path"}),
         template_inputs: Some(json!({"workflowPath":".github/workflows/ci.yml"})),
+        template_execution: None,
         detects: &[".github/workflows/*.yml", ".github/workflows/*.yaml"],
     }
 }

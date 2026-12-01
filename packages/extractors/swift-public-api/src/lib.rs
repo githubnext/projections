@@ -44,6 +44,7 @@ pub fn descriptor() -> Descriptor {
             "symbolGraphPath": "Directory of pre-generated *.symbols.json files; otherwise runs swift package dump-symbol-graph"
         }),
         template_inputs: None,
+        template_execution: None,
         detects: &["Package.swift"],
     }
 }

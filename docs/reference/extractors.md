@@ -168,6 +168,11 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME"
+    ]
+  },
   "extractor": "go-public-api",
   "id": "go-public-api",
   "renderer": "api",

@@ -21,6 +21,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths or export subpath-to-source map"}),
         template_inputs: None,
+        template_execution: None,
         detects: &["tsconfig.json", "**/tsconfig.json"],
     }
 }

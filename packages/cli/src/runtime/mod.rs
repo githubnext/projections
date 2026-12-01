@@ -56,6 +56,13 @@ const MAX_RENDERER_BYTES: usize = 64 * 1024 * 1024;
 const RENDERER_FILES: [&str; 2] = ["index.html", "renderer.json"];
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 
+/// The variables that say where Git's own programs and templates are. A Git
+/// that ships inside an application, such as the GitHub Copilot app's, finds
+/// its helpers only through them: without `GIT_EXEC_PATH`, a partial clone's
+/// lazy fetch fails with "'remote-https' is not a git command". They are
+/// passed to Git, never to an extractor's own environment.
+pub const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
+
 /// Receives progress events, such as prepare steps starting and finishing.
 pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
 
@@ -407,6 +414,17 @@ impl Runner {
             }
         }
         Ok(environment)
+    }
+
+    /// Adds this process's values of [`GIT_INSTALLATION`] to `environment`,
+    /// for a process that runs Git. They come from this process, as `PATH`
+    /// does, because they belong to the Git that `PATH` finds.
+    pub fn add_git_installation(environment: &mut BTreeMap<String, String>) {
+        for name in GIT_INSTALLATION {
+            if let Ok(value) = std::env::var(name) {
+                environment.insert(name.into(), value);
+            }
+        }
     }
 
     pub fn record_output(&self, reference: &str, stdout: &str, stderr: &str) {

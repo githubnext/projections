@@ -44,12 +44,12 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
         "HTTPS_PROXY",
         "HTTP_PROXY",
         "NO_PROXY",
-        "GIT_EXEC_PATH",
     ] {
         if let Ok(value) = std::env::var(name) {
             environment.insert(name.into(), value);
         }
     }
+    Runner::add_git_installation(&mut environment);
     for (key, value) in [
         ("GIT_CONFIG_NOSYSTEM", "1"),
         ("GIT_CONFIG_GLOBAL", "/dev/null"),

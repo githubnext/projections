@@ -237,8 +237,7 @@
 .rp-chip.pk-part:hover {
   background-image: linear-gradient(var(--hover), var(--hover));
 }
-.rp-row.pk-part.selected,
-.rp-chip.pk-part.selected {
+.rp-row.pk-part.selected {
   background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));
 }
 /* A selected part also carries an accent bar on its leading edge, drawn as an image so a change edge stays. */
@@ -252,19 +251,12 @@
  * Change regions are the kit's (pk-region with data-change): a fill and a
  * same-hue edge, both following --emphasis. A changed row, a probe's own
  * region and a changed hook lane are regions; rows inside one inherit it.
- * The change hue here only colors signs and chip edges.
+ * The change hue here only colors signs. Chips are the kit's (`Chip`).
  */
-:is(.rp-row, .rp-region, .rp-lane)[data-change],
-.rp-chip[data-change-hue] {
+:is(.rp-row, .rp-region, .rp-lane)[data-change] {
   --change: var(--pk-change-ink);
   --change-soft: var(--pk-region-fill);
   --change-edge: var(--pk-region-edge);
-}
-/* An unchanged chip is never emphasized; its hue is the neutral it mixes with. */
-.rp-chip:not([data-change-hue]) {
-  --change: var(--muted);
-  --change-soft: var(--raised);
-  --change-edge: var(--divider);
 }
 /* Removed content is struck once, wherever its region was marked. */
 :is(.rp-row.departed, .rp-region.departed, .rp-lane.departed) :is(.rp-main, .rp-effect) {
@@ -396,55 +388,15 @@
   font-weight: var(--projections-font-weight-semibold);
 }
 
-/* Chips: edged in their change's hue when they arrive or leave on their own. */
+/* Chips (the kit's `Chip`): edged in their change's hue when they arrive or leave on their own. */
 .rp-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--projections-space-1);
   min-width: 0;
 }
-.rp-chip {
-  appearance: none;
-  position: relative;
-  display: inline-flex;
-  /* Its sign, prefix and label are labels (`pk-label`) in one font: centred, their capitals line up, in a taller chip too. */
-  align-items: center;
-  gap: 0.35em;
-  max-width: 100%;
-  padding: 0 var(--projections-label-padding-x);
-  border: var(--projections-border-width) solid var(--divider);
-  border-radius: var(--projections-radius-sm);
-  background: var(--raised);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--projections-font-size-xs);
-  line-height: var(--projections-line-height);
-  text-align: left;
-  cursor: pointer;
-}
-.rp-chip.filled {
-  border-color: color-mix(in srgb, var(--change-edge) calc(var(--emphasis, 0) * 100%), var(--divider));
-  background: color-mix(in srgb, var(--change-soft) calc(var(--emphasis, 0) * 100%), var(--raised));
-}
-.rp-chip-label {
-  min-width: 0;
-}
-.rp-chip.removed .rp-chip-label {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-.rp-chip-sign {
-  flex: none;
-  font-family: var(--font-mono);
-  font-weight: var(--projections-font-weight-semibold);
-  color: color-mix(in srgb, var(--change) calc(var(--emphasis, 0) * 100%), var(--muted));
-}
-/*
- * No nested change colors: a row's sign takes its change only when the row marks it itself, and a chip's when the
- * chip is filled; a row inside a changed region, or a chip arriving or leaving with its row, says so by its glyph.
- */
-.rp-row:not([data-change]) > .rp-sign,
-.rp-chip:not([data-change]) > .rp-chip-sign {
+/* No nested change colors: a row's sign takes its change only when the row marks it itself. */
+.rp-row:not([data-change]) > .rp-sign {
   color: var(--muted);
 }
 

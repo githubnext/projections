@@ -1,7 +1,8 @@
 import {codeSpan} from '@githubnext/projections-schemas'
+import {Chip as KitChip} from '@githubnext/projections-renderer-kit/react'
 import {proseOf, type Chip, type Item} from './model.js'
 import {chipPrefix} from './prose.js'
-import {emphasisStyle, regionOf, type Frame} from './frame.js'
+import {regionOf, type Frame} from './frame.js'
 import {Prose} from './breaks.js'
 
 /** How a covering policy acts on a workload, as prose: its strongest effect, and the containers a container selector picks. */
@@ -55,43 +56,35 @@ export function Chips({
         const own = chip.subject.row.status
         const change =
           frame.side === 'diff' ? chip.change : strength > 0 && (own === 'added' || own === 'removed') ? own : ('unchanged' as const)
-        const word = change === 'added' ? 'Added' : change === 'removed' ? 'Removed' : undefined
         // A chip of an added or removed row arrives or leaves with it: marked by its sign, not a second fill.
         const filled = frame.side === 'diff' && change !== 'unchanged' && change !== ownerRegion
         const prefix = chipPrefix(chip)
         const follow = chip.data?.followChildren === true
         return (
-          <button
+          <KitChip
             key={chip.key}
-            type="button"
-            className={`rp-chip pk-part ${change}${filled ? ' filled' : ''}${selected ? ' selected' : ''}`}
-            {...(change === 'unchanged' ? {} : {'data-change-hue': change})}
-            data-entity-id={chip.subject.row.id}
-            {...(filled ? {'data-change': change} : {})}
-            aria-pressed={selected}
-            style={emphasisStyle(change === 'unchanged' ? 0 : strength)}
-            onClick={event => {
-              event.stopPropagation()
-              frame.props.onSelect(chip.subject.row.id)
-            }}
-          >
-            {frame.side === 'diff' && change !== 'unchanged' && (
-              <span className="rp-chip-sign pk-label" aria-hidden="true">
-                {change === 'added' ? '+' : '−'}
-              </span>
-            )}
-            {word && <span className="sr-only">{word}: </span>}
-            {prefix && <span className="rp-chip-prefix pk-label">{prefix} </span>}
-            <span className="rp-chip-label pk-label">
-              <Prose>{subjectProse(chip)}</Prose>
-              {follow && <span className="rp-chip-prefix"> and children</span>}
-              {chip.kind === 'covers' && (
-                <span className="rp-chip-prefix">
-                  <Prose>{coverage(chip)}</Prose>
-                </span>
-              )}
-            </span>
-          </button>
+            className="rp-chip"
+            id={chip.subject.row.id}
+            selected={selected}
+            onSelect={frame.props.onSelect}
+            change={change}
+            paint={filled}
+            sign={frame.side === 'diff'}
+            emphasis={change === 'unchanged' ? 0 : strength}
+            font="text"
+            label={
+              <>
+                {prefix && <span className="rp-chip-prefix">{prefix} </span>}
+                <Prose>{subjectProse(chip)}</Prose>
+                {follow && <span className="rp-chip-prefix"> and children</span>}
+                {chip.kind === 'covers' && (
+                  <span className="rp-chip-prefix">
+                    <Prose>{coverage(chip)}</Prose>
+                  </span>
+                )}
+              </>
+            }
+          />
         )
       })}
     </span>

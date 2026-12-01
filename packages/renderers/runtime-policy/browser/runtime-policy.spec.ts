@@ -205,8 +205,8 @@ test('deployment facts: agent, kernels, warnings and the policies covering each 
     /Unavailable on general: tcp_connect is not a kernel symbol there\./u,
   )
   const web = frame.locator('[data-entity-id="workload:StatefulSet:checkout:checkout-web"]')
-  await expect(web.locator('.rp-chip.added.filled')).toContainText('protect-credentials')
-  await expect(web.locator('.rp-chip.unchanged')).toContainText('egress-audit')
+  await expect(web.locator('.rp-chip[data-change="added"]')).toContainText('protect-credentials')
+  await expect(web.locator('.rp-chip:not([data-chip-change])')).toContainText('egress-audit')
   await expect.poll(() => facts(renderer)).toContain('1 agent configuration changed')
   await renderer.iframe.screenshot({path: test.info().outputPath('deployment.png')})
 })

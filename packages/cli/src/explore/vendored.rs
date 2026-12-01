@@ -58,17 +58,70 @@ pub fn exclusions(files: &[String], marked: &BTreeSet<String>) -> Vec<String> {
     }
     let only_marked = |directory: &str| counts.get(directory).is_some_and(|(total, marked)| total == marked);
     let mut globs = BTreeSet::new();
+    // Marked files beside unmarked ones, by directory.
+    let mut beside: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for file in marked {
-        let glob = match ancestors(file).find(|directory| only_marked(directory)) {
-            Some(directory) => format!("{directory}/**"),
-            None => file.clone(),
-        };
         // A glob's own metacharacters can't be escaped, so such paths are left in.
-        if !glob.trim_end_matches("/**").contains(['*', '?', '[', ']', '{', '}']) {
-            globs.insert(glob);
+        if file.contains(['*', '?', '[', ']', '{', '}']) {
+            continue;
+        }
+        match ancestors(file).find(|directory| only_marked(directory)) {
+            Some(directory) => {
+                globs.insert(format!("{directory}/**"));
+            }
+            None => beside.entry(parent(file)).or_default().push(file),
+        }
+    }
+    for (directory, marked_files) in beside {
+        let unmarked: Vec<&str> = files
+            .iter()
+            .filter(|file| parent(file) == directory && !marked.contains(*file))
+            .map(String::as_str)
+            .collect();
+        match shared_glob(directory, &marked_files, &unmarked) {
+            Some(glob) => {
+                globs.insert(glob);
+            }
+            None => globs.extend(marked_files.iter().map(|file| (*file).to_owned())),
         }
     }
     globs.into_iter().take(MAX_EXCLUSIONS).collect()
+}
+
+/// A file's directory, `""` at the top.
+fn parent(file: &str) -> &str {
+    file.rsplit_once('/').map_or("", |(directory, _)| directory)
+}
+
+/// One glob for several marked files of `directory` that share a name prefix
+/// or suffix (`__*.yml` for generated workflows beside hand-written ones),
+/// when it matches none of the directory's `unmarked` files.
+fn shared_glob(directory: &str, marked: &[&str], unmarked: &[&str]) -> Option<String> {
+    let names: Vec<&str> = marked
+        .iter()
+        .map(|file| &file[directory.len() + usize::from(!directory.is_empty())..])
+        .collect();
+    if names.len() < 2 {
+        return None;
+    }
+    let chars: Vec<Vec<char>> = names.iter().map(|name| name.chars().collect()).collect();
+    let shortest = chars.iter().map(Vec::len).min()?;
+    let first = &chars[0];
+    let common = |at: &dyn Fn(&[char], usize) -> char| {
+        (0..shortest)
+            .take_while(|&index| chars.iter().all(|name| at(name, index) == at(first, index)))
+            .count()
+    };
+    let prefix = common(&|name, index| name[index]);
+    let suffix = common(&|name, index| name[name.len() - 1 - index]).min(shortest - prefix);
+    let (start, ending): (String, String) = (first[..prefix].iter().collect(), first[first.len() - suffix..].iter().collect());
+    // A shared extension alone (`*.yml`) says nothing about what generated them.
+    if start.is_empty() && ending.rfind('.').is_none_or(|dot| dot == 0) {
+        return None;
+    }
+    let glob = format!("{directory}{}{start}*{ending}", if directory.is_empty() { "" } else { "/" });
+    let matcher = projections_extractor_sdk::glob(&glob).ok()?;
+    unmarked.iter().all(|file| !matcher.is_match(file)).then_some(glob)
 }
 
 /// A path's directories, outermost first: `a/b/c.txt` → `a`, `a/b`.
@@ -105,5 +158,30 @@ mod tests {
             .collect();
         assert_eq!(exclusions(&files, &marked), [".repos/**", "src/generated/**", "src/schema.gen.ts"]);
         assert!(exclusions(&files, &BTreeSet::new()).is_empty());
+    }
+
+    #[test]
+    fn generated_files_beside_hand_written_ones_collapse_to_one_glob() {
+        let mut files: Vec<String> = (0..59).map(|index| format!(".github/workflows/__check-{index}.yml")).collect();
+        files.extend(["ci.yml", "release.yml"].map(|name| format!(".github/workflows/{name}")));
+        files.extend(["a.gen.ts", "b.ts"].map(|name| format!("src/{name}")));
+        let marked: BTreeSet<String> = files
+            .iter()
+            .filter(|file| file.contains("/__") || file.contains(".gen."))
+            .cloned()
+            .collect();
+        assert_eq!(exclusions(&files, &marked), [".github/workflows/__check-*.yml", "src/a.gen.ts"]);
+        // Generated files sharing a marked suffix, not just an extension.
+        files.extend(["c.gen.ts", "d.ts"].map(|name| format!("src/{name}")));
+        let marked: BTreeSet<String> = files
+            .iter()
+            .filter(|file| file.contains("/__") || file.contains(".gen."))
+            .cloned()
+            .collect();
+        assert_eq!(exclusions(&files, &marked), [".github/workflows/__check-*.yml", "src/*.gen.ts"]);
+        // A glob that would skip a hand-written file isn't used.
+        files.push(".github/workflows/__check-by-hand.yml".to_owned());
+        let globs = exclusions(&files, &marked);
+        assert!(globs.contains(&".github/workflows/__check-0.yml".to_owned()), "{globs:?}");
     }
 }

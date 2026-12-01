@@ -1,6 +1,6 @@
 // What an element paints, and whether it is visible.
 import {pseudoPaints} from './pseudo.js'
-import {appendCanonically, type ScaledMark, type Sink} from './ordered.js'
+import {appendCanonically, scaledValue, type ScaledMark, type Sink} from './ordered.js'
 
 // checks/comparison/support.ts names these, in this order, when a paint differs; keep the two lists together.
 const paintProperties = [
@@ -25,9 +25,6 @@ const paintProperties = [
 ]
 
 let canvas: CanvasRenderingContext2D | null | undefined
-/** The properties a scaled mark may draw its size in: a gradient's stops, dashes along a ring. */
-const scaledProperties = new Set(['background-image', 'stroke-dasharray'])
-
 /** A size to the half pixel, as samples record boxes. */
 const round = (value: number) => Math.round(value * 2) / 2
 
@@ -104,11 +101,35 @@ const categoricalColors = (style: CSSStyleDeclaration) =>
  * Paint and visible text of an entity element and its parts, excluding nested entity elements; what each draws in its
  * `::before` and `::after` included. A part marked
  * `data-projections-category` paints a categorical colour: its fill and background, and its pseudo-elements', are
- * recorded by key instead (`key::before`, `key::after`). Generated text counts as text.
+ * recorded by key instead (`key::before`, `key::after`). Generated text counts as text. An element with marks sized
+ * by a shared scale (`data-projections-scale`) or a list in the union's order (`data-projections-order`) is read
+ * again as it compares across revisions (`across`): each mark's sizes by scale, its size-bearing paint without its
+ * lengths, and the list's items in a canonical order. The plain reading keeps the order and paint as drawn, for
+ * comparisons within one revision.
  */
 export type {ScaledMark} from './ordered.js'
 
-export function paintOf(element: Element): {paint: string; text: string; categories: Record<string, string>; scaled: ScaledMark[]} {
+/** How an entity element reads across revisions (see `paintOf`). */
+export interface AcrossRevisions {
+  paint: string
+  text: string
+  scaled: ScaledMark[]
+}
+
+const marked = '[data-projections-scale], [data-projections-order]'
+
+export function paintOf(element: Element): {paint: string; text: string; categories: Record<string, string>; across?: AcrossRevisions} {
+  const plain = read(element, false)
+  const across = element.matches(marked) || element.querySelector(marked) ? read(element, true) : undefined
+  return {
+    paint: plain.paint,
+    text: plain.text,
+    categories: plain.categories,
+    ...(across ? {across: {paint: across.paint, text: across.text, scaled: across.scaled}} : {}),
+  }
+}
+
+function read(element: Element, acrossRevisions: boolean): AcrossRevisions & {categories: Record<string, string>} {
   // Where a part's paint, text and scaled marks go: the sample's, or (in an ordered list) its item's, to sort.
   let sink: Sink = {paint: [], text: [], scaled: []}
   const sample = sink
@@ -154,22 +175,26 @@ export function paintOf(element: Element): {paint: string; text: string; categor
     if (style.visibility !== 'hidden') {
       const category = node.getAttribute('data-projections-category')
       const categorical = (name: string) => category !== null && (name === 'background-color' || name === 'fill')
-      const scale = node.getAttribute('data-projections-scale')
-      // A mark sized by a shared scale draws its size in its box (or a gradient's stops, or dashes along a ring): its
-      // extent is recorded by scale instead, for the endpoint checks to compare by one factor per scale.
-      const scaled = (name: string) => scale !== null && scaledProperties.has(name)
-      if (scale !== null) sink.scaled.push({scale, size: [round(box.width), round(box.height)]})
+      const scale = acrossRevisions ? node.getAttribute('data-projections-scale') : null
+      // A mark sized by a shared scale draws its value in its box, a gradient's stops or a ring's dash: across
+      // revisions those are recorded by scale, for the endpoint checks to compare by one factor per scale.
+      const mark: ScaledMark | undefined = scale === null ? undefined : {scale, size: [round(box.width), round(box.height)], lengths: []}
+      if (mark) sink.scaled.push(mark)
+      const scaled = (property: string, value: string) => {
+        if (!mark) return value
+        const taken = scaledValue(property, value)
+        mark.lengths.push(...taken.lengths.map(round))
+        return taken.paint
+      }
       if (category !== null) categories[category] = categoricalColors(style)
       const line = (name: string, painted: CSSStyleDeclaration, alpha: number) =>
         `${name}:${paintProperties
           .map(property =>
             categorical(property)
               ? `category(${category})`
-              : scaled(property)
-                ? `scale(${scale})`
-                : property === 'text-decoration'
-                  ? decoration(painted)
-                  : normalizeColors(painted.getPropertyValue(property)),
+              : property === 'text-decoration'
+                ? decoration(painted)
+                : scaled(property, normalizeColors(painted.getPropertyValue(property))),
           )
           .join('|')}|${alpha.toFixed(2)}`
       paint.push(line(node.tagName, style, opacity))
@@ -185,7 +210,7 @@ export function paintOf(element: Element): {paint: string; text: string; categor
         if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) text.push(child.textContent.trim())
       }
     }
-    if (!node.hasAttribute('data-projections-order')) {
+    if (!acrossRevisions || !node.hasAttribute('data-projections-order')) {
       for (const child of node.children) visit(child, false)
       return
     }

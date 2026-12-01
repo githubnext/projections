@@ -172,11 +172,13 @@ export interface EntitySample {
    */
   categories: Record<string, string>
   /**
-   * Marks sized by a shared scale (`data-projections-scale`), in the order it draws them: each scale's name and the
-   * mark's size. Their size-bearing paint (a gradient, dashes) reads as `scale(name)` in `paint`, so a scale taken over
-   * both revisions isn't emphasis; `neutral-endpoints` instead checks that each scale differs by one factor.
+   * How it reads across revisions, when it has marks sized by a shared scale (`data-projections-scale`) or a list in
+   * the union's order (`data-projections-order`): its paint with those marks' size-bearing lengths taken out, its
+   * text, both with the list's items in a canonical order, and each mark's scale and sizes (its box and the lengths
+   * its paint draws). The endpoint and diff checks compare this, allowing one factor per scale; checks within one
+   * revision compare `paint` and `text` as drawn.
    */
-  scaled?: {scale: string; size: [number, number]}[]
+  across?: {paint: string; text: string; scaled: {scale: string; size: [number, number]; lengths: number[]}[]}
 }
 
 /** The links a renderer routes between cards (`data-projections-route`): how many, and those that cross cards. */

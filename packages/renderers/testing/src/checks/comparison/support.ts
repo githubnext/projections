@@ -29,6 +29,11 @@ export function looks(sample: EntitySample): string {
   return `${sample.paint}\n${sample.text}`
 }
 
+/** A sample as it reads across revisions (`EntitySample.across`): what the endpoint and diff checks compare. */
+export function acrossRevisions(sample: EntitySample): EntitySample {
+  return sample.across ? {...sample, paint: sample.across.paint, text: sample.across.text} : sample
+}
+
 export function difference(a: EntitySample, b: EntitySample): string {
   if (a.text !== b.text) return `its text changes from "${a.text.slice(0, 60)}" to "${b.text.slice(0, 60)}"`
   if (a.opacity !== b.opacity) return `its opacity changes from ${a.opacity} to ${b.opacity}`

@@ -34,19 +34,29 @@ test('the probe reads an ordered list in a canonical order and a scaled mark by 
   const one = sample('probe:one')
   const two = sample('probe:two')
   const three = sample('probe:three')
-  // The same items in either order read the same in an ordered list, and in their own order in another.
-  expect(two.text).toBe(one.text)
-  expect(two.paint).toBe(one.paint)
-  expect(three.text).not.toBe(one.text)
-  // A scaled mark's gradient is read as its scale, and its size is recorded by scale, in the list's canonical order.
-  expect(one.paint).toContain('scale(calls)')
-  expect(one.paint).not.toContain('linear-gradient')
-  expect(one.scaled).toEqual([
-    {scale: 'calls', size: [40, 8]},
-    {scale: 'calls', size: [80, 8]},
+  const across = (read: EntitySample) => {
+    if (!read.across) throw new Error(`${read.id} reads no differently across revisions`)
+    return read.across
+  }
+  // Across revisions the same items in either order read the same in an ordered list, and in their own order in another;
+  // as drawn (for checks within one revision, such as step holds) each reads in its own order.
+  expect(across(two).text).toBe(across(one).text)
+  expect(across(two).paint).toBe(across(one).paint)
+  expect(three.across?.text).not.toBe(across(one).text)
+  expect(one.text).toBe('bash grep')
+  expect(two.text).toBe('grep bash')
+  // A scaled mark's gradient keeps its colours but not its lengths, which are recorded by scale with its box, in the
+  // list's canonical order; as drawn, the gradient is whole.
+  expect(across(one).paint).toContain('linear-gradient')
+  expect(across(one).paint).toContain('#')
+  expect(one.paint).toMatch(/linear-gradient\([^|]*20%/u)
+  const sized = (read: EntitySample) => across(read).scaled.map(mark => [mark.scale, mark.size, mark.lengths[0]])
+  expect(sized(one)).toEqual([
+    ['calls', [40, 8], 20],
+    ['calls', [80, 8], 40],
   ])
-  expect(two.scaled).toEqual([
-    {scale: 'calls', size: [80, 8]},
-    {scale: 'calls', size: [40, 8]},
+  expect(sized(two)).toEqual([
+    ['calls', [80, 8], 40],
+    ['calls', [40, 8], 20],
   ])
 })

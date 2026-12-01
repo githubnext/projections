@@ -4,7 +4,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {EntitySample, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {Skip, limit, samples, type Checks} from '../support.js'
-import {changedEntities, difference, looks, touched, variedWithin} from './support.js'
+import {acrossRevisions, changedEntities, difference, looks, touched, variedWithin} from './support.js'
 
 async function diffSamples(driver: CheckDriver, subject: StageSubject, width?: number): Promise<Map<string, EntitySample>> {
   await driver.load(subject, {progress: 1, comparisonMode: 'diff', ...(width !== undefined && width !== 0 ? {width} : {})})
@@ -72,9 +72,10 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
       const neutral = reference.get(key)
       if (!neutral) continue
       compared++
-      if (looks(sample) !== looks(neutral)) {
+      // A shared scale or the union's order, taken over both revisions, isn't emphasis (`EntitySample.across`).
+      if (looks(acrossRevisions(sample)) !== looks(acrossRevisions(neutral))) {
         failures.push(
-          `"${key}" is unchanged${varied.has(sample.id) ? ' (it varied only within tolerance)' : ''} but emphasized: compared with an unchanged comparison, ${difference(neutral, {...sample, box: neutral.box, opacity: neutral.opacity})}.`,
+          `"${key}" is unchanged${varied.has(sample.id) ? ' (it varied only within tolerance)' : ''} but emphasized: compared with an unchanged comparison, ${difference(acrossRevisions(neutral), {...acrossRevisions(sample), box: neutral.box, opacity: neutral.opacity})}.`,
         )
       }
       if (failures.length >= limit) break

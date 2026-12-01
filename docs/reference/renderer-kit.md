@@ -2814,7 +2814,7 @@ sharedOrder<T extends { "id": string }>(rows: Iterable<ScaledRow<T>, any, any>, 
 ```
 
 One order for both revisions: items ranked by the larger of their row's two values (`value(item)`), `descending`
-(the default) or `ascending`, ties by ID, so an item keeps its place from Before to After and in either held pane.
+(the default) or `ascending`, ties by the row's After ID (Before's for a removed row), so an item keeps its place from Before to After and in either held pane.
 Sort a revision's items, or the union's, with it. Mark the list it orders with `orderAttributes`: the endpoint
 checks then accept its items in the union's order rather than one revision's.
 

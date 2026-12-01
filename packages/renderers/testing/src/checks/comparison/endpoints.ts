@@ -1,6 +1,6 @@
 // The checks of a comparison's endpoints: neutral at progress 0 and 1, with no status text.
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
-import {difference, looks} from './support.js'
+import {acrossRevisions, difference, looks} from './support.js'
 import {statusWords} from './status.js'
 import {scaleFailures} from './scales.js'
 
@@ -39,12 +39,14 @@ export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints
         const reference = neutral.get(key)
         if (!reference) continue
         compared++
-        if ((sample.scaled?.length ?? 0) > 0 || (reference.scaled?.length ?? 0) > 0) {
-          scaled.push({key, shown: sample.scaled ?? [], reference: reference.scaled ?? []})
+        if (sample.across || reference.across) {
+          scaled.push({key, shown: sample.across?.scaled ?? [], reference: reference.across?.scaled ?? []})
         }
-        if (looks(sample) !== looks(reference)) {
+        // Read across revisions: a shared scale (checked below) and the union's order aren't emphasis.
+        const [drawn, plain] = [acrossRevisions(sample), acrossRevisions(reference)]
+        if (looks(drawn) !== looks(plain)) {
           failures.push(
-            `At ${label(progress)}, "${key}" is emphasized: compared with an unchanged comparison, ${difference(reference, {...sample, box: reference.box, opacity: reference.opacity})}.`,
+            `At ${label(progress)}, "${key}" is emphasized: compared with an unchanged comparison, ${difference(plain, {...drawn, box: reference.box, opacity: reference.opacity})}.`,
           )
         }
       }

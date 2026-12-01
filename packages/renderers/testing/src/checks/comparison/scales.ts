@@ -2,7 +2,7 @@
 // factor of the sizes an unchanged comparison of that revision draws them at.
 import type {EntitySample} from '../../types.js'
 
-type Mark = NonNullable<EntitySample['scaled']>[number]
+type Mark = NonNullable<EntitySample['across']>['scaled'][number]
 
 /** One mark's size along one dimension, as drawn and as an unchanged comparison draws it. */
 interface Extent {
@@ -31,12 +31,30 @@ export function scaleFailures(pairs: readonly {key: string; shown: Mark[]; refer
     shown.forEach((mark, index) => {
       const drawn = reference[index]
       if (!drawn) return
+      if (mark.lengths.length !== drawn.lengths.length) {
+        failures.push(
+          `At ${at}, "${key}" draws a mark on scale "${mark.scale}" with ${mark.lengths.length} lengths where an unchanged comparison draws ${drawn.lengths.length}.`,
+        )
+        return
+      }
       const list = extents.get(mark.scale) ?? []
-      for (const dimension of [0, 1] as const) list.push({key, shown: mark.size[dimension], reference: drawn.size[dimension]})
+      const sizes = [...mark.size, ...mark.lengths]
+      const references = [...drawn.size, ...drawn.lengths]
+      sizes.forEach((size, place) => {
+        list.push({key, shown: size, reference: references[place] ?? 0})
+      })
       extents.set(mark.scale, list)
     })
   }
   for (const [scale, list] of extents) {
+    // A factor never makes something of nothing: a mark an unchanged comparison draws empty stays empty.
+    const grown = list.find(extent => extent.reference < 1 && extent.shown - extent.reference > tolerance)
+    if (grown) {
+      failures.push(
+        `At ${at}, "${grown.key}" draws a mark on scale "${scale}" ${grown.shown}px long where an unchanged comparison draws it ${grown.reference}px: no one factor makes something of nothing.`,
+      )
+      continue
+    }
     const changed = list.filter(extent => Math.abs(extent.shown - extent.reference) > tolerance && extent.reference >= 1)
     if (!changed.length) continue
     const widest = changed.reduce((found, extent) => (extent.reference > found.reference ? extent : found))

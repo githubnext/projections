@@ -42,7 +42,7 @@ export function scaleAttributes(name: string): {'data-projections-scale': string
 
 /**
  * One order for both revisions: items ranked by the larger of their row's two values (`value(item)`), `descending`
- * (the default) or `ascending`, ties by ID, so an item keeps its place from Before to After and in either held pane.
+ * (the default) or `ascending`, ties by the row's After ID (Before's for a removed row), so an item keeps its place from Before to After and in either held pane.
  * Sort a revision's items, or the union's, with it. Mark the list it orders with `orderAttributes`: the endpoint
  * checks then accept its items in the union's order rather than one revision's.
  */
@@ -51,17 +51,23 @@ export function sharedOrder<T extends {id: string}>(
   value: (item: T) => number | undefined,
   direction: 'ascending' | 'descending' = 'descending',
 ): (a: T, b: T) => number {
-  const ranks = new Map<string, number>()
+  // Each item's row: its rank, and one tie-break key for both revisions (After's ID, else Before's), so a renamed item
+  // keeps its place among ties.
+  const placements = new Map<string, {rank: number; key: string}>()
   for (const row of rows) {
-    const values = [row.before, row.after].flatMap(item => (item === undefined ? [] : [value(item) ?? Number.NEGATIVE_INFINITY]))
-    const rank = values.length ? Math.max(...values) : Number.NEGATIVE_INFINITY
-    for (const item of [row.before, row.after]) if (item !== undefined) ranks.set(item.id, rank)
+    const items = [row.before, row.after].filter((item): item is T => item !== undefined)
+    const values = items.map(item => value(item) ?? Number.NEGATIVE_INFINITY)
+    const placed = {rank: values.length ? Math.max(...values) : Number.NEGATIVE_INFINITY, key: (row.after ?? row.before)?.id ?? ''}
+    for (const item of items) placements.set(item.id, placed)
   }
   const sign = direction === 'descending' ? -1 : 1
+  const none = {rank: Number.NEGATIVE_INFINITY, key: ''}
   return (a, b) => {
-    const [x, y] = [ranks.get(a.id) ?? Number.NEGATIVE_INFINITY, ranks.get(b.id) ?? Number.NEGATIVE_INFINITY]
-    if (x !== y) return x === Number.NEGATIVE_INFINITY ? 1 : y === Number.NEGATIVE_INFINITY ? -1 : sign * (x - y)
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+    const [x, y] = [placements.get(a.id) ?? {...none, key: a.id}, placements.get(b.id) ?? {...none, key: b.id}]
+    if (x.rank !== y.rank) {
+      return x.rank === Number.NEGATIVE_INFINITY ? 1 : y.rank === Number.NEGATIVE_INFINITY ? -1 : sign * (x.rank - y.rank)
+    }
+    return x.key < y.key ? -1 : x.key > y.key ? 1 : 0
   }
 }
 

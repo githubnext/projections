@@ -30,5 +30,5 @@ export const badgeStyle = (scope: string) => `
   outline-offset: var(--projections-focus-ring-offset, 2px);
 }
 .${scope} > button[hidden] { display: none; }
-@media (forced-colors: active) { .${scope} > button { border-color: ButtonText; forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+@media (forced-colors: active) { .${scope} > button, .${scope} > button[data-tone] { border-color: ButtonText; forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 `

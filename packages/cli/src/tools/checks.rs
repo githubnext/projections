@@ -80,6 +80,11 @@ pub(super) async fn check(service: &Service, input: &Value) -> Answer {
     let ids = strings("projections");
     let cancel = runner.cancel.clone();
     let _cancel = OnDrop(Some(move || cancel.store(true, std::sync::atomic::Ordering::SeqCst)));
+    if input["render"] != true && !(strings("scenarios").is_empty() && strings("checks").is_empty()) {
+        return Err(Failure::from(
+            "scenarios and checks narrow the renderer checks, which run only with render: pass render: true",
+        ));
+    }
     let options = crate::check::Options {
         ids,
         render: input["render"] == true,

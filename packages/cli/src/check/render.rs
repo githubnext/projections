@@ -44,15 +44,31 @@ impl Checker<'_> {
             steps.push(step("render", "Renderer scenarios", "fail", error));
         }
         let (mut keys, titles, ids) = scenario_keys(&loaded.value, self.options.from.is_some());
+        // A scenarios.json scenario with the ID of the check's own (`working-tree`, `head`) can't be named apart.
+        let mut shared: Vec<&str> = ids
+            .values()
+            .filter(|(id, own)| !own && ids.values().any(|(other, mine)| *mine && other == id))
+            .map(|(id, _)| id.as_str())
+            .collect();
+        shared.sort_unstable();
+        shared.dedup();
+        for id in &shared {
+            steps.push(step(
+                "render",
+                "Renderer scenarios",
+                "warn",
+                format!("The renderer package's scenarios.json has a scenario {id}, the ID of the check's own; --scenario {id} names the check's, so rename it to check it alone"),
+            ));
+        }
         if !self.options.scenarios.is_empty() {
             let missing: Vec<&String> = self
                 .options
                 .scenarios
                 .iter()
-                .filter(|id| !ids.values().any(|known| known == *id))
+                .filter(|id| !ids.values().any(|(known, _)| known == *id))
                 .collect();
             if !missing.is_empty() {
-                let mut known: Vec<&str> = ids.values().map(String::as_str).collect();
+                let mut known: Vec<&str> = ids.values().map(|(id, _)| id.as_str()).collect();
                 known.sort_unstable();
                 known.dedup();
                 steps.push(step(
@@ -66,12 +82,17 @@ impl Checker<'_> {
                     ),
                 ));
             }
-            keys.retain(|key| ids.get(key).is_some_and(|id| self.options.scenarios.contains(id)));
+            keys.retain(|key| {
+                ids.get(key)
+                    .is_some_and(|(id, own)| self.options.scenarios.contains(id) && (*own || !shared.contains(&id.as_str())))
+            });
         }
         let rerun = Rerun {
             projection: target.id,
             trust: self.runner.trust,
+            from: self.options.from.as_deref(),
             ids: &ids,
+            shared: &shared,
         };
         match renderer_checks(
             Scenarios {
@@ -144,8 +165,11 @@ impl Checker<'_> {
     }
 }
 
+/// Each checked scenario's ID, and whether it is the check's own (the working tree's or HEAD's) or scenarios.json's.
+type Ids = HashMap<String, (String, bool)>;
+
 /// The keys of the loaded scenarios that can be checked, and each one's title and the ID `--scenario` names it by.
-fn scenario_keys(loaded: &Value, supplied: bool) -> (Vec<String>, HashMap<String, String>, HashMap<String, String>) {
+fn scenario_keys(loaded: &Value, supplied: bool) -> (Vec<String>, HashMap<String, String>, Ids) {
     let mut titles = HashMap::new();
     let mut ids = HashMap::new();
     let keys = loaded["scenarios"]
@@ -156,7 +180,13 @@ fn scenario_keys(loaded: &Value, supplied: bool) -> (Vec<String>, HashMap<String
         .filter_map(|scenario| {
             let key = scenario["key"].as_str()?.to_owned();
             titles.insert(key.clone(), scenario_title(scenario, supplied));
-            ids.insert(key.clone(), scenario["id"].as_str().unwrap_or_default().to_owned());
+            ids.insert(
+                key.clone(),
+                (
+                    scenario["id"].as_str().unwrap_or_default().to_owned(),
+                    scenario["source"] == "check",
+                ),
+            );
             Some(key)
         })
         .collect();
@@ -175,19 +205,25 @@ fn scenario_title(scenario: &Value, supplied: bool) -> String {
     }
 }
 
-/// What a failed scenario's rerun command needs: the projection, whether it ran with trust and each key's scenario ID.
+/// What a failed scenario's rerun command needs: the projection, whether it ran with trust, the extraction it was
+/// given (`--from`), each key's scenario ID and the scenarios.json IDs that are also the check's own.
 struct Rerun<'a> {
     projection: &'a str,
     trust: bool,
-    ids: &'a HashMap<String, String>,
+    from: Option<&'a Path>,
+    ids: &'a Ids,
+    shared: &'a [&'a str],
 }
 
 impl Rerun<'_> {
-    /// The command that checks just these failed checks on just this scenario.
+    /// The command that checks just these failed checks on just this scenario: the supplied extraction again for the
+    /// check's own scenario of a `--from` run, and every scenario for one `--scenario` can't name apart.
     fn command(&self, key: &str, failed: &[&str]) -> String {
         let mut command = format!("projections check -p {}", self.projection);
-        if let Some(id) = self.ids.get(key) {
-            command.push_str(&format!(" --scenario {id}"));
+        match (self.ids.get(key), self.from) {
+            (Some((_, true)), Some(file)) => command.push_str(&format!(" --from {}", file.display())),
+            (Some((id, own)), _) if *own || !self.shared.contains(&id.as_str()) => command.push_str(&format!(" --scenario {id}")),
+            _ => {}
         }
         for check in failed {
             command.push_str(&format!(" --only {check}"));
@@ -243,11 +279,17 @@ mod tests {
 
     #[test]
     fn a_failed_scenario_says_how_to_rerun_just_its_failed_checks() {
-        let ids = HashMap::from([("check/head".to_owned(), "head".to_owned())]);
+        let ids = HashMap::from([
+            ("check/head".to_owned(), ("head".to_owned(), true)),
+            ("check/working-tree".to_owned(), ("working-tree".to_owned(), true)),
+            ("cards/head".to_owned(), ("head".to_owned(), false)),
+        ]);
         let rerun = Rerun {
             projection: "access-map",
             trust: true,
+            from: None,
             ids: &ids,
+            shared: &["head"],
         };
         let checks = json!([
             {"id": "opens-fitted", "title": "Opens fitted", "status": "fail", "details": ["cut"]},
@@ -261,5 +303,19 @@ mod tests {
         );
         let passed = checks_step(&HashMap::new(), &rerun, "check/head", json!([{"id": "palette", "status": "pass"}]));
         assert!(passed.get("rerun").is_none());
+        // A scenarios.json scenario --scenario can't name apart reruns every scenario.
+        assert_eq!(
+            rerun.command("cards/head", &["palette"]),
+            "projections check -p access-map --only palette --trust"
+        );
+        // A supplied extraction is checked again, not the working tree.
+        let supplied = Rerun {
+            from: Some(Path::new("edited.json")),
+            ..rerun
+        };
+        assert_eq!(
+            supplied.command("check/working-tree", &["palette"]),
+            "projections check -p access-map --from edited.json --only palette --trust"
+        );
     }
 }

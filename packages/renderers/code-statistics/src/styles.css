@@ -222,8 +222,10 @@ button.stat-hit:hover {
   font-variant-numeric: tabular-nums;
 }
 /* As the hole narrows, the lines under the total ("lines of code", "was 267") go first, then the total takes a size
-   down, then its compact form. The widths fit the longest whole total (`999,999`, centre.tsx) in the diff rings' hole,
-   the narrower (inner radius 62 of 320), at its corners: browser/centre.spec.ts checks them against the circle. */
+   down, then its compact form, and below 7rem, where even that wouldn't fit, the hole is empty: the total is the summary
+   bar's too. The widths fit the longest whole total (`999,999`, centre.tsx) and the longest compact one (`1.2K`) in the
+   diff rings' hole, the narrower (inner radius 62 of 320), at its corners: browser/centre.spec.ts checks them against
+   the circle. */
 .stat-centre-value.stat-centre-compact {
   display: none;
 }
@@ -243,6 +245,12 @@ button.stat-hit:hover {
   }
   .stat-centre-value.stat-centre-compact {
     display: inline;
+  }
+}
+@container stat-donut (max-width: 7rem) {
+  .stat-centre-value.stat-centre-compact,
+  .stat-centre-value {
+    display: none;
   }
 }
 .statistics-values {
@@ -425,16 +433,16 @@ button.stat-hit:hover {
   flex: 0 10 28rem;
   min-width: max-content;
 }
-/* Never smaller than holds the total, a size down, in the diff rings' hole. */
+/* The donut gives way to the list, whose rows keep their content's width; its hole then holds less (see above). */
 .statistics-view[data-fills] .statistics-share > .stat-donut {
   flex: 0 1 auto;
-  min-width: 8rem;
+  min-width: 0;
   width: min(48cqw, calc(100cqh - 2 * var(--projections-space-4)));
   max-width: none;
 }
 .statistics-view[data-fills] .statistics-share.diff .stat-rings {
   flex: 0 1 auto;
-  min-width: 8rem;
+  min-width: 0;
   width: min(48cqw, calc(100cqh - 2 * var(--projections-space-4) - 2.5rem));
   max-width: none;
 }

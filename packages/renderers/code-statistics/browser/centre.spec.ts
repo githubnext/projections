@@ -57,7 +57,8 @@ const subjects = {
  * The share chart's total stays readable however small the stage draws the donut: the gallery's 1280-wide stage, a
  * carousel slide, a project page's figure, a phone, and sizes between. Its lines are on the type scale, never the view
  * box's, and stay in the hole's circle: the noun and what the total was go first, then the total steps down a size,
- * then it shows compact. A total of a million or more always shows compact.
+ * then it shows compact, then, in a donut the list has squeezed below 7rem, not at all. A total of a million or more
+ * always shows compact. The donut gives way before anything scrolls sideways.
  */
 for (const [name, subject] of Object.entries(subjects)) {
   for (const comparisonMode of ['diff', 'animated'] as const) {
@@ -66,6 +67,8 @@ for (const [name, subject] of Object.entries(subjects)) {
     }) => {
       const inspector = harnessInspector()
       const sizes: readonly (readonly [number, number])[] = [
+        [530, 600],
+        [548, 600],
         [588, 600],
         [640, 600],
         [700, 560],
@@ -101,7 +104,18 @@ for (const [name, subject] of Object.entries(subjects)) {
             })
         }, hole)
         expect(outside, where).toEqual([])
-        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(1)
+        // Beside the list (a stage over 520px), the donut gives way to it rather than push the share area wider than
+        // its stage.
+        const overflow = await stage.frame
+          .locator('.statistics-share')
+          .evaluate(share => [share.scrollWidth - share.clientWidth, document.documentElement.scrollWidth - innerWidth])
+        if (width > 520) expect(Math.max(...overflow), `${where}: nothing scrolls sideways`).toBeLessThanOrEqual(1)
+        // The total shows once while the hole can hold its compact form (7rem); below that the hole is empty.
+        const donut = await stage.frame
+          .locator('.stat-rings, .stat-donut')
+          .first()
+          .evaluate(element => element.getBoundingClientRect().width)
+        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(donut > 112 ? 1 : 0)
       }
     })
   }

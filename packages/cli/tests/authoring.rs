@@ -770,6 +770,8 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
     let row = &swept["projections"][0];
     assert_eq!((row["status"].as_str(), row["failed"].as_u64()), (Some("ready"), Some(2)), "{row}");
+    // A failed cell says why in the extractor's own words, not only how it exited.
+    assert_eq!(swept["cells"][0]["error"], "cannot read the schema", "{swept}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         stderr.contains("Every extraction failed (2 of 2), so this sweep shows nothing. The first, broken: cannot read the schema"),

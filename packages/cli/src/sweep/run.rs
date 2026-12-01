@@ -250,11 +250,12 @@ fn failed(mut value: Value, failure: Value) -> Cell {
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.
 pub(super) const STDERR_TAIL: usize = 2048;
 
-/// Why an extraction failed: `{error, stderr?}`, with the tail of the
-/// extractor's stderr.
+/// Why an extraction failed: `{error, stderr?}`, `error` in the extractor's
+/// own words when it said any (a traceback's last line, say) rather than only
+/// how it exited, with the tail of the extractor's stderr.
 fn failure(error: &anyhow::Error) -> Value {
     let report = crate::diagnostics::report(error);
-    let mut failure = json!({"error": report["message"]});
+    let mut failure = json!({"error": crate::runtime::diagnostic(error)["message"]});
     if let Some(stderr) = report["stderr"].as_str().map(str::trim_end).filter(|stderr| !stderr.is_empty()) {
         failure["stderr"] = json!(tail(stderr, STDERR_TAIL));
     }

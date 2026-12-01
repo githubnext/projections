@@ -2,6 +2,12 @@
 
 What changed in each release of Projections. A version's section is the body of its [GitHub release](https://github.com/githubnext/projections/releases), and its release candidates use it too ([release notes](docs/maintainers/releasing.md#release-notes)).
 
+## Unreleased
+
+### Fixes
+
+- **Git works inside the GitHub Copilot app** (#243). Projections now passes `GIT_EXEC_PATH` and `GIT_TEMPLATE_DIR` to the Git it runs (and to a built-in extractor reading Git objects), so a Git bundled in an application finds its helpers. Before, in a partial (blobless) clone every lazy fetch failed with "git: 'remote-https' is not a git command", and so did every sweep cell. Custom extractors still don't receive them.
+
 ## v0.3.0
 
 Projections 0.3.0 opens every comparison on what changed and what that change needs to be read, adds Swift API and Xcode built-ins, rebuilds the viewer's chrome around a one-row toolbar, and gives renderer authors a sortable `DataTable`, frames, labels and change marks in the kit, with new renderer checks that hold every renderer to them. Read [Behaviour changes in 0.3.0](#behaviour-changes-in-030) and [For renderer authors](#for-renderer-authors) before upgrading: some can turn a passing check red.

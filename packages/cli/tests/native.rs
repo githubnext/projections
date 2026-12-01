@@ -190,6 +190,59 @@ fn clap_commands_and_native_collection_do_not_require_node() {
     );
 }
 
+/// A Git bundled in an application (the GitHub Copilot app's) finds its
+/// helpers, such as `git-remote-https` for a partial clone's lazy fetches,
+/// only through `GIT_EXEC_PATH`. This `git` fails as that one would when the
+/// variable doesn't reach it, so every Git call (the runner's, and a built-in
+/// extractor's reading a commit from Git objects) must pass it through.
+#[test]
+#[cfg(unix)]
+fn git_finds_its_own_programs_through_the_exec_path() {
+    use std::os::unix::fs::PermissionsExt;
+    let real = no_node_path();
+    let exec_path = Command::new(real.path().join("git")).arg("--exec-path").output().unwrap();
+    let exec_path = String::from_utf8(exec_path.stdout).unwrap().trim().to_owned();
+    let bundled = tempfile::tempdir().unwrap();
+    let wrapper = bundled.path().join("git");
+    fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\n[ \"$GIT_EXEC_PATH\" = '{exec_path}' ] || {{ echo \"git: 'remote-https' is not a git command.\" >&2; exit 128; }}\nexec '{}' \"$@\"\n",
+            real.path().join("git").display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    let repo = fixture();
+    fs::create_dir_all(repo.path().join(".projections")).unwrap();
+    fs::write(
+        repo.path().join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
+    )
+    .unwrap();
+    let before = commit(repo.path());
+    fs::write(repo.path().join("added.txt"), "after").unwrap();
+    let after = commit(repo.path());
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["compare", &format!("{before}..{after}"), "-p", "files", "--json"])
+        .current_dir(repo.path())
+        .env_clear()
+        .env("PATH", bundled.path())
+        .env("LANG", "C.UTF-8")
+        .env("GIT_EXEC_PATH", &exec_path)
+        .output()
+        .unwrap();
+    let comparison = document(output);
+    assert!(
+        comparison["comparison"]["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|change| change["status"] == "added"),
+        "{comparison}"
+    );
+}
+
 #[test]
 #[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
 fn native_argv_trust_preflight_is_for_both_revisions() {

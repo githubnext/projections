@@ -235,6 +235,10 @@ impl Runner {
             .transpose()?
             .unwrap_or_default();
         let mut environment = self.environment(&names)?;
+        // An extractor reading the revision from Git objects runs Git itself.
+        if request["repository"]["git"].is_object() && self.isolation.is_none() {
+            Self::add_git_installation(&mut environment);
+        }
         // A custom extractor finds the `projections` Python module and, run with
         // `node`, `@githubnext/projections/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.

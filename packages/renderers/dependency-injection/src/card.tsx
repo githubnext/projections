@@ -439,15 +439,13 @@ export function LifetimeMark({
 }
 
 /**
- * The key the host draws once beside every pane, on one line: the link styles beyond a plain constructor dependency
- * that the composition draws. Lifetimes need none: each card names its lifetime beside its kind line, and its mark
- * (`LifetimeMark`) counts the instances it makes.
+ * The key the host draws once beside every pane, on one line: the alias's dotted line, when the composition draws
+ * one. Lifetimes need none: each card names its lifetime beside its kind line, and its mark (`LifetimeMark`) counts
+ * the instances it makes. Collections and runtime resolutions draw plain lines, as dashes mean removed: their links
+ * name them (label, tooltip and accessible name) and their cards' footers.
  */
 export function diLegend(runtimeResolution: boolean, aliases = false): RendererLegend {
   return {
-    items: [
-      ...(runtimeResolution ? [{label: 'Resolved at runtime', token: 'color-fg-muted' as const, shape: 'dashed' as const}] : []),
-      ...(aliases ? [{label: 'Alias: the same instance', token: 'color-fg-muted' as const, shape: 'dotted' as const}] : []),
-    ],
+    items: [...(aliases ? [{label: 'Alias: the same instance', token: 'color-fg-muted' as const, shape: 'dotted' as const}] : [])],
   }
 }

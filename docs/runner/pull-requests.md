@@ -51,5 +51,7 @@ and that a merge base exists. Transport authentication environment variables are
 stripped before extraction—even if a projection asks for them in its allowlist.
 The trusted operator's `GIT_EXEC_PATH` is kept during acquisition so relocated
 Git installations can find their HTTPS helpers, while Git config, redirection,
-and loader environment variables remain isolated; `GIT_EXEC_PATH` is also
-stripped before extractors run and is never recorded in artifacts.
+and loader environment variables remain isolated. The runner passes
+`GIT_EXEC_PATH` and `GIT_TEMPLATE_DIR` to every Git it runs, and to a built-in
+extractor that reads Git objects, but never to a custom extractor, and never
+records them in artifacts.

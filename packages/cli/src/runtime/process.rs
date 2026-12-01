@@ -243,6 +243,7 @@ impl Runner {
     /// [`Runner::git`] with extra environment variables, such as `GIT_INDEX_FILE`.
     pub fn git_with(&self, root: &Path, args: &[&str], input: Option<&[u8]>, maximum: usize, extra: &[(&str, &str)]) -> Result<Vec<u8>> {
         let mut environment = self.environment(&[])?;
+        Self::add_git_installation(&mut environment);
         for (name, value) in extra {
             environment.insert((*name).into(), (*value).into());
         }

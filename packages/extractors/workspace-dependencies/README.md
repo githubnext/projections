@@ -104,7 +104,8 @@ skipped. A malformed or unsupported lockfile is an error.
 | Entity | `id` | `kind` | `data` |
 |---|---|---|---|
 | Workspace package | `workspace:<name>` | `package` | `workspaceMember: true`, `path`, `version` from its manifest |
-| Unnamed workspace root | `workspace-root` | `package` | as above |
+| Unnamed workspace root, or a root whose name a member also uses | `workspace-root` | `package` | as above |
+| Unnamed workspace member | `workspace:./<path>` | `package` | as above; labelled with its path |
 | Installed package | `package:<name>`, or `package:<name>@<line>` when several versions are installed at once | `external-package` | `version`: the installed version |
 | Unresolved package | `package:<name>` | `external-package` | none: no lockfile, or the lockfile doesn't record it |
 
@@ -112,12 +113,13 @@ Each declaration in `dependencies`, `devDependencies`, `peerDependencies` or
 `optionalDependencies` is a relationship of that kind from the declaring package
 to the installed package, with ID
 `dependency:["<declaring name>","<kind>","<key>"]` (the root's declaring name is
-`.` when it has none), labeled with the declared range. Each installed package's
-own `dependencies` and `optionalDependencies` are relationships of that kind
-from it, with ID `dependency:["<package ID>","<kind>","<key>"]`, labeled with
-the locked range (none for pnpm), and the lockfile as evidence. They carry no
-`resolved` value: the installed package's version is its own data, so a
-transitive relationship changes only when the requested range does.
+`.` when it is `workspace-root`, and an unnamed member's is `./<path>`), labeled
+with the declared range. Each installed package's own `dependencies` and
+`optionalDependencies` are relationships of that kind from it, with ID
+`dependency:["<package ID>","<kind>","<key>"]`, labeled with the locked range
+(none for pnpm), and the lockfile as evidence. They carry no `resolved` value:
+the installed package's version is its own data, so a transitive relationship
+changes only when the requested range does.
 
 <!-- prettier-ignore -->
 | `data` field | Meaning |
@@ -134,8 +136,23 @@ line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
 version if two share a line, as `cargo-dependencies` does; an upgrade within a
 line is still one modified package. An `npm:` alias points at the real package
 (`"number-check": "npm:is-number@^6"` targets `package:is-number`). A
-`workspace:` dependency must name a workspace package. Workspace packages must
-be named, and names must be unique; the root may be unnamed.
+`workspace:` dependency must name a workspace package.
+
+A workspace package is identified by its name, and falls back to its place only
+when its name can't identify it, so a named package's ID never changes:
+
+- **An unnamed member** (npm allows `private: true` without `name`) is
+  `workspace:./<path>`, its directory relative to the workspace root. A package
+  name never starts with `.`, so it can't be mistaken for one.
+- **A root whose name a member also uses** (pnpm allows it) is `workspace-root`,
+  and the member keeps the name: a dependency on that name, or a `workspace:`
+  link to it, points at the member.
+- **Two members with one name** are an error naming both manifests.
+
+Because identity follows the name, naming a package that had none, renaming one,
+or a member taking the root's name changes its ID: a comparison across that
+change shows the package removed under its old ID and added under its new one,
+with its relationships, rather than modified.
 
 `metadata` records the `packageManager`, the `lockfile` path and its
 `lockfileVersion`. Entities and relationships are sorted by ID, so the same

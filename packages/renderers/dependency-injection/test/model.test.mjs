@@ -343,14 +343,14 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
   assert.equal((single.match(/class="di-card /gu) ?? []).length, buildDiModel(after).units.length)
   // Without a comparison a card reserves no status footer, as the kit's graph cards don't.
   assert.match(single, /<rect class="di-card-surface" data-projections-edge="" x="-132" y="-28" width="264" height="56" rx="6"/u)
-  // The key is the host's: none in the frame, and the renderer's legend names the runtime-resolution line.
+  // The key is the host's: none in the frame. Runtime resolutions draw plain lines (dashes mean removed), so the
+  // legend has no entry for them; an alias's dotted line has one.
   assert.doesNotMatch(single, /legend/iu)
   assert.ok(createDiTransition(extractionModel(after), []).runtimeResolution)
   assert.deepEqual(
     diLegend(true).items.map(item => [item.shape, item.token]),
-    [['dashed', 'color-fg-muted']],
+    [],
   )
-  assert.match(diLegend(true).items.at(-1).label, /^Resolved at runtime/u)
   // One line of short words: no title, and no item says how its line is drawn; its swatch (the link's line) shows it.
   assert.equal(diLegend(true, true).title, undefined)
   assert.doesNotMatch(
@@ -360,6 +360,7 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
     /dotted|dashed/u,
   )
   assert.equal(diLegend(false).items.length, 0)
+  assert.doesNotMatch(single, /class="graph-edge[^"]*resolution[^"]*"[^>]*stroke-dasharray/u)
   // Type names and keys are identifiers (monospace); the lifetime stays sans.
   assert.match(single, /<text class="node-kind di-contract"[^>]*data-projections-identifier=""[^>]*>IOrderRepository</u)
   assert.match(single, /<text class="node-label di-implementation"[^>]*data-projections-identifier=""[^>]*>OrderService</u)

@@ -206,9 +206,18 @@ test('the composition opens fitted to the frame (or at the 8 px text floor), nev
   expect(Math.abs((await measure()).spine), 'zoom keeps the root centred').toBeLessThan(2)
   await renderer.action('zoom-fit')
   await expect.poll(async () => (await measure()).card).toBeCloseTo(layout.card, 1)
-  // The legend is the host's: none in the frame, and the runtime-resolution line is in the one the renderer reports.
+  // The legend is the host's: none in the frame. A runtime resolution draws a plain line (dashes mean removed), so the
+  // legend the renderer reports has no entry for it, and the line itself has no dashes.
   await expect(renderer.frame.getByRole('group', {name: /legend/iu})).toHaveCount(0)
-  expect((await renderer.state()).legend?.items.map(item => item.label)).toContain('Resolved at runtime')
+  expect((await renderer.state()).legend?.items.map(item => item.label) ?? []).not.toContain('Resolved at runtime')
+  // At the end, once the fixture's runtime resolution has arrived and no longer carries its change's emphasis.
+  await renderer.seek(1, {highlighting: 0})
+  const resolutions = renderer.frame.locator('.graph-edge.resolution')
+  await expect(resolutions).not.toHaveCount(0)
+  for (const dashes of await resolutions.evaluateAll(lines => lines.map(line => getComputedStyle(line).strokeDasharray))) {
+    expect(dashes).toBe('none')
+  }
+  await renderer.seek(0.5)
   if (review) await renderer.iframe.screenshot({path: `${review}/di-${testInfo.project.name}-dark-mid.png`})
 })
 

@@ -114,6 +114,34 @@ test('selecting a resource brings forward what depends on it, unless the control
   await expect(renderer.frame.locator('.receded')).toHaveCount(0)
 })
 
+test('selecting a resource leaves every card where it was: the focus strip is there from the start, blank', async ({page}) => {
+  const renderer = await openRenderer(page, {renderer: 'infrastructure', before: terraform.before, after: terraform.after, progress: 1})
+  const footer = renderer.frame.locator('.graph-footer')
+  await expect(footer).toBeVisible()
+  await expect(footer.getByRole('status')).toHaveText('')
+  const layout = () =>
+    renderer.frame.locator('.pk').evaluate(root => ({
+      strip: root.querySelector('.graph-footer')?.getBoundingClientRect().height ?? 0,
+      scroll: [root.querySelector('.graph-scroll')?.scrollLeft ?? 0, root.querySelector('.graph-scroll')?.scrollTop ?? 0],
+      cards: Object.fromEntries(
+        [...root.querySelectorAll<SVGGElement>('.graph-node[data-entity-id]')].map(node => {
+          const box = node.getBoundingClientRect()
+          return [node.dataset.entityId ?? '', [box.x, box.y, box.width, box.height].map(value => Math.round(value * 100) / 100)]
+        }),
+      ),
+    }))
+  const before = await layout()
+  expect(Object.keys(before.cards).length).toBeGreaterThan(5)
+  await renderer.frame.locator(`.graph-node[data-entity-id="${database}"]`).click()
+  await expect(footer.getByRole('status')).toHaveText('6 resources depend on main')
+  await renderer.measure('settle')
+  expect(await layout()).toEqual(before)
+  await renderer.select(null)
+  await expect(footer.getByRole('status')).toHaveText('')
+  await renderer.measure('settle')
+  expect(await layout()).toEqual(before)
+})
+
 test('one revision shows each pending action beside its type', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'infrastructure', extraction: terraform.after})
   await expect(renderer.frame.locator(`.graph-node[data-entity-id="${database}"] .node-kind`)).toHaveText('aws_db_instance · Replace')

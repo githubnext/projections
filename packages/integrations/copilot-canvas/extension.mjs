@@ -214,19 +214,26 @@ async function withViewer(ctx) {
 const root = await repository(process.cwd())
 const tools = await catalog(root)
 const tool = name => tools.find(item => item.name === name)
-/** A tool's input schema with the canvas's own `project` input. */
-const withProject = schema => (schema?.type === 'object' ? {...schema, properties: {...schema.properties, project: projectInput}} : schema)
+/**
+ * A tool's input schema with the canvas's own `project` input. Without the catalog (no CLI, or a session outside any
+ * repository, where `projections mcp` doesn't start), an open schema that still offers `project`, so the agent can
+ * name a repository there.
+ */
+const withProject = schema =>
+  schema?.type === 'object'
+    ? {...schema, properties: {...schema.properties, project: projectInput}}
+    : {type: 'object', properties: {project: projectInput}, additionalProperties: true}
 
 const canvas = createCanvas({
   id: 'projections',
   displayName: 'Projections',
   description:
     'Show the person a projection of this repository (its services, schemas, dependencies or APIs, and how a change reshapes them) in a viewer they watch while you drive it.',
-  ...(tool('open_projection') ? {inputSchema: withProject(tool('open_projection').inputSchema)} : {}),
+  inputSchema: withProject(tool('open_projection')?.inputSchema),
   actions: actions.map(name => ({
     name,
     description: tool(name)?.description ?? `The Projections ${name} tool; it needs the projections CLI.`,
-    ...(tool(name) ? {inputSchema: withProject(tool(name).inputSchema)} : {}),
+    inputSchema: withProject(tool(name)?.inputSchema),
     handler: async ctx => {
       const input = await withViewer(ctx)
       return call(await place(ctx.session?.workingDirectory ?? root, input), name, input)

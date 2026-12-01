@@ -984,6 +984,20 @@
       "description": "Four modules of a monorepo as one revision, past the 40 components above which a comparison collapses unchanged boundaries: every boundary is drawn open, and the canvas opens at the readable text floor on its top row.",
       "renderer": "architecture",
       "extraction": "fixtures/module-architecture.json"
+    },
+    {
+      "id": "access-map-now",
+      "title": "Who may reach what: 6 callers, 16 owners, 74 relationships (graph)",
+      "description": "Six kinds of caller fanning out to sixteen owners of actions, as an architecture/v0 extraction a downstream repository drew with the graph renderer: the drawing is far wider than a phone, so at 390 px it opens at the readable text floor on its top row, whose cards the long edges leave sideways.",
+      "renderer": "graph",
+      "extraction": "fixtures/access-map.json"
+    },
+    {
+      "id": "access-map-architecture-now",
+      "title": "Who may reach what: 6 callers, 16 owners, 74 relationships (architecture)",
+      "description": "The same access map drawn by the architecture renderer: at 390 px it opens at the readable text floor on its top row.",
+      "renderer": "architecture",
+      "extraction": "fixtures/access-map.json"
     }
   ]
 }

@@ -789,3 +789,21 @@ test('a WebKit stage page starts over once it has started framesPerStagePage fra
   for (let index = 0; index < framesPerStagePage * 4; index++) chromium.emit('frameattached', {})
   assert.equal(stageNeedsFreshPage(chromium), false)
 })
+
+test('a paint difference names the part only one side draws, when the parts they share agree', async () => {
+  const {difference} = await import('../dist/src/checks/comparison/support.js')
+  const sample = paint => ({key: 'a', id: 'a', box: [0, 0, 10, 10], opacity: 1, paint, text: 'a', parts: [], categories: {}})
+  // measure/paint.ts's 18 properties, then the alpha.
+  const part = (tag, background) => `${tag}:rgb(0, 0, 0)|${background}|${Array.from({length: 16}, () => 'none').join('|')}|1.00`
+  const card = part('DIV', 'rgb(255, 255, 255)')
+  const room = part('SPAN', 'rgb(9, 105, 218)')
+  assert.equal(
+    difference(sample(card), sample(`${card};${room}`)),
+    'its paint changes: it draws 2 painted parts instead of 1, adding span 1 (color: rgb(0, 0, 0), background-color: rgb(9, 105, 218), opacity: 1.00)',
+  )
+  assert.match(difference(sample(`${card};${room}`), sample(card)), /instead of 2, dropping span 1 \(/u)
+  assert.equal(
+    difference(sample(card), sample(part('DIV', 'rgb(1, 1, 1)'))),
+    'its paint changes (div 0: background-color: rgb(255, 255, 255) → rgb(1, 1, 1))',
+  )
+})

@@ -35,13 +35,23 @@ export function difference(a: EntitySample, b: EntitySample): string {
   if (a.box.join(',') !== b.box.join(',')) return `it moves from [${a.box.join(', ')}] to [${b.box.join(', ')}]`
   const left = a.paint.split(';'),
     right = b.paint.split(';')
-  const index = left.findIndex((part, at) => part !== right[at])
-  if (index < 0) return 'its paint changes'
+  const shared = Math.min(left.length, right.length)
+  const index = left.slice(0, shared).findIndex((part, at) => part !== right[at])
   // The element's painted properties, in measure/paint.ts's order, before and after, so a failure says what changed.
   const values = (part: string | undefined) => part?.slice(part.indexOf(':') + 1).split('|') ?? []
+  const element = (part: string | undefined) => part?.split(':')[0]?.toLowerCase() ?? 'element'
+  if (index < 0) {
+    if (left.length === right.length) return 'its paint changes'
+    // One draws every part the other does and more: name the first part only one of them draws.
+    const extra = left.length < right.length ? right[left.length] : left[right.length]
+    const painted = values(extra)
+      .flatMap((value, at) => (value && value !== 'none' ? [`${paintNames[at] ?? at}: ${value}`] : []))
+      .join(', ')
+    return `its paint changes: it draws ${right.length} painted parts instead of ${left.length}, ${left.length < right.length ? 'adding' : 'dropping'} ${element(extra)} ${shared} (${painted.slice(0, 300)})`
+  }
   const [from, to] = [values(left[index]), values(right[index])]
   const changed = from.flatMap((value, at) => (value !== to[at] ? [`${paintNames[at] ?? at}: ${value} → ${to[at]}`] : []))
-  return `its paint changes (${left[index]?.split(':')[0]?.toLowerCase() ?? 'element'} ${index}: ${changed.join(', ').slice(0, 300)})`
+  return `its paint changes (${element(left[index])} ${index}: ${changed.join(', ').slice(0, 300)})`
 }
 
 /**

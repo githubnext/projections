@@ -1,0 +1,562 @@
+{
+  "protocolVersion": 0,
+  "schema": "architecture/v0",
+  "entities": [
+    {
+      "id": "caller:window",
+      "kind": "user",
+      "label": "You, in a window"
+    },
+    {
+      "id": "caller:browser",
+      "kind": "user",
+      "label": "You, in a paired browser or phone"
+    },
+    {
+      "id": "caller:terminal",
+      "kind": "user",
+      "label": "You, in your terminal"
+    },
+    {
+      "id": "caller:agent-shell",
+      "kind": "agent",
+      "label": "An agent's shell"
+    },
+    {
+      "id": "caller:outside",
+      "kind": "agent",
+      "label": "An outside agent (MCP)"
+    },
+    {
+      "id": "caller:extension",
+      "kind": "agent",
+      "label": "An extension's dispatch"
+    },
+    {
+      "id": "owner:package:daemon",
+      "kind": "core",
+      "label": "daemon"
+    },
+    {
+      "id": "owner:package:threads",
+      "kind": "core",
+      "label": "threads"
+    },
+    {
+      "id": "owner:package:settings",
+      "kind": "core",
+      "label": "settings"
+    },
+    {
+      "id": "owner:package:workspace",
+      "kind": "core",
+      "label": "workspace"
+    },
+    {
+      "id": "owner:package:terminal",
+      "kind": "core",
+      "label": "terminal"
+    },
+    {
+      "id": "owner:package:web-access",
+      "kind": "core",
+      "label": "web-access"
+    },
+    {
+      "id": "owner:package:git",
+      "kind": "core",
+      "label": "git"
+    },
+    {
+      "id": "owner:package:models",
+      "kind": "core",
+      "label": "models"
+    },
+    {
+      "id": "owner:package:files",
+      "kind": "core",
+      "label": "files"
+    },
+    {
+      "id": "owner:package:notifications",
+      "kind": "core",
+      "label": "notifications"
+    },
+    {
+      "id": "owner:package:search",
+      "kind": "core",
+      "label": "search"
+    },
+    {
+      "id": "owner:package:pairing",
+      "kind": "core",
+      "label": "pairing"
+    },
+    {
+      "id": "owner:extension:review",
+      "kind": "extension",
+      "label": "review"
+    },
+    {
+      "id": "owner:extension:tasks",
+      "kind": "extension",
+      "label": "tasks"
+    },
+    {
+      "id": "owner:extension:canvas",
+      "kind": "extension",
+      "label": "canvas"
+    },
+    {
+      "id": "owner:extension:voice",
+      "kind": "extension",
+      "label": "voice"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "calls:caller:window->owner:package:daemon",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:daemon"
+    },
+    {
+      "id": "calls:caller:window->owner:package:threads",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:threads"
+    },
+    {
+      "id": "calls:caller:window->owner:package:workspace",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:workspace"
+    },
+    {
+      "id": "calls:caller:window->owner:package:web-access",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:web-access"
+    },
+    {
+      "id": "calls:caller:window->owner:package:git",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:git"
+    },
+    {
+      "id": "calls:caller:window->owner:package:models",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:models"
+    },
+    {
+      "id": "calls:caller:window->owner:package:files",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:files"
+    },
+    {
+      "id": "calls:caller:window->owner:package:search",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:package:search"
+    },
+    {
+      "id": "calls:caller:window->owner:extension:review",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:extension:review"
+    },
+    {
+      "id": "calls:caller:window->owner:extension:tasks",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:extension:tasks"
+    },
+    {
+      "id": "calls:caller:window->owner:extension:canvas",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:extension:canvas"
+    },
+    {
+      "id": "calls:caller:window->owner:extension:voice",
+      "kind": "calls",
+      "from": "caller:window",
+      "to": "owner:extension:voice"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:daemon",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:daemon"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:threads",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:threads"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:settings",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:settings"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:workspace",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:workspace"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:web-access",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:web-access"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:models",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:models"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:files",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:files"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:notifications",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:notifications"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:search",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:search"
+    },
+    {
+      "id": "calls:caller:browser->owner:package:pairing",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:package:pairing"
+    },
+    {
+      "id": "calls:caller:browser->owner:extension:review",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:extension:review"
+    },
+    {
+      "id": "calls:caller:browser->owner:extension:canvas",
+      "kind": "calls",
+      "from": "caller:browser",
+      "to": "owner:extension:canvas"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:daemon",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:daemon"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:settings",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:settings"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:workspace",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:workspace"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:terminal",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:terminal"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:web-access",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:web-access"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:git",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:git"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:models",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:models"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:notifications",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:notifications"
+    },
+    {
+      "id": "calls:caller:terminal->owner:package:pairing",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:package:pairing"
+    },
+    {
+      "id": "calls:caller:terminal->owner:extension:review",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:extension:review"
+    },
+    {
+      "id": "calls:caller:terminal->owner:extension:tasks",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:extension:tasks"
+    },
+    {
+      "id": "calls:caller:terminal->owner:extension:canvas",
+      "kind": "calls",
+      "from": "caller:terminal",
+      "to": "owner:extension:canvas"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:daemon",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:daemon"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:threads",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:threads"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:settings",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:settings"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:terminal",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:terminal"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:git",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:git"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:files",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:files"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:notifications",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:notifications"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:package:pairing",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:package:pairing"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:extension:tasks",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:extension:tasks"
+    },
+    {
+      "id": "calls:caller:agent-shell->owner:extension:voice",
+      "kind": "calls",
+      "from": "caller:agent-shell",
+      "to": "owner:extension:voice"
+    },
+    {
+      "id": "calls:caller:outside->owner:package:threads",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:package:threads"
+    },
+    {
+      "id": "calls:caller:outside->owner:package:workspace",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:package:workspace"
+    },
+    {
+      "id": "calls:caller:outside->owner:package:terminal",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:package:terminal"
+    },
+    {
+      "id": "calls:caller:outside->owner:package:git",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:package:git"
+    },
+    {
+      "id": "calls:caller:outside->owner:package:files",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:package:files"
+    },
+    {
+      "id": "calls:caller:outside->owner:package:search",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:package:search"
+    },
+    {
+      "id": "calls:caller:outside->owner:package:pairing",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:package:pairing"
+    },
+    {
+      "id": "calls:caller:outside->owner:extension:review",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:extension:review"
+    },
+    {
+      "id": "calls:caller:outside->owner:extension:tasks",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:extension:tasks"
+    },
+    {
+      "id": "calls:caller:outside->owner:extension:voice",
+      "kind": "calls",
+      "from": "caller:outside",
+      "to": "owner:extension:voice"
+    },
+    {
+      "id": "calls:caller:extension->owner:package:threads",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:package:threads"
+    },
+    {
+      "id": "calls:caller:extension->owner:package:workspace",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:package:workspace"
+    },
+    {
+      "id": "calls:caller:extension->owner:package:web-access",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:package:web-access"
+    },
+    {
+      "id": "calls:caller:extension->owner:package:git",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:package:git"
+    },
+    {
+      "id": "calls:caller:extension->owner:package:models",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:package:models"
+    },
+    {
+      "id": "calls:caller:extension->owner:package:files",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:package:files"
+    },
+    {
+      "id": "calls:caller:extension->owner:package:search",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:package:search"
+    },
+    {
+      "id": "calls:caller:extension->owner:extension:review",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:extension:review"
+    },
+    {
+      "id": "calls:caller:extension->owner:extension:canvas",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:extension:canvas"
+    },
+    {
+      "id": "calls:caller:extension->owner:extension:voice",
+      "kind": "calls",
+      "from": "caller:extension",
+      "to": "owner:extension:voice"
+    },
+    {
+      "id": "consents:caller:window->owner:package:threads",
+      "kind": "consents",
+      "from": "caller:window",
+      "to": "owner:package:threads"
+    },
+    {
+      "id": "consents:caller:window->owner:package:web-access",
+      "kind": "consents",
+      "from": "caller:window",
+      "to": "owner:package:web-access"
+    },
+    {
+      "id": "consents:caller:window->owner:package:notifications",
+      "kind": "consents",
+      "from": "caller:window",
+      "to": "owner:package:notifications"
+    },
+    {
+      "id": "consents:caller:window->owner:extension:tasks",
+      "kind": "consents",
+      "from": "caller:window",
+      "to": "owner:extension:tasks"
+    },
+    {
+      "id": "consents:caller:terminal->owner:package:threads",
+      "kind": "consents",
+      "from": "caller:terminal",
+      "to": "owner:package:threads"
+    },
+    {
+      "id": "consents:caller:terminal->owner:package:web-access",
+      "kind": "consents",
+      "from": "caller:terminal",
+      "to": "owner:package:web-access"
+    },
+    {
+      "id": "consents:caller:terminal->owner:package:notifications",
+      "kind": "consents",
+      "from": "caller:terminal",
+      "to": "owner:package:notifications"
+    },
+    {
+      "id": "consents:caller:terminal->owner:extension:tasks",
+      "kind": "consents",
+      "from": "caller:terminal",
+      "to": "owner:extension:tasks"
+    }
+  ]
+}

@@ -2,6 +2,12 @@
 
 What changed in each release of Projections. A version's section is the body of its [GitHub release](https://github.com/githubnext/projections/releases), and its release candidates use it too ([release notes](docs/maintainers/releasing.md#release-notes)).
 
+## Unreleased
+
+### Fixes
+
+- **`explore` proposes .NET extractors for a repository's own projects** (#262). `projections explore` used to propose `dotnet-public-api` and `dotnet-di` once each with the template's placeholder `inputs.project` (`src/App/App.csproj`), a path no repository has. Now it proposes `dotnet-public-api` once per `.csproj` (with IDs like `dotnet-public-api-<name>`) and `dotnet-di` once per `Program.cs` or `Startup.cs` whose directory holds exactly one `.csproj`, each with `inputs.project` set to that `.csproj`. Files that each get their own proposal (as workflows and these projects do) now get distinct IDs when they share a name.
+
 ## v0.3.1
 
 Projections 0.3.1 answers a round of downstream feedback: a faster `projections check` loop for renderer work, new kit pieces for quantitative and categorical renderers (chips, tones, a shared scale and order), dashes kept for removals only, and fixes from setting Projections up in real repositories. Read [Behaviour changes in 0.3.1](#behaviour-changes-in-031) and [For renderer authors in 0.3.1](#for-renderer-authors-in-031) before upgrading.

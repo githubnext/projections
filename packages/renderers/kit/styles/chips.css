@@ -52,9 +52,13 @@
   border-color: color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), var(--divider));
   background: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
 }
+/*
+ * Its pieces line up on the label's first line: each is a label one line tall, so a sign, dot or count beside a label
+ * that wraps stays by its first line, like a list marker.
+ */
 .pk-chip-body {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.35em;
   max-width: 100%;
   min-width: 0;
@@ -95,6 +99,7 @@
   flex: none;
   width: 0.5rem;
   height: 0.5rem;
+  margin-block-start: calc((1lh - 0.5rem) / 2);
   border-radius: var(--projections-radius-full);
 }
 .pk-chip-trailing {

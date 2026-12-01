@@ -166,6 +166,11 @@ test('build: a dependency is current until its src, or a dependency of its own, 
   workspace(root, 'new', {src: 100})
   assert.equal(staleness(root, units, unit('new'), new Set()), 'not built')
   assert.equal(staleness(root, units, unit('wasm', {dependsOn: ['core']}), new Set()), 'builds Rust, which Cargo keeps current')
+  // A Rust-backed workspace's output known to be out of date says so; current, Cargo decides.
+  workspace(root, 'wasm', {src: 100, dist: 200})
+  assert.equal(staleness(root, units, unit('wasm', {dependsOn: ['core']}), new Set()), 'builds Rust, which Cargo keeps current')
+  workspace(root, 'wasm', {src: 300, dist: 200})
+  assert.equal(staleness(root, units, unit('wasm', {dependsOn: ['core']}), new Set()), 'src is newer than dist')
 })
 
 test('build: a target is always built; before tests, only when it or a dependency is out of date', () => {

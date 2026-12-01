@@ -242,14 +242,15 @@ export const cargoDecides = 'builds Rust, which Cargo keeps current'
 
 /** Why `unit` needs building, or undefined when its dist is current. `rebuilt` holds the workspaces built this run. */
 export function staleness(root: string, units: readonly Unit[], unit: Unit, rebuilt: ReadonlySet<string>): string | undefined {
-  // Cargo decides for itself what a Rust build needs; outside the workspace's directory, too.
+  const records = buildRecords(root)
+  const status = buildStatus(root, unit, records)
+  // Output known to be out of date says so; otherwise Cargo decides for itself what a Rust build needs, outside the
+  // workspace's directory too.
+  if (status !== undefined && status.state !== 'current') return status.reason
   if (unit.kinds.includes('crate') || unit.dependsOn.some(path => units.find(entry => entry.path === path)?.kinds.includes('crate'))) {
     return cargoDecides
   }
-  const records = buildRecords(root)
-  const status = buildStatus(root, unit, records)
   if (status === undefined) return 'has no src and dist to compare'
-  if (status.state !== 'current') return status.reason
   const changed = unit.dependsOn.find(path => rebuilt.has(path))
   if (changed) return `${changed} was rebuilt`
   const output = outputTime(root, unit, records) ?? 0

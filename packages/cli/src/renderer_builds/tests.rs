@@ -241,3 +241,33 @@ fn opening_again_restarts_a_failed_watcher_and_a_build_that_failed_before_a_view
     assert_eq!(again["phase"], "built", "{again}");
     builds.stop_all();
 }
+
+#[test]
+fn restarting_a_failed_build_drops_its_queued_rebuild() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"console.error('/r/src/a.ts:1:2: ERROR: Nope'); setTimeout(() => process.exit(1), 1500)\""}})
+            .to_string(),
+    )
+    .unwrap();
+    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    // A build that failed and is still running, with a save queued behind it.
+    builds.event("map", &definition, "saved").unwrap();
+    wait_for(&builds, |build| build["phase"] == "failed" && build["running"] == true);
+    builds.event("map", &definition, "saved").unwrap();
+    builds.event("map", &definition, "opened").unwrap();
+    // Its one replacement runs (the run after the stopped one); the stopped run's end starts nothing more.
+    let done = wait_for(&builds, |build| build["exit"].is_number());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let after = builds.snapshot(0)["builds"][0].clone();
+    assert_eq!(
+        (done["run"].as_u64(), after["run"].as_u64(), after["running"].as_bool()),
+        (Some(2), Some(2), Some(false)),
+        "{after}"
+    );
+    builds.stop_all();
+}

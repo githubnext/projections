@@ -232,11 +232,15 @@ impl RendererBuilds {
         self.bump();
     }
 
-    /// Stops a running build and starts it again; the stopped run's output and end are its own, not the new run's.
+    /// Stops a running build and starts it again. Its queued rebuild goes with it, in the same lock, so the stopped run's
+    /// end, should it come before `start` takes the run, starts nothing; after, the run is no longer its own.
     fn restart(self: &Arc<Self>, projection: &str, definition: &Value, package: &str) {
         let pid = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            builds.get_mut(projection).and_then(|build| build.pid.take())
+            builds.get_mut(projection).and_then(|build| {
+                build.again = false;
+                build.pid.take()
+            })
         };
         if let Some(pid) = pid {
             kill(pid);

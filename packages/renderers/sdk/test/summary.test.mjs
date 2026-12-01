@@ -187,3 +187,37 @@ test('sentence case capitalizes a label, but not a name written in lowercase', (
   assert.equal(sentenceCase('npmrc files'), 'Npmrc files')
   assert.equal(sentenceCase(''), '')
 })
+
+test('a kind counts by key, so items sharing one count once, and false hides a kind', () => {
+  const schema = (id, name) => ({id, kind: 'tool-schema', label: id, data: {name}})
+  const was = extraction([schema('s1', 'bash'), schema('s2', 'bash'), schema('s3', 'grep'), schema('s4', 'push'), entity('x', 'note')])
+  const now = extraction([schema('s1', 'bash'), schema('s5', 'bash'), schema('s3', 'grep'), schema('s6', 'ls'), entity('x', 'note')])
+  const changes = {
+    protocolVersion: 0,
+    changes: [
+      change('c2', 'removed', 'entities', ['s2'], []),
+      change('c5', 'added', 'entities', [], ['s5']),
+      change('c4', 'removed', 'entities', ['s4'], []),
+      change('c6', 'added', 'entities', [], ['s6']),
+    ],
+  }
+  const nouns = {'tool-schema': {noun: {singular: 'tool', plural: 'tools'}, distinct: item => item.data?.name}, note: false}
+  // bash, grep and ls on After; ls arrived and push left; bash stayed but one of its schemas changed.
+  assert.deepEqual(summaryItems({mode: 'comparison', before: was, after: now, comparison: changes}, nouns), [
+    {
+      type: 'count',
+      collection: 'entities',
+      kind: 'tool-schema',
+      count: 3,
+      added: 1,
+      removed: 1,
+      modified: 1,
+      noun: {singular: 'tool', plural: 'tools'},
+    },
+  ])
+  // One extraction counts distinct keys; a function may count by key too, keeping the host's words.
+  assert.deepEqual(
+    summaryItems({mode: 'extraction', extraction: was}, kind => (kind === 'note' ? false : {distinct: item => item.data?.name})),
+    [{type: 'count', collection: 'entities', kind: 'tool-schema', count: 3, noun: {singular: 'tool schema', plural: 'tool schemas'}}],
+  )
+})

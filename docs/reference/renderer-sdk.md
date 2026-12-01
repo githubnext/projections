@@ -1461,20 +1461,36 @@ A change count in words, for accessible names: `2 added`, `1 removed`, `3 modifi
 ### `summaryItems`
 
 ```ts
-summaryItems(subject: { "after": Extraction; "before": Extraction; "comparison": Comparison; "mode": "comparison" } | { "extraction": Extraction; "mode": "extraction" }, nouns?: Readonly<Record<string, SummaryNoun | false>> | undefined | { (kind: string, collection: "entities" | "relationships"): SummaryNoun | false | undefined }): Array<SummaryCountItem>
+summaryItems(subject: { "after": Extraction; "before": Extraction; "comparison": Comparison; "mode": "comparison" } | { "extraction": Extraction; "mode": "extraction" }, nouns?: Readonly<Record<string, SummaryKindCount | SummaryNoun | false>> | undefined | { (kind: string, collection: "entities" | "relationships"): SummaryKindCount | SummaryNoun | false | undefined }): Array<SummaryCountItem>
 ```
 
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
-a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false`. The kinds an
+a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
+the kinds it maps to a `SummaryKindCount` (`distinctCounts`). The kinds an
 object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
+
+### `SummaryKindCount`
+
+```ts
+interface SummaryKindCount
+```
+
+A kind counted by a key rather than item by item (see `SummaryNouns`): items that share a key count once, so a
+tool's several schemas, say, are one tool. Its words are `noun`, or the host's.
+
+| Member | Signature | Description |
+|---|---|---|
+| `distinct` | `"distinct": { (item: Entity \| Relationship): string \| undefined }` | The key an item of the kind counts by; `undefined` leaves the item out of the count. |
+| `noun` | `"noun"?: SummaryNoun` | The kind's words; the host's words (`humanizeKind`) when absent. |
 
 ### `SummaryNouns`
 
 ```ts
-type SummaryNouns = Readonly<Record<string, SummaryNoun | false>> | { (kind: string, collection: "entities" | "relationships"): SummaryNoun | false | undefined }
+type SummaryNouns = Readonly<Record<string, SummaryKindCount | SummaryNoun | false>> | { (kind: string, collection: "entities" | "relationships"): SummaryKindCount | SummaryNoun | false | undefined }
 ```
 
-A renderer's words for kinds: a noun per kind, or `false` to leave a kind out of the summary. A key may name one
+A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (leave it out of the summary), or a
+`SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
 collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
 first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
 

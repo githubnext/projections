@@ -1,8 +1,10 @@
 import type {Comparison, Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
 import {rendererLimits, type SummaryCountItem, type SummaryNoun} from './protocol.js'
 import {humanizeKind} from './kind-nouns.js'
+import {distinctCounts, isKindCount, type SummaryKindCount} from './summary-distinct.js'
 
 export {adjectivalKind, humanizeKind, kindWords, pluralWord, sentenceCase} from './kind-nouns.js'
+export type {SummaryKindCount} from './summary-distinct.js'
 
 /** What a summary counts: one extraction, or a comparison of two (the shape of `InitPayload` and the host's subject). */
 export type SummarySubject =
@@ -31,13 +33,14 @@ export interface SummaryCount {
 }
 
 /**
- * A renderer's words for kinds: a noun per kind, or `false` to leave a kind out of the summary. A key may name one
+ * A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (leave it out of the summary), or a
+ * `SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
  * collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
  * first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
  */
 export type SummaryNouns =
-  | Readonly<Record<string, SummaryNoun | false>>
-  | ((kind: string, collection: 'entities' | 'relationships') => SummaryNoun | false | undefined)
+  | Readonly<Record<string, SummaryNoun | SummaryKindCount | false>>
+  | ((kind: string, collection: 'entities' | 'relationships') => SummaryNoun | SummaryKindCount | false | undefined)
 
 type Collection = 'entities' | 'relationships'
 
@@ -93,7 +96,8 @@ const clip = (text: string) => (text.length <= rendererLimits.summaryNoun ? text
 
 /**
  * A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
- * a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false`. The kinds an
+ * a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
+ * the kinds it maps to a `SummaryKindCount` (`distinctCounts`). The kinds an
  * object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
  */
 export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): SummaryCountItem[] {
@@ -111,10 +115,11 @@ export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Sum
   }
   const items: SummaryCountItem[] = []
   for (const count of counts) {
-    const noun = lookup(count)
-    if (noun === false || count.kind.length > rendererLimits.summaryKind) continue
-    const words = noun ?? humanizeKind(count.kind)
-    items.push({type: 'count', ...count, noun: {singular: clip(words.singular), plural: clip(words.plural)}})
+    const entry = lookup(count)
+    if (entry === false || count.kind.length > rendererLimits.summaryKind) continue
+    const counted = isKindCount(entry) ? distinctCounts(subject, count, entry.distinct) : count
+    const words = (isKindCount(entry) ? entry.noun : entry) ?? humanizeKind(count.kind)
+    items.push({type: 'count', ...counted, noun: {singular: clip(words.singular), plural: clip(words.plural)}})
     if (items.length === rendererLimits.summaryItems) break
   }
   return items

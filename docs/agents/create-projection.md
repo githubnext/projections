@@ -622,6 +622,10 @@ animated from the same view if time allows. The starter does this:
   a tool's several schemas), and state what
   counts can't say (`2 breaking changes`, `1 newly enforced`) as `facts`
   computed from the document, each with the IDs it filters to.
+- A quantitative view takes its scale and order over both revisions
+  (`useSharedScale`, `useSharedOrder`), marking scaled elements with
+  `scaleAttributes(name)` and ordered lists with `orderAttributes`, so a value
+  has one size and place in the diff and either held pane.
 - Say every change in words too (`ChangeFooter`, `sr-only` text), and let the
   marks follow `emphasis(row)`, so highlighting off draws the union plain.
 - `projections check` warns when a renderer has no diff mode, and its

@@ -42,6 +42,13 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
         <line class="dot-scaled-up" x1="0" y1="10" x2="100" y2="10" stroke="#888" stroke-dasharray="1.5 3" />
         <line class="dot-non-scaling" x1="0" y1="15" x2="100" y2="15" stroke="#888" stroke-dasharray="1.5 3" vector-effect="non-scaling-stroke" />
       </svg>
+      <svg width="100" height="100" style="transform: scale(2); transform-origin: 0 0">
+        <line class="dot-percent-transformed" x1="0" y1="10" x2="100" y2="10" stroke="#888" stroke-dasharray="1% 1%" />
+      </svg>
+      <svg width="200" height="40">
+        <line class="dot-stretched" x1="0" y1="10" x2="50" y2="10" stroke="#888" stroke-dasharray="1.5 3" transform="scale(4 0.25)" />
+        <path class="dot-calibrated" d="M0 30 H200" stroke="#888" stroke-dasharray="1.5 3" pathLength="20" />
+      </svg>
       <svg width="100" height="100" viewBox="0 0 1000 1000">
         <line class="dash-scaled-down" x1="0" y1="10" x2="1000" y2="10" stroke="#888" stroke-width="10" stroke-dasharray="15 15" />
       </svg>
@@ -65,6 +72,8 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
       'line.dash-odd stroke',
       'line.dash-percent stroke',
       'line.dot-scaled-up stroke',
+      'line.dot-stretched stroke',
+      'path.dot-calibrated stroke',
     ].toSorted(),
   )
 })

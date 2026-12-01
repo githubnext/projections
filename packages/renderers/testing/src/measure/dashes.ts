@@ -16,15 +16,26 @@ function percentBase(element: SVGElement): number {
   const svg = element.ownerSVGElement
   if (!svg) return 0
   const view = svg.viewBox.baseVal
-  const {width, height} = view.width > 0 && view.height > 0 ? view : svg.getBoundingClientRect()
+  // Without a viewBox, its user units are its layout size's px, before any transform.
+  const {width, height} = view.width > 0 && view.height > 0 ? view : {width: svg.clientWidth, height: svg.clientHeight}
   return Math.hypot(width, height) / Math.SQRT2
 }
 
-/** How many CSS px one of an SVG shape's units is drawn as: its stroke's scale (1 for a non-scaling stroke). */
+/**
+ * How many CSS px one unit of an SVG shape's dash pattern is drawn as, at most: the most its transform stretches any
+ * direction (1 for a non-scaling stroke), times its length over a declared `pathLength`.
+ */
 function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): number {
-  if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') return 1
+  const declared = element.hasAttribute('pathLength') ? element.pathLength.baseVal : 0
+  const calibration = declared > 0 ? element.getTotalLength() / declared : 1
+  if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') return calibration
   const matrix = element.getScreenCTM()
-  return matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) : 1
+  if (!matrix) return calibration
+  // The largest singular value of the transform's linear part.
+  const {a, b, c, d} = matrix
+  const sum = a * a + b * b + c * c + d * d
+  const det = a * d - b * c
+  return calibration * Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2)
 }
 
 /** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */

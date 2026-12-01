@@ -2,7 +2,46 @@
 
 What changed in each release of Projections. A version's section is the body of its [GitHub release](https://github.com/githubnext/projections/releases), and its release candidates use it too ([release notes](docs/maintainers/releasing.md#release-notes)).
 
-## Unreleased
+## v0.3.1
+
+Projections 0.3.1 answers a round of downstream feedback: a faster `projections check` loop for renderer work, new kit pieces for quantitative and categorical renderers (chips, tones, a shared scale and order), dashes kept for removals only, and fixes from setting Projections up in real repositories. Read [Behaviour changes in 0.3.1](#behaviour-changes-in-031) and [For renderer authors in 0.3.1](#for-renderer-authors-in-031) before upgrading.
+
+### Behaviour changes in 0.3.1
+
+- **`runChecks` rejects a check ID it doesn't know** (#214). `@githubnext/projections/testing`'s `runChecks` (and `projections check --only`) fails naming the valid IDs, instead of running nothing for a misspelt one.
+- **Dashes mean removed** (#238, #242). The kit's graph compound boundary, the database view card and Changes-scope folds are dotted instead of dashed, and the SDK's `subtle` annotation badge has a muted fill instead of a dashed edge. Dependency-injection collection and runtime-resolution links draw plain lines, and the legend loses its "Resolved at runtime" entry.
+- **`projections help agents create-projection` prints an overview** (#216). The full guide was 48 KB; it now prints the task, the parts of a projection and a table of sections. Name sections (`projections help agents create-projection extractor custom-renderer`) or pass `--all` for the whole guide.
+
+### For renderer authors in 0.3.1
+
+Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/releases/download/v0.3.1/githubnext-projections-0.3.1.tgz` together with the 0.3.1 CLI.
+
+- **Renamed classes:** `ChangePills` is built on the new `Chip` (#223), so its markup uses `pk-chips`, `pk-chip` and `pk-chip-*` classes; `pk-change-pills`, `pk-change-pill-item`, `pk-pill-label` and `pk-pill-sign` are gone. Rules that targeted them need the new names. Its props are unchanged, plus `change: 'modified'`, drawn with `~`.
+- **Default styles that changed:** dotted instead of dashed for the graph compound boundary and folds, and a filled `subtle` badge (#238); wrapped `pk-label`s are a whole number of pixels tall (#230).
+- **New kit pieces:** `Chip` and `Chips` (#223); tones `quiet` and `flag` for domain meaning that isn't a change (#222); `useCategories` and `countFact`, and summary kinds that count their items by a key (#225, #226); `Group`'s `padded` option (#220).
+- **A shared scale and order** (#228): `sharedScale`/`useSharedScale` and `sharedOrder`/`useSharedOrder` size and rank by both revisions, so a value has one size in the diff, either held pane and every step. Mark scaled elements with `scaleAttributes(name)` and ordered lists with `orderAttributes`; the `neutral-endpoints` check then allows exactly that difference from a one-revision presentation and stays strict everywhere else.
+- **Faster checks while you work** (#214): `projections check --scenario <id>` checks only those renderer scenarios (only `scenarios.json` ones skip extraction), `--only <check>` runs only those checks, and a failure ends with the command that reruns just it. CI should keep running the full check.
+- **`status-text` passes each held pane's `pane`** (#229), as hosts do, so `props.emphasis` emphasizes a held pane's own changes there too; a renderer can drop a `presentedEmphasis` workaround for side-by-side panes.
+- [Renderer kit components](docs/guides/renderer-kit-components.md) gains a change-emphasis recipe and a Shared scale and order section (#217, #228).
+
+### Highlights
+
+- **A faster renderer loop** (#214): `projections check --scenario` and `--only`, with a rerun hint on each failure; the MCP and VS Code `check` tools take the same narrowing.
+- **Kit chips, tones and shared scales** (#222, #223, #225, #226, #228), adopted by the runtime-policy and code-statistics renderers.
+- **Setup fixes from real repositories**: Git inside the Copilot app, sweeps that fail when every extraction fails, workspaces with unnamed members, and the fixes below.
+
+### Renderers
+
+- `runtime-policy`: an Unchanged rows control folds what didn't change; chips use the kit's `Chip`; a changed value is a pair of padded, centred pills (#218, #224, #245).
+- `dependency-injection`: lifetime marks are icons that count instances (#241); collection and runtime-resolution links draw plain lines (#242).
+- `code-statistics`: the donut gives way to the list rather than the stage, and on a phone the share list keeps its rows inside it (#227, #233).
+
+### Authoring
+
+- `explore` says why a proposal failed, proposes `typescript-public-api` per package, and marks what a proposal needs (#215).
+- The agent guide's Custom renderer section starts with declaring `comparisonModes` and `capabilities`, and each built-in format lists the `data` fields the engine checks and which objects are closed (#216).
+- `workspace-dependencies` accepts an unnamed member (`workspace:./<path>`) and a root that shares a member's name (`workspace-root`); every ID that worked before is unchanged (#239).
+- The README's slogan is now "Review code changes (without reviewing code)" (#237).
 
 ### Behaviour changes
 

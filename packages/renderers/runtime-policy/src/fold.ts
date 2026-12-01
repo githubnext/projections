@@ -1,6 +1,6 @@
 import {isChanged} from '@githubnext/projections-renderer-kit'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
-import type {Chip, HookItem, Item, PolicyItem, SelectorItem, WorkloadItem} from './model.js'
+import type {Chip, HookItem, Item, PolicyItem, RuntimePolicyModel, SelectorItem, WorkloadItem} from './model.js'
 
 /**
  * The host draws this in a comparison: whether the All scope lists unchanged rows or folds them. A definition presets
@@ -34,6 +34,17 @@ export function rowChanged(item: Item | PolicyItem | WorkloadItem | SelectorItem
 /** Whether a hook's lane draws a change: the hook's own, or any of its probes' or rules'. */
 export const laneChanged = (hook: HookItem) =>
   rowChanged(hook) || hook.probes.some(probe => rowChanged(probe) || probe.selectors.some(rowChanged))
+
+/**
+ * The IDs of every row and hook that changes, read from the diff's model (`buildModel` with side `diff`): a
+ * side-by-side pane draws one revision, with no chip arriving or leaving, so folding by its own model would fold
+ * a workload whose coverage changed in both panes.
+ */
+export function changedRows(diff: RuntimePolicyModel): ReadonlySet<string> {
+  const rows = [...diff.deployment, ...diff.policies, ...diff.workloads].filter(rowChanged)
+  const hooks = diff.categories.flatMap(category => category.hooks).filter(laneChanged)
+  return new Set([...rows, ...hooks].map(item => item.row.id))
+}
 
 export type Entry<T> = {type: 'item'; item: T} | {type: 'fold'; key: string; count: number; open: boolean}
 

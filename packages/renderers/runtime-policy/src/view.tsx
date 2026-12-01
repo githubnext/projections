@@ -8,11 +8,13 @@ import {markOf, runs, statusStrength, type Frame, type Run} from './frame.js'
 import {Head} from './row.js'
 import {Agent, Kernel, Policy, Workload} from './tables.js'
 import {Lane} from './lanes.js'
-import {foldUnchanged, laneChanged, rowChanged, unchangedControl, type Entry} from './fold.js'
+import {changedRows, foldUnchanged, unchangedControl, type Entry} from './fold.js'
 
 /** Folding: whether runs of unchanged rows fold (the `unchanged` control, in the All scope of a comparison), which folds are open, and how one opens or closes. */
 interface Folding {
   on: boolean
+  /** What changes, from the diff whatever the frame shows (`changedRows`). */
+  changed: ReadonlySet<string>
   expanded: ReadonlySet<string>
   toggle: (key: string) => void
 }
@@ -57,7 +59,7 @@ function Rows<T extends Item>({
   noun: (run: readonly T[]) => readonly [string, string]
   render: (item: T, run: Run | undefined) => ReactNode
 }) {
-  const entries = foldUnchanged(items, rowChanged, folding.on, folding.expanded, 2)
+  const entries = foldUnchanged(items, item => folding.changed.has(item.row.id), folding.on, folding.expanded, 2)
   const marks = runs(entries.map(entry => (entry.type === 'item' ? markOf(entry.item, frame) : undefined)))
   return entries.map((entry, index) => {
     if (entry.type === 'item') return render(entry.item, marks[index])
@@ -115,7 +117,12 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
     [],
   )
   // The Changes scope already leaves unchanged rows out; the control folds the All scope's.
-  const folding: Folding = {on: comparing && props.scope === undefined && props.controls.unchanged === 'fold', expanded, toggle}
+  const on = comparing && props.scope === undefined && props.controls.unchanged === 'fold'
+  const changed = useMemo(
+    () => (on ? changedRows(side === 'diff' ? view : buildModel(model, 'diff', metadata)) : new Set<string>()),
+    [on, side, view, model, metadata],
+  )
+  const folding: Folding = {on, changed, expanded, toggle}
   if (!view.policies.length) {
     return <EmptyDomain title="No runtime security policies">This revision declares no policies.</EmptyDomain>
   }
@@ -179,7 +186,7 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
       {view.categories.map(category => (
         <Group key={category.id} title={category.title} icon={category.icon} className="rp-panel">
           <div className="rp-table rp-lanes">
-            {foldUnchanged(category.hooks, laneChanged, folding.on, folding.expanded, 1).map(entry =>
+            {foldUnchanged(category.hooks, hook => folding.changed.has(hook.row.id), folding.on, folding.expanded, 1).map(entry =>
               entry.type === 'item' ? (
                 <Lane key={entry.item.row.id} hook={entry.item} frame={frame} />
               ) : (

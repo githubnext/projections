@@ -60,3 +60,22 @@ test('the Changes scope never folds: it already leaves unchanged rows out', asyn
   await stage.filter({query: '', changesOnly: true, ids: null, scope})
   await expect(stage.frame.locator('.rp-fold')).toHaveCount(0)
 })
+
+test('a side-by-side pane folds what the comparison leaves unchanged, not what its own revision draws alike', async ({page}) => {
+  const inspector = harnessInspector()
+  for (const pane of ['before', 'after'] as const) {
+    const stage = await openStage(page, inspector, {
+      scenario: 'runtime-policy/deployment-review-folded',
+      comparisonMode: 'side-by-side',
+      pane,
+      width: 1000,
+    })
+    await stage.measure('settle')
+    // Every workload's coverage changes, which a pane draws with no chip arriving or leaving: none of them folds.
+    await expect(stage.frame.locator('.rp-fold', {hasText: 'workload'}), pane).toHaveCount(0)
+    for (const workload of ['checkout-web', 'payments-api', 'settlement']) {
+      await expect(stage.frame.locator('.rp-name', {hasText: workload}), `${pane}: ${workload}`).toBeVisible()
+    }
+    await expect(stage.frame.locator('.rp-fold', {hasText: 'unchanged kernels'}), pane).toHaveCount(1)
+  }
+})

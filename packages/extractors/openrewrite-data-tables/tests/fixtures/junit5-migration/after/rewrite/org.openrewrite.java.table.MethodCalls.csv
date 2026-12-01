@@ -2,45 +2,20 @@
 # @instanceName Method calls
 # @group 
 sourceFile,method,className,methodName,argumentTypes
-maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"String, java.lang.String"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,assertTrue(...),org.junit.jupiter.api.Assertions,assertTrue,boolean
-maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"java.lang.String, java.lang.String"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,fail(...),org.junit.jupiter.api.Assertions,fail,String
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"java.nio.file.Path, java.nio.file.Path"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"org.apache.maven.wrapper.PathAssembler$LocalDistribution, org.apache.maven.wrapper.PathAssembler$LocalDistribution"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertFalse(...),org.junit.jupiter.api.Assertions,assertFalse,boolean
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertTrue(...),org.junit.jupiter.api.Assertions,assertTrue,boolean
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,fail(...),org.junit.jupiter.api.Assertions,fail,String
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.Downloader>
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.PathAssembler$LocalDistribution>
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.PathAssembler>
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.Verifier>
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,thenReturn(...),org.mockito.stubbing.OngoingStubbing,thenReturn,java.nio.file.Path
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,thenReturn(...),org.mockito.stubbing.OngoingStubbing,thenReturn,org.apache.maven.wrapper.PathAssembler$LocalDistribution
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,when(...),org.mockito.Mockito,when,java.nio.file.Path
-maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,when(...),org.mockito.Mockito,when,org.apache.maven.wrapper.PathAssembler$LocalDistribution
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,appendText(...),org.hamcrest.Description,appendText,String
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,appendValue(...),org.hamcrest.Description,appendValue,java.lang.String
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"String, java.lang.String"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,assertThat(...),org.hamcrest.MatcherAssert,assertThat,"java.lang.String, org.hamcrest.Matcher<java.lang.String>"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,assertThat(...),org.hamcrest.MatcherAssert,assertThat,"java.nio.file.Path, org.hamcrest.Matcher<java.nio.file.Path>"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,equalTo(...),org.hamcrest.Matchers,equalTo,String
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,equalTo(...),org.hamcrest.Matchers,equalTo,java.nio.file.Path
-maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,fail(...),org.junit.jupiter.api.Assertions,fail,null
-maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,assertThat(...),org.hamcrest.MatcherAssert,assertThat,"java.util.Map<java.lang.String, java.lang.String>, org.hamcrest.Matcher<java.util.Map<java.lang.String, java.lang.String>>"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,equalTo(...),org.hamcrest.Matchers,equalTo,"java.util.Map<java.lang.String, java.lang.String>"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,any(...),org.mockito.ArgumentMatchers,any,java.lang.Class<org.apache.maven.wrapper.WrapperConfiguration>
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"String, java.lang.String"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"java.lang.String, java.lang.String"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"java.net.URI, java.net.URI"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"java.nio.file.Path, java.nio.file.Path"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertNotEquals(...),org.junit.jupiter.api.Assertions,assertNotEquals,"String, java.lang.String"
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertNull(...),org.junit.jupiter.api.Assertions,assertNull,java.net.URI
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertTrue(...),org.junit.jupiter.api.Assertions,assertTrue,boolean
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,fail(...),org.junit.jupiter.api.Assertions,fail,String
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.BootstrapMainStarter>
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.Installer>
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,thenReturn(...),org.mockito.stubbing.OngoingStubbing,thenReturn,java.nio.file.Path
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,verify(...),org.mockito.Mockito,verify,org.apache.maven.wrapper.BootstrapMainStarter
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,verify(...),org.mockito.Mockito,verify,org.apache.maven.wrapper.Installer
-maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,when(...),org.mockito.Mockito,when,java.nio.file.Path
+larkspur-core/src/test/java/com/example/larkspur/alert/AlertDispatcherTest.java,any(...),org.mockito.ArgumentMatchers,any,java.lang.Class
+larkspur-core/src/test/java/com/example/larkspur/alert/AlertDispatcherTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"int, int"
+larkspur-core/src/test/java/com/example/larkspur/alert/AlertDispatcherTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class
+larkspur-core/src/test/java/com/example/larkspur/alert/AlertDispatcherTest.java,never(...),org.mockito.Mockito,never,
+larkspur-core/src/test/java/com/example/larkspur/alert/AlertDispatcherTest.java,verify(...),org.mockito.Mockito,verify,java.lang.Object
+larkspur-core/src/test/java/com/example/larkspur/forecast/ForecastCacheTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"int, int"
+larkspur-core/src/test/java/com/example/larkspur/forecast/ForecastCacheTest.java,assertFalse(...),org.junit.jupiter.api.Assertions,assertFalse,boolean
+larkspur-core/src/test/java/com/example/larkspur/sensor/SensorReadingParserTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"com.example.larkspur.sensor.SensorReading, com.example.larkspur.sensor.SensorReading"
+larkspur-core/src/test/java/com/example/larkspur/sensor/SensorReadingParserTest.java,assertThrows(...),org.junit.jupiter.api.Assertions,assertThrows,"java.lang.Class, org.junit.jupiter.api.function.Executable"
+larkspur-core/src/test/java/com/example/larkspur/station/StationRegistryTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"com.example.larkspur.station.Station, com.example.larkspur.station.Station"
+larkspur-core/src/test/java/com/example/larkspur/station/StationRegistryTest.java,assertNull(...),org.junit.jupiter.api.Assertions,assertNull,java.lang.Object
+larkspur-core/src/test/java/com/example/larkspur/station/StationRegistryTest.java,assertTrue(...),org.junit.jupiter.api.Assertions,assertTrue,boolean
+larkspur-core/src/test/java/com/example/larkspur/station/StationRegistryTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class
+larkspur-core/src/test/java/com/example/larkspur/station/StationRegistryTest.java,when(...),org.mockito.Mockito,when,java.util.Optional
+larkspur-core/src/test/java/com/example/larkspur/units/UnitConverterTest.java,assertEquals(...),org.junit.jupiter.api.Assertions,assertEquals,"double, double, double"
+larkspur-core/src/test/java/com/example/larkspur/units/UnitConverterTest.java,assertThat(...),org.hamcrest.MatcherAssert,assertThat,"double, org.hamcrest.Matcher"
+larkspur-core/src/test/java/com/example/larkspur/units/UnitConverterTest.java,closeTo(...),org.hamcrest.Matchers,closeTo,"double, double"

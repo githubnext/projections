@@ -1,21 +1,26 @@
 # JUnit 4 to JUnit 5 migration tables
 
-`before/rewrite/` and `after/rewrite/` hold the three data tables that
-rewrite-maven-plugin 6.46.1 exports with `dryRun -Drewrite.exportDatatables=true`,
-in its format: `# @name` comment lines, then a header of field names. The
-recipe searched for `org.junit`, `junit`, `org.mockito` and `org.hamcrest` with
-`FindTypes`, `FindMethods` and `DependencyInsight`.
+These tables are synthetic. They describe an invented project, Larkspur (a
+weather-station service, package `com.example.larkspur`, module
+`larkspur-core`), whose tests move from JUnit 4 to JUnit 5. Every path,
+package, class and build project name is made up, and no project's source or
+recipe output was copied. The only real names are public libraries' Maven
+coordinates and types (`junit:junit`, `org.junit.jupiter`, `org.mockito`,
+`org.hamcrest`).
 
-The tables are modeled on
-[apache/maven-wrapper#61](https://github.com/apache/maven-wrapper/pull/61),
-which OpenRewrite's `JUnit5BestPractices` recipe generated. They list the
-source paths, types, methods, argument types and artifacts that the plugin
-reported for that change's base (`8b48a3f`) and head (`76ac258`).
+`before/rewrite/` and `after/rewrite/` hold the three data tables in the format
+that rewrite-maven-plugin's `dryRun -Drewrite.exportDatatables=true` exports:
+- `# @name` comment lines, then a header of the tables' field names;
+- `TypeUses` and `MethodCalls`, as `FindTypes` and `FindMethods` would report;
+- `DependenciesInUse`, as `DependencyInsight` would report.
 
-The columns that hold source text are replaced, so no maven-wrapper source is
-copied:
-- `TypeUses.code` is the type's simple name;
-- `MethodCalls.method` is `name(...)`.
+The migration covers:
+- `Assert` replaced by `Assertions`;
+- `@Before` replaced by `@BeforeEach`;
+- a `TemporaryFolder` rule, built with its nested `Builder`, replaced by `@TempDir`;
+- a Parameterized runner replaced by `@ParameterizedTest`;
+- a Mockito upgrade;
+- Hamcrest and Mockito uses that don't change.
 
-Duplicate rows are removed. `before.expected.json` and `after.expected.json`
-are the extractor's golden output for each side.
+`before.expected.json` and `after.expected.json` are the extractor's golden
+output for each side.

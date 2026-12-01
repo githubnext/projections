@@ -204,11 +204,11 @@ mod tests {
     #[test]
     fn reads_inputs_and_rejects_invalid_ones() {
         let options = options(&json!({"detail": "type", "packages": ["org.junit.*", "org.mockito."],
-            "projects": {"Maven Wrapper Jar": "maven-wrapper"}}))
+            "projects": {"Larkspur Core": "larkspur-core"}}))
         .unwrap();
         assert_eq!(options.detail, Detail::Type);
         assert_eq!(options.packages, ["org.junit", "org.mockito"]);
-        assert_eq!(options.projects["Maven Wrapper Jar"], "maven-wrapper");
+        assert_eq!(options.projects["Larkspur Core"], "larkspur-core");
         assert!(super::options(&json!({"detail": "method"})).is_err());
         assert!(super::options(&json!({"projects": ["x"]})).is_err());
     }

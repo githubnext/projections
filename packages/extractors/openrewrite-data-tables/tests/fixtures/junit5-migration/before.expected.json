@@ -18,24 +18,16 @@
     },
     {
       "data": {
-        "version": "2.2"
-      },
-      "id": "artifact:org.hamcrest:hamcrest-core",
-      "kind": "artifact",
-      "label": "org.hamcrest:hamcrest-core"
-    },
-    {
-      "data": {
-        "version": "4.10.0"
+        "version": "5.10.0"
       },
       "id": "artifact:org.mockito:mockito-core",
       "kind": "artifact",
       "label": "org.mockito:mockito-core"
     },
     {
-      "id": "module:maven-wrapper",
+      "id": "module:larkspur-core",
       "kind": "module",
-      "label": "maven-wrapper"
+      "label": "larkspur-core"
     },
     {
       "id": "package:org.hamcrest",
@@ -53,19 +45,24 @@
       "label": "org.junit.rules"
     },
     {
+      "id": "package:org.junit.runner",
+      "kind": "package",
+      "label": "org.junit.runner"
+    },
+    {
+      "id": "package:org.junit.runners",
+      "kind": "package",
+      "label": "org.junit.runners"
+    },
+    {
       "id": "package:org.mockito",
       "kind": "package",
       "label": "org.mockito"
     },
     {
-      "id": "package:org.mockito.stubbing",
-      "kind": "package",
-      "label": "org.mockito.stubbing"
-    },
-    {
-      "id": "project:Maven%20Wrapper%20Jar",
+      "id": "project:Larkspur%20Core",
       "kind": "project",
-      "label": "Maven Wrapper Jar"
+      "label": "Larkspur Core"
     },
     {
       "data": {
@@ -74,12 +71,12 @@
       "evidence": [
         {
           "kind": "file",
-          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java"
+          "source": "larkspur-core/src/test/java/com/example/larkspur/alert/AlertDispatcherTest.java"
         }
       ],
-      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FDownloaderTest.java",
+      "id": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Falert%2FAlertDispatcherTest.java",
       "kind": "test-source",
-      "label": "DownloaderTest"
+      "label": "AlertDispatcherTest"
     },
     {
       "data": {
@@ -88,12 +85,12 @@
       "evidence": [
         {
           "kind": "file",
-          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java"
+          "source": "larkspur-core/src/test/java/com/example/larkspur/forecast/ForecastCacheTest.java"
         }
       ],
-      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java",
+      "id": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fforecast%2FForecastCacheTest.java",
       "kind": "test-source",
-      "label": "HashAlgorithmVerifierTest"
+      "label": "ForecastCacheTest"
     },
     {
       "data": {
@@ -102,12 +99,12 @@
       "evidence": [
         {
           "kind": "file",
-          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java"
+          "source": "larkspur-core/src/test/java/com/example/larkspur/sensor/SensorReadingParserTest.java"
         }
       ],
-      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
+      "id": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fsensor%2FSensorReadingParserTest.java",
       "kind": "test-source",
-      "label": "InstallerTest"
+      "label": "SensorReadingParserTest"
     },
     {
       "data": {
@@ -116,12 +113,12 @@
       "evidence": [
         {
           "kind": "file",
-          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java"
+          "source": "larkspur-core/src/test/java/com/example/larkspur/station/StationRegistryTest.java"
         }
       ],
-      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java",
+      "id": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fstation%2FStationRegistryTest.java",
       "kind": "test-source",
-      "label": "PathAssemblerTest"
+      "label": "StationRegistryTest"
     },
     {
       "data": {
@@ -130,26 +127,12 @@
       "evidence": [
         {
           "kind": "file",
-          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java"
+          "source": "larkspur-core/src/test/java/com/example/larkspur/units/UnitConverterTest.java"
         }
       ],
-      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java",
+      "id": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Funits%2FUnitConverterTest.java",
       "kind": "test-source",
-      "label": "SystemPropertiesHandlerTest"
-    },
-    {
-      "data": {
-        "sourceSet": "test"
-      },
-      "evidence": [
-        {
-          "kind": "file",
-          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java"
-        }
-      ],
-      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
-      "kind": "test-source",
-      "label": "WrapperExecutorTest"
+      "label": "UnitConverterTest"
     }
   ],
   "metadata": {
@@ -174,52 +157,45 @@
   "relationships": [
     {
       "confidence": "authoritative",
-      "from": "module:maven-wrapper",
-      "id": "contains:module%3Amaven-wrapper:project%3AMaven%2520Wrapper%2520Jar",
+      "from": "module:larkspur-core",
+      "id": "contains:module%3Alarkspur-core:project%3ALarkspur%2520Core",
       "kind": "contains",
-      "to": "project:Maven%20Wrapper%20Jar"
+      "to": "project:Larkspur%20Core"
     },
     {
       "confidence": "authoritative",
-      "from": "module:maven-wrapper",
-      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FDownloaderTest.java",
+      "from": "module:larkspur-core",
+      "id": "contains:module%3Alarkspur-core:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Falert%252FAlertDispatcherTest.java",
       "kind": "contains",
-      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FDownloaderTest.java"
+      "to": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Falert%2FAlertDispatcherTest.java"
     },
     {
       "confidence": "authoritative",
-      "from": "module:maven-wrapper",
-      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FHashAlgorithmVerifierTest.java",
+      "from": "module:larkspur-core",
+      "id": "contains:module%3Alarkspur-core:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fforecast%252FForecastCacheTest.java",
       "kind": "contains",
-      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java"
+      "to": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fforecast%2FForecastCacheTest.java"
     },
     {
       "confidence": "authoritative",
-      "from": "module:maven-wrapper",
-      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java",
+      "from": "module:larkspur-core",
+      "id": "contains:module%3Alarkspur-core:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fsensor%252FSensorReadingParserTest.java",
       "kind": "contains",
-      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java"
+      "to": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fsensor%2FSensorReadingParserTest.java"
     },
     {
       "confidence": "authoritative",
-      "from": "module:maven-wrapper",
-      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FPathAssemblerTest.java",
+      "from": "module:larkspur-core",
+      "id": "contains:module%3Alarkspur-core:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fstation%252FStationRegistryTest.java",
       "kind": "contains",
-      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java"
+      "to": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fstation%2FStationRegistryTest.java"
     },
     {
       "confidence": "authoritative",
-      "from": "module:maven-wrapper",
-      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FSystemPropertiesHandlerTest.java",
+      "from": "module:larkspur-core",
+      "id": "contains:module%3Alarkspur-core:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Funits%252FUnitConverterTest.java",
       "kind": "contains",
-      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java"
-    },
-    {
-      "confidence": "authoritative",
-      "from": "module:maven-wrapper",
-      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java",
-      "kind": "contains",
-      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java"
+      "to": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Funits%2FUnitConverterTest.java"
     },
     {
       "confidence": "authoritative",
@@ -227,8 +203,8 @@
         "scope": "test",
         "version": "4.13.2"
       },
-      "from": "project:Maven%20Wrapper%20Jar",
-      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Ajunit%3Ajunit",
+      "from": "project:Larkspur%20Core",
+      "id": "depends-on:project%3ALarkspur%2520Core:artifact%3Ajunit%3Ajunit",
       "kind": "depends-on",
       "to": "artifact:junit:junit"
     },
@@ -238,8 +214,8 @@
         "scope": "test",
         "version": "2.2"
       },
-      "from": "project:Maven%20Wrapper%20Jar",
-      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.hamcrest%3Ahamcrest",
+      "from": "project:Larkspur%20Core",
+      "id": "depends-on:project%3ALarkspur%2520Core:artifact%3Aorg.hamcrest%3Ahamcrest",
       "kind": "depends-on",
       "to": "artifact:org.hamcrest:hamcrest"
     },
@@ -247,70 +223,64 @@
       "confidence": "authoritative",
       "data": {
         "scope": "test",
-        "version": "2.2"
+        "version": "5.10.0"
       },
-      "from": "project:Maven%20Wrapper%20Jar",
-      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.hamcrest%3Ahamcrest-core",
-      "kind": "depends-on",
-      "to": "artifact:org.hamcrest:hamcrest-core"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "scope": "test",
-        "version": "4.10.0"
-      },
-      "from": "project:Maven%20Wrapper%20Jar",
-      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.mockito%3Amockito-core",
+      "from": "project:Larkspur%20Core",
+      "id": "depends-on:project%3ALarkspur%2520Core:artifact%3Aorg.mockito%3Amockito-core",
       "kind": "depends-on",
       "to": "artifact:org.mockito:mockito-core"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "members": ["Assert.assertEquals", "Assert.assertTrue"],
-        "types": ["Assert", "Before", "Test"]
+        "members": [
+          "Assert.assertEquals"
+        ],
+        "types": [
+          "Assert",
+          "Before",
+          "Test"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FDownloaderTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FDownloaderTest.java:package%3Aorg.junit",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Falert%2FAlertDispatcherTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Falert%252FAlertDispatcherTest.java:package%3Aorg.junit",
       "kind": "uses",
       "to": "package:org.junit"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "members": ["Assert.assertEquals", "Assert.fail"],
-        "types": ["Assert", "Before", "Rule", "Test"]
+        "members": [
+          "ArgumentMatchers.any",
+          "Mockito.mock",
+          "Mockito.never",
+          "Mockito.verify"
+        ],
+        "types": [
+          "ArgumentMatchers",
+          "Mockito"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FHashAlgorithmVerifierTest.java:package%3Aorg.junit",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Falert%2FAlertDispatcherTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Falert%252FAlertDispatcherTest.java:package%3Aorg.mockito",
       "kind": "uses",
-      "to": "package:org.junit"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "members": ["TemporaryFolder.<constructor>", "TemporaryFolder.newFile"],
-        "types": ["TemporaryFolder"]
-      },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FHashAlgorithmVerifierTest.java:package%3Aorg.junit.rules",
-      "kind": "uses",
-      "to": "package:org.junit.rules"
+      "to": "package:org.mockito"
     },
     {
       "confidence": "authoritative",
       "data": {
         "members": [
           "Assert.assertEquals",
-          "Assert.assertFalse",
-          "Assert.assertTrue",
-          "Assert.fail"
+          "Assert.assertFalse"
         ],
-        "types": ["Assert", "Before", "Rule", "Test"]
+        "types": [
+          "Assert",
+          "Rule",
+          "Test"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.junit",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fforecast%2FForecastCacheTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fforecast%252FForecastCacheTest.java:package%3Aorg.junit",
       "kind": "uses",
       "to": "package:org.junit"
     },
@@ -321,105 +291,76 @@
           "TemporaryFolder.Builder.assureDeletion",
           "TemporaryFolder.Builder.build",
           "TemporaryFolder.builder",
-          "TemporaryFolder.getRoot"
+          "TemporaryFolder.newFolder"
         ],
-        "types": ["TemporaryFolder", "TemporaryFolder.Builder"]
+        "types": [
+          "TemporaryFolder",
+          "TemporaryFolder.Builder"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.junit.rules",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fforecast%2FForecastCacheTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fforecast%252FForecastCacheTest.java:package%3Aorg.junit.rules",
       "kind": "uses",
       "to": "package:org.junit.rules"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "members": ["Mockito.mock", "Mockito.when"],
-        "types": ["Mockito"]
-      },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.mockito",
-      "kind": "uses",
-      "to": "package:org.mockito"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "members": ["OngoingStubbing.thenReturn"],
-        "types": ["OngoingStubbing"]
-      },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.mockito.stubbing",
-      "kind": "uses",
-      "to": "package:org.mockito.stubbing"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
         "members": [
-          "Description.appendText",
-          "Description.appendValue",
-          "MatcherAssert.assertThat",
-          "Matchers.equalTo"
+          "Assert.assertEquals",
+          "Assert.assertThrows"
         ],
         "types": [
-          "BaseMatcher",
-          "Description",
-          "Matcher",
-          "MatcherAssert",
-          "Matchers"
+          "Assert",
+          "Test"
         ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FPathAssemblerTest.java:package%3Aorg.hamcrest",
-      "kind": "uses",
-      "to": "package:org.hamcrest"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "members": ["Assert.assertEquals", "Assert.fail"],
-        "types": ["Assert", "Before", "Test"]
-      },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FPathAssemblerTest.java:package%3Aorg.junit",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fsensor%2FSensorReadingParserTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fsensor%252FSensorReadingParserTest.java:package%3Aorg.junit",
       "kind": "uses",
       "to": "package:org.junit"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "members": ["MatcherAssert.assertThat", "Matchers.equalTo"],
-        "types": ["MatcherAssert", "Matchers"]
+        "types": [
+          "RunWith"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FSystemPropertiesHandlerTest.java:package%3Aorg.hamcrest",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fsensor%2FSensorReadingParserTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fsensor%252FSensorReadingParserTest.java:package%3Aorg.junit.runner",
       "kind": "uses",
-      "to": "package:org.hamcrest"
+      "to": "package:org.junit.runner"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "types": ["Before", "Test"]
+        "types": [
+          "Parameterized",
+          "Parameterized.Parameters"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FSystemPropertiesHandlerTest.java:package%3Aorg.junit",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fsensor%2FSensorReadingParserTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fsensor%252FSensorReadingParserTest.java:package%3Aorg.junit.runners",
       "kind": "uses",
-      "to": "package:org.junit"
+      "to": "package:org.junit.runners"
     },
     {
       "confidence": "authoritative",
       "data": {
         "members": [
           "Assert.assertEquals",
-          "Assert.assertNotEquals",
           "Assert.assertNull",
-          "Assert.assertTrue",
-          "Assert.fail"
+          "Assert.assertTrue"
         ],
-        "types": ["Assert", "Test"]
+        "types": [
+          "Assert",
+          "Before",
+          "Test"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java:package%3Aorg.junit",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fstation%2FStationRegistryTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fstation%252FStationRegistryTest.java:package%3Aorg.junit",
       "kind": "uses",
       "to": "package:org.junit"
     },
@@ -427,28 +368,50 @@
       "confidence": "authoritative",
       "data": {
         "members": [
-          "ArgumentMatchers.any",
           "Mockito.mock",
-          "Mockito.verify",
           "Mockito.when"
         ],
-        "types": ["ArgumentMatchers", "Mockito"]
+        "types": [
+          "Mockito"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java:package%3Aorg.mockito",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fstation%2FStationRegistryTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Fstation%252FStationRegistryTest.java:package%3Aorg.mockito",
       "kind": "uses",
       "to": "package:org.mockito"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "members": ["OngoingStubbing.thenReturn"],
-        "types": ["OngoingStubbing"]
+        "members": [
+          "MatcherAssert.assertThat",
+          "Matchers.closeTo"
+        ],
+        "types": [
+          "MatcherAssert",
+          "Matchers"
+        ]
       },
-      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
-      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java:package%3Aorg.mockito.stubbing",
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Funits%2FUnitConverterTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Funits%252FUnitConverterTest.java:package%3Aorg.hamcrest",
       "kind": "uses",
-      "to": "package:org.mockito.stubbing"
+      "to": "package:org.hamcrest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": [
+          "Assert.assertEquals"
+        ],
+        "types": [
+          "Assert",
+          "Test"
+        ]
+      },
+      "from": "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Funits%2FUnitConverterTest.java",
+      "id": "uses:source%3Alarkspur-core%252Fsrc%252Ftest%252Fjava%252Fcom%252Fexample%252Flarkspur%252Funits%252FUnitConverterTest.java:package%3Aorg.junit",
+      "kind": "uses",
+      "to": "package:org.junit"
     }
   ],
   "schema": "graph/v0"

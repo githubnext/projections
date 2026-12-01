@@ -1,6 +1,7 @@
-//! The fixture is data tables in the form rewrite-maven-plugin's `dryRun
-//! -Drewrite.exportDatatables=true` exports them, modeled on a JUnit 4 to
-//! JUnit 5 migration (see `tests/fixtures/junit5-migration/README.md`).
+//! The fixture is synthetic data tables, in the form rewrite-maven-plugin's
+//! `dryRun -Drewrite.exportDatatables=true` exports them, for an invented
+//! project's JUnit 4 to JUnit 5 migration (see
+//! `tests/fixtures/junit5-migration/README.md`).
 //! Regenerate the golden extractions with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-openrewrite-data-tables`.
 
@@ -47,9 +48,10 @@ fn edge<'a>(extraction: &'a Value, kind: &str, from: &str, to: &str) -> Option<&
         .find(|r| r["kind"] == kind && r["from"] == from && r["to"] == to)
 }
 
-const MODULE: &str = "module:maven-wrapper";
-const PROJECT: &str = "project:Maven%20Wrapper%20Jar";
-const INSTALLER: &str = "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java";
+const MODULE: &str = "module:larkspur-core";
+const PROJECT: &str = "project:Larkspur%20Core";
+const CACHE: &str = "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fforecast%2FForecastCacheTest.java";
+const PARSER: &str = "source:larkspur-core%2Fsrc%2Ftest%2Fjava%2Fcom%2Fexample%2Flarkspur%2Fsensor%2FSensorReadingParserTest.java";
 
 #[test]
 fn shows_the_junit_4_packages_and_artifact_replaced_by_junit_5() {
@@ -67,16 +69,21 @@ fn shows_the_junit_4_packages_and_artifact_replaced_by_junit_5() {
     }
     assert!(packages(&after).contains(&"package:org.junit.jupiter.api".to_owned()));
 
-    let uses = edge(&before, "uses", INSTALLER, "package:org.junit").unwrap();
-    assert_eq!(uses["data"]["types"], json!(["Assert", "Before", "Rule", "Test"]));
+    let uses = edge(&before, "uses", CACHE, "package:org.junit").unwrap();
+    assert_eq!(uses["data"]["types"], json!(["Assert", "Rule", "Test"]));
+    let rules = edge(&before, "uses", CACHE, "package:org.junit.rules").unwrap();
+    assert_eq!(rules["data"]["types"], json!(["TemporaryFolder", "TemporaryFolder.Builder"]));
     // Statically imported calls are attributed to the type that declares them.
-    let uses = edge(&after, "uses", INSTALLER, "package:org.junit.jupiter.api").unwrap();
+    let uses = edge(&after, "uses", CACHE, "package:org.junit.jupiter.api").unwrap();
     assert!(
         uses["data"]["members"]
             .as_array()
             .unwrap()
-            .contains(&json!("Assertions.assertTrue"))
+            .contains(&json!("Assertions.assertFalse"))
     );
+    // The Parameterized runner gives way to junit-jupiter-params.
+    assert!(edge(&before, "uses", PARSER, "package:org.junit.runners").is_some());
+    assert!(edge(&after, "uses", PARSER, "package:org.junit.jupiter.params").is_some());
 
     // The build project is placed in the only module, and depends on the artifacts.
     assert!(edge(&before, "contains", MODULE, PROJECT).is_some());
@@ -84,6 +91,8 @@ fn shows_the_junit_4_packages_and_artifact_replaced_by_junit_5() {
     assert_eq!(junit4["data"], json!({"scope": "test", "version": "4.13.2"}));
     assert!(edge(&after, "depends-on", PROJECT, "artifact:junit:junit").is_none());
     assert!(edge(&after, "depends-on", PROJECT, "artifact:org.junit.jupiter:junit-jupiter-api").is_some());
+    let mockito = edge(&after, "depends-on", PROJECT, "artifact:org.mockito:mockito-core").unwrap();
+    assert_eq!(mockito["data"]["version"], "5.11.0");
     assert_eq!(after["metadata"]["missingTables"], json!([]));
 }
 
@@ -92,7 +101,7 @@ fn type_detail_draws_types_inside_their_packages() {
     let extraction = extract("before", json!({"tables": "rewrite", "detail": "type", "packages": ["org.junit"]}));
     let builder = "type:org.junit.rules.TemporaryFolder%24Builder";
     assert!(edge(&extraction, "contains", "package:org.junit.rules", builder).is_some());
-    let uses = edge(&extraction, "uses", INSTALLER, "type:org.junit.Assert").unwrap();
+    let uses = edge(&extraction, "uses", CACHE, "type:org.junit.Assert").unwrap();
     assert!(uses["data"]["members"].as_array().unwrap().contains(&json!("assertEquals")));
     assert!(!ids(&extraction["entities"], "package").contains(&"package:org.mockito".to_owned()));
 }

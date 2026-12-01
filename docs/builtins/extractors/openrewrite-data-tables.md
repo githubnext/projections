@@ -156,9 +156,9 @@ A type with no package (an unresolved type) is left out, and listed in
 - **`packages`:** `["org.junit"]` keeps `org.junit` and `org.junit.jupiter.api`,
   but not `org.junitpioneer`.
 - **`projects`:** maps names to directories, for example
-  `{"Maven Wrapper Jar": "maven-wrapper"}`. Without a mapping, a project is
-  placed in the module whose directory has its name, or in the only module. Any
-  project left over is drawn outside the modules and listed in
+  `{"Larkspur Core": "larkspur-core"}`. Without a mapping, a project is placed
+  in the module whose directory has its name, or in the only module. Any project
+  left over is drawn outside the modules and listed in
   `metadata.unplacedProjects`.
 
 When `tables` names paths that a revision doesn't have (the revision predates
@@ -166,19 +166,21 @@ them), the extraction is empty and lists them as missing inputs.
 
 ## What a comparison shows
 
-This example is a JUnit 4 to JUnit 5 migration, the shape of
-[apache/maven-wrapper#61](https://github.com/apache/maven-wrapper/pull/61),
-which OpenRewrite's JUnit 5 recipes generated. The extractor's test fixture and
-the graph renderer's `openrewrite-junit5-migration` scenario hold its tables.
+The extractor's test fixture and the graph renderer's
+`openrewrite-junit5-migration` scenario hold a synthetic example: the tables of
+an invented project, Larkspur, whose tests move from JUnit 4 to JUnit 5, as
+OpenRewrite's JUnit 5 migration recipes do.
 
-- **Before:** every test uses `org.junit` (`Assert`, `Before`, `Rule`, `Test`),
-  and two use `org.junit.rules` (`TemporaryFolder`). The build project depends
-  on `junit:junit` 4.13.2.
-- **After:** those `uses` are removed, and new ones go to
-  `org.junit.jupiter.api`, including the statically imported `Assertions` calls,
-  and `org.junit.jupiter.api.io` (`TempDir`). `junit:junit` is removed, the
-  JUnit Jupiter and Platform artifacts are added, and `mockito-core`'s version
-  changes.
+- **Before:** the tests use `org.junit` (`Assert`, `Before`, `Rule`, `Test`),
+  `org.junit.rules` (`TemporaryFolder` and its `Builder`) and
+  `org.junit.runners` (`Parameterized`). The build project depends on
+  `junit:junit` 4.13.2.
+- **After:** those `uses` are removed. New ones go to `org.junit.jupiter.api`,
+  including the statically imported `Assertions` calls,
+  `org.junit.jupiter.api.io` (`TempDir`) and `org.junit.jupiter.params`.
+  `junit:junit` is removed, the JUnit Jupiter and Platform artifacts are added,
+  and `mockito-core`'s version changes. The Mockito and Hamcrest uses don't
+  change.
 
 That nothing uses `org.junit` any more is visible at a glance; in the text diff,
 you have to search for it.

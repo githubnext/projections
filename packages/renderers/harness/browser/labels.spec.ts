@@ -142,10 +142,11 @@ test('the centred-pixels probe finds an icon a half pixel off in its band, and n
 
 /**
  * What the centred-pixels probe holds and how it measures: an image is a box though it's inline; a box inside an
- * invisible container isn't seen; a collapsed table cell's room is inside half of each rule it shares, the one under it
- * drawn by the cell below it, not the next row's widest.
+ * invisible container isn't seen; a box at the start of a grid row a pixel shorter than its neighbour is laid out, not
+ * centred; a collapsed table cell's room is inside half of each rule it shares, the one under it drawn by the cell below
+ * it, not the next row's widest.
  */
-test('the centred-pixels probe sees inline images, skips invisible boxes and measures collapsed cells inside half their rules', async ({
+test('the centred-pixels probe sees inline images, skips invisible and laid-out boxes and measures collapsed cells inside half their rules', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
@@ -159,6 +160,7 @@ test('the centred-pixels probe sees inline images, skips invisible boxes and mea
     fixture.innerHTML = `
       <div style="opacity:0"><div style="display:flex;align-items:center;width:32px;height:32px;background:#eee">${square(13, 'px-hidden')}</div></div>
       <div style="width:32px;height:32px;background:#eee;text-align:center;line-height:0"><img class="px-image" width="13" height="13" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div>
+      <div style="display:grid;grid-template-columns:10px 10px;align-items:start;padding:4px 0;width:20px;background:#eee"><span class="px-laid" style="display:block;height:13px;background:#333"></span><span style="display:block;height:14px"></span></div>
       <table style="border-collapse:collapse;border-spacing:0">
         <tr>${cell('width:32px;height:33px', square(14, 'px-cell'))}${cell('width:32px;height:33px')}</tr>
         <tr>${cell('height:8px')}${cell('height:8px;border-top-width:3px')}</tr>

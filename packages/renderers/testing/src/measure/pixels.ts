@@ -49,13 +49,22 @@ function innerSides(surface: HTMLElement, box: DOMRect): {left: number; right: n
 }
 
 /**
- * The gaps either side of a child centred in a box along one axis, or none when it isn't centred there: equal gaps, or
- * a pixel apart, as a table cell centres an odd leftover; anything else is laid out (padding, a taller neighbour).
+ * The gaps either side of a child centred in a box along one axis, or none when it isn't centred there: equal gaps, or,
+ * in a table cell (`inCell`), a pixel apart, as a cell centres an odd leftover. Anything else is laid out: padding, or
+ * a taller neighbour beside a box at the start (flex and grid centre an odd leftover at equal half pixels).
  */
-function centredGaps(before: number, after: number, room: number): [number, number] | undefined {
+function centredGaps(before: number, after: number, room: number, inCell: boolean): [number, number] | undefined {
   if (room > largest || before <= 0.01 || after <= 0.01 || before > widestGap || after > widestGap) return undefined
   const apart = Math.abs(before - after)
-  return apart <= 0.02 || Math.abs(apart - 1) <= 0.02 ? [before, after] : undefined
+  return apart <= 0.02 || (inCell && Math.abs(apart - 1) <= 0.02) ? [before, after] : undefined
+}
+
+/** Whether `holder`, or a box between it and `child`, is a table cell. */
+function cellBetween(child: Element, holder: Element): boolean {
+  for (let box: Element | null = child.parentElement; box; box = box === holder ? null : box.parentElement) {
+    if (getComputedStyle(box).display === 'table-cell') return true
+  }
+  return false
 }
 
 /**
@@ -77,9 +86,10 @@ export function offPixelChildren(root: Element = document.body): OffPixelChild[]
     if (inner.width < 4 || inner.height < 4) continue
     const edges = innerEdges(holder, outer)
     const {left, right} = innerSides(holder, outer)
+    const inCell = cellBetween(child, holder)
     const gaps = [
-      ['vertical', centredGaps(inner.top - edges.top, edges.bottom - inner.bottom, outer.height)],
-      ['horizontal', centredGaps(inner.left - left, right - inner.right, outer.width)],
+      ['vertical', centredGaps(inner.top - edges.top, edges.bottom - inner.bottom, outer.height, inCell)],
+      ['horizontal', centredGaps(inner.left - left, right - inner.right, outer.width, inCell)],
     ] as const
     for (const [axis, around] of gaps) {
       if (!around || (whole(around[0]) && whole(around[1]) && Math.abs(around[0] - around[1]) <= 0.02)) continue

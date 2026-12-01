@@ -100,8 +100,11 @@
   flex: none;
   width: 0.5rem;
   height: 0.5rem;
-  /* Centred on the first line, as tall as a label (`pk-label`). */
-  margin-block-start: calc((round(up, 1lh, 1px) - 0.5rem) / 2);
+  /*
+   * Centred on the first line, as tall as a label (`pk-label`), on a whole pixel: moved there, not spaced, as an optical
+   * offset rather than a gap.
+   */
+  translate: 0 round(down, calc((round(up, 1lh, 1px) - 0.5rem) / 2), 1px);
   border-radius: var(--projections-radius-full);
 }
 .pk-chip-trailing {

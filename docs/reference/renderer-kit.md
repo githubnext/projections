@@ -3431,7 +3431,7 @@ type Tone = "default" | "flag" | "quiet"
 
 A tone: how much an item asks for attention, independent of its change. `quiet` is a lesser item (one that only
 reads, a value known only in part), its text muted; `flag` is a domain flag that isn't a change (a write, a
-privileged permission), its text in the full foreground at semibold weight. Neither uses a change hue, a dashed edge
+privileged permission), its text semibold in the color it already has. Neither uses a change hue, a dashed edge
 or opacity, so a tone never reads as added, removed or modified, and an item's change marking still wins over it.
 
 ### `toneAttributes`
@@ -4527,7 +4527,7 @@ Text(__0: { "as"?: "a" | "abbr" | "address" | "animate" | "animateMotion" | "ani
 
 Text in the theme's type: a step of the type scale, a weight and a tone. `muted` and `subtle` are for secondary
 text. The kit's tones (`Tone`) say how much the text asks for attention: `quiet` for a lesser item, `flag` for a
-domain flag that isn't a change (semibold in the full foreground, whatever `weight` says). Change colors are never a
+domain flag that isn't a change (semibold, whatever `weight` says). Change colors are never a
 tone (use the kit's status components).
 
 ### `useBorderWidths`

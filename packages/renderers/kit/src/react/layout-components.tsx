@@ -345,7 +345,7 @@ export function Inline({
 /**
  * Text in the theme's type: a step of the type scale, a weight and a tone. `muted` and `subtle` are for secondary
  * text. The kit's tones (`Tone`) say how much the text asks for attention: `quiet` for a lesser item, `flag` for a
- * domain flag that isn't a change (semibold in the full foreground, whatever `weight` says). Change colors are never a
+ * domain flag that isn't a change (semibold, whatever `weight` says). Change colors are never a
  * tone (use the kit's status components).
  */
 export function Text({

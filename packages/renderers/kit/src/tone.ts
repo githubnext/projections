@@ -1,7 +1,7 @@
 /**
  * A tone: how much an item asks for attention, independent of its change. `quiet` is a lesser item (one that only
  * reads, a value known only in part), its text muted; `flag` is a domain flag that isn't a change (a write, a
- * privileged permission), its text in the full foreground at semibold weight. Neither uses a change hue, a dashed edge
+ * privileged permission), its text semibold in the color it already has. Neither uses a change hue, a dashed edge
  * or opacity, so a tone never reads as added, removed or modified, and an item's change marking still wins over it.
  */
 export type Tone = 'default' | 'quiet' | 'flag'

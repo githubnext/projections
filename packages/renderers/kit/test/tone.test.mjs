@@ -38,14 +38,15 @@ test("a table row's cells carry each version's tone, so the reserved width holds
   assert.doesNotMatch(markup, /role="row"[^>]*data-projections-tone/u)
 })
 
-test('tones stay neutral: no change hue, dash or opacity', () => {
+test('tones stay neutral: no change hue, dash or opacity, and a flag keeps the color it has', () => {
   const css = readFileSync(new URL('../styles/text.css', import.meta.url), 'utf8')
   const rules = [...css.matchAll(/[^{}]*\[data-projections-tone='(?:quiet|flag)'\][^{}]*\{([^}]*)\}/gu)].map(match => match[1])
-  assert.equal(rules.length, 4)
+  assert.equal(rules.length, 3)
   for (const rule of rules) {
     assert.doesNotMatch(rule, /added|removed|modified|moved|pk-region|dash|opacity/u)
     for (const value of rule.matchAll(/: ([^;]+);/gu)) {
       assert.match(value[1], /^var\(--(?:text|muted|projections-font-weight-semibold)\)$/u)
     }
   }
+  for (const flag of css.matchAll(/\[data-projections-tone='flag'\][^{}]*\{([^}]*)\}/gu)) assert.doesNotMatch(flag[1], /color|fill/u)
 })

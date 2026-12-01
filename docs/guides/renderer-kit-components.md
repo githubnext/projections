@@ -323,7 +323,8 @@ for domain meaning that isn't a change between revisions:
 - `quiet` is a lesser item: a tool that only reads, a cost known only in part.
   Its text is muted.
 - `flag` is a domain flag that isn't a change: a write, a privileged permission,
-  a policy exception. Its text is the full foreground at semibold weight.
+  a policy exception. Its text is semibold, in the color it already has (a
+  removed item's text stays muted).
 - `default` is everything else, and adds nothing.
 
 `Text` and `DataTable` (`tone={item => …}`, from the version a row shows) take a

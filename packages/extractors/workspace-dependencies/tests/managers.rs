@@ -211,7 +211,7 @@ fn a_missing_root_manifest_is_named_as_missing_instead_of_extracting_nothing_sil
 }
 
 #[test]
-fn ambiguous_managers_unknown_workspace_links_and_unnamed_packages_fail() {
+fn ambiguous_managers_and_unknown_workspace_links_fail_and_unnamed_packages_have_places() {
     let both = Scratch::new(
         "ambiguous",
         &[
@@ -250,7 +250,9 @@ fn ambiguous_managers_unknown_workspace_links_and_unnamed_packages_fail() {
             ("packages/b/package.json", r#"{"version":"1.0.0"}"#),
         ],
     );
-    assert!(extract(&unnamed.0, json!({})).unwrap_err().to_string().contains("must have a name"));
+    // An unnamed member is identified by its directory; named later, it is another package.
+    let extraction = extract(&unnamed.0, json!({})).unwrap();
+    assert_eq!(entity(&extraction, "workspace:./packages/b")["label"], "packages/b");
     fs::write(unnamed.0.join("packages/b/package.json"), r#"{"name":"b"}"#).unwrap();
     let extraction = extract(&unnamed.0, json!({})).unwrap();
     assert_eq!(entity(&extraction, "workspace-root")["label"], "(workspace root)");
@@ -343,20 +345,92 @@ fn pnpm_catalog_specifiers_resolve_through_a_pnpm_12_lockfile() {
     }
 }
 
+fn ids(extraction: &Value, collection: &str) -> Vec<String> {
+    extraction[collection]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
 #[test]
-fn a_duplicate_package_name_names_both_manifests() {
-    let root = std::env::temp_dir().join(format!("projections-duplicate-names-{}", std::process::id()));
-    fs::create_dir_all(root.join("app")).unwrap();
-    fs::write(
-        root.join("package.json"),
-        r#"{"name":"superego","private":true,"workspaces":["app"]}"#,
-    )
-    .unwrap();
-    fs::write(root.join("app/package.json"), r#"{"name":"superego","private":true}"#).unwrap();
-    let error = extract(&root, json!({})).unwrap_err().to_string();
-    fs::remove_dir_all(&root).unwrap();
+fn a_root_named_as_a_member_is_the_workspace_root_and_the_name_is_the_member_s() {
+    let root = Scratch::new(
+        "root-name",
+        &[
+            (
+                "package.json",
+                r#"{"name":"superego","private":true,"workspaces":["app","cli"],"devDependencies":{"typescript":"^5"}}"#,
+            ),
+            (
+                "app/package.json",
+                r#"{"name":"superego","version":"1.0.0","dependencies":{"left-pad":"^1"}}"#,
+            ),
+            ("cli/package.json", r#"{"name":"cli","dependencies":{"superego":"*"}}"#),
+        ],
+    );
+    let extraction = extract(&root.0, json!({})).unwrap();
+    let mut members: Vec<String> = ids(&extraction, "entities")
+        .into_iter()
+        .filter(|id| !id.starts_with("package:"))
+        .collect();
+    members.sort();
+    assert_eq!(members, ["workspace-root", "workspace:cli", "workspace:superego"]);
+    assert_eq!(entity(&extraction, "workspace-root")["label"], "superego");
+    assert_eq!(entity(&extraction, "workspace:superego")["data"]["path"], "app");
+    let relationships = ids(&extraction, "relationships");
+    for id in [
+        r#"dependency:[".","devDependencies","typescript"]"#,
+        r#"dependency:["superego","dependencies","left-pad"]"#,
+    ] {
+        assert!(relationships.iter().any(|item| item == id), "{relationships:?}");
+    }
+    // A reference to the name is to the member.
+    let link = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["from"] == "workspace:cli")
+        .unwrap();
+    assert_eq!(link["to"], "workspace:superego");
+}
+
+#[test]
+fn an_unnamed_member_is_identified_by_its_directory() {
+    let root = Scratch::new(
+        "unnamed-member",
+        &[
+            ("package.json", r#"{"name":"codeql-action","workspaces":["pr-checks"]}"#),
+            ("pr-checks/package.json", r#"{"private":true,"dependencies":{"yaml":"^2"}}"#),
+        ],
+    );
+    let extraction = extract(&root.0, json!({})).unwrap();
+    let member = entity(&extraction, "workspace:./pr-checks");
+    assert_eq!(
+        (member["label"].as_str(), member["data"]["path"].as_str()),
+        (Some("pr-checks"), Some("pr-checks"))
+    );
+    assert!(entity(&extraction, "workspace:codeql-action")["data"]["workspaceMember"] == true);
     assert!(
-        error.contains("Duplicate workspace package name \"superego\": package.json and app/package.json both use it"),
+        ids(&extraction, "relationships").contains(&r#"dependency:["./pr-checks","dependencies","yaml"]"#.to_owned()),
+        "{extraction}"
+    );
+}
+
+#[test]
+fn two_members_with_one_name_name_both_manifests() {
+    let root = Scratch::new(
+        "duplicate-names",
+        &[
+            ("package.json", r#"{"private":true,"workspaces":["a","b"]}"#),
+            ("a/package.json", r#"{"name":"shared"}"#),
+            ("b/package.json", r#"{"name":"shared"}"#),
+        ],
+    );
+    let error = extract(&root.0, json!({})).unwrap_err().to_string();
+    assert!(
+        error.contains("Duplicate workspace package name \"shared\": a/package.json and b/package.json both use it"),
         "{error}"
     );
 }

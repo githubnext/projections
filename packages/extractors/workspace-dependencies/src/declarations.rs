@@ -33,7 +33,7 @@ pub(crate) struct Declaration {
 pub(crate) fn declare(workspace: &Workspace, lockfile: Option<&Lockfile>, unresolved: &mut Vec<Value>) -> Result<Vec<Declaration>> {
     let mut declarations = vec![];
     for (index, package) in workspace.packages.iter().enumerate() {
-        let owner = package.manifest["name"].as_str().unwrap_or(".");
+        let owner = workspace.owners[index].as_str();
         for kind in KINDS {
             let Some(dependencies) = package.manifest.get(kind) else {
                 continue;

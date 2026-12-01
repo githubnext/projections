@@ -2,7 +2,7 @@
 // status tab under it, and `Chips`, a wrapping list of them that keeps room for those tabs.
 import {Children, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusLabels, type ChangeClassification} from '../emphasis.js'
+import {classifyChange, describeChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
@@ -79,6 +79,8 @@ export function Chip({
   className,
 }: ChipProps) {
   const changed = change !== 'unchanged'
+  // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
+  const said = status && classifyChange(status) !== 'unchanged' ? describeChange(status) : changed ? statusLabels[change] : undefined
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.
@@ -89,6 +91,8 @@ export function Chip({
     ...(changed ? {'data-chip-change': change} : {}),
     ...(id !== undefined ? {'data-entity-id': id} : {}),
     ...(unit ? {'data-projections-unit': ''} : {}),
+    // Without its own emphasis, a chip's status tab fades with the item's around it, as its paint does.
+    ...(status && emphasis === undefined ? {'data-chip-inherits': ''} : {}),
     style,
   }
   const content = (
@@ -105,7 +109,7 @@ export function Chip({
             {signs[change]}
           </span>
         )}
-        {changed && <span className="sr-only">{statusLabels[change]}: </span>}
+        {said && <span className="sr-only">{said}: </span>}
         <span className="pk-chip-label pk-label" {...(font === 'code' ? identifierAttributes : {})} {...toneAttributes(tone)}>
           {label}
         </span>

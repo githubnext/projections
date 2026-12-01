@@ -72,3 +72,17 @@ test('chips are a list, with room for status tabs when asked', () => {
   const regions = readFileSync(new URL('../styles/regions.css', import.meta.url), 'utf8')
   assert.match(regions, /--pk-tab-corner: calc\(var\(--pk-chip-radius, var\(--projections-radius\)\)/u)
 })
+
+test('a chip says its status tab in words, and without its own emphasis fades the tab with the item around it', () => {
+  const renamed = chip({label: 'x', change: 'modified', status: {status: 'modified', renamed: true}})
+  assert.match(renamed, /<span class="sr-only">Renamed and modified: <\/span>/u)
+  assert.match(renamed, /data-chip-inherits=""/u)
+  assert.match(
+    chip({label: 'x', status: {status: 'added'}}),
+    /<span class="sr-only">Added: <\/span>/u,
+    'a status says itself without a change',
+  )
+  assert.doesNotMatch(chip({label: 'x', change: 'added', status: {status: 'added'}, emphasis: 0.5}), /data-chip-inherits/u)
+  const css = readFileSync(new URL('../styles/chips.css', import.meta.url), 'utf8')
+  assert.match(css, /\.pk-chip\[data-chip-inherits\] > \.pk-status-tab-room \{\n {2}opacity: var\(--emphasis, 1\);/u)
+})

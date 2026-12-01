@@ -113,6 +113,10 @@
   visibility: hidden;
   pointer-events: none;
 }
+/* A chip with no emphasis of its own fades its tab with the item around it (the tab itself is drawn at full strength). */
+.pk .pk-chip[data-chip-inherits] > .pk-status-tab-room {
+  opacity: var(--emphasis, 1);
+}
 .pk .pk-chip-reserve > .pk-status-tab-room {
   position: static;
   height: 0;

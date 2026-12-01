@@ -81,10 +81,12 @@ pub fn identify(path: &str, comments: &[String]) -> Option<Table> {
 /// tables this extractor reads, and an error naming the file when it is but
 /// lacks a column.
 pub fn read(path: &str, text: &str) -> Result<Option<Read>> {
-    let csv = csv::parse(text).with_context(|| format!("Cannot read the OpenRewrite data table {path}"))?;
-    let Some(table) = identify(path, &csv.comments) else {
+    // Identify the table before parsing it: another table's file, even an empty
+    // or malformed one, is ignored rather than failing the extraction.
+    let Some(table) = identify(path, &csv::comments(text).0) else {
         return Ok(None);
     };
+    let csv = csv::parse(text).with_context(|| format!("Cannot read the OpenRewrite data table {path}"))?;
     let mut indexes = Vec::new();
     for (field, display) in table.columns() {
         let Some(index) = csv.header.iter().position(|name| name == field || name == display) else {
@@ -156,6 +158,17 @@ mod tests {
         assert!(error.contains("no `concreteType` (or `Concrete type`) column"), "{error}");
         assert!(error.contains("Its columns are: sourceFile, code, type"), "{error}");
         assert!(read_row_mismatch().contains("data row 1 has 2 fields"));
+    }
+
+    #[test]
+    fn ignores_another_table_even_when_it_is_empty_or_malformed() {
+        assert!(read("org.openrewrite.table.SearchResults.csv", "").unwrap().is_none());
+        assert!(
+            read("notes.csv", "# @name org.openrewrite.table.SourcesFileResults\n")
+                .unwrap()
+                .is_none()
+        );
+        assert!(read("TypeUses.csv", "").is_err());
     }
 
     fn read_row_mismatch() -> String {

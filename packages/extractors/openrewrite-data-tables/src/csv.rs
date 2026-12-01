@@ -4,14 +4,16 @@
 
 use anyhow::{Result, bail};
 
-/// A CSV file: the comment lines before its header, its header and its rows.
+/// A CSV file: its header and its rows.
 pub struct Csv {
-    pub comments: Vec<String>,
     pub header: Vec<String>,
     pub rows: Vec<Vec<String>>,
 }
 
-pub fn parse(text: &str) -> Result<Csv> {
+/// The comment lines before a CSV file's header (without their `#`), and the
+/// text after them. Reading them needs no valid records, so a file can be
+/// identified by them before it is parsed.
+pub fn comments(text: &str) -> (Vec<String>, &str) {
     let mut text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut comments = Vec::new();
     loop {
@@ -23,18 +25,22 @@ pub fn parse(text: &str) -> Result<Csv> {
             break;
         }
         if line_end == text.len() {
-            text = "";
-            break;
+            return (comments, "");
         }
         text = &text[line_end..];
     }
+    (comments, text)
+}
+
+pub fn parse(text: &str) -> Result<Csv> {
+    let (_, text) = comments(text);
     let mut records = records(text)?.into_iter();
     let Some(header) = records.next() else {
         bail!("it has no header row");
     };
     let header: Vec<String> = header.into_iter().map(|name| name.trim().to_owned()).collect();
     let rows = records.filter(|row| !(row.len() == 1 && row[0].is_empty())).collect();
-    Ok(Csv { comments, header, rows })
+    Ok(Csv { header, rows })
 }
 
 fn records(text: &str) -> Result<Vec<Vec<String>>> {
@@ -78,15 +84,13 @@ fn records(text: &str) -> Result<Vec<Vec<String>>> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{comments, parse};
 
     #[test]
     fn reads_comments_quotes_and_newlines_in_fields() {
-        let csv = parse(
-            "\u{feff}# @name org.openrewrite.java.table.MethodCalls\r\n# @group \r\nsourceFile,method\r\na.java,\"f(\"\"x\"\",\r\n  y)\"\r\nb.java,g()\n\n",
-        )
-        .unwrap();
-        assert_eq!(csv.comments, ["@name org.openrewrite.java.table.MethodCalls", "@group"]);
+        let text = "\u{feff}# @name org.openrewrite.java.table.MethodCalls\r\n# @group \r\nsourceFile,method\r\na.java,\"f(\"\"x\"\",\r\n  y)\"\r\nb.java,g()\n\n";
+        assert_eq!(comments(text).0, ["@name org.openrewrite.java.table.MethodCalls", "@group"]);
+        let csv = parse(text).unwrap();
         assert_eq!(csv.header, ["sourceFile", "method"]);
         assert_eq!(csv.rows, [vec!["a.java", "f(\"x\",\r\n  y)"], vec!["b.java", "g()"]]);
     }

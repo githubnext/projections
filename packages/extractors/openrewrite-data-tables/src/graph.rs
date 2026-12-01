@@ -109,6 +109,8 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
                 Table::MethodCalls => (&row[0], type_name(&row[1]), Some(row[2].as_str())),
                 Table::DependenciesInUse => continue,
             };
+            // OpenRewrite writes `Path.toString()`, so tables exported on Windows use `\`.
+            let source = source.replace('\\', "/");
             let source = source.trim_start_matches("./");
             if source.is_empty() || type_name.is_empty() {
                 continue;
@@ -254,7 +256,9 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
         let artifact_id = key(&["artifact", &group, &artifact]);
         entities.entry(artifact_id.clone()).or_insert_with(|| {
             let mut data = Map::new();
-            one_or_many(&mut data, "version", "versions", &versions[&(group.clone(), artifact.clone())]);
+            if let Some(versions) = versions.get(&(group.clone(), artifact.clone())) {
+                one_or_many(&mut data, "version", "versions", versions);
+            }
             json!({"id": artifact_id, "kind": "artifact", "label": format!("{group}:{artifact}"), "data": data})
         });
         let mut edge = relationship("depends-on", &project_id, &artifact_id);
@@ -289,5 +293,39 @@ mod tests {
         assert_eq!(source_set("src/main/java/a/B.java"), "main");
         assert!(kept("org.junit.jupiter.api", &["org.junit".into()]));
         assert!(!kept("org.junitx", &["org.junit".into()]));
+    }
+
+    fn read(table: Table, rows: &[&[&str]]) -> Read {
+        Read {
+            table,
+            path: "t.csv".into(),
+            rows: rows.iter().map(|row| row.iter().map(|cell| (*cell).to_owned()).collect()).collect(),
+        }
+    }
+
+    #[test]
+    fn reads_windows_paths_and_dependencies_without_a_version() {
+        let tables = [
+            read(Table::TypeUses, &[&["core\\src\\test\\java\\a\\ClockTest.java", "org.junit.Test"]]),
+            read(
+                Table::DependenciesInUse,
+                &[&["core", "main", "org.example", "bom-managed", "", "test"]],
+            ),
+        ];
+        let options = Options {
+            detail: Detail::Package,
+            packages: vec![],
+            projects: BTreeMap::new(),
+        };
+        let graph = build(&tables, &options);
+        let entity = |id: &str| graph.entities.iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("no {id}"));
+        let source = entity("source:core%2Fsrc%2Ftest%2Fjava%2Fa%2FClockTest.java");
+        assert_eq!(source["kind"], "test-source");
+        assert_eq!(source["label"], "ClockTest");
+        assert!(graph.entities.iter().any(|e| e["id"] == "module:core"));
+        let artifact = entity("artifact:org.example:bom-managed");
+        assert_eq!(artifact["data"], json!({}));
+        let edge = graph.relationships.iter().find(|r| r["kind"] == "depends-on").unwrap();
+        assert_eq!(edge["data"], json!({"scope": "test"}));
     }
 }

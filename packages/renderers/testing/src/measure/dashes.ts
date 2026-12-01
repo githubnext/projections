@@ -1,4 +1,5 @@
 // Dashed strokes and borders on anything not marked removed (probe call `dashes`).
+import {ringFocusAttribute} from '@githubnext/projections-renderer-sdk/rings'
 import type {UnremovedDash} from '../types.js'
 import {familyHues, familyOf} from './accents/hues.js'
 import {colorAlpha, describe, effectiveOpacity, px, visible} from './paint.js'
@@ -10,13 +11,22 @@ const sides = ['top', 'right', 'bottom', 'left'] as const
 /** Whether an element is marked removed: it, or something around it, says so (`data-change`, a `removed` class). */
 const markedRemoved = (element: Element) => !!element.closest('[data-change="removed"], .removed')
 
-/** The longest dash of an SVG stroke's pattern, in CSS px, or 0 when it is solid. */
-function longestDash(pattern: string): number {
+/** What a percentage of an SVG length is of: its viewport's diagonal over √2 (a percentage dash is of that). */
+function percentBase(element: SVGElement): number {
+  const svg = element.ownerSVGElement
+  if (!svg) return 0
+  const view = svg.viewBox.baseVal
+  const {width, height} = view.width > 0 && view.height > 0 ? view : svg.getBoundingClientRect()
+  return Math.hypot(width, height) / Math.SQRT2
+}
+
+/** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */
+function longestDash(pattern: string, element: SVGElement): number {
   if (!pattern || pattern === 'none') return 0
   const values = pattern
     .split(/[\s,]+/u)
     .filter(Boolean)
-    .map(px)
+    .map(value => (value.endsWith('%') ? (Number.parseFloat(value) / 100) * percentBase(element) : px(value)))
   // An odd list repeats, so its dashes are every other value of it doubled.
   const doubled = values.length % 2 ? [...values, ...values] : values
   return Math.max(0, ...doubled.filter((_, index) => index % 2 === 0))
@@ -41,17 +51,27 @@ function dashedEdges(style: CSSStyleDeclaration): {property: string; dash: numbe
  * Every dashed line or edge drawn on something not marked removed: an SVG stroke whose dashes are longer than 2px, or a
  * dashed border or outline (of an element or its `::before` or `::after`). Dashes mean removed; dots (dashes of 2px or
  * less) may mean anything. A line is marked removed when it, or something around it, carries `data-change="removed"` or
- * a `removed` class, or when it is drawn in the removed hue. Focus rings (`:focus-visible`) are exempt.
+ * a `removed` class, or when it is drawn in the removed hue. Focus rings are exempt: a `:focus-visible` element's, and the
+ * SDK's on the edges of the unit with keyboard focus.
  */
 export function unremovedDashes(root: Element = document.body): UnremovedDash[] {
   const hues = familyHues()
   const found: UnremovedDash[] = []
   const removedHue = (color: string) => familyOf(color, hues) === 'removed'
+  // The unit with keyboard focus: the SDK rings it on its edge shapes, which aren't focused themselves.
+  const active = root.ownerDocument.activeElement
+  const focused = active?.matches(':focus-visible') ? (active.closest('[data-projections-unit]') ?? active) : undefined
+  const focusRing = (element: Element) =>
+    element.matches(':focus-visible') ||
+    element.hasAttribute(ringFocusAttribute) ||
+    (!!focused && element.hasAttribute('data-projections-edge') && focused.contains(element))
   for (const element of root.querySelectorAll('*')) {
-    if (markedRemoved(element) || element.matches(':focus-visible') || !visible(element) || effectiveOpacity(element) <= 0.01) continue
+    if (markedRemoved(element) || focusRing(element) || !visible(element)) continue
+    const opacity = effectiveOpacity(element)
+    if (opacity <= 0.01) continue
     const style = getComputedStyle(element)
     if (element instanceof SVGGeometryElement) {
-      const dash = longestDash(style.strokeDasharray)
+      const dash = longestDash(style.strokeDasharray, element)
       if (
         dash > dotted &&
         style.stroke !== 'none' &&
@@ -67,7 +87,8 @@ export function unremovedDashes(root: Element = document.body): UnremovedDash[] 
     if (!(element instanceof HTMLElement)) continue
     for (const pseudo of ['', '::before', '::after'] as const) {
       const own = pseudo ? getComputedStyle(element, pseudo) : style
-      if (pseudo && own.content === 'none') continue
+      if (pseudo && (own.content === 'none' || own.content === 'normal' || own.display === 'none')) continue
+      if (pseudo && (own.visibility === 'hidden' || opacity * Number(own.opacity) <= 0.01)) continue
       for (const edge of dashedEdges(own)) {
         if (removedHue(edge.color)) continue
         found.push({element: `${describe(element)}${pseudo}`, property: edge.property, dash: Math.round(edge.dash * 100) / 100})

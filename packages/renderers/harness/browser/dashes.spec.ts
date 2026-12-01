@@ -31,9 +31,19 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
         <line class="dash-line" x1="0" y1="10" x2="200" y2="10" stroke="#888" stroke-dasharray="4 4" />
         <line class="dot-line" x1="0" y1="20" x2="200" y2="20" stroke="#888" stroke-dasharray="1.5 3" />
         <line class="dash-odd" x1="0" y1="30" x2="200" y2="30" stroke="#888" stroke-dasharray="1 2 5" />
-      </svg>`
+      </svg>
+      <svg width="200" height="200" viewBox="0 0 1000 1000">
+        <line class="dash-percent" x1="0" y1="10" x2="1000" y2="10" stroke="#888" stroke-dasharray="1% 1%" />
+        <g class="focused-unit" data-projections-unit="" tabindex="0">
+          <rect data-projections-edge="" x="10" y="100" width="200" height="100" fill="none" stroke="#888" stroke-dasharray="12 4" />
+        </g>
+      </svg>
+      <style>.pseudo-hidden::after { content: ''; display: block; height: 4px; border: 1px dashed #888; visibility: hidden }</style>
+      <div class="pseudo-hidden"></div>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff'
     body.append(fixture)
+    // A unit with keyboard focus, its edge drawn dashed as the SDK's focus ring draws it.
+    fixture.querySelector<SVGGElement>('.focused-unit')?.focus({focusVisible: true})
   })
   const found = (await stage.measure<UnremovedDash[]>('dashes')).map(dash => `${dash.element} ${dash.property}`)
   expect(found.toSorted()).toEqual(
@@ -41,6 +51,7 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
       ...['top', 'right', 'bottom', 'left'].map(side => `div.dash-border border-${side}`),
       'line.dash-line stroke',
       'line.dash-odd stroke',
+      'line.dash-percent stroke',
     ].toSorted(),
   )
 })

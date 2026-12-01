@@ -4,6 +4,10 @@ What changed in each release of Projections. A version's section is the body of 
 
 ## Unreleased
 
+### Behaviour changes
+
+- **Only a renderer that honors the Changes scope opens on it** (#240). Hosts open a comparison on Changes, offer the scope switch and say what it hides ("3 unchanged setups hidden") only for a renderer that declares the new `changesScope` capability (with `filter`). A renderer that doesn't draws everything, so it now opens on All, as before 0.3.0, instead of claiming items are hidden that are on screen; the `presentation.changesOnly: false` workaround is no longer needed. Kit renderers that pass `MountOptions.scope` declare it; one that folds `RendererProps.scope` itself (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Of the built-ins, graph, database, dependency-injection, file-packing, runtime-policy, api and text-diff declare it; agentic-workflows, gallery and code-statistics (whose charts draw every language) don't fold yet, and open on All. The controller's new `changesScope` says whether the scope is offered.
+
 ### Fixes
 
 - **Git works inside the GitHub Copilot app** (#243). Projections now passes `GIT_EXEC_PATH` and `GIT_TEMPLATE_DIR` to the Git it runs (and to a built-in extractor reading Git objects), so a Git bundled in an application finds its helpers. Before, in a partial (blobless) clone every lazy fetch failed with "git: 'remote-https' is not a git command", and so did every sweep cell. Custom extractors still don't receive them.

@@ -6,7 +6,8 @@ import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 
 /**
  * Folds a list for the Changes scope (`foldList`) and keeps which folds the person expanded, until the scope's shown
- * items change. Without a scope every item is listed.
+ * items change. Without a scope every item is listed. A renderer that folds with it declares `capabilities:
+ * {changesScope: true}`, so the host opens comparisons on the Changes scope.
  */
 export function useFolds<T>(
   items: readonly T[],

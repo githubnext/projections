@@ -65,7 +65,7 @@ handshake by sending `ready`.
 **Renderer to host messages:**
 
 - `ready` announces the frame is ready along with
-  `capabilities {changeHighlighting: "supported" | "none", toggleableRelationships?, drawsRelationships?, ownTimeline?, hover?, anchors?, scrollSync?, filter?, context?, annotations?, properties?, controls?}`.
+  `capabilities {changeHighlighting: "supported" | "none", toggleableRelationships?, drawsRelationships?, ownTimeline?, hover?, anchors?, scrollSync?, filter?, changesScope?, context?, annotations?, properties?, controls?}`.
 - `controls` replaces the declared `controls` list.
 - `control` reports that someone changed a declared control from inside the
   renderer (`id`, `value`), which the host applies as a settings change.
@@ -213,12 +213,15 @@ annotated items) and `annotation` only when declaring `annotations`. Without
 these capabilities, comparison modes still share selection and simply skip hover
 sync, connectors, and scroll mirroring. Hosts include a comparison's change
 `context` in `init` only for renderers declaring `context`, stripping it for
-others that may validate against an older closed schema. Selection and hover IDs
-are always comparison row IDs—either a change's ID or an unchanged item's own
-ID—so the same entity shares one ID across before and after frames, while items
-present in only one revision have no counterpart. A scroll `key` is the scrolled
-element's `data-projections-scroll` value or a structural path, and is omitted
-for the document itself.
+others that may validate against an older closed schema. Hosts open a comparison
+on the Changes scope, offer the scope switch and say what the scope hides only
+for renderers declaring `changesScope` (with `filter`); others open on All, as a
+renderer that ignores the filter's `scope` draws everything. Selection and hover
+IDs are always comparison row IDs—either a change's ID or an unchanged item's
+own ID—so the same entity shares one ID across before and after frames, while
+items present in only one revision have no counterpart. A scroll `key` is the
+scrolled element's `data-projections-scroll` value or a structural path, and is
+omitted for the document itself.
 
 **Targets.** Hosts convert between selection IDs and
 _targets_—`{kind: "entity" | "relationship", id, side: "before" | "after", path?}`—which

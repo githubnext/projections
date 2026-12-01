@@ -540,9 +540,6 @@
     }
   },
   "packages/host/core/src/projection/derive.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
     }

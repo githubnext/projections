@@ -159,7 +159,7 @@ function settled(state: ProjectionState, options: ProjectionOptions, basics: Ret
     }
   }
   const {renderer, paneKeys} = basics.read(next, options)
-  const seeding = seedControls(next.seeded, next.panes[paneKeys[0]!].controls, options.presentation, renderer)
+  const seeding = seedControls(next.seeded, next.panes[paneKeys[0] ?? 'main'].controls, options.presentation, renderer)
   if (seeding) {
     next = {
       ...next,
@@ -215,7 +215,10 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const playing = comparing && value('playing')
     const loop = value('loop')
     const highlighting = value('highlighting')
-    const filters = filterState(comparing, value)
+    // Until the renderer is ready its capabilities are unknown, and the scope chosen is kept pending.
+    const capabilities = panes[paneKeys[0] ?? 'main'].capabilities
+    const changesScope = !renderer || !capabilities || Boolean(capabilities.changesScope && capabilities.filter)
+    const filters = filterState(comparing, value, changesScope)
     const selectedId = value('selectedId')
     const {position, progress, toPosition, nextStep, previousStep} = timing
     const plan: PlaybackRun = {
@@ -236,10 +239,10 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const annotationMarks = marksOf(placed.marks)
     const summaryItems = twoPaneMode(mode) ? (panes.after.summary ?? panes.before.summary) : panes.main.summary
     const summary = summaryOf(subject, summaryItemsOf(summaryItems))
-    const {visibleRows, filter, counts: scopeCounts, hidden: scopeHidden} = rowFilter(rows, subject, filters, summary)
+    const {visibleRows, filter, counts: scopeCounts, hidden: scopeHidden} = rowFilter(rows, subject, filters, summary, changesScope)
     const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion})
     const paint = paintState({renderer, comparing, mode, progress, panes, stage: payloads})
-    const controls = panes[paneKeys[0]!].controls
+    const controls = panes[paneKeys[0] ?? 'main'].controls
     const controlValues = valuesOf(controls, options.controlValues, settings.controlValues)
     const status = rendererState(renderer, panes, paneKeys)
 
@@ -300,6 +303,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       scopeCounts,
       scopeHidden,
       changesOnly: filters.changesOnly,
+      changesScope,
       variedOnly: filters.variedOnly,
       regeneratedOnly: filters.regeneratedOnly,
       variation,

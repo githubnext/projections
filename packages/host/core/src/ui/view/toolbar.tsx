@@ -73,7 +73,7 @@ export function ViewToolbar({
   const features = props.features
   const on = (name: Exclude<keyof ProjectionFeatures, 'modes'>) => featureOn(features, name)
   // The scope beside the mode: which part of the comparison, as the mode is how its revisions relate.
-  const showScope = comparing && on('changesOnly')
+  const showScope = comparing && p.changesScope && on('changesOnly')
   const row = useRef<HTMLDivElement>(null)
   const {plan, sliderMin, sliderFitMin} = useToolbarLayout(
     row,

@@ -13,20 +13,22 @@ import type {RequestChange, ValueOf} from './controllable.js'
 import {selector, type Selector} from './memo.js'
 import type {ProjectionController} from './types.js'
 
+const none: readonly Row[] = []
+
 function matches(row: Row, query: string): boolean {
   return !query || `${row.id} ${row.label} ${row.kind} ${row.summary ?? ''}`.toLocaleLowerCase().includes(query)
 }
 
 /**
  * The scope and filters in effect. The scope is the noise (varied only, regenerated only, or both) or the changes
- * (`changesOnly`), else everything; the noise wins when an embedder sets both. The summary filter and find narrow
- * within the scope.
+ * (`changesOnly`, when the renderer honors the Changes scope: `changesScope`), else everything; the noise wins when an
+ * embedder sets both. The summary filter and find narrow within the scope.
  */
-export function filterState(comparing: boolean, value: ValueOf) {
+export function filterState(comparing: boolean, value: ValueOf, changesScope = true) {
   const variedOnly = comparing && value('variedOnly')
   const regeneratedOnly = comparing && value('regeneratedOnly')
   const noise = variedOnly || regeneratedOnly
-  const changesOnly = comparing && !noise && value('changesOnly')
+  const changesOnly = comparing && !noise && changesScope && value('changesOnly')
   const scope: ViewScope = noise ? 'noise' : changesOnly ? 'changes' : 'all'
   return {scope, variedOnly, regeneratedOnly, summaryFilter: value('summaryFilter') ?? null, changesOnly, search: value('search')}
 }
@@ -75,7 +77,7 @@ export interface RowFilter {
  * changes, and every item of both revisions, so All is more than Changes whenever Changes hides any.
  */
 export function createRowFilter(): Selector<
-  [rows: readonly Row[], subject: ViewSubject, state: FilterState, summary: readonly SummaryFigure[]],
+  [rows: readonly Row[], subject: ViewSubject, state: FilterState, summary: readonly SummaryFigure[], changesScope?: boolean],
   RowFilter
 > {
   return selector(({memo}) => {
@@ -137,7 +139,7 @@ export function createRowFilter(): Selector<
       counts,
       hidden,
     }))
-    return (rows, subject, state, summary) => {
+    return (rows, subject, state, summary, changesScope = true) => {
       const {variedOnly, regeneratedOnly, summaryFilter, search} = state
       const query = search.trim().toLocaleLowerCase()
       const unchanged = unchangedOf(rows)
@@ -146,7 +148,8 @@ export function createRowFilter(): Selector<
       const kept = keptOf(summaryFilter, query)
       const visibleRows = visibleOf(scopedRows, kept)
       const filter = filterOf(query, search, scope, summaryFilter, rows, kept, visibleRows, scopedRows)
-      const hidden = hiddenOf(hiddenRowsOf(rows, subject, unchanged), summary)
+      // A renderer that ignores the Changes scope shows everything, so nothing is said to be hidden.
+      const hidden = hiddenOf(changesScope ? hiddenRowsOf(rows, subject, unchanged) : none, summary)
       return resultOf(visibleRows, filter, countsOf(rows, summary, hidden), hidden)
     }
   })

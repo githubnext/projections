@@ -218,7 +218,7 @@ export function settingsModel(p: ProjectionController, features?: SettingsFeatur
   const submenu = (id: string, label: string, entries: SettingsEntry[], detail = choiceDetail(entries)) => {
     if (entries.length) submenus.push({type: 'submenu', id, label, detail, groups: submenuGroups(id, label, entries)})
   }
-  if (p.comparing && on(features, 'changesOnly')) submenu('scope', 'Show', [scopeChoice(p)])
+  if (p.comparing && p.changesScope && on(features, 'changesOnly')) submenu('scope', 'Show', [scopeChoice(p)])
   if (p.comparing && on(features, 'highlighting')) {
     submenu('highlighting', 'Highlight changes', [
       {

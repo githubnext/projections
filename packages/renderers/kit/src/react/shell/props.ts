@@ -212,7 +212,9 @@ export interface MountOptions {
    * shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every
    * item. A subset renderer that needs more to place a change than its relationships' endpoints and containers (a
    * package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given
-   * every item, the changes in scope and its renderer name; they show as context.
+   * every item, the changes in scope and its renderer name; they show as context. Passing it declares the
+   * `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares
+   * `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope.
    */
   scope?:
     | {layout: 'fold'}

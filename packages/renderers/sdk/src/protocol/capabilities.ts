@@ -14,6 +14,7 @@ const flags = [
   'anchors',
   'scrollSync',
   'filter',
+  'changesScope',
   'context',
   'annotations',
   'properties',

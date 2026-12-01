@@ -507,7 +507,11 @@ export function View(props: RendererProps) {
 - **Changes scope** — When `scope` (`RendererProps.scope`, wired through
   `useTableProps`) hides unchanged rows, each contiguous hidden run collapses in
   sorted order into a single `Fold` row ("12 unchanged languages", using `noun`)
-  that expands in place and shares the table's border rule.
+  that expands in place and shares the table's border rule. A renderer that
+  folds this way (or with `useFolds`) declares
+  `capabilities: {changesScope: true}`; one passing `MountOptions.scope`
+  declares it already. Without it the host opens comparisons on All, so it never
+  says rows are hidden that are drawn.
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).

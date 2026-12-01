@@ -8,7 +8,7 @@ import {textDiffFacts, textDiffNouns} from './summary.js'
 mountRenderer(TextDiffView, {
   name: 'text-diff',
   accepts,
-  capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']},
+  capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff'], changesScope: true},
   nouns: textDiffNouns,
   facts: textDiffFacts,
 })

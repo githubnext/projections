@@ -59,7 +59,8 @@ scrolling synchronized between them.
 - `filter` (capability `filter`) carries `query`, `changesOnly`, `ids` (matching
   selection IDs, or `null`), and `scope` (what to lay out in Changes scope). Lay
   out `scope`, and visually recede anything excluded by `ids` without removing
-  or reflowing it.
+  or reflowing it. Declare `changesScope` once you honor `scope`: until then the
+  host opens comparisons on All and offers no Changes scope.
 - `hover` (capability `hover`) carries `id` or `null` for the entity currently
   pointed at in any pane.
 - `scroll` (capability `scrollSync`) carries `x` and `y` (CSS px, ≥ 0) and an
@@ -71,7 +72,7 @@ scrolling synchronized between them.
 **Renderer-to-host messages:**
 
 - `ready` declares
-  `capabilities {changeHighlighting: 'supported' | 'none', toggleableRelationships?, drawsRelationships?, ownTimeline?, hover?, anchors?, scrollSync?, filter?, context?, annotations?, properties?, comparisonModes?, pace?, controls?}`
+  `capabilities {changeHighlighting: 'supported' | 'none', toggleableRelationships?, drawsRelationships?, ownTimeline?, hover?, anchors?, scrollSync?, filter?, changesScope?, context?, annotations?, properties?, comparisonModes?, pace?, controls?}`
   (where the optional flags are booleans).
 - `rendered` acknowledges that the frame for `progress` has been painted.
 - `select` reports `id` or `null` plus an optional `path` (only valid when `id`
@@ -263,6 +264,7 @@ open.
 | `anchors` | It reports `anchor` for the selected and hovered entities |
 | `scrollSync` | It reports `viewport` and follows `scroll` |
 | `filter` | It de-emphasizes or hides items outside the host's `filter` |
+| `changesScope` | It lays out only the filter's `scope` in the Changes scope, folding or leaving out the rest. Without it the host opens comparisons on All and offers no Changes scope. Kit renderers passing `MountOptions.scope` declare it |
 | `context` | It reads a change's `context` in the comparison; without it the host strips `context` from `init`. Kit renderers declare it |
 | `annotations` | It draws the host's `annotations` on visible items, reports `annotation` when one is activated, and reports anchors for visible annotated items |
 | `properties` | It draws item properties and may report `select` with a `path` |

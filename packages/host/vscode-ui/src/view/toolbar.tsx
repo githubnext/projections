@@ -32,7 +32,7 @@ export function ViewToolbar(toolbarProps: ViewToolbarProps) {
   const {projection: p, props, features, modes, view, views, setView, root, fullscreen, beforeLabel, afterLabel} = toolbarProps
   const {on, showModeSwitch, showPlayback, showZoom, zoomControls, showVaried, collapsible} = toolbarContent(toolbarProps)
   // The scope beside the mode: which part of the comparison, as the mode is how its revisions relate.
-  const showScope = p.comparing && on('changesOnly')
+  const showScope = p.comparing && p.changesScope && on('changesOnly')
   const modeRegion = showModeSwitch || showScope
   const toolbar = useRef<HTMLDivElement>(null)
   const layout = useToolbarLayout(toolbar, {

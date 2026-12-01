@@ -301,6 +301,12 @@ export interface ProjectionController {
   scopeHidden: readonly ScopeHidden[]
   /** Whether the scope is `changes`. */
   changesOnly: boolean
+  /**
+   * Whether the Changes scope is offered: the renderer declares `changesScope` (with `filter`), or there is no renderer
+   * or it isn't ready yet. Without it the scope is All, whatever `changesOnly` was chosen, nothing is said to be hidden
+   * and hosts draw no scope switch.
+   */
+  changesScope: boolean
   /** Whether only the items that varied within tolerance are shown (see `variation`). */
   variedOnly: boolean
   /** Whether only the items whose generated values were regenerated from the same inputs are shown. */

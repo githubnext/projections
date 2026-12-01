@@ -90,6 +90,26 @@ test('a controlled setting is requested, not changed, until the embedder changes
   assert.equal(snapshot().scope, 'all')
 })
 
+test('a renderer that ignores the Changes scope opens on All, and nothing is said to be hidden', () => {
+  const {snapshot} = started()
+  // Until the renderer is ready, the Changes scope is kept pending.
+  assert.equal(snapshot().scope, 'changes')
+  report(snapshot, ready({capabilities: capabilities({filter: true})}))
+  const ignoring = snapshot()
+  assert.equal(ignoring.changesScope, false)
+  assert.equal(ignoring.scope, 'all')
+  assert.equal(ignoring.changesOnly, false)
+  assert.deepEqual(ignoring.scopeHidden, [])
+  assert.equal(ignoring.scopeCounts.hidden, 0)
+  assert.equal(ignoring.visibleRows.length, 2)
+
+  const honoring = started()
+  report(honoring.snapshot, ready({capabilities: capabilities({filter: true, changesScope: true})}))
+  assert.equal(honoring.snapshot().changesScope, true)
+  assert.equal(honoring.snapshot().scope, 'changes')
+  assert.equal(honoring.snapshot().scopeCounts.hidden, 1)
+})
+
 test('a chosen mode the ready renderer lacks becomes one it offers, and is reported', () => {
   const modes = []
   const {snapshot} = started({initialMode: 'diff', onModeChange: mode => modes.push(mode)})

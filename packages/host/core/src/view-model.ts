@@ -115,7 +115,7 @@ export interface ViewControls {
   modes: readonly ComparisonMode[]
   /** The mode switch: comparing, in the renderer's view, with more than one mode to offer. */
   modeSwitch: boolean
-  /** The scope switch (`scopeChoice`): comparing, with the `changesOnly` feature on. */
+  /** The scope switch (`scopeChoice`): comparing, with the `changesOnly` feature on and a renderer that honors it (`changesScope`). */
   scope: boolean
   /** Playback (see `ViewControlsOptions.playbackInViews`). */
   playback: boolean
@@ -131,7 +131,7 @@ export interface ViewControls {
 export function viewControls(
   projection: Pick<
     ProjectionController,
-    'comparing' | 'mode' | 'renderer' | 'availableModes' | 'controls' | 'rendererStatus' | 'variation'
+    'comparing' | 'changesScope' | 'mode' | 'renderer' | 'availableModes' | 'controls' | 'rendererStatus' | 'variation'
   >,
   {features, view, playbackInViews = 'animated'}: ViewControlsOptions,
 ): ViewControls {
@@ -144,7 +144,7 @@ export function viewControls(
   return {
     modes,
     modeSwitch: p.comparing && inRenderer && modes.length > 1,
-    scope: p.comparing && on('changesOnly'),
+    scope: p.comparing && p.changesScope && on('changesOnly'),
     playback: on('playback') && p.comparing && (p.mode === 'animated' || (playbackInViews === 'always' && view !== 'renderer')),
     zoom,
     zoomControls: zoom && p.rendererStatus !== 'failed' ? p.controls.filter(control => control.group === zoomControlGroup) : [],

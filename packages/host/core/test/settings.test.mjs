@@ -10,6 +10,7 @@ const projection = (overrides = {}) => ({
   mode: 'animated',
   reducedMotion: false,
   changesOnly: false,
+  changesScope: true,
   scope: 'all',
   scopeCounts: {changes: 2, all: 5, noise: 0},
   highlighting: 'animated',
@@ -71,6 +72,12 @@ test('the top level holds Show as and the scope; the rest are submenus', () => {
   const highlighting = model.groups[1].entries[1]
   assert.equal(highlighting.detail, 'During the transition')
   assert.equal(highlighting.groups[0].label, undefined)
+  // A renderer that ignores the Changes scope is offered no scope.
+  assert.deepEqual(submenuLabels(settingsModel(projection({changesScope: false}), {}, showAs)), [
+    'Highlight changes',
+    'Renderer',
+    'Playback',
+  ])
 })
 
 test('Playback is only offered animated, and Renderer only with a choice of renderers', () => {

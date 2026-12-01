@@ -43,6 +43,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const capabilities = {
     context: true,
     ...(interactive ? interactionCapabilities : {}),
+    // A renderer that says how the Changes scope reaches it honors the scope the filter carries.
+    ...(interactive && options.scope ? {changesScope: true} : {}),
     ...options.capabilities,
     ...(options.controls ? {controls: [...options.controls]} : {}),
   }

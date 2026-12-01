@@ -220,6 +220,13 @@ export interface RendererCapabilities {
   /** Whether the renderer honors the host's `filter`. */
   filter?: boolean
   /**
+   * Whether the renderer honors the Changes scope (the `filter`'s `scope`): it folds or leaves out what the scope
+   * doesn't show. Hosts open a comparison on Changes, offer the scope and say what it hides only for a renderer that
+   * declares it (with `filter`); without it, the renderer shows everything and the host opens on All. Kit renderers
+   * that pass `MountOptions.scope` declare it.
+   */
+  changesScope?: boolean
+  /**
    * Whether the renderer reads the comparison's change `context` (`Change.context`). Hosts strip `context` from the
    * comparison a renderer without it is sent, so a renderer that checks comparisons against an older schema, which
    * closes `Change`, keeps working. Kit renderers declare it.

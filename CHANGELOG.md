@@ -6,7 +6,7 @@ What changed in each release of Projections. A version's section is the body of 
 
 ### Fixes
 
-- **Git works inside the GitHub Copilot app** (#PR). Projections now passes `GIT_EXEC_PATH` and `GIT_TEMPLATE_DIR` to the Git it runs (and to a built-in extractor reading Git objects), so a Git bundled in an application finds its helpers. Before, in a partial (blobless) clone every lazy fetch failed with "git: 'remote-https' is not a git command", and so did every sweep cell. Custom extractors still don't receive them.
+- **Git works inside the GitHub Copilot app** (#243). Projections now passes `GIT_EXEC_PATH` and `GIT_TEMPLATE_DIR` to the Git it runs (and to a built-in extractor reading Git objects), so a Git bundled in an application finds its helpers. Before, in a partial (blobless) clone every lazy fetch failed with "git: 'remote-https' is not a git command", and so did every sweep cell. Custom extractors still don't receive them.
 
 ## v0.3.0
 

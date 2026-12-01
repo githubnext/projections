@@ -31,7 +31,7 @@ export interface ChipProps {
   emphasis?: number | undefined
   /** A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. */
   status?: StatusChange | undefined
-  /** A category's color (a CSS color, such as a palette's color for the item's category), as a dot before the label. */
+  /** A category's color (a CSS color, such as `useCategories`' `color(key)`), as a dot before the label. */
   dot?: string | undefined
   /** How much the chip asks for attention apart from its change (`Tone`). */
   tone?: Tone | undefined

@@ -407,9 +407,9 @@ useLegend(props.reportLegend, kinds.legend)
 ## Chips
 
 A chip is one small item as a pill: a tool, a binary, a tag. `Chip` draws an
-optional category `dot` (a CSS color, such as a palette's color for the item's
-category), its `label` (monospace as an identifier by default; `font="text"` for
-words), trailing content as its children (a count, a note), and a
+optional category `dot` (a CSS color, such as [`useCategories`](#categories)'
+`color(key)`), its `label` (monospace as an identifier by default; `font="text"`
+for words), trailing content as its children (a count, a note), and a
 [tone](#tones). `Chips` lays chips out as a wrapping list (`label` names it).
 
 - **Change.** `change` is the chip's own change (`added`, `removed`, `modified`,
@@ -431,7 +431,7 @@ words), trailing content as its children (a count, a note), and a
 ```tsx
 <Chips label="Tools" tabs>
   {tools.map(tool => (
-    <Chip key={tool.id} id={tool.id} onSelect={props.onSelect} label={tool.name} dot={kindColor(tool.kind)}
+    <Chip key={tool.id} id={tool.id} onSelect={props.onSelect} label={tool.name} dot={kinds.color(tool.kind)}
       change={classifyChange(tool)} status={tool} emphasis={props.emphasis(tool)} tone={tool.readOnly ? 'quiet' : 'default'}>
       {tool.calls}
     </Chip>

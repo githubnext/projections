@@ -61,31 +61,35 @@ pub fn exclusions(files: &[String], marked: &BTreeSet<String>) -> Vec<String> {
     // Marked files beside unmarked ones, by directory.
     let mut beside: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for file in marked {
-        // A glob's own metacharacters can't be escaped, so such paths are left in.
-        if file.contains(['*', '?', '[', ']', '{', '}']) {
-            continue;
-        }
         match ancestors(file).find(|directory| only_marked(directory)) {
-            Some(directory) => {
+            Some(directory) if literal(directory) => {
                 globs.insert(format!("{directory}/**"));
             }
+            Some(_) => {}
             None => beside.entry(parent(file)).or_default().push(file),
         }
     }
+    let mut unmarked: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for file in files.iter().filter(|file| !marked.contains(*file)) {
+        if beside.contains_key(parent(file)) {
+            unmarked.entry(parent(file)).or_default().push(file);
+        }
+    }
     for (directory, marked_files) in beside {
-        let unmarked: Vec<&str> = files
-            .iter()
-            .filter(|file| parent(file) == directory && !marked.contains(*file))
-            .map(String::as_str)
-            .collect();
-        match shared_glob(directory, &marked_files, &unmarked) {
+        match shared_glob(directory, &marked_files, unmarked.get(directory).map_or(&[], Vec::as_slice)) {
             Some(glob) => {
                 globs.insert(glob);
             }
-            None => globs.extend(marked_files.iter().map(|file| (*file).to_owned())),
+            None => globs.extend(marked_files.iter().filter(|file| literal(file)).map(|file| (*file).to_owned())),
         }
     }
     globs.into_iter().take(MAX_EXCLUSIONS).collect()
+}
+
+/// Whether a path has none of a glob's metacharacters, which can't be
+/// escaped: a path holding them is left in rather than matched by accident.
+fn literal(path: &str) -> bool {
+    !path.contains(['*', '?', '[', ']', '{', '}'])
 }
 
 /// A file's directory, `""` at the top.
@@ -117,6 +121,9 @@ fn shared_glob(directory: &str, marked: &[&str], unmarked: &[&str]) -> Option<St
     let (start, ending): (String, String) = (first[..prefix].iter().collect(), first[first.len() - suffix..].iter().collect());
     // A shared extension alone (`*.yml`) says nothing about what generated them.
     if start.is_empty() && ending.rfind('.').is_none_or(|dot| dot == 0) {
+        return None;
+    }
+    if !literal(directory) || !literal(&start) || !literal(&ending) {
         return None;
     }
     let glob = format!("{directory}{}{start}*{ending}", if directory.is_empty() { "" } else { "/" });
@@ -183,5 +190,9 @@ mod tests {
         files.push(".github/workflows/__check-by-hand.yml".to_owned());
         let globs = exclusions(&files, &marked);
         assert!(globs.contains(&".github/workflows/__check-0.yml".to_owned()), "{globs:?}");
+        // A metacharacter in a file's name doesn't keep its marked tree from collapsing.
+        let files: Vec<String> = ["vendor/a?.ts", "src/main.ts"].map(str::to_owned).to_vec();
+        let marked = BTreeSet::from(["vendor/a?.ts".to_owned()]);
+        assert_eq!(exclusions(&files, &marked), ["vendor/**"]);
     }
 }

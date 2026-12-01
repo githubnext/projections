@@ -104,18 +104,21 @@ for (const [name, subject] of Object.entries(subjects)) {
             })
         }, hole)
         expect(outside, where).toEqual([])
-        // Beside the list (a stage over 520px), the donut gives way to it rather than push the share area wider than
-        // its stage.
-        const overflow = await stage.frame
-          .locator('.statistics-share')
-          .evaluate(share => [share.scrollWidth - share.clientWidth, document.documentElement.scrollWidth - innerWidth])
-        if (width > 520) expect(Math.max(...overflow), `${where}: nothing scrolls sideways`).toBeLessThanOrEqual(1)
-        // The total shows once while the hole can hold its compact form (7rem); below that the hole is empty.
-        const donut = await stage.frame
-          .locator('.stat-rings, .stat-donut')
-          .first()
-          .evaluate(element => element.getBoundingClientRect().width)
-        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(donut > 112 ? 1 : 0)
+        // Beside the list, the donut gives way to it rather than push the share area wider than its stage. The layout
+        // and the compact total's threshold (7rem) are read from the frame, not assumed.
+        const layout = await stage.frame.locator('.statistics-share').evaluate(share => {
+          const donut = (share.querySelector('.stat-rings, .stat-donut') ?? share).getBoundingClientRect()
+          const list = (share.querySelector('.statistics-values') ?? share).getBoundingClientRect()
+          const root = document.documentElement
+          return {
+            beside: list.left >= donut.right - 1,
+            overflow: Math.max(share.scrollWidth - share.clientWidth, root.scrollWidth - root.clientWidth),
+            holds: donut.width > 7 * Number.parseFloat(getComputedStyle(root).fontSize),
+          }
+        })
+        if (layout.beside) expect(layout.overflow, `${where}: nothing scrolls sideways`).toBeLessThanOrEqual(1)
+        // The total shows once while the hole can hold its compact form; below that the hole is empty.
+        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(layout.holds ? 1 : 0)
       }
     })
   }

@@ -222,8 +222,8 @@ button.stat-hit:hover {
   font-variant-numeric: tabular-nums;
 }
 /* As the hole narrows, the lines under the total ("lines of code", "was 267") go first, then the total takes a size
-   down, then its compact form, and below 7rem, where even that wouldn't fit, the hole is empty: the total is the summary
-   bar's too. The widths fit the longest whole total (`999,999`, centre.tsx) and the longest compact one (`1.2K`) in the
+   down, then its compact form, and below 7rem, where even that wouldn't fit, the hole is empty; the summary bar still
+   shows the total. The widths fit the longest whole total (`999,999`, centre.tsx) and the longest compact one (`1.2K`) in the
    diff rings' hole, the narrower (inner radius 62 of 320), at its corners: browser/centre.spec.ts checks them against
    the circle. */
 .stat-centre-value.stat-centre-compact {

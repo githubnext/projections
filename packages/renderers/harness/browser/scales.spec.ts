@@ -31,7 +31,9 @@ test('the probe reads an ordered list in a canonical order and a scaled mark by 
     if (!found) throw new Error(`No sample of ${id}`)
     return found
   }
-  const [one, two, three] = ['probe:one', 'probe:two', 'probe:three'].map(sample)
+  const one = sample('probe:one')
+  const two = sample('probe:two')
+  const three = sample('probe:three')
   // The same items in either order read the same in an ordered list, and in their own order in another.
   expect(two.text).toBe(one.text)
   expect(two.paint).toBe(one.paint)

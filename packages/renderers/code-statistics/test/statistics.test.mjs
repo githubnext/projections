@@ -255,7 +255,7 @@ async function render(progress, highlighting, overrides = {}) {
 function slots(html) {
   return [
     ...html.matchAll(
-      /<div class="stat-slot[^"]*" data-statistics-id="([^"]+)" style="grid-template-rows:([\d.e-]+)fr;opacity:([\d.e-]+)"[^>]*>.*?class="stat-bar[^"]*" data-projections-category="[^"]+" style="width:([\d.e-]+)%;background:([^"]+)"/gu,
+      /<div class="stat-slot[^"]*" data-statistics-id="([^"]+)" style="grid-template-rows:([\d.e-]+)fr;opacity:([\d.e-]+)"[^>]*>.*?class="stat-bar[^"]*" data-projections-category="[^"]+" data-projections-scale="count" style="width:([\d.e-]+)%;background:([^"]+)"/gu,
     ),
   ].map(([, id, rows, opacity, width, colour]) => ({id, rows: Number(rows), opacity: Number(opacity), width: Number(width), colour}))
 }

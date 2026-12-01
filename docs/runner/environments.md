@@ -128,9 +128,12 @@ steps installed):
 import json, os, subprocess, sys
 
 raw = sys.stdin.buffer.read()
-checkout = json.loads(raw)["repository"].get("checkout")
+repository = json.loads(raw)["repository"]
+checkout = repository.get("checkout")
 bin_dir = "Scripts" if os.name == "nt" else "bin"
-python = os.path.join(checkout, ".venv", bin_dir, "python") if checkout else sys.executable
+# In a nested project, its own .venv is under repository.project.
+venv = os.path.join(checkout, repository.get("project", ""), ".venv") if checkout else None
+python = os.path.join(venv, bin_dir, "python") if venv else sys.executable
 here = os.path.dirname(os.path.abspath(__file__))
 sys.exit(subprocess.run([python, os.path.join(here, "extract.py")], input=raw).returncode)
 ```

@@ -39,8 +39,8 @@ impl Runner {
         let created = acquisition.run_argv(&create, root, None, 30_000, &host_environment);
         if created.as_ref().err().is_some_and(|error| {
             error
-                .downcast_ref::<std::io::Error>()
-                .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+                .downcast_ref::<super::StartFailure>()
+                .is_some_and(|failure| failure.error.kind() == std::io::ErrorKind::NotFound)
         }) {
             return created;
         }

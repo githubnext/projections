@@ -1,0 +1,122 @@
+/*
+ * Chips (`Chip`, `Chips`): a small item as a pill, the same metrics as a value pill. Its body is one line of labels
+ * (`pk-label`, so their capitals line up and centre): a category dot, a sign, the label and trailing content. A chip
+ * with a status tab reserves the tab's width in a zero-height row (`pk-chip-reserve`), so it is never narrower than
+ * its tab and keeps one width while the tab fades in and out.
+ */
+.pk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--projections-space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Room for a tab under every line (`<Chips tabs>`): under each line, and under the last. */
+.pk-chips[data-tabs] {
+  row-gap: calc(var(--pk-tab-height) + var(--projections-space-1));
+  column-gap: var(--projections-space-2);
+  padding-bottom: var(--pk-tab-height);
+}
+.pk-chip-item {
+  display: contents;
+}
+.pk .pk-chip {
+  --pk-chip-radius: var(--projections-radius-sm);
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--projections-label-padding-x);
+  border: var(--projections-border-width) solid var(--divider);
+  border-radius: var(--pk-chip-radius);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--projections-font-size-xs);
+  line-height: var(--projections-line-height);
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.pk button.pk-chip {
+  cursor: pointer;
+}
+.pk .pk-chip[data-change] {
+  border-color: color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), var(--divider));
+  background: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
+}
+.pk-chip-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  max-width: 100%;
+  min-width: 0;
+}
+.pk-chip-label {
+  min-width: 0;
+}
+/* A chip whose label is a value change (`ValueChange`) is framed by its two pills: it draws no frame of its own. */
+.pk .pk-chip:has(.pk-chip-label > .pk-value-change) {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+/* A label holding a value change holds its two pills, each centring its own text. */
+.pk .pk-chip-label.pk-label:has(> .pk-value-change) {
+  text-box: none;
+  padding-block: 0;
+}
+/*
+ * Removed: struck through and muted, painted or not, so removal never rests on color alone. Both fade with the
+ * chip's emphasis, so a removed chip at an endpoint reads plain.
+ */
+.pk .pk-chip[data-chip-change='removed'] .pk-chip-label {
+  color: color-mix(in srgb, var(--muted) calc(var(--emphasis, 1) * 100%), var(--text));
+  text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
+}
+.pk-chip-sign {
+  flex: none;
+  font-family: var(--font-mono);
+  font-weight: var(--projections-font-weight-semibold);
+  color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
+}
+/* No nested change colors: an unpainted chip, inside an item marked around it, says its change by its glyph alone. */
+.pk .pk-chip:not([data-change]) .pk-chip-sign {
+  color: var(--muted);
+}
+.pk-chip-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--projections-radius-full);
+}
+.pk-chip-trailing {
+  flex: none;
+  color: var(--muted);
+}
+.pk .pk-chip-reserve {
+  display: flex;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pk .pk-chip-reserve > .pk-status-tab-room {
+  position: static;
+  height: 0;
+}
+/* Selected: the part tint; the SDK's ring marks the chip's unit, so the chip draws no ring of its own. */
+.pk .pk-chip.pk-part.selected {
+  background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));
+}
+.pk .pk-chip:focus-visible {
+  outline: var(--projections-focus-ring-width) solid var(--focus);
+  outline-offset: var(--projections-focus-ring-offset);
+}

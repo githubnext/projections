@@ -144,7 +144,7 @@ test('a value change is the old value struck through in a removed pill, then the
   assert.equal(plain(html(createElement(ValueChange, {after: 'only'}))), 'now only')
 })
 
-test('change pills carry their sign, their change in words and, when selectable, their entity', () => {
+test('change pills are chips carrying their sign, their change in words and, when selectable, their entity', () => {
   const markup = html(
     createElement(ChangePills, {
       label: 'Dependencies',
@@ -152,24 +152,29 @@ test('change pills carry their sign, their change in words and, when selectable,
         {key: 'a', label: 'ILogger', change: 'unchanged'},
         {key: 'b', label: 'IClock', change: 'added', entityId: 'service:IClock'},
         {key: 'c', label: 'ICache', change: 'removed'},
+        {key: 'd', label: 'IStore', change: 'modified'},
       ],
       onSelect: noop,
       selectedId: 'service:IClock',
     }),
   )
-  assert.match(markup, /^<ul class="pk-change-pills" aria-label="Dependencies">/u)
-  assert.equal(plain(markup), 'ILogger+Added: IClock−Removed: ICache')
+  assert.match(markup, /^<ul class="pk-chips" aria-label="Dependencies"><li class="pk-chip-item">/u)
+  assert.equal(plain(markup), 'ILogger+Added: IClock−Removed: ICache~Modified: IStore')
   assert.match(
     markup,
-    /<button type="button" class="pk-change-pill pk-part selected" data-entity-id="service:IClock" aria-pressed="true" data-change="added">/u,
+    /<button type="button" class="pk-chip pk-part selected" data-change="added" data-chip-change="added" data-entity-id="service:IClock" aria-pressed="true">/u,
   )
   assert.match(
     markup,
-    /<span class="pk-change-pill" data-change="removed"><span class="pk-pill-sign pk-label" aria-hidden="true">−<\/span>/u,
+    /<span class="pk-chip" data-change="removed" data-chip-change="removed"><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">−<\/span>/u,
   )
   assert.match(
     markup,
-    /<span class="pk-change-pill"><span class="pk-pill-label pk-label">ILogger<\/span><\/span>/u,
+    /data-change="modified" data-chip-change="modified"[^>]*><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">~<\/span>/u,
+  )
+  assert.match(
+    markup,
+    /<span class="pk-chip"><span class="pk-chip-body"><span class="pk-chip-label pk-label">ILogger<\/span><\/span><\/span>/u,
     'unchanged pills are plain',
   )
 })

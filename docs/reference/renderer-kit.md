@@ -3945,10 +3945,9 @@ endpoints and with highlighting off.
 ChangePills(__0: { "className"?: string; "items": Array<PillItem>; "label": string; "onSelect"?: undefined | { (id: string): void }; "selectedId"?: null | string | undefined }): Element
 ```
 
-A list whose items arrive and leave, as pills: added ones with `+` in the
-added hue, removed ones with `−` struck through in the removed hue, and
-unchanged ones plain, for context. Each says its change to assistive
-technology. Pills with an `entityId` are buttons that select it.
+A list whose items arrive, leave or change, as chips (`Chip`): added ones with `+` in the added hue, removed ones
+with `−` struck through in the removed hue, modified ones with `~` in the modified hue, and unchanged ones plain, for
+context. Each says its change to assistive technology. Pills with an `entityId` are buttons that select it.
 
 ### `ChangeStatus`
 
@@ -3959,6 +3958,53 @@ ChangeStatus(__0: { "change": { "renamed"?: false | true | undefined; "status": 
 A change-status cell of fixed width, for table-like rows that keep their
 status in a column: reserved on every row, filled while the change is
 emphasized. `width` defaults to room for one part (`~ Modified`).
+
+### `Chip`
+
+```ts
+Chip(__0: ChipProps): Element
+```
+
+One small item as a pill: an optional category dot, its label (monospace by default) and trailing content, in a
+neutral edge. A changed chip is painted in its change's hue (fading with `emphasis`), struck through when removed,
+and can carry its sign and a status tab; assistive technology hears its change in words. With `id` and `onSelect`
+it is a button that selects the item.
+
+### `ChipProps`
+
+```ts
+interface ChipProps
+```
+
+Props of `Chip`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `change` | `"change"?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The chip's own change. Unchanged (the default) draws it plain. |
+| `children` | `"children"?: Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise \| Promise<ReactNode> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| Promise<ReactNode> \| ReactElement \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined` | What follows the label: a count, a note. |
+| `className` | `"className"?: string \| undefined` | More classes on the chip. |
+| `description` | `"description"?: string \| undefined` | Extra words for assistive technology, after the label. |
+| `dot` | `"dot"?: string \| undefined` | A category's color (a CSS color, such as a palette's color for the item's category), as a dot before the label. |
+| `emphasis` | `"emphasis"?: number \| undefined` | How strongly the change is shown (`RendererProps.emphasis`), 0 to 1: the hue and the status tab fade with it. Left out, the chip follows the `--emphasis` of the item around it (fully shown when there is none). |
+| `font` | `"font"?: "code" \| "text" \| undefined` | `code` (the default) sets the label in the monospace font as an identifier; `text` keeps the UI font. |
+| `id` | `"id"?: string \| undefined` | Makes the chip a button that selects this ID (`data-entity-id`), with `onSelect`. |
+| `label` | `"label": Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise \| Promise<ReactNode> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| Promise<ReactNode> \| ReactElement \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined` | What the chip names. |
+| `onSelect` | `"onSelect"?: undefined \| { (id: string): void }` | Selects the chip's item (`RendererProps.onSelect`). |
+| `paint` | `"paint"?: false \| true \| undefined` | Paints the change: the chip's edge and fill in its hue (the default). Turn it off for a chip that arrives or leaves with an item already marked around it, so change colors never nest; its sign and words still say it. |
+| `selected` | `"selected"?: false \| true \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
+| `sign` | `"sign"?: false \| true \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does. |
+| `status` | `"status"?: undefined \| { "renamed"?: false \| true \| undefined; "status": "added" \| "modified" \| "removed" \| "unchanged"; "varied"?: Array<Varied> \| undefined }` | A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. |
+| `tone` | `"tone"?: "default" \| "flag" \| "quiet" \| undefined` | How much the chip asks for attention apart from its change (`Tone`). |
+| `unit` | `"unit"?: false \| true \| undefined` | Marks the chip as a ring unit of its own (`data-projections-unit`), for a chip that is an item. By default a selectable chip is a part (`pk-part`) of the unit around it. |
+
+### `Chips`
+
+```ts
+Chips(__0: { "children": Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined> | Promise<ReactNode> | ReactElement | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined; "className"?: string | undefined; "label": string; "tabs"?: false | true | undefined }): Element
+```
+
+Chips in a wrapping list, each a list item. `tabs` keeps a status tab's room under every line, so nothing moves
+when a chip's status appears.
 
 ### `ContentView`
 
@@ -4459,7 +4505,7 @@ One pill of a `ChangePills` list.
 
 | Member | Signature | Description |
 |---|---|---|
-| `change` | `"change"?: "added" \| "removed" \| "unchanged"` | Added and removed pills carry a + or − sign and their hue; unchanged ones are plain. |
+| `change` | `"change"?: "added" \| "modified" \| "removed" \| "unchanged"` | Changed pills carry a sign (+, − or ~) and their hue; unchanged ones are plain. |
 | `entityId` | `"entityId"?: string` | Makes the pill a selectable part (`data-entity-id`), activated with `onSelect`. |
 | `key` | `"key": string` | React key for the pill: unique within the list and stable across renders. |
 | `label` | `"label": Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise \| Promise<ReactNode> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| Promise<ReactNode> \| ReactElement \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined` | The pill's content. |

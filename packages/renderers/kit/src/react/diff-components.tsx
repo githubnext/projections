@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {Chip, Chips} from './chip.js'
 
 /**
  * A value that changed: the old one struck through in a removed pill, then
@@ -56,17 +57,16 @@ export interface PillItem {
   key: string
   /** The pill's content. */
   label: ReactNode
-  /** Added and removed pills carry a + or − sign and their hue; unchanged ones are plain. */
-  change?: 'added' | 'removed' | 'unchanged'
+  /** Changed pills carry a sign (+, − or ~) and their hue; unchanged ones are plain. */
+  change?: 'added' | 'removed' | 'modified' | 'unchanged'
   /** Makes the pill a selectable part (`data-entity-id`), activated with `onSelect`. */
   entityId?: string
 }
 
 /**
- * A list whose items arrive and leave, as pills: added ones with `+` in the
- * added hue, removed ones with `−` struck through in the removed hue, and
- * unchanged ones plain, for context. Each says its change to assistive
- * technology. Pills with an `entityId` are buttons that select it.
+ * A list whose items arrive, leave or change, as chips (`Chip`): added ones with `+` in the added hue, removed ones
+ * with `−` struck through in the removed hue, modified ones with `~` in the modified hue, and unchanged ones plain, for
+ * context. Each says its change to assistive technology. Pills with an `entityId` are buttons that select it.
  */
 export function ChangePills({
   items,
@@ -83,46 +83,18 @@ export function ChangePills({
   className?: string
 }) {
   return (
-    <ul className={`pk-change-pills${className ? ` ${className}` : ''}`} aria-label={label}>
-      {items.map(item => {
-        const change = item.change && item.change !== 'unchanged' ? item.change : undefined
-        const content = (
-          <>
-            {change && (
-              <span className="pk-pill-sign pk-label" aria-hidden="true">
-                {change === 'added' ? '+' : '−'}
-              </span>
-            )}
-            {change && <span className="sr-only">{change === 'added' ? 'Added: ' : 'Removed: '}</span>}
-            <span className="pk-pill-label pk-label">{item.label}</span>
-          </>
-        )
-        const selected = item.entityId !== undefined && selectedId === item.entityId
-        return (
-          <li key={item.key} className="pk-change-pill-item">
-            {item.entityId !== undefined && onSelect ? (
-              <button
-                type="button"
-                className={`pk-change-pill pk-part${selected ? ' selected' : ''}`}
-                data-entity-id={item.entityId}
-                aria-pressed={selected}
-                {...(change ? {'data-change': change} : {})}
-                onClick={event => {
-                  event.stopPropagation()
-                  onSelect(item.entityId!)
-                }}
-              >
-                {content}
-              </button>
-            ) : (
-              <span className="pk-change-pill" {...(change ? {'data-change': change} : {})}>
-                {content}
-              </span>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <Chips label={label} className={className}>
+      {items.map(item => (
+        <Chip
+          key={item.key}
+          label={item.label}
+          font="text"
+          change={item.change ?? 'unchanged'}
+          sign
+          {...(item.entityId !== undefined && onSelect ? {id: item.entityId, onSelect, selected: selectedId === item.entityId} : {})}
+        />
+      ))}
+    </Chips>
   )
 }
 

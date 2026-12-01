@@ -86,13 +86,13 @@ test('the diff draws each workflow once in its group, with each section’s dire
   const card = renderer.frame.locator(`[data-entity-id="${bot}"]`)
   const section = (id: string) => card.locator(`.aw-section[data-section="${id}"]`)
   await expect(section('loads').locator('.aw-direction')).toHaveText('Widened')
-  await expect(section('loads').locator('.pk-change-pill[data-change="removed"]')).toContainText('skills/check-links')
-  await expect(section('repos').locator('.pk-change-pill[data-change="added"]')).toHaveText(/octo-org\/docs-site/u)
+  await expect(section('loads').locator('.pk-chip[data-change="removed"]')).toContainText('skills/check-links')
+  await expect(section('repos').locator('.pk-chip[data-change="added"]')).toHaveText(/octo-org\/docs-site/u)
   // A limit that moves reads old → new: in one pill when short, as the old pill leaving and the new arriving when not.
   const examples = renderer.frame.locator('[data-entity-id="workflow:.github/workflows/docs-bot-examples.md"]')
   await expect(examples.locator('.aw-section[data-section="budgets"] .pk-value-change')).toHaveText(/60 min.*30 min/u)
-  await expect(section('budgets').locator('.pk-change-pill[data-change="removed"]')).toHaveText(/2,000/u)
-  await expect(section('budgets').locator('.pk-change-pill[data-change="added"]')).toHaveText(/5,000/u)
+  await expect(section('budgets').locator('.pk-chip[data-change="removed"]')).toHaveText(/2,000/u)
+  await expect(section('budgets').locator('.pk-chip[data-change="added"]')).toHaveText(/5,000/u)
   // A lock state that changes reads old → new on the card's meta line.
   const lock = renderer.frame.locator(`[data-entity-id="${triage}"] .aw-meta .pk-value-change`)
   await expect(lock.locator('[data-change="removed"] .aw-lock')).toHaveText('Lock current')
@@ -106,8 +106,8 @@ test('side by side, each pane draws its own revision without the diff’s signs,
   const renderer = await open(page, {comparison, mode: 'after'})
   await layout(renderer)
   const card = renderer.frame.locator(`[data-entity-id="${bot}"]`)
-  await expect(card.locator('.aw-section[data-section="loads"] .pk-change-pill')).not.toContainText(['check-links'])
-  await expect(card.locator('.pk-pill-sign').first()).toBeHidden()
+  await expect(card.locator('.aw-section[data-section="loads"] .pk-chip')).not.toContainText(['check-links'])
+  await expect(card.locator('.pk-chip-sign').first()).toBeHidden()
   await renderer.seek(1, {highlighting: 0})
   await expect(card.locator('.aw-direction')).toHaveCount(0)
 })
@@ -118,7 +118,7 @@ test('the default comparator still marks every entry, without directions', async
   await expect.poll(() => facts(renderer)).toEqual(['1 lock file out of date'])
   const card = renderer.frame.locator(`[data-entity-id="${bot}"]`)
   await expect(card.locator('.aw-direction')).toHaveCount(0)
-  await expect(card.locator('.pk-change-pill[data-change="added"]').first()).toBeVisible()
+  await expect(card.locator('.pk-chip[data-change="added"]').first()).toBeVisible()
 })
 
 test('the matrix marks capabilities that arrive and leave, and selects a workflow from its row', async ({page}) => {

@@ -365,9 +365,9 @@ Building a solid diff mode takes seven steps:
      arrow) the new value in an added pill, read to assistive tech as "was …,
      now …". `SvgValueChange` provides the SVG single-line equivalent
      (`pk-svg-was`, `pk-svg-arrow`, `pk-svg-now`).
-   - `ChangePills({items, label, onSelect?, selectedId?})` renders added and
-     removed list items as `+` / `−` pills with worded changes alongside plain
-     unchanged items for context. Pills with an `entityId` are selectable parts.
+   - `ChangePills({items, label, onSelect?, selectedId?})` renders changed list
+     items as `+` / `−` / `~` chips (`Chip`), worded, beside plain unchanged
+     ones. Pills with an `entityId` are selectable parts.
    - `fieldChanges(before, after, {fields})` and
      `fieldLines(row, {fields, exclude, object})` extract differing fields
      (`formatValue` formats values as extracted; `sameValue` compares

@@ -335,8 +335,8 @@ for domain meaning that isn't a change between revisions:
   removed item's text stays muted).
 - `default` is everything else, and adds nothing.
 
-`Text` and `DataTable` (`tone={item => …}`, from the version a row shows) take a
-`tone`. Anything else spreads `toneAttributes(tone)` (from
+`Text`, `Chip` and `DataTable` (`tone={item => …}`, from the version a row
+shows) take a `tone`. Anything else spreads `toneAttributes(tone)` (from
 `@githubnext/projections/kit`), which sets `data-projections-tone` on an HTML
 element or SVG text. A tone stays neutral: it never uses a change hue, a dashed
 edge, or opacity, so it never reads as added, removed, or modified. Change
@@ -403,6 +403,44 @@ useLegend(props.reportLegend, kinds.legend)
 // …
 {kinds.swatch(kindOf(tool) ?? 'other')}
 ```
+
+## Chips
+
+A chip is one small item as a pill: a tool, a binary, a tag. `Chip` draws an
+optional category `dot` (a CSS color, such as a palette's color for the item's
+category), its `label` (monospace as an identifier by default; `font="text"` for
+words), trailing content as its children (a count, a note), and a
+[tone](#tones). `Chips` lays chips out as a wrapping list (`label` names it).
+
+- **Change.** `change` is the chip's own change (`added`, `removed`, `modified`,
+  `renamed`). A changed chip is painted in its hue, a removed one struck through
+  and muted, all fading with `emphasis` (or, left out, the `--emphasis` of the
+  item around it), so a chip at an endpoint reads plain. Assistive technology
+  hears the change in words. `sign` adds the diff's `+`, `−` or `~` before the
+  label. Set `paint={false}` for a chip that arrives or leaves with an item
+  already marked around it, so change colors never nest: its sign and words
+  still say it.
+- **Status tab.** `status` hangs a `StatusTab` of that change under the chip,
+  fading with `emphasis`. The chip reserves the tab's width at every frame, so
+  it is never narrower than its tab and never changes width; put such chips in
+  `<Chips tabs>`, which keeps the tab's room under every line.
+- **Selection.** With `id` and `onSelect` a chip is a button that selects the
+  item. It is a part (`pk-part`) of the unit around it, or, with `unit`, a ring
+  unit of its own.
+
+```tsx
+<Chips label="Tools" tabs>
+  {tools.map(tool => (
+    <Chip key={tool.id} id={tool.id} onSelect={props.onSelect} label={tool.name} dot={kindColor(tool.kind)}
+      change={classifyChange(tool)} status={tool} emphasis={props.emphasis(tool)} tone={tool.readOnly ? 'quiet' : 'default'}>
+      {tool.calls}
+    </Chip>
+  ))}
+</Chips>
+```
+
+`ChangePills` is a `Chips` list of signed chips for a list whose items arrive,
+leave or change.
 
 ## Data tables
 

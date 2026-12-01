@@ -28,7 +28,7 @@
   color: var(--muted);
 }
 /* A side-by-side pane tints the entries that differ from the other revision, without the diff's signs. */
-.aw-view:not([data-side='diff']) .pk-pill-sign {
+.aw-view:not([data-side='diff']) .pk-chip-sign {
   display: none;
 }
 /* An entry's words and code spans wrap as one run inside its pill. */
@@ -63,12 +63,12 @@
  * In a pill the lock is the label: its words are one (`pk-label`), and its icon centres beside them, both on whole
  * pixels, so the pill's own label holds the lock's box rather than trimming a line around it.
  */
-.pk .pk-pill-label.pk-label:has(> .aw-lock) {
+.pk .pk-chip-label.pk-label:has(> .aw-lock) {
   display: flex;
   text-box: none;
   padding-block: 0;
 }
-.pk-pill-label > .aw-lock {
+.pk-chip-label > .aw-lock {
   align-items: center;
 }
 .aw-lock:not([data-lock='current']) {

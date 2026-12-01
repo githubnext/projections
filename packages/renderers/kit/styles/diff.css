@@ -25,7 +25,7 @@
 
 /*
  * Change pills: an old value struck through in the removed hue above (or before) the new one in the added hue
- * (`ValueChange`), and lists whose items arrive and leave (`ChangePills`). Data is shown verbatim.
+ * (`ValueChange`). Lists whose items arrive and leave (`ChangePills`) are chips (`chips.css`). Data is shown verbatim.
  */
 .pk-value-change {
   display: inline-flex;
@@ -43,18 +43,6 @@
 }
 .pk-value-arrow {
   color: var(--muted);
-}
-.pk-change-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--projections-space-1);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pk-change-pill-item {
-  display: contents;
 }
 .pk .pk-change-pill {
   appearance: none;
@@ -76,41 +64,12 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-/* A pill whose label is a value change (`ValueChange`) is framed by its two pills: it draws no frame of its own around them. */
-.pk .pk-change-pill:has(> .pk-pill-label > .pk-value-change) {
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-/* A label holding a value change holds its two pills, each centring its own text. */
-.pk .pk-pill-label.pk-label:has(> .pk-value-change) {
-  text-box: none;
-  padding-block: 0;
-}
-.pk button.pk-change-pill {
-  cursor: pointer;
-}
 .pk .pk-change-pill[data-change] {
   border-color: color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), var(--divider));
   background: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
 }
-.pk .pk-change-pill[data-change='removed'] :is(.pk-pill-label),
 .pk del.pk-change-pill {
   text-decoration: line-through;
-}
-.pk-pill-sign {
-  flex: none;
-  font-family: var(--font-mono);
-  font-weight: var(--projections-font-weight-semibold);
-  color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
-}
-/* Selected: the part tint; the SDK's ring marks the pill's unit, so the pill draws no ring of its own. */
-.pk .pk-change-pill.selected {
-  background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));
-}
-.pk .pk-change-pill:focus-visible {
-  outline: var(--projections-focus-ring-width) solid var(--focus);
-  outline-offset: var(--projections-focus-ring-offset);
 }
 
 /* `SvgValueChange`: old struck in the removed hue, an arrow, then the new value in the added hue. */

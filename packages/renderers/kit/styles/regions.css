@@ -145,7 +145,7 @@
  * tab hands back a neutral corner and edge rather than leaving the pill open.
  */
 .pk :has(> .pk-status-tab-room > .pk-status-tab) {
-  --pk-tab-corner: calc(var(--projections-radius) * (1 - var(--emphasis, 1)));
+  --pk-tab-corner: calc(var(--pk-chip-radius, var(--projections-radius)) * (1 - var(--emphasis, 1)));
   border-end-start-radius: var(--pk-tab-corner);
 }
 .pk :has(> .pk-status-tab-room[data-flush] > .pk-status-tab) {

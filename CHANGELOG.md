@@ -68,7 +68,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - `text-diff`: long lines wrap in one column, two, and one revision (#144).
 - `runtime-policy`: the Changes scope keeps what a changed row's chips name (#83).
 - `agentic-workflows`: the capability matrix has slanted headings (#184).
-- `code-statistics`: the share chart fills a frame the host sizes (#178).
+- `code-statistics`: the share chart fills a frame the host sizes and stands on the stage without a panel; a tool's variant (TSX) keeps its own colour; a modified row whose counts didn't change says what did (`edited, same line counts`, `+2 comment lines`); and the diff rings show tiny slices (#178, #200).
 - Nested groups have concentric radii, and a group's border stays whole around its corners (#82).
 
 ### Renderer kit and SDK
@@ -82,6 +82,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - `useStageInsetBottom`, `useStageCover`, `useCoveredPadding` and `useScrolledPadding` keep content clear of the floating foot and utility area (#58, #150, #155).
 - The SDK's `presentation` adds `changeContext`, `rowContexts`, `scopeRows`, `isContainment` and `viewScopes` (#15, #36).
 - The kit keeps the filter a host sends with its documents (#171).
+- `languageCategory` keeps a tool's variant (TSX) as its own category instead of folding it into its language's, and `categoryPalette` gives a language whose colour is nearly another's a free palette slot (#200).
 
 ### Authoring
 
@@ -98,6 +99,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 
 - Covers and whole-pixel measurements use the frame's own pixels under a page's transform (#196).
 - Graphs keep their opening view while a new scope is laid out (#131).
+- A canvas whose fitted text falls within the opening check's 0.05px of the 8px floor opens fitted, as the check requires, instead of zooming a hair (#200).
 - Repository-controlled text is read in linear time (code scanning's ReDoS and wildcard alerts) (#48).
 
 ## v0.2.0

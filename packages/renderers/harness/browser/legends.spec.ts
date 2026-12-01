@@ -25,8 +25,9 @@ async function settledLegend(stage: StageHandle) {
 
 const expected = [
   {scenario: 'file-packing/sample-app', title: 'Languages and file types, sized by bytes'},
-  // One line of swatches whose meanings need no heading.
-  {scenario: 'dependency-injection/scoring', title: undefined},
+  // One line of swatches whose meanings need no heading: the alias's dotted line. A composition with no alias (and
+  // dependency-injection/scoring has none) sends an empty legend, as each card names its lifetime itself.
+  {scenario: 'dependency-injection/nestjs-orders', title: undefined},
 ]
 
 for (const {scenario, title} of expected) {

@@ -37,7 +37,12 @@ const cardState = (card: Element): CardState => {
   return {
     outlined,
     ring: {state, inside: state === 'none' || inside},
-    lifetime: getComputedStyle(card.querySelector('.di-lifetime')!).stroke,
+    // The mark's blocks: their fill, or their edge when hollow (no registration resolves the implementation).
+    lifetime: (() => {
+      const mark = card.querySelector('.di-lifetime > rect')!
+      const paint = getComputedStyle(mark)
+      return paint.fill === 'none' ? paint.stroke : paint.fill
+    })(),
   }
 }
 

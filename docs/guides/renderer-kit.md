@@ -507,8 +507,8 @@ Build categories with `fileCategory(path)` (Linguist language grouped by parent,
 falling back to `.ext` or "No extension"), `languageCategory(name)` (for
 tool-reported language names), or `plainCategory(key)`. Each entry provides
 `paint` for CSS and `swatch` for the host legend (`{color}` for languages,
-`{token}` otherwise), and `paletteLegend(palette, title)` formats the legend for
-the host. Your renderer receives `colorMode` in `RendererProps`.
+`{token}` otherwise), `paletteLegend` makes the host legend, and
+[`useCategories`](renderer-kit-components.md#categories) does both for rows.
 
 ## Styles
 

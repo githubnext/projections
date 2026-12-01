@@ -53,6 +53,8 @@ export * from './zoom.js'
 export * from './palette.js'
 export * from './tone.js'
 export * from './shared-scale.js'
+export * from './categories.js'
+export * from './count-fact.js'
 export {
   variedBeyond,
   variedBeyondLabel,

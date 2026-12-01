@@ -310,3 +310,16 @@
   display: flex;
   flex-wrap: wrap;
 }
+
+/* A category's color as a dot (`Swatch`): a small circle, never shrunk by its row. */
+.pk .pk-swatch {
+  display: inline-block;
+  flex: none;
+  width: var(--projections-space-2);
+  height: var(--projections-space-2);
+  border-radius: var(--projections-radius-full);
+}
+.pk .pk-swatch[data-size='md'] {
+  width: var(--projections-space-3);
+  height: var(--projections-space-3);
+}

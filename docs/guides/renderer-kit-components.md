@@ -76,7 +76,9 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
     `icon` picks from the SDK vocabulary (`breaking`, `upgraded`, `enforced`),
     `ids` makes the fact clickable as a filter, `added`/`removed`/`modified`
     show comparison deltas in change colors (use `summaryChange(was, now)` for a
-    net measure delta like `39,882 lines of code +2,056`), and `description`
+    net measure delta like `39,882 lines of code +2,056`, and
+    `countFact(model.entities, {id, noun, key})` for a count of distinct keys on
+    After, with the keys the comparison added and removed), and `description`
     sets the tooltip (for example, the classification rules). The shell appends
     facts after kind counts and enforces protocol limits—if a fact references
     too many items, it keeps its count and drops its filter.
@@ -374,6 +376,31 @@ const lines = (entity: Entity) => entity.data?.lines as number | undefined
 const {scale} = useSharedScale(props.model, lines)
 // …
 <span className="bar" {...scaleAttributes('lines')} style={{width: `${scale(lines(item) ?? 0) * 100}%`}} />
+
+## Categories
+
+For items colored by a category (a language, a tool kind, a team),
+`useCategories(rows, key, {title, colorMode})` colors each category from the
+kit's categorical palette, ranked over both revisions, so a category keeps its
+color and its place in the legend from Before to After and at every progress.
+Pass the comparison rows (`model.entities`) and a stable `key(item)` that
+returns a category key, a `Category` (`languageCategory(name)` keeps a
+language's own color) or `undefined`. Items rank by count over both revisions,
+or by `weight(item)`; `distinct` and `pinned` are `categoryPalette`'s options.
+
+It returns `color(key)` (CSS paint), `legend` (report it with
+`useLegend(props.reportLegend, legend)`), `swatch(key)` (a dot in the category's
+color, the `Swatch` component) and the `palette` itself. Everything painted with
+a category's color carries `data-projections-category`, as `Swatch` does, so the
+checks read it as a categorical color rather than a change. `categoriesOf` is
+the same without React.
+
+```tsx
+const kindOf = (tool: Entity) => tool.data?.kind as string | undefined
+const kinds = useCategories(props.model.entities, kindOf, {title: 'Tool kinds', colorMode: props.colorMode})
+useLegend(props.reportLegend, kinds.legend)
+// …
+{kinds.swatch(kindOf(tool) ?? 'other')}
 ```
 
 ## Data tables

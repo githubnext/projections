@@ -441,6 +441,62 @@ The narrowest and widest graph card, in card units (the widest grows by an icon'
 `graphCardWidth`), so a graph of short names packs densely and its layers stay aligned;
 text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
 
+### `Categories`
+
+```ts
+interface Categories
+```
+
+What `categoriesOf` returns.
+
+| Member | Signature | Description |
+|---|---|---|
+| `color` | `"color": { (key: string): string }` | A category key's color, as CSS paint; the neutral "other" color for a key the items don't have. |
+| `legend` | `"legend": RendererLegend` | The host's legend: the categories ranked over both revisions. Report it with `useLegend`. |
+| `palette` | `"palette": Palette` | The palette, for anything beyond the color and the legend (`Palette.entry`, `Palette.ranked`). |
+
+### `categoriesOf`
+
+```ts
+categoriesOf<T>(rows: Iterable<CategorizedRow<T>, any, any>, key: { (item: T): Category | string | undefined }, options: CategoriesOptions<T>): Categories
+```
+
+The categories of a set of comparison rows, colored from the kit's categorical palette (`categoryPalette`) and
+ranked over both revisions, so a category keeps its color, and its place in the legend, from Before to After and
+at every progress. `key` gives an item's category: a key, a `Category` (`languageCategory(name)` for a language's
+color) or `undefined` for none. Pass stable functions (defined outside the component, or memoized), so the palette
+is computed once per document.
+
+### `CategoriesOptions`
+
+```ts
+interface CategoriesOptions<T>
+```
+
+How `categoriesOf` colors and keys its categories.
+
+| Member | Signature | Description |
+|---|---|---|
+| `colorMode` | `"colorMode"?: "dark" \| "light"` | The host theme's color mode (`RendererProps.colorMode`), for language colors. |
+| `distinct` | `"distinct"?: false \| true` | Choose each color to stand as far as possible from those already used (`PaletteOptions.distinct`). |
+| `limit` | `"limit"?: number` | How many categories the legend names before "N other types"; 14 by default. |
+| `pinned` | `"pinned"?: ReadonlyMap<string, "border-width" \| "border-width-thick" \| "chart-1" \| "chart-10" \| "chart-11" \| "chart-12" \| "chart-13" \| "chart-14" \| "chart-15" \| "chart-16" \| "chart-2" \| "chart-3" \| "chart-4" \| "chart-5" \| "chart-6" \| "chart-7" \| "chart-8" \| "chart-9" \| "color-accent" \| "color-accent-emphasis" \| "color-accent-muted" \| "color-added" \| "color-added-border" \| "color-added-emphasis" \| "color-added-highlight" \| "color-added-muted" \| "color-bg" \| "color-bg-inset" \| "color-bg-overlay" \| "color-bg-subtle" \| "color-border" \| "color-border-emphasis" \| "color-border-muted" \| "color-divider" \| "color-fg" \| "color-fg-muted" \| "color-fg-on-emphasis" \| "color-fg-subtle" \| "color-focus" \| "color-highlight" \| "color-modified" \| "color-modified-border" \| "color-modified-emphasis" \| "color-modified-highlight" \| "color-modified-muted" \| "color-moved" \| "color-moved-border" \| "color-moved-emphasis" \| "color-moved-highlight" \| "color-moved-muted" \| "color-removed" \| "color-removed-border" \| "color-removed-emphasis" \| "color-removed-highlight" \| "color-removed-muted" \| "color-surface-canvas" \| "color-surface-header" \| "color-surface-inset" \| "color-surface-raised" \| "control-height" \| "control-height-lg" \| "control-height-sm" \| "focus-ring-offset" \| "focus-ring-width" \| "font-family" \| "font-family-mono" \| "font-size" \| "font-size-lg" \| "font-size-sm" \| "font-size-xl" \| "font-size-xs" \| "font-weight-bold" \| "font-weight-medium" \| "font-weight-normal" \| "font-weight-semibold" \| "icon-added" \| "icon-additive" \| "icon-agent" \| "icon-application" \| "icon-blocked" \| "icon-breaking" \| "icon-bytecode" \| "icon-changed" \| "icon-collapse" \| "icon-comparator" \| "icon-compatible" \| "icon-credential" \| "icon-downgraded" \| "icon-enforced" \| "icon-error" \| "icon-exclude" \| "icon-expand" \| "icon-extractor" \| "icon-file" \| "icon-generated" \| "icon-hidden" \| "icon-host" \| "icon-import" \| "icon-include" \| "icon-info" \| "icon-modified" \| "icon-module" \| "icon-moved" \| "icon-namespace" \| "icon-network" \| "icon-other" \| "icon-policy" \| "icon-process" \| "icon-read" \| "icon-redeploy" \| "icon-removed" \| "icon-renamed" \| "icon-renderer" \| "icon-replace" \| "icon-rescoped" \| "icon-settings" \| "icon-unenforced" \| "icon-unknown" \| "icon-upgraded" \| "icon-varied" \| "icon-visible" \| "icon-warning" \| "icon-workload" \| "label-font-size" \| "label-font-weight" \| "label-height" \| "label-padding-x" \| "label-radius" \| "line-height" \| "line-height-relaxed" \| "line-height-tight" \| "radius" \| "radius-full" \| "radius-lg" \| "radius-sm" \| "shadow-lg" \| "shadow-md" \| "shadow-sm" \| "space-1" \| "space-2" \| "space-3" \| "space-4" \| "space-5" \| "space-6" \| "space-7" \| "space-8">` | Categories whose color is set, such as a definition's kind colors (`PaletteOptions.pinned`). |
+| `title` | `"title": string` | The legend's title, such as `Languages` or `Tools`. |
+| `weight` | `"weight"?: { (item: T): number }` | An item's weight, for ranking; 1 by default, so categories rank by how many items they have in both revisions. |
+
+### `CategorizedRow`
+
+```ts
+interface CategorizedRow<T>
+```
+
+A comparison row as `categoriesOf` reads it: either revision's item.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `"after"?: T \| undefined` |  |
+| `before` | `"before"?: T \| undefined` |  |
+
 ### `Category`
 
 ```ts
@@ -757,6 +813,48 @@ Which relationships `followContext` follows, by kind: to an item's sources (`inc
 |---|---|---|
 | `incoming` | `"incoming"?: { (kind: string): false \| true }` | Follow a relationship of this kind from its target back to its source (a dependency to the package that needs it). |
 | `outgoing` | `"outgoing"?: { (kind: string): false \| true }` | Follow a relationship of this kind from its source to its target (a probe to the hook it attaches to). |
+
+### `CountedRow`
+
+```ts
+interface CountedRow<T>
+```
+
+A comparison row as `countFact` reads it: its ID and either revision's item.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `"after"?: T \| undefined` |  |
+| `before` | `"before"?: T \| undefined` |  |
+| `id` | `"id": string` |  |
+
+### `countFact`
+
+```ts
+countFact<T>(rows: Iterable<CountedRow<T>, any, any>, options: CountFactOptions<T>): SummaryFactItem
+```
+
+A count for the host's summary bar (`SummaryFactItem`), the same at every progress: the distinct keys on After,
+with what the comparison added (keys After has and Before hasn't) and removed (the other way round). Its `ids` are
+the rows counted on After, so activating the figure filters to them. Pass `model.entities` (or any rows with
+`before` and `after`); one extraction has no additions or removals.
+
+### `CountFactOptions`
+
+```ts
+interface CountFactOptions<T>
+```
+
+What `countFact` counts and how the summary bar words it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `description` | `"description"?: string` | One sentence of context, the figure's tooltip. |
+| `icon` | `"icon"?: string` | A theme icon's name, without its `icon-` prefix. |
+| `id` | `"id": string` | The fact's stable ID, distinct among the summary's facts. |
+| `key` | `"key"?: { (item: T, row: CountedRow<T>): string \| undefined }` | The key an item is counted by, so several items with one key count once (tools by name, say); `undefined` leaves the item out. By default each row counts once, by its ID, in each revision it has. |
+| `noun` | `"noun": SummaryNoun` | The figure's words. |
+| `tone` | `"tone"?: "added" \| "modified" \| "neutral" \| "removed"` | The figure's color while it counts anything; neutral by default. |
 
 ### `countText`
 
@@ -3813,6 +3911,21 @@ CardGrid(__0: { "children": Iterable<ReactNode, any, any> | Promise<Iterable<Rea
 
 Cards in a responsive grid: as many columns as fit, one on a phone.
 
+### `CategoriesView`
+
+```ts
+interface CategoriesView extends Categories
+```
+
+What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a swatch per category.
+
+| Member | Signature | Description |
+|---|---|---|
+| `color` | `"color": { (key: string): string }` | A category key's color, as CSS paint; the neutral "other" color for a key the items don't have. |
+| `legend` | `"legend": RendererLegend` | The host's legend: the categories ranked over both revisions. Report it with `useLegend`. |
+| `palette` | `"palette": Palette` | The palette, for anything beyond the color and the legend (`Palette.entry`, `Palette.ranked`). |
+| `swatch` | `"swatch": { (key: string): ReactElement<unknown, string \| { (props: any): Iterable<Iterable \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined, any, any> \| Promise<Iterable<Iterable<ReactNode, any, any> \| Promise \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| Promise<Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> }` | A category's color as a dot (`Swatch`). |
+
 ### `ChangeFooter`
 
 ```ts
@@ -4563,6 +4676,15 @@ the old value struck through in the removed hue, an arrow, then the new
 value in the added hue. Pass identifier attributes (the SDK's
 `identifier`) for code values such as versions.
 
+### `Swatch`
+
+```ts
+Swatch(__0: { "category": string; "color": string; "size"?: "md" | "sm" }): Element
+```
+
+A category's color as a small dot, marked `data-projections-category` so the renderer checks read it as a
+categorical color. `color` is the category's paint (`Categories.color(key)`).
+
 ### `TablePropsSource`
 
 ```ts
@@ -4602,6 +4724,15 @@ useBorderWidths(ref: RefObject<Element | null>): BorderWidths
 ```
 
 The border widths in effect on a rendered element, read when it mounts (before its first paint); the defaults until then.
+
+### `useCategories`
+
+```ts
+useCategories<T>(rows: Array<CategorizedRow<T>>, key: { (item: T): Category | string | undefined }, __2: CategoriesOptions<T>): CategoriesView
+```
+
+`categoriesOf` (the categories of comparison rows, ranked over both revisions), computed once per document and
+option set, with a swatch per category. Report the legend with `useLegend(props.reportLegend, categories.legend)`.
 
 ### `useContentAspect`
 

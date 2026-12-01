@@ -42,10 +42,7 @@ pub(super) fn candidates(
             let name = value["name"]
                 .as_str()
                 .unwrap_or(if directory.is_empty() { "root" } else { directory });
-            let mut id = format!("{EXTRACTOR}-{}", slug(name.rsplit('/').next().unwrap_or(name)));
-            if !seen.insert(id.clone()) {
-                id = format!("{EXTRACTOR}-{}", slug(directory));
-            }
+            let id = unique(&mut seen, slug(name.rsplit('/').next().unwrap_or(name)), &slug(directory));
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
@@ -78,6 +75,20 @@ pub(super) fn candidates(
     found
 }
 
+/// The first of `<extractor>-<name>`, `<extractor>-<directory>`, `<extractor>-<directory>-2`, … not yet `seen`.
+fn unique(seen: &mut std::collections::BTreeSet<String>, name: String, directory: &str) -> String {
+    let mut candidates = [name, directory.to_owned()]
+        .into_iter()
+        .chain((2..).map(|number| format!("{directory}-{number}")))
+        .map(|suffix| format!("{EXTRACTOR}-{suffix}"));
+    loop {
+        let id = candidates.next().unwrap_or_default();
+        if seen.insert(id.clone()) {
+            return id;
+        }
+    }
+}
+
 fn adopted<'a>(authored: &[&'a Value]) -> Option<&'a str> {
     authored
         .iter()
@@ -102,6 +113,24 @@ fn installed(project: &Path, directory: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_proposal_has_its_own_id() {
+        let mut seen = std::collections::BTreeSet::new();
+        let ids: Vec<String> = [("sdk", "a"), ("sdk", "b"), ("b", "c"), ("b", "c")]
+            .iter()
+            .map(|(name, directory)| unique(&mut seen, (*name).to_owned(), directory))
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "typescript-public-api-sdk",
+                "typescript-public-api-b",
+                "typescript-public-api-c",
+                "typescript-public-api-c-2"
+            ]
+        );
+    }
 
     #[test]
     fn a_package_that_declares_its_api_beside_a_tsconfig_is_proposed_with_it() {

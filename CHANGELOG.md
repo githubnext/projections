@@ -4,11 +4,11 @@ What changed in each release of Projections. A version's section is the body of 
 
 ## v0.3.0
 
-Projections 0.3.0 opens every comparison on what changed and what that change needs to be read, adds Swift API and Xcode built-ins, rebuilds the viewer's chrome around a one-row toolbar, and gives renderer authors a sortable `DataTable`, frames, labels and change marks in the kit, with new renderer checks that hold every renderer to them. Read [Behaviour changes](#behaviour-changes) and [For renderer authors](#for-renderer-authors) before upgrading: some can turn a passing check red.
+Projections 0.3.0 opens every comparison on what changed and what that change needs to be read, adds Swift API and Xcode built-ins, rebuilds the viewer's chrome around a one-row toolbar, and gives renderer authors a sortable `DataTable`, frames, labels and change marks in the kit, with new renderer checks that hold every renderer to them. Read [Behaviour changes in 0.3.0](#behaviour-changes-in-030) and [For renderer authors](#for-renderer-authors) before upgrading: some can turn a passing check red.
 
-### Behaviour changes
+### Behaviour changes in 0.3.0
 
-- **Comparisons open on the Changes scope** (#15, #36). Scope (Changes · All · Noise) is a new axis beside the mode: Changes shows each change with its context (a changed relationship's endpoints and the items that contain a changed item) and folds or recedes the rest. A comparison without changes says so and offers Show all. A definition opts out with `presentation.changesOnly: false`.
+- **Comparisons open on the Changes scope** (#15, #36). Scope (Changes · All · Noise) is a new axis beside the mode: Changes shows each change with its context (a changed relationship's endpoints and the items that contain a changed item): the graph, database, dependency-injection, file-packing and runtime-policy renderers lay out only those, so the rest take no room, and lists fold the rest. A comparison without changes says so and offers Show all. A definition opts out with `presentation.changesOnly: false`.
 - **Comparisons can carry `context`** (#36). A reviewed change may list the other items of each revision needed to read it (`context: {before, after, rules?}`), added to `comparison/v0` and validated by `validate-comparison`. Comparator files gain a `context` section of named rules and move to language revision 4. CLIs 0.2.0 and earlier reject saved comparisons that carry context, so upgrade every CLI that reads your saved comparisons or CI artifacts together.
 - **`changed` means a reviewable change** (#103). Batch, sweep and artifact statuses now come from the engine's one review: a comparison with only expected variation is `unchanged` (0.2.0 said `changed`). Compared batch items gain a `review` field with the counts. Hosts still accept 0.2.0's `changed` label for such comparisons.
 - **One rule for whether two extractions can be compared** (#101). Hosts and the Inspector now also refuse a pair with equal definition digests but different recorded definitions, as the CLI's loader already did. A difference only in `presentation` still compares.
@@ -32,7 +32,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 
 ### Highlights
 
-- **Changes and context** (#15, #36). On a pull request, or any comparison, the viewer shows the changes and what they need to be read rather than the whole projection with changes dimmed. Lists fold what the scope hides, canvases keep their layout and recede the rest, and `current_view` lists each change's context.
+- **Changes and context** (#15, #36). On a pull request, or any comparison, the viewer shows the changes and what they need to be read rather than the whole projection with changes dimmed. Canvases lay out only what's in scope and lists fold the rest; `current_view` lists each change's context.
 - **Swift public APIs and Xcode projects** (#27, #32). `swift-public-api` reads a Swift package's public declarations from compiler symbol graphs into the `api` renderer (`--trust`, or imported `*.symbols.json` without it). `xcode-modules` reads Xcode targets, module names, dependencies and imports from `project.pbxproj`, xcconfig files and Swift sources, without Xcode or `--trust`.
 - **A quieter viewer** (#25, #58, #65, #77). One toolbar row with the mode and scope switches centred, revision chips and playback floating over the stage, a floating foot for the legend and summary, extraction progress said on the stage, and a projections list you can pin as a pane.
 - **`DataTable` in the renderer kit** (#54). A sortable, accessible table for `/kit/react`, with the sort as a renderer control, change pills in Diff, a frozen first column and folds in the Changes scope.
@@ -73,7 +73,8 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 
 ### Renderer kit and SDK
 
-- `DataTable`, `useTableProps` and `tableSortControls` (#54); `Fold`, `useFolds` and `foldList` for the Changes scope, with `changesScope`, `scopedModel`, `followContext` and `layoutFilter` (#15).
+- `DataTable`, `useTableProps` and `tableSortControls` (#54).
+- The Changes scope for kit renderers: `mountRenderer`'s `scope` option folds a list (`{layout: 'fold'}`) or lays out only the scope's items (`{layout: 'subset', parts, context}`), with `Fold`, `useFolds`, `foldList`, `changesScope`, `scopedModel`, `followContext` and `layoutFilter` (#15).
 - `pk-frame`, `pk-label` and `pk-holds-changes` classes, `holdsChanges` on `Group` and `EntityCard`, and `data-change-hue` for parts drawn in a change's hue (#50, #189, #190, #193).
 - `SlantedHeading` and `useSlantedHeadings` (#184); `EdgeOrigins` and `raisedEdges` (#187); `textPill` and `pillMetrics` (#76).
 - `routeBoxEdge` returns a `BlockedBoxEdge` with the least-overlapping route when no route clears the cards; `boxEdge` throws `NoRouteError`, still an `Error` (#107).

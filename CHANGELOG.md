@@ -88,6 +88,8 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 
 - CLI hints and agent guidance lead with an agent running Projections and opening the viewer (#84).
 - Comparator checks and comparisons stop when their caller's signal aborts (#104).
+- A custom renderer in an npm workspace finds dependencies hoisted to the workspace root, a failed renderer build is retried when the projection is shown again, and when a build fails over an existing bundle the viewer's header and `current_view` say it shows the last build (#206).
+- A renderer check's paint difference names the part only one side draws, instead of only saying its paint changes (#208).
 
 ### Platform
 

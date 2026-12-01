@@ -632,7 +632,10 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 - Draw no title or counts: the host shows them, so content starts at the top
   of the frame (mark a content region with `data-projections-content`).
 - Accent and focus colors are only for focus and selection; change colors only
-  for change status. No horizontal scrolling at 390 px. No network: the
+  for change status. For domain meaning that isn't a change (a tool that only
+  reads, a privileged write), use the kit's `tone` (`quiet` or `flag`) on
+  `Text` and `DataTable` rows, or `toneAttributes`, rather than a change color,
+  a dashed edge or opacity. No horizontal scrolling at 390 px. No network: the
   sandbox blocks it, so bundle every asset.
 - Never nest change colors: only the innermost changed elements are colored. A
   modified card, row, table or boundary that shows changes inside it (added and

@@ -72,16 +72,27 @@ test('the root holding everything is not selectable: empty space clears, and foc
   await expect.poll(async () => (await renderer.state()).selection).toBe('file:README.md')
   const stage = await renderer.frame.locator('.fp-packing').boundingBox()
   if (!stage) throw new Error('The packing has no box.')
-  await page.mouse.click(stage.x + 4, stage.y + 4)
+  // A point of the stage that no circle covers.
+  const empty = await renderer.frame.locator('.fp-packing').evaluate(svg => {
+    const box = svg.getBoundingClientRect()
+    for (let y = box.top + 2; y < box.bottom; y += 8) {
+      for (let x = box.left + 2; x < box.right; x += 8) {
+        const hit = document.elementFromPoint(x, y)
+        if (hit && svg.contains(hit) && !hit.closest('[data-entity-id]')) return {x: x - box.left, y: y - box.top}
+      }
+    }
+    return undefined
+  })
+  if (!empty) throw new Error('The stage has no empty space.')
+  await page.mouse.click(stage.x + empty.x, stage.y + empty.y)
   await expect.poll(async () => (await renderer.state()).selection).toBeNull()
   // The first item keyboard focus reaches is a circle on the stage, not something around it.
   await renderer.frame.locator('body').evaluate(body => body.focus())
   await page.keyboard.press('Tab')
   const first = renderer.frame.locator(':focus')
+  await expect(first).toHaveClass(/\bfp-node\b/u)
   await expect(first).toHaveAttribute('data-ground', 'stage')
-  const ring = await first.boundingBox()
-  if (!ring) throw new Error('The focused circle has no box.')
-  expect(ring.width * ring.height).toBeLessThan((stage.width * stage.height) / 2)
+  await expect(first).toHaveAttribute('data-entity-id', /^(?!directory:\.$)/u)
 })
 
 test('depth and folder controls collapse and hide folders', async ({page}) => {

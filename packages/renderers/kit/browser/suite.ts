@@ -49,10 +49,11 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
       const at = (progress: number) => frames.find(frame => frame.progress === progress)!
       // Rows are identified by their after ID when a declared rename (previousIds) carries a before entity on.
       const renamed = new Map(pair.after.entities.flatMap(entity => (entity.previousIds ?? []).map(previous => [previous, entity.id])))
+      const undrawn = new Set(pair.undrawn)
       const changedIds = (side: 'before' | 'after') =>
         pair[side].entities
-          .filter(entity => !pair.undrawn?.includes(entity.id))
           .map(entity => (side === 'before' ? (renamed.get(entity.id) ?? entity.id) : entity.id))
+          .filter(id => !undrawn.has(id))
           .toSorted()
       expect(ids(at(0))).toEqual(changedIds('before'))
       expect(ids(at(1))).toEqual(changedIds('after'))

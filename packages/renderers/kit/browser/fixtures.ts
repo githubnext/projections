@@ -11,7 +11,7 @@ export interface FixturePair {
   renderer: string
   before: Extraction
   after: Extraction
-  /** Entities the renderer stands for without drawing (the root a file packing holds everything in, which is the stage). */
+  /** Entities (by after ID) the renderer stands for without drawing (the root a file packing holds everything in, which is the stage). */
   undrawn?: readonly string[]
 }
 

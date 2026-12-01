@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 mod django;
+mod dotnet;
 mod typescript;
 mod vendored;
 
@@ -150,6 +151,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
         if let Some(input) = collectors::per_file_input(id) {
             specific.extend(per_file(descriptor, input, &matched, &authored));
+            continue;
+        }
+        if let Some(found) = dotnet::candidates(descriptor, &matched, &files, &authored) {
+            specific.extend(found);
             continue;
         }
         let mut basis = json!({

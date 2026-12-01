@@ -19,6 +19,10 @@ or rewired, and whether any service lifetime changed.
 
 <!-- end generated: facts -->
 
+`projections explore` proposes it once per `Program.cs` or `Startup.cs` whose
+directory holds exactly one `.csproj`, with `inputs.project` set to that
+project.
+
 ## When to use it
 
 Use this extractor in ASP.NET Core and Generic Host applications where edits to

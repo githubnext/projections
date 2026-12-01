@@ -90,6 +90,8 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - Comparator checks and comparisons stop when their caller's signal aborts (#104).
 - A custom renderer in an npm workspace finds dependencies hoisted to the workspace root, a failed renderer build is retried when the projection is shown again, and when a build fails over an existing bundle the viewer's header and `current_view` say it shows the last build (#206).
 - A renderer check's paint difference names the part only one side draws, instead of only saying its paint changes (#208).
+- `view screenshot --scenario` and the `screenshot` tool's `scenario` render a renderer scenario, and with no revisions a screenshot of a projection the viewer shows a scenario of renders that scenario rather than its suggested revisions (#207).
+- `--root` naming a directory outside the working directory's repository (or from a folder that is no repository) runs in that directory's own checkout, so the Copilot canvas's `project` input can name a clone beside it (#205).
 
 ### Platform
 

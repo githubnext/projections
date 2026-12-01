@@ -80,7 +80,7 @@ export function measureFrame(root: Element): FrameMeasurement {
     }
   } else {
     // Two visible circles either nest or keep apart: they never partly overlap.
-    const circles = [...root.querySelectorAll<SVGGElement>('.fp-node:not(.fp-root)')]
+    const circles = [...root.querySelectorAll<SVGGElement>('.fp-node')]
       .filter(node => opacityOf(node) > 0.01)
       .map(node => {
         const rect = node.querySelector('.fp-surface')!.getBoundingClientRect()

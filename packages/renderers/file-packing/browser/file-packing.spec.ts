@@ -63,6 +63,27 @@ test('hovering a circle shows its path, size and how its size changed', async ({
   await expect(tooltip).toContainText('Added')
 })
 
+test('the root holding everything is not selectable: empty space clears, and focus starts at the top level', async ({page}) => {
+  const renderer = await openStage(page, harnessInspector(), {scenario: 'file-packing/sample-app', progress: 1})
+  await renderer.measure('settle')
+  // The root is the stage itself, not an item: nothing stands for it, so nothing draws a ring around the whole stage.
+  await expect(renderer.frame.locator('[data-entity-id="directory:."]')).toHaveCount(0)
+  await renderer.frame.locator('[data-entity-id="file:README.md"]').click()
+  await expect.poll(async () => (await renderer.state()).selection).toBe('file:README.md')
+  const stage = await renderer.frame.locator('.fp-packing').boundingBox()
+  if (!stage) throw new Error('The packing has no box.')
+  await page.mouse.click(stage.x + 4, stage.y + 4)
+  await expect.poll(async () => (await renderer.state()).selection).toBeNull()
+  // The first item keyboard focus reaches is a circle on the stage, not something around it.
+  await renderer.frame.locator('body').evaluate(body => body.focus())
+  await page.keyboard.press('Tab')
+  const first = renderer.frame.locator(':focus')
+  await expect(first).toHaveAttribute('data-ground', 'stage')
+  const ring = await first.boundingBox()
+  if (!ring) throw new Error('The focused circle has no box.')
+  expect(ring.width * ring.height).toBeLessThan((stage.width * stage.height) / 2)
+})
+
 test('depth and folder controls collapse and hide folders', async ({page}) => {
   const renderer = await openStage(page, harnessInspector(), {scenario: 'file-packing/sample-app', progress: 1})
   const {controls} = await renderer.state()

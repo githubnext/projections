@@ -129,9 +129,3 @@
 .fp-tooltip-change {
   color: var(--muted);
 }
-/* The single root is the background: invisible, ringed by the SDK when selected or focused. */
-.fp-root .fp-surface {
-  fill: transparent;
-  stroke: none;
-  cursor: default;
-}

@@ -114,7 +114,7 @@ test('a packing is deterministic, fills its area, nests files in folders and siz
   const first = packSnapshot(sideSnapshot(model, 'after'), settings, area)
   const second = packSnapshot(sideSnapshot(model, 'after'), settings, area)
   assert.deepEqual([...first.placements], [...second.placements])
-  assert.equal(first.root, 'directory:.', 'the single root is the background, not a circle')
+  assert.equal(first.root, 'directory:.', 'the single root is not a circle')
   assert.ok(!first.placements.has('directory:.'))
   const circles = [...first.placements].map(([id, placement]) => ({id, ...placement}))
   assert.deepEqual(overlaps(circles), [])

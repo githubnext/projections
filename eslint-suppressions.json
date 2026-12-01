@@ -1957,7 +1957,7 @@
   },
   "packages/renderers/file-packing/src/view.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 4
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2

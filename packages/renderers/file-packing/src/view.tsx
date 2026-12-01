@@ -2,12 +2,12 @@ import {useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type
 import {paletteLegend} from '@githubnext/projections-renderer-kit'
 import {EmptyDomain, Notice, useLegend, usePaintGate, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {formatSize, legendTitle, categoryOf, weightOf, type SizeMeasure} from './files.js'
+import {legendTitle, categoryOf, weightOf, type SizeMeasure} from './files.js'
 import {createPackingTransition, diffPacking, type Circle} from './transition.js'
 import type {PackSettings} from './pack/hierarchy.js'
 import type {accepts} from './accepts.js'
 import {depthControl, exclusionControls, folderControls, measureControl} from './controls.js'
-import {Circles, layoutMark, labelsMark, RootSurface} from './circles.js'
+import {Circles, layoutMark, labelsMark} from './circles.js'
 import {
   diffViewBox,
   drawCircle,
@@ -104,10 +104,6 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
     [differ, width, height],
   )
 
-  // A single root holding everything is the background: selectable, but not a circle around the spread-out top level.
-  const root = differ ? (differ.packing.root === undefined ? undefined : {id: differ.packing.root, opacity: () => 1}) : transition!.root
-  const rootRow = root ? model.entities.find(row => row.id === root.id) : undefined
-  const rootValue = useMemo(() => all.reduce((sum, circle) => sum + (circle.depth === 1 ? circle.value : 0), 0), [all])
   const circles = useMemo(() => (all.length > circleLimit ? all.toSorted((a, b) => b.r - a.r).slice(0, circleLimit) : all), [all])
   const byId = useMemo(() => new Map(all.map(circle => [circle.id, circle])), [all])
   const [focused, setFocused] = useState<string | null>(null)
@@ -163,16 +159,6 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
               onFocus={focus}
               onBlur={unfocus}
             >
-              {rootRow && root && (
-                <RootSurface
-                  id={rootRow.id}
-                  label={`Folder ${(rootRow.after ?? rootRow.before)!.label}, the whole hierarchy, ${formatSize(rootValue, measure, locale)}`}
-                  opacity={root.opacity(progress)}
-                  selected={selectedId === rootRow.id}
-                  onSelect={onSelect}
-                  view={view}
-                />
-              )}
               <Circles drawn={drawn} selectedId={selectedId} arcIds={doc.arcIds} />
             </svg>
             {tip && (

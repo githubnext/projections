@@ -18,8 +18,6 @@ export interface Circle extends Placement {
 export interface PackingTransition {
   /** Circles at a progress, parents before children. */
   frame: (progress: number) => Circle[]
-  /** The row of the single root holding everything (drawn as the background, not a circle), and its opacity at a progress. */
-  root?: {id: string; opacity: (progress: number) => number}
   /** The packing of the first and last stage, for sizes and deltas. */
   first: Packing
   last: Packing
@@ -105,11 +103,9 @@ export function createPackingTransition(
   for (const stage of timeline.stages) {
     layouts.push(packSnapshot(stageSnapshot(model, timeline, stage), settings, size, layouts.length ? {previous: layouts.at(-1)!} : {}))
   }
-  const root = layouts.find(layout => layout.root !== undefined)?.root
   return {
     first: layouts[0]!,
     last: layouts.at(-1)!,
-    ...(root === undefined ? {} : {root: {id: root, opacity: (progress: number) => timeline.presence(root, progress)}}),
     frame(progress) {
       const {from, to, mix} = timeline.at(progress)
       const start = layouts[from]!.placements,

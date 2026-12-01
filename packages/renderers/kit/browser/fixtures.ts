@@ -11,6 +11,8 @@ export interface FixturePair {
   renderer: string
   before: Extraction
   after: Extraction
+  /** Entities the renderer stands for without drawing (the root a file packing holds everything in, which is the stage). */
+  undrawn?: readonly string[]
 }
 
 type Schema = Extraction['schema']
@@ -225,7 +227,7 @@ export function weightedFiles(): FixturePair {
     [entity('root', 'directory'), entity('lib', 'directory'), leaf('a', 30), leaf('b', 35), leaf('new', 20), leaf('c', 15)],
     [contains('root', 'lib'), contains('root', 'a'), contains('lib', 'b'), contains('lib', 'new'), contains('lib', 'c')],
   )
-  return {name: 'weighted files', renderer: 'file-packing', before, after}
+  return {name: 'weighted files', renderer: 'file-packing', before, after, undrawn: ['root']}
 }
 
 export const graphFamilyFixtures = (): FixturePair[] => [

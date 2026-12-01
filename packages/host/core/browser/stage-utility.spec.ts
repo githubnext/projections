@@ -116,9 +116,29 @@ test("a stage drawn scaled by the page tells its frames what covers them in the 
           .map(Number),
       ]
     })
+  // Where each cover lies over the frame as the page draws it, unscaled, in the told form: x, y, width and height.
+  const placed = () =>
+    page.evaluate(() => {
+      const frame = document.querySelector('iframe.ph-frame')?.getBoundingClientRect()
+      if (!frame) return []
+      return [...document.querySelectorAll('.ph [data-stage-cover]')]
+        .map(cover => cover.getBoundingClientRect())
+        .filter(
+          rect =>
+            rect.width > 0 && rect.left < frame.right && rect.right > frame.left && rect.top < frame.bottom && rect.bottom > frame.top,
+        )
+        .flatMap(rect => [rect.left - frame.left, rect.top - frame.top, rect.width, rect.height].map(Math.round))
+    })
   await page.setViewportSize({width: 1400, height: 900})
-  await expect.poll(async () => (await told())[0]).toBeGreaterThan(0)
+  // The frame was told the covers at the first width too, so wait for what it's told to match the new one.
+  await expect
+    .poll(async () => {
+      const [cover, now] = [(await told()).slice(2), await placed()]
+      return now.length > 0 && cover.length === now.length && cover.every((value, index) => Math.abs(value - (now[index] ?? 0)) <= 1)
+    })
+    .toBe(true)
   const unscaled = await told()
+  expect(unscaled[0], 'the utility bar is told as a top inset').toBeGreaterThan(0)
   // The utility bar and the foot: two insets and two rectangles.
   expect(unscaled).toHaveLength(10)
   expect(unscaled[1], 'the foot is told as a bottom inset').toBeGreaterThan(0)

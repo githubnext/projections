@@ -43,7 +43,9 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff'
     body.append(fixture)
     // A unit with keyboard focus, its edge drawn dashed as the SDK's focus ring draws it.
-    fixture.querySelector<SVGGElement>('.focused-unit')?.focus({focusVisible: true})
+    // `focusVisible` isn't in every TypeScript DOM library yet.
+    const visibly: FocusOptions & {focusVisible: boolean} = {focusVisible: true}
+    fixture.querySelector<SVGGElement>('.focused-unit')?.focus(visibly)
   })
   const found = (await stage.measure<UnremovedDash[]>('dashes')).map(dash => `${dash.element} ${dash.property}`)
   expect(found.toSorted()).toEqual(

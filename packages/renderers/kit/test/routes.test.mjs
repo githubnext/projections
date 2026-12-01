@@ -615,3 +615,45 @@ test('ports on a side divide it evenly (two routes enter at its thirds), clear o
     }
   }
 })
+
+test('morphs that would meet are redrawn alike whichever way the move runs', async () => {
+  const {hiddenMorphs} = await import('../dist/graph-transition/hidden-morphs.js')
+  // One card above three: B's route sweeps from x -40 to +40, across A's (at -20) and C's (at +20), which hold still.
+  const line = x => [
+    {x, y: 20},
+    {x, y: 50},
+    {x, y: 70},
+    {x, y: 100},
+  ]
+  const points = new Map([
+    ['S', {x: 0, y: 0}],
+    ['T1', {x: -20, y: 120}],
+    ['T2', {x: 0, y: 120}],
+    ['T3', {x: 20, y: 120}],
+  ])
+  const layout = b => ({
+    points,
+    ports: new Map(),
+    routes: new Map([
+      ['A', line(-20)],
+      ['B', line(b)],
+      ['C', line(20)],
+    ]),
+  })
+  const ends = new Map([
+    ['A', {from: 'S', to: 'T1'}],
+    ['B', {from: 'S', to: 'T2'}],
+    ['C', {from: 'S', to: 'T3'}],
+  ])
+  // Every route changed, each drawn its own way: no rule but the order picks one of a pair.
+  const drawings = new Map([
+    ['A', 'added'],
+    ['B', 'modified'],
+    ['C', 'removed'],
+  ])
+  const mixes = Array.from({length: 19}, (_, index) => (index + 1) / 20)
+  const forward = hiddenMorphs(layout(-40), layout(40), ends, {x: 0, y: 1}, drawings, new Set(), mixes)
+  const reverse = hiddenMorphs(layout(40), layout(-40), ends, {x: 0, y: 1}, drawings, new Set(), mixes)
+  assert.deepEqual([...forward].toSorted(), ['B'], 'the route meeting both is redrawn, not one it meets')
+  assert.deepEqual([...reverse].toSorted(), [...forward].toSorted())
+})

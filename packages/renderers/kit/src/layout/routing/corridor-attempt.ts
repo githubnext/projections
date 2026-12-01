@@ -8,10 +8,28 @@ import {straightRuns} from '../geometry.js'
 import type {RoutingContext, Segment} from './context.js'
 import {drawnAlikeSomewhere} from './drawn.js'
 
-/** One corridor route tried, and how it scored (lowest best). */
+/**
+ * How a corridor route scores, each criterion outweighing every later one (lowest best): crossings of routes drawn alike
+ * in either mode (one line crossing itself), lanes or runs on routes drawn differently (a hidden line), other crossings
+ * (both lines still in sight), runs it crowds, then its length off the straightest course.
+ */
+export type Score = readonly [alike: number, hidden: number, crossings: number, close: number, length: number]
+
+/** Whether `a` scores better (lower) than `b`; than no score at all, always. Lengths within `slack` are alike. */
+export function better(a: Score, b: Score | undefined, slack = 0): boolean {
+  if (!b) return true
+  for (const [index, value] of a.entries()) {
+    const other = b[index] ?? 0
+    if (index === 4) return value < other - slack
+    if (value !== other) return value < other
+  }
+  return false
+}
+
+/** One corridor route tried, and how it scored. */
 export interface Attempt {
   route: Spline
-  score: number
+  score: Score
   close: number
   /** Lanes of routes drawn differently that this one's lane lies on (see `corridorAttempt`). */
   hidden: number
@@ -60,26 +78,19 @@ export function corridorAttempt(ctx: RoutingContext, segment: Segment, own: read
         Math.abs(run.along - position) < trackSpacing / 2 &&
         Math.min(run.high, Math.max(from, to)) - Math.max(run.low, Math.min(from, to)) > 2,
     ).length
-  // An attempt that can't score below `beat` (the best so far) is dropped as soon as that is certain: each crossing
-  // outweighs everything else, so counting stops at the first one too many.
-  const route = (value: number, jog: number, turn: number, beat = Infinity): Attempt | undefined => {
+  // An attempt that can't score below `beat` (the best so far) is dropped as soon as that is certain: crossings only add,
+  // so counting stops at the first one too many.
+  const route = (value: number, jog: number, turn: number, beat?: Score): Attempt | undefined => {
     if (turn - jog < 2 * routeRadius) return undefined
     const course = [start, at(jog, across(start)), at(jog, value), at(turn, value), at(turn, across(end)), end]
     const smoothed = smoothRoute(course, axis, {lead: segment.lead})
     if (!smoothed || !clear(smoothed, own)) return undefined
     const close = crowded(jog, across(start), value) + crowded(turn, value, across(end))
     const hidden = hides(value, jog, turn) + onRuns(jog, across(start), value) + onRuns(turn, value, across(end))
-    // A lane on another's hides a line: worse than any crossing, which leaves both lines in sight.
-    const base =
-      hidden * 1e8 +
-      close * 1e3 +
-      Math.abs(value - across(start)) +
-      Math.abs(value - across(end)) +
-      Math.abs(jog - first) +
-      Math.abs(turn - last)
-    // Clear of rounding: only an attempt certain to lose is dropped. A crossing of a route drawn alike in either mode
-    // reads as one line crossing itself: worse even than a hidden line.
-    const loses = (count: number, alike: number) => alike * 1e9 + count * 1e6 + base > beat + 1
+    const length = Math.abs(value - across(start)) + Math.abs(value - across(end)) + Math.abs(jog - first) + Math.abs(turn - last)
+    const scoreOf = (count: number, alike: number): Score => [alike, hidden, count, close, length]
+    // Clear of rounding: only an attempt certain to lose is dropped (one that, crossing no more, still scores no better).
+    const loses = (count: number, alike: number) => beat !== undefined && !better(scoreOf(count, alike), beat, -1)
     let crossings = 0,
       alikeCrossings = 0
     for (let index = 0; index < others.length; index++) {
@@ -96,16 +107,7 @@ export function corridorAttempt(ctx: RoutingContext, segment: Segment, own: read
       }
     }
     if (loses(crossings, alikeCrossings)) return undefined
-    const score =
-      alikeCrossings * 1e9 +
-      hidden * 1e8 +
-      crossings * 1e6 +
-      close * 1e3 +
-      Math.abs(value - across(start)) +
-      Math.abs(value - across(end)) +
-      Math.abs(jog - first) +
-      Math.abs(turn - last)
-    return {route: smoothed, score, close, hidden, value, crossings}
+    return {route: smoothed, score: scoreOf(crossings, alikeCrossings), close, hidden, value, crossings}
   }
   return {route, crowded, hides, onRuns}
 }

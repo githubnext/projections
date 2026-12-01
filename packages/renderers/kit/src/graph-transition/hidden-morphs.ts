@@ -8,8 +8,9 @@ import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
 /**
  * Routes whose morph from one layout to the next would run along a route drawn differently (`drawn`, by route key) and
  * sharing a card with it, at some point of the move: each layout keeps them apart, but interpolated, two leaving or
- * entering one card can meet on one course and one hides the other. Of each such pair the changed route (else the
- * second) is redrawn instead; routes already in `redraw` are left out. Samples the move as `mixes`.
+ * entering one card can meet on one course and one hides the other. One route of every such pair is redrawn instead,
+ * chosen alike whichever way the move runs: changed routes before unchanged ones, then those meeting the most, then by
+ * key. Routes already in `redraw` are left out. Samples the move as `mixes`.
  */
 export function hiddenMorphs(
   before: GraphLayout,
@@ -70,18 +71,27 @@ export function hiddenMorphs(
     }
   }
   const drawingOf = (key: string) => routes.get(key)?.drawing ?? ''
+  // Every pair that meets somewhere in the move, before any is redrawn, so the choice can't depend on which way it runs.
+  const conflicts = new Map<string, Set<string>>()
   for (const mix of mixes) {
     const index = courseIndex<string>(drawingOf)
-    for (const key of partners.keys()) if (!found.has(key)) index.set(key, morphAt(key, mix))
+    for (const key of partners.keys()) index.set(key, morphAt(key, mix))
     for (const [a, near] of partners) {
-      if (found.has(a)) continue
-      for (const b of index.along(a, other => near.has(other) && !found.has(other))) {
-        if (found.has(a) || found.has(b)) continue
-        const redrawn = drawingOf(a) !== 'unchanged' ? a : b
-        found.add(redrawn)
-        index.set(redrawn, [])
+      for (const b of index.along(a, other => near.has(other))) {
+        conflicts.set(a, (conflicts.get(a) ?? new Set()).add(b))
+        conflicts.set(b, (conflicts.get(b) ?? new Set()).add(a))
       }
     }
+  }
+  // Redrawn in a stable order: changed routes before unchanged ones, then those meeting the most, then by key.
+  const order = [...conflicts.keys()].toSorted(
+    (a, b) =>
+      Number(drawingOf(a) === 'unchanged') - Number(drawingOf(b) === 'unchanged') ||
+      (conflicts.get(b)?.size ?? 0) - (conflicts.get(a)?.size ?? 0) ||
+      (a < b ? -1 : a > b ? 1 : 0),
+  )
+  for (const key of order) {
+    if ([...(conflicts.get(key) ?? [])].some(other => !found.has(other))) found.add(key)
   }
   return found
 }

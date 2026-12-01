@@ -4,7 +4,7 @@ import {routeRadius, routeTail} from '../../routes/s-bend.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import type {Spline} from '../../splines.js'
 import {routeClearance, type RoutingContext, type Segment} from './context.js'
-import {corridorAttempt, type Attempt} from './corridor-attempt.js'
+import {better, corridorAttempt, type Attempt} from './corridor-attempt.js'
 
 /**
  * Past cards in the way: an S into a clear corridor between them, straight along it, and an S into the port,
@@ -46,7 +46,7 @@ export function corridorRoute(ctx: RoutingContext, segment: Segment, own: readon
   // Shortest first: the first with no crossings, no lane on another's and nothing beside it is the best there is.
   for (const value of nearest) {
     const tried = attempt.route(value, first, last, best?.score)
-    if (tried && (!best || tried.score < best.score)) best = tried
+    if (tried && better(tried.score, best?.score)) best = tried
     if (best && !best.crossings && !best.hidden && !best.close) break
   }
   // Turns beside another route's run, or on one drawn differently, move a track or two either way, where they keep the
@@ -90,7 +90,7 @@ function shiftTurns(
   // A crossing or a hidden line is worth the whole search; crowding alone, the few least crowded.
   for (const {jog, turn} of best.crossings || best.hidden ? pairs : pairs.slice(0, 6)) {
     const tried = attempt.route(value, jog, turn, best.score)
-    if (tried && tried.score < best.score) best = tried
+    if (tried && better(tried.score, best.score)) best = tried
     if (!best.crossings && !best.close && !best.hidden) break
   }
   return best

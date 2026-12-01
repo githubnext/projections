@@ -12,7 +12,7 @@ These apply to every command.
 | Argument | Description |
 |---|---|
 | `-C, --directory <DIR>` | Run as if started in DIR, any directory of the repository. Default: `.`. |
-| `--root <DIR>` | The project: the directory whose .github/projections (or .projections) holds the definitions. Default: the nearest one from the -C directory up to the repository's root. |
+| `--root <DIR>` | The project: the directory whose .github/projections (or .projections) holds the definitions; outside the -C directory's repository, its own repository. Default: the nearest one from the -C directory up to the repository's root. |
 
 ## Commands
 

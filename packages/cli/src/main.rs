@@ -57,7 +57,7 @@ struct Cli {
     /// Run as if started in DIR, any directory of the repository
     #[arg(short = 'C', long = "directory", value_name = "DIR", global = true, default_value = ".")]
     directory: PathBuf,
-    /// The project: the directory whose .github/projections (or .projections) holds the definitions [default: the nearest one from the -C directory up to the repository's root]
+    /// The project: the directory whose .github/projections (or .projections) holds the definitions; outside the -C directory's repository, its own repository [default: the nearest one from the -C directory up to the repository's root]
     #[arg(long, value_name = "DIR", global = true)]
     root: Option<PathBuf>,
     #[command(subcommand)]
@@ -221,10 +221,10 @@ fn main() -> std::process::ExitCode {
         );
     }
     let json = wants_json(&cli.command);
-    let toplevel = projections_cli::runtime::Runner::at_checkout(cli.directory.clone(), false).repo;
     // A relative --root is in the -C directory, as every other path is.
     let root = cli.root.as_ref().map(|root| cli.directory.join(root));
-    match projections_cli::project::choose(&toplevel, &cli.directory, root.as_deref()) {
+    let (directory, toplevel) = checkout(&cli.directory, root.as_deref());
+    match projections_cli::project::choose(&toplevel, &directory, root.as_deref()) {
         Ok(prefix) => projections_cli::project::set(prefix),
         Err(error) => {
             eprintln!("projections: {error:#}");
@@ -232,7 +232,7 @@ fn main() -> std::process::ExitCode {
         }
     }
     let runtime = tokio::runtime::Runtime::new().expect("Start the async runtime");
-    if let Err(error) = runtime.block_on(run(&cli.directory, cli.command)) {
+    if let Err(error) = runtime.block_on(run(&directory, cli.command)) {
         if error.is::<Reported>() {
             if !error.to_string().is_empty() {
                 eprintln!("projections: {error}");
@@ -251,6 +251,23 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::FAILURE;
     }
     std::process::ExitCode::SUCCESS
+}
+
+/// The directory a command runs in and its checkout's top level: the -C directory's, unless --root names a project
+/// outside it (a clone in a folder that is no repository, or another repository), which runs in its own checkout.
+fn checkout(directory: &Path, root: Option<&Path>) -> (PathBuf, PathBuf) {
+    use projections_cli::runtime::Runner;
+    let toplevel = Runner::at_checkout(directory.to_path_buf(), false).repo;
+    if let Some(root) = root {
+        let canonical = projections_extractor_sdk::canonical;
+        let in_checkout = Runner::new(toplevel.clone(), false).repository_root().is_ok()
+            && matches!((canonical(root), canonical(&toplevel)), (Ok(root), Ok(top)) if root.starts_with(&top));
+        let own = Runner::at_checkout(root.to_path_buf(), false);
+        if !in_checkout && own.repository_root().is_ok() {
+            return (root.to_path_buf(), own.repo);
+        }
+    }
+    (directory.to_path_buf(), toplevel)
 }
 
 async fn run(directory: &Path, command: Commands) -> Result<()> {

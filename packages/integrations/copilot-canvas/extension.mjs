@@ -88,11 +88,14 @@ function repository(directory) {
   })
 }
 
-/** The `project` input: a project directory relative to the repository's root, which the CLI takes as `--root`. */
+/**
+ * The `project` input: a project directory relative to the repository's root, or an absolute path (a repository
+ * outside the session's working directory, too), which the CLI takes as `--root`.
+ */
 const projectInput = {
   type: 'string',
   description:
-    "The project whose projections to show: a directory relative to the repository's root with its own .github/projections. Default: the nearest one from the session's working directory, else the repository's root.",
+    "The project whose projections to show: a directory with its own .github/projections, relative to the repository's root (to the session's working directory outside a repository), or an absolute path, which may be another repository. Default: the nearest one from the session's working directory, else the repository's root.",
 }
 
 /**

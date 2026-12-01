@@ -796,6 +796,33 @@ fn a_nested_project_keeps_its_own_definitions() {
     assert!(fail(cli(root, &["list", "--root", "/"])).contains("outside the repository"));
 }
 
+#[test]
+fn a_root_outside_the_working_directory_s_repository_is_its_own_repository() {
+    // A folder that is no repository, holding a clone; and another repository beside it.
+    let folder = tempfile::tempdir().unwrap();
+    let clone = folder.path().join("superego");
+    fs::create_dir_all(&clone).unwrap();
+    git(&clone, &["init", "--template=", "--quiet"]);
+    git(&clone, &["config", "user.name", "Authoring fixture"]);
+    git(&clone, &["config", "user.email", "authoring@example.invalid"]);
+    fs::create_dir_all(clone.join(".projections")).unwrap();
+    fs::write(
+        clone.join(".projections/map.json"),
+        r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
+    )
+    .unwrap();
+    git(&clone, &["add", "-A"]);
+    git(&clone, &["commit", "--quiet", "-m", "Start"]);
+    let other = repository(None);
+    git(other.path(), &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let absolute = clone.to_str().unwrap();
+    for (cwd, root) in [(folder.path(), "superego"), (folder.path(), absolute), (other.path(), absolute)] {
+        let listed: Value = serde_json::from_str(&succeed(cli(cwd, &["--root", root, "list", "--json"]))).unwrap();
+        assert_eq!(listed["projections"][0]["id"], "map", "--root {root} from {}", cwd.display());
+    }
+    assert!(fail(cli(folder.path(), &["--root", ".", "list"])).contains("not a git repository"));
+}
+
 fn entity_ids(document: &Value) -> Vec<&str> {
     document["extraction"]["entities"]
         .as_array()

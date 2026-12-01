@@ -175,6 +175,16 @@ pub(super) fn own_files_step(runner: &Runner, id: &str, first: &Value) -> Option
                 variation.describe(5)
             ),
         ),
+        Err(error) if error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()) => {
+            let mut value = failed("own-files", TITLE, &error);
+            value["status"] = json!("warn");
+            value["message"] = json!(format!(
+                "Run from a copy holding only the definition's own files ({}), the extractor's command could not start: {}",
+                held(&own),
+                value["message"].as_str().unwrap_or_default()
+            ));
+            value
+        }
         Err(error) => {
             let mut value = failed("own-files", TITLE, &error);
             value["status"] = json!("warn");

@@ -14,6 +14,26 @@ impl std::fmt::Display for TrustRequired {
 
 impl std::error::Error for TrustRequired {}
 
+/// A process that could not start at all, such as an extractor command that
+/// doesn't exist where it runs, as opposed to one that ran and failed.
+#[derive(Debug)]
+pub struct StartFailure {
+    pub program: String,
+    pub error: std::io::Error,
+}
+
+impl std::fmt::Display for StartFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Could not start {}", self.program)
+    }
+}
+
+impl std::error::Error for StartFailure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
+}
+
 /// The machine-readable code for a runner failure.
 pub fn diagnostic_code(error: &anyhow::Error) -> &'static str {
     if error.chain().any(|cause| cause.is::<TrustRequired>()) {

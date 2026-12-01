@@ -112,6 +112,37 @@ and lock status) and `projections workspace clean` to remove unused slots along
 with their Git worktree registrations. Deleting the cache directory is also
 safe—run `git worktree prune` afterward to clean up the Git registrations.
 
+### A Python virtual environment
+
+A relative `extractor.command` runs the definition's own copy of the program,
+from the definition's project in the revision that supplied the definition. That
+revision holds only committed files, so a command such as `.venv/bin/python`,
+which Git ignores, starts in your working tree but not in a comparison, and
+`projections check` reports that it could not start. Start the extractor with an
+interpreter on `PATH` instead, and have it hand over to the environment that
+`request.repository.checkout` holds (your checkout, or a workspace that prepare
+steps installed):
+
+```python
+# .github/projections/run-in-venv.py: runs extract.py with the checkout's .venv.
+import json, os, subprocess, sys
+
+raw = sys.stdin.buffer.read()
+checkout = json.loads(raw)["repository"].get("checkout")
+bin_dir = "Scripts" if os.name == "nt" else "bin"
+python = os.path.join(checkout, ".venv", bin_dir, "python") if checkout else sys.executable
+here = os.path.dirname(os.path.abspath(__file__))
+sys.exit(subprocess.run([python, os.path.join(here, "extract.py")], input=raw).returncode)
+```
+
+```json
+{"extractor": {"command": ["python3", ".github/projections/run-in-venv.py"], "sources": [".github/projections/run-in-venv.py", ".github/projections/extract.py"]}}
+```
+
+Declare a prepare step that creates `.venv` and installs the project into it
+(for example `python3 -m venv .venv` then `pip install .` with
+`.venv/bin/python -m pip`), so a workspace for another commit has its own.
+
 ## Optional container isolation
 
 ```sh

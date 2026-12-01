@@ -280,7 +280,8 @@ impl Runner {
             };
             let directory = crate::project::directory(program);
             self.run_argv(argv, &directory, Some(&serde_json::to_string(&request)?), timeout, &environment)
-                .map_err(timeout_advice)?
+                .map_err(timeout_advice)
+                .map_err(|error| start_advice(definition, error))?
         };
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
@@ -389,6 +390,22 @@ fn timeout_advice(error: anyhow::Error) -> anyhow::Error {
         Ok(failure) => failure.into(),
         Err(error) => error,
     }
+}
+
+/// A relative extractor command that couldn't start says where it runs from:
+/// the definition's project in the revision that supplied the definition,
+/// which holds no file Git ignores, such as a virtual environment.
+fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
+    let command = definition["extractor"]["command"][0].as_str().unwrap_or_default();
+    if !error.is::<super::StartFailure>() || !command.contains('/') || Path::new(command).is_absolute() {
+        return error;
+    }
+    error.context(format!(
+        "{command} runs from the definition's project in the revision that supplied the definition, \
+         which holds only its committed files: a file Git ignores, such as a virtual environment's interpreter, \
+         isn't there. Start the extractor with a command on PATH (python3, node) and find installed \
+         dependencies through request.repository.checkout (projections help authoring)"
+    ))
 }
 
 /// The longest `execution.timeoutMs` a definition may set.

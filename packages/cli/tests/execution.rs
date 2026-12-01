@@ -1435,3 +1435,40 @@ fn check_warns_when_an_extractor_reads_files_beside_it_rather_than_through_the_r
     assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
     assert!(ok, "{report}");
 }
+
+/// A relative command Git ignores, such as a virtual environment's
+/// interpreter, runs in the working tree but not from the definition's
+/// revision: check says it couldn't start rather than blaming what it reads,
+/// and a comparison's failure says where relative commands run from.
+#[test]
+fn an_ignored_relative_command_is_reported_as_not_starting() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(root.path().join(".gitignore"), ".venv/\n").unwrap();
+    fs::create_dir_all(root.path().join(".venv/bin")).unwrap();
+    let interpreter = root.path().join(".venv/bin/python");
+    fs::write(&interpreter, format!("#!/bin/sh\ncat >/dev/null\nprintf '%s' '{EXTRACTION}'\n")).unwrap();
+    fs::set_permissions(&interpreter, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/venv.json"),
+        serde_json::to_vec(&json!({"id":"venv","renderer":"graph","extractor":{"command":[".venv/bin/python","extract.py"]}})).unwrap(),
+    )
+    .unwrap();
+    commit(root.path());
+    let (report, _) = cli(root.path(), &["check", "-p", "venv", "--no-render", "--trust", "--json"]);
+    let step = own_files_step(&report);
+    let message = step["message"].as_str().unwrap();
+    assert!(message.contains("the extractor's command could not start"), "{message}");
+    assert!(!message.contains("reads other files"), "{message}");
+    fs::write(root.path().join("file.txt"), "second").unwrap();
+    commit(root.path());
+    let output = run_cli(root.path(), &["compare", "HEAD~1..HEAD", "-p", "venv", "--trust"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains(".venv/bin/python runs from the definition's project in the revision that supplied the definition"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("Could not start"), "{stderr}");
+}

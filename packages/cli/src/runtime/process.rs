@@ -82,7 +82,10 @@ impl Runner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         group.prepare(&mut command);
-        let mut spawned = command.spawn().with_context(|| format!("Could not start {}", argv[0]))?;
+        let mut spawned = command.spawn().map_err(|error| super::StartFailure {
+            program: argv[0].clone(),
+            error,
+        })?;
         group.adopt(&mut spawned)?;
         let mut child = ChildGuard(spawned, false, group);
         let mut stdin = child.0.stdin.take().context("Missing child stdin")?;
@@ -184,7 +187,10 @@ impl Runner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         group.prepare(&mut command);
-        let mut spawned = command.spawn().with_context(|| format!("Could not start {}", argv[0]))?;
+        let mut spawned = command.spawn().map_err(|error| super::StartFailure {
+            program: argv[0].clone(),
+            error,
+        })?;
         group.adopt(&mut spawned)?;
         let mut child = ChildGuard(spawned, false, group);
         let copy = |mut pipe: Box<dyn Read + Send>, file: Arc<Mutex<(fs::File, u64)>>| {

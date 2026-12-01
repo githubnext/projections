@@ -27,7 +27,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`nuget-dependencies`](extractors/nuget-dependencies.md) | Resolved NuGet project.assets.json graph. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`terraform-infrastructure`](extractors/terraform-infrastructure.md) | Terraform resources, modules and references, with each resource's planned action. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`azure-what-if`](extractors/azure-what-if.md) | Azure resources, containment and references, with each resource's what-if change. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
-| [`github-actions-jobs`](extractors/github-actions-jobs.md) | Jobs and needs declared by a GitHub Actions workflow. | `dag/v0` | [`dag`](renderers/graph.md) |
+| [`github-actions-jobs`](extractors/github-actions-jobs.md) | Triggers, jobs, needs and matrices declared by a GitHub Actions workflow. | `dag/v0` | [`github-actions`](renderers/github-actions.md) |
 | [`github-agentic-workflows`](extractors/github-agentic-workflows.md) | GitHub Agentic Workflows: what starts each one, its engine, tools and their scope, network, permissions, safe outputs, budgets and imports, and whether its lock file is current. | `architecture/v0` | [`agentic-workflows`](renderers/agentic-workflows.md) |
 | [`tetragon-policies`](extractors/tetragon-policies.md) | Kernel and user-space hooks that Tetragon tracing policies observe or enforce, with their conditions and the workloads they apply to. | `architecture/v0` | [`runtime-policy`](renderers/runtime-policy.md) |
 | [`dotnet-public-api`](extractors/dotnet-public-api.md) | Roslyn/.NET effective public API. | `api/v0` | [`api`](renderers/api.md) |
@@ -65,6 +65,7 @@ When you need domain-specific rules, a comparator file layers them on top of it.
 | [Dependency injection](renderers/dependency-injection.md) | Composed registrations with their lifetime marks, staged by the comparison's steps. | — |
 | [File packing](renderers/file-packing.md) | Files as circles sized by their bytes, packed inside their folders. | `treemap` |
 | [Gallery](renderers/gallery.md) | Renderer scenarios, each drawn by its own built-in renderer, nested. | — |
+| [GitHub Actions](renderers/github-actions.md) | A workflow's triggers, its jobs and their needs, each job's runner, timeout and actions, and its matrix as a grid of runs. | — |
 | [Graph](renderers/graph.md) | Staged, identity-stable graph transitions (graph, graph-horizontal, dag, architecture, infrastructure and dependencies). | `graph-horizontal`, `dag`, `architecture`, `infrastructure`, `dependencies` |
 | [Runtime security policies](renderers/runtime-policy.md) | Hooks, the rules that act there, their effect and who they apply to. | — |
 | [Text diff](renderers/text-diff.md) | Captured text outputs compared line by line. | — |

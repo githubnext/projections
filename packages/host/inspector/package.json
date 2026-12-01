@@ -52,6 +52,7 @@
     "@githubnext/projections-renderer-graph": "0.3.1",
     "@githubnext/projections-renderer-runtime-policy": "0.3.1",
     "@githubnext/projections-renderer-agentic-workflows": "0.3.1",
+    "@githubnext/projections-renderer-github-actions": "0.3.1",
     "@githubnext/projections-renderer-text-diff": "0.3.1",
     "@playwright/test": "^1.55.0",
     "@types/react": "^19.1.0",

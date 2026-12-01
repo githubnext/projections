@@ -1,0 +1,149 @@
+// The workflow as a graph: what starts it, then its jobs in the order their `needs` set, each card sized to what it
+// holds and laid out by the kit's layered layout, with an arrow for every start and every need.
+import {useEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
+import {
+  classifyChange,
+  isChanged,
+  layoutGraph,
+  type GraphLayout,
+  type LayoutEdge,
+  type LayoutNode,
+} from '@githubnext/projections-renderer-kit'
+import {
+  EmptyDomain,
+  useCoveredPadding,
+  useFitScale,
+  useOpeningFloor,
+  usePaintGate,
+  useScrolledPadding,
+  useStageZoom,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
+import type {Entity, Relationship} from '@githubnext/projections-schemas'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {accepts} from './accepts.js'
+import {revision, type Side} from './model.js'
+import type {Frame} from './pills.js'
+import {TriggerCard} from './trigger.js'
+import {JobCard} from './job.js'
+import {Arrows} from './arrows.js'
+import {useCardSizes, useStagePadding, type Size, type Style} from './stage.js'
+
+/** Whether a row is drawn on this side: the diff draws both revisions. */
+const present = (row: EntityChange<unknown>, side: Side) =>
+  side === 'diff' ? true : side === 'before' ? row.before !== undefined : row.after !== undefined
+
+/** The cards and arrows a side draws, and the graph the layout places them by. */
+function useGraph(model: RendererProps['model'], side: Side, comparing: boolean) {
+  return useMemo(() => {
+    const nodes = model.entities.filter(row => present(row, side) && ['trigger', 'job'].includes(revision(row, side).kind))
+    const ids = new Set(nodes.map(row => row.id))
+    const links = model.relationships.filter(
+      row => present(row, side) && ids.has(revision(row, side).from) && ids.has(revision(row, side).to),
+    )
+    const edges = links.map((row): LayoutEdge => {
+      const relationship = revision(row, side)
+      const change = side === 'diff' && isChanged(row) ? classifyChange(row) : undefined
+      return {
+        id: row.id,
+        from: relationship.from,
+        to: relationship.to,
+        kind: relationship.kind,
+        ...(change !== undefined ? {bundle: change} : {}),
+      }
+    })
+    return {nodes, links, edges, comparing}
+  }, [model, side, comparing])
+}
+
+/** The layout of the cards at the sizes they draw at, once each is measured. */
+function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> | undefined, side: Side) {
+  const [layout, setLayout] = useState<{layout: GraphLayout; sizes: Map<string, Size>}>()
+  useEffect(() => {
+    if (sizes?.size !== graph.nodes.length) return undefined
+    let live = true
+    const nodes = graph.nodes.flatMap((row): LayoutNode[] => {
+      const size = sizes.get(row.id)
+      return size ? [{id: row.id, kind: revision(row, side).kind, ...size}] : []
+    })
+    // A single revision merges needs that several jobs share at one point, as the DAG does.
+    void layoutGraph(nodes, graph.edges, {junctions: !graph.comparing, alignment: 'BALANCED'}).then(result => {
+      if (live) setLayout({layout: result, sizes})
+    })
+    return () => {
+      live = false
+    }
+  }, [graph, sizes, side])
+  return layout?.sizes === sizes ? layout : undefined
+}
+
+/**
+ * A GitHub Actions workflow: a start card for its events and filters, then a card per job, laid out in the order its
+ * `needs` set, so jobs nothing orders sit side by side. A job card says what it runs on, its timeout, condition,
+ * environment and the actions its steps use, and a matrix job lays its runs out as a grid. In the diff, jobs, needs,
+ * events and runs that arrive are highlighted and those that leave are dashed; a side-by-side pane draws its own
+ * revision, tinting what differs.
+ */
+export function WorkflowView(props: RendererProps<typeof accepts>) {
+  const {model, comparing, diff} = props
+  const side: Side = !comparing ? 'after' : diff ? 'diff' : props.progress < 0.5 ? 'before' : 'after'
+  const graph = useGraph(model, side, comparing)
+  const strength = (row: EntityChange<Entity> | EntityChange<Relationship>) =>
+    !comparing || !isChanged(row) ? 0 : props.emphasis(row, row.id)
+  const frame: Frame = {props, side, comparing, strength}
+  const canvas = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const sizes = useCardSizes(canvas, graph)
+  const ready = useLayout(graph, sizes, side)
+  usePaintGate(ready !== undefined || !graph.nodes.length)
+  const bounds = ready ? {width: ready.layout.width, height: ready.layout.height} : undefined
+  const floor = useOpeningFloor(scroller, ready)
+  const padding = useCoveredPadding(scroller, bounds, useStagePadding())
+  // Zoomed in, a content-sized stage grows to the drawn scale (see `FitOptions.drawnScale`).
+  const [drawnScale, setDrawnScale] = useState(0)
+  const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
+  const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, bounds && {content: bounds.height, view: fit.height})
+  const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start: {x: 0.5, y: 0}})
+  if (drawnScale !== scale) setDrawnScale(scale)
+  if (!graph.nodes.length) return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
+  const place = (id: string): CSSProperties => {
+    const point = ready?.layout.points.get(id)
+    const size = sizes?.get(id)
+    return point && size ? {left: point.x - size.width / 2, top: point.y - size.height / 2} : {left: 0, top: 0, visibility: 'hidden'}
+  }
+  const stage: Style = {'--gha-fit-top': `${drawnPadding.top}px`, '--gha-fit-bottom': `${drawnPadding.y}px`}
+  return (
+    <div className="gha-view" data-side={side}>
+      <div
+        className="gha-scroll pk-dot-grid"
+        ref={scroller}
+        style={stage}
+        data-projections-scroll="github-actions"
+        role="region"
+        aria-label="Scrollable workflow"
+        tabIndex={0}
+        data-zoom={zoom}
+      >
+        <div className="gha-zoom" style={bounds ? {width: bounds.width * scale, height: bounds.height * scale} : {}}>
+          <div
+            ref={canvas}
+            className="gha-canvas"
+            style={{
+              ...(bounds ? {width: bounds.width, height: bounds.height} : {}),
+              ...(scale === 1 ? {} : {transform: `scale(${scale})`}),
+            }}
+            data-scale={scale}
+            data-projections-content=""
+          >
+            {ready && <Arrows layout={ready.layout} sizes={ready.sizes} links={graph.links} side={side} strength={strength} />}
+            {graph.nodes.map(row => (
+              <ul key={row.id} className="gha-node" data-gha-node={row.id} style={place(row.id)}>
+                {revision(row, side).kind === 'trigger' ? <TriggerCard row={row} frame={frame} /> : <JobCard row={row} frame={frame} />}
+              </ul>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

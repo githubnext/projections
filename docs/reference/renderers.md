@@ -15,6 +15,7 @@ custom renderer is. Comparison modes are the ways it presents a comparison, in t
 | [Dependency injection](#dependency-injection) | `dependency-injection` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [File packing](#file-packing) | `file-packing`, `treemap` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Gallery](#gallery) | `gallery` | `diff`, `side-by-side`, `animated` |
+| [GitHub Actions](#github-actions) | `github-actions` | `diff`, `side-by-side` |
 | [Graph](#graph) | `graph`, `graph-horizontal`, `dag`, `architecture`, `infrastructure`, `dependencies` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Runtime security policies](#runtime-policy) | `runtime-policy` | `diff`, `side-by-side` |
 | [Text diff](#text-diff) | `text-diff` | `diff` |
@@ -81,6 +82,15 @@ Built-in Projections gallery renderer: renderer scenarios, each drawn by its own
 - Comparison modes: `diff`, `side-by-side`, `animated`
 - Package: `@githubnext/projections-renderer-gallery`
 - Example scenarios ([`scenarios.json`](../../packages/renderers/gallery/scenarios.json)): Three renderers' scenarios; A change to the scenarios
+
+## `github-actions`
+
+Built-in Projections GitHub Actions renderer: a workflow's triggers, its jobs and their needs, each job's runner, timeout and actions, and its matrix as a grid of runs. See [its page](../builtins/renderers/github-actions.md).
+
+- Handles: `github-actions`
+- Comparison modes: `diff`, `side-by-side`
+- Package: `@githubnext/projections-renderer-github-actions`
+- Example scenarios ([`scenarios.json`](../../packages/renderers/github-actions/scenarios.json)): Narrow a build matrix to one runtime; Sign a release before publishing it; A build and test workflow
 
 ## `graph`
 

@@ -26,7 +26,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`nuget-dependencies`](#nuget-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `dag` | No (`none`) |
+| [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
 | [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-public-api`](#dotnet-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -379,10 +379,10 @@ A definition to start from:
 
 ## `github-actions-jobs`
 
-**GitHub Actions jobs.** Jobs and needs declared by a GitHub Actions workflow. See [its page](../builtins/extractors/github-actions-jobs.md).
+**GitHub Actions jobs.** Triggers, jobs, needs and matrices declared by a GitHub Actions workflow. See [its page](../builtins/extractors/github-actions-jobs.md).
 
 - Schema: `dag/v0`
-- Default renderer: `dag`
+- Default renderer: `github-actions`
 - Needs `--trust`: No (`none`)
 
 | Input | Meaning |
@@ -398,7 +398,7 @@ A definition to start from:
   "inputs": {
     "workflowPath": ".github/workflows/ci.yml"
   },
-  "renderer": "dag",
+  "renderer": "github-actions",
   "title": "GitHub Actions jobs"
 }
 ```

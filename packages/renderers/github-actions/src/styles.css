@@ -1,0 +1,317 @@
+/* GitHub Actions workflows.
+ *
+ * The stage is the kit's dotted canvas, scrolled and zoomed; each card is a kit `EntityCard`, placed by the layered
+ * layout from the size it draws at, with the arrows under the cards. A card's body is a short list of facts (a quiet
+ * name, then its values as kit pills) and, for a matrix job, its runs as a table of small regions. Change hues come
+ * only from the kit's tokens and always beside a sign, a word or a dashed edge; dashes mean removed and nothing else.
+ */
+.gha-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  font-size: var(--projections-font-size-sm);
+  color: var(--text);
+}
+.gha-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  background-color: var(--graph-bg);
+}
+.gha-scroll:focus-visible {
+  outline: var(--projections-focus-ring-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--projections-focus-ring-width));
+}
+.gha-zoom {
+  flex: none;
+  margin: auto;
+  padding: var(--gha-fit-top, 16px) 16px var(--gha-fit-bottom, 16px);
+  box-sizing: content-box;
+}
+.gha-canvas {
+  position: relative;
+  transform-origin: 0 0;
+}
+.gha-node {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: max-content;
+}
+.gha-node > .pk-entity-card {
+  min-width: 13rem;
+}
+/* A removed card's edge is dashed, as a removed card in any graph is. */
+.gha-view .pk-entity-card.pk-region[data-change='removed'] {
+  border-style: dashed;
+}
+
+.gha-arrows {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.gha-arrow-shaft {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: var(--stroke-strong);
+  stroke-linecap: round;
+}
+.gha-arrow-head {
+  fill: var(--edge);
+  stroke: var(--edge);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+/* A need that arrives or leaves, in its change's ink (the kit's `data-change`), faded with its emphasis. */
+.gha-arrow[data-change] > * {
+  stroke: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--edge));
+}
+.gha-arrow[data-change] > .gha-arrow-head {
+  fill: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--edge));
+}
+.gha-arrow[data-change='removed'] > .gha-arrow-shaft {
+  stroke-dasharray: 5 3;
+}
+.gha-junction {
+  fill: var(--edge);
+}
+
+.gha-muted {
+  color: var(--muted);
+}
+.gha-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: var(--muted);
+}
+.gha-code {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+/* What only a run can evaluate: kept as written, set apart as code on a quiet ground, never as a change. */
+.gha-expression {
+  padding: 0 0.25em;
+  border-radius: var(--projections-radius-sm);
+  background: var(--recessed);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+/* A matrix value a run's name spells, as a placeholder: `Build on ‹os›`. */
+.gha-placeholder {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  color: var(--accent-strong);
+}
+.gha-placeholder::before {
+  content: '‹';
+  color: var(--muted);
+}
+.gha-placeholder::after {
+  content: '›';
+  color: var(--muted);
+}
+/* A side-by-side pane tints the entries that differ from the other revision, without the diff's signs. */
+.gha-view:not([data-side='diff']) .pk-chip-sign {
+  display: none;
+}
+
+/* Kind and timeout: one muted line under the name. */
+.gha-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--projections-space-2);
+  margin: var(--projections-space-1) 0 0;
+  padding: 0 var(--projections-space-3);
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
+}
+.gha-timeout::before {
+  content: '⏱ ';
+}
+.gha-template {
+  margin: var(--projections-space-1) 0 0;
+  padding: 0 var(--projections-space-3);
+  font-size: var(--projections-font-size-xs);
+  line-height: var(--projections-line-height-relaxed);
+}
+
+.gha-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--projections-space-1) var(--projections-space-2);
+  margin: var(--projections-space-2) 0 0;
+  padding: 0 var(--projections-space-3) var(--projections-space-2);
+  font-size: var(--projections-font-size-xs);
+  align-items: baseline;
+}
+.gha-fact {
+  display: contents;
+}
+.gha-fact > dt {
+  color: var(--muted);
+}
+.gha-fact > dd {
+  margin: 0;
+  min-width: 0;
+}
+.gha-facts .pk-chips {
+  margin: 0;
+}
+
+/* Events: each event's name, then its filters as worded rows of pills. */
+.gha-events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-2);
+}
+.gha-event {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-1);
+}
+.gha-event > dt,
+.gha-filter {
+  margin: 0;
+}
+.gha-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--projections-space-1);
+  padding-left: var(--projections-space-3);
+}
+.gha-filter-key {
+  color: var(--muted);
+}
+
+/* The matrix: its count and policy, what every run shares, then its runs. */
+.gha-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-2);
+  margin: 0 var(--projections-space-3) var(--projections-space-2);
+  padding-top: var(--projections-space-2);
+  border-top: var(--projections-border-width) solid var(--divider);
+  font-size: var(--projections-font-size-xs);
+}
+.gha-matrix-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--projections-space-2);
+  margin: 0;
+}
+.gha-count {
+  font-weight: var(--projections-font-weight-semibold);
+}
+.gha-constants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--projections-space-1) var(--projections-space-2);
+}
+.gha-unknown {
+  margin: 0;
+}
+.gha-panel {
+  margin: 0;
+  padding: var(--projections-space-1);
+  border-radius: var(--projections-radius-sm);
+}
+.gha-panel.pk-region[data-change='removed'] {
+  box-shadow: none;
+  outline: var(--stroke) dashed color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), transparent);
+}
+.gha-panel-title {
+  display: flex;
+  gap: var(--projections-space-2);
+  margin: 0 0 var(--projections-space-1);
+}
+.gha-grid {
+  border-collapse: separate;
+  border-spacing: var(--projections-space-1);
+  margin: calc(-1 * var(--projections-space-1));
+}
+.gha-grid th {
+  white-space: nowrap;
+  font-weight: var(--projections-font-weight-normal);
+  text-align: start;
+  vertical-align: middle;
+}
+.gha-grid td {
+  vertical-align: stretch;
+  height: 1px;
+}
+.gha-corner {
+  color: var(--muted);
+}
+.gha-axis-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--projections-space-1);
+  padding: 1px var(--projections-space-1);
+  border-radius: var(--projections-radius-sm);
+}
+/* A run: one small region per cell, its name on hover. */
+.gha-run {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 4rem;
+  white-space: nowrap;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  border-radius: var(--projections-radius-sm);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 var(--stroke) var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  line-height: var(--projections-line-height-tight);
+}
+.gha-run-runner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--projections-space-1);
+  color: var(--muted);
+}
+/* No run here: an excluded combination, on the kit's vacant hatch (a fill, never an edge). */
+.gha-run.gha-vacant {
+  min-height: 1.6em;
+  background: var(--pk-vacant);
+  box-shadow: none;
+}
+/* Removed regions are dashed, and only they are. */
+.gha-matrix .pk-region[data-change='removed']:not(.gha-panel) {
+  box-shadow: none;
+  outline: var(--stroke) dashed color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), transparent);
+  outline-offset: calc(-1 * var(--stroke));
+}
+.gha-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--projections-space-1) var(--projections-space-2);
+}
+.gha-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Text wraps within a readable measure; only a matrix's grid may make a card wider. */
+.gha-node :is(.gha-facts, .gha-template, .gha-constants, .gha-events) {
+  max-width: 40rem;
+}

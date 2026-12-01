@@ -1592,6 +1592,7 @@ name = "projections-extractor-github-actions-jobs"
 version = "0.3.1"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-sdk",
  "serde_json",
 ]

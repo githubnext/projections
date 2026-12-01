@@ -1,3 +1,4 @@
+import {scaleAttributes} from '@githubnext/projections-renderer-kit'
 import {signed} from './timeline.js'
 
 export function Delta({delta, emphasis, noun, format}: {delta: number; emphasis: number; noun: string; format: (value: number) => string}) {
@@ -53,6 +54,7 @@ export function Bar({
       <span
         className={`stat-bar${lost > 0 ? ' joined' : ''}`}
         data-projections-category={category}
+        {...scaleAttributes('count')}
         style={{width: percent(value), background: color}}
       >
         {gained > 0 && (

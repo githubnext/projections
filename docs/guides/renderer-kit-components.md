@@ -344,6 +344,38 @@ its own colors inside a toned item.
 A table cell carries the tone of each version it lays out, so a column's
 reserved width holds when a row's tone changes between revisions.
 
+## Shared scale and order
+
+A quantitative renderer (bars, areas, a ranked list) draws a value at the same
+size, and an item in the same place, in the diff, in either held pane and at
+every progress, so its panes compare by eye. Take the scale and the order over
+both revisions:
+
+- `useSharedScale(model, value)` (`sharedScale(rows, value)` without React)
+  returns `{max, scale(v)}`: `max` is the largest value either revision has, and
+  `scale(v)` is `v / max`, 0 to 1. Mark every element sized by it with
+  `scaleAttributes(name)` (`data-projections-scale="<name>"`).
+- `useSharedOrder(model, value, direction)` (`sharedOrder`) returns a comparator
+  ranking items by the larger of their two revisions' values, ties by ID. Mark a
+  list it orders with `orderAttributes` (`data-projections-order`).
+
+Pass a stable `value` (defined outside the component, or memoized). The endpoint
+checks compare each revision with an unchanged comparison of it alone, which
+scales and orders by that revision only. They allow exactly this: a scale's
+marks differ from it by one factor for the whole scale (a mark's size along each
+side is either the same or that factor times it), and a marked list's items may
+stand in the union's order. Anything else, such as a value's text, is held to
+the unchanged comparison as before. This generalizes the categorical colors
+ranked over both revisions and the graph's held panes placed by the union's
+layout. Code statistics' bars use it.
+
+```tsx
+const lines = (entity: Entity) => entity.data?.lines as number | undefined
+const {scale} = useSharedScale(props.model, lines)
+// …
+<span className="bar" {...scaleAttributes('lines')} style={{width: `${scale(lines(item) ?? 0) * 100}%`}} />
+```
+
 ## Data tables
 
 When your entities share comparable properties, reach for `DataTable` instead of

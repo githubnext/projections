@@ -3,6 +3,7 @@ import {
   codeStatisticsControlsFor,
   codeStatisticsOptions,
   categoryPalette,
+  sharedScale,
   humanizeKind,
   languageCategory,
   plainCategory,
@@ -125,7 +126,8 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
   const total = series.reduce((sum, item) => sum + p.value(item), 0)
   const totalBefore = series.reduce((sum, item) => sum + item.before, 0)
   const totalAfter = series.reduce((sum, item) => sum + item.after, 0)
-  const scale = Math.max(1, ...shown.map(item => Math.max(item.before, item.after)))
+  // One scale for both revisions, so a bar has one length in the diff, either held pane and at every progress.
+  const scale = Math.max(1, sharedScale(shown, (count: number) => count).max)
   const labels = byLanguage
     ? tracked.flatMap(change => [change.before?.label ?? '', change.after?.label ?? ''])
     : composition.map(part => part.label)

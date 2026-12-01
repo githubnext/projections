@@ -171,6 +171,12 @@ export interface EntitySample {
    * colour from Before to After.
    */
   categories: Record<string, string>
+  /**
+   * Marks sized by a shared scale (`data-projections-scale`), in the order it draws them: each scale's name and the
+   * mark's size. Their size-bearing paint (a gradient, dashes) reads as `scale(name)` in `paint`, so a scale taken over
+   * both revisions isn't emphasis; `neutral-endpoints` instead checks that each scale differs by one factor.
+   */
+  scaled?: {scale: string; size: [number, number]}[]
 }
 
 /** The links a renderer routes between cards (`data-projections-route`): how many, and those that cross cards. */

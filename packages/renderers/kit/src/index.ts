@@ -52,6 +52,7 @@ export * from './fit.js'
 export * from './zoom.js'
 export * from './palette.js'
 export * from './tone.js'
+export * from './shared-scale.js'
 export {
   variedBeyond,
   variedBeyondLabel,

@@ -2171,6 +2171,14 @@ The zoom multiple a stage fitted at `fit` opens at, given the scale `floor` at w
 `openingFloorPx` (see `useOpeningFloor`; 0 when unknown): 1 (fitted) when the fit draws text at least that large,
 else the multiple that brings it there.
 
+### `orderAttributes`
+
+```ts
+orderAttributes: { "data-projections-order": "" }
+```
+
+The attribute that marks a list ordered by `sharedOrder` (`data-projections-order`).
+
 ### `OrderedEdge`
 
 ```ts
@@ -2643,6 +2651,27 @@ The S from `start` to `end`, leaving and arriving along `axis` (a unit
 vector: down for a top-to-bottom graph, right for left to right). Undefined
 when `end` is not far enough ahead of `start` along the axis for one.
 
+### `scaleAttributes`
+
+```ts
+scaleAttributes(name: string): { "data-projections-scale": string }
+```
+
+The attribute that marks an element sized by a shared scale (`data-projections-scale`), named per scale.
+
+### `ScaledRow`
+
+```ts
+interface ScaledRow<T>
+```
+
+A comparison row as `sharedScale` and `sharedOrder` read it: its revisions' items.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `"after"?: T \| undefined` | The item in After, if it has one. |
+| `before` | `"before"?: T \| undefined` | The item in Before, if it has one. |
+
 ### `ScheduledStep`
 
 ```ts
@@ -2777,6 +2806,41 @@ settle(value: number): number
 ```
 
 Ease that settles without overshoot: fast departure, gentle arrival.
+
+### `sharedOrder`
+
+```ts
+sharedOrder<T extends { "id": string }>(rows: Iterable<ScaledRow<T>, any, any>, value: { (item: T): number | undefined }, direction?: "ascending" | "descending"): { (a: T, b: T): number }
+```
+
+One order for both revisions: items ranked by the larger of their row's two values (`value(item)`), `descending`
+(the default) or `ascending`, ties by ID, so an item keeps its place from Before to After and in either held pane.
+Sort a revision's items, or the union's, with it. Mark the list it orders with `orderAttributes`: the endpoint
+checks then accept its items in the union's order rather than one revision's.
+
+### `sharedScale`
+
+```ts
+sharedScale<T>(rows: Iterable<ScaledRow<T>, any, any>, value: { (item: T): number | undefined }): SharedScale
+```
+
+One scale for both revisions: `max` is the largest value `value(item)` gives in either, so a bar has one length in
+the diff, in either held pane and at every progress. Mark each element sized by it with `scaleAttributes(name)`:
+the endpoint checks then allow its size to differ from an unchanged comparison of one revision (which scales to
+that revision alone) by one factor for the whole scale.
+
+### `SharedScale`
+
+```ts
+interface SharedScale
+```
+
+A scale over both revisions (`sharedScale`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `max` | `"max": number` | The largest value either revision has; 0 when none is positive. |
+| `scale` | `"scale": { (value: number): number }` | A value as a fraction of `max`, 0 to 1 (0 when `max` is 0): a bar's length, a circle's area. |
 
 ### `smootherstep`
 
@@ -4719,6 +4783,23 @@ frame's top and foot. `height` is the content's height (content units) and the s
 a drawing drawn larger that still fits the stage's height (a flat graph zoomed in) keeps its padding where, centred,
 it clears the bands, and takes just enough more where it doesn't (`scrolledPadding`), so it moves no more than it
 must as it zooms. The fit never reads it.
+
+### `useSharedOrder`
+
+```ts
+useSharedOrder(model: ComparisonModel<Extraction>, value: { (entity: Entity): number | undefined }, direction?: "ascending" | "descending"): { (a: Entity, b: Entity): number }
+```
+
+`sharedOrder` over the model's entities: a comparator ranking entities over both revisions. Pass a stable `value`.
+
+### `useSharedScale`
+
+```ts
+useSharedScale(model: ComparisonModel<Extraction>, value: { (entity: Entity): number | undefined }): SharedScale
+```
+
+`sharedScale` over the model's entities: one scale for both revisions, the same in the diff, either held pane and
+at every progress. Pass a stable `value` (defined outside the component, or memoized).
 
 ### `useSlantedHeadings`
 

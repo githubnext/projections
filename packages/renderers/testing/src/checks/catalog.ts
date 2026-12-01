@@ -93,7 +93,7 @@ export const checkTitles: Record<CheckId, string> = {
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
 export const checkDescriptions: Record<CheckId, string> = {
   'neutral-endpoints':
-    'At progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After.',
+    "At progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order.",
   'step-holds': 'Around every hold the renderer reports, and while progress stays at it, nothing moves, fades or repaints.',
   'highlight-scope':
     'After each step, only entities that step or an earlier one changed are emphasized; no step pre-tints later changes, and items that varied only within tolerance are never emphasized.',

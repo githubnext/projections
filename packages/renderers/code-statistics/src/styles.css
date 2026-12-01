@@ -37,15 +37,19 @@
 }
 /* A row occupies a fractional track, so a language that leaves shrinks its own
    slot to nothing and the rows below slide up instead of snapping into place.
-   Clipping only while collapsing keeps focus rings intact at rest. */
+   Clipping only while collapsing keeps focus rings intact at rest. Its column is
+   the list's width, never its content's, so on a phone a row's note gives way
+   (an ellipsis) rather than push the row past the list. */
 .stat-slot {
   display: grid;
   grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .stat-slot.collapsing {
   overflow: hidden;
 }
 .stat-slot-inner {
+  min-width: 0;
   min-height: 0;
 }
 /* The last column is the language's change status: reserved on every row, filled while its step is emphasized. */

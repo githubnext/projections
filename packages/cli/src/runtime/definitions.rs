@@ -241,8 +241,9 @@ pub(super) fn definition_paths() -> Vec<String> {
 /// its name, or, having no projection `id` or `extractor`, by a manifest's or lockfile's own fields.
 fn package_file(path: &std::path::Path, value: &Value) -> Option<&'static str> {
     let name = path.file_name()?.to_str()?;
-    let lockfile = matches!(name, "package-lock.json" | "npm-shrinkwrap.json") || value.get("lockfileVersion").is_some();
-    if lockfile {
+    // By its name always; by its fields only when it has none of a definition's.
+    let definition = value.get("id").is_some() || value.get("extractor").is_some();
+    if matches!(name, "package-lock.json" | "npm-shrinkwrap.json") || (!definition && value.get("lockfileVersion").is_some()) {
         return Some("an npm lockfile");
     }
     let fields = [
@@ -254,7 +255,6 @@ fn package_file(path: &std::path::Path, value: &Value) -> Option<&'static str> {
         "main",
         "exports",
     ];
-    let definition = value.get("id").is_some() || value.get("extractor").is_some();
     (name == "package.json" || (!definition && fields.iter().any(|field| value.get(*field).is_some()))).then_some("an npm package manifest")
 }
 

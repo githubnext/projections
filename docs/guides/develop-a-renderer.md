@@ -354,10 +354,12 @@ installs once at the workspace's root:
 
 The shared package exports its TypeScript sources directly (no build of its
 own): each renderer's Vite build bundles what it imports. Each definition lists
-the shared folder in its renderer's `sources` beside the renderer's own, so a
-change to shared code counts as a change to every renderer that uses it: the
-viewer and VS Code rebuild those renderers when you save it, and a comparison
-says when the other revision changed it.
+in its renderer's `sources`, beside the renderer's own files, everything else
+its bundle is built from: the shared package's sources and manifest, and the
+workspace's manifest and lockfile, whose hoisted versions every renderer builds
+with. A change to any of them then counts as a change to every renderer that
+uses it: the viewer and VS Code rebuild those renderers when you save it, and a
+comparison says when the other revision changed it.
 
 ```json
 "renderer": {
@@ -366,7 +368,10 @@ says when the other revision changed it.
     ".github/projections/renderers/turn-cost/src",
     ".github/projections/renderers/turn-cost/package.json",
     ".github/projections/renderers/turn-cost/vite.config.ts",
-    ".github/projections/renderers/shared/src"
+    ".github/projections/renderers/shared/src",
+    ".github/projections/renderers/shared/package.json",
+    ".github/projections/renderers/package.json",
+    ".github/projections/renderers/package-lock.json"
   ]
 }
 ```

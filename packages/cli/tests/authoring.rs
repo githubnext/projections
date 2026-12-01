@@ -988,6 +988,12 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
         r#"{"name":"x","lockfileVersion":3,"packages":{}}"#,
     )
     .unwrap();
+    // A definition with a stray field gets the field's own diagnostic, not the advice to move it.
+    fs::write(
+        definitions.join("stray.json"),
+        r#"{"id":"stray","extractor":"repository-map","renderer":"file-packing","lockfileVersion":3}"#,
+    )
+    .unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let output = cli(root, &["list", "--json"]);
@@ -999,7 +1005,13 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
         .iter()
         .map(|invalid| invalid["diagnostics"][0]["message"].as_str().unwrap())
         .collect();
-    assert_eq!(messages.len(), 2, "{listed}");
+    assert_eq!(messages.len(), 3, "{listed}");
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("lockfileVersion") && !message.contains("subfolder")),
+        "{messages:?}"
+    );
     assert!(
         messages
             .iter()
@@ -1012,10 +1024,9 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
             .any(|message| message.starts_with("This looks like an npm package manifest")),
         "{messages:?}"
     );
-    assert!(
-        messages
-            .iter()
-            .all(|message| message.contains("into a subfolder such as .github/projections/<projection>/")),
-        "{messages:?}"
-    );
+    let moved = messages
+        .iter()
+        .filter(|message| message.contains("into a subfolder such as .github/projections/<projection>/"))
+        .count();
+    assert_eq!(moved, 2, "{messages:?}");
 }

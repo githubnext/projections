@@ -77,6 +77,15 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
         "{report}"
     );
     assert!(report.contains("projections show -p service-map --trust"));
+    // The scope hint shows execution as a top-level field, beside extractor.
+    assert!(
+        report.contains("a top-level field of the definition beside \"extractor\""),
+        "{report}"
+    );
+    assert!(
+        report.contains(r#"{"id": "service-map", "extractor": …, "execution": {"scope": ["src/api", "package.json"]}}"#),
+        "{report}"
+    );
     assert!(report.contains("Ask your coding agent"));
     assert!(!root.join("AGENTS.md").exists(), "only the skill is written");
     assert!(!root.join(".github/projections/service-map/renderer").exists());

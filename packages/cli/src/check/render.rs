@@ -221,7 +221,7 @@ impl Rerun<'_> {
     fn command(&self, key: &str, failed: &[&str]) -> String {
         let mut command = format!("projections check -p {}", self.projection);
         match (self.ids.get(key), self.from) {
-            (Some((_, true)), Some(file)) => command.push_str(&format!(" --from {}", file.display())),
+            (Some((_, true)), Some(file)) => command.push_str(&format!(" --from {}", shell_word(&file.display().to_string()))),
             (Some((id, own)), _) if *own || !self.shared.contains(&id.as_str()) => command.push_str(&format!(" --scenario {id}")),
             _ => {}
         }
@@ -232,6 +232,19 @@ impl Rerun<'_> {
             command.push_str(" --trust");
         }
         command
+    }
+}
+
+/// A word a POSIX shell reads as one argument: as it is when no character in it is special, else single-quoted.
+fn shell_word(word: &str) -> String {
+    if !word.is_empty()
+        && word
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "-_./:@%+=,".contains(character))
+    {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
     }
 }
 
@@ -317,5 +330,7 @@ mod tests {
             supplied.command("check/working-tree", &["palette"]),
             "projections check -p access-map --from edited.json --only palette --trust"
         );
+        assert_eq!(shell_word("fixtures/edited extraction.json"), "'fixtures/edited extraction.json'");
+        assert_eq!(shell_word("it's.json"), r"'it'\''s.json'");
     }
 }

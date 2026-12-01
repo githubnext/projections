@@ -80,7 +80,7 @@ test('a count fact counts distinct keys on After, with what the comparison added
     count: 3,
     noun,
     tone: 'modified',
-    ids: ['a', 'c', 'd', 'e'],
+    ids: ['tool:ls', 'tool:cat', 'tool:jq', 'tool:gh'],
     added: 1,
     description: 'Kinds of tool the agent can call.',
   })

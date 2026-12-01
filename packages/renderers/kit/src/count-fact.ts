@@ -32,10 +32,11 @@ export interface CountFactOptions<T> {
 /**
  * A count for the host's summary bar (`SummaryFactItem`), the same at every progress: the distinct keys on After,
  * with what the comparison added (keys After has and Before hasn't) and removed (the other way round). Its `ids` are
- * the rows counted on After, so activating the figure filters to them. Pass `model.entities` (or any rows with
+ * the After items counted (their own IDs, which the host's filter matches, not the rows' presentation IDs), so
+ * activating the figure filters to them. Pass `model.entities` (or any rows with
  * `before` and `after`); one extraction has no additions or removals.
  */
-export function countFact<T>(rows: Iterable<CountedRow<T>>, options: CountFactOptions<T>): SummaryFactItem {
+export function countFact<T extends {id: string}>(rows: Iterable<CountedRow<T>>, options: CountFactOptions<T>): SummaryFactItem {
   const keyOf = options.key ?? ((_item: T, row: CountedRow<T>) => row.id)
   const before = new Set<string>()
   const after = new Set<string>()
@@ -44,9 +45,9 @@ export function countFact<T>(rows: Iterable<CountedRow<T>>, options: CountFactOp
     const was = row.before === undefined ? undefined : keyOf(row.before, row)
     const now = row.after === undefined ? undefined : keyOf(row.after, row)
     if (was !== undefined) before.add(was)
-    if (now !== undefined) {
+    if (now !== undefined && row.after !== undefined) {
       after.add(now)
-      ids.push(row.id)
+      ids.push(row.after.id)
     }
   }
   const added = [...after].filter(key => !before.has(key)).length

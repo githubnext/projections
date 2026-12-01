@@ -494,8 +494,8 @@ A comparison row as `categoriesOf` reads it: either revision's item.
 
 | Member | Signature | Description |
 |---|---|---|
-| `after` | `"after"?: T \| undefined` |  |
-| `before` | `"before"?: T \| undefined` |  |
+| `after` | `"after"?: T \| undefined` | The item in After, if it has one. |
+| `before` | `"before"?: T \| undefined` | The item in Before, if it has one. |
 
 ### `Category`
 
@@ -824,19 +824,20 @@ A comparison row as `countFact` reads it: its ID and either revision's item.
 
 | Member | Signature | Description |
 |---|---|---|
-| `after` | `"after"?: T \| undefined` |  |
-| `before` | `"before"?: T \| undefined` |  |
-| `id` | `"id": string` |  |
+| `after` | `"after"?: T \| undefined` | The item in After, if it has one. |
+| `before` | `"before"?: T \| undefined` | The item in Before, if it has one. |
+| `id` | `"id": string` | The row's ID, which a figure filters by. |
 
 ### `countFact`
 
 ```ts
-countFact<T>(rows: Iterable<CountedRow<T>, any, any>, options: CountFactOptions<T>): SummaryFactItem
+countFact<T extends { "id": string }>(rows: Iterable<CountedRow<T>, any, any>, options: CountFactOptions<T>): SummaryFactItem
 ```
 
 A count for the host's summary bar (`SummaryFactItem`), the same at every progress: the distinct keys on After,
 with what the comparison added (keys After has and Before hasn't) and removed (the other way round). Its `ids` are
-the rows counted on After, so activating the figure filters to them. Pass `model.entities` (or any rows with
+the After items counted (their own IDs, which the host's filter matches, not the rows' presentation IDs), so
+activating the figure filters to them. Pass `model.entities` (or any rows with
 `before` and `after`); one extraction has no additions or removals.
 
 ### `CountFactOptions`

@@ -54,7 +54,8 @@ export function withTabDefaults(
   if (!tab && (tool === 'compare' || tool === 'set_part' || tool === 'screenshot') && typeof args.projection !== 'string') {
     throw new Error('Name a projection: no projection tab is open to take it from (list_projections lists them)')
   }
-  if (tool === 'compare' || tool === 'screenshot') {
+  // A screenshot of a scenario renders no revisions.
+  if (tool === 'compare' || (tool === 'screenshot' && typeof args.scenario !== 'string')) {
     const given = typeof args.before === 'string' || typeof args.after === 'string'
     notes.push(revisionNote(tool, args, tab, named))
     if (tool === 'compare' && !given && typeof args.before === 'string') definitionAsShown(args, tab)

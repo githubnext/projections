@@ -12,8 +12,13 @@ use super::{
 /// Renders a projection the way the viewer would show it, as a PNG.
 pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     let projection = projection_of(input)?;
-    // The definition the viewer extracts with: the working tree's, unless it was started with another.
-    let definition = input["definitionRevision"].as_str().unwrap_or("working-tree").to_owned();
+    // The definition the viewer extracts with: the working tree's, unless it was started with another. A scenario's
+    // documents are made with the working tree's, so its renderer is the working tree's too.
+    let definition = match input["scenario"] {
+        Value::String(_) => "working-tree",
+        _ => input["definitionRevision"].as_str().unwrap_or("working-tree"),
+    }
+    .to_owned();
     let (document, before, after) = match input["scenario"].as_str() {
         Some(scenario) => {
             if input["before"].is_string() || input["after"].is_string() {
@@ -183,8 +188,8 @@ async fn scenario_document(service: &Service, projection: &str, scenario: &str) 
     }
     let rules = match crate::project::comparator_file(&found["before"]["provenance"]["definition"]) {
         Some(file) => Some(
-            std::fs::read(service.repository().join(&file))
-                .map_err(|error| Failure::from(format!("Cannot read the comparator {file}: {error}")))?,
+            crate::runtime::read_regular(&service.repository().join(&file), 64 * 1024 * 1024)
+                .map_err(|error| Failure::from(format!("Cannot read the comparator {file}: {error:#}")))?,
         ),
         None => None,
     };

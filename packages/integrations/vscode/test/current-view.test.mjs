@@ -206,6 +206,11 @@ test("a screenshot takes the tab's projection, revisions, mode, playback, theme 
   assert.equal(single.input.after, 'working-tree')
   assert.match(single.note, /Revision: working-tree, the one the "CI pipeline" tab shows/u)
   assert.throws(() => withTabDefaults('screenshot', {}, undefined), /Name a projection/u)
+  // A scenario takes none of the tab's revisions.
+  const scenario = withTabDefaults('screenshot', {scenario: 'core-edit'}, tabDefaults(facts)).input
+  assert.equal(scenario.before, undefined)
+  assert.equal(scenario.after, undefined)
+  assert.equal(scenario.scenario, 'core-edit')
 })
 
 test('the current view says the notices the tab shows, such as a declared input missing before', () => {

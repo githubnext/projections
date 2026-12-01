@@ -210,11 +210,14 @@ test('the composition opens fitted to the frame (or at the 8 px text floor), nev
   // legend the renderer reports has no entry for it, and the line itself has no dashes.
   await expect(renderer.frame.getByRole('group', {name: /legend/iu})).toHaveCount(0)
   expect((await renderer.state()).legend?.items.map(item => item.label)).not.toContain('Resolved at runtime')
-  for (const dashes of await renderer.frame
-    .locator('.graph-edge.resolution')
-    .evaluateAll(lines => lines.map(line => getComputedStyle(line).strokeDasharray))) {
+  // At the end, once the fixture's runtime resolution has arrived and no longer carries its change's emphasis.
+  await renderer.seek(1, {highlighting: 0})
+  const resolutions = renderer.frame.locator('.graph-edge.resolution')
+  await expect(resolutions).not.toHaveCount(0)
+  for (const dashes of await resolutions.evaluateAll(lines => lines.map(line => getComputedStyle(line).strokeDasharray))) {
     expect(dashes).toBe('none')
   }
+  await renderer.seek(0.5)
   if (review) await renderer.iframe.screenshot({path: `${review}/di-${testInfo.project.name}-dark-mid.png`})
 })
 

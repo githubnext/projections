@@ -3423,6 +3423,34 @@ tokenVar(name: "border-width" | "border-width-thick" | "chart-1" | "chart-10" | 
 
 `var(--projections-<name>)`: a theme token as a CSS value, for the rare inline style.
 
+### `Tone`
+
+```ts
+type Tone = "default" | "flag" | "quiet"
+```
+
+A tone: how much an item asks for attention, independent of its change. `quiet` is a lesser item (one that only
+reads, a value known only in part), its text muted; `flag` is a domain flag that isn't a change (a write, a
+privileged permission), its text in the full foreground at semibold weight. Neither uses a change hue, a dashed edge
+or opacity, so a tone never reads as added, removed or modified, and an item's change marking still wins over it.
+
+### `toneAttributes`
+
+```ts
+toneAttributes(tone: "default" | "flag" | "quiet" | undefined): { "data-projections-tone"?: "flag" | "quiet" }
+```
+
+The attribute that carries a tone (`data-projections-tone`), for any element (HTML or SVG text). Spread it; the
+default tone adds nothing. The kit's styles color and weight the element by it.
+
+### `tones`
+
+```ts
+tones: Array<"default" | "flag" | "quiet">
+```
+
+The tones, in order of attention.
+
 ### `TrackRun`
 
 ```ts
@@ -3827,6 +3855,7 @@ Props of `DataTable`.
 | `scope` | `"scope"?: ChangesScope \| undefined` | The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row that opens in place. |
 | `selectedId` | `"selectedId"?: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `sort` | `"sort"?: null \| { "column": string; "direction": "ascending" \| "descending" }` | The sort; the rows' own order when `null` or absent. |
+| `tone` | `"tone"?: { (item: T): "default" \| "flag" \| "quiet" }` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
 ### `EdgeArrowMarker`
 
@@ -4493,11 +4522,13 @@ What `useTableProps` reads from a kit renderer's props.
 ### `Text`
 
 ```ts
-Text(__0: { "as"?: "a" | "abbr" | "address" | "animate" | "animateMotion" | "animateTransform" | "area" | "article" | "aside" | "audio" | "b" | "base" | "bdi" | "bdo" | "big" | "blockquote" | "body" | "br" | "button" | "canvas" | "caption" | "center" | "circle" | "cite" | "clipPath" | "code" | "col" | "colgroup" | "data" | "datalist" | "dd" | "defs" | "del" | "desc" | "details" | "dfn" | "dialog" | "div" | "dl" | "dt" | "ellipse" | "em" | "embed" | "feBlend" | "feColorMatrix" | "feComponentTransfer" | "feComposite" | "feConvolveMatrix" | "feDiffuseLighting" | "feDisplacementMap" | "feDistantLight" | "feDropShadow" | "feFlood" | "feFuncA" | "feFuncB" | "feFuncG" | "feFuncR" | "feGaussianBlur" | "feImage" | "feMerge" | "feMergeNode" | "feMorphology" | "feOffset" | "fePointLight" | "feSpecularLighting" | "feSpotLight" | "feTile" | "feTurbulence" | "fieldset" | "figcaption" | "figure" | "filter" | "footer" | "foreignObject" | "form" | "g" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "head" | "header" | "hgroup" | "hr" | "html" | "i" | "iframe" | "image" | "img" | "input" | "ins" | "kbd" | "keygen" | "label" | "legend" | "li" | "line" | "linearGradient" | "link" | "main" | "map" | "mark" | "marker" | "mask" | "menu" | "menuitem" | "meta" | "metadata" | "meter" | "mpath" | "nav" | "noindex" | "noscript" | "object" | "ol" | "optgroup" | "option" | "output" | "p" | "param" | "path" | "pattern" | "picture" | "polygon" | "polyline" | "pre" | "progress" | "q" | "radialGradient" | "rect" | "rp" | "rt" | "ruby" | "s" | "samp" | "script" | "search" | "section" | "select" | "set" | "slot" | "small" | "source" | "span" | "stop" | "strong" | "style" | "sub" | "summary" | "sup" | "svg" | "switch" | "symbol" | "table" | "tbody" | "td" | "template" | "text" | "textPath" | "textarea" | "tfoot" | "th" | "thead" | "time" | "title" | "tr" | "track" | "tspan" | "u" | "ul" | "use" | "var" | "video" | "view" | "wbr" | "webview" | ComponentClass<any, any> | FunctionComponent<any>; "children": Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined> | Promise<ReactNode> | ReactElement | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined; "size"?: "lg" | "md" | "sm" | "xl" | "xs"; "tone"?: "default" | "muted" | "subtle"; "weight"?: "bold" | "medium" | "normal" | "semibold" }): Element
+Text(__0: { "as"?: "a" | "abbr" | "address" | "animate" | "animateMotion" | "animateTransform" | "area" | "article" | "aside" | "audio" | "b" | "base" | "bdi" | "bdo" | "big" | "blockquote" | "body" | "br" | "button" | "canvas" | "caption" | "center" | "circle" | "cite" | "clipPath" | "code" | "col" | "colgroup" | "data" | "datalist" | "dd" | "defs" | "del" | "desc" | "details" | "dfn" | "dialog" | "div" | "dl" | "dt" | "ellipse" | "em" | "embed" | "feBlend" | "feColorMatrix" | "feComponentTransfer" | "feComposite" | "feConvolveMatrix" | "feDiffuseLighting" | "feDisplacementMap" | "feDistantLight" | "feDropShadow" | "feFlood" | "feFuncA" | "feFuncB" | "feFuncG" | "feFuncR" | "feGaussianBlur" | "feImage" | "feMerge" | "feMergeNode" | "feMorphology" | "feOffset" | "fePointLight" | "feSpecularLighting" | "feSpotLight" | "feTile" | "feTurbulence" | "fieldset" | "figcaption" | "figure" | "filter" | "footer" | "foreignObject" | "form" | "g" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "head" | "header" | "hgroup" | "hr" | "html" | "i" | "iframe" | "image" | "img" | "input" | "ins" | "kbd" | "keygen" | "label" | "legend" | "li" | "line" | "linearGradient" | "link" | "main" | "map" | "mark" | "marker" | "mask" | "menu" | "menuitem" | "meta" | "metadata" | "meter" | "mpath" | "nav" | "noindex" | "noscript" | "object" | "ol" | "optgroup" | "option" | "output" | "p" | "param" | "path" | "pattern" | "picture" | "polygon" | "polyline" | "pre" | "progress" | "q" | "radialGradient" | "rect" | "rp" | "rt" | "ruby" | "s" | "samp" | "script" | "search" | "section" | "select" | "set" | "slot" | "small" | "source" | "span" | "stop" | "strong" | "style" | "sub" | "summary" | "sup" | "svg" | "switch" | "symbol" | "table" | "tbody" | "td" | "template" | "text" | "textPath" | "textarea" | "tfoot" | "th" | "thead" | "time" | "title" | "tr" | "track" | "tspan" | "u" | "ul" | "use" | "var" | "video" | "view" | "wbr" | "webview" | ComponentClass<any, any> | FunctionComponent<any>; "children": Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined> | Promise<ReactNode> | ReactElement | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined; "size"?: "lg" | "md" | "sm" | "xl" | "xs"; "tone"?: "default" | "flag" | "muted" | "quiet" | "subtle"; "weight"?: "bold" | "medium" | "normal" | "semibold" }): Element
 ```
 
 Text in the theme's type: a step of the type scale, a weight and a tone. `muted` and `subtle` are for secondary
-text; change colors are never a tone (use the kit's status components).
+text. The kit's tones (`Tone`) say how much the text asks for attention: `quiet` for a lesser item, `flag` for a
+domain flag that isn't a change (semibold in the full foreground, whatever `weight` says). Change colors are never a
+tone (use the kit's status components).
 
 ### `useBorderWidths`
 

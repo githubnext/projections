@@ -312,7 +312,30 @@ accept token scale steps rather than raw lengths or colors—this is how
 - `Stack` and `Inline` arrange children in a vertical column or wrapping row
   with `gap={1…8}` steps from the spacing scale.
 - `Text` renders typography using `size` (`xs`, `sm`, `md`, `lg`, `xl`),
-  `weight`, and `tone` (`default`, `muted`, `subtle`).
+  `weight`, and `tone` (`default`, `muted`, `subtle`, or one of the kit's tones,
+  `quiet` and `flag`; see [Tones](#tones)).
+
+## Tones
+
+A tone says how much an item asks for attention, apart from its change. Use it
+for domain meaning that isn't a change between revisions:
+
+- `quiet` is a lesser item: a tool that only reads, a cost known only in part.
+  Its text is muted.
+- `flag` is a domain flag that isn't a change: a write, a privileged permission,
+  a policy exception. Its text is the full foreground at semibold weight.
+- `default` is everything else, and adds nothing.
+
+`Text` and `DataTable` (`tone={item => …}`, from the version a row shows) take a
+`tone`. Anything else spreads `toneAttributes(tone)` (from
+`@githubnext/projections/kit`), which sets `data-projections-tone` on an HTML
+element or SVG text. A tone stays neutral: it never uses a change hue, a dashed
+edge, or opacity, so it never reads as added, removed, or modified. Change
+marking still wins: a value change or a removed item's struck-through text keeps
+its own colors inside a toned item.
+
+A table cell carries the tone of each version it lays out, so a column's
+reserved width holds when a row's tone changes between revisions.
 
 ## Data tables
 
@@ -347,7 +370,8 @@ export function View(props: RendererProps) {
   `changed(before, after)` returns true.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
-  and its first cell serves as the select button.
+  and its first cell serves as the select button. `tone(item)` gives a row a
+  [tone](#tones) from the version it shows.
 - **Sorting** — Every sortable column header is a button (with `aria-sort` on
   the active column) that toggles sort direction. Configure sorting with
   `sort: 'number' | 'string' | (a, b) => number | false`. Strings use natural

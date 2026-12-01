@@ -5,6 +5,7 @@ import {identifier as identifierAttributes} from '@githubnext/projections-render
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
 import {sortedVersion, type TableRow, type TableValue} from '../table.js'
+import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
 import {ValueChange} from './diff-components.js'
 import type {DataTableColumn} from './data-table.js'
@@ -28,6 +29,7 @@ export function Row<T>({
   diff,
   progress,
   emphasis,
+  tone,
   selected,
   onSelect,
   locale,
@@ -38,6 +40,7 @@ export function Row<T>({
   diff: boolean
   progress: number
   emphasis: number
+  tone: ((item: T) => Tone) | undefined
   selected: boolean
   onSelect: ((id: string) => void) | undefined
   locale: string | undefined
@@ -81,6 +84,12 @@ export function Row<T>({
             content
           )
         }
+        // Each version in its own tone, so a cell's reserved width holds when the tone changes with the version.
+        const toned = (version: T) => {
+          const content = read(version)
+          const attributes = toneAttributes(tone?.(version))
+          return attributes['data-projections-tone'] && shown(content) ? <span {...attributes}>{content}</span> : content
+        }
         // Only a changed row's cells are changes: an unchanged one may still differ within a volatile value's tolerance.
         const differs =
           changed &&
@@ -90,7 +99,7 @@ export function Row<T>({
             ? column.changed(row.before, row.after)
             : column.value !== undefined && !Object.is(column.value(row.before), column.value(row.after)))
         let content: ReactNode
-        if (differs && diff) content = <ValueChange layout="inline" before={read(row.before!)} after={read(row.after!)} />
+        if (differs && diff) content = <ValueChange layout="inline" before={toned(row.before!)} after={toned(row.after!)} />
         else if (differs && emphasis > 0)
         // The version shown, as a pill in its side's hue while the change is emphasized; at the endpoints, plain text
         // exactly as an unchanged cell draws it.
@@ -98,10 +107,10 @@ export function Row<T>({
           content = (
             <span className="pk-change-pill pk-table-value" data-change={side === 'before' ? 'removed' : 'added'}>
               <span className="sr-only">{side === 'before' ? 'was ' : 'now '}</span>
-              {read(item)}
+              {toned(item)}
             </span>
           )
-        } else content = <span className={join('pk-table-text', struck && 'pk-diff-text')}>{read(item)}</span>
+        } else content = <span className={join('pk-table-text', struck && 'pk-diff-text')}>{toned(item)}</span>
         // Outside the diff a cell shows one version at a time; the other is laid out under it, unseen, so the column
         // keeps one width for the whole transition and nothing moves when the value switches. Every cell has the same
         // structure, changed or not.
@@ -110,7 +119,7 @@ export function Row<T>({
             <span className="pk-table-reserve">
               {content}
               <span className="pk-table-reserve-other" aria-hidden="true">
-                {read((side === 'before' ? row.after : row.before) ?? item)}
+                {toned((side === 'before' ? row.after : row.before) ?? item)}
               </span>
             </span>
           )

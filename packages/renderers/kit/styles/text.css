@@ -129,3 +129,24 @@
   white-space: nowrap;
   border: 0;
 }
+
+/*
+ * Tones (`data-projections-tone`, the kit's `Tone`): how much an item asks for attention, apart from its change. A
+ * quiet item's text is muted; a flagged one's is the full foreground at semibold weight. Both stay in the neutral
+ * foreground, never a change hue, a dashed edge or opacity, so a tone never reads as a change. Text inside a quiet item
+ * that reads the kit's text color (a name button, say) is muted with it.
+ */
+.pk [data-projections-tone='quiet'] {
+  --text: var(--muted);
+  color: var(--muted);
+}
+.pk [data-projections-tone='flag'] {
+  color: var(--text);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.pk svg [data-projections-tone='quiet'] {
+  fill: var(--muted);
+}
+.pk svg [data-projections-tone='flag'] {
+  fill: var(--text);
+}

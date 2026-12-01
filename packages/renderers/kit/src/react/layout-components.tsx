@@ -12,6 +12,7 @@ import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {Icon} from './icons.js'
 import type {ChangeClassification} from '../emphasis.js'
+import {toneAttributes, type Tone} from '../tone.js'
 
 interface StatusChange {
   status: Status
@@ -343,7 +344,9 @@ export function Inline({
 
 /**
  * Text in the theme's type: a step of the type scale, a weight and a tone. `muted` and `subtle` are for secondary
- * text; change colors are never a tone (use the kit's status components).
+ * text. The kit's tones (`Tone`) say how much the text asks for attention: `quiet` for a lesser item, `flag` for a
+ * domain flag that isn't a change (semibold in the full foreground, whatever `weight` says). Change colors are never a
+ * tone (use the kit's status components).
  */
 export function Text({
   children,
@@ -355,12 +358,20 @@ export function Text({
   children: ReactNode
   size?: FontSizeStep
   weight?: FontWeightStep
-  tone?: 'default' | 'muted' | 'subtle'
+  tone?: Tone | 'muted' | 'subtle'
   as?: ElementType
 }) {
   const color = tone === 'muted' ? token.color('fg-muted') : tone === 'subtle' ? token.color('fg-subtle') : undefined
   return (
-    <Tag className="pk-text" style={{fontSize: token.fontSize(size), fontWeight: token.fontWeight(weight), ...(color ? {color} : {})}}>
+    <Tag
+      className="pk-text"
+      {...toneAttributes(tone === 'muted' || tone === 'subtle' ? undefined : tone)}
+      style={{
+        fontSize: token.fontSize(size),
+        ...(tone === 'flag' ? {} : {fontWeight: token.fontWeight(weight)}),
+        ...(color ? {color} : {}),
+      }}
+    >
       {children}
     </Tag>
   )

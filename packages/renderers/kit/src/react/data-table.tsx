@@ -5,6 +5,7 @@ import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
 import {Fold, useFolds} from './fold.js'
 import type {ChangesScope} from '../scope.js'
+import type {Tone} from '../tone.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
 export interface DataTableColumn<T> extends SortableColumn<T> {
@@ -41,6 +42,11 @@ export interface DataTableProps<T> {
   rowProgress?: (row: TableRow<T>) => number
   /** A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. */
   emphasis?: (row: TableRow<T>) => number
+  /**
+   * A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's
+   * text semibold. A changed cell's value change keeps its own colors.
+   */
+  tone?: (item: T) => Tone
   /** The host's selection (`RendererProps.selectedId`). */
   selectedId?: string | null
   /** Selects a row (`RendererProps.onSelect`), when its heading is activated. */
@@ -98,6 +104,7 @@ export function DataTable<T>({
   progress = 1,
   rowProgress,
   emphasis,
+  tone,
   selectedId = null,
   onSelect,
   sort = null,
@@ -175,6 +182,7 @@ export function DataTable<T>({
                 diff={diff}
                 progress={rowProgress ? rowProgress(entry.item) : progress}
                 emphasis={emphasis ? emphasis(entry.item) : 0}
+                tone={tone}
                 selected={selectedId === entry.item.id}
                 onSelect={onSelect}
                 locale={locale}

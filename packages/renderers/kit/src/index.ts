@@ -51,6 +51,7 @@ export * from './table-controls.js'
 export * from './fit.js'
 export * from './zoom.js'
 export * from './palette.js'
+export * from './tone.js'
 export {
   variedBeyond,
   variedBeyondLabel,

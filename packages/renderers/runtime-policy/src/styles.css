@@ -104,8 +104,15 @@
   list-style: none;
   background: var(--raised);
 }
-.rp-fold > .pk-fold-button {
+/* As the kit's table folds: the table's rules are its borders, and the whole row, sign column too, takes the hover. */
+.rp-fold > .pk-fold-button,
+.rp-fold > .pk-fold-button:hover {
   padding-inline: var(--rp-pad-x);
+  border-block: 0;
+  background: none;
+}
+.rp-table > .rp-fold:has(> .pk-fold-button:hover) {
+  background: var(--hover);
 }
 .rp-view :is(.rp-table, .rp-lane, .rp-region, .rp-rules) > .pk-region-run[data-change][data-run-end]:not(:last-child) {
   --pk-run-out-bottom: 0px;

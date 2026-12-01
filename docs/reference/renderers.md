@@ -98,7 +98,7 @@ Built-in Projections runtime security policy renderer: hooks, the rules that act
 - Handles: `runtime-policy`
 - Comparison modes: `diff`, `side-by-side`
 - Package: `@githubnext/projections-renderer-runtime-policy`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/runtime-policy/scenarios.json)): Kill downloaders reading the service account token; The same change, default comparator; Switch a policy to monitor mode; Broaden a policy and turn off the policy filter; A policy library; A deployment at a glance
+- Example scenarios ([`scenarios.json`](../../packages/renderers/runtime-policy/scenarios.json)): Kill downloaders reading the service account token; The same change, default comparator; Switch a policy to monitor mode; Broaden a policy and turn off the policy filter; Broaden a policy, its unchanged rows folded; A policy library; A deployment at a glance
 
 ## `text-diff`
 

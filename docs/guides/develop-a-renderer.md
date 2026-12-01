@@ -311,6 +311,70 @@ a GitHub Actions workflow. The test harness starts
 `projections serve --stdio --fixtures` on its own, so make sure `projections` is
 on your `PATH` or set `PROJECTIONS_CLI`.
 
+## Sharing code across renderers
+
+When a repository has several custom renderers that draw the same chips, facts
+or model helpers, keep them in one npm workspace with a shared package beside
+them. `projections init --renderer custom` scaffolds one standalone renderer
+package; this layout is one you set up by hand from there:
+
+```text
+.github/projections/renderers/
+  package.json            the workspace: its members and the shared dependencies
+  package-lock.json
+  shared/
+    package.json          {"name": "@my-renderers/shared", "exports": {".": "./src/index.ts"}}
+    src/index.ts
+  turn-cost/
+    package.json          depends on "@my-renderers/shared": "*"
+    vite.config.ts
+    src/view.tsx          imports from '@my-renderers/shared'
+    dist/                 the bundle a definition names
+  blast-radius/
+    …
+```
+
+The workspace's `package.json` lists the members and holds the dependencies they
+all use, `@githubnext/projections`, React and Vite among them, which npm
+installs once at the workspace's root:
+
+```json
+{
+  "private": true,
+  "workspaces": ["shared", "turn-cost", "blast-radius"],
+  "scripts": {"build": "npm run build --workspaces --if-present"},
+  "dependencies": {
+    "@githubnext/projections": "https://github.com/githubnext/projections/releases/download/v0.2.0/githubnext-projections-0.2.0.tgz",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {"typescript": "^5.9.3", "vite": "^7.1.0"}
+}
+```
+
+The shared package exports its TypeScript sources directly (no build of its
+own): each renderer's Vite build bundles what it imports. Each definition lists
+the shared folder in its renderer's `sources` beside the renderer's own, so a
+change to shared code counts as a change to every renderer that uses it: the
+viewer and VS Code rebuild those renderers when you save it, and a comparison
+says when the other revision changed it.
+
+```json
+"renderer": {
+  "bundle": ".github/projections/renderers/turn-cost/dist",
+  "sources": [
+    ".github/projections/renderers/turn-cost/src",
+    ".github/projections/renderers/turn-cost/package.json",
+    ".github/projections/renderers/turn-cost/vite.config.ts",
+    ".github/projections/renderers/shared/src"
+  ]
+}
+```
+
+Run `npm install` (or `npm ci`) once at the workspace's root, locally and in CI,
+then build each renderer from its own folder or all of them from the root. The
+viewer's live rebuild finds the hoisted dependencies there too.
+
 ## Develop a custom comparator the same way
 
 The workbench executes a scenario's comparator right in the browser, just as

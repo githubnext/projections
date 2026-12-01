@@ -966,3 +966,56 @@ fn definitions_in_two_projects_with_the_same_paths_do_not_share_cached_extractio
         );
     }
 }
+
+#[test]
+fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_subfolder() {
+    let repo = repository(None);
+    let root = repo.path();
+    let definitions = root.join(".github/projections");
+    fs::create_dir_all(&definitions).unwrap();
+    fs::write(
+        definitions.join("map.json"),
+        r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
+    )
+    .unwrap();
+    fs::write(
+        definitions.join("package.json"),
+        r#"{"type":"module","devDependencies":{"typescript":"^5"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        definitions.join("package-lock.json"),
+        r#"{"name":"x","lockfileVersion":3,"packages":{}}"#,
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let output = cli(root, &["list", "--json"]);
+    let listed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(listed["projections"][0]["id"], "map");
+    let messages: Vec<&str> = listed["invalid"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|invalid| invalid["diagnostics"][0]["message"].as_str().unwrap())
+        .collect();
+    assert_eq!(messages.len(), 2, "{listed}");
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("This looks like an npm lockfile")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.starts_with("This looks like an npm package manifest")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .all(|message| message.contains("into a subfolder such as .github/projections/<projection>/")),
+        "{messages:?}"
+    );
+}

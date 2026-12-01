@@ -55,7 +55,13 @@ impl Runner {
                 let checked = parsed
                     .as_ref()
                     .map_err(|error| anyhow!("{error:#}"))
-                    .and_then(artifact::validate_definition)
+                    .and_then(|value| match package_file(&path, value) {
+                        Some(what) => bail!(
+                            "This looks like {what}, not a projection definition: every .json file directly in a definition directory is a definition. Move it, with the extractor's code it belongs to, into a subfolder such as {}/<projection>/",
+                            relative
+                        ),
+                        None => artifact::validate_definition(value),
+                    })
                     .and_then(|definition| {
                         crate::project::check(&definition)?;
                         let id = definition["id"].as_str().context("Missing projection ID")?.to_owned();
@@ -231,6 +237,27 @@ pub(super) fn definition_paths() -> Vec<String> {
 
 /// An invalid definition file: `{id, path, diagnostics}`, each diagnostic with
 /// the offending field's pointer and location when it is known.
+/// What a definition directory's file is when it is an npm package manifest or lockfile rather than a definition: by
+/// its name, or, having no projection `id` or `extractor`, by a manifest's or lockfile's own fields.
+fn package_file(path: &std::path::Path, value: &Value) -> Option<&'static str> {
+    let name = path.file_name()?.to_str()?;
+    let lockfile = matches!(name, "package-lock.json" | "npm-shrinkwrap.json") || value.get("lockfileVersion").is_some();
+    if lockfile {
+        return Some("an npm lockfile");
+    }
+    let fields = [
+        "dependencies",
+        "devDependencies",
+        "peerDependencies",
+        "scripts",
+        "workspaces",
+        "main",
+        "exports",
+    ];
+    let definition = value.get("id").is_some() || value.get("extractor").is_some();
+    (name == "package.json" || (!definition && fields.iter().any(|field| value.get(*field).is_some()))).then_some("an npm package manifest")
+}
+
 fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow::Error) -> Value {
     let pointer = artifact::error_pointer(error);
     let (line, column) = pointer

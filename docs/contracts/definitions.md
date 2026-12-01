@@ -78,6 +78,72 @@ the prepare steps that make a checkout ready for toolchain extractors. That
 filename is reserved and is never treated as a projection definition. See
 [Environments and workspaces](../runner/environments.md#environments-and-workspaces).
 
+## Where a projection's other files go
+
+Every other `.json` file directly in a definition directory is read as a
+definition. A custom extractor's code, its `package.json` and lockfile, its
+reference data and a custom renderer's package belong in a subfolder, usually
+named for the projection, which its definition then points into:
+
+```text
+.github/projections/
+  access-map.json              the definition
+  access-map/
+    extract.mjs                its extractor
+    package.json               the extractor's dependencies, if it has any
+    package-lock.json
+    classification.json        reference data (see below)
+  lib/                         code that several extractors share
+```
+
+```json
+{
+  "id": "access-map",
+  "extractor": {
+    "command": ["node", ".github/projections/access-map/extract.mjs"],
+    "sources": [".github/projections/access-map", ".github/projections/lib"]
+  },
+  "renderer": "graph"
+}
+```
+
+A `package.json`, `package-lock.json` or `npm-shrinkwrap.json` left directly in
+the definition directory is reported as an invalid definition that says to move
+it into a subfolder; the valid definitions beside it still load.
+
+## Reference data that doesn't vary by revision
+
+Some projections read data that is about the projection rather than about the
+code it shows: a reviewed classification of actions, a list of owners, a mapping
+from paths to teams. That data should apply the same way to both sides of a
+comparison, and to older revisions that never had the file.
+
+Keep such a file beside the extractor and declare it in `extractor.sources`, as
+`classification.json` is above, then read it relative to the extractor's own
+location (`new URL('./classification.json', import.meta.url)` in Node,
+`Path(__file__).parent / "classification.json"` in Python), not through
+`request.repository.root`. Declared sources come from the
+[definition revision](../runner/execution.md) on both sides of a comparison, so
+an older revision is classified with the same data, whether or not the file
+existed then. The data is part of the definition digest, so changing it
+re-extracts both sides.
+
+The caveats follow from that:
+
+- **The data is the definition revision's, not the examined revision's.** A
+  comparison uses the base revision's definition by default, so a pull request
+  that edits the reference data is shown with the old data on both sides (and a
+  notice that the head revision changes the projection's component code).
+  `--definition head`, or `--definition-revision working-tree` while you edit,
+  applies the new data instead.
+- **History is read with today's data.** An entry for something that no longer
+  exists is never used, and something an older revision had but the data doesn't
+  mention must be handled (left unclassified, say) rather than fail the
+  extraction.
+- **It isn't repository data.** Anything that should change with the code, such
+  as a configuration file the code itself reads, belongs in the repository and
+  is read through `request.repository.root`, so a comparison shows its changes.
+
 `presentation` is optional and sets initial viewer defaults that people can
 still override in the UI:
 

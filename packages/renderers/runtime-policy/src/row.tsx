@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {classifyChange, describeChange, isChanged, statusGlyphs, statusParts} from '@githubnext/projections-renderer-kit'
-import {Icon} from '@githubnext/projections-renderer-kit/react'
+import {Icon, ValueChange} from '@githubnext/projections-renderer-kit/react'
 import {interpretationIcons, interpretationText, type Item} from './model.js'
 import {warnings} from './prose.js'
 import {emphasisStyle, markOf, runAttributes, type Frame, type Run} from './frame.js'
@@ -163,22 +163,12 @@ export function Row({
   )
 }
 
-/** A value that changed in the diff: the old one struck, then the new one. */
+/**
+ * A value that changed in the diff: the old one struck in a removed pill, an arrow, then the new one in an added pill
+ * (the kit's `ValueChange`, inline), each padded and centred on its capitals.
+ */
 export function Changed({before, after}: {before: ReactNode; after: ReactNode}) {
-  return (
-    <>
-      <del className="rp-old" data-change="removed">
-        {before}
-      </del>
-      <span className="rp-arrow" aria-hidden="true">
-        {' → '}
-      </span>
-      <span className="sr-only"> now </span>
-      <ins className="rp-new" data-change="added">
-        {after}
-      </ins>
-    </>
-  )
+  return <ValueChange className="rp-change" layout="inline" before={before} after={after} />
 }
 
 /** A field as this frame reads it: old and new in the diff, otherwise the frame's revision. */

@@ -312,26 +312,9 @@
   display: flex;
   flex-direction: column;
 }
-/* A changed value: the old struck, the new plain, each behind text diff's word highlight while the change is emphasized. */
-.rp-old,
-.rp-new {
-  border-radius: var(--projections-radius-sm);
-}
-.rp-old {
-  color: var(--muted);
-  text-decoration: line-through;
-  background: color-mix(in srgb, var(--pk-change-highlight) calc(var(--emphasis, 0) * 100%), transparent);
-}
-.rp-new {
-  text-decoration: none;
-  background: color-mix(in srgb, var(--pk-change-highlight) calc(var(--emphasis, 0) * 100%), transparent);
-}
-:is(.rp-old, .rp-new) > .rp-conditions {
-  background: inherit;
-  border-radius: inherit;
-}
-.rp-arrow {
-  color: var(--muted);
+/* A changed value (the kit's `ValueChange` pills, inline) keeps the row's text size, and a multi-line value its lines. */
+.pk .rp-change .pk-change-pill {
+  font-size: inherit;
 }
 /*
  * Status is a stack of icon-led lines, the change first, then each interpretation: no separators, every icon on one

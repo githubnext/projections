@@ -763,6 +763,9 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
   assert.equal(openingZoom(1, floor), 1, 'text drawn at 12 px opens fitted')
   assert.equal(openingZoom(floor, floor), 1, 'text exactly at the floor opens fitted')
   assert.equal(openingZoom(floor * 0.999, floor), 1, 'a hair below the floor still opens fitted')
+  // graph/nuget-update at 390px: fitted text 7.956 px, within the opening check's tolerance, so it opens fitted.
+  assert.equal(openingZoom(floor / 1.005587, floor), 1, 'text within 0.05 px of the floor (the opening check tolerance) opens fitted')
+  assert.ok(openingZoom(floor * (7.9 / 8), floor) > 1, 'text further below the floor than the tolerance zooms to it')
   assert.ok(Math.abs(openingZoom(0.2, floor) * 0.2 * 12 - 8) < 1e-4, 'a small fit opens where the smallest text is 8 px')
   assert.equal(openingZoom(0.5, 0), 1, 'no text measured yet: fitted')
   // The top row's leftmost box, 12 units clear, at the view's top left, never the empty room the bounds begin with.

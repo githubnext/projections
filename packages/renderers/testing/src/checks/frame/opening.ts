@@ -6,7 +6,7 @@ import {Skip, Passed, limit, label, type Checks} from '../support.js'
 
 /** The frame a zoomable renderer must open fitted in: about a VS Code tab at full width, and a phone. */
 const openingFrame = {height: 650, phoneHeight: 700}
-/** Rounding slack in a measured text size, CSS px. */
+/** Rounding slack in a measured text size, CSS px: the kit's `openingZoom` opens fitted within it too (its `floorTolerancePx`). */
 const floorTolerance = 0.05
 /**
  * How far above the floor a canvas opened at it may draw its smallest visible text: the floor also counts text that

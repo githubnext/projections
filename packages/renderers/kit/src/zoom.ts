@@ -1,4 +1,5 @@
 import {defineControls} from '@githubnext/projections-renderer-sdk/protocol'
+import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 
 /**
  * Zoom actions the host draws for a scalable stage (see `useStageZoom`); pass
@@ -46,8 +47,14 @@ export {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 export {contentStart} from './content-start.js'
 export type {ContentBox} from './content-start.js'
 
-/** How far (as a share) a fit may fall below the floor and still open fitted: zooming a hair would only scroll a pixel. */
-const floorSlack = 0.004
+/**
+ * How far (CSS px) a fit's smallest text may fall below `openingFloorPx` and still open fitted: zooming a hair would
+ * only scroll a pixel. It is the built-in opening check's `floorTolerance` (`checks/frame/opening.ts` in the renderer
+ * testing package), which counts such a fit as at the floor, so the kit never opens zoomed where the check says fitted.
+ */
+const floorTolerancePx = 0.05
+/** `floorTolerancePx` as a share of the fit's zoom to the floor. */
+const floorSlack = floorTolerancePx / (openingFloorPx - floorTolerancePx)
 
 /**
  * The zoom multiple a stage fitted at `fit` opens at, given the scale `floor` at which its smallest text reaches

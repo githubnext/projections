@@ -14,6 +14,17 @@ export function borderWidths(style: CSSStyleDeclaration): Record<string, number>
   return borders
 }
 
+/**
+ * The least a label (the kit's `pk-label`) may be: its line height rounded up and its inset either side, its
+ * `min-height`. An engine that rounds the label up to whole pixels with `calc-size()` reports that expression, the
+ * floor resolved as its last length (`calc-size(min-content, max(round(up, size, 1px), 22px))`).
+ */
+export function labelFloor(style: CSSStyleDeclaration): number {
+  const least = style.minHeight
+  const floor = least.startsWith('calc-size(') ? /([\d.]+)px\)\)$/u.exec(least) : null
+  return floor ? Number(floor[1]) : px(least)
+}
+
 /** Padding, margins and flex or grid gaps, in px; auto and percentage values are layout, not spacing, and left out. */
 export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOMRect): Record<string, number> {
   const spacing: Record<string, number> = {}
@@ -29,7 +40,7 @@ export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOM
   // A label trimmed to its capitals (the kit's `pk-label`) is at least its line height and its inset either side, and
   // padded to centre its text in that: the padding is the font's, and only the inset is spacing.
   const lineHeight = px(style.lineHeight)
-  const least = px(style.minHeight)
+  const least = labelFloor(style)
   if (style.getPropertyValue('text-box-trim') === 'trim-both' && lineHeight > 0 && least >= lineHeight - 1 / 64) {
     // Its line box is rounded up to a whole pixel.
     const inset = Math.round(((least - Math.ceil(lineHeight - 1 / 64)) / 2) * 64) / 64

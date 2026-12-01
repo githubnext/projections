@@ -28,29 +28,54 @@ test('the label-centring probe finds labels a line box leaves off centre, and no
 /**
  * A label's box is its line height, so a pill, band or row it sizes is as tall as before it was trimmed: the text box
  * is trimmed to the font's capitals and padded back by its cap height (`1cap`). An engine trimming to other capitals
- * than `1cap` measures would leave every such box, and the frames around them, a fraction of a pixel off.
+ * than `1cap` measures would leave every such box, and the frames around them, a fraction of a pixel off. A label that
+ * wraps is a whole number of pixels tall too, where its line height is.
  */
-test("a one-line label's box is its line height, in every scenario", async ({page}) => {
+test("a label's box is its line height, or whole pixels when it wraps, in every scenario", async ({page}) => {
   test.setTimeout(300_000)
   const off: string[] = []
-  for (const key of scenarioKeys) {
-    const stage = await openStage(page, harnessInspector(), {scenario: key, progress: 1, comparisonMode: 'diff'})
+  for (const key of [...scenarioKeys, 'wrapped']) {
+    const stage = await openStage(page, harnessInspector(), {
+      scenario: key === 'wrapped' ? 'runtime-policy/deployment' : key,
+      progress: 1,
+      comparisonMode: 'diff',
+    })
     await stage.measure('settle')
+    if (key === 'wrapped') {
+      // Labels that wrap, in the theme's fonts and others, at the type scale's sizes and an inset.
+      await stage.frame.locator('.pk').evaluate(root => {
+        const fixture = document.createElement('div')
+        for (const family of ['inherit', 'var(--projections-font-family-mono)', 'Georgia, serif']) {
+          for (const size of ['xs', 'sm', 'md', 'lg']) {
+            for (const inset of [0, 2]) {
+              const label = document.createElement('span')
+              label.className = 'pk-label'
+              label.style.cssText = `display:block;width:90px;line-height:1.5;font-family:${family};font-size:var(--projections-font-size-${size});--pk-label-inset:${inset}px`
+              label.textContent = 'Eb cd ef gh ij kl mn op qr st uv'
+              fixture.append(label)
+            }
+          }
+        }
+        root.prepend(fixture)
+      })
+    }
     const found = await stage.frame.locator('.pk-label').evaluateAll(labels =>
       labels.flatMap(label => {
         const style = getComputedStyle(label)
         if (style.getPropertyValue('text-box-trim') !== 'trim-both' || style.display === 'inline') return []
         const lineHeight = Number.parseFloat(style.lineHeight)
-        // Its line height and inset, resolved: the least it may be.
-        const expected = Number.parseFloat(style.minHeight)
+        // Its line height and inset, resolved: the least it may be (the floor of a `calc-size()` that rounds it up).
+        const expected = Number.parseFloat(/([\d.]+)px\)\)$/u.exec(style.minHeight)?.[1] ?? style.minHeight)
         const height = label.getBoundingClientRect().height
-        // One line: less than a line taller than that.
-        if (!lineHeight || !expected || height > expected + 0.5 * lineHeight) return []
-        return Math.abs(height - expected) > 0.05
-          ? [
-              `${label.getAttribute('class') ?? ''} (${style.fontFamily.split(',')[0]} ${style.fontSize}): ${height.toFixed(3)}px, not ${expected}px`,
-            ]
-          : []
+        if (!lineHeight || !expected) return []
+        const name = `${label.getAttribute('class') ?? ''} (${style.fontFamily.split(',')[0]} ${style.fontSize})`
+        // One line: less than a line taller than that, and exactly it.
+        if (height <= expected + 0.5 * lineHeight) {
+          return Math.abs(height - expected) > 0.05 ? [`${name}: ${height.toFixed(3)}px, not ${expected}px`] : []
+        }
+        // Wrapped, with a whole line height: a whole number of pixels.
+        if (lineHeight % 1 !== 0) return []
+        return Math.abs(height - Math.round(height)) > 0.001 ? [`${name}: wrapped to ${height.toFixed(4)}px, not whole pixels`] : []
       }),
     )
     off.push(...[...new Set(found)].map(line => `${key}: ${line}`))

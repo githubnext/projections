@@ -417,9 +417,10 @@ for words), trailing content as its children (a count, a note), and a
   and muted, all fading with `emphasis` (or, left out, the `--emphasis` of the
   item around it), so a chip at an endpoint reads plain. Assistive technology
   hears the change in words. `sign` adds the diff's `+`, `−` or `~` before the
-  label. Set `paint={false}` for a chip that arrives or leaves with an item
-  already marked around it, so change colors never nest: its sign and words
-  still say it.
+  label; it, the dot and trailing content stand by the label's first line when
+  it wraps, like a list marker. Set `paint={false}` for a chip that arrives or
+  leaves with an item already marked around it, so change colors never nest: its
+  sign and words still say it.
 - **Status tab.** `status` hangs a `StatusTab` of that change under the chip,
   fading with `emphasis`. The chip reserves the tab's width at every frame, so
   it is never narrower than its tab and never changes width; put such chips in

@@ -389,8 +389,8 @@
 }
 
 /*
- * Chips (the kit's `Chip`): edged in their change's hue when they arrive or leave on their own. Their sign and words
- * centre on each other, as this renderer's chips always have, so a chip that wraps keeps its height.
+ * Chips (the kit's `Chip`): edged in their change's hue when they arrive or leave on their own. Their sign centres on
+ * their words, as this renderer's chips always have drawn it, rather than standing by a wrapped chip's first line.
  */
 .pk .rp-chip > .pk-chip-body {
   align-items: center;

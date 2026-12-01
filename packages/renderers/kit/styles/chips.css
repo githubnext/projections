@@ -53,12 +53,13 @@
   background: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
 }
 /*
- * Its pieces line up on the label's first baseline, so a sign, dot or count beside a label that wraps stays by its
- * first line, like a list marker. The dot, which has no text, sits on the baseline, as tall as the capitals.
+ * Its pieces line up at the top: each is a label a whole line tall (or, wrapped, whole lines), centred on its capitals,
+ * so their capitals share one centre and a sign, dot or count beside a label that wraps stays by its first line, like a
+ * list marker. Baselines would differ between fonts (a monospace sign beside a prose label) by a fraction of a pixel.
  */
 .pk-chip-body {
   display: inline-flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 0.35em;
   max-width: 100%;
   min-width: 0;
@@ -99,6 +100,8 @@
   flex: none;
   width: 0.5rem;
   height: 0.5rem;
+  /* Centred on the first line, as tall as a label (`pk-label`). */
+  margin-block-start: calc((round(up, 1lh, 1px) - 0.5rem) / 2);
   border-radius: var(--projections-radius-full);
 }
 .pk-chip-trailing {

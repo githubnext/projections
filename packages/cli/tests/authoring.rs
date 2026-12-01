@@ -364,7 +364,7 @@ fn help_authoring_prints_the_skill() {
     let directory = tempfile::tempdir().unwrap();
     let guide = succeed(cli(directory.path(), &["help", "authoring"]));
     assert!(guide.starts_with("# Building a custom projection"));
-    assert!(guide.contains("Start with what already fits"));
+    assert!(guide.contains("Aim for recognition"));
     assert!(guide.contains("projections explore --sweep --json"));
     let help = succeed(cli(directory.path(), &["help", "init"]));
     assert!(help.contains("--renderer custom"), "{help}");

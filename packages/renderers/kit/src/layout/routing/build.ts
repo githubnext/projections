@@ -70,7 +70,10 @@ export function build(ctx: RoutingContext, segment: Segment): void {
   // On a grid, whose courses around the cards go around them all (see `snapToGrid`), a route around the cards takes a
   // corridor between them where there is one, else one S like any other.
   const gridded = segment.around && ctx.input.grid
-  if (gridded && corridor(ctx, segment, own)) return unbend(segment)
+  if (gridded && corridor(ctx, segment, own)) {
+    unbend(segment)
+    return
+  }
   for (const [gapFrom, gapTo] of segment.around && !gridded ? [] : candidates) {
     const from = Math.max(gapFrom, tail),
       to = gapTo

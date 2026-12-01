@@ -8,18 +8,23 @@ const cross = (o: Point, p: Point, q: Point) => (p.x - o.x) * (q.y - o.y) - (p.y
  * each passes from one side of the other to the other. Routes that run together (a shared trunk) or touch where they
  * part are collinear there and never cross. Or one passes through the other at one of its own samples, inside the
  * other's segment: a turn that ends on another route's run, then carries on across it. That is counted once, at the
- * segment the sample ends.
+ * segment the sample ends. (Two routes meeting at a sample of each, or crossing along a stretch they share, aren't
+ * seen.)
  */
 export function segmentCrossing(a: readonly Point[], i: number, b: readonly Point[], j: number): Point | undefined {
-  const a1 = a[i]!,
-    a2 = a[i + 1]!,
-    b1 = b[j]!,
-    b2 = b[j + 1]!
+  const a1 = a[i],
+    a2 = a[i + 1],
+    b1 = b[j],
+    b2 = b[j + 1]
+  if (!a1 || !a2 || !b1 || !b2) return undefined
   const d1 = cross(b1, b2, a1),
-    d2 = cross(b1, b2, a2),
-    d3 = cross(a1, a2, b1),
+    d2 = cross(b1, b2, a2)
+  // Collinear: a shared trunk, which never crosses (the common case, rejected before any lengths are taken).
+  if (d1 === 0 && d2 === 0) return undefined
+  const d3 = cross(a1, a2, b1),
     d4 = cross(a1, a2, b2)
-  const tiny = 1e-6 * Math.max(1, Math.hypot(a2.x - a1.x, a2.y - a1.y) * Math.hypot(b2.x - b1.x, b2.y - b1.y))
+  const lengths = ((a2.x - a1.x) ** 2 + (a2.y - a1.y) ** 2) * ((b2.x - b1.x) ** 2 + (b2.y - b1.y) ** 2)
+  const tiny = 1e-6 * Math.max(1, Math.sqrt(lengths))
   const strictly = (p: number, q: number) => p * q < 0 && Math.min(Math.abs(p), Math.abs(q)) > tiny
   if (strictly(d1, d2) && strictly(d3, d4)) {
     const t = d1 / (d1 - d2)

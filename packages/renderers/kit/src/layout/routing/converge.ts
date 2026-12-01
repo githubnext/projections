@@ -2,6 +2,7 @@
 import {routeRadius} from '../../routes/s-bend.js'
 import {routeCrossings, routesCross} from '../../routes/crossings.js'
 import {trackSpacing} from '../../routes/tracks.js'
+import type {Point} from '../../edge-arrows.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {assign, byLeaving} from './ports.js'
@@ -25,8 +26,8 @@ export function untangleConverging(ctx: RoutingContext): void {
       let changed = false
       for (let i = 0; i < ordered.length; i++) {
         for (let j = i + 1; j < ordered.length; j++) {
-          const [a, b] = [ordered[i]!, ordered[j]!]
-          if (!crosses(a, b)) continue
+          const [a, b] = [ordered[i], ordered[j]]
+          if (!a || !b || !crosses(a, b)) continue
           // Keep the order they come from: turn one before the other, or route one another way.
           if (staggers > 0 && (staggers--, stagger(ctx, a, b))) {
             changed = true
@@ -53,15 +54,17 @@ export function untangleConverging(ctx: RoutingContext): void {
   }
 }
 
-const ignored = (a: Segment, b: Segment) => [a.end!, b.end!, ...(a.from === b.from ? [a.start] : [])]
+/** The points two routes into one card may meet at without crossing: their ports, and a source they share. */
+const ignored = (a: Segment, b: Segment): Point[] =>
+  [a.end, b.end, ...(a.from === b.from ? [a.start] : [])].filter((point): point is Point => point !== undefined)
 
 function crosses(a: Segment, b: Segment): boolean {
-  return routesCross(a.route!, b.route!, ignored(a, b), a.from === b.from ? 6 : 3)
+  return !!a.route && !!b.route && routesCross(a.route, b.route, ignored(a, b), a.from === b.from ? 6 : 3)
 }
 
 /** How often two routes into one card cross. */
 function crossings(a: Segment, b: Segment): number {
-  return routeCrossings(a.route!, b.route!, ignored(a, b), a.from === b.from ? 6 : 3).length
+  return a.route && b.route ? routeCrossings(a.route, b.route, ignored(a, b), a.from === b.from ? 6 : 3).length : 0
 }
 
 /** One route's turns moved early or late in its band, keeping the widest turns the band allows, then tighter ones. */

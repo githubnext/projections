@@ -2424,11 +2424,6 @@
       "count": 8
     }
   },
-  "packages/renderers/kit/src/layout/routing/converge.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    }
-  },
   "packages/renderers/kit/src/layout/routing/corridor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6

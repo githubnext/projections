@@ -46,10 +46,9 @@ plan. Remove both the flag and the entry once the fix lands.
 - [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) is
   command injection on Windows when `cross-spawn` (7.0.0 up to 7.1.0) spawns a
   batch file with untrusted arguments. Only `eslint`, our lint tooling, depends
-  on it; it never receives user input there, and no published package depends
-  on it. 7.0.6 is the latest release, so no version bump fixes
-  it yet. **Exit plan:** update once cross-spawn 7.1.0 ships, using
-  `npm update cross-spawn`.
+  on it; it never receives user input there, and no published package depends on
+  it. 7.0.6 is the latest release, so no version bump fixes it yet. **Exit
+  plan:** update once cross-spawn 7.1.0 ships, using `npm update cross-spawn`.
 
 ## Overrides
 

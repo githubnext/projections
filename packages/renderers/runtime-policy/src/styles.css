@@ -388,7 +388,13 @@
   font-weight: var(--projections-font-weight-semibold);
 }
 
-/* Chips (the kit's `Chip`): edged in their change's hue when they arrive or leave on their own. */
+/*
+ * Chips (the kit's `Chip`): edged in their change's hue when they arrive or leave on their own. Their sign and words
+ * centre on each other, as this renderer's chips always have, so a chip that wraps keeps its height.
+ */
+.pk .rp-chip > .pk-chip-body {
+  align-items: center;
+}
 .rp-chips {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,4 @@
 import {useCallback, useEffect, useMemo, useState, type ElementType, type ReactNode} from 'react'
-import {presentedEmphasis} from '@githubnext/projections-renderer-kit'
 import {EmptyDomain, Fold, Group, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import {buildModel} from './build.js'
 import type {Item, Side} from './model.js'
@@ -136,7 +135,7 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
     props,
     side,
     comparing,
-    strength: item => (!comparing ? 0 : diff ? props.emphasis(item.row, item.row.id) : presentedEmphasis(item.row, props.highlighting)),
+    strength: item => (!comparing ? 0 : props.emphasis(item.row, item.row.id)),
   }
   // Neighbouring rows marked the same way in the diff join into one run (`Rows`).
   // The content root starts at the top of the frame: the host's summary bar, not a line here, summarizes the policies.

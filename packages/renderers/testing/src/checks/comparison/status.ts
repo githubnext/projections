@@ -62,9 +62,9 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
         }
       }
     } else if (modes.some(mode => progressModes.includes(mode))) {
-      // Two panes: the after pane names additions and changes, the before pane removals.
+      // Two panes, as a host presents them: the after pane names additions and changes, the before pane removals.
       for (const progress of [0, 1]) {
-        await driver.load(subject, {progress, highlighting: 1})
+        await driver.load(subject, {progress, highlighting: 1, pane: progress === 0 ? 'before' : 'after'})
         await driver.measure('settle')
         const expected = new Map([...statusOf(subject)].filter(([, word]) => (word === 'Removed') === (progress === 0)))
         failures.push(

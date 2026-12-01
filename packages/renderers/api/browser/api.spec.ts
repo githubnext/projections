@@ -185,6 +185,7 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
       after,
       comparisonMode: 'side-by-side',
       progress,
+      pane: progress === 0 ? 'before' : 'after',
       highlighting: 'off',
     })
     const view = renderer.frame.locator('.api-view')
@@ -193,14 +194,31 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
     )
     expect(await overflow(view)).toBeLessThanOrEqual(0)
   }
-  const start = await openRenderer(page, {renderer: 'api', before, after, comparisonMode: 'side-by-side', progress: 0, highlighting: 1})
+  // As a host presents a held pane: at its endpoint, with its side (`pane`).
+  const start = await openRenderer(page, {
+    renderer: 'api',
+    before,
+    after,
+    comparisonMode: 'side-by-side',
+    progress: 0,
+    pane: 'before',
+    highlighting: 1,
+  })
   expect(await rows(start.frame.locator('.api-view'))).toEqual([
     {id: 'hello', status: ['Modified'], lines: ['removed:hello(): string'], runs: []},
     {id: 'legacy', status: ['Removed'], lines: ['removed:legacy(): void'], runs: []},
     {id: 'parse', status: ['Modified'], lines: ['removed:parse(text: string): Node'], runs: []},
     {id: 'stable', status: [], lines: ['plain:stable(): void'], runs: []},
   ])
-  const end = await openRenderer(page, {renderer: 'api', before, after, comparisonMode: 'side-by-side', progress: 1, highlighting: 1})
+  const end = await openRenderer(page, {
+    renderer: 'api',
+    before,
+    after,
+    comparisonMode: 'side-by-side',
+    progress: 1,
+    pane: 'after',
+    highlighting: 1,
+  })
   const hello = (await rows(end.frame.locator('.api-view'))).find(row => row.id === 'hello')
   expect(hello).toEqual({id: 'hello', status: ['Modified'], lines: ['added:hello(name: string): string'], runs: ['mark:name: string']})
 })

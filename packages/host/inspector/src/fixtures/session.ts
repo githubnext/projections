@@ -135,7 +135,7 @@ export async function checkScenario(
     ...(scenario.presentation?.rendererOptions ? {options: scenario.presentation.rendererOptions} : {}),
   }
   const driver: CheckDriver = {
-    load: (subject, {progress, width, height, highlighting, comparisonMode, colorMode, reuse}) =>
+    load: (subject, {progress, width, height, highlighting, comparisonMode, colorMode, reuse, pane}) =>
       stage.load(
         {
           ...base,
@@ -147,6 +147,7 @@ export async function checkScenario(
           ...(comparisonMode ? {comparisonMode} : {}),
           ...(colorMode ? {colorMode} : {}),
           ...(reuse ? {reuse} : {}),
+          ...(pane ? {pane} : {}),
         },
         bundle,
       ),

@@ -2,7 +2,7 @@ import {useEffect, useMemo, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, presentedEmphasis, statusParts} from '@githubnext/projections-renderer-kit'
+import {changeMark, statusParts} from '@githubnext/projections-renderer-kit'
 import {
   ChangeFooter,
   EmptyDomain,
@@ -230,8 +230,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                   </Declaration>
                 )
               }
-              // A side-by-side pane is an endpoint: its changes are emphasized only by the host's highlighting, not by a step.
-              const emphasis = presentedEmphasis(row, highlighting)
+              // A held pane's emphasis is the host's highlighting of its own changes (`props.emphasis` knows the pane).
+              const emphasis = emphasisOf(row)
               return (
                 <Declaration key={row.id} {...common} entity={row[side]!} emphasis={emphasis}>
                   <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />

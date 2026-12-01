@@ -1,5 +1,5 @@
 import {useMemo} from 'react'
-import {classifyChange, isChanged, presentedEmphasis} from '@githubnext/projections-renderer-kit'
+import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
 import {CardGrid, EmptyDomain, Group, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import {buildModel, type GroupView, type Side} from './model.js'
 import type {accepts} from './accepts.js'
@@ -50,7 +50,7 @@ export function AgenticWorkflowsView(props: RendererProps<typeof accepts>) {
     props,
     side,
     comparing,
-    strength: row => (!comparing || !isChanged(row) ? 0 : diff ? props.emphasis(row, row.id) : presentedEmphasis(row, props.highlighting)),
+    strength: row => (!comparing || !isChanged(row) ? 0 : props.emphasis(row, row.id)),
   }
   return (
     <div className="aw-view pk-stage" data-side={side} data-comparing={comparing ? '' : undefined} data-projections-content="">

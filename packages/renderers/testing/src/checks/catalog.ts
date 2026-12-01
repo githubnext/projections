@@ -24,6 +24,8 @@ export interface CheckDriver {
       colorMode?: 'light' | 'dark'
       /** Present in the open frame when it can (see `StageLoad.reuse`). */
       reuse?: boolean
+      /** One held pane of side by side or swipe, as a host presents each at progress 0 or 1 (see `StageLoad.pane`). */
+      pane?: 'before' | 'after'
     },
   ) => Promise<StageState>
   seek: (progress: number, options?: StageSeek) => Promise<StageState>

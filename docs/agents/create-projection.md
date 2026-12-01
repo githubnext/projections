@@ -595,8 +595,10 @@ animated from the same view if time allows. The starter does this:
   (old struck through, then new).
 - Draw no summary line in any mode: the host's summary bar, along the bottom
   of the view, counts each kind with its changes. Name the kinds in your
-  domain's words with `nouns` in `src/view.tsx`'s `options` (`false` leaves
-  out structure, such as containment drawn as boundaries), and state what
+  domain's words with `nouns` in `src/view.tsx`'s `options` (`false` hides a
+  kind's count, such as containment drawn as boundaries;
+  `{noun, distinct: item => key}` counts items that share a key once, such as
+  a tool's several schemas), and state what
   counts can't say (`2 breaking changes`, `1 newly enforced`) as `facts`
   computed from the document, each with the IDs it filters to.
 - Say every change in words too (`ChangeFooter`, `sr-only` text), and let the

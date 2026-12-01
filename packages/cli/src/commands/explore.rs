@@ -9,7 +9,7 @@ use anyhow::{Result, ensure};
 use clap::Args;
 use serde_json::{Value, json};
 
-use super::{install_cancellation, output};
+use super::{install_cancellation, output, reported};
 use crate::{help_text, runtime::Runner};
 
 #[derive(Args)]
@@ -216,19 +216,27 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
                 if let Some(tally) = tally {
                     row["signal"] = json!(tally.signal.name());
                     row["changed"] = json!(tally.changed);
+                    row["failed"] = json!(tally.failed);
                 }
                 row
             })
             .collect();
-        return output(
+        output(
             &json!({"format": "projections.sweep", "version": 0,
                 "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
                 "projections": rows, "cells": cells}),
             None,
             32 * 1024 * 1024,
-        );
+        )?;
+    } else {
+        io::stdout().lock().write_all(sweep::text(&changes, &rows, &cells).as_bytes())?;
+        println!("\nSee and tune them on these changes: projections explore. Keep the useful ones: projections adopt <id>...");
     }
-    io::stdout().lock().write_all(sweep::text(&changes, &rows, &cells).as_bytes())?;
-    println!("\nSee and tune them on these changes: projections explore. Keep the useful ones: projections adopt <id>...");
-    Ok(())
+    reported(!sweep::every_cell_failed(&cells), || {
+        if args.json {
+            sweep::failures(&cells).unwrap_or_default()
+        } else {
+            String::new()
+        }
+    })
 }

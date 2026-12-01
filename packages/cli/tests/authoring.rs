@@ -705,6 +705,44 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     assert_eq!(swept["cells"][0]["status"], "changed");
 }
 
+/// A sweep whose every extraction failed shows nothing, so it says so and
+/// fails, rather than reporting `ready` rows that look merely unjudged.
+#[test]
+#[cfg(unix)]
+fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/broken.json"),
+        serde_json::to_vec(&json!({"id": "broken", "renderer": "graph",
+            "extractor": {"command": ["/bin/sh", "-c", "echo 'cannot read the schema' >&2; exit 3"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for number in 1..=2 {
+        fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Change (#{number})")]);
+    }
+    let output = cli(root, &["explore", "--sweep", "--json", "--trust", "-p", "broken"]);
+    assert!(!output.status.success());
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let row = &swept["projections"][0];
+    assert_eq!((row["status"].as_str(), row["failed"].as_u64()), (Some("ready"), Some(2)), "{row}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("Every extraction failed (2 of 2), so this sweep shows nothing. The first, broken: cannot read the schema"),
+        "{stderr}"
+    );
+    let output = cli(root, &["explore", "--sweep", "--trust", "-p", "broken"]);
+    assert!(!output.status.success());
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("Every extraction failed (2 of 2)"), "{text}");
+}
+
 #[test]
 fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     let repo = repository(None);

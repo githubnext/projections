@@ -147,3 +147,16 @@ fn a_failure_is_said_in_the_extractor_s_own_words() {
     assert_eq!(super::failure_reason(&cell), "Duplicate workspace package name \"superego\"");
     assert_eq!(super::failure_reason(&json!({"error": "Timed out"})), "Timed out");
 }
+
+#[test]
+fn a_sweep_counts_its_failed_extractions() {
+    let cell = |status: &str| json!({"projection": "api", "status": status, "error": "Extractor api exited with exit status: 1"});
+    assert_eq!(super::failures(&[cell("changed"), cell("unchanged")]), None);
+    assert_eq!(
+        super::failures(&[cell("changed"), cell("failed")]).as_deref(),
+        Some("1 of 2 extractions failed. The first, api: Extractor api exited with exit status: 1")
+    );
+    assert!(!super::every_cell_failed(&[cell("changed"), cell("failed")]));
+    assert!(super::every_cell_failed(&[cell("failed"), cell("failed")]));
+    assert!(!super::every_cell_failed(&[]), "a sweep that ran nothing didn't fail");
+}

@@ -62,7 +62,9 @@ projections validate /tmp/services.extraction.json
   those that never changed, followed by a summary of which are worth a look.
   Fewer than four changes aren't judged. Use `-p ID` to narrow the sweep, and
   `--json` to print the `projections.sweep` document with each ready
-  projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or `quiet`).
+  projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or `quiet`),
+  `changed` and `failed` counts. The sweep ends by counting the extractions that
+  failed and giving the first reason, and exits nonzero when every one failed.
   Projections that run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,

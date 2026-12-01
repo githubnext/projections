@@ -223,7 +223,38 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
         text.push('\n');
         text.push_str(&advice);
     }
+    if let Some(summary) = failures(cells) {
+        text.push('\n');
+        text.push_str(&summary);
+        text.push('\n');
+    }
     text
+}
+
+/// How many of a sweep's cells failed, and the first reason, when any did.
+pub fn failures(cells: &[Value]) -> Option<String> {
+    let failed: Vec<&Value> = cells.iter().filter(|cell| cell["status"] == "failed").collect();
+    let first = failed.first()?;
+    let reason = failure_reason(first);
+    let projection = first["projection"].as_str().unwrap_or_default();
+    Some(if every_cell_failed(cells) {
+        format!(
+            "Every extraction failed ({} of {}), so this sweep shows nothing. The first, {projection}: {reason}",
+            failed.len(),
+            cells.len()
+        )
+    } else {
+        format!(
+            "{} of {} extractions failed. The first, {projection}: {reason}",
+            failed.len(),
+            cells.len()
+        )
+    })
+}
+
+/// Whether a sweep ran cells and every one failed.
+pub fn every_cell_failed(cells: &[Value]) -> bool {
+    !cells.is_empty() && cells.iter().all(|cell| cell["status"] == "failed")
 }
 
 /// A ready projection's lines: the changes it changed on, its signal and why it first failed.

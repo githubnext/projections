@@ -1,4 +1,6 @@
+import {readFileSync} from 'node:fs'
 import {expect, test} from '@playwright/test'
+import type {Extraction} from '@githubnext/projections-schemas'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 
@@ -78,4 +80,49 @@ test('a side-by-side pane folds what the comparison leaves unchanged, not what i
     }
     await expect(stage.frame.locator('.rp-fold', {hasText: 'unchanged kernels'}), pane).toHaveCount(1)
   }
+})
+
+const isExtraction = (value: unknown): value is Extraction =>
+  typeof value === 'object' && value !== null && 'entities' in value && Array.isArray(value.entities) && 'relationships' in value
+
+function credentials(): Extraction {
+  const parsed: unknown = JSON.parse(
+    readFileSync(new URL('../../../extractors/tetragon-policies/tests/fixtures/credentials/after.expected.json', import.meta.url), 'utf8'),
+  )
+  if (!isExtraction(parsed)) throw new Error('the credentials fixture is not an extraction')
+  return parsed
+}
+
+test('a probe that moves to another hook keeps the hook it left drawn in the before pane', async ({page}) => {
+  const before = credentials()
+  const probe = 'probe:tetragon:TracingPolicyNamespaced:checkout:egress-audit/kprobe:tcp_connect'
+  const left = 'hook:kprobe:tcp_connect'
+  const joined = 'hook:kprobe:tcp_sendmsg'
+  const hook = before.entities.find(entity => entity.id === left)
+  if (!hook) throw new Error(`the fixture has no ${left}`)
+  // The same probe, its message changed, now attached to a new hook; the hook it left stays, with no probe.
+  const after: Extraction = {
+    ...before,
+    entities: [
+      ...before.entities.map(entity => (entity.id === probe ? {...entity, data: {...entity.data, message: 'Outbound TCP send'}} : entity)),
+      {...hook, id: joined, label: 'tcp_sendmsg', data: {...hook.data, symbol: 'tcp_sendmsg'}},
+    ],
+    relationships: before.relationships.map(relationship =>
+      relationship.kind === 'attaches' && relationship.from === probe
+        ? {...relationship, id: `attaches:${probe}:${joined}`, to: joined}
+        : relationship,
+    ),
+  }
+  const stage = await openStage(page, harnessInspector(), {
+    renderer: 'runtime-policy',
+    before,
+    after,
+    comparisonMode: 'side-by-side',
+    pane: 'before',
+    options: {unchanged: 'fold'},
+    width: 1000,
+  })
+  await stage.measure('settle')
+  await expect(stage.frame.locator(`[data-entity-id="${left}"]`)).toBeVisible()
+  await expect(stage.frame.locator(`[data-entity-id="${probe}"]`)).toBeVisible()
 })

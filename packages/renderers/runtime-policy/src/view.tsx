@@ -119,7 +119,13 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
   // The Changes scope already leaves unchanged rows out; the control folds the All scope's.
   const on = comparing && props.scope === undefined && props.controls.unchanged === 'fold'
   const changed = useMemo(
-    () => (on ? changedRows(side === 'diff' ? view : buildModel(model, 'diff', metadata)) : new Set<string>()),
+    () =>
+      on
+        ? changedRows(side === 'diff' ? view : buildModel(model, 'diff', metadata), [
+            buildModel(model, 'before', metadata),
+            buildModel(model, 'after', metadata),
+          ])
+        : new Set<string>(),
     [on, side, view, model, metadata],
   )
   const folding: Folding = {on, changed, expanded, toggle}

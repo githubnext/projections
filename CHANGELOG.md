@@ -68,7 +68,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - `text-diff`: long lines wrap in one column, two, and one revision (#144).
 - `runtime-policy`: the Changes scope keeps what a changed row's chips name (#83).
 - `agentic-workflows`: the capability matrix has slanted headings (#184).
-- `code-statistics`: the share chart fills a frame the host sizes and stands on the stage without a panel; a tool's variant (TSX) keeps its own colour; a modified row whose counts didn't change says what did (`edited, same line counts`, `+2 comment lines`); and the diff rings show tiny slices (#178, #200).
+- `code-statistics`: the share chart fills a frame the host sizes and stands on the stage without a panel; a tool's variant (TSX) keeps its own colour; a modified row whose counts didn't change says what did (`edited, same line counts`, `+2 comment lines`); the diff rings show tiny slices; and the donut's total stays readable on a small stage (#178, #200, #210).
 - Nested groups have concentric radii, and a group's border stays whole around its corners (#82).
 
 ### Renderer kit and SDK

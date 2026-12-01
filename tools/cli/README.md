@@ -22,7 +22,7 @@ npm run tools -- context           # start here: a one-screen briefing
 npm run tools -- check --fast      # first: the cheap gates over what changed; builds and tests nothing
 npm run tools -- build <workspace> # a workspace and what it needs, rebuilding only what is out of date
 npm run tools -- check --affected  # the gates, for what the change touches
-npm run tools -- test --affected   # the tests, likewise
+npm run tools -- test --affected   # the tests, likewise, after building any out-of-date output they read
 npm run tools -- --help            # every command; tools <command> --help for one
 ```
 

@@ -281,12 +281,13 @@ cli.command('build', {
 
 cli.command('test', {
   description:
-    'Run workspace unit tests and Rust tests, summarising failures. Browser suites run only with --browser: one project, at most 2 workers',
+    'Run workspace unit tests and Rust tests, summarising failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers',
   args: z.object({target: z.string().optional().describe('A workspace or crate: path, npm name or crate name')}),
   options: z.object({
     affected: z.boolean().default(false).describe("The changed workspaces and crates and their dependants (crates' Rust tests included)"),
     since,
     rust: z.boolean().default(false).describe('Include Rust tests (cargo test) for the target, or the whole workspace'),
+    build: z.boolean().default(true).describe("Build each tested workspace's out-of-date output first (--no-build tests it as it is)"),
     browser: z.string().optional().describe('Run this Playwright project of the selected browser suites instead, e.g. chromium-desktop'),
     filter: z
       .string()

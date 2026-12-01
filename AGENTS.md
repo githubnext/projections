@@ -36,7 +36,9 @@ that runs the same commands from anywhere, using the checkout you are in.
      Storybook included.
   3. The narrowest tests: `tools test <workspace or crate>`, with
      `--filter <name>` for the tests you touched (and `--browser <project>` for
-     one browser project).
+     one browser project). It first builds what a workspace's unit tests read
+     that is out of date, so they never run against old output (`--no-build`
+     tests the output as it is, and says what is out of date).
   4. `tools check --affected` and `tools test --affected`, then the full
      `tools check` before handing off.
 

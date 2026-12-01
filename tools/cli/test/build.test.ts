@@ -7,11 +7,11 @@ import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import type {Affected} from '../src/lib/affected.ts'
-import {buildInputs, buildState, inputSignature, recordBuild} from '../src/lib/builds.ts'
+import {buildInputs, buildReason, buildState, inputSignature, recordBuild, staleness} from '../src/lib/builds.ts'
 import {gates, type GateContext} from '../src/lib/gates.ts'
 import type {Unit} from '../src/lib/packages.ts'
 import {readJson, workspaceRoot} from '../src/lib/repo.ts'
-import {recordSuccess, restoreIfUnchanged, snapshot, staleness} from '../src/commands/work/build.ts'
+import {recordSuccess, restoreIfUnchanged, snapshot} from '../src/commands/work/build.ts'
 import {nodeTestPattern, testPlan} from '../src/commands/work/test.ts'
 
 const unit = (path: string, overrides: Partial<Unit> = {}): Unit => ({
@@ -166,6 +166,25 @@ test('build: a dependency is current until its src, or a dependency of its own, 
   workspace(root, 'new', {src: 100})
   assert.equal(staleness(root, units, unit('new'), new Set()), 'not built')
   assert.equal(staleness(root, units, unit('wasm', {dependsOn: ['core']}), new Set()), 'builds Rust, which Cargo keeps current')
+})
+
+test('build: a target is always built; before tests, only when it or a dependency is out of date', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-build-'))
+  const lib = unit('lib')
+  const app = unit('app', {dependsOn: ['lib']})
+  const units = [lib, app]
+  workspace(root, 'lib', {src: 100, dist: 200})
+  workspace(root, 'app', {src: 100, dist: 300})
+  assert.equal(buildReason(root, units, app, new Set(), {target: true}), 'asked for')
+  assert.equal(buildReason(root, units, app, new Set(), {target: true, force: true}), 'forced')
+  // Before tests, a current target is no more built than a current dependency is.
+  assert.equal(buildReason(root, units, app, new Set(), {target: true, stale: true}), undefined)
+  assert.equal(buildReason(root, units, lib, new Set(), {target: false, stale: true}), undefined)
+  // An edited source makes the target's tests wait for its build, and a rebuilt dependency its dependant's.
+  workspace(root, 'app', {src: 400, dist: 300})
+  assert.equal(buildReason(root, units, app, new Set(), {target: true, stale: true}), 'src is newer than dist')
+  workspace(root, 'app', {src: 100, dist: 300})
+  assert.equal(buildReason(root, units, app, new Set(['lib']), {target: true, stale: true}), 'lib was rebuilt')
 })
 
 test('build: a deleted source file, or a build that did not finish, makes a workspace stale', () => {

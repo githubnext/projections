@@ -7,6 +7,7 @@ import {untangleConverging} from './routing/converge.js'
 import {assign, byLeaving} from './routing/ports.js'
 import {separateRuns} from './routing/separate.js'
 import {swapCrossingTrunks} from './routing/trunk-swaps.js'
+import {unhide} from './routing/unhide.js'
 import {routingWork} from './routing-work.js'
 
 /**
@@ -38,6 +39,8 @@ export function routeEdges(
   separateRuns(ctx)
   // Last, two direct routes into one card that still cross change places with their trunks.
   swapCrossingTrunks(ctx)
+  // And where two routes drawn differently still run on one course, one moves off it.
+  unhide(ctx)
 
   const routes = new Map<string, Spline>()
   const ports = new Map<string, RoutePorts>()

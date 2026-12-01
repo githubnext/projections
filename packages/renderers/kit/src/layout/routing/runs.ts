@@ -2,6 +2,7 @@
 import {routeRadius, sTurn, type Turn} from '../../routes/s-bend.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
+import {drawnAlikeSomewhere} from './drawn.js'
 
 /** A direct segment's run across the gap it turns in. */
 export interface Run {
@@ -26,13 +27,18 @@ export function runAt(ctx: RoutingContext, segment: Segment): number {
   return turn ? ctx.along(segment.start) + turn.middle : NaN
 }
 
-/** Moves a route's run to `position` (along the axis) if it can turn there clear of cards; otherwise leaves it. */
-export function moveRun(ctx: RoutingContext, segment: Segment, position: number): boolean {
+/**
+ * Moves a route's run to `position` (along the axis) if it can turn there clear of cards, crossing no more routes than
+ * before (with `alike`, no more routes drawn alike in either mode: crossing one drawn differently in both still leaves
+ * both in sight); otherwise leaves it.
+ */
+export function moveRun(ctx: RoutingContext, segment: Segment, position: number, {alike = false}: {alike?: boolean} = {}): boolean {
   const saved = segment.run
-  const before = ctx.crossingsOf(segment)
+  const counted = alike ? (other: Segment) => drawnAlikeSomewhere(other, segment) : undefined
+  const before = ctx.crossingsOf(segment, counted)
   segment.run = position - ctx.along(segment.start)
   build(ctx, segment)
-  if (segment.band && Math.abs(runAt(ctx, segment) - position) < 0.05 && ctx.crossingsOf(segment) <= before) return true
+  if (segment.band && Math.abs(runAt(ctx, segment) - position) < 0.05 && ctx.crossingsOf(segment, counted) <= before) return true
   if (saved === undefined) delete segment.run
   else segment.run = saved
   build(ctx, segment)

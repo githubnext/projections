@@ -4,6 +4,7 @@ import type {ComparisonModel} from '../model.js'
 import type {ScheduledStep} from '../timeline.js'
 import {unscheduledWindow, type StepWindows} from '../stages.js'
 import type {GraphTransition, GraphTransitionOptions} from '../graph-transition.js'
+import {classifyChange} from '../emphasis.js'
 import {moveCollides} from './collisions.js'
 import {crossingMorphs} from './crossing.js'
 import {diffFrame} from './diff-frame.js'
@@ -92,18 +93,24 @@ export async function createGraphTransition(
   const stages = await Promise.all(pending)
   if (union) keepApart(stages, union)
   const ends = new Map<string, Ends>()
+  // How the animation draws each route: as its relationship's change, both routes of a rewired one alike.
+  const drawn = new Map<string, string>()
   for (const {change, old, next, same} of edgeAliases) {
-    if (same && next) ends.set(change.id, next)
-    else {
+    const own = classifyChange(change)
+    if (same && next) {
+      ends.set(change.id, next)
+      drawn.set(change.id, own)
+    } else {
       if (old) ends.set(`${change.id}:before`, old)
       if (next) ends.set(`${change.id}:after`, next)
+      drawn.set(`${change.id}:before`, own).set(`${change.id}:after`, own)
     }
   }
   const events = moves.map((move, index) => ({
     ...move,
     before: stages[index]!,
     after: stages[index + 1]!,
-    redraw: crossingMorphs(stages[index]!, stages[index + 1]!, ends, axis),
+    redraw: crossingMorphs(stages[index]!, stages[index + 1]!, ends, axis, drawn),
   }))
 
   const frame = transitionFrame({entities, timing, stages, events, axis})

@@ -1,4 +1,5 @@
 // Geometric quality measures for relationship routes (chains of cubic Béziers).
+import {sampleSpline} from '../dist/index.js'
 
 function derivatives(p0, p1, p2, p3, t) {
   const s = 1 - t
@@ -209,4 +210,42 @@ export function portIssues(ports, middle, length, spacing, inset) {
     }
   }
   return issues
+}
+
+/**
+ * How far, in layout units, route `b` runs along route `a` without a break: its longest stretch of samples (a unit apart)
+ * within `touching` of one of `a`'s. A crossing or a meeting is a few units; a shared course is longer.
+ */
+export function sharedCourse(a, b, touching = 2) {
+  // A cubic chain lies within its control points' box: routes whose boxes are apart share nothing.
+  const box = route => ({
+    left: Math.min(...route.map(point => point.x)),
+    right: Math.max(...route.map(point => point.x)),
+    top: Math.min(...route.map(point => point.y)),
+    bottom: Math.max(...route.map(point => point.y)),
+  })
+  const [p, q] = [box(a), box(b)]
+  if (p.left > q.right + touching || q.left > p.right + touching || p.top > q.bottom + touching || q.top > p.bottom + touching) return 0
+  const cell = (x, y) => `${Math.floor(x / touching)},${Math.floor(y / touching)}`
+  const cells = new Map()
+  for (const point of sampleSpline(a, 1)) {
+    const key = cell(point.x, point.y)
+    cells.set(key, [...(cells.get(key) ?? []), point])
+  }
+  const near = point => {
+    const [column, row] = [Math.floor(point.x / touching), Math.floor(point.y / touching)]
+    for (let x = column - 1; x <= column + 1; x++) {
+      for (let y = row - 1; y <= row + 1; y++) {
+        if (cells.get(`${x},${y}`)?.some(other => Math.hypot(other.x - point.x, other.y - point.y) < touching)) return true
+      }
+    }
+    return false
+  }
+  let run = 0,
+    longest = 0
+  for (const point of sampleSpline(b, 1)) {
+    run = near(point) ? run + 1 : 0
+    longest = Math.max(longest, run)
+  }
+  return longest
 }

@@ -2431,7 +2431,7 @@
   },
   "packages/renderers/kit/src/layout/routing/corridor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
+      "count": 6
     }
   },
   "packages/renderers/kit/src/layout/routing/ports.ts": {

@@ -4,10 +4,15 @@ import {straightRuns} from '../geometry.js'
 import type {RoutingContext, Segment} from './context.js'
 import {fitsBands, moveRun, runAt, type Run} from './runs.js'
 
+/** Each segment's port, while its start stays the same point. */
+const ports = new WeakMap<Segment, {start: Segment['start']; port: string}>()
+
 /** A run another trunk's runs keep a track away from. */
 interface Neighbour {
   /** The port its route leaves (`portOf`): a trunk's own runs are no neighbours of it. */
   port: string
+  /** How its route is drawn (`Segment.bundle`): a run on one drawn differently hides one line under the other. */
+  bundle: string
   along: number
   low: number
   high: number
@@ -26,6 +31,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
         .filter(run => Math.abs(along(run.to) - along(run.from)) < 0.01)
         .map(run => ({
           port: portOf(segment),
+          bundle: segment.bundle ?? '',
           along: along(run.from),
           low: Math.min(across(run.from), across(run.to)),
           high: Math.max(across(run.from), across(run.to)),
@@ -43,41 +49,52 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
       ...fixed,
       ...[...runs.keys()]
         .filter(segment => !trunk.includes(segment))
-        .map(segment => ({port: portOf(segment), along: middleOf(segment), low: runs.get(segment)!.low, high: runs.get(segment)!.high})),
+        .map(segment => ({
+          port: portOf(segment),
+          bundle: segment.bundle ?? '',
+          along: middleOf(segment),
+          low: runs.get(segment)!.low,
+          high: runs.get(segment)!.high,
+        })),
     ]
-    const close = (position: number) =>
+    // Beside another's run (`hiding`: only one drawn differently, which it would hide or be hidden under).
+    const close = (position: number, hiding = false) =>
       trunk.some(segment => {
         const run = runs.get(segment)!
         return near.some(
           other =>
             other.port !== portOf(segment) &&
+            (!hiding || other.bundle !== (segment.bundle ?? '')) &&
             Math.abs(other.along - position) < trackSpacing - 0.01 &&
             Math.min(other.high, run.high) - Math.max(other.low, run.low) > 2,
         )
       })
     const now = Math.min(...trunk.map(middleOf))
     // Every member at the trunk's place (the earliest of them), or the whole trunk moved off a neighbour's run.
-    const place = (position: number) =>
-      trunk.every(segment => Math.abs(middleOf(segment) - position) < 0.01 || moveRun(ctx, segment, position))
+    const place = (position: number, alike = false) =>
+      trunk.every(segment => Math.abs(middleOf(segment) - position) < 0.01 || moveRun(ctx, segment, position, {alike}))
     if (!close(now)) {
       place(now)
       continue
     }
     const span = Math.max(...trunk.map(segment => segment.band![1] - segment.band![0]))
-    let moved = false
-    // The nearest free places first; a few attempts at most.
-    let attempts = 0
-    for (let step = 0.5; step <= span && !moved && attempts < 6; step += 0.5) {
-      for (const position of [now + step, now - step]) {
-        if (fitsBands(ctx, trunk, position) && !close(position)) {
-          attempts++
-          if (place(position)) {
-            moved = true
-            break
-          }
+    // The nearest places `free` allows first; a few attempts at most, each half a track or more from one that failed (a
+    // place that can't be turned in, or that crosses more, fails alike a hair away).
+    const search = (free: (position: number) => boolean, alike: boolean) => {
+      const failed: number[] = []
+      for (let step = 0.5; step <= span && failed.length < 6; step += 0.5) {
+        for (const position of [now + step, now - step]) {
+          if (failed.some(other => Math.abs(other - position) < trackSpacing / 2) || !fitsBands(ctx, trunk, position)) continue
+          if (!free(position)) continue
+          if (place(position, alike)) return true
+          failed.push(position)
         }
       }
+      return false
     }
+    // Off every neighbour's run; else, off any drawn differently, crossing routes drawn differently if it must (a hidden
+    // line is worse than any crossing, which leaves both in sight).
+    const moved = search(position => !close(position), false) || (close(now, true) && search(position => !close(position, true), true))
     // No room to move off: the gap must grow by a track.
     if (!moved) ctx.crowding = Math.max(ctx.crowding, trackSpacing)
   }
@@ -85,5 +102,9 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
 
 /** The port a route leaves: routes out of one card that are drawn differently leave from ports of their own. */
 function portOf(segment: Segment): string {
-  return `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)}`
+  const known = ports.get(segment)
+  if (known?.start === segment.start) return known.port
+  const port = `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)}`
+  ports.set(segment, {start: segment.start, port})
+  return port
 }

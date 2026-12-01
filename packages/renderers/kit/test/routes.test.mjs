@@ -8,6 +8,7 @@ import {
   arrowHeadLength,
   arrowHeadStrokeWidth,
   cardBox,
+  classifyChange,
   comparisonModel,
   createGraphTransition,
   drawnEdge,
@@ -36,6 +37,7 @@ import {
   largestTurn,
   minimumRadius,
   portIssues,
+  sharedCourse,
   straightSegments,
 } from './quality.mjs'
 import {cardWidths, compare, sizedNodes} from './engine.mjs'
@@ -92,6 +94,9 @@ const scenarios = [
   ['platform', {compound: true}],
   ['nuget', {orientation: 'horizontal'}],
 ]
+// Scrubbed frame by frame, both ways: every scenario, and the homepage's Infrastructure example, whose crowded gaps hid
+// routes under others while they moved.
+const scrubbed = [...scenarios, ['terraform-deployment', infrastructure]]
 const axisOf = options => (options.orientation === 'horizontal' ? {x: 1, y: 0} : {x: 0, y: 1})
 
 /** Cards a route passes through (other than its own), or within the router's clearance of. */
@@ -218,7 +223,7 @@ test('routes converging on one card never cross each other', async () => {
 })
 
 test('while scrubbing, every visible route stays tangent-continuous and never wiggles more than it does at rest', async () => {
-  for (const [name, options] of scenarios) {
+  for (const [name, options] of scrubbed) {
     const [before, after] = await Promise.all([fixture(`${name}-before`), fixture(`${name}-after`)])
     for (const [from, to] of [
       [before, after],
@@ -244,6 +249,45 @@ test('while scrubbing, every visible route stays tangent-continuous and never wi
           // No frame doubles a route back on itself: no cusp, hairpin or reversal.
           const deviation = largestDeviation(edge.points, axisOf(options))
           if (deviation > 90.5) issues.add(`${edge.key}: doubles back (${deviation.toFixed(0)}°) at ${index / 200}`)
+        }
+      }
+      assert.deepEqual([...issues].slice(0, 8), [], `${name}${from === after ? ' (reverse)' : ''}`)
+    }
+  }
+})
+
+test('while scrubbing, no route runs through a card or along a route drawn differently, either way, every scenario', async () => {
+  for (const [name, options] of scrubbed) {
+    const [before, after] = await Promise.all([fixture(`${name}-before`), fixture(`${name}-after`)])
+    for (const [from, to] of [
+      [before, after],
+      [after, before],
+    ]) {
+      const model = comparisonModel(from, to, await compare(from, to))
+      const transition = await createGraphTransition(model, scheduleSteps(model), {
+        ...options,
+        widths: await cardWidths(model.entities, true),
+      })
+      const issues = new Set()
+      for (let index = 0; index <= 200; index++) {
+        const frame = transition(index / 200)
+        const edges = frame.edges.filter(edge => !edge.containment && edge.opacity > 0.2 && edge.points.length)
+        const cards = frame.nodes.filter(node => !node.group && node.opacity > 0.3)
+        for (const [at, a] of edges.entries()) {
+          // Past the ends, which meet their own cards' faces.
+          const course = sampleSpline(a.points, 2).slice(6, -6)
+          const through = cards.find(
+            card =>
+              card.id !== a.fromId &&
+              card.id !== a.toId &&
+              course.some(point => Math.abs(point.x - card.x) < card.width / 2 - 3 && Math.abs(point.y - card.y) < card.height / 2 - 3),
+          )
+          if (through) issues.add(`${a.key} through ${through.id} at ${index / 200}`)
+          for (const b of edges.slice(at + 1)) {
+            if (classifyChange(a) === classifyChange(b)) continue
+            const shared = Math.max(sharedCourse(a.points, b.points), sharedCourse(b.points, a.points))
+            if (shared > 12) issues.add(`${a.key} on ${b.key} for ${shared} at ${index / 200}`)
+          }
         }
       }
       assert.deepEqual([...issues].slice(0, 8), [], `${name}${from === after ? ' (reverse)' : ''}`)

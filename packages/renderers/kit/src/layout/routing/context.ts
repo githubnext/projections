@@ -93,7 +93,8 @@ export interface RoutingContext {
   /** Whether two routes cross, away from `ignore`, testing only routes whose bounds touch. */
   quickCross: (a: Spline, b: Spline, ignore: readonly Point[], radius: number) => boolean
   /** How many routes sharing an end with a segment its route crosses: moving a route must not add any. */
-  crossingsOf: (segment: Segment) => number
+  /** How many routes sharing an end with `segment` its route crosses: of those `counted` keeps, when given. */
+  crossingsOf: (segment: Segment, counted?: (other: Segment) => boolean) => number
   /** Whether a route keeps `routeClearance` from every card but its own. */
   clear: (route: Spline, own: readonly string[]) => boolean
   /** Where the next layer of cards begins after a card: the nearest card face beyond its out face. */
@@ -187,11 +188,12 @@ export function routingContext(input: RoutingInput): RoutingContext {
     if (p.box[1] < q.box[0] || q.box[1] < p.box[0] || p.box[3] < q.box[2] || q.box[3] < p.box[2]) return false
     return polylinesCross(p.points, q.points, ignore, radius)
   }
-  const crossingsOf = (segment: Segment) =>
+  const crossingsOf = (segment: Segment, counted?: (other: Segment) => boolean) =>
     sharingAnEnd(segment).filter(
       other =>
         other !== segment &&
         other.route &&
+        (!counted || counted(other)) &&
         quickCross(
           segment.route!,
           other.route,

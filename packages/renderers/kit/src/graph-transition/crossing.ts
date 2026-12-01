@@ -3,13 +3,15 @@ import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import {inflections, largestTurn} from '../routes/turns.js'
 import {sampleSpline} from '../splines.js'
+import {hiddenMorphs} from './hidden-morphs.js'
 import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
 import {largestKink, longestDiagonal} from './quality.js'
 
 /**
  * Routes that would pass through a card if their control points were
  * interpolated from one layout to the next, because they go round a card on
- * the other side or take another layer. They are redrawn instead of morphed.
+ * the other side or take another layer, or would run along a route drawn
+ * differently (`drawn`, by route key). They are redrawn instead of morphed.
  * Samples the move symmetrically, so a transition and its mirror agree.
  */
 export function crossingMorphs(
@@ -17,12 +19,14 @@ export function crossingMorphs(
   after: GraphLayout,
   ends: ReadonlyMap<string, {from: string; to: string}>,
   axis: Point,
+  drawn?: ReadonlyMap<string, string>,
 ): Set<string> {
   const redraw = new Set<string>()
   if (before === after) return redraw
   const cards = [...before.points.keys()].filter(id => after.points.has(id) && !before.groups.has(id) && !after.groups.has(id))
-  const mixes = Array.from({length: 9}, (_, index) => (index + 1) / 10)
+  // As finely as a scrub shows them: a route that clips a card for a fortieth of the move is seen doing it.
   const fine = Array.from({length: 39}, (_, index) => (index + 1) / 40)
+  const mixes = fine
   const middle = (id: string, mix: number): Point => {
     const from = before.points.get(id) ?? after.points.get(id)!,
       to = after.points.get(id) ?? from
@@ -87,5 +91,9 @@ export function crossingMorphs(
     }
     if (crosses || wiggles()) redraw.add(key)
   }
+  // And one of two whose morphs would meet on one course, drawn differently (see `hiddenMorphs`).
+  // Every twentieth of the move: two routes on one course stay on it for longer than that.
+  const coarse = fine.filter((_, index) => index % 2 === 1)
+  if (drawn) for (const key of hiddenMorphs(before, after, ends, axis, drawn, redraw, coarse)) redraw.add(key)
   return redraw
 }

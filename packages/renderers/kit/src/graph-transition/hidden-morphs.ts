@@ -1,0 +1,87 @@
+// Morphs that would run one route along another drawn differently.
+import type {Point} from '../edge-arrows.js'
+import type {GraphLayout} from '../layout.js'
+import {courseIndex} from '../routes/courses.js'
+import type {Spline} from '../splines.js'
+import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
+
+/**
+ * Routes whose morph from one layout to the next would run along a route drawn differently (`drawn`, by route key) and
+ * sharing a card with it, at some point of the move: each layout keeps them apart, but interpolated, two leaving or
+ * entering one card can meet on one course and one hides the other. Of each such pair the changed route (else the
+ * second) is redrawn instead; routes already in `redraw` are left out. Samples the move as `mixes`.
+ */
+export function hiddenMorphs(
+  before: GraphLayout,
+  after: GraphLayout,
+  ends: ReadonlyMap<string, {from: string; to: string}>,
+  axis: Point,
+  drawn: ReadonlyMap<string, string>,
+  redraw: ReadonlySet<string>,
+  mixes: readonly number[],
+): Set<string> {
+  const found = new Set<string>()
+  // Each route this can morph: in both layouts, between known ends, drawn some known way, not redrawn already.
+  const routes = new Map(
+    [...before.routes].flatMap(([key, a]) => {
+      const b = after.routes.get(key),
+        edge = ends.get(key),
+        drawing = drawn.get(key)
+      return b && edge && drawing !== undefined && !redraw.has(key) ? [[key, {a, b, edge, drawing}] as const] : []
+    }),
+  )
+  const centre = (id: string, mix: number): Point | undefined => {
+    const from = before.points.get(id),
+      to = after.points.get(id)
+    return from && to ? {x: interpolate(from.x, to.x, mix), y: interpolate(from.y, to.y, mix)} : undefined
+  }
+  const morphAt = (key: string, mix: number) => {
+    const route = routes.get(key)
+    if (!route) return []
+    const source = centre(route.edge.from, mix),
+      target = centre(route.edge.to, mix)
+    const direct = source && target ? directRoute(key, before, after, mix, source, target, axis) : undefined
+    return direct ?? smoothJoins(morphRoute(route.a, route.b, mix))
+  }
+  // Routes the move leaves where they are (their own course, and both their cards, held) run where they run at rest, where
+  // the router kept them apart: only a route that moves can come to lie on another.
+  const held = (id: string) => {
+    const from = before.points.get(id),
+      to = after.points.get(id)
+    return !!from && !!to && Math.hypot(from.x - to.x, from.y - to.y) < 0.5
+  }
+  const still = ({a, b, edge}: {a: Spline; b: Spline; edge: {from: string; to: string}}) =>
+    held(edge.from) &&
+    held(edge.to) &&
+    a.length === b.length &&
+    a.every((point, index) => {
+      const other = b[index]
+      return other !== undefined && Math.hypot(point.x - other.x, point.y - other.y) < 0.5
+    })
+  // Pairs that can meet: drawn differently, sharing a card (routes leaving or entering it together), not both still.
+  const partners = new Map<string, Set<string>>()
+  const entries = [...routes]
+  for (const [index, [a, p]] of entries.entries()) {
+    for (const [b, q] of entries.slice(index + 1)) {
+      const sharing = p.edge.from === q.edge.from || p.edge.from === q.edge.to || p.edge.to === q.edge.from || p.edge.to === q.edge.to
+      if (!sharing || p.drawing === q.drawing || (still(p) && still(q))) continue
+      partners.set(a, (partners.get(a) ?? new Set()).add(b))
+      partners.set(b, (partners.get(b) ?? new Set()).add(a))
+    }
+  }
+  const drawingOf = (key: string) => routes.get(key)?.drawing ?? ''
+  for (const mix of mixes) {
+    const index = courseIndex<string>(drawingOf)
+    for (const key of partners.keys()) if (!found.has(key)) index.set(key, morphAt(key, mix))
+    for (const [a, near] of partners) {
+      if (found.has(a)) continue
+      for (const b of index.along(a, other => near.has(other) && !found.has(other))) {
+        if (found.has(a) || found.has(b)) continue
+        const redrawn = drawingOf(a) !== 'unchanged' ? a : b
+        found.add(redrawn)
+        index.set(redrawn, [])
+      }
+    }
+  }
+  return found
+}

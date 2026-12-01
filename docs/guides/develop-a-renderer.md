@@ -279,6 +279,10 @@ These checks work on any renderer that marks entities with `data-entity-id` and
 units with `data-projections-unit`, which the SDK's interaction helpers add for
 you.
 
+Neutral endpoints, change status as text and no layout shift all read how an
+item shows its change; [Change emphasis and the checks](change-emphasis.md) is
+the recipe that passes all three.
+
 `projections check` runs the same checks on the projection's working tree, its
 comparison with `HEAD` and every scenario in the renderer package's
 `scenarios.json`. While you work on the renderer, narrow it to what you're

@@ -55,7 +55,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [develop a renderer](guides/develop-a-renderer.md), the
   [renderer kit guide](guides/renderer-kit.md) (including
   [graphs](guides/renderer-kit-graphs.md) and
-  [components](guides/renderer-kit-components.md)), and the
+  [components](guides/renderer-kit-components.md) and
+  [change emphasis](guides/change-emphasis.md)), and the
   [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
   the [renderer kit API](reference/renderer-kit.md), the
   [renderer SDK API](reference/renderer-sdk.md),

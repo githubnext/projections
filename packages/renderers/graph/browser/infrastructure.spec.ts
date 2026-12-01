@@ -119,17 +119,23 @@ test('selecting a resource leaves every card where it was: the focus strip is th
   const footer = renderer.frame.locator('.graph-footer')
   await expect(footer).toBeVisible()
   await expect(footer.getByRole('status')).toHaveText('')
+  // The fit: the drawing's size and scale, and each card's box within it. (A selection off screen may pan to it.)
   const layout = () =>
-    renderer.frame.locator('.pk').evaluate(root => ({
-      strip: root.querySelector('.graph-footer')?.getBoundingClientRect().height ?? 0,
-      scroll: [root.querySelector('.graph-scroll')?.scrollLeft ?? 0, root.querySelector('.graph-scroll')?.scrollTop ?? 0],
-      cards: Object.fromEntries(
-        [...root.querySelectorAll<SVGGElement>('.graph-node[data-entity-id]')].map(node => {
-          const box = node.getBoundingClientRect()
-          return [node.dataset.entityId ?? '', [box.x, box.y, box.width, box.height].map(value => Math.round(value * 100) / 100)]
-        }),
-      ),
-    }))
+    renderer.frame.locator('.pk').evaluate(root => {
+      const svg = root.querySelector<SVGSVGElement>('svg.graph')
+      const origin = svg?.getBoundingClientRect() ?? new DOMRect()
+      const round = (values: number[]) => values.map(value => Math.round(value * 100) / 100)
+      return {
+        strip: root.querySelector('.graph-footer')?.getBoundingClientRect().height ?? 0,
+        drawing: [...round([origin.width, origin.height]), svg?.dataset.scale],
+        cards: Object.fromEntries(
+          [...root.querySelectorAll<SVGGElement>('.graph-node[data-entity-id]')].map(node => {
+            const box = node.getBoundingClientRect()
+            return [node.dataset.entityId ?? '', round([box.x - origin.x, box.y - origin.y, box.width, box.height])]
+          }),
+        ),
+      }
+    })
   const before = await layout()
   expect(Object.keys(before.cards).length).toBeGreaterThan(5)
   await renderer.frame.locator(`.graph-node[data-entity-id="${database}"]`).click()

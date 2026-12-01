@@ -48,9 +48,8 @@ systems, expect to write both a custom extractor and a custom renderer
 marks and step timeline, and already meets the host's checks, leaving you to
 build the picture itself. Have the extractor emit a standard schema (see
 [Extractor](#extractor)) so a built-in renderer can draw it while you work on
-the custom one. Built-in
-extractors and renderers fit standard systems such as Actions workflows,
-database schemas, package dependencies and infrastructure.
+the custom one. Built-in extractors and renderers fit standard systems such as
+Actions workflows, database schemas, package dependencies and infrastructure.
 [Explore](#start-by-exploring) which apply here and how they behave on real
 changes; otherwise treat the [built-in renderers](#built-in-renderers) as
 inspiration and starting points. Don't recommend the repository map

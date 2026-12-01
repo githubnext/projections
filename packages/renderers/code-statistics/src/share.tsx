@@ -1,4 +1,5 @@
 import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
+import {DonutCentre} from './centre.js'
 import {donutSlice} from './timeline.js'
 import {Delta} from './marks.js'
 import {ring, sliceSemantics, unchanged, type Arc, type RowPresentation} from './presentation.js'
@@ -69,25 +70,22 @@ export function ShareChart({shown, total, patternId, p}: {shown: readonly Series
   const arcs = shown.filter(item => outer.has(item.id)).map(item => ({item, arc: outer.get(item.id)!}))
   return (
     <div className="statistics-share">
-      <svg viewBox="0 0 320 320" role="group" aria-label={`Share of ${noun} by ${p.grouping}`}>
-        <defs>
-          <pattern id={`${patternId}-gain`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect className="stat-hatch-line gain" width="2.5" height="6" />
-          </pattern>
-          <pattern id={`${patternId}-loss`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect className="stat-hatch-line loss" width="2.5" height="6" />
-          </pattern>
-        </defs>
-        {arcs.map(({item, arc}) => (
-          <Slice key={item.id} item={item} arc={arc} total={total} patternId={patternId} p={p} />
-        ))}
-        <text x="160" y="154" textAnchor="middle" className="stat-centre-value" aria-hidden="true">
-          {count(total)}
-        </text>
-        <text x="160" y="174" textAnchor="middle" className="stat-centre-label" aria-hidden="true">
-          {noun}
-        </text>
-      </svg>
+      <div className="stat-donut">
+        <svg viewBox="0 0 320 320" role="group" aria-label={`Share of ${noun} by ${p.grouping}`}>
+          <defs>
+            <pattern id={`${patternId}-gain`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect className="stat-hatch-line gain" width="2.5" height="6" />
+            </pattern>
+            <pattern id={`${patternId}-loss`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect className="stat-hatch-line loss" width="2.5" height="6" />
+            </pattern>
+          </defs>
+          {arcs.map(({item, arc}) => (
+            <Slice key={item.id} item={item} arc={arc} total={total} patternId={patternId} p={p} />
+          ))}
+        </svg>
+        <DonutCentre value={count(total)} label={noun} />
+      </div>
       <ul className="statistics-values" aria-label={`${noun} by ${p.grouping}`}>
         {shown.map(item => {
           const delta = item.after - item.before

@@ -1,4 +1,5 @@
 import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
+import {DonutCentre} from './centre.js'
 import {DiffValue, StatNote} from './diff.js'
 import {donutSlice} from './timeline.js'
 import {ring, sliceSemantics, type RowPresentation} from './presentation.js'
@@ -73,18 +74,8 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
               </g>
             )
           })}
-        <text x="160" y="152" textAnchor="middle" className="stat-centre-value" aria-hidden="true">
-          {count(totalAfter)}
-        </text>
-        <text x="160" y="170" textAnchor="middle" className="stat-centre-label" aria-hidden="true">
-          {noun}
-        </text>
-        {totalAfter - totalBefore !== 0 && (
-          <text x="160" y="187" textAnchor="middle" className="stat-centre-label stat-centre-was" aria-hidden="true">
-            was {count(totalBefore)}
-          </text>
-        )}
       </svg>
+      <DonutCentre value={count(totalAfter)} label={noun} was={totalAfter - totalBefore !== 0 ? `was ${count(totalBefore)}` : undefined} />
       <figcaption className="stat-rings-caption">Outer ring After, inner ring Before</figcaption>
     </figure>
   )

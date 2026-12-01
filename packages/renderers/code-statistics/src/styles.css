@@ -173,10 +173,33 @@ button.stat-hit:hover {
   gap: var(--projections-space-6);
   padding: var(--projections-space-4);
 }
-.statistics-share svg {
+.statistics-share > .stat-donut {
   width: 320px;
   max-width: 100%;
   flex: 0 0 auto;
+}
+.statistics-share svg {
+  display: block;
+  width: 100%;
+}
+/* The total sits in the hole over the drawing (centre.tsx), sized by the type scale rather than the view box. */
+.stat-donut,
+.statistics-share.diff .stat-rings {
+  position: relative;
+  container: stat-donut / inline-size;
+}
+.stat-centre {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
 }
 .stat-arc.interactive {
   cursor: pointer;
@@ -188,12 +211,27 @@ button.stat-hit:hover {
 .stat-centre-value {
   font-size: var(--projections-font-size-xl);
   font-weight: var(--projections-font-weight-semibold);
-  fill: var(--text);
+  line-height: 1.2;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .stat-centre-label {
   font-size: var(--projections-font-size-xs);
-  fill: var(--muted);
+  line-height: 1.4;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* A small donut's hole holds the total but not the lines under it ("lines of code", "was 267"), so they go first; a
+   smaller one still takes the total a size down. The diff rings' hole is the narrower (inner radius 62 of 320). */
+@container stat-donut (max-width: 13rem) {
+  .stat-centre-label {
+    display: none;
+  }
+}
+@container stat-donut (max-width: 10.5rem) {
+  .stat-centre-value {
+    font-size: var(--projections-font-size-lg);
+  }
 }
 .statistics-values {
   flex: 0 1 380px;
@@ -375,15 +413,16 @@ button.stat-hit:hover {
   flex: 0 10 28rem;
   min-width: max-content;
 }
-.statistics-view[data-fills] .statistics-share > svg {
+/* Never smaller than holds the total, a size down, in the diff rings' hole. */
+.statistics-view[data-fills] .statistics-share > .stat-donut {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 8rem;
   width: min(48cqw, calc(100cqh - 2 * var(--projections-space-4)));
   max-width: none;
 }
 .statistics-view[data-fills] .statistics-share.diff .stat-rings {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 8rem;
   width: min(48cqw, calc(100cqh - 2 * var(--projections-space-4) - 2.5rem));
   max-width: none;
 }
@@ -402,7 +441,7 @@ button.stat-hit:hover {
     flex-basis: 100%;
     min-width: 0;
   }
-  .statistics-view[data-fills] .statistics-share > svg,
+  .statistics-view[data-fills] .statistics-share > .stat-donut,
   .statistics-view[data-fills] .statistics-share.diff .stat-rings {
     width: min(calc(100cqw - 2 * var(--projections-space-4)), 60cqh);
   }

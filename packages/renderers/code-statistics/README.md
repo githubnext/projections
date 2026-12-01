@@ -38,9 +38,12 @@ values in `options`; invalid values fall back to the default:
 The bars stand in one raised panel, whose surface their tracks read against. The
 share chart stands directly on the stage as one centred drawing (it fills its
 frame, or reports its own height to a host that sizes the frame to the content),
-its rows the cards. Languages Linguist colours alike (TSX is drawn as
-TypeScript) don't share a colour: the larger keeps it and the other takes a
-palette colour.
+its rows the cards. The donut's total sits in its hole on the type scale, not
+scaled with the drawing, so a small stage never shrinks it below the text floor:
+when the hole is too small, the lines under the total (the noun, and what it
+was) go first, then the total steps down one size. Languages Linguist colours
+alike (TSX is drawn as TypeScript) don't share a colour: the larger keeps it and
+the other takes a palette colour.
 
 In the share chart, the host draws the colour key once beside every pane
 (`Languages`, or `Line kinds` for the composition): one item per row, with the

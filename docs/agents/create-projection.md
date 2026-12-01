@@ -535,7 +535,8 @@ is its framework-free half, `/kit/react` its React components and hooks, and
 `/kit/react.css` their styles. Use it rather than your own markup and CSS: the
 kit already meets the checks the host holds every renderer to. The starter has
 no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
-`CardGrid`, `EntityCard`, `Fields`, `Stack`, `Inline`, `Text`) and their props,
+`CardGrid`, `EntityCard`, `Fields`, `Stack`, `Inline`, `Text`, `Chip`, `Chips`)
+and their props,
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings
@@ -687,7 +688,7 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 - Accent and focus colors are only for focus and selection; change colors only
   for change status. For domain meaning that isn't a change (a tool that only
   reads, a privileged write), use the kit's `tone` (`quiet` or `flag`) on
-  `Text` and `DataTable` rows, or `toneAttributes`, rather than a change color,
+  `Text`, `Chip` and `DataTable` rows, or `toneAttributes`, rather than a change color,
   a dashed edge or opacity. No horizontal scrolling at 390 px. No network: the
   sandbox blocks it, so bundle every asset.
 - Never nest change colors: only the innermost changed elements are colored. A

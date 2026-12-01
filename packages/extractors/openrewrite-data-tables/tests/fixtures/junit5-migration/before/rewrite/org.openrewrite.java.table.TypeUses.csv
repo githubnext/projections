@@ -1,0 +1,26 @@
+# @name org.openrewrite.java.table.TypeUses
+# @instanceName Type uses
+# @group 
+sourceFile,code,concreteType
+maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,Before,org.junit.Before
+maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,Test,org.junit.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,Assert,org.junit.Assert
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,Before,org.junit.Before
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,Rule,org.junit.Rule
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,TemporaryFolder,org.junit.rules.TemporaryFolder
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,Test,org.junit.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,Assert,org.junit.Assert
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,Before,org.junit.Before
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,Rule,org.junit.Rule
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,TemporaryFolder,org.junit.rules.TemporaryFolder
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,Test,org.junit.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,BaseMatcher,org.hamcrest.BaseMatcher
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,Before,org.junit.Before
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,Description,org.hamcrest.Description
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,Matcher,org.hamcrest.Matcher
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,Test,org.junit.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,Before,org.junit.Before
+maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,Test,org.junit.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,Assert,org.junit.Assert
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,Mockito,org.mockito.Mockito
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,Test,org.junit.Test

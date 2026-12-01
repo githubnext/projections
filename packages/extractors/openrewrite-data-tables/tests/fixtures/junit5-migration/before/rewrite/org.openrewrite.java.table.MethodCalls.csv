@@ -1,0 +1,52 @@
+# @name org.openrewrite.java.table.MethodCalls
+# @instanceName Method calls
+# @group 
+sourceFile,method,className,methodName,argumentTypes
+maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,assertEquals(...),org.junit.Assert,assertEquals,"String, java.lang.String"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,assertTrue(...),org.junit.Assert,assertTrue,boolean
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,<constructor>(...),org.junit.rules.TemporaryFolder,<constructor>,null
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,assertEquals(...),org.junit.Assert,assertEquals,"java.lang.String, java.lang.String"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,fail(...),org.junit.Assert,fail,String
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,newFile(...),org.junit.rules.TemporaryFolder,newFile,null
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertEquals(...),org.junit.Assert,assertEquals,"java.nio.file.Path, java.nio.file.Path"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertEquals(...),org.junit.Assert,assertEquals,"org.apache.maven.wrapper.PathAssembler$LocalDistribution, org.apache.maven.wrapper.PathAssembler$LocalDistribution"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertFalse(...),org.junit.Assert,assertFalse,boolean
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assertTrue(...),org.junit.Assert,assertTrue,boolean
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,assureDeletion(...),org.junit.rules.TemporaryFolder$Builder,assureDeletion,null
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,build(...),org.junit.rules.TemporaryFolder$Builder,build,null
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,builder(...),org.junit.rules.TemporaryFolder,builder,null
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,fail(...),org.junit.Assert,fail,String
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,getRoot(...),org.junit.rules.TemporaryFolder,getRoot,null
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.Downloader>
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.PathAssembler$LocalDistribution>
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.PathAssembler>
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.Verifier>
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,thenReturn(...),org.mockito.stubbing.OngoingStubbing,thenReturn,java.nio.file.Path
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,thenReturn(...),org.mockito.stubbing.OngoingStubbing,thenReturn,org.apache.maven.wrapper.PathAssembler$LocalDistribution
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,when(...),org.mockito.Mockito,when,java.nio.file.Path
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,when(...),org.mockito.Mockito,when,org.apache.maven.wrapper.PathAssembler$LocalDistribution
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,appendText(...),org.hamcrest.Description,appendText,String
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,appendValue(...),org.hamcrest.Description,appendValue,java.lang.String
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,assertEquals(...),org.junit.Assert,assertEquals,"String, java.lang.String"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,assertThat(...),org.hamcrest.MatcherAssert,assertThat,"java.lang.String, org.hamcrest.Matcher<java.lang.String>"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,assertThat(...),org.hamcrest.MatcherAssert,assertThat,"java.nio.file.Path, org.hamcrest.Matcher<java.nio.file.Path>"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,equalTo(...),org.hamcrest.Matchers,equalTo,String
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,equalTo(...),org.hamcrest.Matchers,equalTo,java.nio.file.Path
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,fail(...),org.junit.Assert,fail,null
+maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,assertThat(...),org.hamcrest.MatcherAssert,assertThat,"java.util.Map<java.lang.String, java.lang.String>, org.hamcrest.Matcher<java.util.Map<java.lang.String, java.lang.String>>"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,equalTo(...),org.hamcrest.Matchers,equalTo,"java.util.Map<java.lang.String, java.lang.String>"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,any(...),org.mockito.ArgumentMatchers,any,java.lang.Class<org.apache.maven.wrapper.WrapperConfiguration>
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.Assert,assertEquals,"String, java.lang.String"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.Assert,assertEquals,"java.lang.String, java.lang.String"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.Assert,assertEquals,"java.net.URI, java.net.URI"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertEquals(...),org.junit.Assert,assertEquals,"java.nio.file.Path, java.nio.file.Path"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertNotEquals(...),org.junit.Assert,assertNotEquals,"String, java.lang.String"
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertNull(...),org.junit.Assert,assertNull,java.net.URI
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,assertTrue(...),org.junit.Assert,assertTrue,boolean
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,fail(...),org.junit.Assert,fail,String
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.BootstrapMainStarter>
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,mock(...),org.mockito.Mockito,mock,java.lang.Class<org.apache.maven.wrapper.Installer>
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,thenReturn(...),org.mockito.stubbing.OngoingStubbing,thenReturn,java.nio.file.Path
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,verify(...),org.mockito.Mockito,verify,org.apache.maven.wrapper.BootstrapMainStarter
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,verify(...),org.mockito.Mockito,verify,org.apache.maven.wrapper.Installer
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,when(...),org.mockito.Mockito,when,java.nio.file.Path

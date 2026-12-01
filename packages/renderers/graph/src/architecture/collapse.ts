@@ -13,6 +13,9 @@ export const restPrefix = 'boundary-rest:'
 export const collapsePrefix = 'boundary-collapse:'
 const linkPrefix = 'boundary-link:'
 
+/** The entity kinds drawn as boundaries round what they contain, when containment is all they take part in. */
+export const architectureBoundaryKinds: readonly string[] = ['module', 'package']
+
 /** Which boundaries the person expanded: every one, or these. */
 export type Expansion = 'all' | ReadonlySet<string>
 
@@ -79,7 +82,9 @@ export function architectureView(
   }
   const linked = new Set(model.relationships.filter(row => shown(row).kind !== 'contains').flatMap(row => ends(model, row)))
   const boundaries = new Set(
-    model.entities.filter(row => shown(row).kind === 'module' && children.has(row.id) && !linked.has(row.id)).map(row => row.id),
+    model.entities
+      .filter(row => architectureBoundaryKinds.includes(shown(row).kind) && children.has(row.id) && !linked.has(row.id))
+      .map(row => row.id),
   )
   const collapsible = model.entities.filter(row => !boundaries.has(row.id)).length > limit
   const none: ArchitectureView = {model, collapsible, cards: new Map(), links: new Map(), hidden: new Map()}
@@ -125,7 +130,9 @@ export function architectureView(
     for (const member of descendants(id)) hidden.set(member, id)
     cards.set(card, {boundary: id, count: count(id), open: false})
     // The card stands for the boundary, so it carries the boundary's own facts (what it is for, its size).
-    extra.push(unchanged({id: card, kind: 'module', label: label(id), data: {...boundary(id).data, count: count(id), collapsed: true}}))
+    extra.push(
+      unchanged({id: card, kind: boundary(id).kind, label: label(id), data: {...boundary(id).data, count: count(id), collapsed: true}}),
+    )
   }
   for (const id of partial) {
     const card = `${restPrefix}${id}`

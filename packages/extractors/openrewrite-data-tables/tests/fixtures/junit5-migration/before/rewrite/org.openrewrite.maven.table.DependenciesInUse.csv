@@ -1,0 +1,8 @@
+# @name org.openrewrite.maven.table.DependenciesInUse
+# @instanceName Dependencies in use
+# @group 
+projectName,sourceSet,groupId,artifactId,version,datedSnapshotVersion,scope,count
+Maven Wrapper Jar,main,junit,junit,4.13.2,4.13.2,test,1
+Maven Wrapper Jar,main,org.hamcrest,hamcrest,2.2,2.2,test,2
+Maven Wrapper Jar,main,org.hamcrest,hamcrest-core,2.2,2.2,test,1
+Maven Wrapper Jar,main,org.mockito,mockito-core,4.10.0,4.10.0,test,1

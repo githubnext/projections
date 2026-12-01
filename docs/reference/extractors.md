@@ -33,6 +33,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`dotnet-di`](#dotnet-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`nestjs-di`](#nestjs-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No (`none`) |
 | [`efcore-schema`](#efcore-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
@@ -582,6 +583,32 @@ A definition to start from:
   "id": "spring-di",
   "renderer": "dependency-injection",
   "title": "Spring dependency injection"
+}
+```
+
+## `openrewrite-data-tables`
+
+**OpenRewrite data tables.** The external packages each Java source file uses and each build project's dependencies, read from data tables the project's own OpenRewrite or Moderne run exported. See [its page](../builtins/extractors/openrewrite-data-tables.md).
+
+- Schema: `graph/v0`
+- Default renderer: `architecture`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `detail` | package (default: each source file's uses of each package) or type (of each type, drawn inside its package). |
+| `packages` | Array of package prefixes to show; default every package the tables name. |
+| `projects` | Build project names (DependenciesInUse's projectName) to their module directories, for names that aren't a module's directory name. |
+| `tables` | Directory (or array of directories and .csv files) holding the exported data tables; default the one directory with files named after them. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "openrewrite-data-tables",
+  "id": "openrewrite-data-tables",
+  "renderer": "architecture",
+  "title": "OpenRewrite data tables"
 }
 ```
 

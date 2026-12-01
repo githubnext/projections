@@ -1,0 +1,21 @@
+# @name org.openrewrite.java.table.TypeUses
+# @instanceName Type uses
+# @group 
+sourceFile,code,concreteType
+maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,BeforeEach,org.junit.jupiter.api.BeforeEach
+maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java,Test,org.junit.jupiter.api.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,BeforeEach,org.junit.jupiter.api.BeforeEach
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,TempDir,org.junit.jupiter.api.io.TempDir
+maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java,Test,org.junit.jupiter.api.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,BeforeEach,org.junit.jupiter.api.BeforeEach
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,TempDir,org.junit.jupiter.api.io.TempDir
+maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java,Test,org.junit.jupiter.api.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,BaseMatcher,org.hamcrest.BaseMatcher
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,BeforeEach,org.junit.jupiter.api.BeforeEach
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,Description,org.hamcrest.Description
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,Matcher,org.hamcrest.Matcher
+maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java,Test,org.junit.jupiter.api.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,BeforeEach,org.junit.jupiter.api.BeforeEach
+maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java,Test,org.junit.jupiter.api.Test
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,Mockito,org.mockito.Mockito
+maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java,Test,org.junit.jupiter.api.Test

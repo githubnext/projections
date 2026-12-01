@@ -128,3 +128,17 @@ test('a boundary open for its changes shows its unchanged components as one card
   assert.ok(hiddenHere.every(id => shows(opened, id)))
   assert.deepEqual(opened.cards.get('boundary-collapse:shared'), {boundary: 'shared', count: 4, open: true, rest: true})
 })
+
+test('packages that only contain others are boundaries too, and a collapsed one keeps its kind', async () => {
+  const asPackages = document => ({
+    ...document,
+    entities: document.entities.map(entity => (entity.kind === 'module' ? {...entity, kind: 'package'} : entity)),
+  })
+  const before = asPackages(fixture('large-architecture-before')),
+    after = asPackages(fixture('large-architecture-after'))
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const view = architectureView(model, new Set(), new Set())
+  const extractors = cards(view).find(row => row.id === 'boundary:extractors')
+  assert.equal(extractors.after.kind, 'package')
+  assert.equal(extractors.after.data.count, 30)
+})

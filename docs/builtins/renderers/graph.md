@@ -46,6 +46,7 @@ Built-in extractors that use it by default:
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
+| [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
 
 <!-- end generated: extractors -->
@@ -102,22 +103,23 @@ from the data, not the presentation name.)
 
 ### `architecture`
 
-Groups components by module. Any `module` whose only relationships are
-`contains` edges to its children (where each child has no other parent) renders
-as a dashed boundary labeled along its top edge rather than a separate card with
-arrows. All other relationships remain arrows crossing boundaries. Containment
-edges rendered as boundaries aren't counted in the summary bar, nor are modules
-when every module is drawn as a boundary.
+Groups components by module or package. Any `module` or `package` whose only
+relationships are `contains` edges to its children (where each child has no
+other parent) renders as a dashed boundary labeled along its top edge rather
+than a separate card with arrows. All other relationships remain arrows crossing
+boundaries. Containment edges rendered as boundaries aren't counted in the
+summary bar, nor are modules or packages when every one of them is drawn as a
+boundary.
 
 A single revision with up to 60 components renders fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
 anything open. In comparisons over 40 components—or single revisions over 60,
 which would be slow to lay out whole—unchanged boundaries collapse into summary
-cards showing the module name and count (`extractors`, `Module · 31 components`)
-while preserving the boundary's own `data` (subtitle, size, color). Incoming and
-outgoing edges merge onto the summary card, one arrow per pair of cards. Any
-boundary containing a changed item, touched by a changed relationship, or
-holding a host-focused item stays open.
+cards showing the boundary's name, kind and count (`extractors`,
+`Module · 31 components`) while preserving the boundary's own `data` (subtitle,
+size, color). Incoming and outgoing edges merge onto the summary card, one arrow
+per pair of cards. Any boundary containing a changed item, touched by a changed
+relationship, or holding a host-focused item stays open.
 
 Collapsed summary cards show an expand icon in the corner: click, double-click,
 or press Enter/Space on the card (or an arrow attached to it) to expand it, and

@@ -1,0 +1,543 @@
+{
+  "entities": [
+    {
+      "data": {
+        "version": "2.2"
+      },
+      "id": "artifact:org.hamcrest:hamcrest",
+      "kind": "artifact",
+      "label": "org.hamcrest:hamcrest"
+    },
+    {
+      "data": {
+        "version": "2.2"
+      },
+      "id": "artifact:org.hamcrest:hamcrest-core",
+      "kind": "artifact",
+      "label": "org.hamcrest:hamcrest-core"
+    },
+    {
+      "data": {
+        "version": "5.9.1"
+      },
+      "id": "artifact:org.junit.jupiter:junit-jupiter",
+      "kind": "artifact",
+      "label": "org.junit.jupiter:junit-jupiter"
+    },
+    {
+      "data": {
+        "version": "5.9.1"
+      },
+      "id": "artifact:org.junit.jupiter:junit-jupiter-api",
+      "kind": "artifact",
+      "label": "org.junit.jupiter:junit-jupiter-api"
+    },
+    {
+      "data": {
+        "version": "5.9.1"
+      },
+      "id": "artifact:org.junit.jupiter:junit-jupiter-engine",
+      "kind": "artifact",
+      "label": "org.junit.jupiter:junit-jupiter-engine"
+    },
+    {
+      "data": {
+        "version": "5.9.1"
+      },
+      "id": "artifact:org.junit.jupiter:junit-jupiter-params",
+      "kind": "artifact",
+      "label": "org.junit.jupiter:junit-jupiter-params"
+    },
+    {
+      "data": {
+        "version": "1.9.1"
+      },
+      "id": "artifact:org.junit.platform:junit-platform-commons",
+      "kind": "artifact",
+      "label": "org.junit.platform:junit-platform-commons"
+    },
+    {
+      "data": {
+        "version": "1.9.1"
+      },
+      "id": "artifact:org.junit.platform:junit-platform-engine",
+      "kind": "artifact",
+      "label": "org.junit.platform:junit-platform-engine"
+    },
+    {
+      "data": {
+        "version": "4.11.0"
+      },
+      "id": "artifact:org.mockito:mockito-core",
+      "kind": "artifact",
+      "label": "org.mockito:mockito-core"
+    },
+    {
+      "id": "module:maven-wrapper",
+      "kind": "module",
+      "label": "maven-wrapper"
+    },
+    {
+      "id": "package:org.hamcrest",
+      "kind": "package",
+      "label": "org.hamcrest"
+    },
+    {
+      "id": "package:org.junit.jupiter.api",
+      "kind": "package",
+      "label": "org.junit.jupiter.api"
+    },
+    {
+      "id": "package:org.junit.jupiter.api.io",
+      "kind": "package",
+      "label": "org.junit.jupiter.api.io"
+    },
+    {
+      "id": "package:org.mockito",
+      "kind": "package",
+      "label": "org.mockito"
+    },
+    {
+      "id": "package:org.mockito.stubbing",
+      "kind": "package",
+      "label": "org.mockito.stubbing"
+    },
+    {
+      "id": "project:Maven%20Wrapper%20Jar",
+      "kind": "project",
+      "label": "Maven Wrapper Jar"
+    },
+    {
+      "data": {
+        "sourceSet": "test"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/DownloaderTest.java"
+        }
+      ],
+      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FDownloaderTest.java",
+      "kind": "test-source",
+      "label": "DownloaderTest"
+    },
+    {
+      "data": {
+        "sourceSet": "test"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/HashAlgorithmVerifierTest.java"
+        }
+      ],
+      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java",
+      "kind": "test-source",
+      "label": "HashAlgorithmVerifierTest"
+    },
+    {
+      "data": {
+        "sourceSet": "test"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/InstallerTest.java"
+        }
+      ],
+      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
+      "kind": "test-source",
+      "label": "InstallerTest"
+    },
+    {
+      "data": {
+        "sourceSet": "test"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/PathAssemblerTest.java"
+        }
+      ],
+      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java",
+      "kind": "test-source",
+      "label": "PathAssemblerTest"
+    },
+    {
+      "data": {
+        "sourceSet": "test"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/SystemPropertiesHandlerTest.java"
+        }
+      ],
+      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java",
+      "kind": "test-source",
+      "label": "SystemPropertiesHandlerTest"
+    },
+    {
+      "data": {
+        "sourceSet": "test"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "maven-wrapper/src/test/java/org/apache/maven/wrapper/WrapperExecutorTest.java"
+        }
+      ],
+      "id": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
+      "kind": "test-source",
+      "label": "WrapperExecutorTest"
+    }
+  ],
+  "metadata": {
+    "ignoredFiles": [],
+    "missingTables": [],
+    "tables": [
+      {
+        "path": "rewrite/org.openrewrite.java.table.MethodCalls.csv",
+        "table": "org.openrewrite.java.table.MethodCalls"
+      },
+      {
+        "path": "rewrite/org.openrewrite.java.table.TypeUses.csv",
+        "table": "org.openrewrite.java.table.TypeUses"
+      },
+      {
+        "path": "rewrite/org.openrewrite.maven.table.DependenciesInUse.csv",
+        "table": "org.openrewrite.maven.table.DependenciesInUse"
+      }
+    ]
+  },
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "module:maven-wrapper",
+      "id": "contains:module%3Amaven-wrapper:project%3AMaven%2520Wrapper%2520Jar",
+      "kind": "contains",
+      "to": "project:Maven%20Wrapper%20Jar"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:maven-wrapper",
+      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FDownloaderTest.java",
+      "kind": "contains",
+      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FDownloaderTest.java"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:maven-wrapper",
+      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FHashAlgorithmVerifierTest.java",
+      "kind": "contains",
+      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:maven-wrapper",
+      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java",
+      "kind": "contains",
+      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:maven-wrapper",
+      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FPathAssemblerTest.java",
+      "kind": "contains",
+      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:maven-wrapper",
+      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FSystemPropertiesHandlerTest.java",
+      "kind": "contains",
+      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:maven-wrapper",
+      "id": "contains:module%3Amaven-wrapper:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java",
+      "kind": "contains",
+      "to": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "2.2"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.hamcrest%3Ahamcrest",
+      "kind": "depends-on",
+      "to": "artifact:org.hamcrest:hamcrest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "2.2"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.hamcrest%3Ahamcrest-core",
+      "kind": "depends-on",
+      "to": "artifact:org.hamcrest:hamcrest-core"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "5.9.1"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.junit.jupiter%3Ajunit-jupiter",
+      "kind": "depends-on",
+      "to": "artifact:org.junit.jupiter:junit-jupiter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "5.9.1"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.junit.jupiter%3Ajunit-jupiter-api",
+      "kind": "depends-on",
+      "to": "artifact:org.junit.jupiter:junit-jupiter-api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "5.9.1"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.junit.jupiter%3Ajunit-jupiter-engine",
+      "kind": "depends-on",
+      "to": "artifact:org.junit.jupiter:junit-jupiter-engine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "5.9.1"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.junit.jupiter%3Ajunit-jupiter-params",
+      "kind": "depends-on",
+      "to": "artifact:org.junit.jupiter:junit-jupiter-params"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "1.9.1"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.junit.platform%3Ajunit-platform-commons",
+      "kind": "depends-on",
+      "to": "artifact:org.junit.platform:junit-platform-commons"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "1.9.1"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.junit.platform%3Ajunit-platform-engine",
+      "kind": "depends-on",
+      "to": "artifact:org.junit.platform:junit-platform-engine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "scope": "test",
+        "version": "4.11.0"
+      },
+      "from": "project:Maven%20Wrapper%20Jar",
+      "id": "depends-on:project%3AMaven%2520Wrapper%2520Jar:artifact%3Aorg.mockito%3Amockito-core",
+      "kind": "depends-on",
+      "to": "artifact:org.mockito:mockito-core"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": ["Assertions.assertEquals", "Assertions.assertTrue"],
+        "types": ["Assertions", "BeforeEach", "Test"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FDownloaderTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FDownloaderTest.java:package%3Aorg.junit.jupiter.api",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": ["Assertions.assertEquals", "Assertions.fail"],
+        "types": ["Assertions", "BeforeEach", "Test"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FHashAlgorithmVerifierTest.java:package%3Aorg.junit.jupiter.api",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "types": ["TempDir"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FHashAlgorithmVerifierTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FHashAlgorithmVerifierTest.java:package%3Aorg.junit.jupiter.api.io",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api.io"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": [
+          "Assertions.assertEquals",
+          "Assertions.assertFalse",
+          "Assertions.assertTrue",
+          "Assertions.fail"
+        ],
+        "types": ["Assertions", "BeforeEach", "Test"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.junit.jupiter.api",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "types": ["TempDir"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.junit.jupiter.api.io",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api.io"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": ["Mockito.mock", "Mockito.when"],
+        "types": ["Mockito"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.mockito",
+      "kind": "uses",
+      "to": "package:org.mockito"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": ["OngoingStubbing.thenReturn"],
+        "types": ["OngoingStubbing"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FInstallerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FInstallerTest.java:package%3Aorg.mockito.stubbing",
+      "kind": "uses",
+      "to": "package:org.mockito.stubbing"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": [
+          "Description.appendText",
+          "Description.appendValue",
+          "MatcherAssert.assertThat",
+          "Matchers.equalTo"
+        ],
+        "types": [
+          "BaseMatcher",
+          "Description",
+          "Matcher",
+          "MatcherAssert",
+          "Matchers"
+        ]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FPathAssemblerTest.java:package%3Aorg.hamcrest",
+      "kind": "uses",
+      "to": "package:org.hamcrest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": ["Assertions.assertEquals", "Assertions.fail"],
+        "types": ["Assertions", "BeforeEach", "Test"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FPathAssemblerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FPathAssemblerTest.java:package%3Aorg.junit.jupiter.api",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": ["MatcherAssert.assertThat", "Matchers.equalTo"],
+        "types": ["MatcherAssert", "Matchers"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FSystemPropertiesHandlerTest.java:package%3Aorg.hamcrest",
+      "kind": "uses",
+      "to": "package:org.hamcrest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "types": ["BeforeEach", "Test"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FSystemPropertiesHandlerTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FSystemPropertiesHandlerTest.java:package%3Aorg.junit.jupiter.api",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": [
+          "Assertions.assertEquals",
+          "Assertions.assertNotEquals",
+          "Assertions.assertNull",
+          "Assertions.assertTrue",
+          "Assertions.fail"
+        ],
+        "types": ["Assertions", "Test"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java:package%3Aorg.junit.jupiter.api",
+      "kind": "uses",
+      "to": "package:org.junit.jupiter.api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": [
+          "ArgumentMatchers.any",
+          "Mockito.mock",
+          "Mockito.verify",
+          "Mockito.when"
+        ],
+        "types": ["ArgumentMatchers", "Mockito"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java:package%3Aorg.mockito",
+      "kind": "uses",
+      "to": "package:org.mockito"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "members": ["OngoingStubbing.thenReturn"],
+        "types": ["OngoingStubbing"]
+      },
+      "from": "source:maven-wrapper%2Fsrc%2Ftest%2Fjava%2Forg%2Fapache%2Fmaven%2Fwrapper%2FWrapperExecutorTest.java",
+      "id": "uses:source%3Amaven-wrapper%252Fsrc%252Ftest%252Fjava%252Forg%252Fapache%252Fmaven%252Fwrapper%252FWrapperExecutorTest.java:package%3Aorg.mockito.stubbing",
+      "kind": "uses",
+      "to": "package:org.mockito.stubbing"
+    }
+  ],
+  "schema": "graph/v0"
+}

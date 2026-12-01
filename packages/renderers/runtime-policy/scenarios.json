@@ -38,6 +38,20 @@
       "comparator": "../../comparators/runtime-policy/runtime-policy.comparator.yaml"
     },
     {
+      "id": "deployment-review-folded",
+      "title": "Broaden a policy, its unchanged rows folded",
+      "group": "With deployment facts",
+      "description": "The deployment review with the Unchanged rows control preset to Fold, as a definition sets it (`presentation.rendererOptions: {\"unchanged\": \"fold\"}`): each run of unchanged policies, workloads and kernels folds into one row, and each unchanged hook's lane into one line, which opens in place.",
+      "before": "../../extractors/tetragon-policies/tests/fixtures/deployment/before.expected.json",
+      "after": "../../extractors/tetragon-policies/tests/fixtures/deployment/after.expected.json",
+      "comparator": "../../comparators/runtime-policy/runtime-policy.comparator.yaml",
+      "presentation": {
+        "rendererOptions": {
+          "unchanged": "fold"
+        }
+      }
+    },
+    {
       "id": "policy-library",
       "title": "A policy library",
       "group": "One revision",

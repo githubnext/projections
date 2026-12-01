@@ -88,9 +88,24 @@
   --pk-line: var(--border);
   border-bottom: var(--projections-border-width) solid var(--border);
 }
-.rp-lanes > .rp-lane:has(+ .rp-lane) {
+.rp-lanes > .rp-lane:has(+ :is(.rp-lane, .rp-fold)),
+.rp-lanes > .rp-fold:has(+ .rp-lane) {
   --pk-line: var(--divider);
   border-bottom-color: var(--divider);
+}
+/*
+ * A fold of unchanged rows or hooks (the `unchanged` control) is a row of its table's grid, its glyph and label at the
+ * names' inset, the row past the sign column. Open, it stays above the rows it lists as "Hide 3 unchanged hooks".
+ */
+.rp-table > .rp-fold {
+  grid-column: sign / end;
+  display: block;
+  padding-left: var(--rp-sign);
+  list-style: none;
+  background: var(--raised);
+}
+.rp-fold > .pk-fold-button {
+  padding-inline: var(--rp-pad-x);
 }
 .rp-view :is(.rp-table, .rp-lane, .rp-region, .rp-rules) > .pk-region-run[data-change][data-run-end]:not(:last-child) {
   --pk-run-out-bottom: 0px;

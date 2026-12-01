@@ -110,6 +110,18 @@ no `animated` or `swipe` mode.
   highlighting off carry none, and the change column is laid out on every
   changed row so status appearing never moves anything.
 - **Identity comes from the comparison.** Nothing is matched by label.
+- **Unchanged rows.** A host control, **Unchanged rows** (`unchanged`: `show`,
+  the default, or `fold`), folds the All scope's unchanged rows in a comparison:
+  each run of two or more unchanged agents, kernels, policies or workloads
+  becomes one row ("2 unchanged kernels"), and each run of unchanged hooks one
+  line ("3 unchanged hooks"), since a lane is far taller than its fold. A row
+  counts as changed when it or a chip inside it is. The folds are the kit's
+  `Fold`, as the database renderer's unchanged columns are: a fold opens in
+  place and stays above what it lists as "Hide 3 unchanged hooks". A definition
+  presets it where a change is small beside its unchanged surroundings
+  (`presentation.rendererOptions: {"unchanged": "fold"}`; the
+  `deployment-review-folded` scenario). The Changes scope already leaves
+  unchanged rows out, so it never folds.
 
 Without the comparator (a definition that uses the default one) every change is
 still marked, with old and new values; only the interpretation words and finding

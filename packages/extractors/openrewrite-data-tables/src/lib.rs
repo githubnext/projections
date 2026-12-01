@@ -63,7 +63,8 @@ fn table_file(path: &str) -> bool {
 fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
     let files = cx.files()?;
     let Some(declared) = inputs.get("tables") else {
-        let named: BTreeSet<&str> = Table::ALL.iter().map(|table| table.name()).collect();
+        // A table's file is named after its class or its simple name, as `tables::identify` accepts.
+        let named: BTreeSet<&str> = Table::ALL.iter().flat_map(|table| [table.name(), table.simple_name()]).collect();
         let found: Vec<&String> = files
             .iter()
             .filter(|file| basename(file).strip_suffix(".csv").is_some_and(|name| named.contains(name)))

@@ -102,6 +102,8 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
 
     // Each source file's uses: the types it names, with the members it calls on each.
     let mut uses: BTreeMap<String, BTreeMap<String, BTreeSet<String>>> = BTreeMap::new();
+    // Every source row's module, before any filter: where build projects may be placed.
+    let mut modules: BTreeSet<String> = BTreeSet::new();
     for read in tables {
         for row in &read.rows {
             let (source, type_name, member) = match read.table {
@@ -112,7 +114,11 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
             // OpenRewrite writes `Path.toString()`, so tables exported on Windows use `\`.
             let source = source.replace('\\', "/");
             let source = source.trim_start_matches("./");
-            if source.is_empty() || type_name.is_empty() {
+            if source.is_empty() {
+                continue;
+            }
+            modules.insert(module_of(source).to_owned());
+            if type_name.is_empty() {
                 continue;
             }
             let Some(package) = package_of(type_name) else {
@@ -200,7 +206,6 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
     }
 
     // Dependencies, per build project.
-    let modules: BTreeSet<String> = uses.keys().map(|source| module_of(source).to_owned()).collect();
     let dependency_rows: Vec<&Vec<String>> = tables
         .iter()
         .filter(|read| read.table == Table::DependenciesInUse)
@@ -301,6 +306,38 @@ mod tests {
             path: "t.csv".into(),
             rows: rows.iter().map(|row| row.iter().map(|cell| (*cell).to_owned()).collect()).collect(),
         }
+    }
+
+    #[test]
+    fn a_package_filter_does_not_move_a_project_into_another_module() {
+        let tables = [
+            read(
+                Table::TypeUses,
+                &[
+                    &["core/src/test/java/a/ClockTest.java", "org.junit.Test"],
+                    &["app/src/main/java/b/App.java", "org.slf4j.Logger"],
+                ],
+            ),
+            read(
+                Table::DependenciesInUse,
+                &[&["app", "main", "org.slf4j", "slf4j-api", "2.0.17", "compile"]],
+            ),
+        ];
+        let options = Options {
+            detail: Detail::Package,
+            packages: vec!["org.junit".into()],
+            projects: BTreeMap::new(),
+        };
+        let graph = build(&tables, &options);
+        let contains = |from: &str, to: &str| {
+            graph
+                .relationships
+                .iter()
+                .any(|r| r["kind"] == "contains" && r["from"] == from && r["to"] == to)
+        };
+        assert!(contains("module:app", "project:app"));
+        assert!(!contains("module:core", "project:app"));
+        assert!(graph.unplaced.is_empty());
     }
 
     #[test]

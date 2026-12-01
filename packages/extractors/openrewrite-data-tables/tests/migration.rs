@@ -149,6 +149,8 @@ fn reads_display_name_headers_and_maps_named_projects() {
     // Without the mapping, a project that names none of the modules is drawn on its own and reported.
     let extraction = extract_at(&root, json!({"tables": "tables"})).unwrap();
     assert_eq!(extraction["metadata"]["unplacedProjects"], json!(["Clock Core"]));
+    // Without inputs.tables, files named after a table's simple name are found too.
+    assert_eq!(extract_at(&root, json!({})).unwrap(), extraction);
     fs::remove_dir_all(root).unwrap();
 }
 

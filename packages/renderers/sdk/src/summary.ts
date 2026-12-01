@@ -1,7 +1,7 @@
 import type {Comparison, Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
-import {rendererLimits, type SummaryCountItem, type SummaryNoun} from './protocol.js'
+import {rendererLimits, type SummaryItem, type SummaryNoun} from './protocol.js'
 import {humanizeKind} from './kind-nouns.js'
-import {distinctCounts, isKindCount, type SummaryKindCount} from './summary-distinct.js'
+import {isKindCount, keyedFact, keyedFactId, type SummaryKindCount} from './summary-distinct.js'
 
 export {adjectivalKind, humanizeKind, kindWords, pluralWord, sentenceCase} from './kind-nouns.js'
 export type {SummaryKindCount} from './summary-distinct.js'
@@ -97,10 +97,10 @@ const clip = (text: string) => (text.length <= rendererLimits.summaryNoun ? text
 /**
  * A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
  * a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
- * the kinds it maps to a `SummaryKindCount` (`distinctCounts`). The kinds an
+ * the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). The kinds an
  * object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
  */
-export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): SummaryCountItem[] {
+export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): SummaryItem[] {
   const counts = summaryCounts(subject)
   const own = (key: string) => (nouns && typeof nouns === 'object' && Object.hasOwn(nouns, key) ? nouns[key] : undefined)
   const lookup = (count: SummaryCount) =>
@@ -113,13 +113,17 @@ export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Sum
     }
     counts.sort((a, b) => rank(a) - rank(b))
   }
-  const items: SummaryCountItem[] = []
+  const items: SummaryItem[] = []
   for (const count of counts) {
     const entry = lookup(count)
     if (entry === false || count.kind.length > rendererLimits.summaryKind) continue
-    const counted = isKindCount(entry) ? distinctCounts(subject, count, entry.distinct) : count
     const words = (isKindCount(entry) ? entry.noun : entry) ?? humanizeKind(count.kind)
-    items.push({type: 'count', ...counted, noun: {singular: clip(words.singular), plural: clip(words.plural)}})
+    const noun = {singular: clip(words.singular), plural: clip(words.plural)}
+    items.push(
+      isKindCount(entry) && keyedFactId(count).length <= rendererLimits.summaryKind
+        ? keyedFact(subject, count, entry.distinct, noun)
+        : {type: 'count', ...count, noun},
+    )
     if (items.length === rendererLimits.summaryItems) break
   }
   return items

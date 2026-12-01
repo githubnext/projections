@@ -202,22 +202,31 @@ test('a kind counts by key, so items sharing one count once, and false hides a k
     ],
   }
   const nouns = {'tool-schema': {noun: {singular: 'tool', plural: 'tools'}, distinct: item => item.data?.name}, note: false}
-  // bash, grep and ls on After; ls arrived and push left; bash stayed but one of its schemas changed.
+  // bash, grep and ls on After; ls arrived and push left; bash stayed but one of its schemas changed. The host counts
+  // kinds itself, so a kind counted by key is a fact in its place, filtering to the schemas it counts.
   assert.deepEqual(summaryItems({mode: 'comparison', before: was, after: now, comparison: changes}, nouns), [
     {
-      type: 'count',
-      collection: 'entities',
-      kind: 'tool-schema',
+      type: 'fact',
+      id: 'kind:entities:tool-schema',
       count: 3,
+      noun: {singular: 'tool', plural: 'tools'},
+      ids: ['s1', 's5', 's3', 's6'],
       added: 1,
       removed: 1,
       modified: 1,
-      noun: {singular: 'tool', plural: 'tools'},
     },
   ])
   // One extraction counts distinct keys; a function may count by key too, keeping the host's words.
   assert.deepEqual(
     summaryItems({mode: 'extraction', extraction: was}, kind => (kind === 'note' ? false : {distinct: item => item.data?.name})),
-    [{type: 'count', collection: 'entities', kind: 'tool-schema', count: 3, noun: {singular: 'tool schema', plural: 'tool schemas'}}],
+    [
+      {
+        type: 'fact',
+        id: 'kind:entities:tool-schema',
+        count: 3,
+        noun: {singular: 'tool schema', plural: 'tool schemas'},
+        ids: ['s1', 's2', 's3', 's4'],
+      },
+    ],
   )
 })

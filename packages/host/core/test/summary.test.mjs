@@ -14,6 +14,7 @@ import {
   useProjection,
 } from '../dist/index.js'
 import {SummaryBar} from '../dist/ui/index.js'
+import {summaryItems} from '@githubnext/projections-renderer-sdk/presentation'
 
 const entity = (id, kind) => ({id, kind, label: id})
 const relationship = (id, kind, from, to) => ({id, kind, from, to})
@@ -219,5 +220,27 @@ test('a fact carries its changes and a description: the bar draws the changes as
   assert.match(
     html,
     /<button[^>]*aria-describedby="([^"]+)"[^>]*title="Classified by the shared rules\nShow only the breaking changes"[^>]*>.*?<span id="\1" hidden="">Classified by the shared rules<\/span><\/button>/u,
+  )
+})
+
+test('a kind a renderer counts by key keeps its counts in the bar, and filters to the items it counts', () => {
+  // Two workspaces share a team: counted by team, After has one team where Before had two.
+  const team = (id, name) => ({id, kind: 'workspace', label: id, data: {team: name}})
+  const was = extraction([team('a', 'web'), team('old', 'data'), entity('lib', 'external-package')])
+  const now = extraction([team('a', 'web'), team('new', 'web'), entity('lib', 'external-package')])
+  const keyed = {mode: 'comparison', before: was, after: now, comparison: {...comparison, steps: []}}
+  const items = summaryItems(keyed, {workspace: {noun: {singular: 'team', plural: 'teams'}, distinct: item => item.data?.team}})
+  const figures = summaryFigures(keyed, items)
+  assert.deepEqual(words(figures), [
+    ['teams', 1, 0, 1, 1],
+    ['external packages', 1, 0, 0, 1],
+  ])
+  const rows = subjectRows(keyed)
+  assert.deepEqual(
+    rows
+      .filter(row => rowInSummary(row, summaryFilterOf(figures[0])))
+      .map(row => row.id)
+      .toSorted(),
+    ['a', 'c-new'],
   )
 })

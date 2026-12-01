@@ -62,8 +62,10 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
     items that share one count once, give it a `SummaryKindCount`:
     `{'tool-schema': {noun: {singular: 'tool', plural: 'tools'}, distinct: item => item.data?.name}}`
     counts distinct names on After, with names that arrived (`added`), left
-    (`removed`) or stayed with changed items (`modified`). When wording depends
-    on document contents (such as workspaces in the dependency graph), call
+    (`removed`) or stayed with changed items (`modified`). The host counts kinds
+    itself, so the kit sends such a kind as a fact in its place, filtering to
+    the items it counts. When wording depends on document contents (such as
+    workspaces in the dependency graph), call
     `useSummaryNouns(props.declareNouns, nouns)`. Unnamed kinds fall back to
     `humanizeKind`.
   - **Facts:** `facts(context)` (`MountOptions.facts`) computes findings that no

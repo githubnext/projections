@@ -5,7 +5,7 @@ import {
   type InitPayload,
   type RendererProjection,
   type RendererSummary,
-  type SummaryCountItem,
+  type SummaryItem,
   type SummaryFactItem,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from './model.js'
@@ -64,9 +64,11 @@ function withoutIds({ids: _ids, ...fact}: SummaryFactItem): SummaryFactItem {
  * `init.projection.kinds`) where it gives one: a definition names its own kinds, so its words win over the
  * renderer's. Only the words change; which kinds appear, and their order, stay the renderer's.
  */
-export function withDefinitionNouns(items: SummaryCountItem[], kinds: RendererProjection['kinds']): SummaryCountItem[] {
+export function withDefinitionNouns<T extends SummaryItem>(items: T[], kinds: RendererProjection['kinds']): T[] {
   if (!kinds) return items
   return items.map(item => {
+    // A kind counted by key is a fact, in the renderer's words.
+    if (item.type !== 'count') return item
     const noun = Object.hasOwn(kinds, item.kind) ? kinds[item.kind]!.noun : undefined
     return noun ? {...item, noun: {singular: noun.singular, plural: noun.plural}} : item
   })

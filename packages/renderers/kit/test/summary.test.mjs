@@ -171,3 +171,13 @@ test('a module each revision draws as a boundary but the diff union draws as a c
   )
   assert.deepEqual(boundaryNouns(model, true), {})
 })
+
+test("a renderer's nouns are a new value when a kind's key function is", async () => {
+  const {nounsKey} = await import('../dist/react/summary.js')
+  const name = item => item.data?.name
+  const label = item => item.label
+  const noun = {singular: 'tool', plural: 'tools'}
+  assert.equal(nounsKey({tool: {noun, distinct: name}}), nounsKey({tool: {noun, distinct: name}}))
+  assert.notEqual(nounsKey({tool: {noun, distinct: name}}), nounsKey({tool: {noun, distinct: label}}))
+  assert.equal(nounsKey({tool: noun}), JSON.stringify({tool: noun}))
+})

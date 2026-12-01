@@ -1461,12 +1461,12 @@ A change count in words, for accessible names: `2 added`, `1 removed`, `3 modifi
 ### `summaryItems`
 
 ```ts
-summaryItems(subject: { "after": Extraction; "before": Extraction; "comparison": Comparison; "mode": "comparison" } | { "extraction": Extraction; "mode": "extraction" }, nouns?: Readonly<Record<string, SummaryKindCount | SummaryNoun | false>> | undefined | { (kind: string, collection: "entities" | "relationships"): SummaryKindCount | SummaryNoun | false | undefined }): Array<SummaryCountItem>
+summaryItems(subject: { "after": Extraction; "before": Extraction; "comparison": Comparison; "mode": "comparison" } | { "extraction": Extraction; "mode": "extraction" }, nouns?: Readonly<Record<string, SummaryKindCount | SummaryNoun | false>> | undefined | { (kind: string, collection: "entities" | "relationships"): SummaryKindCount | SummaryNoun | false | undefined }): Array<SummaryCountItem | SummaryFactItem>
 ```
 
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
 a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
-the kinds it maps to a `SummaryKindCount` (`distinctCounts`). The kinds an
+the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). The kinds an
 object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
@@ -1476,7 +1476,8 @@ interface SummaryKindCount
 ```
 
 A kind counted by a key rather than item by item (see `SummaryNouns`): items that share a key count once, so a
-tool's several schemas, say, are one tool. Its words are `noun`, or the host's.
+tool's several schemas, say, are one tool. Its words are `noun`, or the host's. The host counts kinds itself, so a
+kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filtering to the items it counts.
 
 | Member | Signature | Description |
 |---|---|---|

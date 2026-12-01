@@ -3608,7 +3608,7 @@ A span of progress, centred on `time` and reaching `radius` either side: `[time 
 ### `withDefinitionNouns`
 
 ```ts
-withDefinitionNouns(items: Array<SummaryCountItem>, kinds: Record<string, RendererKind> | undefined): Array<SummaryCountItem>
+withDefinitionNouns<T extends SummaryCountItem | SummaryFactItem>(items: Array<T>, kinds: Record<string, RendererKind> | undefined): Array<T>
 ```
 
 Count figures worded with the definition's nouns (`presentation.kinds.<kind>.noun`, sent as
@@ -4776,7 +4776,7 @@ useSummaryNouns(declare: { (nouns: Readonly<Record<string, SummaryKindCount | Su
 ```
 
 Names the renderer's kinds in the host's summary bar (`RendererProps.declareNouns`): `{package: {singular:
-'workspace', plural: 'workspaces'}}`, `false` to leave a kind out. The kinds an object lists come first, in its
+'workspace', plural: 'workspaces'}}`, `false` to leave a kind out, `{noun, distinct}` to count it by key. The kinds an object lists come first, in its
 order. Pass a stable value (memoize a function); `undefined` returns to `MountOptions.nouns`.
 
 ### `useTableProps`

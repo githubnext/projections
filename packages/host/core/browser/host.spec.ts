@@ -506,8 +506,8 @@ test('definition presentation defaults seed host and renderer settings, with not
   await expect(report).toContainText('options layout=horizontal labels=true zoom=150')
   const settings = await openSettings(page)
   await expect(submenuItem(settings, 'Highlight changes')).toContainText('Always')
-  // The definition opts out of the Changes scope.
-  await expect(submenuItem(settings, 'Show')).toContainText('Everything')
+  // The probe doesn't honor the Changes scope (it declares no `changesScope`), so no scope is offered.
+  await expect(submenuItem(settings, 'Show')).toHaveCount(0)
   await closeMenus(page)
   const notices = page.getByRole('list', {name: 'Notices'})
   await expect(notices).toContainText(

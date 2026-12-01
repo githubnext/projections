@@ -1,4 +1,6 @@
 import {expect, test, type FrameLocator} from '@playwright/test'
+import type {Extraction} from '@githubnext/projections-schemas'
+import {loadPair} from '../test/fixtures.mjs'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 
@@ -29,53 +31,77 @@ function smallestText(frame: FrameLocator) {
   })
 }
 
+const gateway: {before: Extraction; after: Extraction} = loadPair('gateway')
+
+/** The gateway's counts scaled, for totals as long as a hole shows whole (`997,050`) and longer (`1,196,460`). */
+function scaled(extraction: Extraction, factor: number): Extraction {
+  return {
+    ...extraction,
+    entities: extraction.entities.map(entity => ({
+      ...entity,
+      data: Object.fromEntries(
+        Object.entries(entity.data ?? {}).map(([key, value]) => [key, typeof value === 'number' ? value * factor : value]),
+      ),
+    })),
+  }
+}
+
+const subjects = {
+  checkout: {scenario: 'code-statistics/checkout'},
+  gateway: {scenario: 'code-statistics/gateway'},
+  'gateway at 997,050 lines': {renderer: 'code-statistics', before: scaled(gateway.before, 25), after: scaled(gateway.after, 25)},
+  'gateway at 1.2 million lines': {renderer: 'code-statistics', before: scaled(gateway.before, 30), after: scaled(gateway.after, 30)},
+}
+
 /**
  * The share chart's total stays readable however small the stage draws the donut: the gallery's 1280-wide stage, a
- * carousel slide, a project page's figure and a phone. Its lines are on the type scale, never the view box's, and
- * stay in the hole: the noun and what the total was go first, then the total steps down a size.
+ * carousel slide, a project page's figure, a phone, and sizes between. Its lines are on the type scale, never the view
+ * box's, and stay in the hole's circle: the noun and what the total was go first, then the total steps down a size,
+ * then it shows compact. A total of a million or more always shows compact.
  */
-for (const scenario of ['checkout', 'gateway']) {
+for (const [name, subject] of Object.entries(subjects)) {
   for (const comparisonMode of ['diff', 'animated'] as const) {
-    test(`${scenario} (share, ${comparisonMode}): the donut's total stays on the type scale and in its hole at any stage size`, async ({
+    test(`${name} (share, ${comparisonMode}): the donut's total stays on the type scale and in its hole at any stage size`, async ({
       page,
     }) => {
       const inspector = harnessInspector()
       const sizes: readonly (readonly [number, number])[] = [
         [588, 600],
+        [640, 600],
+        [700, 560],
         [748, 520],
         [766, 606],
+        [820, 640],
+        [900, 660],
         [1100, 700],
         [390, 640],
       ]
       for (const [width, height] of sizes) {
-        const stage = await openStage(page, inspector, {
-          scenario: `code-statistics/${scenario}`,
-          comparisonMode,
-          options: {chart: 'share'},
-          width,
-          height,
-        })
+        const stage = await openStage(page, inspector, {...subject, comparisonMode, options: {chart: 'share'}, width, height})
         await stage.measure('settle')
         const where = `${width}×${height}`
         const smallest = await smallestText(stage.frame)
         expect(smallest.size, `${where}: "${smallest.text}" is ${smallest.size.toFixed(1)}px`).toBeGreaterThanOrEqual(floor)
-        const centre = await stage.frame.locator('.stat-centre').evaluate((element, holes) => {
+        const outside = await stage.frame.locator('.stat-centre').evaluate((element, holes) => {
           const donut = element.closest('.stat-rings, .stat-donut') ?? element
-          const share = donut.classList.contains('stat-rings') ? holes.rings : holes.donut
-          const diameter = donut.getBoundingClientRect().width * share
-          const lines = [...element.children].filter(line => line.getClientRects().length)
-          return {
-            diameter,
-            widest: Math.max(...lines.map(line => line.getBoundingClientRect().width)),
-            tall: lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0),
-            total: lines.some(line => line.classList.contains('stat-centre-value')),
-          }
+          const drawing = (donut.querySelector('svg') ?? donut).getBoundingClientRect()
+          const radius = (drawing.width * (donut.classList.contains('stat-rings') ? holes.rings : holes.donut)) / 2
+          const [x, y] = [drawing.left + drawing.width / 2, drawing.top + drawing.height / 2]
+          // Each line's corners, from the drawing's centre: all of them in the hole's circle.
+          return [...element.querySelectorAll('span')]
+            .filter(line => line.getClientRects().length > 0 && !line.querySelector('span'))
+            .flatMap(line => {
+              const box = line.getBoundingClientRect()
+              const far = Math.max(
+                ...[box.left, box.right].flatMap(left => [box.top, box.bottom].map(top => Math.hypot(left - x, top - y))),
+              )
+              return far > radius
+                ? [`"${line.textContent}" reaches ${far.toFixed(1)}px from the centre of a ${radius.toFixed(1)}px hole`]
+                : []
+            })
         }, hole)
-        expect(centre.total, `${where}: the total shows`).toBe(true)
-        expect(centre.widest, `${where}: the widest line fits the ${centre.diameter.toFixed(0)}px hole`).toBeLessThanOrEqual(
-          centre.diameter,
-        )
-        expect(centre.tall, `${where}: the lines fit the hole's height`).toBeLessThanOrEqual(centre.diameter)
+        expect(outside, where).toEqual([])
+        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(1)
       }
     })
   }

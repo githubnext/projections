@@ -221,16 +221,28 @@ button.stat-hit:hover {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-/* A small donut's hole holds the total but not the lines under it ("lines of code", "was 267"), so they go first; a
-   smaller one still takes the total a size down. The diff rings' hole is the narrower (inner radius 62 of 320). */
-@container stat-donut (max-width: 13rem) {
+/* As the hole narrows, the lines under the total ("lines of code", "was 267") go first, then the total takes a size
+   down, then its compact form. The widths fit the longest whole total (`999,999`, centre.tsx) in the diff rings' hole,
+   the narrower (inner radius 62 of 320), at its corners: browser/centre.spec.ts checks them against the circle. */
+.stat-centre-value.stat-centre-compact {
+  display: none;
+}
+@container stat-donut (max-width: 18rem) {
   .stat-centre-label {
     display: none;
   }
 }
-@container stat-donut (max-width: 10.5rem) {
+@container stat-donut (max-width: 15rem) {
   .stat-centre-value {
     font-size: var(--projections-font-size-lg);
+  }
+}
+@container stat-donut (max-width: 12rem) {
+  .stat-centre-value.stat-centre-whole {
+    display: none;
+  }
+  .stat-centre-value.stat-centre-compact {
+    display: inline;
   }
 }
 .statistics-values {

@@ -59,6 +59,11 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
     const format = new Intl.NumberFormat(locale)
     return (value: number) => format.format(value)
   }, [locale])
+  // Two significant figures: never more than four characters, so it fits the smallest donut's hole.
+  const compact = useMemo(() => {
+    const format = new Intl.NumberFormat(locale, {notation: 'compact', maximumSignificantDigits: 2})
+    return (value: number) => format.format(value)
+  }, [locale])
 
   // Every language the comparison presents, present or not. Keeping the set
   // stable is what lets a language leave without shuffling its neighbours'
@@ -116,7 +121,7 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
     ? {title: metrics ? sentenceCase(humanizeKind(rows).plural) : byLanguage ? 'Languages' : 'Line kinds', items: legendKey}
     : undefined
   useLegend(props.reportLegend, legend)
-  const p = rowPresentation({diff, grouping: rows, noun, highlighting, emphasis: props.emphasis, selectedId, onSelect, number})
+  const p = rowPresentation({diff, grouping: rows, noun, highlighting, emphasis: props.emphasis, selectedId, onSelect, number, compact})
   const total = series.reduce((sum, item) => sum + p.value(item), 0)
   const totalBefore = series.reduce((sum, item) => sum + item.before, 0)
   const totalAfter = series.reduce((sum, item) => sum + item.after, 0)

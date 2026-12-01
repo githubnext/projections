@@ -84,7 +84,7 @@ export function ShareChart({shown, total, patternId, p}: {shown: readonly Series
             <Slice key={item.id} item={item} arc={arc} total={total} patternId={patternId} p={p} />
           ))}
         </svg>
-        <DonutCentre value={count(total)} label={noun} />
+        <DonutCentre value={count(total)} compact={p.compact(total)} label={noun} />
       </div>
       <ul className="statistics-values" aria-label={`${noun} by ${p.grouping}`}>
         {shown.map(item => {

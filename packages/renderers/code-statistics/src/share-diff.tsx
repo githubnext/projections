@@ -75,7 +75,12 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
             )
           })}
       </svg>
-      <DonutCentre value={count(totalAfter)} label={noun} was={totalAfter - totalBefore !== 0 ? `was ${count(totalBefore)}` : undefined} />
+      <DonutCentre
+        value={count(totalAfter)}
+        compact={p.compact(totalAfter)}
+        label={noun}
+        was={totalAfter - totalBefore !== 0 ? `was ${count(totalBefore)}` : undefined}
+      />
       <figcaption className="stat-rings-caption">Outer ring After, inner ring Before</figcaption>
     </figure>
   )

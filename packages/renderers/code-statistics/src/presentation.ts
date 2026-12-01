@@ -23,10 +23,22 @@ export interface PresentationOptions {
   selectedId: string | null
   onSelect: (id: string | null) => void
   number: (value: number) => string
+  /** A count as short as it can be told (`40K`, `1.2M`), for a donut's hole too small for the whole of it. */
+  compact: (value: number) => string
 }
 
 /** How every chart counts, words, marks and emphasizes a row. */
-export function rowPresentation({diff, grouping, noun, highlighting, emphasis, selectedId, onSelect, number}: PresentationOptions) {
+export function rowPresentation({
+  diff,
+  grouping,
+  noun,
+  highlighting,
+  emphasis,
+  selectedId,
+  onSelect,
+  number,
+  compact,
+}: PresentationOptions) {
   const count = (value: number) => number(Math.round(value))
   const value = (item: Series) => item.value
   const signedDelta = (delta: number) => (delta ? `, ${signed(delta, number)}` : '')
@@ -77,6 +89,7 @@ export function rowPresentation({diff, grouping, noun, highlighting, emphasis, s
     onSelect,
     number,
     count,
+    compact: (amount: number) => compact(Math.round(amount)),
     value,
     signedDelta,
     note,

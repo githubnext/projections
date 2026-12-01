@@ -235,6 +235,7 @@ test('a label that spells its container path is not prefixed with it again', () 
       {...declaration('headers', 'headers: Headers'), label: 'headers'},
       {...declaration('ResponseInit', 'type ResponseInit'), label: 'ResponseInit'},
       {...declaration('Wide', 'const Response\u{10400}'), label: 'Response\u{10400}'},
+      {...declaration('Accent', 'const Response\u0301'), label: 'Response\u0301'},
     ]),
     relationships: [
       contains('cli', 'bundle'),
@@ -242,6 +243,7 @@ test('a label that spells its container path is not prefixed with it again', () 
       contains('Response', 'headers'),
       contains('Response', 'ResponseInit'),
       contains('Response', 'Wide'),
+      contains('Response', 'Accent'),
     ],
   })
   assert.equal(names.get('add'), 'specify bundle add')
@@ -249,6 +251,7 @@ test('a label that spells its container path is not prefixed with it again', () 
   assert.equal(names.get('headers'), 'Response.headers')
   assert.equal(names.get('ResponseInit'), 'Response.ResponseInit', 'a longer identifier is not a path')
   assert.equal(names.get('Wide'), 'Response.Response\u{10400}', 'nor is one continuing with a supplementary-plane letter')
+  assert.equal(names.get('Accent'), 'Response.Response\u0301', 'or a combining mark')
 })
 
 test('qualified names fall back to the decoded ID where two declarations would share one', () => {

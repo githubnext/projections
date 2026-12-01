@@ -106,7 +106,14 @@ export function limitEntries<T>(entries: readonly Folded<T>[], limit: number): {
   return {entries: kept, drawn, total}
 }
 
-/** Whether `label` starts with its container's label and a separator, as a full path does (`specify bundle add`). */
+/**
+ * Whether `label` starts with its container's label and a separator, as a full path does (`specify bundle add`): a
+ * character that can't continue an identifier (not a letter, digit, combining mark, `_`, `$` or joiner).
+ */
 function spellsPath(label: string, container: string): boolean {
-  return label.length > container.length && label.startsWith(container) && /^[^\p{L}\p{N}_$]/u.test(label.slice(container.length))
+  return (
+    label.length > container.length &&
+    label.startsWith(container) &&
+    /^[^\p{ID_Continue}$\u200C\u200D]/u.test(label.slice(container.length))
+  )
 }

@@ -12,30 +12,46 @@ use super::{
 /// Renders a projection the way the viewer would show it, as a PNG.
 pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     let projection = projection_of(input)?;
-    let (before, after) = match (input["before"].as_str(), input["after"].as_str()) {
-        (Some(before), after) => (Some(before.to_owned()), after.unwrap_or("working-tree").to_owned()),
-        (None, Some(after)) => (None, after.to_owned()),
-        (None, None) => {
-            let pairs = get(service, &format!("/api/pairs?projection={}", encode(projection))).await?;
-            let default = &pairs["default"];
+    // The definition the viewer extracts with: the working tree's, unless it was started with another.
+    let definition = input["definitionRevision"].as_str().unwrap_or("working-tree").to_owned();
+    let (document, before, after) = match input["scenario"].as_str() {
+        Some(scenario) => {
+            if input["before"].is_string() || input["after"].is_string() {
+                return Err(Failure::from("Give a scenario or revisions, not both"));
+            }
+            let (document, compared) = scenario_document(service, projection, scenario).await?;
+            let label = format!("scenario {scenario}");
+            (document, compared.then(|| label.clone()), label)
+        }
+        None => {
+            let (before, after) = match (input["before"].as_str(), input["after"].as_str()) {
+                (Some(before), after) => (Some(before.to_owned()), after.unwrap_or("working-tree").to_owned()),
+                (None, Some(after)) => (None, after.to_owned()),
+                (None, None) => {
+                    let pairs = get(service, &format!("/api/pairs?projection={}", encode(projection))).await?;
+                    let default = &pairs["default"];
+                    (
+                        default["before"].as_str().map(str::to_owned),
+                        default["after"].as_str().unwrap_or("working-tree").to_owned(),
+                    )
+                }
+            };
+            let body = match &before {
+                Some(before) => {
+                    json!({"projectionId": projection, "before": before, "after": after, "definitionRevision": definition})
+                }
+                None => {
+                    json!({"projectionId": projection, "before": after, "definitionRevision": definition})
+                }
+            };
+            let job = run_job(service, &body).await?;
             (
-                default["before"].as_str().map(str::to_owned),
-                default["after"].as_str().unwrap_or("working-tree").to_owned(),
+                job[if before.is_some() { "comparison" } else { "extraction" }].clone(),
+                before,
+                after,
             )
         }
     };
-    // The definition the viewer extracts with: the working tree's, unless it was started with another.
-    let definition = input["definitionRevision"].as_str().unwrap_or("working-tree").to_owned();
-    let body = match &before {
-        Some(before) => {
-            json!({"projectionId": projection, "before": before, "after": after, "definitionRevision": definition})
-        }
-        None => {
-            json!({"projectionId": projection, "before": after, "definitionRevision": definition})
-        }
-    };
-    let job = run_job(service, &body).await?;
-    let document = job[if before.is_some() { "comparison" } else { "extraction" }].clone();
     let mode = input["mode"].as_str().map(|mode| match mode {
         "animated" => crate::snapshot::Mode::Animated,
         "diff" => crate::snapshot::Mode::Diff,
@@ -103,6 +119,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     .await?;
     cancelled.disarm();
     let pair = match &before {
+        _ if input["scenario"].is_string() => after.clone(),
         Some(before) => format!("{} → {}", short_revision(before), short_revision(&after)),
         None => short_revision(&after).to_owned(),
     };
@@ -120,10 +137,57 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     }
     let mut outcome = Outcome::new(
         text,
-        json!({"projection": projection, "before": before, "after": after, "mode": mode.map(|mode| mode.name()),
+        json!({"projection": projection, "scenario": input["scenario"], "before": before.filter(|_| !input["scenario"].is_string()),
+            "after": (!input["scenario"].is_string()).then_some(&after), "mode": mode.map(|mode| mode.name()),
             "progress": progress, "theme": theme.name(), "width": width, "height": height,
             "notices": rendered.notices, "bytes": rendered.png.len()}),
     );
     outcome.image = Some(rendered.png);
     Ok(outcome)
+}
+
+/// Whether a screenshot renders a scenario: the one it names, else, when it names no revisions, the one the viewer
+/// shows of its projection (`same`), which a note says.
+pub(super) fn default_scenario(input: &mut Value, same: Option<&super::ViewDefaults>, notes: &mut Vec<String>) -> bool {
+    if input["scenario"].is_string() {
+        return true;
+    }
+    let shown = same.and_then(|view| view.scenario.as_deref());
+    match shown {
+        Some(scenario) if !input["before"].is_string() && !input["after"].is_string() => {
+            input["scenario"] = json!(scenario);
+            notes.push(format!("Scenario: {scenario}, the one the viewer shows."));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// A renderer scenario as a document to render, the working tree's definition applied (`GET /api/scenarios`): a
+/// comparison of its two extractions, compared as the page compares them, or its one extraction; and whether it compares.
+async fn scenario_document(service: &Service, projection: &str, scenario: &str) -> Result<(Value, bool), Failure> {
+    let scenarios = get(service, &format!("/api/scenarios?projection={}", encode(projection))).await?;
+    let Some(found) = scenarios["scenarios"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|item| item["id"] == scenario)
+    else {
+        return Err(Failure::from(format!("The projection {projection} has no scenario {scenario}")));
+    };
+    if let Some(error) = found["error"].as_str() {
+        return Err(Failure::from(format!("The scenario {scenario} can't be shown: {error}")));
+    }
+    if found["before"].is_null() {
+        return Ok((found["after"].clone(), false));
+    }
+    let rules = match crate::project::comparator_file(&found["before"]["provenance"]["definition"]) {
+        Some(file) => Some(
+            std::fs::read(service.repository().join(&file))
+                .map_err(|error| Failure::from(format!("Cannot read the comparator {file}: {error}")))?,
+        ),
+        None => None,
+    };
+    let comparison = crate::artifact::compare_extractions_with(&found["before"], &found["after"], rules.as_deref())?;
+    Ok((comparison, true))
 }

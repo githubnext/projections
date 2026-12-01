@@ -395,6 +395,7 @@ projections view screenshot [OPTIONS] --out <FILE>
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice. One of: `changes` — A comparison's changed items and the relationships between them; `all` — Everything. |
 | `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
+| `--scenario <ID>` | A scenario from the projection's renderer scenarios, rendered instead of revisions. Default: the viewer's, when it shows one and no revisions are given. |
 | `--viewer <NAME>` | Render what a named viewer shows. Default: the default viewer. |
 | `--page` | Capture the viewer's page itself, its header, toolbar and summary bar around the projection, as a page opened now shows it: the viewer's projection, pair, mode and selection, not the person's playback position or zoom. |
 | `--json` | Print the result as JSON. |

@@ -257,6 +257,7 @@ fn shown() -> ViewDefaults {
         title: "Map".into(),
         compared: "Branch changes".into(),
         pair: Some((Some("a".repeat(40)), "working-tree".into())),
+        scenario: None,
         parts: json!({"extractor": "workspace-dependencies", "comparator": null, "renderer": "graph"}),
         mode: Some("swipe".into()),
         progress: Some(0.5),
@@ -330,6 +331,26 @@ fn screenshots_default_to_what_the_viewer_shows() {
         "",
     )
     .unwrap();
+    // A viewer showing a renderer scenario: the screenshot renders it, unless given revisions.
+    let scenario = ViewDefaults {
+        scenario: Some("core-edit".into()),
+        pair: None,
+        ..shown()
+    };
+    let (input, note) = with_view_defaults("screenshot", json!({}), Some(&scenario)).unwrap();
+    assert_eq!(input["scenario"], "core-edit");
+    assert!(input.get("before").is_none() && input.get("after").is_none(), "{input}");
+    assert!(note.unwrap().contains("Scenario: core-edit, the one the viewer shows."));
+    validate(
+        &catalog().into_iter().find(|tool| tool.name == "screenshot").unwrap().input_schema,
+        &input,
+        "",
+    )
+    .unwrap();
+    let (input, _) = with_view_defaults("screenshot", json!({"before": "HEAD"}), Some(&scenario)).unwrap();
+    assert!(input.get("scenario").is_none());
+    let (input, _) = with_view_defaults("screenshot", json!({"projection": "other"}), Some(&scenario)).unwrap();
+    assert!(input.get("scenario").is_none(), "the scenario is its projection's");
 }
 
 #[test]

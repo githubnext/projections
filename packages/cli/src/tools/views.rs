@@ -12,6 +12,8 @@ pub struct ViewDefaults {
     pub compared: String,
     /// `(before, after)`; none while it shows a scenario.
     pub pair: Option<(Option<String>, String)>,
+    /// The renderer scenario it shows instead of revisions.
+    pub scenario: Option<String>,
     /// The definition's `extractor`, `comparator` and `renderer`.
     pub parts: Value,
     pub mode: Option<String>,
@@ -44,8 +46,9 @@ pub fn with_view_defaults(tool: &str, mut input: Value, shown: Option<&ViewDefau
     default_projection(tool, &mut input, shown, &mut notes)?;
     // Its revisions apply to any projection; its view and theme to the one it shows.
     let same = shown.filter(|view| input["projection"].as_str() == Some(view.projection.as_str()));
-    if tool == "compare" || tool == "screenshot" {
-        let given = input["before"].is_string() || input["after"].is_string();
+    let given = input["before"].is_string() || input["after"].is_string();
+    let scenario = tool == "screenshot" && super::screenshot::default_scenario(&mut input, same, &mut notes);
+    if tool == "compare" || (tool == "screenshot" && !scenario) {
         default_revisions(tool, &mut input, shown, &mut notes);
         // The viewer's pair compares with the definition the viewer applies
         // (to another projection, the working tree's, as it would), so it is

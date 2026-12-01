@@ -156,6 +156,7 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
     json!({
         "projection": defaults.projection, "title": defaults.title, "compared": defaults.compared,
         "pair": defaults.pair.as_ref().map(|(before, after)| json!({"before": before, "after": after})),
+        "scenario": defaults.scenario,
         "parts": defaults.parts, "mode": defaults.mode, "progress": defaults.progress, "theme": defaults.theme,
         "width": defaults.width, "height": defaults.height, "definitionRevision": defaults.definition_revision,
     })
@@ -169,6 +170,7 @@ fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
         pair: value["pair"]["after"]
             .as_str()
             .map(|after| (value["pair"]["before"].as_str().map(str::to_owned), after.to_owned())),
+        scenario: value["scenario"].as_str().map(str::to_owned),
         parts: value["parts"].clone(),
         mode: value["mode"].as_str().map(str::to_owned),
         progress: value["progress"].as_f64(),
@@ -209,6 +211,7 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
             .then(|| state["after"].as_str())
             .flatten()
             .map(|after| (state["before"].as_str().map(str::to_owned), after.to_owned())),
+        scenario: state["scenario"].as_str().map(str::to_owned),
         parts: json!({"extractor": definition["extractor"], "comparator": definition["comparator"], "renderer": definition["renderer"]}),
         mode: state["mode"].as_str().map(str::to_owned),
         progress: page["progress"].as_f64().filter(|_| shown),

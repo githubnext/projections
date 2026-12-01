@@ -121,12 +121,16 @@ pub enum ViewCommand {
         /// Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at
         #[arg(long)]
         fit: bool,
+        /// A scenario from the projection's renderer scenarios, rendered instead of revisions [default: the viewer's,
+        /// when it shows one and no revisions are given]
+        #[arg(long, value_name = "ID", conflicts_with_all = ["before", "after"])]
+        scenario: Option<String>,
         /// Render what a named viewer shows [default: the default viewer]
         #[arg(long, value_name = "NAME")]
         viewer: Option<String>,
         /// Capture the viewer's page itself, its header, toolbar and summary bar around the projection, as a page opened
         /// now shows it: the viewer's projection, pair, mode and selection, not the person's playback position or zoom
-        #[arg(long, conflicts_with_all = ["projection", "before", "after", "mode", "progress", "focus", "entity", "fit"])]
+        #[arg(long, conflicts_with_all = ["projection", "before", "after", "mode", "progress", "focus", "entity", "fit", "scenario"])]
         page: bool,
         /// Print the result as JSON
         #[arg(long)]
@@ -275,6 +279,7 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             focus,
             entity,
             fit,
+            scenario,
             viewer,
             page,
             json,
@@ -288,7 +293,13 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
                 return super::view_page::screenshot(root, out, viewer.as_deref(), (*theme, *width, *height), *json).await;
             }
             let mut input = named(viewer);
-            for (key, value) in [("projection", projection), ("before", before), ("after", after), ("entity", entity)] {
+            for (key, value) in [
+                ("projection", projection),
+                ("before", before),
+                ("after", after),
+                ("entity", entity),
+                ("scenario", scenario),
+            ] {
                 if let Some(value) = value {
                     input[key] = json!(value);
                 }

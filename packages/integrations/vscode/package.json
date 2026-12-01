@@ -1288,7 +1288,7 @@
           "projections"
         ],
         "userDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output.",
-        "modelDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions, comparison mode, playback position, theme and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
+        "modelDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, theme and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1350,6 +1350,12 @@
             "projection": {
               "description": "The projection ID; default the current view's (current_view)",
               "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "scenario": {
+              "description": "A scenario from the projection's renderer scenarios (scenarios.json) to render instead of revisions; with neither before nor after, default the one the current view shows",
+              "maxLength": 200,
               "minLength": 1,
               "type": "string"
             },

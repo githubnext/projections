@@ -214,7 +214,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "screenshot",
             title: "Screenshot a projection",
-            description: "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions, comparison mode, playback position, theme and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
+            description: "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, theme and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
             input_schema: object(
                 json!({
                     "projection": projection_id("The projection ID; default the current view's (current_view)"),
@@ -229,6 +229,7 @@ pub fn catalog() -> Vec<Tool> {
                     "focus": {"type": "string", "enum": ["changes", "all"], "description": "Open the image on a comparison's changes or on everything; default the renderer's choice (a diff opens on its changes when they don't all fit)"},
                     "entity": {"type": "string", "description": "Open the image on one item, by its ID, centred with what it connects to"},
                     "fit": {"type": "boolean", "description": "Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at"},
+                    "scenario": {"type": "string", "minLength": 1, "maxLength": 200, "description": "A scenario from the projection's renderer scenarios (scenarios.json) to render instead of revisions; with neither before nor after, default the one the current view shows"},
                     "viewer": viewer(),
                 }),
                 &[],

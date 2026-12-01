@@ -17,8 +17,8 @@ and whether those changes break downstream callers.
 
 <!-- end generated: facts -->
 
-`projections explore` proposes it once per `.csproj`, with `inputs.project` set
-to that project.
+When you run `projections explore`, it proposes one projection for each
+`.csproj` file it finds, with `inputs.project` set to that `.csproj`.
 
 ## When to use it
 

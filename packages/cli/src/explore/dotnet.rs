@@ -65,5 +65,21 @@ mod tests {
         assert_eq!(di[0]["definition"]["inputs"]["project"], "src/Api/Api.csproj");
         assert_eq!(di[0]["id"], "dotnet-di-api");
         assert!(candidates(&descriptor("prisma-schema"), &[], &files, &[]).is_none());
+        // Projects sharing a name each get their own ID.
+        let files: Vec<String> = ["a/App.csproj", "b/App.csproj", "c/App.csproj"].map(str::to_owned).to_vec();
+        let same: Vec<_> = files.iter().map(|file| ("**/*.csproj", file)).collect();
+        let ids: Vec<_> = candidates(&descriptor("dotnet-public-api"), &same, &files, &[])
+            .unwrap()
+            .iter()
+            .map(|candidate| candidate["id"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "dotnet-public-api-app",
+                "dotnet-public-api-app-csproj",
+                "dotnet-public-api-c-app-csproj"
+            ]
+        );
     }
 }

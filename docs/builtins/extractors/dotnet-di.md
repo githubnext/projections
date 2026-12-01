@@ -19,9 +19,10 @@ or rewired, and whether any service lifetime changed.
 
 <!-- end generated: facts -->
 
-`projections explore` proposes it once per `Program.cs` or `Startup.cs` whose
-directory holds exactly one `.csproj`, with `inputs.project` set to that
-project.
+When you run `projections explore`, it proposes one projection for each
+`Program.cs` or `Startup.cs` that has exactly one `.csproj` in the same
+directory, with `inputs.project` set to that `.csproj`. If the directory has no
+`.csproj` or more than one, the file is skipped.
 
 ## When to use it
 

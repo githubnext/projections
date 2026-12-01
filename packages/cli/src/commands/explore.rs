@@ -130,7 +130,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     continue;
                 }
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
-                if found.is_empty() {
+                let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
+                if found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
+                    notes.push(format!(
+                        "{id} has no bookmarks: it failed on every one of the last {} changes: {}",
+                        changes.len(),
+                        sweep::failure_reason(mine[0])
+                    ));
+                } else if found.is_empty() {
                     notes.push(format!(
                         "{id} showed no change in the last {} changes, so nothing was bookmarked",
                         changes.len()

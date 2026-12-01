@@ -226,7 +226,7 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
     text
 }
 
-/// A ready projection's lines: the changes it changed on, its signal and its first failure.
+/// A ready projection's lines: the changes it changed on, its signal and why it first failed.
 fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Change], cells: &[Value]) {
     let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
     let changed: Vec<String> = changes
@@ -254,21 +254,34 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         } else {
             format!(": {}", changed.join(", "))
         },
-        if tally.failed > 0 {
-            format!("; failed on {}", tally.failed)
-        } else {
-            String::new()
+        match mine.iter().find(|cell| cell["status"] == "failed") {
+            Some(cell) if tally.failed > 0 => format!("; failed on {}: {}", tally.failed, failure_reason(cell)),
+            _ => String::new(),
         },
     ));
     if let Some(note) = signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }
-    if let Some(failed) = mine.iter().find(|cell| cell["status"] == "failed") {
-        text.push_str(&format!("    first failure: {}\n", failed["error"].as_str().unwrap_or_default()));
-        for line in failed["stderr"].as_str().into_iter().flat_map(|stderr| last_lines(stderr, 5)) {
+    // What the extractor said before the reason the summary line gives.
+    if let Some(stderr) = mine
+        .iter()
+        .find(|cell| cell["status"] == "failed")
+        .and_then(|cell| cell["stderr"].as_str())
+    {
+        let said: Vec<&str> = last_lines(stderr.trim_end(), 5).collect();
+        for line in &said[..said.len().saturating_sub(1)] {
             text.push_str(&format!("      {line}\n"));
         }
     }
+}
+
+/// Why a swept cell failed, in the extractor's own words when it said any (its last line of standard error), else the
+/// runner's.
+pub fn failure_reason(cell: &Value) -> String {
+    let said = cell["stderr"]
+        .as_str()
+        .and_then(|stderr| stderr.lines().rev().map(str::trim).find(|line| !line.is_empty()));
+    said.or(cell["error"].as_str()).unwrap_or("it failed").to_owned()
 }
 
 /// The last `count` lines of `text`.

@@ -54,7 +54,13 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
 /// predates them). Each one it lacks is recorded as a missing input.
 pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     let mut request = cx.request().clone();
-    let inputs = &mut request["projection"]["definition"]["inputs"];
+    // A definition without inputs (one `explore` proposes) has none to leave out; indexing would add `inputs: null`.
+    let Some(inputs) = request["projection"]["definition"]
+        .get_mut("inputs")
+        .filter(|inputs| inputs.is_object())
+    else {
+        return Ok(Some(request));
+    };
     let (mut declared, mut present) = (0, 0);
     let mut keep = |cx: &Context, value: &Value| -> Result<bool> {
         let Some(path) = value.as_str() else {
@@ -100,4 +106,18 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
         }
     }
     Ok((declared == 0 || present > 0).then_some(request))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_definition_without_inputs_keeps_none() {
+        let root = std::env::temp_dir();
+        let cx = projections_extractor_sdk::testing::context(&root, json!({"id": "api", "extractor": "typescript-public-api"}));
+        let request = present_inputs(&cx).unwrap().unwrap();
+        assert!(request["projection"]["definition"].get("inputs").is_none(), "{request}");
+    }
 }

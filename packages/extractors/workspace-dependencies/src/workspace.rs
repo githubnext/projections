@@ -3,7 +3,7 @@
 
 use crate::manager::Manager;
 use crate::{lockfile, patterns};
-use anyhow::{Result, bail, ensure};
+use anyhow::{Result, bail};
 use projections_extractor_sdk::{Context, object, strings, text};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -123,11 +123,13 @@ fn identities(packages: &[Package]) -> Result<(BTreeMap<String, usize>, Vec<Stri
         };
         let id = match name {
             Some(name) => {
-                ensure!(
-                    ids.insert(name.to_owned(), index).is_none(),
-                    "Duplicate workspace package name \"{name}\" ({})",
-                    package.manifest_path
-                );
+                if let Some(first) = ids.insert(name.to_owned(), index) {
+                    bail!(
+                        "Duplicate workspace package name \"{name}\": {} and {} both use it. Workspace packages are identified by name, so each needs its own; rename one",
+                        packages[first].manifest_path,
+                        package.manifest_path
+                    );
+                }
                 // Workspace members and external packages have distinct prefixes, so a
                 // member can never be mistaken for a registry package of the same name.
                 format!("workspace:{name}")

@@ -342,3 +342,21 @@ fn pnpm_catalog_specifiers_resolve_through_a_pnpm_12_lockfile() {
         assert!(edges.contains(edge), "missing {edge} in {edges:#?}");
     }
 }
+
+#[test]
+fn a_duplicate_package_name_names_both_manifests() {
+    let root = std::env::temp_dir().join(format!("projections-duplicate-names-{}", std::process::id()));
+    fs::create_dir_all(root.join("app")).unwrap();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name":"superego","private":true,"workspaces":["app"]}"#,
+    )
+    .unwrap();
+    fs::write(root.join("app/package.json"), r#"{"name":"superego","private":true}"#).unwrap();
+    let error = extract(&root, json!({})).unwrap_err().to_string();
+    fs::remove_dir_all(&root).unwrap();
+    assert!(
+        error.contains("Duplicate workspace package name \"superego\": package.json and app/package.json both use it"),
+        "{error}"
+    );
+}

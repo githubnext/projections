@@ -9,6 +9,7 @@ use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::path::Path;
 
+mod typescript;
 mod vendored;
 
 /// Files listed at most, so discovery stays bounded in very large checkouts.
@@ -139,6 +140,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         };
         let id = descriptor["id"].as_str().unwrap_or_default();
+        if id == typescript::EXTRACTOR {
+            specific.extend(typescript::candidates(root, descriptor, &files, &authored, pattern, matched.len()));
+            continue;
+        }
         if let Some(input) = collectors::per_file_input(id) {
             specific.extend(per_file(descriptor, input, &matched, &authored));
             continue;
@@ -282,6 +287,13 @@ pub fn text(candidates: &[Value]) -> String {
         }
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
+        }
+        for need in candidate["needs"].as_array().into_iter().flatten() {
+            notes.push(format!(
+                "needs {}: {}",
+                if need["kind"] == "install" { "an install" } else { "configuration" },
+                need["message"].as_str().unwrap_or_default()
+            ));
         }
         text.push_str(&format!(
             "  {:width$}  {}: {}{}\n",

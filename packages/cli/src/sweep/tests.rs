@@ -69,8 +69,9 @@ fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     let cells = vec![json!({"projection": "api", "before": "a0", "after": "a1", "status": "failed",
         "error": "Extractor api exited with exit status: 1", "stderr": "one\ntwo\nthree\nfour\nfive\nsix\nTypeError: x is undefined"})];
     let text = super::text(&[change], &rows, &cells);
-    assert!(text.contains("first failure: Extractor api exited with exit status: 1\n"), "{text}");
-    assert!(text.contains("      TypeError: x is undefined\n"), "{text}");
+    // The reason ends the summary line, the lines before it under it.
+    assert!(text.contains("failed on 1: TypeError: x is undefined\n"), "{text}");
+    assert!(text.contains("      six\n") && !text.contains("      TypeError"), "{text}");
     assert!(!text.contains("      two\n"), "only the last lines: {text}");
 }
 
@@ -137,4 +138,12 @@ fn a_few_changes_are_too_few_to_judge() {
         .map(|index| json!({"projection": "map", "status": if index < 4 { "changed" } else { "unchanged" }}))
         .collect();
     assert_eq!(super::signal::tally("map", &cells).signal, super::signal::Signal::Noisy, "4 of 5");
+}
+
+#[test]
+fn a_failure_is_said_in_the_extractor_s_own_words() {
+    let cell = json!({"status": "failed", "error": "Extractor x exited with exit status: 1",
+        "stderr": "warming up\nDuplicate workspace package name \"superego\"\n\n"});
+    assert_eq!(super::failure_reason(&cell), "Duplicate workspace package name \"superego\"");
+    assert_eq!(super::failure_reason(&json!({"error": "Timed out"})), "Timed out");
 }

@@ -11,3 +11,6 @@ publish = false
 anyhow = "1"
 projections-extractor-sdk = { path = "../sdk" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+projections-extractor-sdk = { path = "../sdk", features = ["testing"] }

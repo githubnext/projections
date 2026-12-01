@@ -912,8 +912,8 @@
         "tags": [
           "projections"
         ],
-        "userDescription": "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, and whether it runs repository code.",
-        "modelDescription": "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, and whether it runs repository code. Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
+        "userDescription": "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, or an install such as the repository's own TypeScript).",
+        "modelDescription": "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, or an install such as the repository's own TypeScript). Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {

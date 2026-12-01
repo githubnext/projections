@@ -21,17 +21,19 @@ words, a status tab) follows it.**
 The recipe:
 
 1. **Take the emphasis from the shell.** `props.emphasis(row, id)` is the
-   step-scoped emphasis: 0 at both endpoints of the animation, the host's
-   highlighting once a change's step begins, and the host's highlighting
-   directly in a held side-by-side or swipe pane. Use it in the diff and, if the
-   renderer animates, everywhere.
+   step-scoped emphasis: the host's highlighting once a change's step begins,
+   and the host's highlighting directly in a held side-by-side or swipe pane.
+   With automatic highlighting, the default and what `neutral-endpoints` loads,
+   the host's highlighting is 0 at both endpoints of the animation, so the
+   emphasis is too; a person who turns highlighting on sees changes there, as
+   they asked. Use it in the diff and, if the renderer animates, everywhere.
 2. **Without animated mode, use `presentedEmphasis` outside the diff.** The
    checks present a side-by-side-only renderer's two panes as progress 0 and 1
    with highlighting on, so its Before must name removals at progress 0, where a
    step-scoped emphasis is still 0. `presentedEmphasis(row, props.highlighting)`
-   is the host's highlighting for every changed row; at the endpoints of a plain
-   load the host's highlighting is 0, so the item stays neutral there. The
-   built-in `api`, `agentic-workflows` and `runtime-policy` renderers do this.
+   is the host's highlighting for every changed row; with automatic highlighting
+   it is 0 at the endpoints, so the item stays neutral there. The built-in
+   `api`, `agentic-workflows` and `runtime-policy` renderers do this.
 3. **Show status only above 0.01, in room that is always there.** Draw status
    words and tabs only when the emphasis is above 0.01 (the kit's components
    already do). Reserve their room for every item alike, changed or not, so
@@ -39,7 +41,13 @@ The recipe:
    `database` renderer's tags do, and let it draw nothing at 0, never only in
    changed pills: its room (`.pk-status-tab-room`) is part of what the pill
    paints, so mounting it only where something changed makes an endpoint differ
-   from an unchanged comparison.
+   from an unchanged comparison. The tab hangs below the pill, so the pill is
+   positioned (`position: relative`) and every pill has room below it as tall as
+   `--pk-tab-height`, and is at least as wide as its tab (`StatusTab`'s
+   `measure` draws it at full width for measuring). The `database` renderer's
+   tags (`packages/renderers/database/src/tags.tsx`) measure and lay them out
+   this way. The tab is hidden from assistive technology, so the pill's
+   accessible name says its status too, at the same emphasis.
 4. **Let emphasis change paint, never boxes.** Fade color and words with it (the
    kit's `--emphasis` custom property on the item, `edgePaint` for lines); keep
    borders, padding and sizes the same at every emphasis.
@@ -47,7 +55,7 @@ The recipe:
 ```tsx
 import type {Entity} from '@githubnext/projections/schemas'
 import type {EntityChange} from '@githubnext/projections/renderer'
-import {isChanged, presentedEmphasis} from '@githubnext/projections/kit'
+import {describeChange, isChanged, presentedEmphasis} from '@githubnext/projections/kit'
 import {StatusTab, type RendererProps} from '@githubnext/projections/kit/react'
 
 type Row = EntityChange<Entity> & {label: string}
@@ -61,12 +69,35 @@ function emphasisOf(props: RendererProps, row: Row): number {
 function Pill({props, row}: {props: RendererProps; row: Row}) {
   const emphasis = emphasisOf(props, row)
   return (
-    <button data-entity-id={row.id} className="my-pill" style={{'--emphasis': emphasis} as React.CSSProperties}>
-      {row.label}
-      {/* In every pill: it draws nothing for an unchanged row, or at 0. */}
-      <StatusTab change={row} emphasis={emphasis} />
-    </button>
+    <div className="my-pill-slot">
+      <button
+        data-entity-id={row.id}
+        className="my-pill"
+        aria-label={emphasis > 0.01 ? `${row.label}, ${describeChange(row)}` : row.label}
+        style={{'--emphasis': emphasis} as React.CSSProperties}
+      >
+        {row.label}
+        {/* In every pill: it draws nothing for an unchanged row, or at 0. */}
+        <StatusTab change={row} emphasis={emphasis} />
+      </button>
+    </div>
   )
+}
+```
+
+```css
+/* Each pill keeps room for its tab below it, changed or not, so nothing moves when status appears. */
+.my-pill-slot {
+  display: flex;
+  flex-direction: column;
+}
+.my-pill-slot::after {
+  content: '';
+  height: calc(var(--pk-tab-height) - var(--projections-border-width));
+}
+/* The tab hangs off the pill. */
+.my-pill {
+  position: relative;
 }
 ```
 

@@ -811,3 +811,38 @@ fn a_side_keeps_the_definition_revision_that_explained_the_comparison() {
     assert_eq!(revision.as_deref(), Some(head.as_str()));
     assert!(snapshot::side(&side("commit", &base), true, DefinitionSource::Base).is_err());
 }
+
+#[test]
+fn zz_probe_default_and_diff_agree_under_load() {
+    let Some(browser) = prerequisites("probe") else {
+        return;
+    };
+    let (repo, base, head) = repository();
+    let out = std::path::PathBuf::from(std::env::var("PROBE_OUT").unwrap_or_else(|_| "probe-out".into()));
+    fs::create_dir_all(&out).unwrap();
+    let range = format!("{base}..{head}");
+    let mut mismatches = 0;
+    for round in 0..12 {
+        let handles: Vec<_> = (0..6)
+            .map(|k| {
+                let (repo, browser, range, out) = (repo.path().to_owned(), browser.clone(), range.clone(), out.clone());
+                std::thread::spawn(move || {
+                    let name = out.join(format!("{round}-{k}.png")).to_string_lossy().into_owned();
+                    let mode: &[&str] = if k % 2 == 0 { &["--mode", "diff"] } else { &[] };
+                    let args = [&["compare", &range, "-p", "files", "--png", &name, "--width", "640", "--height", "400"][..], mode].concat();
+                    let output = cli(&repo, &browser, &args);
+                    (name, String::from_utf8_lossy(&output.stderr).into_owned())
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let first = fs::read(&results[0].0).unwrap();
+        for (name, stderr) in &results[1..] {
+            if let Err(difference) = same_image(&first, &fs::read(name).unwrap()) {
+                mismatches += 1;
+                eprintln!("PROBE {name} vs {}: {difference}\n{stderr}\n{}", results[0].0, results[0].1);
+            }
+        }
+    }
+    assert_eq!(mismatches, 0, "see PROBE lines; images in {}", out.display());
+}

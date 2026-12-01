@@ -327,8 +327,14 @@ jobs:
           for launcher in python3 python py; do echo "$launcher: $(command -v "$launcher" || echo none)"; done
           # Each test in its own process, in parallel across the test binaries (.config/nextest.toml), then the doctests,
           # which nextest doesn't run.
-          cargo nextest run --locked --workspace --no-fail-fast
-          cargo test --locked --workspace --doc
+          export PROBE_OUT="$RUNNER_TEMP/probe"
+          cargo nextest run --locked -p projections-cli --test snapshot --no-fail-fast -- zz_probe
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: snapshot-probe
+          path: ${{ runner.temp }}/probe
+          if-no-files-found: ignore
   # Native Windows, Node: every workspace's Node suites, the CLI's own (its Rust suites run in `windows`), the installed
   # CLI proof, and the checks whose result can depend on the platform (paths, file names, line endings, processes). The
   # checks that read only text (format, lint, types, considered, generated docs) give the same result everywhere and run

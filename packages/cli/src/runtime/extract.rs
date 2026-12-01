@@ -397,7 +397,7 @@ fn timeout_advice(error: anyhow::Error) -> anyhow::Error {
 /// which holds no file Git ignores, such as a virtual environment.
 fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
     let command = definition["extractor"]["command"][0].as_str().unwrap_or_default();
-    if !error.is::<super::StartFailure>() || !command.contains('/') || Path::new(command).is_absolute() {
+    if !error.is::<super::StartFailure>() || !command.contains(['/', '\\']) || Path::new(command).is_absolute() {
         return error;
     }
     error.context(format!(

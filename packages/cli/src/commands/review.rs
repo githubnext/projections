@@ -8,6 +8,7 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand};
+use serde_json::{Value, json};
 
 use super::{Definition, Execution, Format, batch_failed, install_cancellation, install_cancellation_for, output, present, reported};
 use crate::{
@@ -188,8 +189,52 @@ pub fn bookmark(directory: &Path, command: Bookmark) -> Result<()> {
                 (None, None) => DefinitionChoice::Default,
             };
             let value = runner.compare_bookmarks("working-tree", &ids, &choice)?;
-            present(&value, &format, || render::batch(&value), &[])?;
-            batch_failed(&value)
+            let Some((shown, message)) = only_trust_failed(&value) else {
+                present(&value, &format, || render::batch(&value), &[])?;
+                return batch_failed(&value);
+            };
+            // Every failure needed --trust: one message says so, not one per bookmark.
+            if format.json || format.output.is_some() || shown["results"].as_array().is_some_and(|results| !results.is_empty()) {
+                present(&value, &format, || render::batch(&shown), &[])?;
+            }
+            reported(false, || message)
         }
     }
+}
+
+/// When every failed bookmark failed only because its projection runs
+/// repository code without `--trust`: the batch without them, and one message
+/// naming them and `--trust`.
+fn only_trust_failed(value: &Value) -> Option<(Value, String)> {
+    let needs_trust = |result: &Value| {
+        result["status"] == "error"
+            && result["diagnostics"]
+                .as_array()
+                .is_some_and(|diagnostics| diagnostics.iter().all(|diagnostic| diagnostic["code"] == "TRUST_REQUIRED"))
+    };
+    let results = value["results"].as_array()?;
+    let trusting: Vec<&Value> = results.iter().filter(|result| needs_trust(result)).collect();
+    if trusting.is_empty() || trusting.len() as u64 != value["failed"].as_u64().unwrap_or_default() {
+        return None;
+    }
+    let names = |field: fn(&Value) -> Option<&str>| {
+        let mut names: Vec<&str> = Vec::new();
+        for name in trusting.iter().filter_map(|result| field(result)) {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names.join(", ")
+    };
+    let message = format!(
+        "{} bookmark{} ({}) compare projections that run repository code ({}): review them, then run again with --trust",
+        trusting.len(),
+        if trusting.len() == 1 { "" } else { "s" },
+        names(|result| result["id"].as_str()),
+        names(|result| result["definition"]["id"].as_str()),
+    );
+    let mut shown = value.clone();
+    shown["results"] = json!(results.iter().filter(|result| !needs_trust(result)).collect::<Vec<_>>());
+    shown["failed"] = json!(0);
+    Some((shown, message))
 }

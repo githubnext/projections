@@ -389,6 +389,46 @@ fn bookmarks_normalize_defaults_and_batches_retain_unknown_ids() {
     assert_eq!(bookmark["failed"], 0);
 }
 
+/// Bookmarks of a projection that runs repository code, run without --trust,
+/// fail with one message naming them and --trust, not one error per bookmark.
+#[test]
+#[cfg(unix)]
+fn bookmarks_needing_trust_say_so_once() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    let a = git(repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("more.txt"), "second").unwrap();
+    let b = commit(repo);
+    let encoded = serde_json::to_string(&state("one")).unwrap();
+    definition(
+        repo,
+        "tool",
+        vec!["/bin/sh".into(), "-c".into(), format!("cat >/dev/null; printf '%s' '{encoded}'")],
+    );
+    fs::write(
+        repo.join(".projections-bookmarks.json"),
+        serde_json::to_vec(&json!({"format":"projections.bookmarks","version":0,"bookmarks":[
+            {"id":"first","title":"First","projectionId":"tool","before":a,"after":b},
+            {"id":"second","title":"Second","projectionId":"tool","before":a,"after":b}
+        ]}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(repo);
+    let (ok, stdout, stderr) = run(repo, path.path(), &["bookmark", "run"]);
+    assert!(!ok);
+    assert!(!stdout.contains("Error:"), "{stdout}");
+    assert!(
+        stderr.contains(
+            "2 bookmarks (first, second) compare projections that run repository code (tool): review them, then run again with --trust"
+        ),
+        "{stderr}"
+    );
+    let (ok, stdout, stderr) = run(repo, path.path(), &["bookmark", "run", "--trust"]);
+    assert!(ok, "{stdout}\n{stderr}");
+}
+
 #[test]
 fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_tree_definition() {
     let root = fixture();

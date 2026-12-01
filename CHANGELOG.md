@@ -8,6 +8,7 @@ Projections 0.3.1 answers a round of downstream feedback: a faster `projections 
 
 ### Behaviour changes in 0.3.1
 
+- **Only a renderer that honors the Changes scope opens on it** (#240). Hosts open a comparison on Changes, offer the scope switch and say what it hides ("3 unchanged setups hidden") only for a renderer that declares the new `changesScope` capability (with `filter`). A renderer that doesn't draws everything, so it now opens on All, as before 0.3.0, instead of claiming items are hidden that are on screen; the `presentation.changesOnly: false` workaround is no longer needed. Kit renderers that pass `MountOptions.scope` declare it; one that folds `RendererProps.scope` itself (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Of the built-ins, graph, database, dependency-injection, file-packing, runtime-policy, api and text-diff declare it; agentic-workflows, gallery and code-statistics (whose charts draw every language) don't fold yet, and open on All. The controller's new `changesScope` says whether the scope is offered.
 - **`runChecks` rejects a check ID it doesn't know** (#214). `@githubnext/projections/testing`'s `runChecks` (and `projections check --only`) fails naming the valid IDs, instead of running nothing for a misspelt one.
 - **Dashes mean removed** (#238, #242). The kit's graph compound boundary, the database view card and Changes-scope folds are dotted instead of dashed, and the SDK's `subtle` annotation badge has a muted fill instead of a dashed edge. Dependency-injection collection and runtime-resolution links draw plain lines, and the legend loses its "Resolved at runtime" entry.
 - **`projections help agents create-projection` prints an overview** (#216). The full guide was 48 KB; it now prints the task, the parts of a projection and a table of sections. Name sections (`projections help agents create-projection extractor custom-renderer`) or pass `--all` for the whole guide.
@@ -20,6 +21,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - **Default styles that changed:** dotted instead of dashed for the graph compound boundary and folds, and a filled `subtle` badge (#238); wrapped `pk-label`s are a whole number of pixels tall (#230).
 - **New kit pieces:** `Chip` and `Chips` (#223); tones `quiet` and `flag` for domain meaning that isn't a change (#222); `useCategories` and `countFact`, and summary kinds that count their items by a key (#225, #226); `Group`'s `padded` option (#220).
 - **A shared scale and order** (#228): `sharedScale`/`useSharedScale` and `sharedOrder`/`useSharedOrder` size and rank by both revisions, so a value has one size in the diff, either held pane and every step. Mark scaled elements with `scaleAttributes(name)` and ordered lists with `orderAttributes`; the `neutral-endpoints` check then allows exactly that difference from a one-revision presentation and stays strict everywhere else.
+- **Declare `changesScope` to open on Changes** (#240): hosts open a comparison on the Changes scope, and say what it hides, only for a renderer declaring `capabilities: {changesScope: true}` with `filter`. The kit declares it for a renderer that passes `mountRenderer`'s `scope`; a renderer folding `props.scope` itself (`useFolds`, `DataTable`) declares it. Without it the host shows All and offers no scope switch.
 - **Faster checks while you work** (#214): `projections check --scenario <id>` checks only those renderer scenarios (only `scenarios.json` ones skip extraction), `--only <check>` runs only those checks, and a failure ends with the command that reruns just it. CI should keep running the full check.
 - **`status-text` passes each held pane's `pane`** (#229), as hosts do, so `props.emphasis` emphasizes a held pane's own changes there too; a renderer can drop a `presentedEmphasis` workaround for side-by-side panes.
 - [Renderer kit components](docs/guides/renderer-kit-components.md) gains a change-emphasis recipe and a Shared scale and order section (#217, #228).
@@ -34,6 +36,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 
 - `runtime-policy`: an Unchanged rows control folds what didn't change; chips use the kit's `Chip`; a changed value is a pair of padded, centred pills (#218, #224, #245).
 - `dependency-injection`: lifetime marks are icons that count instances (#241); collection and runtime-resolution links draw plain lines (#242).
+- `file-packing`: the root holding everything is the stage, not a selectable item: a click on empty space clears the selection, and keyboard focus starts on a top-level circle (#250).
 - `code-statistics`: the donut gives way to the list rather than the stage, and on a phone the share list keeps its rows inside it (#227, #233).
 
 ### Authoring
@@ -42,10 +45,6 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - The agent guide's Custom renderer section starts with declaring `comparisonModes` and `capabilities`, and each built-in format lists the `data` fields the engine checks and which objects are closed (#216).
 - `workspace-dependencies` accepts an unnamed member (`workspace:./<path>`) and a root that shares a member's name (`workspace-root`); every ID that worked before is unchanged (#239).
 - The README's slogan is now "Review code changes (without reviewing code)" (#237).
-
-### Behaviour changes
-
-- **Only a renderer that honors the Changes scope opens on it** (#240). Hosts open a comparison on Changes, offer the scope switch and say what it hides ("3 unchanged setups hidden") only for a renderer that declares the new `changesScope` capability (with `filter`). A renderer that doesn't draws everything, so it now opens on All, as before 0.3.0, instead of claiming items are hidden that are on screen; the `presentation.changesOnly: false` workaround is no longer needed. Kit renderers that pass `MountOptions.scope` declare it; one that folds `RendererProps.scope` itself (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Of the built-ins, graph, database, dependency-injection, file-packing, runtime-policy, api and text-diff declare it; agentic-workflows, gallery and code-statistics (whose charts draw every language) don't fold yet, and open on All. The controller's new `changesScope` says whether the scope is offered.
 
 ### Fixes
 

@@ -60,7 +60,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 
 - Built-in renderers never nest change colours, and a change region meets a group's edge in one line (#50, #61).
 - Graph cards lose their weight bar; their accent band replaces the card's border, columns sit a route channel apart, and edges share one style with origin dots and whole-edge hover (#72, #73, #70, #187).
-- Graph routes drawn differently never share a port, a track or a lane, and change runs draw one even outline (#198, #199).
+- Graph routes drawn differently never share a port, a track or a lane, and change runs draw one even outline; mid-animation, no frame hides a route under one drawn differently or draws one through a card (#198, #199, #211).
 - `dependencies` fits narrow stages, and a card that presents other items carries them in `data-entity-aliases` so hover, selection and filters find it (#197).
 - `database`: models draw at once while no filter comes; the Changes scope keeps what a changed row points at; a single-column key's changes read under its column; a column gaining or losing a key role reads as modified, the role in words; cards use the kit's frame (#63, #127, #128, #194, #201).
 - `dependency-injection`: lifetimes are an inset pill, a rewired link's old route leaves with its card, closed generic names keep their arguments, and blocked links draw the least-overlapping route and report it (#76, #81, #107, #173).
@@ -90,6 +90,7 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - Comparator checks and comparisons stop when their caller's signal aborts (#104).
 - A custom renderer in an npm workspace finds dependencies hoisted to the workspace root, a failed renderer build is retried when the projection is shown again, and when a build fails over an existing bundle the viewer's header and `current_view` say it shows the last build (#206).
 - A renderer check's paint difference names the part only one side draws, instead of only saying its paint changes (#208).
+- An npm manifest or lockfile among a projection's definitions fails with a message saying to move it, with its extractor, into a subfolder, instead of `unknown field devDependencies`; the definitions docs say where a projection's own files and reference data go (#212).
 - `view screenshot --scenario` and the `screenshot` tool's `scenario` render a renderer scenario, and with no revisions a screenshot of a projection the viewer shows a scenario of renders that scenario rather than its suggested revisions (#207).
 - `--root` naming a directory outside the working directory's repository (or from a folder that is no repository) runs in that directory's own checkout, so the Copilot canvas's `project` input can name a clone beside it (#205).
 

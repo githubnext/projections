@@ -189,12 +189,14 @@ function NaturalFill({panel}: {panel: RefObject<HTMLDivElement | null>}) {
     const element = panel.current
     const view = element?.parentElement
     if (!element || !view) return undefined
-    // A ResizeObserver reports each observed box once when it starts, so this measures at mount too.
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const style = getComputedStyle(view)
       const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
       setHeight(Math.ceil(element.getBoundingClientRect().height + padding))
-    })
+    }
+    // Now, before paint: a frame acknowledged before the observer's first report would otherwise carry no height.
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(element)
     observer.observe(view)
     return () => observer.disconnect()

@@ -46,10 +46,11 @@ export function rowPresentation({diff, grouping, noun, highlighting, emphasis, s
     const parts = item.sameCount.map(({key, delta}) => `${signed(delta, number)} ${lineNouns[key][Math.abs(delta) === 1 ? 0 : 1]}`)
     return parts.length ? parts.join(', ') : grouping === 'language' ? 'edited, same line counts' : 'changed, same count'
   }
+  /** A row's status in words while emphasized, then its note, which the row shows whatever the highlighting. */
   const described = (item: Series) => {
-    if (!(item.entity && isChanged(item) && statusEmphasis(item) > 0.01)) return ''
+    const status = item.entity && isChanged(item) && statusEmphasis(item) > 0.01 ? `, ${describeChange(item)}` : ''
     const said = note(item)
-    return `, ${describeChange(item)}${said ? `, ${said}` : ''}`
+    return `${status}${said ? `, ${said}` : ''}`
   }
   /** How strongly diff mode marks a row's change: its own emphasis for a language, the host's highlighting for a line kind. */
   const regionEmphasis = (item: Series) => (item.change === 'unchanged' ? 0 : item.entity ? statusEmphasis(item) : highlighting)

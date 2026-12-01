@@ -192,6 +192,10 @@ test('the share rings: a modified row whose count held says what changed, alike 
     assert.match(row(id), new RegExp(`aria-label="Inspect ${id}, [^"]*, Modified, ${note.replace('+', '\\+')}"`, 'u'), id)
   }
   assert.doesNotMatch(row('TypeScript'), /stat-note/u, 'a row whose count changed shows the change itself')
+  // With highlighting off the status goes, but the note the row still shows is still in its name.
+  const plain = (await renderDiff('checkout', {controls: {chart: 'share'}, highlighting: 0})).html
+  assert.match(plain, /aria-label="Inspect TSX, 22 lines of code, edited, same line counts"/u)
+  assert.match(plain, /<span class="stat-note" aria-hidden="true">edited, same line counts<\/span>/u)
   // TSX is drawn as TypeScript, so its own row takes a palette color instead of TypeScript's.
   const fill = id =>
     html.match(new RegExp(`stat-ring-slice after"[^>]*data-projections-category="language:${id}" fill="([^"]+)"`, 'u'))?.[1]

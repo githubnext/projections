@@ -7,7 +7,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
 import {createDiTransition} from '../node_modules/.cache/test/transition.js'
 import {layoutDiModel} from '../node_modules/.cache/test/layout.js'
-import {lifetimeDash, lifetimeMark, markSpan} from '../node_modules/.cache/test/lifetime-mark.js'
+import {lifetimeBlocks, lifetimeMark, lifetimePattern, markSpan} from '../node_modules/.cache/test/lifetime-mark.js'
 import {DependencyInjectionRenderer, diLegend} from '../node_modules/.cache/test/renderer.js'
 import {compared, extractionModel, scheduleSteps, stepEnds, stepHolds} from './engine.mjs'
 import {loadFixture, loadPair, scenarios} from './fixtures.mjs'
@@ -272,12 +272,12 @@ test('a changed lifetime morphs its mark and crossfades its label inside its own
   for (const progress of [0, step.time - step.radius]) assert.deepEqual([unit(progress).local, unit(progress).lifetime], [0, 'scoped'])
   for (const progress of [step.time + step.radius, 1]) assert.deepEqual([unit(progress).local, unit(progress).lifetime], [1, 'singleton'])
   assert.ok(unit(step.time).local > 0 && unit(step.time).local < 1)
-  // The mark's dash pattern runs from scoped's dashes to singleton's solid stroke, exactly either outside the step.
+  // The mark's blocks run from scoped's two to singleton's one, exactly either outside the step.
   const length = markSpan.bottom - markSpan.top
-  for (const progress of [0, step.time - step.radius]) assert.deepEqual(unit(progress).dash, lifetimeDash('scoped', length))
-  for (const progress of [step.time + step.radius, 1]) assert.deepEqual(unit(progress).dash, lifetimeDash('singleton', length))
-  const [scoped, singleton, mid] = [lifetimeDash('scoped', length), lifetimeDash('singleton', length), unit(step.time).dash]
-  assert.ok(mid[0] > scoped[0] && mid[0] < singleton[0] && mid[1] < scoped[1] && mid[1] > singleton[1])
+  for (const progress of [0, step.time - step.radius]) assert.deepEqual(unit(progress).pattern, lifetimePattern('scoped', length))
+  for (const progress of [step.time + step.radius, 1]) assert.deepEqual(unit(progress).pattern, lifetimePattern('singleton', length))
+  const [scoped, singleton, mid] = [lifetimePattern('scoped', length), lifetimePattern('singleton', length), unit(step.time).pattern]
+  assert.ok(mid.block > scoped.block && mid.block < singleton.block && mid.period > scoped.period && mid.period < singleton.period)
   // Both labels are drawn while it crossfades, the old fading out as the new fades in.
   const html = renderToStaticMarkup(createElement(DependencyInjectionRenderer, rendererProps(model, schedule, step.time, 1)))
   const card = html.slice(html.indexOf(`data-unit-id="${unitId('IOrderRepository')}"`))
@@ -285,20 +285,22 @@ test('a changed lifetime morphs its mark and crossfades its label inside its own
   assert.match(card, /class="node-detail di-lifetime-label[^"]*"[^>]*opacity="0\.\d+"[^>]*>Singleton</u)
 })
 
-test('the lifetime mark is solid for a singleton, dashed for scoped and dotted for transient, end to end', () => {
+test('the lifetime mark stacks one block for a singleton, two for scoped and four for transient, end to end', () => {
   for (const length of [markSpan.bottom - markSpan.top, 60]) {
-    const run = length - lifetimeMark.stroke
-    assert.deepEqual(lifetimeDash('singleton', length), [run, 0])
-    // Dashes, longer than the stroke is wide, end exactly at both ends of the mark.
-    const [dash, gap] = lifetimeDash('scoped', length)
-    const dashes = Math.round((run + gap) / (dash + gap))
-    assert.ok(dashes >= 2 && dash > lifetimeMark.stroke * 2)
-    assert.ok(Math.abs(dashes * dash + (dashes - 1) * gap - run) < 1e-9)
-    // Round dots (zero-length dashes with round caps), one at each end.
-    for (const lifetime of ['transient', 'unknown']) {
-      const [dot, spacing] = lifetimeDash(lifetime, length)
-      assert.equal(dot, 0)
-      assert.ok(Math.abs(run / spacing - Math.round(run / spacing)) < 1e-9 && spacing > lifetimeMark.stroke)
+    for (const [lifetime, count] of [
+      ['singleton', 1],
+      ['scoped', 2],
+      ['transient', 4],
+      ['unknown', 1],
+    ]) {
+      const blocks = lifetimeBlocks(lifetimePattern(lifetime, length), length)
+      assert.equal(blocks.length, count, lifetime)
+      // They fill the mark exactly, a gap apart, each taller than it is wide only for one or two.
+      assert.equal(blocks[0].y, 0)
+      assert.ok(Math.abs(blocks.at(-1).y + blocks.at(-1).height - length) < 1e-9)
+      for (const [index, block] of blocks.entries()) {
+        if (index) assert.ok(Math.abs(block.y - blocks[index - 1].y - blocks[index - 1].height - lifetimeMark.gap) < 1e-9)
+      }
     }
   }
 })
@@ -346,16 +348,10 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
   assert.ok(createDiTransition(extractionModel(after), []).runtimeResolution)
   assert.deepEqual(
     diLegend(true).items.map(item => [item.shape, item.token]),
-    [
-      ['line', 'color-fg'],
-      ['dashed', 'color-fg'],
-      ['dotted', 'color-fg'],
-      ['dashed', 'color-fg-muted'],
-    ],
+    [['dashed', 'color-fg-muted']],
   )
   assert.match(diLegend(true).items.at(-1).label, /^Resolved at runtime/u)
-  // One line of short words: no title, and no item says how its line is drawn; its swatch (the card's lifetime mark,
-  // or the link's line) shows it.
+  // One line of short words: no title, and no item says how its line is drawn; its swatch (the link's line) shows it.
   assert.equal(diLegend(true, true).title, undefined)
   assert.doesNotMatch(
     diLegend(true, true)
@@ -363,7 +359,7 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
       .join(' '),
     /dotted|dashed/u,
   )
-  assert.equal(diLegend(false).items.length, 3)
+  assert.equal(diLegend(false).items.length, 0)
   // Type names and keys are identifiers (monospace); the lifetime stays sans.
   assert.match(single, /<text class="node-kind di-contract"[^>]*data-projections-identifier=""[^>]*>IOrderRepository</u)
   assert.match(single, /<text class="node-label di-implementation"[^>]*data-projections-identifier=""[^>]*>OrderService</u)
@@ -480,7 +476,7 @@ test('the dependency-injection card shows container scope names, and an alias is
     [diLegend(false, true).items.at(-1).label, diLegend(false, true).items.at(-1).shape],
     ['Alias: the same instance', 'dotted'],
   )
-  assert.equal(diLegend(false).items.length, 3)
+  assert.equal(diLegend(false).items.length, 0)
   assert.match(nest, /an alias of PaymentGateway/u)
   assert.match(nest, /declared Singleton but re-created with the scoped services it injects/u)
   assert.match(await render('spring-orders'), /data-projections-identifier="">prototype</u)

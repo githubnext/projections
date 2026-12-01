@@ -288,7 +288,7 @@ function Card({
           {selfRegistered}
         </text>
       )}
-      <LifetimeMark lifetime={frame.lifetime} top={top + markSpan.top} bottom={top + markSpan.bottom} dash={frame.dash} />
+      <LifetimeMark lifetime={frame.lifetime} top={top + markSpan.top} bottom={top + markSpan.bottom} pattern={frame.pattern} />
       <g ref={labels}>
         <Crossfade
           values={lifetimes}

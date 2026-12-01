@@ -48,22 +48,25 @@
   stroke: var(--border);
   stroke-width: var(--stroke);
 }
-/* The lifetime mark (src/card.tsx `LifetimeMark`): solid, dashed or dotted in the text color, one weight for every
-   lifetime so the pattern alone says which; round caps make transient's dots round. Muted on a removed card, like its
-   struck text, and faint when no registration resolves the implementation. */
+/* The lifetime mark (src/card.tsx `LifetimeMark`): rounded blocks in the text color, as many as the lifetime makes
+   instances. Muted on a removed card, like its struck text, and hollow and faint when no registration resolves the
+   implementation. */
 .di-lifetime {
-  stroke: var(--text);
-  stroke-linecap: round;
-  fill: none;
+  fill: var(--text);
   opacity: 0.8;
   pointer-events: none;
 }
 .di-lifetime.unknown {
+  fill: none;
   stroke: var(--muted);
+  stroke-width: var(--stroke);
   opacity: 0.6;
 }
 .pk [data-change='removed'] .di-lifetime {
-  stroke: var(--muted);
+  fill: var(--muted);
+}
+.pk [data-change='removed'] .di-lifetime.unknown {
+  fill: none;
 }
 .di-zone {
   fill: transparent;

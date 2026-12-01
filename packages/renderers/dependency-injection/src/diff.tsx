@@ -31,7 +31,7 @@ import type {accepts} from './accepts.js'
 import {unitParts} from './model.js'
 import {capitalize, createDiDiff, type DiDependencyChange, type DiDiff, type DiDiffUnit} from './diff-model.js'
 import {diMetrics, monoAdvance, sansAdvance} from './geometry.js'
-import {lifetimeDash, markSpan} from './lifetime-mark.js'
+import {lifetimePattern, markSpan} from './lifetime-mark.js'
 import {facetNouns, type DiFacetChange} from './facets.js'
 import {
   LifetimeMark,
@@ -358,7 +358,7 @@ function DiffCard({
         lifetime={unit.lifetime}
         top={top + markSpan.top}
         bottom={top + card.text.markBottom}
-        dash={lifetimeDash(unit.lifetime, card.text.markBottom - markSpan.top)}
+        pattern={lifetimePattern(unit.lifetime, card.text.markBottom - markSpan.top)}
       />
       {!unit.registrationId && pill && <LifetimePill box={pill} selected={false} />}
       <g className="di-card-text" aria-hidden="true" ref={text}>

@@ -1,7 +1,7 @@
 import type {ChangeStatus, DependencyInjectionExtraction} from '@githubnext/projections-schemas'
 import {smoothstep, stepProgress, unscheduledWindow, type ComparisonModel, type ScheduledStep} from '@githubnext/projections-renderer-kit'
 import {diMetrics} from './geometry.js'
-import {lifetimeDash, markSpan} from './lifetime-mark.js'
+import {lifetimePattern, markSpan, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiUnit, Lifetime} from './model.js'
 import {diUnion} from './union.js'
 
@@ -18,8 +18,8 @@ export interface DiUnitFrame {
   /** How far the unit's own step has gone, 0 to 1: a changed lifetime or implementation crossfades over it. */
   local: number
   lifetime: Lifetime
-  /** The lifetime mark's dash pattern, morphing from Before's lifetime to After's over the unit's step (`lifetimeDash`). */
-  dash: [number, number]
+  /** The lifetime mark's blocks, morphing from Before's lifetime to After's over the unit's step (`lifetimePattern`). */
+  pattern: LifetimePattern
 }
 
 export interface DiLinkFrame {
@@ -128,7 +128,7 @@ export function createDiTransition(
           // Only a unit in both revisions that a step changes crossfades; it is settled exactly outside its window.
           local: a && b && stepOf.has(unitPart.get(id)!) ? (local < 1e-9 ? 0 : local > 1 - 1e-9 ? 1 : local) : 1,
           lifetime: unit.lifetime,
-          dash: morphDash(a?.lifetime ?? unit.lifetime, b?.lifetime ?? unit.lifetime, local),
+          pattern: markPattern(a?.lifetime ?? unit.lifetime, b?.lifetime ?? unit.lifetime, local),
         }
       })
       .filter(unit => unit.opacity > 0)
@@ -172,11 +172,8 @@ export function createDiTransition(
   })
 }
 
-/** The lifetime mark's dash between two lifetimes, `local` of the way from `from` to `to`; exactly either at the ends. */
-function morphDash(from: Lifetime, to: Lifetime, local: number): [number, number] {
+/** The lifetime mark's pattern between two lifetimes, `local` of the way from `from` to `to`; exactly either at the ends. */
+function markPattern(from: Lifetime, to: Lifetime, local: number): LifetimePattern {
   const length = markSpan.bottom - markSpan.top
-  const [a, b] = [lifetimeDash(from, length), lifetimeDash(to, length)]
-  if (local <= 0 || from === to) return local >= 1 ? b : a
-  if (local >= 1) return b
-  return [a[0] + (b[0] - a[0]) * local, a[1] + (b[1] - a[1]) * local]
+  return morphPattern(lifetimePattern(from, length), lifetimePattern(to, length), from === to ? 0 : local)
 }

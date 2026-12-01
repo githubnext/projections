@@ -28,7 +28,7 @@ import {lifetimeNames} from './facets.js'
 import type {DiUnit, Lifetime} from './model.js'
 import type {DiLinkFrame} from './transition.js'
 import {advance, rightX, textGap, textX} from './geometry.js'
-import {lifetimeMark} from './lifetime-mark.js'
+import {lifetimeBlocks, lifetimeMark, type LifetimePattern} from './lifetime-mark.js'
 
 export {
   advance,
@@ -407,38 +407,45 @@ export function LinkView({
 
 /**
  * The lifetime mark beside a card's kind and name lines, from `top` to `bottom` (card units from the card's centre):
- * solid for a singleton, dashed for scoped, dotted for transient (`dash`, see `lifetimeDash`). Round caps make the
- * dots round; the stroke is inset by half its width at each end, so the mark spans exactly `top` to `bottom`.
+ * its blocks as `pattern` lays them (see `lifetimePattern`), one tall block for a singleton, two for scoped, four for
+ * transient, hollow when no registration resolves the implementation.
  */
-export function LifetimeMark({lifetime, top, bottom, dash}: {lifetime: Lifetime; top: number; bottom: number; dash: [number, number]}) {
-  const inset = lifetimeMark.stroke / 2
+export function LifetimeMark({
+  lifetime,
+  top,
+  bottom,
+  pattern,
+}: {
+  lifetime: Lifetime
+  top: number
+  bottom: number
+  pattern: LifetimePattern
+}) {
+  const length = bottom - top
   return (
-    <line
-      className={`di-lifetime ${lifetime}`}
-      aria-hidden="true"
-      x1={lifetimeMark.x}
-      x2={lifetimeMark.x}
-      y1={top + inset}
-      y2={bottom - inset}
-      strokeWidth={lifetimeMark.stroke}
-      strokeDasharray={`${dash[0].toFixed(2)} ${dash[1].toFixed(2)}`}
-    />
+    <g className={`di-lifetime ${lifetime}`} aria-hidden="true">
+      {lifetimeBlocks(pattern, length).map(({y, height}) => (
+        <rect
+          key={y.toFixed(3)}
+          x={lifetimeMark.x - lifetimeMark.width / 2}
+          y={top + y}
+          width={lifetimeMark.width}
+          height={height}
+          rx={Math.min(lifetimeMark.radius, height / 2)}
+        />
+      ))}
+    </g>
   )
 }
 
 /**
- * The key the host draws once beside every pane, on one line: each lifetime's
- * swatch is its mark (solid, dashed or dotted) and its meaning is short (the
- * registration's accessible label says it in full, `lifetimeDescription`),
- * then the link styles beyond a plain constructor dependency that the
- * composition draws.
+ * The key the host draws once beside every pane, on one line: the link styles beyond a plain constructor dependency
+ * that the composition draws. Lifetimes need none: each card names its lifetime beside its kind line, and its mark
+ * (`LifetimeMark`) counts the instances it makes.
  */
 export function diLegend(runtimeResolution: boolean, aliases = false): RendererLegend {
   return {
     items: [
-      {label: `${lifetimeNames.singleton}: one per app`, token: 'color-fg', shape: 'line'},
-      {label: `${lifetimeNames.scoped}: one per scope`, token: 'color-fg', shape: 'dashed'},
-      {label: `${lifetimeNames.transient}: one per injection`, token: 'color-fg', shape: 'dotted'},
       ...(runtimeResolution ? [{label: 'Resolved at runtime', token: 'color-fg-muted' as const, shape: 'dashed' as const}] : []),
       ...(aliases ? [{label: 'Alias: the same instance', token: 'color-fg-muted' as const, shape: 'dotted' as const}] : []),
     ],

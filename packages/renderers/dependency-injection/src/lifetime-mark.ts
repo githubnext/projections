@@ -2,30 +2,46 @@ import {halfWidth, kindBaseline, labelBaseline} from './geometry.js'
 import type {Lifetime} from './model.js'
 
 /**
- * The lifetime mark: a vertical stroke inset from the card's left side, beside the kind and name lines, solid for a
- * singleton, dashed for scoped and dotted for transient (`lifetimeDash`). `x` is its centre from the card's centre,
- * `stroke` its width; it runs from the kind line's cap height (`capHeight` above its baseline) to the name's baseline.
+ * The lifetime mark: a small icon inset from the card's left side, beside the kind and name lines, of rounded blocks
+ * stacked down its height, as many as the lifetime makes instances (`lifetimeBlocks`): one tall block for a singleton
+ * (one per app), two for scoped (one per scope), four small ones for transient (one per injection), and one hollow
+ * block for an implementation no registration resolves. `x` is its centre from the card's centre, `width` its width;
+ * it runs from the kind line's cap height (`capHeight` above its baseline) to the name's baseline.
  */
-export const lifetimeMark = {x: -halfWidth + 14, stroke: 3, capHeight: 9}
+export const lifetimeMark = {x: -halfWidth + 14, width: 7, gap: 2.5, radius: 2, capHeight: 9}
 /** The lifetime mark's top and bottom on a card with one kind line and one name line, from the card's top. */
 export const markSpan = {top: kindBaseline - lifetimeMark.capHeight, bottom: labelBaseline}
 
-/**
- * The lifetime mark's dash pattern for a mark `length` card units long, drawn with round caps from
- * `stroke / 2` inside each end so it spans exactly that length: one solid stroke for a singleton, dashes for
- * scoped (one instance per scope; at least two, about 10 units long), round dots for transient (a new one each time), and sparse dots for an
- * implementation no registration resolves. Patterns of one length interpolate smoothly into each other.
- */
-export function lifetimeDash(lifetime: Lifetime, length: number): [number, number] {
-  const run = Math.max(0, length - lifetimeMark.stroke)
-  if (lifetime === 'singleton') return [run, 0]
-  if (lifetime === 'scoped') {
-    // Dashes about 10 units long, at least two, 5 apart: long enough beside the round dots never to read as them.
-    const gap = 5
-    const dashes = Math.max(2, Math.round((length + gap) / (10 + gap)))
-    return [Math.max(0, (length - (dashes - 1) * gap) / dashes - lifetimeMark.stroke), gap + lifetimeMark.stroke]
+/** How many blocks a lifetime's mark stacks. */
+const blockCount: Record<Lifetime, number> = {singleton: 1, scoped: 2, transient: 4, unknown: 1}
+
+/** A mark's blocks as a repeating pattern: each `block` tall, one starting every `period`, from the mark's top. */
+export interface LifetimePattern {
+  block: number
+  period: number
+}
+
+/** The pattern of a lifetime's mark `length` card units long: its blocks fill it exactly, a gap apart. */
+export function lifetimePattern(lifetime: Lifetime, length: number): LifetimePattern {
+  const count = blockCount[lifetime]
+  const block = Math.max(0, (length - (count - 1) * lifetimeMark.gap) / count)
+  return {block, period: block + lifetimeMark.gap}
+}
+
+/** A mark's pattern `local` of the way from one lifetime's to another's: exactly either at the ends. */
+export function morphPattern(from: LifetimePattern, to: LifetimePattern, local: number): LifetimePattern {
+  if (local <= 0) return from
+  if (local >= 1) return to
+  return {block: from.block + (to.block - from.block) * local, period: from.period + (to.period - from.period) * local}
+}
+
+/** The blocks a pattern draws down a mark `length` long, each its top from the mark's top and its height. */
+export function lifetimeBlocks(pattern: LifetimePattern, length: number): {y: number; height: number}[] {
+  const blocks: {y: number; height: number}[] = []
+  if (pattern.period <= 0) return blocks
+  for (let y = 0; y < length - 0.01 && blocks.length < 16; y += pattern.period) {
+    const height = Math.min(pattern.block, length - y)
+    if (height > 0.01) blocks.push({y, height})
   }
-  const spacing = lifetime === 'transient' ? 6.5 : 10
-  const dots = Math.max(2, Math.round(run / spacing) + 1)
-  return [0, run / (dots - 1)]
+  return blocks
 }

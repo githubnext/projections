@@ -70,7 +70,7 @@ export function build(ctx: RoutingContext, segment: Segment): void {
   // On a grid, whose courses around the cards go around them all (see `snapToGrid`), a route around the cards takes a
   // corridor between them where there is one, else one S like any other.
   const gridded = segment.around && ctx.input.grid
-  if (gridded && corridor(ctx, segment, own)) return
+  if (gridded && corridor(ctx, segment, own)) return unbend(segment)
   for (const [gapFrom, gapTo] of segment.around && !gridded ? [] : candidates) {
     const from = Math.max(gapFrom, tail),
       to = gapTo
@@ -87,12 +87,18 @@ export function build(ctx: RoutingContext, segment: Segment): void {
       return
     }
   }
-  delete segment.bend
-  delete segment.band
+  unbend(segment)
   // Past cards in the way: an S into a clear corridor between them, straight along it, and an S into the port,
   // through the corridor that crosses fewest routes sharing an end with this one, then the shortest.
   if (!segment.around && corridor(ctx, segment, own)) return
   segment.route = elkCourse(ctx, segment, own)
+}
+
+/** Forgets a segment's S (its band, turns and track): its route goes through a corridor or along ELK's course. */
+function unbend(segment: Segment): void {
+  delete segment.bend
+  delete segment.band
+  delete segment.track
 }
 
 /** Routes `segment` through a corridor between cards (see `corridorRoute`), if one is clear; whether it did. */

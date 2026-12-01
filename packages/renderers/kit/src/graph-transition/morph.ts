@@ -57,9 +57,25 @@ export function smoothJoins(route: Spline): Spline {
       outLength = Math.hypot(after.x - joint.x, after.y - joint.y)
     if (inLength < 1e-6 || outLength < 1e-6) continue
     // A join beside a stretch shorter than a unit has no meaningful tangent of its own: turning a long neighbour's
-    // handle onto it would throw that neighbour out of shape.
+    // handle onto it would throw that neighbour out of shape, so the short stretch's handle turns onto the long one's.
     const chord = (from: number) => Math.hypot(result[from + 3]!.x - result[from]!.x, result[from + 3]!.y - result[from]!.y)
-    if (chord(index - 3) < 1 || (index + 3 < result.length && chord(index) < 1)) continue
+    const shortBefore = chord(index - 3) < 1,
+      shortAfter = index + 3 < result.length && chord(index) < 1
+    if (shortBefore && shortAfter) continue
+    if (shortBefore) {
+      result[index - 1] = {
+        x: joint.x - ((after.x - joint.x) / outLength) * inLength,
+        y: joint.y - ((after.y - joint.y) / outLength) * inLength,
+      }
+      continue
+    }
+    if (shortAfter) {
+      result[index + 1] = {
+        x: joint.x + ((joint.x - before.x) / inLength) * outLength,
+        y: joint.y + ((joint.y - before.y) / inLength) * outLength,
+      }
+      continue
+    }
     const direction = {
       x: (joint.x - before.x) / inLength + (after.x - joint.x) / outLength,
       y: (joint.y - before.y) / inLength + (after.y - joint.y) / outLength,

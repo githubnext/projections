@@ -2,6 +2,7 @@
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {crossingWork} from './crossing-work.js'
+import {segmentCrossing} from './segment-crossing.js'
 
 /**
  * Where two routes cross: their sampled courses intersect anywhere but
@@ -143,7 +144,6 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
     crossingWork.proximity++
     return ignore.some(at => Math.hypot(point.x - at.x, point.y - at.y) < radius)
   }
-  const cross = (o: Point, p: Point, q: Point) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
   // A group of `pa`'s runs is tested only against the groups of `pb` its bounds reach, a run only against their runs
   // its bounds reach, and each segment only against those its own bounds reach: the same pairs, in the same order, as
   // testing every segment against every run.
@@ -175,25 +175,10 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
             crossingWork.compared++
             const b1 = pb[j]!,
               b2 = pb[j + 1]!
-            const d1 = cross(b1, b2, a1),
-              d2 = cross(b1, b2, a2)
-            if (!(d1 * d2 < 0)) continue
-            const d3 = cross(a1, a2, b1),
-              d4 = cross(a1, a2, b2)
-            if (!(d3 * d4 < 0)) continue
-            // A proper crossing: each passes from one side of the other to the other. Routes that run together (a shared
-            // trunk) or touch where they part are collinear there and never cross. Segments near an ignored point don't
-            // count; that is tested last, as crossings are rare and the test is not.
-            const product = Math.hypot(a2.x - a1.x, a2.y - a1.y) * Math.hypot(b2.x - b1.x, b2.y - b1.y)
-            if (
-              Math.min(Math.abs(d1), Math.abs(d2), Math.abs(d3), Math.abs(d4)) > 1e-6 * Math.max(1, product) &&
-              !near(a1) &&
-              !near(a2) &&
-              !near(b1) &&
-              !near(b2)
-            ) {
-              const t = d1 / (d1 - d2)
-              result.push({x: a1.x + (a2.x - a1.x) * t, y: a1.y + (a2.y - a1.y) * t})
+            const met = segmentCrossing(pa, i, pb, j)
+            // Segments near an ignored point don't count; that is tested last, as crossings are rare and the test is not.
+            if (met && !near(a1) && !near(a2) && !near(b1) && !near(b2)) {
+              result.push(met)
               if (first) return result
             }
           }

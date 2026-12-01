@@ -1,6 +1,6 @@
 // Routes converging on one card never cross: they turn early or late, swap trunks, take another way, or swap ports.
 import {routeRadius} from '../../routes/s-bend.js'
-import {routesCross} from '../../routes/crossings.js'
+import {routeCrossings, routesCross} from '../../routes/crossings.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
@@ -32,12 +32,13 @@ export function untangleConverging(ctx: RoutingContext): void {
             changed = true
             continue
           }
-          // Only if nothing else helps do neighbouring ports change places.
+          // Only if nothing else helps do neighbouring ports change places: kept where the pair then crosses less often.
           if (j === i + 1) {
+            const was = crossings(a, b)
             ordered[i] = b
             ordered[j] = a
             assign(ctx, target, ordered)
-            if (!crosses(b, a)) {
+            if (crossings(b, a) < was) {
               changed = true
               continue
             }
@@ -52,8 +53,15 @@ export function untangleConverging(ctx: RoutingContext): void {
   }
 }
 
+const ignored = (a: Segment, b: Segment) => [a.end!, b.end!, ...(a.from === b.from ? [a.start] : [])]
+
 function crosses(a: Segment, b: Segment): boolean {
-  return routesCross(a.route!, b.route!, [a.end!, b.end!, ...(a.from === b.from ? [a.start] : [])], a.from === b.from ? 6 : 3)
+  return routesCross(a.route!, b.route!, ignored(a, b), a.from === b.from ? 6 : 3)
+}
+
+/** How often two routes into one card cross. */
+function crossings(a: Segment, b: Segment): number {
+  return routeCrossings(a.route!, b.route!, ignored(a, b), a.from === b.from ? 6 : 3).length
 }
 
 /** One route's turns moved early or late in its band, keeping the widest turns the band allows, then tighter ones. */
@@ -62,24 +70,7 @@ function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
   const others = () => ctx.crossingsOf(a) + ctx.crossingsOf(b) - 2 * Number(crosses(a, b))
   const before = others()
   const fixed = () => !crosses(a, b) && others() <= before
-  for (const segment of [a, b]) {
-    if (!segment.band) continue
-    const saved = segment.run
-    const [low, high] = segment.band
-    const middle = (low + high) / 2
-    // Where its run is now: where it was moved, or the band's middle shifted by its track.
-    const now = saved ?? middle + (segment.track ?? 0)
-    // Early or late in its band, keeping full turns, at least a track from where it is.
-    for (const run of [Math.min(middle, low + routeRadius), Math.max(middle, high - routeRadius)]) {
-      if (Math.abs(run - now) < trackSpacing) continue
-      segment.run = run
-      build(ctx, segment)
-      if (fixed() || recorridor(ctx, segment === a ? b : a, fixed)) return true
-    }
-    if (saved === undefined) delete segment.run
-    else segment.run = saved
-    build(ctx, segment)
-  }
+  for (const segment of [a, b]) if (shift(ctx, segment, segment === a ? b : a, fixed)) return true
   // Or their trunks change places, so the routes leaving each port the same way still turn together.
   if (a.band && b.band && swapTrunks(ctx, a, b) && fixed()) return true
   // Or one gives up turning with its card's trunk, for a later gap; or, last, follows ELK's course around the cards.
@@ -88,12 +79,34 @@ function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
       if (segment[flag]) continue
       segment[flag] = true
       build(ctx, segment)
-      if (fixed()) return true
+      // A later gap may be wider than the first: its own early or late turns may clear what its middle doesn't.
+      if (fixed() || (flag === 'late' && shift(ctx, segment, segment === a ? b : a, fixed))) return true
       if (flag === 'late') delete segment.late
       else delete segment.around
       build(ctx, segment)
     }
   }
+  return false
+}
+
+/** `segment`'s run moved early or late in its band, keeping full turns; whether that untangled the pair (else it's put back). */
+function shift(ctx: RoutingContext, segment: Segment, other: Segment, fixed: () => boolean): boolean {
+  if (!segment.band) return false
+  const saved = segment.run
+  const [low, high] = segment.band
+  const middle = (low + high) / 2
+  // Where its run is now: where it was moved, or the band's middle shifted by its track.
+  const now = saved ?? middle + (segment.track ?? 0)
+  // Early or late in its band, keeping full turns, at least a track from where it is.
+  for (const run of [Math.min(middle, low + routeRadius), Math.max(middle, high - routeRadius)]) {
+    if (Math.abs(run - now) < trackSpacing) continue
+    segment.run = run
+    build(ctx, segment)
+    if (fixed() || recorridor(ctx, other, fixed)) return true
+  }
+  if (saved === undefined) delete segment.run
+  else segment.run = saved
+  build(ctx, segment)
   return false
 }
 

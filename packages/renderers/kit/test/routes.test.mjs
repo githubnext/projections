@@ -93,10 +93,11 @@ const scenarios = [
   ['service-platform', {}],
   ['platform', {compound: true}],
   ['nuget', {orientation: 'horizontal'}],
+  ['terraform-deployment', infrastructure],
 ]
 // Scrubbed frame by frame, both ways: every scenario, and the homepage's Infrastructure example, whose crowded gaps hid
 // routes under others while they moved.
-const scrubbed = [...scenarios, ['terraform-deployment', infrastructure]]
+const scrubbed = scenarios
 const axisOf = options => (options.orientation === 'horizontal' ? {x: 1, y: 0} : {x: 0, y: 1})
 
 /** Cards a route passes through (other than its own), or within the router's clearance of. */
@@ -558,9 +559,10 @@ test("diff mode, as drafted: every stretch an axis-aligned line or a quarter cir
   }
 })
 
+const length = (axis, size) => (axis.y ? size.width : size.height)
+
 test('ports on a side divide it evenly (two routes enter at its thirds), clear of its corners, in the order the routes come from; a lone route meets the middle', async () => {
-  const subjects = [...scenarios, ['nuget', {orientation: 'horizontal'}]]
-  for (const [name, options] of subjects) {
+  for (const [name, options] of scenarios) {
     const axis = axisOf(options)
     const across = point => (axis.y ? point.x : point.y)
     const [before, after] = await Promise.all([fixture(`${name}-before`), fixture(`${name}-after`)])
@@ -589,24 +591,41 @@ test('ports on a side divide it evenly (two routes enter at its thirds), clear o
       for (const [target, list] of into) {
         const point = layout.points.get(target),
           size = layout.sizes.get(target)
-        // In the order the routes come from: where they leave their sources.
-        const ordered = [...list].toSorted((a, b) => across(a.route[0]) - across(b.route[0]))
-        const ports = ordered.map(({route}) => across(route.at(-1)))
-        // Routes from one source share a port and may take either order.
-        const distinct = ordered.every(
-          (item, index) => !index || Math.abs(across(item.route[0]) - across(ordered[index - 1].route[0])) > 0.5,
-        )
-        const length = axis.y ? size.width : size.height
+        // In the order the routes come from: two routes stand, where the later of them turns for its port, in the order
+        // of their ports (for direct routes turning in one gap: where they leave their sources). Routes still on one leg
+        // there (from one source, or down one corridor) may take either order, and two that must cross have none.
+        const along = spot => spot.x * axis.x + spot.y * axis.y
+        const turning = route => {
+          const port = across(route.at(-1))
+          const legs = straightSegments(route).filter(
+            segment =>
+              Math.abs(segment.direction.x * axis.x + segment.direction.y * axis.y) > 0.9999 && Math.abs(across(segment.from) - port) > 0.5,
+          )
+          return along(legs.length ? legs.at(-1).to : route[0])
+        }
+        const at = (route, level) => across(sampleSpline(route, 3).find(spot => along(spot) >= level - 1e-6) ?? route.at(-1))
+        const ports = list.map(({route}) => across(route.at(-1)))
         const issues = portIssues(
-          distinct ? ports : ports.toSorted((a, b) => a - b),
+          ports.toSorted((a, b) => a - b),
           across(point),
-          length,
-          length / (ports.length + 1),
+          length(axis, size),
+          length(axis, size) / (ports.length + 1),
           portInset,
         )
+        for (const [i, p] of list.entries()) {
+          for (const q of list.slice(i + 1)) {
+            if (routesCross(p.route, q.route, [p.route.at(-1), q.route.at(-1)], 3)) continue
+            const level = Math.max(turning(p.route), turning(q.route))
+            const order = at(p.route, level) - at(q.route, level)
+            if (Math.abs(order) > 0.5 && Math.sign(order) !== Math.sign(across(p.route.at(-1)) - across(q.route.at(-1)))) {
+              issues.push(`${p.edge.id} and ${q.edge.id} not in the order they come from`)
+            }
+          }
+        }
+        const sideLength = length(axis, size)
         // As far apart as the side allows: its equal parts, or as many as fit between the corners' insets.
         const sorted = ports.toSorted((a, b) => a - b)
-        const step = Math.min(length / (ports.length + 1), (length - 2 * portInset) / (ports.length - 1))
+        const step = Math.min(sideLength / (ports.length + 1), (sideLength - 2 * portInset) / (ports.length - 1))
         if (ports.length > 1 && Math.abs(sorted[1] - sorted[0] - step) > 0.5) {
           issues.push(`spacing ${(sorted[1] - sorted[0]).toFixed(1)}, not ${step.toFixed(1)}`)
         }

@@ -1,26 +1,23 @@
 # JUnit 4 to JUnit 5 migration tables
 
-These tables are synthetic. They describe an invented project, Larkspur (a
-weather-station service, package `com.example.larkspur`, module
-`larkspur-core`), whose tests move from JUnit 4 to JUnit 5. Every path,
-package, class and build project name is made up, and no project's source or
-recipe output was copied. The only real names are public libraries' Maven
-coordinates and types (`junit:junit`, `org.junit.jupiter`, `org.mockito`,
-`org.hamcrest`).
+This fixture contains synthetic OpenRewrite data tables for an invented
+weather-station service called Larkspur (package `com.example.larkspur`, module
+`larkspur-core`) migrating its tests from JUnit 4 to JUnit 5. All paths,
+packages, classes, and build project names are fabricated rather than copied
+from any real repository; only public library Maven coordinates and types
+(`junit:junit`, `org.junit.jupiter`, `org.mockito`, `org.hamcrest`) are real.
 
-`before/rewrite/` and `after/rewrite/` hold the three data tables in the format
-that rewrite-maven-plugin's `dryRun -Drewrite.exportDatatables=true` exports:
-- `# @name` comment lines, then a header of the tables' field names;
-- `TypeUses` and `MethodCalls`, as `FindTypes` and `FindMethods` would report;
-- `DependenciesInUse`, as `DependencyInsight` would report.
+`before/rewrite/` and `after/rewrite/` store the three CSV tables in the format
+exported by rewrite-maven-plugin's `dryRun -Drewrite.exportDatatables=true`,
+with `# @name` comment lines above a field-name header: `TypeUses` and
+`MethodCalls` as `FindTypes` and `FindMethods` emit them, plus
+`DependenciesInUse` as `DependencyInsight` emits it.
 
-The migration covers:
-- `Assert` replaced by `Assertions`;
-- `@Before` replaced by `@BeforeEach`;
-- a `TemporaryFolder` rule, built with its nested `Builder`, replaced by `@TempDir`;
-- a Parameterized runner replaced by `@ParameterizedTest`;
-- a Mockito upgrade;
-- Hamcrest and Mockito uses that don't change.
+Across the migration, `Assert` moves to `Assertions`, `@Before` to
+`@BeforeEach`, a `TemporaryFolder` rule built via its nested `Builder` to
+`@TempDir`, and a Parameterized runner to `@ParameterizedTest`. The fixture also
+includes a Mockito upgrade alongside Hamcrest and Mockito usage that stays
+unchanged.
 
-`before.expected.json` and `after.expected.json` are the extractor's golden
-output for each side.
+`before.expected.json` and `after.expected.json` hold the golden extractor
+output for each revision.

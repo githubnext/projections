@@ -26,17 +26,17 @@ pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "OpenRewrite data tables",
-        description: "The external packages each Java source file uses and each build project's dependencies, read from data tables the project's own OpenRewrite or Moderne run exported",
+        description: "External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables",
         schema: SCHEMA,
         renderer: "architecture",
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "tables": "Directory (or array of directories and .csv files) holding the exported data tables; default the one directory with files named after them",
-            "detail": "package (default: each source file's uses of each package) or type (of each type, drawn inside its package)",
-            "packages": "Array of package prefixes to show; default every package the tables name",
-            "projects": "Build project names (DependenciesInUse's projectName) to their module directories, for names that aren't a module's directory name"
+            "tables": "Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables",
+            "detail": "Granularity: package (default, packages used per source file) or type (types drawn inside each package)",
+            "packages": "Array of package prefixes to include; default every package in the tables",
+            "projects": "Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory"
         }),
         template_inputs: None,
         template_execution: None,

@@ -103,23 +103,22 @@ from the data, not the presentation name.)
 
 ### `architecture`
 
-Groups components by module or package. Any `module` or `package` whose only
-relationships are `contains` edges to its children (where each child has no
-other parent) renders as a dashed boundary labeled along its top edge rather
-than a separate card with arrows. All other relationships remain arrows crossing
-boundaries. Containment edges rendered as boundaries aren't counted in the
-summary bar, nor are modules or packages when every one of them is drawn as a
-boundary.
+Groups components by module or package. When a `module` or `package` has only
+`contains` relationships to children that have no other parent, it renders as a
+dashed boundary labeled along its top edge instead of a separate card with
+arrows. All other relationships remain arrows crossing those boundaries.
+Boundary containment edges are left out of the summary bar, as are modules or
+packages when every one of them renders as a boundary.
 
-A single revision with up to 60 components renders fully expanded; larger graphs
+Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
-anything open. In comparisons over 40 components—or single revisions over 60,
-which would be slow to lay out whole—unchanged boundaries collapse into summary
-cards showing the boundary's name, kind and count (`extractors`,
-`Module · 31 components`) while preserving the boundary's own `data` (subtitle,
-size, color). Incoming and outgoing edges merge onto the summary card, one arrow
-per pair of cards. Any boundary containing a changed item, touched by a changed
-relationship, or holding a host-focused item stays open.
+anything open. Above 40 components in a comparison (or 60 in a single revision,
+where full layout gets slow), unchanged boundaries fold into summary cards with
+the boundary's name, kind, and count (`extractors`, `Module · 31 components`)
+while keeping its `data` (subtitle, size, color). Incoming and outgoing edges
+merge onto the summary card as one arrow per pair of cards. Any boundary holding
+a changed item, touched by a changed relationship, or containing a host-focused
+item stays open.
 
 Collapsed summary cards show an expand icon in the corner: click, double-click,
 or press Enter/Space on the card (or an arrow attached to it) to expand it, and

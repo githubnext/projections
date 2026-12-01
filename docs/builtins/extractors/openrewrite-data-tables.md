@@ -1,21 +1,16 @@
 # OpenRewrite data tables
 
-This extractor reads the data tables a project's own
-[OpenRewrite](https://docs.openrewrite.org/) or Moderne run exported, and maps
-them to a graph:
+This extractor builds a graph from CSV data tables exported by
+[OpenRewrite](https://docs.openrewrite.org/) or Moderne, mapping which external
+packages (or types) each Java source file uses in its build module and which
+artifacts each build project resolves. Across a pull request, such as a
+recipe-driven framework migration, it shows the change structurally: which
+packages each file stopped and started using, and which artifacts were removed
+or added.
 
-- which external packages (or types) each Java source file uses, grouped in its
-  build module;
-- which artifacts each build project resolves.
-
-Compared across a pull request, such as a framework migration a recipe
-generated, it shows the migration as structure instead of text: which packages
-each file stopped and started using, and which artifacts went away or arrived.
-
-It runs nothing. It reads CSV files from the revision with Projections' own
-parser, and pulls in no third-party code: no JVM, no build, no download, and no
-call to Moderne. Producing the tables is up to the project: its own OpenRewrite
-plugin run, or its own Moderne export.
+Projections reads the CSV files directly from the revision with its own parser:
+no third-party code, JVM, build, downloads, or calls to Moderne. Your
+OpenRewrite plugin run or Moderne export produces the tables.
 
 <!-- generated: facts -->
 
@@ -32,30 +27,28 @@ plugin run, or its own Moderne export.
 
 ## When to use it
 
-Use it to review changes to Java code whose meaning depends on types: framework
-and library migrations (JUnit 4 to 5, `javax` to `jakarta`, one logging API to
-another), API deprecations, and dependency upgrades.
+Use this extractor when reviewing Java changes where types matter: framework and
+library migrations (JUnit 4 to 5, `javax` to `jakarta`, switching logging APIs),
+API deprecations, and dependency upgrades.
 
-OpenRewrite builds its tables from type-attributed source. A call through a
-static import, such as `assertTrue(…)`, is attributed to the type that declares
-it, so the projection can tell `org.junit.Assert` from
-`org.junit.jupiter.api.Assertions` even though the line reads the same before
-and after.
+Because OpenRewrite builds its tables from type-attributed source, a statically
+imported call like `assertTrue(…)` resolves to the type that declares it. Even
+when the call site looks identical in a text diff, the projection distinguishes
+`org.junit.Assert` from `org.junit.jupiter.api.Assertions`.
 
 ## Produce the tables
 
-The tables come from three of OpenRewrite's search recipes, run with data-table
-export turned on:
+Export data tables from three OpenRewrite search recipes:
 
 <!-- prettier-ignore -->
-| Recipe | Data table it writes |
+| Recipe | Data table |
 |---|---|
 | `org.openrewrite.java.search.FindTypes` | `org.openrewrite.java.table.TypeUses` |
 | `org.openrewrite.java.search.FindMethods` | `org.openrewrite.java.table.MethodCalls` |
 | `org.openrewrite.maven.search.DependencyInsight` or `org.openrewrite.gradle.search.DependencyInsight` | `org.openrewrite.maven.table.DependenciesInUse` |
 
-List the packages you want to see in a declarative recipe, for example
-`rewrite.yml` at the project's root:
+Group the packages you care about into a declarative recipe, such as
+`rewrite.yml` at the project root:
 
 ```yaml
 ---
@@ -72,8 +65,8 @@ recipeList:
       artifactIdPattern: "*"
 ```
 
-Then run the recipe with export turned on. Use whichever plugin version your
-build already uses:
+Run the recipe with data-table export enabled, using whichever plugin version
+your build already configures:
 
 - **Maven:**
 
@@ -82,30 +75,29 @@ build already uses:
     -Drewrite.activeRecipes=com.example.ApiUsage -Drewrite.exportDatatables=true
   ```
 
-  The plugin writes the tables to `target/rewrite/datatables/<timestamp>/`.
+  Tables are written to `target/rewrite/datatables/<timestamp>/`.
 
-- **Gradle:** set `exportDatatables = true` in the `rewrite { }` block and run
-  `rewriteDryRun`. The plugin writes the tables to
+- **Gradle:** add `exportDatatables = true` to your `rewrite { }` block and run
+  `rewriteDryRun`. Tables are written to
   `<build directory>/reports/rewrite/datatables/<timestamp>/`.
-- **Moderne:** export each data table as CSV, and name each file after its
-  table, as in the table below.
+- **Moderne:** export each table as CSV and name each file after its table (see
+  below).
 
-Copy the CSV files into a directory that Git doesn't ignore, such as
-`.github/projections/openrewrite/`. Then commit them with the change they
-describe, or have CI write them before Projections runs. Projections reads only
-the revision's files, and a `target/` or `build/` directory is usually ignored.
+Projections reads only the files Git doesn't ignore, and `target/` and `build/`
+usually are ignored. Copy the CSV files into a directory Git keeps, like
+`.github/projections/openrewrite/`, and commit them alongside the change, or
+have CI generate them before Projections runs.
 
 ## What it reads
 
-Each CSV file in the `tables` directories is one table. A file is identified by
-the `# @name …` line the plugins write above its header, or else by its file
-name: the table's class, such as `org.openrewrite.java.table.TypeUses.csv`, or
-its simple name, such as `TypeUses.csv`. Files for other tables are ignored, and
-listed in the extraction's `metadata.ignoredFiles`.
+Each CSV file in the `tables` directories represents one table. The extractor
+identifies a file from the `# @name …` comment line above its header, or falls
+back to its filename: either the table's class name
+(`org.openrewrite.java.table.TypeUses.csv`) or its simple name (`TypeUses.csv`).
+Files for other tables are skipped and recorded in `metadata.ignoredFiles`.
 
-Columns are matched by OpenRewrite's own names: the table row's field name,
-which the plugins write as the header, or its display name. Other columns are
-ignored.
+Columns match either OpenRewrite's field name (which the plugins write in the
+header) or its display name; extra columns are ignored.
 
 <!-- prettier-ignore -->
 | Table | Columns read (field name / display name) |
@@ -114,25 +106,25 @@ ignored.
 | `MethodCalls` | `sourceFile` / `Source file`, `className` / `Class name`, `methodName` / `Method name` |
 | `DependenciesInUse` | `projectName` / `Project name`, `sourceSet` / `Source set`, `groupId` / `Group`, `artifactId` / `Artifact`, `version` / `Version`, `scope` / `Scope` |
 
-Any subset of the three tables is enough; `metadata.missingTables` names the
-ones it didn't find. A table missing a column fails the extraction with an error
-that names the file, the missing column and the columns the file has.
+Any subset of the three tables works; `metadata.missingTables` lists the absent
+ones. A missing column fails extraction with an error naming the file, the
+missing column, and the columns present.
 
-The graph it builds:
+From those rows, the extractor builds these entities and relationships:
 
 <!-- prettier-ignore -->
 | Item | Kind | Notes |
 |---|---|---|
-| A build module | `module` | The directory before a source file's `src/`, or `.`. It contains the module's sources and its build project. |
-| A source file | `source` or `test-source` | `test-source` under `src/test/` (and `src/testFixtures/`, `src/integrationTest/`, `src/it/`). |
-| A package | `package` | Every package a source uses. |
-| A type | `type` | Only with `detail: "type"`; each package contains its types. |
-| A build project | `project` | As `DependenciesInUse` names it. |
-| An artifact | `artifact` | `groupId:artifactId`, with its `version` (or `versions`, when projects disagree). |
-| `uses` | relationship | A source to a package: `data.types` lists the types it uses, and `data.members` the methods it calls (`Assertions.assertTrue`). With `detail: "type"`, a source to a type, with the methods. |
-| `depends-on` | relationship | A project to an artifact: `data.version` and `data.scope`. |
+| Build module | `module` | The directory before a source file's `src/`, or `.`, containing the module's sources and build project. |
+| Source file | `source` or `test-source` | Uses `test-source` under `src/test/`, `src/testFixtures/`, `src/integrationTest/`, and `src/it/`. |
+| Package | `package` | Every package used by a source file. |
+| Type | `type` | Emitted only with `detail: "type"`; each package contains its types. |
+| Build project | `project` | Named as it appears in `DependenciesInUse`. |
+| Artifact | `artifact` | `groupId:artifactId`, carrying `version` (or `versions` when projects resolve different versions). |
+| `uses` | relationship | From source to package, with `data.types` for referenced types and `data.members` for called methods (`Assertions.assertTrue`). With `detail: "type"`, from source to type with its called methods. |
+| `depends-on` | relationship | From project to artifact, carrying `data.version` and `data.scope`. |
 
-A type with no package (an unresolved type) is left out, and listed in
+Unresolved types with no package are skipped and listed in
 `metadata.unattributedTypes`.
 
 ## Options
@@ -141,49 +133,48 @@ A type with no package (an unresolved type) is left out, and listed in
 <!-- prettier-ignore -->
 | Input | Meaning |
 |---|---|
-| `detail` | package (default: each source file's uses of each package) or type (of each type, drawn inside its package). |
-| `packages` | Array of package prefixes to show; default every package the tables name. |
-| `projects` | Build project names (DependenciesInUse's projectName) to their module directories, for names that aren't a module's directory name. |
-| `tables` | Directory (or array of directories and .csv files) holding the exported data tables; default the one directory with files named after them. |
+| `detail` | Granularity: package (default, packages used per source file) or type (types drawn inside each package). |
+| `packages` | Array of package prefixes to include; default every package in the tables. |
+| `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables. |
 
 <!-- end generated: inputs -->
 
-- **`tables`:** a directory's own CSV files are read, not those in its
-  subdirectories. Without `tables`, the extractor looks for the one directory
-  holding files named after the tables; it's an error when several do.
-- **`detail`:** with `type`, each package is drawn as a boundary around the
-  types used from it.
-- **`packages`:** `["org.junit"]` keeps `org.junit` and `org.junit.jupiter.api`,
-  but not `org.junitpioneer`.
-- **`projects`:** maps names to directories, for example
-  `{"Larkspur Core": "larkspur-core"}`. Without a mapping, a project is placed
-  in the module whose directory has its name, or in the only module. Any project
-  left over is drawn outside the modules and listed in
+- **`tables`:** reads CSV files directly inside each directory without recursing
+  into subdirectories. If you omit `tables`, the extractor looks for the single
+  directory containing files named after the tables, and fails if more than one
+  matches. When a revision doesn't have the paths named in `tables` (for
+  example, because it predates them), the extraction is empty and lists them as
+  missing inputs.
+- **`detail`:** setting `type` draws each package as a boundary around the types
+  used from it.
+- **`packages`:** prefixes match on package boundaries, so `["org.junit"]` keeps
+  `org.junit` and `org.junit.jupiter.api` while excluding `org.junitpioneer`.
+- **`projects`:** maps project names to module directories, such as
+  `{"Larkspur Core": "larkspur-core"}`. Unmapped projects are placed in a module
+  whose directory matches their name, or in the sole module if there is only
+  one. Anything still unmatched renders outside the modules and appears in
   `metadata.unplacedProjects`.
-
-When `tables` names paths that a revision doesn't have (the revision predates
-them), the extraction is empty and lists them as missing inputs.
 
 ## What a comparison shows
 
 The extractor's test fixture and the graph renderer's
-`openrewrite-junit5-migration` scenario hold a synthetic example: the tables of
-an invented project, Larkspur, whose tests move from JUnit 4 to JUnit 5, as
-OpenRewrite's JUnit 5 migration recipes do.
+`openrewrite-junit5-migration` scenario show a synthetic example: an invented
+project, Larkspur, migrating tests from JUnit 4 to JUnit 5 as OpenRewrite's
+JUnit 5 recipes do.
 
-- **Before:** the tests use `org.junit` (`Assert`, `Before`, `Rule`, `Test`),
-  `org.junit.rules` (`TemporaryFolder` and its `Builder`) and
-  `org.junit.runners` (`Parameterized`). The build project depends on
-  `junit:junit` 4.13.2.
-- **After:** those `uses` are removed. New ones go to `org.junit.jupiter.api`,
-  including the statically imported `Assertions` calls,
-  `org.junit.jupiter.api.io` (`TempDir`) and `org.junit.jupiter.params`.
-  `junit:junit` is removed, the JUnit Jupiter and Platform artifacts are added,
-  and `mockito-core`'s version changes. The Mockito and Hamcrest uses don't
-  change.
+Before the change, the tests use `org.junit` (`Assert`, `Before`, `Rule`,
+`Test`), `org.junit.rules` (`TemporaryFolder` and its `Builder`), and
+`org.junit.runners` (`Parameterized`), while the build project depends on
+`junit:junit` 4.13.2. Afterward, those `uses` edges disappear and new ones point
+to `org.junit.jupiter.api` (including statically imported `Assertions` calls),
+`org.junit.jupiter.api.io` (`TempDir`), and `org.junit.jupiter.params`.
+`junit:junit` is replaced by the JUnit Jupiter and Platform artifacts,
+`mockito-core` changes version, and existing Mockito and Hamcrest usage stays
+untouched.
 
-That nothing uses `org.junit` any more is visible at a glance; in the text diff,
-you have to search for it.
+You can see immediately that nothing still references `org.junit`, without
+having to search through the text diff.
 
 ## Start from this definition
 
@@ -200,7 +191,7 @@ you have to search for it.
 
 <!-- end generated: definition -->
 
-To name the tables' directory and show only some packages:
+To point at a specific directory and filter to particular packages:
 
 ```json
 {
@@ -214,21 +205,21 @@ To name the tables' directory and show only some packages:
 
 ## Limitations
 
-- **The tables must match the revision.** Projections doesn't run OpenRewrite,
-  so tables left over from an earlier run describe that run's code. Regenerate
-  them with the change, or produce them in CI.
-- **It shows only what the recipes searched for.** The recipe's type patterns
-  decide what the tables hold. Search the packages the change is about, not
-  `*..*`.
-- **Type attribution is OpenRewrite's.** A run without the project's compiled
-  classes on the classpath attributes fewer calls; the plugins' `dryRun` and
-  `run` goals compile first.
-- **One repository.** The tables of a multi-repository Moderne export must be
-  filtered to one repository's rows first.
+- **Tables must match the revision.** Because Projections never runs
+  OpenRewrite, stale CSV files reflect an older snapshot of the code. Regenerate
+  them alongside your changes or produce them in CI.
+- **Coverage depends on your recipe.** Only packages matching your recipe's type
+  patterns appear in the tables, so target the packages relevant to the change
+  rather than `*..*`.
+- **Type attribution comes from OpenRewrite.** Running without compiled classes
+  on the classpath leaves more calls unattributed; the plugins' `dryRun` and
+  `run` goals compile the project first.
+- **Single repository only.** Filter a multi-repository Moderne export down to
+  one repository's rows before reading it here.
 
 ## Related
 
-- [`architecture` presentation](../renderers/graph.md#architecture): draws
-  modules, and packages in `type` detail, as boundaries.
-- [`spring-di`](spring-di.md): another JVM projection, which runs the
-  application instead.
+- [`architecture` presentation](../renderers/graph.md#architecture): renders
+  modules (and packages in `type` detail) as boundaries.
+- [`spring-di`](spring-di.md): another JVM extractor that runs the application
+  instead of reading exported tables.

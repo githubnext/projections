@@ -588,7 +588,7 @@ A definition to start from:
 
 ## `openrewrite-data-tables`
 
-**OpenRewrite data tables.** The external packages each Java source file uses and each build project's dependencies, read from data tables the project's own OpenRewrite or Moderne run exported. See [its page](../builtins/extractors/openrewrite-data-tables.md).
+**OpenRewrite data tables.** External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables. See [its page](../builtins/extractors/openrewrite-data-tables.md).
 
 - Schema: `graph/v0`
 - Default renderer: `architecture`
@@ -596,10 +596,10 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `detail` | package (default: each source file's uses of each package) or type (of each type, drawn inside its package). |
-| `packages` | Array of package prefixes to show; default every package the tables name. |
-| `projects` | Build project names (DependenciesInUse's projectName) to their module directories, for names that aren't a module's directory name. |
-| `tables` | Directory (or array of directories and .csv files) holding the exported data tables; default the one directory with files named after them. |
+| `detail` | Granularity: package (default, packages used per source file) or type (types drawn inside each package). |
+| `packages` | Array of package prefixes to include; default every package in the tables. |
+| `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables. |
 
 A definition to start from:
 

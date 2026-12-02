@@ -32,15 +32,19 @@ export const code = (text: string) => (
 const signs: Partial<Record<Mark, string>> = {added: '+', removed: '−'}
 const words: Partial<Record<Mark, string>> = {added: 'added: ', removed: 'removed: '}
 
+/** A shown mark in words, for assistive technology: what color and dashes say. */
+export const spoken = (mark: Mark) => (mark === 'unchanged' ? '' : (words[mark] ?? 'changed: '))
+
 /** One value, marked: its sign in the diff (a pane hides it), its change in words for assistive technology. */
 export function Value({mark, frame, strength, children}: {mark: Mark; frame: Frame; strength: number; children: ReactNode}) {
   const shown = shownMark(mark, frame, strength)
   if (shown === 'unchanged') return <span className="gha-value">{children}</span>
   const Tag = shown === 'removed' ? 'del' : shown === 'added' ? 'ins' : 'span'
-  const style: Style = {'--emphasis': frame.side === 'diff' ? 1 : strength}
+  // The diff always marks a change; with highlighting off its hue fades to neutral.
+  const style: Style = {'--emphasis': frame.side === 'diff' ? frame.props.highlighting : strength}
   return (
     <Tag className="gha-value" data-change-hue={shown} style={style}>
-      <span className="sr-only">{words[shown] ?? 'changed: '}</span>
+      <span className="sr-only">{spoken(shown)}</span>
       {frame.side === 'diff' && signs[shown] !== undefined && (
         <span className="gha-sign" aria-hidden="true">
           {signs[shown]}

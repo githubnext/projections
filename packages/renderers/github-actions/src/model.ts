@@ -48,6 +48,8 @@ export interface MatrixData {
   /** `include` or `exclude` as an expression. */
   includeExpression?: string
   excludeExpression?: string
+  /** An `include` or `exclude` entry only a run can match (`include: os: ${{ inputs.os }}`), so the runs are unknown. */
+  unresolved?: string
 }
 
 export interface JobData {
@@ -133,6 +135,7 @@ function matrixData(value: unknown): MatrixData | undefined {
     ...(typeof data.exceeds === 'number' ? {exceeds: data.exceeds} : {}),
     ...(include !== undefined ? {includeExpression: include} : {}),
     ...(exclude !== undefined ? {excludeExpression: exclude} : {}),
+    ...(typeof data.unresolved === 'string' ? {unresolved: data.unresolved} : {}),
   }
 }
 

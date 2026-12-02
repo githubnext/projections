@@ -18,7 +18,7 @@ export function unknownOf(matrix: MatrixData): string | undefined {
   if (dimension?.expression !== undefined) return `${dimension.key}: ${dimension.expression}`
   if (matrix.includeExpression !== undefined) return `include: ${matrix.includeExpression}`
   if (matrix.excludeExpression !== undefined) return `exclude: ${matrix.excludeExpression}`
-  return undefined
+  return matrix.unresolved
 }
 
 /** How the runs are scheduled, when it isn't the default: `fail-fast off`, `at most 2 at once`. */

@@ -54,6 +54,23 @@ pub fn strategy(strategy: Option<&Value>, name: Option<&str>, runs_on: &[String]
     if !known {
         return Some(Value::Object(out));
     }
+    // An `include` or `exclude` entry matches runs by their values, so one that only a run can evaluate on a dimension
+    // (`os: ${{ inputs.os }}`) leaves the runs unknown: describe it rather than guess which it joins or removes.
+    let unresolved = [("include", &include), ("exclude", &exclude)]
+        .into_iter()
+        .find_map(|(which, entries)| {
+            entries.iter().find_map(|entry| {
+                entry
+                    .iter()
+                    .filter(|(key, _)| matrix.get(key.as_str()).is_some_and(Value::is_array))
+                    .find(|(_, value)| has_expression(&text(value)))
+                    .map(|(key, value)| format!("{which}: {key}: {}", text(value)))
+            })
+        });
+    if let Some(unresolved) = unresolved {
+        out.insert("unresolved".into(), Value::String(unresolved));
+        return Some(Value::Object(out));
+    }
     let axes: Vec<(String, Vec<Value>)> = dimensions
         .iter()
         .map(|dimension| {
@@ -214,5 +231,26 @@ mod tests {
         let only = matrix(json!({"matrix": {"include": [{"site": "docs"}, {"site": "blog"}]}}), None, &[]);
         assert_eq!(only["runs"].as_array().unwrap().len(), 2);
         assert!(strategy(Some(&json!({"fail-fast": true})), None, &[]).is_none());
+    }
+
+    #[test]
+    fn an_entry_only_a_run_can_match_leaves_the_runs_unknown() {
+        let os = json!(["ubuntu-latest", "windows-latest"]);
+        let include = matrix(
+            json!({"matrix": {"os": os, "include": [{"os": "${{ inputs.os }}", "x": 1}]}}),
+            None,
+            &[],
+        );
+        assert_eq!(include["unresolved"], "include: os: ${{ inputs.os }}");
+        assert!(include.get("runs").is_none());
+        let exclude = matrix(json!({"matrix": {"os": os, "exclude": [{"os": "${{ inputs.os }}"}]}}), None, &[]);
+        assert_eq!(exclude["unresolved"], "exclude: os: ${{ inputs.os }}");
+        // A value only an `include` adds matches nothing, so it is carried as written.
+        let extra = matrix(
+            json!({"matrix": {"os": os, "include": [{"label": "${{ inputs.label }}"}]}}),
+            None,
+            &[],
+        );
+        assert_eq!(extra["runs"].as_array().unwrap().len(), 2);
     }
 }

@@ -5,11 +5,22 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {revision, type Side} from './model.js'
 import type {Size, Style} from './stage.js'
 
-/** A drawn relationship: its row, and its endpoints as the rows that present them. */
+/**
+ * A drawn relationship: its row, and its endpoints as the rows that present them. One the diff shows rewired between
+ * other jobs is two parts, its old one removed and its new one added, keyed `<id>:before` and `<id>:after`.
+ */
 export interface Link {
   row: EntityChange<Relationship>
+  key: string
   from: string
   to: string
+  part?: 'before' | 'after'
+}
+
+/** A link's change: a rewired part's is its side's, any other its row's. */
+export function linkChange(link: Link): string | undefined {
+  if (link.part !== undefined) return link.part === 'before' ? 'removed' : 'added'
+  return isChanged(link.row) ? classifyChange(link.row) : undefined
 }
 
 export function Arrows({
@@ -27,8 +38,9 @@ export function Arrows({
 }) {
   return (
     <svg className="gha-arrows" width={layout.width} height={layout.height} aria-hidden="true">
-      {links.map(({row, to: target}) => {
-        const route = layout.routes.get(row.id)
+      {links.map(link => {
+        const {row, to: target} = link
+        const route = layout.routes.get(link.key)
         const point = layout.points.get(target)
         const size = sizes.get(target)
         if (!route || route.length < 4 || !point || !size) return null
@@ -38,15 +50,16 @@ export function Arrows({
           width: size.width,
           height: size.height,
         })
-        const emphasis = side === 'diff' ? 1 : strength(row)
+        const emphasis = strength(row)
         const style: Style = {'--emphasis': emphasis}
-        const change = isChanged(row) && emphasis > 0.01 ? classifyChange(row) : 'unchanged'
+        // The diff always marks a change (a removed need stays dashed), its hue fading with highlighting off.
+        const change = (side === 'diff' || emphasis > 0.01 ? linkChange(link) : undefined) ?? 'unchanged'
         return (
           <g
-            key={row.id}
+            key={link.key}
             className="gha-arrow"
             data-entity-id={row.id}
-            data-kind={revision(row, side).kind}
+            data-kind={revision(row, link.part ?? side).kind}
             {...(change !== 'unchanged' ? {'data-change': change} : {})}
             style={style}
           >

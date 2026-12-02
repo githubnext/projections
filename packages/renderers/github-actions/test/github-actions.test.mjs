@@ -218,3 +218,97 @@ test('a matrix only a run knows keeps both revisions’ expressions', () => {
   assert.equal(view.before, a)
   assert.equal(view.after, b)
 })
+
+test('an include or exclude only a run can match leaves the runs unknown', () => {
+  const unresolved = `include: os: $${'{'}{ inputs.os }}`
+  const declared = {
+    runsOn: [],
+    services: [],
+    actions: [],
+    commands: 0,
+    matrix: jobData({data: {matrix: {dimensions: [{key: 'os', values: ['ubuntu-latest']}], unresolved}}}).matrix,
+  }
+  const view = matrixView(declared, declared, 'after')
+  assert.equal(view.kind, 'unknown')
+  assert.equal(view.expression, unresolved)
+})
+
+/** A diff of the matrix fixture with its push filters replaced, and the frame that draws it. */
+async function diffFrame(push, highlighting = 1) {
+  const revision = filters => {
+    const extraction = structuredClone(fixture('matrix/after'))
+    const trigger = entity(extraction, 'trigger:on')
+    trigger.data.events = trigger.data.events.map(event => (event.event === 'push' ? {...event, filters} : event))
+    return extraction
+  }
+  const before = revision(push.before)
+  const after = revision(push.after)
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const props = {
+    model,
+    comparing: true,
+    diff: true,
+    progress: 1,
+    highlighting,
+    emphasis: () => highlighting,
+    selectedId: null,
+    onSelect: () => undefined,
+    controls: {},
+  }
+  return {model, frame: {props, side: 'diff', comparing: true, strength: () => highlighting}}
+}
+
+test('filters keep every pattern in order: a repeated one can leave, and a reordered list reads as old and new', async () => {
+  const {model, frame} = await diffFrame({
+    before: [
+      {key: 'branches', values: ['main', 'nightly']},
+      {key: 'paths', values: ['src/**', '!src/tests/**', 'src/**']},
+    ],
+    after: [
+      {key: 'branches', values: ['nightly', 'main']},
+      {key: 'paths', values: ['src/**', '!src/tests/**']},
+    ],
+  })
+  const row = model.entities.find(item => item.id === 'trigger:on')
+  const markup = renderToStaticMarkup(createElement(TriggerCard, {row, frame}))
+  const marked = tag =>
+    [...markup.matchAll(new RegExp(`<${tag} class="gha-value"[^>]*>.*?<code[^>]*>([^<]*)</code>`, 'gu'))].map(match => match[1])
+  assert.deepEqual(marked('del'), ['main', 'nightly', 'src/**'])
+  assert.deepEqual(marked('ins'), ['nightly', 'main'])
+})
+
+test('with highlighting off the diff still marks a change, its hue faded to neutral', async () => {
+  const {model, frame} = await diffFrame(
+    {before: [{key: 'branches', values: ['main']}], after: [{key: 'branches', values: ['main', 'next']}]},
+    0,
+  )
+  const row = model.entities.find(item => item.id === 'trigger:on')
+  assert.match(
+    renderToStaticMarkup(createElement(TriggerCard, {row, frame})),
+    /<ins class="gha-value" data-change-hue="added" style="--emphasis:0">/u,
+  )
+})
+
+test('a matrix diff says in words which runs and values leave', async () => {
+  const before = fixture('matrix/before')
+  const after = fixture('matrix/after')
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const props = {
+    model,
+    comparing: true,
+    diff: true,
+    progress: 1,
+    highlighting: 1,
+    emphasis: () => 1,
+    selectedId: null,
+    onSelect: () => undefined,
+    controls: {},
+  }
+  const frame = {props, side: 'diff', comparing: true, strength: () => 1}
+  const markup = renderToStaticMarkup(createElement(JobCard, {row: model.entities.find(item => item.id === 'job:build'), frame}))
+  assert.match(
+    markup,
+    /<th scope="col"><span class="gha-axis-value pk-region" data-change="removed"><code[^>]*><span class="sr-only">removed: <\/span>/u,
+  )
+  assert.match(markup, /data-change="removed"[^>]*>(?:(?!<\/span><\/span>).)*<span class="sr-only">removed: /u)
+})

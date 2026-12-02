@@ -2,16 +2,18 @@
 // `include` adds on their own. Dimension names are words, in the muted sans; values are monospace.
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Axis, AxisValue, GridCell, MatrixView, Panel} from './grid.js'
-import {shownMark, type Frame} from './values.js'
+import {shownMark, spoken, type Frame} from './values.js'
 import {Spelled} from './text.js'
 
 /** A mark as the attribute that colors it, with the kit's change tokens. */
 const changeAttribute = (mark: string) => (mark !== 'unchanged' ? {'data-change': mark} : {})
 
 function Header({value, frame, strength}: {value: AxisValue; frame: Frame; strength: number}) {
+  const shown = shownMark(value.mark, frame, strength)
   return (
-    <span className="gha-axis-value pk-region" {...changeAttribute(shownMark(value.mark, frame, strength))}>
+    <span className="gha-axis-value pk-region" {...changeAttribute(shown)}>
       <code {...identifier} className="gha-code pk-label pk-diff-text">
+        {shown !== 'unchanged' && <span className="sr-only">{spoken(shown)}</span>}
         {value.text}
       </code>
     </span>
@@ -30,12 +32,9 @@ function Cell({cell, frame, strength}: {cell: GridCell | null; frame: Frame; str
   const name = cell.name !== undefined ? `${cell.name}${cell.wasName !== undefined ? ` (was ${cell.wasName})` : ''}` : cell.label
   // A run its row and column fully name shows a small mark, drawn as the cell's own background.
   const marked = !cell.label && cell.runner === undefined
+  const shown = shownMark(cell.mark, frame, strength)
   return (
-    <span
-      className={marked ? 'gha-run gha-run-marked pk-region' : 'gha-run pk-region'}
-      title={name}
-      {...changeAttribute(shownMark(cell.mark, frame, strength))}
-    >
+    <span className={marked ? 'gha-run gha-run-marked pk-region' : 'gha-run pk-region'} title={name} {...changeAttribute(shown)}>
       {cell.label && (
         <span {...identifier} className="gha-run-label pk-label pk-diff-text">
           <Spelled text={cell.label} />
@@ -46,7 +45,10 @@ function Cell({cell, frame, strength}: {cell: GridCell | null; frame: Frame; str
           <Spelled text={cell.runner} />
         </span>
       )}
-      <span className="sr-only">{name || 'run'}</span>
+      <span className="sr-only">
+        {spoken(shown)}
+        {name || 'run'}
+      </span>
     </span>
   )
 }
@@ -65,10 +67,12 @@ function Grid({
   strength: number
 }) {
   const values = new Map(rows?.values.map(value => [value.text, value]))
+  const shown = shownMark(panel.mark, frame, strength)
   return (
-    <figure className="gha-panel pk-region" {...changeAttribute(shownMark(panel.mark, frame, strength))}>
+    <figure className="gha-panel pk-region" {...changeAttribute(shown)}>
       {panel.title.length > 0 && (
         <figcaption className="gha-panel-title">
+          {shown !== 'unchanged' && <span className="sr-only">{spoken(shown)}</span>}
           {panel.title.map(item => (
             <span key={item.key}>
               <span className="gha-dimension">{item.key}</span>{' '}

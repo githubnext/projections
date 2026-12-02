@@ -38,12 +38,16 @@ name contains expressions.
   `run` for how many steps run a command and `total`), and `matrix`.
 - **`matrix`** stores the strategy's `dimensions` (`{key, values}` or
   `{key, expression}`), `include`, `exclude`, `failFast`, `maxParallel`, `named`
-  (the matrix keys used in the job's name, in order), and `runs` expanded the
-  way GitHub Actions expands them. Each run includes its `values`, its `name`
-  and `runsOn` with every `${{ matrix.<key> }}` filled in, and `added` when an
+  (the matrix keys used in the job's name, in order), and `runs` expanded
+  following GitHub Actions rules. Each run has its `values`, its `name` and
+  `runsOn` with every `${{ matrix.<key> }}` filled in, and `added` when an
   `include` entry creates a standalone run. A matrix defined as an expression
-  keeps it under `expression`; one that would start more than 256 runs sets
-  `exceeds` and includes no runs.
+  keeps it under `expression` rather than expanding, and one that would start
+  more than 256 runs (GitHub's limit) sets `exceeds` and lists no runs. If an
+  `include` or `exclude` entry sets a matrix dimension with an expression (like
+  `os: ${{ inputs.os }}`), it can't be matched until the workflow runs, so the
+  matrix records that entry under `unresolved` (for example,
+  `include: os: ${{ inputs.os }}`) and includes no runs.
 
 Only matrix values are evaluated (src/expression.rs): a property missing from a
 run evaluates to empty, matching run-time behavior, while any other expression

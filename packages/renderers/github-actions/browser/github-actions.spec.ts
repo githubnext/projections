@@ -136,3 +136,44 @@ test('every card keeps its surface whatever its change, in light and dark', asyn
   }
   expect([...states].toSorted(), 'the fixtures cover every change state').toEqual(['added', 'modified', 'removed', 'unchanged'])
 })
+
+test('the diff draws a need rewired between other jobs as its old link leaving and its new one arriving', async ({page}) => {
+  const after = fixture('pipeline/after')
+  const before = structuredClone(after)
+  // A need from a job nothing precedes, reaching another job before: rewiring it can't close a cycle.
+  const preceded = new Set(before.relationships.map(item => item.to))
+  const need = before.relationships.find(item => !preceded.has(item.from))
+  if (!need) throw new Error('the pipeline has a first job')
+  const other = before.entities.find(item => item.kind === 'job' && ![need.from, need.to].includes(item.id))
+  if (!other) throw new Error('the pipeline has another job')
+  need.to = other.id
+  const renderer = await open(page, before, after, 'diff')
+  await layout(renderer)
+  const parts = renderer.frame.locator(`.gha-arrow[data-entity-id="${need.id}"]`)
+  await expect(parts).toHaveCount(2)
+  await expect(parts.and(renderer.frame.locator('[data-change="removed"]'))).toHaveCount(1)
+  await expect(parts.and(renderer.frame.locator('[data-change="added"]'))).toHaveCount(1)
+})
+
+test('a view opens on the job the host asks it to focus', async ({page}) => {
+  await page.setViewportSize({width: 420, height: 480})
+  const extraction = fixture('pipeline/after')
+  const plain = await openRenderer(page, {renderer: 'github-actions', extraction})
+  const lowest = await plain.frame.locator('.gha-node').evaluateAll(nodes =>
+    nodes
+      .map(node => ({
+        id: node.querySelector('[data-entity-id]')?.getAttribute('data-entity-id') ?? '',
+        top: node.getBoundingClientRect().top,
+      }))
+      .reduce((low, item) => (item.top > low.top ? item : low)),
+  )
+  const visible = async (renderer: RendererHandle) =>
+    renderer.frame.locator('.gha-scroll').evaluate((scroller, id) => {
+      const card = scroller.querySelector(`[data-entity-id="${id}"]`)?.getBoundingClientRect()
+      const view = scroller.getBoundingClientRect()
+      return card !== undefined && card.bottom > view.top && card.top < view.bottom && card.right > view.left && card.left < view.right
+    }, lowest.id)
+  expect(await visible(plain), `${lowest.id} starts below the opening view`).toBe(false)
+  const focused = await openRenderer(page, {renderer: 'github-actions', extraction, focus: {id: lowest.id}})
+  expect(await visible(focused), `${lowest.id} is in the opening view`).toBe(true)
+})

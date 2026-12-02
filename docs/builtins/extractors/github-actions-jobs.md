@@ -64,11 +64,14 @@ You must specify `workflowPath` to point to the workflow file.
   every `${{ matrix.<key> }}` filled in; all other expressions remain as
   written.
 
-A matrix that can only be resolved at run time, such as
+A matrix defined as an expression, such as
 `${{ fromJSON(needs.plan.outputs.x) }}`, is recorded as its expression rather
-than expanded. The same applies to any matrix that would start more than 256
-runs, GitHub's own limit. Environment values, secrets, and shell commands are
-not copied into the extraction.
+than expanded. One that would start more than 256 runs (GitHub's limit) lists no
+runs. If an `include` or `exclude` entry sets a matrix dimension with an
+expression (like `os: ${{ inputs.os }}`), it can't be matched until the workflow
+runs, so the matrix records that entry under `unresolved` and includes no runs.
+Environment values, secrets, and shell commands are not copied into the
+extraction.
 
 Rather than guessing, extraction fails on malformed YAML, duplicate keys, a
 workflow with no jobs, a `needs` reference to an undeclared job or an

@@ -2,8 +2,8 @@
 // holds and laid out by the kit's layered layout, with an arrow for every start and every need.
 import {useEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {
-  classifyChange,
   contentStart,
+  focusedIds,
   isChanged,
   layoutGraph,
   type ScrollStart,
@@ -28,7 +28,7 @@ import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
 import {TriggerCard} from './trigger.js'
 import {JobCard} from './job.js'
-import {Arrows, type Link} from './arrows.js'
+import {Arrows, linkChange, type Link} from './arrows.js'
 import {useCardSizes, useStagePadding, type Size, type Style} from './stage.js'
 
 /** Whether a row is drawn on this side: the diff draws both revisions. */
@@ -46,16 +46,30 @@ function useGraph(model: RendererProps['model'], side: Side, comparing: boolean)
     const ids = new Set(nodes.map(row => row.id))
     const links = model.relationships.flatMap((row): Link[] => {
       if (!present(row, side)) return []
-      const relationship = revision(row, side)
-      const rows = side === 'before' || row.after === undefined ? model.entityRow.before : model.entityRow.after
-      const from = rows.get(relationship.from) ?? relationship.from
-      const to = rows.get(relationship.to) ?? relationship.to
-      return ids.has(from) && ids.has(to) ? [{row, from, to}] : []
+      const ends = (which: 'before' | 'after') => {
+        const relationship = row[which]
+        if (relationship === undefined) return undefined
+        const rows = model.entityRow[which]
+        return {from: rows.get(relationship.from) ?? relationship.from, to: rows.get(relationship.to) ?? relationship.to}
+      }
+      const shown = (link: Link) => (ids.has(link.from) && ids.has(link.to) ? [link] : [])
+      // The diff draws a need rewired between other jobs as its old link leaving and its new one arriving.
+      const was = ends('before'),
+        now = ends('after')
+      if (side === 'diff' && was && now && (was.from !== now.from || was.to !== now.to)) {
+        return [
+          ...shown({row, key: `${row.id}:before`, part: 'before', ...was}),
+          ...shown({row, key: `${row.id}:after`, part: 'after', ...now}),
+        ]
+      }
+      const end = side === 'before' || now === undefined ? was : now
+      return end ? shown({row, key: row.id, ...end}) : []
     })
-    const edges = links.map(({row, from, to}): LayoutEdge => {
+    const edges = links.map((link): LayoutEdge => {
       // A changed need never shares a trunk with another, in the diff or a pane: it's drawn in its own hue.
-      const change = comparing && isChanged(row) ? classifyChange(row) : undefined
-      return {id: row.id, from, to, kind: revision(row, side).kind, ...(change !== undefined ? {bundle: change} : {})}
+      const change = comparing ? linkChange(link) : undefined
+      const kind = revision(link.row, link.part ?? side).kind
+      return {id: link.key, from: link.from, to: link.to, kind, ...(change !== undefined ? {bundle: change} : {})}
     })
     return {nodes, links, edges, comparing}
   }, [model, side, comparing])
@@ -112,15 +126,27 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, bounds && {content: bounds.height, view: fit.height})
   // A view that opens at the text floor opens on the top row, centred, with no card cut at its edges (the kit's
-  // `contentStart`).
+  // `contentStart`): of the cards the host's focus request names (a job, or a need's two jobs), else of them all.
+  const focus = props.focusRequest
   const start = useMemo((): ScrollStart => {
     if (!ready) return {x: 0.5, y: 0}
     const boxes = [...ready.layout.points].flatMap(([id, point]) => {
       const size = ready.sizes.get(id)
-      return size ? [{x: point.x - size.width / 2, y: point.y - size.height / 2, ...size}] : []
+      return size ? [{id, x: point.x - size.width / 2, y: point.y - size.height / 2, ...size}] : []
     })
-    return contentStart(boxes, {x: 0, y: 0, width: ready.layout.width, height: ready.layout.height}, drawnPadding, 12, 'centre')
-  }, [ready, drawnPadding])
+    const named = focusedIds(model, focus, false)
+    const cards =
+      named &&
+      new Set(
+        [...named].flatMap(id => {
+          const parts = ready.graph.links.filter(link => link.row.id === id)
+          return parts.length ? parts.flatMap(link => [link.from, link.to]) : [id]
+        }),
+      )
+    const focused = cards ? boxes.filter(box => cards.has(box.id)) : []
+    const area = {x: 0, y: 0, width: ready.layout.width, height: ready.layout.height}
+    return contentStart(focused.length ? focused : boxes, area, drawnPadding, 12, 'centre')
+  }, [ready, drawnPadding, model, focus])
   const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
   if (!graph.nodes.length) return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>

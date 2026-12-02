@@ -15,6 +15,37 @@ const filterWords: Readonly<Record<string, string>> = {
   workflows: 'after',
 }
 
+/** Filters Actions reads in order, a later `!pattern` overriding an earlier one: their order is part of them. */
+const ordered = new Set(['branches', 'branches-ignore', 'tags', 'tags-ignore', 'paths', 'paths-ignore'])
+
+/** A filter's patterns, each occurrence its own item, so a repeated pattern isn't lost. */
+function occurrences(texts: readonly string[]): {key: string; text: string}[] {
+  const seen = new Map<string, number>()
+  return texts.map(text => {
+    const count = seen.get(text) ?? 0
+    seen.set(text, count + 1)
+    return {key: count ? `${text}\u0000${count}` : text, text}
+  })
+}
+
+/** Whether the patterns both revisions keep are in another order. */
+function reordered(before: readonly {key: string}[], after: readonly {key: string}[]): boolean {
+  const kept = new Set(after.map(item => item.key))
+  const had = new Set(before.map(item => item.key))
+  const was = before.filter(item => kept.has(item.key))
+  const now = after.filter(item => had.has(item.key))
+  return was.some((item, at) => item.key !== now[at]?.key)
+}
+
+/** A filter's patterns marked: one whose order changed reads as its old list removed and its new one added. */
+function patterns(key: string, before: readonly string[], after: readonly string[], frame: Frame): Entry[] {
+  const was = occurrences(before),
+    now = occurrences(after)
+  if (!ordered.has(key) || !reordered(was, now)) return entries(was, now, frame.side)
+  const tagged = (side: string) => (item: {key: string; text: string}) => ({...item, key: `${side}\u0000${item.key}`})
+  return entries(was.map(tagged('before')), now.map(tagged('after')), frame.side)
+}
+
 /** One event and its filters; an event that arrives or leaves carries its filters with it, unmarked. */
 function Event({
   event,
@@ -31,8 +62,7 @@ function Event({
 }) {
   const keys = [...new Set([...(was?.filters ?? []), ...(is?.filters ?? [])].map(filter => filter.key))]
   const whole = event.mark === 'added' || event.mark === 'removed'
-  const values = (side: TriggerEvent | undefined, key: string) =>
-    (side?.filters.find(filter => filter.key === key)?.values ?? []).map(text => ({key: text, text}))
+  const values = (side: TriggerEvent | undefined, key: string) => side?.filters.find(filter => filter.key === key)?.values ?? []
   return (
     <div className="gha-event">
       <dt className="gha-event-name">
@@ -41,7 +71,7 @@ function Event({
         </Value>
       </dt>
       {keys.map(key => {
-        const items = entries(values(was, key), values(is, key), frame.side).map(entry =>
+        const items = patterns(key, values(was, key), values(is, key), frame).map(entry =>
           whole ? {...entry, mark: 'unchanged' as const} : entry,
         )
         return items.length ? (

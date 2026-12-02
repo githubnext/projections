@@ -4,6 +4,10 @@ What changed in each release of Projections. A version's section is the body of 
 
 ## Unreleased
 
+### Authoring
+
+- **Agents aim for a projection maintainers recognize, and build custom renderers for it** (#266). The authoring guide (the projections skill and `projections help authoring`) and the explore and create-projection agent prompts now ask for the picture a long-time maintainer would draw to explain their system. They tell agents to find what's characteristic, match the picture to the system's nature, check it says something specific to this repository and ask the person whether it looks like their codebase. A custom renderer built on the kit is the normal path for a codebase's characteristic systems; built-ins suit standard systems such as Actions workflows, database schemas and package dependencies. Agents no longer recommend `repository-map` or `code-statistics` as a repository's projections.
+
 ### Fixes
 
 - **`explore` proposes .NET extractors for a repository's own projects** (#262). `projections explore` used to propose `dotnet-public-api` and `dotnet-di` once each with the template's placeholder `inputs.project` (`src/App/App.csproj`), a path no repository has. Now it proposes `dotnet-public-api` once per `.csproj` (with IDs like `dotnet-public-api-<name>`) and `dotnet-di` once per `Program.cs` or `Startup.cs` whose directory holds exactly one `.csproj`, each with `inputs.project` set to that `.csproj`. Files that each get their own proposal (as workflows and these projects do) now get distinct IDs when they share a name.
@@ -52,10 +56,6 @@ Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/
 - The agent guide's Custom renderer section starts with declaring `comparisonModes` and `capabilities`, and each built-in format lists the `data` fields the engine checks and which objects are closed (#216).
 - `workspace-dependencies` accepts an unnamed member (`workspace:./<path>`) and a root that shares a member's name (`workspace-root`); every ID that worked before is unchanged (#239).
 - The README's slogan is now "Review code changes (without reviewing code)" (#237).
-
-### Authoring
-
-- **Agents aim for a projection maintainers recognize, and build custom renderers for it** (#266). The authoring guide (the projections skill and `projections help authoring`) and the explore and create-projection agent prompts now ask for the picture a long-time maintainer would draw to explain their system. They tell agents to find what's characteristic, match the picture to the system's nature, check it says something specific to this repository and ask the person whether it looks like their codebase. A custom renderer built on the kit is the normal path for a codebase's characteristic systems; built-ins suit standard systems such as Actions workflows, database schemas and package dependencies. Agents no longer recommend `repository-map` or `code-statistics` as a repository's projections.
 
 ### Fixes
 

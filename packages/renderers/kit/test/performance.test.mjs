@@ -175,3 +175,13 @@ test('a hub most cards route into lays out within its budget once their fan-outs
   assert.equal(layout.routes.size, tools.relationships.length)
   assert.ok(compared <= 4_000_000, `${compared} segment pairs compared`)
 })
+
+/** A few hundred cards: a monorepo's 320 modules and 592 imports, few of which share all their imports. */
+test('a graph of a few hundred cards lays out within its budget', async () => {
+  const large = JSON.parse(await readFile(new URL('graph/fixtures/module-graph-large-after.json', renderers), 'utf8'))
+  const before = {...crossingWork}
+  const layout = await layoutGraph(await sizedNodes(large.entities), large.relationships, {})
+  const compared = crossingWork.compared - before.compared
+  assert.equal(layout.routes.size, large.relationships.length)
+  assert.ok(compared <= 14_000_000, `${compared} segment pairs compared`)
+})

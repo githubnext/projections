@@ -55,7 +55,8 @@ the whole graph does not fit at the floor, the view opens on the changed region
 at the floor so a content-sized frame still matches the content's height.
 
 Hubs widen automatically to provide a separate port for each incoming
-relationship (`fanInWidths`). A hovered, focused or selected relationship is
+relationship (`fanInWidths`). Routes from a sibling block are counted once
+rather than once for each card. A hovered, focused or selected relationship is
 drawn over the others, and a selected or hovered card's relationships over the
 rest, so each can be traced whole into a hub. Every relationship has an origin
 dot where it leaves its source (`EdgeOrigins`, one dot per shared start), and
@@ -88,6 +89,24 @@ turning containment-only modules—or the kinds specified by `compound` (see
 subgraphs share layers, and cards within a layer align along the edge where
 their incoming relationships arrive (top or left) so each layer forms a clean
 baseline.
+
+**Sibling blocks.** When six or more cards (`blockMinimum`) share every
+relationship, they wrap into a block instead of stretching their layer into one
+long row. Sharing every relationship means having the same sources and targets,
+of the same kinds, drawn the same way (`LayoutEdge.bundle`). ELK places the
+block as a single node. Its cards fill lines in reading order inside an inset
+tray about three times as broad as it is deep; in a top-to-bottom graph, the
+cards sit on the column grid. One route runs from each source into the tray,
+entering directly across from the source where possible, and one route runs from
+the tray to each target. Each relationship keeps its own link on the shared
+route so it can still be selected and marked. Links into or out of a tray carry
+`data-to-block` or `data-from-block`. The canvas draws each tray under its cards
+with a caption that counts the cards and, while changes are emphasized, shows
+how many each change touches (`11 tools +11`). `GraphLayout.blocks` lists each
+block's tray and cards. Within a frame, each block in `blocks` is as visible as
+its most visible card. Each step of a transition keeps the union's blocks
+(`GraphLayoutOptions.blocks`) so the same cards stay together through the
+animation.
 
 For flat graphs with relationships and 300 or fewer nodes, ELK first orders
 cards to minimize crossings and then places them with one centered port per face

@@ -17,5 +17,5 @@ size; renderers aggregate it. The state is limited to 10,000 entities; narrow
 larger repositories with globs rather than relying on truncation.
 
 Reading the file list executes nothing and does not require `--trust`.
-`projections explore` doesn't propose it; adopt it by name with
+`projections explore` does not propose it; adopt it with
 `projections adopt repository-map`.

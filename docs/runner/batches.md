@@ -27,10 +27,10 @@ fail the entire operation, and aborting stops any remaining work. Each item that
 needs a materialized copy gets its own.
 
 If a revision has no authored definitions at all, the CLI falls back to the
-read-only built-in default `workspace-dependencies`, included only when the
-revision has a root `package.json`; otherwise the batch is empty. The engine
-itself does not own a built-in catalog. Malformed definition files never trigger
-this fallback, and single operations follow the same explicit trust rules.
+read-only built-in default `workspace-dependencies` when the revision has a root
+`package.json`; otherwise the batch is empty. The engine itself does not own a
+built-in catalog. Malformed definition files never trigger this fallback, and
+single operations follow the same explicit trust rules.
 
 To inspect what a revision defines without running any extractors, run
 `list [--revision REF] [--json]`. It reads only the definition directories and

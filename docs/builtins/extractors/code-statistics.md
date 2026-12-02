@@ -22,8 +22,8 @@ a change the way engineers actually talk about it—"adds 2,000 lines of
 TypeScript and 600 of tests," "removes the last of the CoffeeScript," or "a
 third of this pull request is generated JSON." Because it only reads files and
 never executes code, it is safe to run on any pull request without `--trust`.
-Because it shows every repository the same way, `projections explore` doesn't
-propose it; adopt it by name with `projections adopt code-statistics`.
+`projections explore` doesn't propose it, as it measures every repository the
+same way; adopt it by name with `projections adopt code-statistics`.
 
 Keep in mind that this is a measurement rather than a structural model. It tells
 you how much code moved, not what the code does or how components depend on each

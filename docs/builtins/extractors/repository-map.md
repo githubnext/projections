@@ -21,8 +21,8 @@ Use this extractor in any repository, regardless of language, to get a quick
 visual sense of a change's footprint: a new package or folder landing, a
 vendored library being removed, a generated file doubling in size, or large
 assets committed by mistake. Because it only inspects file paths and sizes, it
-runs on any pull request without `--trust`. Because it shows every repository
-the same way, `projections explore` doesn't propose it; adopt it by name with
+runs on any pull request without `--trust`. `projections explore` doesn't
+propose it, as it maps every repository the same way; adopt it by name with
 `projections adopt repository-map`.
 
 It only measures file sizes, not code semantics, so it won't distinguish a

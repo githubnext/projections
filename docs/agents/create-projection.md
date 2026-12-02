@@ -205,7 +205,7 @@ adopt.
    and changed on pull requests that mattered (`rare` and `steady`), not just
    the ones that change least. Note that `noisy` projections are likely noise
    and `quiet` ones showed nothing here, rather than recommending them. Don't
-   add `repository-map` or `code-statistics`, which explore no longer proposes;
+   add `repository-map` or `code-statistics`, which explore doesn't propose;
    they show what Projections can draw, not this codebase. Name the pull
    requests where several projections changed: the best ones to look at.
    Because built-ins rarely cover what's distinctive about a codebase, point

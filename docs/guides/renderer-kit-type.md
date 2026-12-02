@@ -56,3 +56,14 @@ in monospace, inheriting the surrounding text color with no fill or border.
 `Slot` renders a named placeholder in a template (`Build on os`) as muted
 monospace without brackets. `Tag` renders a quiet category label (such as a
 lifetime or mode) with a recessed fill and no border.
+
+## Grids over two axes
+
+`MatrixGrid` renders a two-axis table (such as matrix runs by OS and compiler,
+or flags by environment). The corner names both axes (`os × compiler`), the
+edges list row and column values once, and each cell shows only what its
+headings don't already say. `cell(row, column)` returns a cell, or `null` for an
+empty hatched cell. A cell without `content` shows a small mark, using its full
+name (`title`) as a tooltip and for screen readers. Added or removed values and
+cells render as change regions. Pass a `caption` to place several grids side by
+side, one per extra dimension.

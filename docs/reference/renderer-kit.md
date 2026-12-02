@@ -4553,6 +4553,61 @@ KitRenderer(__0: { "component": ComponentClass<RendererProps<undefined>, any> | 
 
 Connects a kit renderer component to its host through the renderer frame protocol.
 
+### `MatrixAxis`
+
+```ts
+interface MatrixAxis
+```
+
+One axis of a `MatrixGrid`: its name, in words, and its values.
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `"code"?: false \| true` | Sets its values as code (identifiers, versions), in the monospace font. |
+| `name` | `"name": Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise \| Promise<ReactNode> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| Promise<ReactNode> \| ReactElement \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined` | What the axis is ("os", "compiler"), in the label role. |
+| `values` | `"values": Array<MatrixValue>` |  |
+
+### `MatrixCell`
+
+```ts
+interface MatrixCell
+```
+
+What one cell holds: whether something is there, its change, and anything its headings don't say.
+
+| Member | Signature | Description |
+|---|---|---|
+| `change` | `"change"?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` |  |
+| `content` | `"content"?: Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise \| Promise<ReactNode> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| Promise<ReactNode> \| ReactElement \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined` | What tells the cell apart beyond its headings; a `MatrixMark` is drawn when there is nothing. |
+| `title` | `"title"?: string` | The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). |
+
+### `MatrixGrid`
+
+```ts
+MatrixGrid(__0: { "caption"?: Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined> | ReactElement<unknown, string | { (props: any): Iterable<ReactNode, any, any> | Promise<Iterable<ReactNode, any, any> | ReactElement<unknown, recursive> | ReactPortal | bigint | false | null | number | string | true | undefined> | Promise<ReactNode> | ReactElement | ReactPortal | bigint | false | null | number | string | true | undefined } | { new (props: any, context: any): Component<any, any, any> }> | ReactPortal | bigint | false | null | number | string | true | undefined; "cell": { (row: string, column: string | undefined): MatrixCell | null }; "columns"?: MatrixAxis; "emphasis"?: number; "label": string; "rows": MatrixAxis; "vacant"?: string }): Element
+```
+
+A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
+edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
+name as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
+is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
+through when it leaves, fading with `emphasis` (or the item's around it). Leave out `columns` for a single list of
+cells along `rows`. `caption` names the grid when several stand together (one per further dimension).
+
+### `MatrixValue`
+
+```ts
+interface MatrixValue
+```
+
+One value along a `MatrixGrid` axis.
+
+| Member | Signature | Description |
+|---|---|---|
+| `change` | `"change"?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The value's own change: it arrives or leaves along with its row or column. |
+| `key` | `"key": string` | Stable key: unique along its axis. |
+| `label` | `"label"?: Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise \| Promise<ReactNode> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<Iterable<ReactNode, any, any> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined> \| Promise<ReactNode> \| ReactElement \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined` | What the heading says; the key when left out. |
+
 ### `MountOptions`
 
 ```ts

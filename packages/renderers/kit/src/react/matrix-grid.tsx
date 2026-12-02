@@ -1,0 +1,145 @@
+// A grid over two axes (a matrix's runs by OS and compiler, flags by environment): headings on each axis once, and in
+// each cell only what its headings don't say, by default a mark that one exists there.
+import type {ReactNode} from 'react'
+import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {statusLabels, type ChangeClassification} from '../emphasis.js'
+
+/** One value along a `MatrixGrid` axis. */
+export interface MatrixValue {
+  /** Stable key: unique along its axis. */
+  key: string
+  /** What the heading says; the key when left out. */
+  label?: ReactNode
+  /** The value's own change: it arrives or leaves along with its row or column. */
+  change?: ChangeClassification | undefined
+}
+
+/** One axis of a `MatrixGrid`: its name, in words, and its values. */
+export interface MatrixAxis {
+  /** What the axis is ("os", "compiler"), in the label role. */
+  name: ReactNode
+  values: readonly MatrixValue[]
+  /** Sets its values as code (identifiers, versions), in the monospace font. */
+  code?: boolean
+}
+
+/** What one cell holds: whether something is there, its change, and anything its headings don't say. */
+export interface MatrixCell {
+  /** What tells the cell apart beyond its headings; a `MatrixMark` is drawn when there is nothing. */
+  content?: ReactNode
+  change?: ChangeClassification | undefined
+  /** The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). */
+  title?: string
+}
+
+const change = (value: ChangeClassification | undefined) => (value !== undefined && value !== 'unchanged' ? {'data-change': value} : {})
+
+/** A change worth saying: anything but unchanged. */
+const said = (value: ChangeClassification | undefined): value is Exclude<ChangeClassification, 'unchanged'> =>
+  value !== undefined && value !== 'unchanged'
+
+function Heading({value, code}: {value: MatrixValue; code: boolean}) {
+  const changed = said(value.change)
+  return (
+    <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(value.change)}>
+      <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
+        {said(value.change) && <span className="sr-only">{statusLabels[value.change]}: </span>}
+        {value.label ?? value.key}
+      </span>
+    </span>
+  )
+}
+
+/**
+ * A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
+ * edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
+ * name as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
+ * is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
+ * through when it leaves, fading with `emphasis` (or the item's around it). Leave out `columns` for a single list of
+ * cells along `rows`. `caption` names the grid when several stand together (one per further dimension).
+ */
+export function MatrixGrid({
+  label,
+  rows,
+  columns,
+  cell,
+  caption,
+  vacant = 'None',
+  emphasis,
+}: {
+  /** The grid's accessible name. */
+  label: string
+  rows: MatrixAxis
+  columns?: MatrixAxis
+  cell: (row: string, column: string | undefined) => MatrixCell | null
+  caption?: ReactNode
+  /** What assistive technology hears in a vacant cell. */
+  vacant?: string
+  emphasis?: number
+}) {
+  const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
+  const body = (row: MatrixValue, column: MatrixValue | undefined) => {
+    const found = cell(row.key, column?.key)
+    if (!found) {
+      return (
+        <td key={column?.key ?? 'cell'}>
+          <span className="pk-matrix-cell" data-vacant="">
+            <span className="sr-only">{vacant}</span>
+          </span>
+        </td>
+      )
+    }
+    const changed = said(found.change)
+    return (
+      <td key={column?.key ?? 'cell'}>
+        <span
+          className={changed ? 'pk-matrix-cell pk-region' : 'pk-matrix-cell'}
+          data-marked={found.content === undefined ? '' : undefined}
+          title={found.title}
+          {...change(found.change)}
+        >
+          {found.content !== undefined && <span className="pk-matrix-content pk-diff-text">{found.content}</span>}
+          <span className="sr-only">
+            {said(found.change) ? `${statusLabels[found.change]}: ` : ''}
+            {found.title ?? ''}
+          </span>
+        </span>
+      </td>
+    )
+  }
+  return (
+    <figure className="pk-matrix" aria-label={label} style={style}>
+      {caption !== undefined && caption !== null && <figcaption className="pk-matrix-caption">{caption}</figcaption>}
+      <table className="pk-matrix-grid">
+        <thead>
+          <tr>
+            <th scope="col" className="pk-matrix-corner pk-type-label">
+              {columns ? (
+                <>
+                  {rows.name} × {columns.name}
+                </>
+              ) : (
+                rows.name
+              )}
+            </th>
+            {columns?.values.map(value => (
+              <th key={value.key} scope="col">
+                <Heading value={value} code={columns.code ?? false} />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.values.map(row => (
+            <tr key={row.key}>
+              <th scope="row">
+                <Heading value={row} code={rows.code ?? false} />
+              </th>
+              {columns ? columns.values.map(column => body(row, column)) : body(row, undefined)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  )
+}

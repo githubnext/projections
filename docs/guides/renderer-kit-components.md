@@ -324,6 +324,9 @@ accept token scale steps rather than raw lengths or colors—this is how
 - `Facts` and `Fact` (an item's facts as a key-value list) and `ValueList` (a
   list of values with changes marked inline, not in pills): see
   [Renderer kit: type and values](renderer-kit-type.md#facts-and-value-lists).
+- `MatrixGrid` renders a two-axis table with row and column headings along the
+  edges so cells don't repeat them; see
+  [Renderer kit: type and values](renderer-kit-type.md#grids-over-two-axes).
 - `Stack` and `Inline` arrange children in a vertical column or wrapping row
   with `gap={1…8}` steps from the spacing scale.
 - `Text` renders text using a [type role](#type-roles) (`variant`), or `size`

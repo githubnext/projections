@@ -32,7 +32,7 @@ export function ValueChange({
   const label = code ? identifierAttributes : {}
   if (variant === 'text') {
     const text = (value: ReactNode) => (has(value) ? <span {...label}>{value}</span> : undefined)
-    return <ValueText before={text(before)} after={text(after)} />
+    return <ValueText before={text(before)} after={text(after)} {...(className !== undefined ? {className} : {})} />
   }
   return (
     <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
@@ -143,10 +143,10 @@ export function SvgValueChange({
  * A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
  * in the added hue, with no pills. `ValueChange variant="text"` is this.
  */
-export function ValueText({before, after}: {before?: ReactNode; after?: ReactNode}) {
+export function ValueText({before, after, className}: {before?: ReactNode; after?: ReactNode; className?: string}) {
   const has = (value: ReactNode) => value !== undefined && value !== null && value !== false
   return (
-    <span className="pk-value-change" data-variant="text">
+    <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
       {has(before) && (
         <del className="pk-value-mark" data-change="removed">
           <span className="sr-only">was </span>

@@ -31,7 +31,7 @@
   display: inline-block;
   color: var(--muted);
 }
-.pk .pk-fact-meta:not(:first-child) {
+.pk .pk-fact-meta:not([data-alone]) {
   margin-inline-start: var(--projections-space-1);
 }
 
@@ -103,6 +103,9 @@
   font: inherit;
   text-align: inherit;
   cursor: pointer;
+}
+.pk .pk-value-select.pk-part.selected {
+  background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));
 }
 .pk .pk-value-select:hover {
   text-decoration: underline;

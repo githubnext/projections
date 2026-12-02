@@ -3,9 +3,12 @@
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusLabels, type ChangeClassification} from '../emphasis.js'
-import {ChangePills, ValueText} from './diff-components.js'
+import {ValueChange, ValueText} from './diff-components.js'
+import {Chip, Chips} from './chip.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
+
+const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
 const emphasisStyle = (emphasis: number | undefined) =>
   emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
@@ -76,7 +79,11 @@ export function Fact({
         ) : (
           children
         )}
-        {meta !== undefined && meta !== null && meta !== false && <span className="pk-fact-meta">{meta}</span>}
+        {meta !== undefined && meta !== null && meta !== false && (
+          <span className="pk-fact-meta" data-alone={hasContent(children) ? undefined : ''}>
+            {meta}
+          </span>
+        )}
       </dd>
     </div>
   )
@@ -102,7 +109,7 @@ export interface ValueItem {
  * hue after a `−`, and a modified one its old value struck through, an arrow, then its new one; each fades with
  * `emphasis` (left out, the `--emphasis` of the item around it) and is said in words. No item is boxed: for a few
  * items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
- * (`ChangePills`).
+ * (`ChangePills`), keeping each item's change, sign, previous value and code font.
  */
 export function ValueList({
   items,
@@ -137,19 +144,31 @@ export function ValueList({
   className?: string
 }) {
   if (display === 'chips') {
+    // Chips wrap in a row, so `layout` and `separator` don't apply; everything else does.
     return (
-      <ChangePills
-        items={items.map(item => ({
-          key: item.key,
-          label: item.label,
-          change: item.change === 'renamed' ? 'modified' : (item.change ?? 'unchanged'),
-          ...(item.entityId !== undefined ? {entityId: item.entityId} : {}),
-        }))}
-        label={label}
-        onSelect={onSelect}
-        selectedId={selectedId}
-        {...(className !== undefined ? {className} : {})}
-      />
+      <Chips label={label} {...(className !== undefined ? {className} : {})}>
+        {items.map(item => {
+          const change = item.change ?? 'unchanged'
+          const id = item.entityId
+          return (
+            <Chip
+              key={item.key}
+              label={
+                change === 'modified' && item.was !== undefined ? (
+                  <ValueChange layout="inline" code={code} before={item.was} after={item.label} />
+                ) : (
+                  item.label
+                )
+              }
+              font={code ? 'code' : 'text'}
+              change={change}
+              sign={sign}
+              {...(emphasis !== undefined ? {emphasis} : {})}
+              {...(id !== undefined && onSelect ? {id, onSelect, selected: selectedId === id} : {})}
+            />
+          )
+        })}
+      </Chips>
     )
   }
   const text = (content: ReactNode) => (code ? <span {...identifierAttributes}>{content}</span> : content)
@@ -170,9 +189,9 @@ export function ValueList({
           ) : change === 'unchanged' ? (
             text(item.label)
           ) : (
-            <Marked change={change} sign={sign}>
+            <ValueMark change={change} sign={sign}>
               {text(item.label)}
-            </Marked>
+            </ValueMark>
           )
         return (
           <li key={item.key} className="pk-value-item">
@@ -199,11 +218,26 @@ export function ValueList({
   )
 }
 
-/** A value marked with its own change, inline: its hue on the text, its sign before it, struck through when it leaves. */
-function Marked({change, sign, children}: {change: ChangeClassification; sign: boolean; children: ReactNode}) {
+/**
+ * One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
+ * before it (`sign`), struck through when it leaves, said in words, fading with `emphasis` (or the item's around it).
+ * Unchanged, it is the value alone.
+ */
+export function ValueMark({
+  change = 'unchanged',
+  sign = true,
+  emphasis,
+  children,
+}: {
+  change?: ChangeClassification
+  sign?: boolean
+  emphasis?: number
+  children: ReactNode
+}) {
+  if (change === 'unchanged') return <>{children}</>
   const Tag = change === 'removed' ? 'del' : change === 'added' ? 'ins' : 'span'
   return (
-    <Tag className="pk-value-mark" data-change={change}>
+    <Tag className="pk-value-mark" data-change={change} style={emphasisStyle(emphasis)}>
       <span className="sr-only">{statusLabels[change]}: </span>
       {sign && signs[change] && (
         <span className="pk-value-sign" aria-hidden="true">

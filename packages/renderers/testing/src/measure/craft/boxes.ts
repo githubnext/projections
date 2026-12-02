@@ -7,8 +7,10 @@ import {changeMark, shown} from './shared.js'
 const touchingGap = 1.5
 /** Box sides must overlap by more than this, in CSS px, to face each other. */
 const facing = 4
-/** What isn't a value box although it may look like one: status words, badges, table cells, controls, icons. */
-const notAValue = '.pk-status-tab, .pk-status-part, .badge, td, th, input, select, textarea, svg, [role="status"]'
+/** What isn't a value box although it may look like one: table cells and controls (what they hold still counts). */
+const notAValue = 'td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"], input, select, textarea'
+/** What holds no value boxes: status words, badges and icons. */
+const noValues = '.pk-status-tab, .pk-status-part, .badge, svg, [role="status"]'
 
 /** Whether a hue family is a change's: not the accent, and not a neutral. */
 const changeHue = (family: string | undefined) => family !== undefined && family !== 'accent'
@@ -44,7 +46,7 @@ export function boxesIn(unit: Element, hues: ReturnType<typeof familyHues>): Box
   const width = unit.getBoundingClientRect().width
   const found: Box[] = []
   for (const element of unit.querySelectorAll<HTMLElement>('*')) {
-    if (!(element instanceof HTMLElement) || element.closest(notAValue)) continue
+    if (!(element instanceof HTMLElement) || element.matches(notAValue) || element.closest(noValues)) continue
     if (found.some(box => box.element.contains(element))) continue
     if (!element.textContent.trim() || !shown(element)) continue
     const style = getComputedStyle(element)
@@ -83,6 +85,9 @@ export function touching(boxes: readonly Box[]): {a: string; b: string; gap: num
       const along = Math.min(a.right, b.right) - Math.max(a.left, b.left)
       const sideways = Math.max(a.left, b.left) - Math.min(a.right, b.right)
       const upright = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)
+      // A value change's two pills stand together by design, though each is still checked against other boxes.
+      const change = first.element.closest('.pk-value-change')
+      if (change && change === second.element.closest('.pk-value-change')) continue
       const gap = across > facing ? sideways : along > facing ? upright : Number.POSITIVE_INFINITY
       if (gap < touchingGap) {
         pairs.push({a: describe(first.element), b: describe(second.element), gap: Math.round(gap * 10) / 10})

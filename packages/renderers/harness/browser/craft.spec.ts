@@ -34,6 +34,14 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
         <p class="decorated">Build on <code style="color:var(--projections-color-accent)">os</code> for label</p>
         <p class="quiet">Steps <code>checkout@v5</code> <span style="color:var(--projections-color-fg-muted)">and 8 run steps</span></p>
       </div>
+      <table class="in-cells" data-projections-unit=""><tbody><tr><td>${pill('x', 'margin-right:0')}${pill('y')}</td></tr></tbody></table>
+      <div class="value-change" data-projections-unit="" style="width:400px">
+        <span class="pk-value-change">${pill('old', 'margin-right:0')}${pill('new')}</span>
+      </div>
+      <div class="twins" data-projections-unit="" style="display:flex;gap:16px;width:600px">
+        <p class="twin" style="margin:0"><code>a.b</code></p>
+        <p class="twin" style="margin:0;color:var(--projections-color-accent)">accent words</p>
+      </div>
       <table class="grid" data-projections-unit="">
         <thead><tr><th>os × compiler</th><th>Transparent</th><th>Background</th></tr></thead>
         <tbody>
@@ -58,6 +66,10 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
     return found
   }
   expect(unit('touching').touching).toHaveLength(1)
+  // Chips inside a table cell count; a value change's two pills may touch; two blocks alike in name are two lines.
+  expect(unit('in-cells').touching).toHaveLength(1)
+  expect(unit('value-change').touching).toEqual([])
+  expect(unit('twins').mixed).toEqual([])
   expect(unit('dense').boxes).toBe(7)
   expect(unit('changes').boxes).toBe(0)
   expect(unit('lines').mixed.map(line => line.line)).toEqual(['Build on os for label'])

@@ -1,6 +1,5 @@
 // Lines that add a decorative color to another emphasis (probe call `craft`).
 import {familyOf, type familyHues} from '../accents/hues.js'
-import {describe} from '../paint.js'
 import {changeMark, shown} from './shared.js'
 
 /** The nearest ancestor that lays text out in lines of its own: not an inline box. */
@@ -21,7 +20,8 @@ const monospace = /mono|menlo|consol|courier/iu
  * line and status words are left out.
  */
 export function mixedLines(unit: Element, hues: ReturnType<typeof familyHues>): {line: string; treatments: string[]}[] {
-  const lines = new Map<string, {texts: string[]; emphases: Set<string>}>()
+  // By the block that lays the line out, then by the line's middle: two blocks alike in name are still two blocks.
+  const lines = new Map<Element, Map<number, {texts: string[]; emphases: Set<string>}>>()
   const walker = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
@@ -46,14 +46,17 @@ export function mixedLines(unit: Element, hues: ReturnType<typeof familyHues>): 
     range.selectNodeContents(node)
     for (const rect of range.getClientRects()) {
       if (rect.width <= 0) continue
-      const key = `${describe(container)}|${Math.round((rect.top + rect.bottom) / 4)}`
-      const line = lines.get(key) ?? {texts: [], emphases: new Set()}
+      const block = lines.get(container) ?? new Map<number, {texts: string[]; emphases: Set<string>}>()
+      const middle = Math.round((rect.top + rect.bottom) / 4)
+      const line = block.get(middle) ?? {texts: [], emphases: new Set()}
       line.texts.push(text)
       for (const emphasis of emphases) line.emphases.add(emphasis)
-      lines.set(key, line)
+      block.set(middle, line)
+      lines.set(container, block)
     }
   }
   return [...lines.values()]
+    .flatMap(block => [...block.values()])
     .filter(line => (line.emphases.has('color') && line.emphases.size >= 2) || line.emphases.size >= 3)
     .map(line => ({line: line.texts.join(' ').slice(0, 80), treatments: [...line.emphases]}))
 }

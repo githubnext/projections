@@ -188,7 +188,7 @@ export class RendererFrame {
     this.environment = environment
     // An environment without `selectable` makes the view selectable again.
     const {selectable: _selectable, ...init} = this.init
-    this.init = {...init, ...environment} as InitPayload
+    this.init = {...init, ...environment}
     this.send({type: 'environment', ...environment})
   }
 

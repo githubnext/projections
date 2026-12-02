@@ -41,7 +41,9 @@ export interface ChipProps {
   dot?: string | undefined
   /**
    * The dot's category key, set as `data-projections-category` (as `Swatch` does) so renderer checks treat the dot as
-   * a category color rather than change paint. When omitted, `data-projections-category` defaults to the `dot` color.
+   * a category color rather than change paint. Pass it whenever the dot's color comes from a palette ranked over both
+   * revisions (`useCategories`, `categoriesOf`): the checks compare the key, not the color, which re-ranking changes.
+   * When omitted, the key is the `dot` color itself, which holds only for a color fixed per category.
    */
   category?: string | undefined
   /** How much the chip asks for attention apart from its change (`Tone`). */
@@ -127,7 +129,7 @@ export function Chip({
         <span className="pk-chip-label pk-label" {...(font === 'code' ? identifierAttributes : {})} {...toneAttributes(tone)}>
           {label}
         </span>
-        {Children.toArray(children).length > 0 && <span className="pk-chip-trailing pk-label">{children}</span>}
+        {Children.toArray(children).some(child => child !== '') && <span className="pk-chip-trailing pk-label">{children}</span>}
         {description && <span className="sr-only">, {description}</span>}
       </span>
       {status && <StatusTab change={status} emphasis={emphasis ?? 1} />}

@@ -99,7 +99,7 @@ test("a chip's dot is marked with its category, as a Swatch is, so the checks re
 })
 
 test('a chip draws no trailing label when its children render nothing', () => {
-  for (const children of [[false, false], [null, undefined], false, []]) {
+  for (const children of [[false, false], [null, undefined], false, [], '', ['', false]]) {
     assert.doesNotMatch(chip({label: 'x', children}), /pk-chip-trailing/u)
   }
   assert.match(chip({label: 'x', children: [false, '×2']}), /<span class="pk-chip-trailing pk-label">×2<\/span>/u)

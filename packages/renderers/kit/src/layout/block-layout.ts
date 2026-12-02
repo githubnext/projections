@@ -9,9 +9,10 @@ import type {Box} from './unlinked.js'
 
 /**
  * Each block's arrangement as it is drawn: on the grid's columns, a pitch apart, where ELK laid it out a pitch of its
- * own apart (see `blockArrangement`). Its box in `boxes` takes the arrangement's size.
+ * own apart (see `blockArrangement`). Resizes each block's box in `boxes` (ELK's, by ELK ID) to its arrangement's size,
+ * so the cards and routes placed after it see the block as drawn.
  */
-export function arrangeBlocks(input: ElkInput, boxes: ReadonlyMap<string, Box>, grid: Grid | undefined): Map<string, BlockArrangement> {
+export function arrangeBlocks(input: ElkInput, boxes: Map<string, Box>, grid: Grid | undefined): Map<string, BlockArrangement> {
   const arrangements = new Map<string, BlockArrangement>()
   for (const [id, block] of input.blocks) {
     const arranged = grid && block.gridded ? blockArrangement(block.nodes, input.direction, grid.pitch) : block.arranged

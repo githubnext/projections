@@ -56,8 +56,7 @@ projections explore
 This inspects your files without writing anything and proposes matching
 projections along with why each one fits—workspace dependencies if it finds
 package manifests, a database schema if it spots a Prisma schema or a Rails
-`db/schema.rb`, Rails routes, your GitHub Actions job graph, a file map, and so
-on.
+`db/schema.rb`, Rails routes, your GitHub Actions job graph, and so on.
 
 Next, test those candidates against real history by sweeping the last 20 merges
 into your branch (or your most recent commits if you squash or rebase):

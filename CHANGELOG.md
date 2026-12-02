@@ -4,6 +4,10 @@ What changed in each release of Projections. A version's section is the body of 
 
 ## Unreleased
 
+### Behaviour changes
+
+- **`explore` no longer proposes `repository-map` or `code-statistics`, and `repository-map` is no longer a default projection** (#270). Both show every repository the same way: they demonstrate what a renderer can draw rather than project a codebase. Without definitions, the only default is `workspace-dependencies` when a root `package.json` is present; otherwise there are no projections, and `list`, `show`, `doctor`, `explore` and the GitHub Action summary point to `projections explore` and `projections init`. Both stay available by name: `projections adopt` accepts any built-in extractor ID alongside explore's candidates, and `projections init <id> --extractor repository-map` and `"extractor": "repository-map"` still work. `show -p repository-map` in a repository that doesn't define it now fails.
+
 ### Authoring
 
 - **Agents aim for a projection maintainers recognize, and build custom renderers for it** (#266). The authoring guide (the projections skill and `projections help authoring`) and the explore and create-projection agent prompts now ask for the picture a long-time maintainer would draw to explain their system. They tell agents to find what's characteristic, match the picture to the system's nature, check it says something specific to this repository and ask the person whether it looks like their codebase. A custom renderer built on the kit is the normal path for a codebase's characteristic systems; built-ins suit standard systems such as Actions workflows, database schemas and package dependencies. Agents no longer recommend `repository-map` or `code-statistics` as a repository's projections.

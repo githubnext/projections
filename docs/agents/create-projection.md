@@ -200,18 +200,17 @@ adopt.
    more), `quiet` (never) or `unknown` (fewer than four changes swept).
    `-p ID` limits it.
 3. **Report.** Tell the person, per projection, on which pull requests it
-   changed and how (`#12: 3 added, 1 removed`). Recommend projections that
-   show something characteristic of this codebase (see "Aim for recognition"
-   above) and changed on pull requests that mattered (`rare` and `steady`),
-   not just the ones that change least. Note that `noisy` projections are
-   likely noise and `quiet` ones showed nothing here, rather than recommending
-   them. Skip `repository-map` and `code-statistics`, which explore proposes
-   for every repository; they show what Projections can draw, not this
-   codebase. Name the pull requests where several projections changed: the
-   best ones to look at. Because built-ins rarely cover what's distinctive
-   about a codebase, point out the characteristic systems they missed and
-   offer to build projections for them ([Scaffold](#scaffold)) with their own
-   renderers.
+   changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
+   something characteristic of this codebase (see "Aim for recognition" above)
+   and changed on pull requests that mattered (`rare` and `steady`), not just
+   the ones that change least. Note that `noisy` projections are likely noise
+   and `quiet` ones showed nothing here, rather than recommending them. Don't
+   add `repository-map` or `code-statistics`, which explore no longer proposes;
+   they show what Projections can draw, not this codebase. Name the pull
+   requests where several projections changed: the best ones to look at.
+   Because built-ins rarely cover what's distinctive about a codebase, point
+   out the characteristic systems they missed and offer to build projections
+   for them ([Scaffold](#scaffold)) with their own renderers.
 4. **Ask** which to keep. Never adopt or change CI on your own; a request to
    set projections up for them ("configure a few projections for my codebase")
    is their go-ahead to adopt the few the sweep shows are worth having, so you

@@ -1,15 +1,63 @@
 // Arrows a card can run straight along: the layered layout balances whole layers, which can leave a card's only arrow
 // jogging for no reason.
-import {lineSpline, type GraphLayout, type LayoutEdge} from '@githubnext/projections-renderer-kit'
+import {lineSpline, sampleSpline, type GraphLayout, type LayoutEdge, type Point} from '@githubnext/projections-renderer-kit'
 import type {Size} from './stage.js'
 
 /** The least room kept between a card slid into line and its neighbours in the same row. */
 const slideClearance = 24
+/** The least room kept between a card slid into line and any other arrow. */
+const routeClearance = 8
+
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+const boxAt = (point: Point, size: Size, pad = 0): Box => ({
+  left: point.x - size.width / 2 - pad,
+  right: point.x + size.width / 2 + pad,
+  top: point.y - size.height / 2 - pad,
+  bottom: point.y + size.height / 2 + pad,
+})
+const inside = (point: Point, box: Box) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom
+
+/**
+ * Whether a card can slide to `to` with its arrow drawn as `line`: clear of its row's cards, of every other arrow, and
+ * the new arrow clear of every card but its two ends.
+ */
+function clear(
+  layout: {points: ReadonlyMap<string, Point>; routes: ReadonlyMap<string, Point[]>},
+  sizes: ReadonlyMap<string, Size>,
+  card: {id: string; to: Point; size: Size; edge: LayoutEdge; line: Point[]},
+): boolean {
+  const slid = boxAt(card.to, card.size)
+  const crowded = [...layout.points].some(([id, point]) => {
+    const size = sizes.get(id)
+    if (id === card.id || !size) return false
+    const other = boxAt(point, size)
+    const row = other.top < slid.bottom && other.bottom > slid.top
+    return row && other.left < slid.right + slideClearance && other.right > slid.left - slideClearance
+  })
+  if (crowded) return false
+  const padded = boxAt(card.to, card.size, routeClearance)
+  for (const [id, route] of layout.routes) {
+    if (id !== card.edge.id && sampleSpline(route).some(point => inside(point, padded))) return false
+  }
+  const line = sampleSpline(card.line)
+  return ![...layout.points].some(([id, point]) => {
+    const size = sizes.get(id)
+    if (id === card.edge.from || id === card.edge.to || !size) return false
+    return line.some(sample => inside(sample, boxAt(point, size)))
+  })
+}
 
 /**
  * The layout with each card that has a single arrow (the triggers card, or a job one other job needs and nothing
  * else) slid sideways into line with the card at that arrow's other end, so the arrow runs straight, wherever the card
- * still clears its neighbours in its row and stays inside the drawing. The layered layout places cards to balance
+ * still clears its neighbours in its row and every other arrow, its new arrow crosses no other card, and it stays inside
+ * the drawing. The layered layout places cards to balance
  * whole layers, which can leave such an arrow jogging for no reason. The layout is shared, so this returns a copy.
  */
 export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], sizes: ReadonlyMap<string, Size>): GraphLayout {
@@ -33,24 +81,16 @@ export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], si
     const point = points.get(lone),
       size = sizes.get(lone)
     if (!point || !size) continue
-    const left = point.x + shift - size.width / 2,
-      right = point.x + shift + size.width / 2
-    if (left < 0 || right > layout.width) continue
-    const above = point.y - size.height / 2,
-      below = point.y + size.height / 2
-    const blocked = [...points].some(([id, other]) => {
-      if (id === lone) return false
-      const otherSize = sizes.get(id)
-      if (!otherSize) return false
-      const rows = other.y - otherSize.height / 2 < below && other.y + otherSize.height / 2 > above
-      const columns = other.x - otherSize.width / 2 < right + slideClearance && other.x + otherSize.width / 2 > left - slideClearance
-      return rows && columns
-    })
-    if (blocked) continue
-    points.set(lone, {x: point.x + shift, y: point.y})
-    const from = lone === edge.from ? {x: start.x + shift, y: start.y} : start
-    const to = lone === edge.to ? {x: end.x + shift, y: end.y} : end
-    routes.set(edge.id, lineSpline(from, to))
+    const to = {x: point.x + shift, y: point.y}
+    const box = boxAt(to, size)
+    if (box.left < 0 || box.right > layout.width) continue
+    const line = lineSpline(
+      lone === edge.from ? {x: start.x + shift, y: start.y} : start,
+      lone === edge.to ? {x: end.x + shift, y: end.y} : end,
+    )
+    if (!clear({points, routes}, sizes, {id: lone, to, size, edge, line})) continue
+    points.set(lone, to)
+    routes.set(edge.id, line)
   }
   return {...layout, points, routes}
 }

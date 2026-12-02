@@ -355,6 +355,20 @@ test('a card stays put where sliding would crowd a neighbour in its row or leave
   const shared = jogging()
   shared.layout.shared.add('t')
   assert.deepEqual(straighten(shared.layout, shared.edges, shared.sizes).points.get('trigger'), {x: 300, y: 40})
+  // An unrelated arrow running down through where the card would go.
+  const crossed = jogging()
+  crossed.layout.routes.set('v', [
+    {x: 180, y: 0},
+    {x: 180, y: 20},
+    {x: 180, y: 60},
+    {x: 180, y: 80},
+  ])
+  crossed.edges.push({id: 'v', from: 'x', to: 'y'})
+  assert.deepEqual(straighten(crossed.layout, crossed.edges, crossed.sizes).points.get('trigger'), {x: 300, y: 40})
+  // A card between the two ends that the straight arrow would run through.
+  const between = jogging({x: 200, y: 115})
+  between.sizes.set('b', {width: 40, height: 10})
+  assert.deepEqual(straighten(between.layout, between.edges, between.sizes).points.get('trigger'), {x: 300, y: 40})
   const forked = jogging({x: 420, y: 200})
   forked.edges.push({id: 'u', from: 'trigger', to: 'b'})
   assert.deepEqual(straighten(forked.layout, forked.edges, forked.sizes).points.get('trigger'), {x: 300, y: 40})

@@ -116,8 +116,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     let marked: std::collections::BTreeSet<String> = marked.iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
     let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
-    let authored = authored(runner, root);
-    let authored: Vec<&Value> = authored.iter().collect();
+    let definitions = authored(runner, root);
+    let authored: Vec<&Value> = definitions.iter().collect();
     let mut specific = Vec::new();
     let mut general = Vec::new();
     for descriptor in collectors::catalog()["extractors"].as_array().into_iter().flatten() {
@@ -182,6 +182,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
     }
     specific.extend(general);
+    // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
+    named::recount(&mut specific, &definitions);
     Ok(specific)
 }
 

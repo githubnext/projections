@@ -907,6 +907,18 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     .unwrap();
     let error = fail(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0", "--dry-run"]));
     assert!(error.contains("already adopted"), "{error}");
+    // Explore counts its proposals the same way, so it never offers an adoption that adopt refuses: a root package
+    // declaring its API is the program root-api already reads.
+    fs::write(root.join("package.json"), r#"{"name": "lib", "types": "index.d.ts"}"#).unwrap();
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let lib = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api-lib")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(lib["adopted"], "root-api", "{lib}");
+    assert!(fail(cli(root, &["adopt", "typescript-public-api-lib", "--bookmarks", "0", "--dry-run"])).contains("already adopted"));
 
     // Where the CI step goes is the person's decision: nothing writes a workflow, and
     // the removed command says where its guide is.

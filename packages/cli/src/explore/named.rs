@@ -16,26 +16,6 @@ use std::path::Path;
 pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
     let mut candidates = candidates(runner, root)?;
     let authored = authored(runner, root);
-    let adopted = |id: &str, extractor: &str, inputs: &Value| -> Value {
-        let wanted = target(extractor, inputs);
-        authored
-            .iter()
-            .find(|item| item["id"] == id || (item["extractor"] == extractor && target(extractor, &item["inputs"]) == wanted))
-            .and_then(|item| item["id"].as_str())
-            .map_or(Value::Null, |id| json!(id))
-    };
-    // Explore marks some of its own candidates adopted by extractor alone (a template's placeholder project, the
-    // TypeScript fallback); recount the ones being adopted the same way as the others.
-    for candidate in candidates
-        .iter_mut()
-        .filter(|candidate| ids.iter().any(|id| candidate["id"] == id.as_str()))
-    {
-        let (id, extractor) = (
-            candidate["id"].as_str().unwrap_or_default(),
-            candidate["extractor"].as_str().unwrap_or_default(),
-        );
-        candidate["adopted"] = adopted(id, extractor, &candidate["definition"]["inputs"]);
-    }
     let named: Vec<&String> = ids
         .iter()
         .filter(|id| !candidates.iter().any(|candidate| candidate["id"] == id.as_str()))
@@ -48,10 +28,32 @@ pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         let template = descriptor["template"].clone();
         let basis = json!({"named": true, "count": 0, "examples": []});
         let mut named = candidate(descriptor, id, basis, None, template);
-        named["adopted"] = adopted(id, id, &named["definition"]["inputs"]);
+        named["adopted"] = adopted(&authored, id, id, &named["definition"]["inputs"]);
         candidates.push(named);
     }
     Ok(candidates)
+}
+
+/// Recounts each of `candidates` as adopted the same way, whichever proposal made it: when a definition has its ID,
+/// or uses its extractor to read the same file or project ([`target`]). Explore, trials and adopt then agree.
+pub(super) fn recount(candidates: &mut [Value], authored: &[Value]) {
+    for candidate in candidates.iter_mut() {
+        let (id, extractor) = (
+            candidate["id"].as_str().unwrap_or_default().to_owned(),
+            candidate["extractor"].as_str().unwrap_or_default().to_owned(),
+        );
+        candidate["adopted"] = adopted(authored, &id, &extractor, &candidate["definition"]["inputs"]);
+    }
+}
+
+/// The ID of the definition among `authored` that adopts candidate `id` of `extractor` with `inputs`, or null.
+fn adopted(authored: &[Value], id: &str, extractor: &str, inputs: &Value) -> Value {
+    let wanted = target(extractor, inputs);
+    authored
+        .iter()
+        .find(|item| item["id"] == id || (item["extractor"] == extractor && target(extractor, &item["inputs"]) == wanted))
+        .and_then(|item| item["id"].as_str())
+        .map_or(Value::Null, |id| json!(id))
 }
 
 /// What a definition of the built-in extractor `id` with `inputs` reads, when it reads one file or project: its

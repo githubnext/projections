@@ -206,7 +206,11 @@ test('the view is a card on the gutter, like the Explorer and the panel', async 
   await page.goto(at(fixtures, 'cases/platform'))
   await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible()
   const gutter = 8
-  const box = async (locator: Locator) => (await locator.boundingBox())!
+  const box = async (locator: Locator) => {
+    const found = await locator.boundingBox()
+    if (!found) throw new Error('No box: the element is hidden')
+    return found
+  }
   const look = (locator: Locator) =>
     locator.evaluate(element => {
       const style = getComputedStyle(element)

@@ -1,21 +1,11 @@
-// Text in the kit's type roles (`Text`, `typeRoleClass`) and the quiet text pieces (`Code`, `Slot`, `Tag`).
+// Text in the kit's type roles (`Text`) and the quiet text pieces (`Code`, `Slot`, `Tag`).
 import type {ElementType, ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {token, type FontSizeStep, type FontWeightStep} from '@githubnext/projections-renderer-sdk/protocol'
 import {toneAttributes, type Tone} from '../tone.js'
+import {typeRoleClass, type TypeRole} from '../type-roles.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
-
-/**
- * The kit's type roles: what a piece of text is, each with its size, weight, font and tone from the theme, so text
- * in every card reads the same way. `title` names a card; `heading` a section inside one, or a group's band; `kind`
- * is the muted word above a title ("Job", "Service"); `label` a key beside its value; `value` the body; `code` an
- * identifier, path or expression; `meta` a secondary fact ("40 min"); `figure` a number set in tabular figures.
- */
-export type TypeRole = 'title' | 'heading' | 'kind' | 'label' | 'value' | 'code' | 'meta' | 'figure'
-
-/** The class that sets a type role on any element (`pk-type-<role>`), for markup without the kit's `Text`. */
-export const typeRoleClass = (role: TypeRole) => `pk-type-${role}`
 
 /**
  * Text in the theme's type. Prefer a role (`variant`: `title`, `heading`, `kind`, `label`, `value`, `code`, `meta`,

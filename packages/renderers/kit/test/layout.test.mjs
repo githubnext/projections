@@ -1143,7 +1143,8 @@ test("a transition's stages keep their union's blocks, under the same IDs, and a
 })
 
 test('type roles carry their class; code is an identifier; plain Text keeps the body size', async () => {
-  const {Text, Code, Slot, Tag, typeRoleClass} = await import('../dist/react.js')
+  const {Text, Code, Slot, Tag} = await import('../dist/react.js')
+  const {typeRoleClass} = await import('../dist/index.js')
   const html = element => renderToStaticMarkup(element)
   assert.equal(html(createElement(Text, {variant: 'title'}, 'build')), '<span class="pk-text pk-type-title">build</span>')
   assert.match(html(createElement(Text, {variant: 'code'}, 'x')), /class="pk-text pk-type-code" data-projections-identifier=""/u)

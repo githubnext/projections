@@ -32,6 +32,24 @@
 .pk .pk-type-code {
   font-family: var(--font-mono);
 }
+/* A flag (`tone="flag"`) stays semibold on a role that sets its own weight. */
+.pk [data-projections-tone='flag'][class*='pk-type-'] {
+  font-weight: var(--projections-font-weight-semibold);
+}
+/*
+ * Code a pixel smaller than the text around it, as identifiers are: the class on any element (with the weight of one
+ * class, so a renderer's own size wins), and the kit's `Code` and `Slot`, over the base rule that sets `code` at a fixed
+ * size. Nested in another identifier or code, it keeps that one's size rather than shrinking again.
+ */
+.pk :where(.pk-type-code:not(svg *)) {
+  font-size: calc(1em - 1px);
+}
+.pk code:is(.pk-code-inline, .pk-slot) {
+  font-size: calc(1em - 1px);
+}
+.pk :where([data-projections-identifier], .pk-type-code) :is(.pk-type-code, code.pk-code-inline, code.pk-slot) {
+  font-size: inherit;
+}
 .pk .pk-type-figure {
   font-variant-numeric: tabular-nums;
 }

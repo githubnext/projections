@@ -3768,6 +3768,25 @@ How an S turns: its middle along the axis (from `start`), radius and turn angle,
 | `middle` | `"middle": number` | Where the S's middle (its crossing run) is, as a distance along the axis from `start`, inside `band`. |
 | `radius` | `"radius": number` | The radius both turns share: `RouteOptions.radius` (default `routeRadius`), or less when the band is short. |
 
+### `TypeRole`
+
+```ts
+type TypeRole = "code" | "figure" | "heading" | "kind" | "label" | "meta" | "title" | "value"
+```
+
+The kit's type roles: what a piece of text is, each with its size, weight, font and tone from the theme, so text
+in every card reads the same way. `title` names a card; `heading` a section inside one, or a group's band; `kind`
+is the muted word above a title ("Job", "Service"); `label` a key beside its value; `value` the body; `code` an
+identifier, path or expression; `meta` a secondary fact ("40 min"); `figure` a number set in tabular figures.
+
+### `typeRoleClass`
+
+```ts
+typeRoleClass(role: "code" | "figure" | "heading" | "kind" | "label" | "meta" | "title" | "value"): string
+```
+
+The class that sets a type role on any element (`pk-type-<role>`), for markup without the kit's `Text`.
+
 ### `unitProgress`
 
 ```ts
@@ -4872,25 +4891,6 @@ Text in the theme's type. Prefer a role (`variant`: `title`, `heading`, `kind`, 
 no role fits, and override the role's. `muted` and `subtle` are for secondary text. The kit's tones (`Tone`) say how
 much the text asks for attention: `quiet` for a lesser item, `flag` for a domain flag that isn't a change (semibold,
 whatever `weight` says). Change colors are never a tone (use the kit's status components).
-
-### `TypeRole`
-
-```ts
-type TypeRole = "code" | "figure" | "heading" | "kind" | "label" | "meta" | "title" | "value"
-```
-
-The kit's type roles: what a piece of text is, each with its size, weight, font and tone from the theme, so text
-in every card reads the same way. `title` names a card; `heading` a section inside one, or a group's band; `kind`
-is the muted word above a title ("Job", "Service"); `label` a key beside its value; `value` the body; `code` an
-identifier, path or expression; `meta` a secondary fact ("40 min"); `figure` a number set in tabular figures.
-
-### `typeRoleClass`
-
-```ts
-typeRoleClass(role: "code" | "figure" | "heading" | "kind" | "label" | "meta" | "title" | "value"): string
-```
-
-The class that sets a type role on any element (`pk-type-<role>`), for markup without the kit's `Text`.
 
 ### `useBorderWidths`
 

@@ -25,10 +25,11 @@ instead of a raw size:
 | `figure` | Count or number in a column | Tabular figures |
 
 Pass `Text variant="title"` (or any other role) in React, or add the
-`pk-type-<role>` class (`typeRoleClass(role)`) to any element without React. Kit
-components apply these roles themselves: an `EntityCard` name uses `title`,
-`Facts` labels use `label`, and a `Group` header band uses `heading`. Unmuted
-roles inherit the surrounding text color, so removed items stay muted.
+`pk-type-<role>` class (`typeRoleClass(role)`, from the kit's main entry) to any
+element without React. Kit components apply these roles themselves: an
+`EntityCard` name uses `title`, `Facts` labels use `label`, and a `Group` header
+band uses `heading`. Unmuted roles inherit the surrounding text color, so
+removed items stay muted.
 
 ## Facts and value lists
 

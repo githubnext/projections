@@ -1,5 +1,5 @@
 // The grid's axes: the dimensions that vary in either revision, and where each goes.
-import {mergeOrder, type MatrixData, type Run, type Side} from './model.js'
+import {orderFor, type MatrixData, type Run, type Side} from './model.js'
 import {valueText} from './runs.js'
 import type {Axis, AxisValue} from './grid.js'
 
@@ -30,12 +30,15 @@ export function axes(pair: Pair) {
   const {old, now, oldRuns, nowRuns, side, runner} = pair
   const was = (key: string) => valuesOf(old, oldRuns, key)
   const is = (key: string) => valuesOf(now, nowRuns, key)
-  const keys = mergeOrder(
+  // The diff lays out both revisions' values; a pane only its own, as it would with nothing to compare.
+  const mine = (key: string) => (side === 'before' ? was(key) : side === 'after' ? is(key) : orderFor(was(key), is(key), side))
+  const keys = orderFor(
     old.dimensions.map(item => item.key),
     now.dimensions.map(item => item.key),
-  ).filter(key => was(key).length > 1 || is(key).length > 1)
+    side,
+  ).filter(key => (side === 'diff' ? was(key).length > 1 || is(key).length > 1 : mine(key).length > 1))
   const ranked = keys
-    .map((key, order) => ({key, order, size: mergeOrder(was(key), is(key)).length}))
+    .map((key, order) => ({key, order, size: mine(key).length}))
     .toSorted((a, b) => (a.key === runner ? -1 : b.key === runner ? 1 : b.size - a.size || a.order - b.order))
     .map(item => item.key)
   const across = ranked.length === 1 && ranked[0] !== runner
@@ -43,7 +46,7 @@ export function axes(pair: Pair) {
   const axisOf = (key: string): Axis => ({
     key,
     runner: key === runner,
-    values: mergeOrder(was(key), is(key))
+    values: orderFor(was(key), is(key), side)
       .map((text): AxisValue => ({text, mark: !was(key).includes(text) ? 'added' : !is(key).includes(text) ? 'removed' : 'unchanged'}))
       .filter(value => (side === 'before' ? value.mark !== 'added' : side === 'after' ? value.mark !== 'removed' : true)),
   })

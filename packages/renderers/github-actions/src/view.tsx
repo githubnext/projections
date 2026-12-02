@@ -3,8 +3,10 @@
 import {useEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {
   classifyChange,
+  contentStart,
   isChanged,
   layoutGraph,
+  type ScrollStart,
   type GraphLayout,
   type LayoutEdge,
   type LayoutNode,
@@ -23,7 +25,7 @@ import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {revision, type Side} from './model.js'
-import type {Frame} from './pills.js'
+import type {Frame} from './values.js'
 import {TriggerCard} from './trigger.js'
 import {JobCard} from './job.js'
 import {Arrows} from './arrows.js'
@@ -103,7 +105,17 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const [drawnScale, setDrawnScale] = useState(0)
   const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, bounds && {content: bounds.height, view: fit.height})
-  const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start: {x: 0.5, y: 0}})
+  // A view that opens at the text floor opens on the top row, centred, with no card cut at its edges (the kit's
+  // `contentStart`).
+  const start = useMemo((): ScrollStart => {
+    if (!ready) return {x: 0.5, y: 0}
+    const boxes = [...ready.layout.points].flatMap(([id, point]) => {
+      const size = ready.sizes.get(id)
+      return size ? [{x: point.x - size.width / 2, y: point.y - size.height / 2, ...size}] : []
+    })
+    return contentStart(boxes, {x: 0, y: 0, width: ready.layout.width, height: ready.layout.height}, drawnPadding, 12, 'centre')
+  }, [ready, drawnPadding])
+  const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
   if (!graph.nodes.length) return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
   const place = (id: string): CSSProperties => {

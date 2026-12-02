@@ -1,23 +1,26 @@
-// A job card: its name, how each run is named, its runner, timeout, condition and actions, and its matrix.
+// A job card: its kind above its name, a line that sums it up (its runs, its policy, its timeout), its facts in one
+// list whose names share a column (what it calls, runs on, its steps, what every run shares, how each run is named,
+// its condition, environment, container and services), then its matrix's runs.
 import type {ReactNode} from 'react'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {ChangePills, EntityCard, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {EntityCard} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {asText, entries, hasExpression, jobData, revision, shortRef, type JobData} from './model.js'
-import {matrixView} from './grid.js'
+import {entries, hasExpression, jobData, revision, shortRef, type JobData} from './model.js'
+import {matrixView, type MatrixView} from './grid.js'
 import {runnerKey} from './runs.js'
-import {pills, Row, Single, type Frame} from './pills.js'
+import {Changed, Row, Single, Values, type Frame} from './values.js'
 import {Spelled, Template} from './text.js'
-import {Matrix} from './matrix.js'
+import {Runs} from './matrix.js'
+import {Subtitle, Title} from './header.js'
+import {MatrixFacts, plural, summary} from './summary-line.js'
 
 interface Item {
   key: string
   text: string
 }
 
-const minutes = (value: unknown) => (typeof value === 'number' ? `${value} min` : asText(value))
-const timeout = (job: JobData) => (job.timeoutMinutes !== undefined ? minutes(job.timeoutMinutes) : undefined)
+const template = (job: JobData) => (job.name !== undefined && hasExpression(job.name) ? job.name : undefined)
 
 /** The actions a job's steps use, each with its version and how many steps use it. */
 const actionItems = (job: JobData): Item[] =>
@@ -25,6 +28,23 @@ const actionItems = (job: JobData): Item[] =>
     key: use.action,
     text: `${use.action}${use.ref !== undefined ? `@${shortRef(use.ref)}` : ''}${use.count > 1 ? ` ×${use.count}` : ''}`,
   }))
+
+/** An action as it reads: its name, then its version and count, quieter. */
+function action(text: string) {
+  const times = text.lastIndexOf(' ×')
+  const count = times >= 0 ? text.slice(times) : ''
+  const rest = times >= 0 ? text.slice(0, times) : text
+  const at = rest.lastIndexOf('@')
+  const name = at > 0 ? rest.slice(0, at) : rest
+  const ref = at > 0 ? rest.slice(at) : ''
+  return (
+    <code className="gha-code">
+      {name}
+      {ref && <span className="gha-quiet">{ref}</span>}
+      {count && <span className="gha-quiet">{count}</span>}
+    </code>
+  )
+}
 
 /** The runner labels; one a run reads from its matrix says so, as the grid's rows or cells show each. */
 function runnerItems(job: JobData): Item[] {
@@ -35,20 +55,49 @@ function runnerItems(job: JobData): Item[] {
   ]
 }
 
-const code = (text: string) => (
+const spelled = (text: string) => (
   <code className="gha-code">
     <Spelled text={text} />
   </code>
 )
+const runner = (text: string) => (text.startsWith("each run's ") ? <span>{text}</span> : spelled(text))
+/** The actions on one line, then how many steps run a command, as a muted note: counted, never listed. */
+function Steps({before, after, frame, strength}: {before: JobData; after: JobData; frame: Frame; strength: number}) {
+  const items = entries(actionItems(before), actionItems(after), frame.side)
+  const was = before.commands,
+    is = after.commands
+  if (!items.length && !was && !is) return null
+  const words = (count: number) => `${items.length ? 'and ' : ''}${plural(count, 'run step', 'run steps')}`
+  const commands =
+    frame.side === 'diff' && was !== is ? <Changed before={words(was)} after={words(is)} /> : words(frame.side === 'before' ? was : is)
+  return (
+    <Row title="Steps">
+      {items.length > 0 && <Values items={items} frame={frame} strength={strength} render={action} />}
+      {(was > 0 || is > 0) && <span className="gha-note">{commands}</span>}
+    </Row>
+  )
+}
 
-/** The facts a card shows when either revision has them: one value, or a list as pills. */
-function Facts({before, after, frame, strength}: {before: JobData; after: JobData; frame: Frame; strength: number}) {
+/** The facts either revision has, in one list whose names share a column. */
+function Facts({
+  before,
+  after,
+  view,
+  frame,
+  strength,
+}: {
+  before: JobData
+  after: JobData
+  view: MatrixView | undefined
+  frame: Frame
+  strength: number
+}) {
   const shown = frame.side === 'before' ? before : after
-  const list = (title: string, read: (job: JobData) => Item[]) => {
+  const list = (title: string, read: (job: JobData) => Item[], render?: (text: string) => ReactNode) => {
     const items = entries(read(before), read(after), frame.side)
     return items.length ? (
       <Row key={title} title={title}>
-        <ChangePills items={pills(items, frame, strength)} label={title} />
+        <Values items={items} frame={frame} strength={strength} {...(render ? {render} : {})} />
       </Row>
     ) : null
   }
@@ -62,36 +111,24 @@ function Facts({before, after, frame, strength}: {before: JobData; after: JobDat
   }
   return (
     <dl className="gha-facts">
-      {single('Calls', job => job.uses, code)}
-      {list('Runs on', runnerItems)}
-      {single('If', job => job.condition, code)}
-      {single('Environment', job => job.environment, code)}
-      {single('Container', job => job.container, code)}
+      {single('Calls', job => job.uses, spelled)}
+      {list('Runs on', runnerItems, runner)}
+      <Steps before={before} after={after} frame={frame} strength={strength} />
+      <MatrixFacts view={view} frame={frame} strength={strength} />
+      {single('Run name', template, text => (
+        <Template text={text} />
+      ))}
+      {single('If', job => job.condition, spelled)}
+      {single('Environment', job => job.environment, spelled)}
+      {single('Container', job => job.container, spelled)}
       {list('Services', job => job.services.map(name => ({key: name, text: name})))}
-      {list('Steps', actionItems)}
-      <Commands before={before} after={after} frame={frame} />
     </dl>
   )
 }
 
-/** How many steps run a command, after the actions: counted, never listed. */
-function Commands({before, after, frame}: {before: JobData; after: JobData; frame: Frame}) {
-  const words = (count: number) => `${count} run ${count === 1 ? 'step' : 'steps'}`
-  const was = before.commands,
-    is = after.commands
-  if (!was && !is) return null
-  return (
-    <Row title={before.actions.length || after.actions.length ? '' : 'Steps'}>
-      {frame.side === 'diff' && was !== is ? (
-        <ValueChange layout="inline" before={words(was)} after={words(is)} />
-      ) : (
-        <span className="gha-muted">{words(frame.side === 'before' ? was : is)}</span>
-      )}
-    </Row>
-  )
-}
+const kind = (job: JobData) => (job.uses !== undefined ? 'Reusable workflow' : job.matrix ? 'Matrix job' : 'Job')
 
-/** One job: its name, how each run is named, its runner, timeout, condition and actions, and its matrix. */
+/** One job: its kind and name, what sums it up, its facts, and its matrix's runs. */
 export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame}) {
   const strength = frame.strength(row)
   // A job that arrives or leaves is marked as a whole: what it holds is read from its one revision on both sides.
@@ -103,36 +140,24 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
   const mark = frame.side === 'diff' && changed ? classifyChange(row) : undefined
   const renamed = frame.side === 'diff' && row.before && row.after && row.before.label !== row.after.label
   const key = row.id.replace(/^job:/u, '')
-  const matrix = matrixView(before, after, frame.side)
-  const template = shown.name !== undefined && hasExpression(shown.name) ? shown.name : undefined
+  const view = matrixView(before, after, frame.side)
   const marked = changed ? strength : 0
+  const name = renamed ? <Changed before={row.before?.label} after={row.after?.label} /> : entity.label
   return (
     <EntityCard
       id={row.id}
-      label={renamed ? <ValueChange layout="inline" before={row.before?.label} after={row.after?.label} /> : entity.label}
+      label={<Title kind={kind(shown)}>{name}</Title>}
       {...(entity.label !== key ? {identifier: key} : {})}
       selected={frame.props.selectedId === row.id}
       onSelect={frame.props.onSelect}
       {...(frame.comparing ? {change: row, emphasis: strength} : {})}
       {...(mark ? {mark} : {})}
+      // A modified job says what changed inside it; the card itself stays neutral so change colors never nest.
+      holdsChanges={changed && row.status === 'modified'}
     >
-      <p className="gha-meta">
-        <span>{shown.uses !== undefined ? 'Reusable workflow' : shown.matrix ? 'Matrix job' : 'Job'}</span>
-        {(timeout(before) !== undefined || timeout(after) !== undefined) && (
-          <span className="gha-timeout" title="timeout-minutes">
-            <span className="sr-only">Timeout </span>
-            <Single before={timeout(before)} after={timeout(after)} frame={frame} render={text => text} />
-          </span>
-        )}
-      </p>
-      {template !== undefined && (
-        <p className="gha-template" title={template}>
-          <span className="gha-muted">Each run is named </span>
-          <Template text={template} />
-        </p>
-      )}
-      <Facts before={before} after={after} frame={frame} strength={marked} />
-      {matrix && <Matrix view={matrix} frame={frame} strength={marked} job={key} />}
+      <Subtitle parts={summary(view, before, after, frame, marked)} />
+      <Facts before={before} after={after} view={view} frame={frame} strength={marked} />
+      {view?.kind === 'grid' && <Runs view={view} frame={frame} strength={marked} job={key} />}
     </EntityCard>
   )
 }

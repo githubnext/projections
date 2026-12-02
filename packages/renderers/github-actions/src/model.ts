@@ -166,6 +166,11 @@ export function jobData(entity: Entity | undefined): JobData {
 /** A ref as a reviewer reads it: a commit SHA shortened to seven characters. */
 export const shortRef = (ref: string) => (/^[0-9a-f]{40}$/iu.test(ref) ? ref.slice(0, 7) : ref)
 
+/** Two revisions' keys as one order: the side's own first (Before's for the Before pane), else After's. */
+export function orderFor(before: readonly string[], after: readonly string[], side: Side): string[] {
+  return side === 'before' ? mergeOrder(after, before) : mergeOrder(before, after)
+}
+
 /**
  * Two revisions' lists as one, each item marked: in both (unchanged, or modified when its text differs), or in only
  * one. Order follows After, with what only Before has after the item it followed there. A side shows only its own.
@@ -177,9 +182,11 @@ export function entries(
 ): Entry[] {
   const old = new Map(before.map(item => [item.key, item.text]))
   const now = new Map(after.map(item => [item.key, item.text]))
-  const merged = mergeOrder(
+  // A pane lists in its own revision's order, as it would with nothing to compare; the diff in After's.
+  const merged = orderFor(
     before.map(item => item.key),
     after.map(item => item.key),
+    side,
   )
   const all = merged.flatMap((key): Entry[] => {
     const was = old.get(key)

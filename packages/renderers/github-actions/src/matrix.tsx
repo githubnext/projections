@@ -1,23 +1,21 @@
-// A matrix: its run count and policy, what every run shares, then its runs as a grid (or grids), and any extra runs.
-import {ChangePills, Icon, ValueChange} from '@githubnext/projections-renderer-kit/react'
+// A matrix: its run count and policy, the values every run shares, then its runs as a grid (or grids), and any runs
+// `include` adds on their own. Dimension names are words, in the muted sans; values are monospace.
 import type {Axis, AxisValue, GridCell, MatrixView, Panel} from './grid.js'
-import {pills, shownMark, type Frame} from './pills.js'
+import {shownMark, type Frame} from './values.js'
 import {Spelled} from './text.js'
 
-const plural = (count: number) => `${count} ${count === 1 ? 'run' : 'runs'}`
 /** A mark as the attribute that colors it, with the kit's change tokens. */
 const changeAttribute = (mark: string) => (mark !== 'unchanged' ? {'data-change': mark} : {})
 
-function Header({value, frame, strength, axis}: {value: AxisValue; frame: Frame; strength: number; axis: Axis}) {
+function Header({value, frame, strength}: {value: AxisValue; frame: Frame; strength: number}) {
   return (
     <span className="gha-axis-value pk-region" {...changeAttribute(shownMark(value.mark, frame, strength))}>
-      {axis.runner && <Icon name="host" className="gha-icon" />}
-      <code className="gha-code pk-diff-text">{value.text}</code>
+      <code className="gha-code pk-label pk-diff-text">{value.text}</code>
     </span>
   )
 }
 
-/** One run: what tells it apart, and its runner when no row or column says it; its whole name on hover. */
+/** One run: a quiet cell that says only what its row and column don't, its whole name on hover. */
 function Cell({cell, frame, strength}: {cell: GridCell | null; frame: Frame; strength: number}) {
   if (!cell) {
     return (
@@ -26,18 +24,26 @@ function Cell({cell, frame, strength}: {cell: GridCell | null; frame: Frame; str
       </span>
     )
   }
-  const words = cell.name !== undefined ? `${cell.name}${cell.wasName !== undefined ? ` (was ${cell.wasName})` : ''}` : cell.label
+  const name = cell.name !== undefined ? `${cell.name}${cell.wasName !== undefined ? ` (was ${cell.wasName})` : ''}` : cell.label
+  // A run its row and column fully name shows a small mark, drawn as the cell's own background.
+  const marked = !cell.label && cell.runner === undefined
   return (
-    <span className="gha-run pk-region" title={words} {...changeAttribute(shownMark(cell.mark, frame, strength))}>
-      <span className="gha-run-label pk-diff-text">
-        <Spelled text={cell.label} />
-      </span>
+    <span
+      className={marked ? 'gha-run gha-run-marked pk-region' : 'gha-run pk-region'}
+      title={name}
+      {...changeAttribute(shownMark(cell.mark, frame, strength))}
+    >
+      {cell.label && (
+        <span className="gha-run-label pk-label pk-diff-text">
+          <Spelled text={cell.label} />
+        </span>
+      )}
       {cell.runner !== undefined && (
-        <span className="gha-run-runner">
-          <Icon name="host" className="gha-icon" />
+        <span className="gha-run-runner pk-label">
           <Spelled text={cell.runner} />
         </span>
       )}
+      <span className="sr-only">{name || 'run'}</span>
     </span>
   )
 }
@@ -62,37 +68,45 @@ function Grid({
         <figcaption className="gha-panel-title">
           {panel.title.map(item => (
             <span key={item.key}>
-              <span className="gha-muted">{item.key} </span>
-              <code className="gha-code pk-diff-text">{item.value.text}</code>
+              <span className="gha-dimension">{item.key}</span> <code className="gha-code pk-diff-text">{item.value.text}</code>
             </span>
           ))}
         </figcaption>
       )}
       <table className="gha-grid">
+        {/* One axis across: its name over the values; two: both names in the corner (`os × compiler`). */}
+        {columns && !rows && <caption className="gha-dimension">{columns.key}</caption>}
         {columns && (
           <thead>
             <tr>
               {rows && (
-                <th scope="col" className="gha-corner">
-                  {rows.key} \ {columns.key}
+                <th scope="col" className="gha-dimension">
+                  {rows.key} × {columns.key}
                 </th>
               )}
               {columns.values.map(value => (
                 <th key={value.text} scope="col">
-                  <Header value={value} frame={frame} strength={strength} axis={columns} />
+                  <Header value={value} frame={frame} strength={strength} />
                 </th>
               ))}
             </tr>
           </thead>
         )}
         <tbody>
+          {!columns && rows && (
+            <tr>
+              <th scope="col" className="gha-dimension">
+                {rows.key}
+              </th>
+            </tr>
+          )}
           {panel.rows.map(row => {
             const value = values.get(row.key)
             return (
               <tr key={row.key}>
                 {rows && value && (
                   <th scope="row">
-                    <Header value={value} frame={frame} strength={strength} axis={rows} />
+                    <Header value={value} frame={frame} strength={strength} />
                   </th>
                 )}
                 {row.cells.map(item => (
@@ -109,61 +123,27 @@ function Grid({
   )
 }
 
-/** A matrix: its run count and policy, what every run shares, then its runs as a grid (or grids), and any extra runs. */
-export function Matrix({view, frame, strength, job}: {view: MatrixView; frame: Frame; strength: number; job: string}) {
-  const policy = view.policy.length ? <ChangePills items={pills(view.policy, frame, strength, false)} label="Strategy" /> : null
-  if (view.kind === 'unknown') {
-    return (
-      <section className="gha-matrix" aria-label={`${job} matrix`}>
-        <p className="gha-matrix-head">
-          <span>Matrix known only when it runs:</span> {policy}
-        </p>
-        <p className="gha-unknown">
-          <Spelled text={view.expression} />
-        </p>
-      </section>
-    )
-  }
-  if (view.kind === 'exceeds') {
-    return (
-      <section className="gha-matrix" aria-label={`${job} matrix`}>
-        <p className="gha-matrix-head">
-          <span>More than {view.limit} runs, not expanded</span> {policy}
-        </p>
-        <ChangePills items={pills(view.dimensions, frame, strength)} label="Dimensions" />
-      </section>
-    )
-  }
-  const {before, after} = view.count
-  const count =
-    before !== undefined && after !== undefined && before !== after && frame.side === 'diff' ? (
-      <ValueChange layout="inline" before={plural(before)} after={plural(after)} />
-    ) : (
-      plural(after ?? before ?? 0)
-    )
-  const constants = view.constants.map(entry => ({
-    ...entry,
-    text: `${entry.key}: ${entry.text}`,
-    ...(entry.was !== undefined ? {was: `${entry.key}: ${entry.was}`} : {}),
-  }))
+/** A matrix's runs: a grid (or one per combination of its further dimensions), then any runs `include` adds alone. */
+export function Runs({
+  view,
+  frame,
+  strength,
+  job,
+}: {
+  view: Extract<MatrixView, {kind: 'grid'}>
+  frame: Frame
+  strength: number
+  job: string
+}) {
+  if (!view.panels.length && !view.extra.length) return null
   return (
-    <section className="gha-matrix" aria-label={`${job} matrix`}>
-      <p className="gha-matrix-head">
-        <span className="gha-count">{count}</span>
-        {policy}
-      </p>
-      {constants.length > 0 && (
-        <div className="gha-constants">
-          <span className="gha-muted">Every run</span>
-          <ChangePills items={pills(constants, frame, strength)} label="Every run" />
-        </div>
-      )}
+    <section className="gha-matrix" aria-label={`${job} runs`}>
       {view.panels.map(panel => (
         <Grid key={panel.key} panel={panel} rows={view.rows} columns={view.columns} frame={frame} strength={strength} />
       ))}
       {view.extra.length > 0 && (
         <div className="gha-extra">
-          {view.panels.length > 0 && <span className="gha-muted">Added by include</span>}
+          {view.panels.length > 0 && <span className="gha-dimension">Added by include</span>}
           <ul className="gha-runs">
             {view.extra.map(cell => (
               <li key={cell.key}>

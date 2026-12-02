@@ -7,38 +7,38 @@ description: "Built-in GitHub Actions renderer: a workflow's triggers, its jobs 
 `@githubnext/projections-renderer-github-actions` renders a GitHub Actions
 workflow—or a comparison of two revisions—from the `dag/v0` extraction produced
 by the [`github-actions-jobs`](../../extractors/github-actions-jobs/README.md)
-extractor. It handles the `github-actions` definition renderer name and is built
-on the [renderer kit](../kit/README.md), using kit cards, change pills, and
-regions arranged with the kit's layered graph layout.
+extractor. It handles the `github-actions` renderer name in definitions and is
+built on the [renderer kit](../kit/README.md), arranging the kit's cards and
+change regions in its layered graph layout.
 
 ## What it shows
 
 - **Start card.** Shows the workflow's name and lists each trigger event
-  (`push`, `pull_request`, `schedule`, `workflow_dispatch`…) with readable
-  filters (`branches main nightly`, `not paths .github`), with arrows connecting
-  it to every job with no prerequisites.
+  (`push`, `pull_request`, `schedule`, `workflow_dispatch`…) alongside readable
+  filters (`branches main nightly`, `not paths .github`). Arrows connect it to
+  every job that has no prerequisites.
 - **Job cards.** Laid out in the order defined by `needs`, so jobs with no
   ordering dependencies sit side by side beneath the start card. Each card shows
-  whether it is a job, a matrix job, or a reusable workflow call, along with its
-  timeout, the naming pattern when its name interpolates matrix values
-  (`Build on ‹os›`), runner, `if:` condition, environment, container, services,
-  called reusable workflow, and a step summary: the actions used with their
-  versions and step counts (`actions/setup-dotnet@v5 ×2`), followed by how many
-  steps run a command.
-- **Matrix grid.** Varying dimensions form the grid axes: the runner's dimension
-  (or otherwise the dimension with the most values) runs down the rows, the next
+  the job's kind (a job, a matrix job, or a reusable workflow call) above its
+  name. Below the name, a muted line gives the matrix's run count, any
+  non-default policy (`fail-fast off`, `at most 2 at once`), and the timeout.
+  The job's facts follow as plain text in one list with a shared column of
+  names: the called reusable workflow, runner, steps (each action used, with its
+  version and step count, `actions/setup-dotnet@v5 ×2`, followed by how many
+  steps run a command), the values every run shares, the run name pattern when
+  the job's name interpolates matrix values (`Build on os`), `if:` condition,
+  environment, container, and services.
+- **Matrix grid.** Varying dimensions form the grid axes. The runner's dimension
+  runs down the rows, or the dimension with the most values otherwise; the next
   runs across the columns, and any additional dimensions produce one grid per
-  combination of their values. Each cell represents one run, labeled with the
-  values that distinguish it (`macos-15 · TransparentCompiler`), with its
-  evaluated name shown on hover. Combinations removed by `exclude` appear as
-  hatched gaps, standalone runs added by `include` are listed after the grid,
-  and values shared by every run are listed once (`Every run`). The run count
-  and any non-default policy (`fail-fast off`, `at most 2 at once`) appear in
-  the matrix header.
+  combination of their values. Dimension names appear as words and their values
+  in monospace. Each cell represents one run, showing only a small mark or the
+  values its row and column don't already name, with its evaluated name on
+  hover. Combinations removed by `exclude` appear as hatched gaps, and
+  standalone runs added by `include` are listed after the grid.
 - **Runtime expressions.** Expressions that can only be evaluated at run time
-  stay as written, styled as code on a muted background. A matrix built with
-  `fromJSON`, a `needs` output, or an `if:` condition is shown verbatim rather
-  than guessed.
+  stay as written in muted monospace. A matrix built with `fromJSON`, a `needs`
+  output, or an `if:` condition is shown verbatim rather than guessed.
 - **Summary bar.** Reports jobs and needs in the host's summary bar, plus the
   runs those jobs start whenever a matrix results in more than one run per job
   (`2 jobs · 7 runs`).
@@ -47,13 +47,13 @@ regions arranged with the kit's layered graph layout.
 
 Supports Diff (the default) and Side by side. In Diff mode, added jobs, needs,
 events, filters, actions, and runs are highlighted, while removed ones are
-dashed in the removed color—dashed means removed and nothing else. A value that
-changes in place reads old → new. Matrix axes combine the values from both
-revisions, so adding or removing dimension values reads as rows, columns, or
-grids appearing or disappearing, with each run matched by its position in the
-grid (`18 runs → 6 runs`). In Side by side mode, each pane renders its own
-revision and tints what differs from the other side while the host's change
-highlighting is on.
+struck through or dashed in the removed color. Dashed means removed and nothing
+else. A value that changes in place reads old → new. Matrix axes combine the
+values from both revisions, so adding or removing dimension values reads as
+rows, columns, or grids appearing or disappearing, with each run matched by its
+position in the grid (`18 runs → 6 runs`). In Side by side mode, each pane
+renders its own revision and tints what differs from the other side when the
+host's change highlighting is on.
 
 ## Development
 

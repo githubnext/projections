@@ -50,12 +50,13 @@ test('a two-dimensional matrix is a grid of named runs, its runner down the rows
   assert.equal(view.rows.runner, true)
   assert.equal(view.columns.key, 'compiler')
   assert.equal(view.panels.length, 1)
+  // Each run's row and column say all that tells it apart: its cell says nothing more.
   assert.deepEqual(
     view.panels[0].rows.map(row => row.cells.map(item => item.cell.label)),
     [
-      ['windows-latest · TransparentCompiler', 'windows-latest · BackgroundCompiler'],
-      ['macos-15 · TransparentCompiler', 'macos-15 · BackgroundCompiler'],
-      ['ubuntu-latest · TransparentCompiler', 'ubuntu-latest · BackgroundCompiler'],
+      ['', ''],
+      ['', ''],
+      ['', ''],
     ],
   )
   assert.equal(view.panels[0].rows[1].cells[0].cell.name, 'Build on macos-15 for 10.0 TransparentCompiler')
@@ -87,12 +88,13 @@ test('a dimension that drops values reads as columns leaving, in every grid', ()
     ['removed', 'removed', 'unchanged'],
     ['removed', 'removed', 'unchanged'],
   ])
-  assert.equal(view.panels[0].rows[0].cells[0].cell.label, 'windows-latest · 8.0 · TransparentCompiler')
+  assert.equal(view.panels[0].rows[0].cells[0].cell.label, '8.0')
   assert.deepEqual(view.count, {before: 18, after: 6})
   // label was a run's own before and every run's now: not new.
   assert.equal(view.constants.find(entry => entry.key === 'label').mark, 'unchanged')
-  // Each pane draws only its own revision.
-  assert.deepEqual(texts(matrixView(before, after, 'after').columns), ['10.x:unchanged'])
+  // Each pane lays out only its own revision, as it would with nothing to compare: After has one runtime, so its
+  // grid goes across compilers.
+  assert.deepEqual(texts(matrixView(before, after, 'after').columns), ['TransparentCompiler:unchanged', 'BackgroundCompiler:unchanged'])
   assert.equal(matrixView(before, after, 'before').columns.values.length, 3)
 })
 
@@ -106,7 +108,7 @@ test('a dimension added makes the old runs a column of their own, and excluded r
   assert.equal(lastRow[0].mark, 'removed')
   // shard 4 on node 20 is excluded.
   assert.equal(lastRow[1], null)
-  assert.equal(lastRow[2].label, '4 · 22')
+  assert.equal(lastRow[2].label, '')
 })
 
 test('a matrix only a run can know stays an expression, never guessed', () => {
@@ -139,7 +141,7 @@ test('cards say what starts the workflow, what each job runs on and uses, and it
   assert.match(build, /Matrix job/u)
   assert.match(build, /40 min/u)
   assert.match(build, /each run&#x27;s os/u)
-  assert.match(build, /actions\/setup-dotnet@v5 ×2/u)
+  assert.match(build, /actions\/setup-dotnet<span class="gha-quiet">@v5<\/span><span class="gha-quiet"> ×2<\/span>/u)
   assert.match(build, /6 runs/u)
   assert.match(build, /title="Build on macos-15 for 10.0 TransparentCompiler"/u)
   // The name only a run can spell is shown as its pattern, the matrix values as placeholders.

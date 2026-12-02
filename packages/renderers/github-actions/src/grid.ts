@@ -1,10 +1,10 @@
 // A matrix job's runs as a grid: its dimensions as rows, columns and, beyond two, small multiples, with each run's
 // evaluated name, and in a comparison the rows, columns and runs that appear or disappear.
-import {entries, mergeOrder, type Entry, type JobData, type Mark, type Run, type Side} from './model.js'
+import {entries, orderFor, type Entry, type JobData, type Mark, type Run, type Side} from './model.js'
 import {allValues, combine, constants, index, policy, runnerKey, signature, telling, unknownOf, valueText} from './runs.js'
 import {axes, gridRuns, type Pair} from './axes.js'
 
-/** One run in the grid: what tells it apart (`macos-15 · TransparentCompiler`), its evaluated name and runner. */
+/** One run: what tells it apart beyond its place in the grid (nothing when its row and column say it all), its name and runner. */
 export interface GridCell {
   key: string
   label: string
@@ -61,19 +61,21 @@ function cells(pair: Pair, keys: readonly string[], order: readonly string[], pl
     nowTelling = telling(now, nowRuns, order)
   const varied = (runs: readonly Run[]) => new Set(runs.map(item => item.runsOn?.join(', '))).size > 1
   const runnerShown = runner !== undefined && placed.has(runner)
-  return (key: string, was: Run | undefined, is: Run | undefined): GridCell | null => {
+  return (key: string, was: Run | undefined, is: Run | undefined, onGrid = true): GridCell | null => {
     const run = side === 'before' ? was : (is ?? (side === 'diff' ? was : undefined))
     if (!run) return null
     const mark: Mark = !was ? 'added' : !is ? 'removed' : signature(was, keys) === signature(is, keys) ? 'unchanged' : 'modified'
     const mine = run === is ? nowTelling : oldTelling
+    // In the grid, the row, column and grid say the axes' values: a cell says only what else tells its run apart.
     const label = mine
+      .filter(name => !onGrid || !keys.includes(name))
       .map(name => valueText(run.values[name]))
       .filter(text => text !== '' && text !== '—')
       .join(' · ')
     const runsOn = !runnerShown && varied(run === is ? nowRuns : oldRuns) ? run.runsOn : undefined
     return {
       key,
-      label: label || 'run',
+      label: label || (onGrid ? '' : 'run'),
       ...(run.name !== undefined ? {name: run.name} : {}),
       ...(runsOn ? {runner: runsOn.join(', ')} : {}),
       mark,
@@ -158,8 +160,8 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
   const listed = (runs: readonly Run[]) => index(gridded ? runs.filter(run => run.added) : runs, allValues)
   const oldExtra = listed(pair.oldRuns),
     nowExtra = listed(pair.nowRuns)
-  const extra = mergeOrder([...oldExtra.keys()], [...nowExtra.keys()]).flatMap(key => {
-    const cell = cellOf(key, oldExtra.get(key), nowExtra.get(key))
+  const extra = orderFor([...oldExtra.keys()], [...nowExtra.keys()], side).flatMap(key => {
+    const cell = cellOf(key, oldExtra.get(key), nowExtra.get(key), false)
     return cell ? [cell] : []
   })
   const fixed = (runs: readonly Run[]) => constants(runs).filter(item => !plan.keys.includes(item.key))
@@ -174,7 +176,10 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
     kind: 'grid',
     ...grid,
     extra,
-    constants: entries(shared(oldFixed, nowFixed, pair.oldRuns), shared(nowFixed, oldFixed, pair.nowRuns), side),
+    constants:
+      side === 'diff'
+        ? entries(shared(oldFixed, nowFixed, pair.oldRuns), shared(nowFixed, oldFixed, pair.nowRuns), side)
+        : entries(oldFixed, nowFixed, side),
     policy: policies,
     count:
       side === 'diff' && comparable

@@ -39,12 +39,13 @@ export function Arrows({
           <g
             key={row.id}
             className="gha-arrow"
+            data-entity-id={row.id}
             data-kind={revision(row, side).kind}
             {...(change !== 'unchanged' ? {'data-change': change} : {})}
             style={style}
           >
-            <path className="gha-arrow-shaft" d={splinePath(ending.shaft)} />
-            <path className="gha-arrow-head" d={ending.head} />
+            <path className="gha-arrow-shaft" data-projections-edge="line" d={splinePath(ending.shaft)} />
+            <path className="gha-arrow-head" data-projections-edge="fill" d={ending.head} />
           </g>
         )
       })}

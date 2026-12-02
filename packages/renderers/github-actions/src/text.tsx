@@ -33,10 +33,10 @@ export function Spelled({text}: {text: string}) {
   )
 }
 
-/** A name spelled from the matrix, its matrix values as placeholders: `Build on ‹os› for ‹label›`. */
+/** A name spelled from the matrix, in monospace, each matrix value as a quiet placeholder: `Build on {os}`. */
 export function Template({text}: {text: string}) {
   return (
-    <>
+    <span className="gha-template">
       {parts(text, placeholder).map(part => {
         const key = part.match ? /matrix\.([\w-]+)/u.exec(part.text)?.[1] : undefined
         return key !== undefined ? (
@@ -47,6 +47,6 @@ export function Template({text}: {text: string}) {
           <Spelled key={part.at} text={part.text} />
         )
       })}
-    </>
+    </span>
   )
 }

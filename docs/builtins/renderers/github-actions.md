@@ -39,44 +39,47 @@ Built-in extractors that use it by default:
   that triggers it (`push`, `pull_request`, `schedule`, `workflow_dispatch`…)
   with readable filters: `branches main nightly`, `not paths .github .vscode`,
   `types opened`, a schedule's `cron`, or a dispatch's `inputs`. Arrows connect
-  the start card to every job with no prerequisites.
+  it to every job with no prerequisites.
 - **Job cards.** Laid out in layers according to `needs`, with an arrow from
   each job to every job that waits on it. Jobs with no ordering dependencies sit
-  side by side beneath the start card. Each card shows:
-  - whether it is a job, a matrix job, or a reusable workflow call, along with
-    its timeout (`⏱ 40 min`);
-  - when a job's name interpolates matrix values, the naming pattern with
-    placeholders for those values (`Build on ‹os› for ‹label›`);
-  - **Calls** (the reusable workflow), **Runs on**, **If**, **Environment**,
-    **Container**, and **Services** when declared;
-  - **Steps**: the actions its steps use, with their versions and how many steps
+  side by side beneath the start card. Each card shows the job's kind (a job, a
+  matrix job, or a reusable workflow call) above its name. Below the name, a
+  muted line gives the matrix's run count, any non-default policy
+  (`fail-fast off`, `at most 2 at once`), and the timeout
+  (`6 runs · fail-fast off · times out after 40 min`). The job's facts follow as
+  plain text in one list, with a shared column of names and identifiers in
+  monospace:
+  - **Calls** (the reusable workflow) and **Runs on**.
+  - **Steps**: the actions the job uses, with their versions and how many steps
     use each (`actions/setup-dotnet@v5 ×2`), followed by how many steps run a
     command. Shell commands themselves aren't listed.
-- **Matrix grid.** Varying dimensions form the grid axes: the runner's dimension
-  (when `runs-on` is `${{ matrix.<key> }}`), or otherwise the dimension with the
-  most values, runs down the rows; the next runs across the columns; any
-  additional dimensions produce one grid per combination of their values. Each
-  cell represents one run, labeled with the values that distinguish it
-  (`macos-15 · TransparentCompiler`), with its full evaluated name shown on
-  hover.
+  - **Every run**: the values shared by every run of the matrix, each key beside
+    its value.
+  - **Run name**: the naming pattern when a job's name interpolates matrix
+    values, with each matrix value shown as a muted placeholder (`Build on os`).
+  - **If**, **Environment**, **Container**, and **Services**, when declared.
+- **Matrix grid.** Varying dimensions form the grid axes. When `runs-on` is
+  `${{ matrix.<key> }}`, the runner's dimension runs down the rows; otherwise,
+  the dimension with the most values does. The next dimension runs across the
+  columns, and any additional dimensions produce one grid per combination of
+  their values. Dimension names appear as words (`os × compiler` in the corner)
+  and their values in monospace. Each cell represents one run, showing only a
+  small mark or the values its row and column don't already name, with its full
+  evaluated name on hover.
   - Combinations removed by `exclude` appear as hatched gaps.
   - Standalone runs added by `include` are listed after the grid.
-  - Values shared by every run are listed once under **Every run**.
-  - The matrix header shows the run count along with any non-default policy
-    (`fail-fast off`, `at most 2 at once`).
 - **Runtime expressions.** Expressions that can only be evaluated during a run
-  stay exactly as written, styled as code on a muted background. A matrix built
-  from `fromJSON`, a `needs` output, or an `if:` condition is shown verbatim
-  rather than guessed.
+  stay exactly as written, in muted monospace. A matrix built from `fromJSON`, a
+  `needs` output, or an `if:` condition is shown verbatim rather than guessed.
 
 ## What a comparison shows
 
 Comparisons open in Diff mode and also support Side by side.
 
 In **Diff** mode, added jobs, needs, events, filters, actions, and runs are
-highlighted, while removed ones are drawn dashed in the removed color—dashed
-means removed and nothing else. A value that changes in place, such as a timeout
-or an action's version, reads old → new.
+highlighted, while removed ones are struck through or dashed in the removed
+color. Dashed means removed and nothing else. A value that changes in place,
+such as a timeout or an action's version, reads old → new.
 
 Matrix axes combine the values from both revisions, so adding or removing
 dimension values reads as rows, columns, or entire grids appearing or

@@ -1,16 +1,19 @@
 /* GitHub Actions workflows.
  *
  * The stage is the kit's dotted canvas, scrolled and zoomed; each card is a kit `EntityCard`, placed by the layered
- * layout from the size it draws at, with the arrows under the cards. A card's body is a short list of facts (a quiet
- * name, then its values as kit pills) and, for a matrix job, its runs as a table of small regions. Change hues come
- * only from the kit's tokens and always beside a sign, a word or a dashed edge; dashes mean removed and nothing else.
+ * layout from the size it draws at, with the arrows under the cards.
+ *
+ * Type, by role, one family each: the card's name (16px semibold) over a quiet kind line (12px muted); facts as a
+ * definition list, the name in the muted sans and the value on the same baseline (13px), identifiers in the theme's
+ * monospace a pixel smaller, as plain text, never pills. Dimension names are words (muted sans), their values
+ * monospace. A change is its hue on the text, with its sign, struck through when it leaves; regions (grid cells and
+ * headers) take the kit's change fill. Dashes mean removed and nothing else.
  */
 .gha-view {
   display: flex;
   flex-direction: column;
   min-width: 0;
   height: 100%;
-  font-size: var(--projections-font-size-sm);
   color: var(--text);
 }
 .gha-scroll {
@@ -40,15 +43,46 @@
   padding: 0;
   list-style: none;
   width: max-content;
+  font-size: var(--projections-font-size-sm);
+  line-height: var(--projections-line-height);
 }
 .gha-node > .pk-entity-card {
-  min-width: 13rem;
+  min-width: 15rem;
+}
+.gha-node .pk-entity-card-select {
+  padding-top: var(--projections-space-3);
+}
+/* The kind above the title, as graph cards draw it; the title one step up from the body and semibold. */
+.gha-node .pk-entity-card-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gha-kind {
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
+  font-weight: var(--projections-font-weight-normal);
+}
+.gha-title {
+  font-size: var(--projections-font-size);
+  line-height: var(--projections-line-height-tight);
+}
+.gha-subtitle {
+  margin: var(--projections-space-1) 0 0;
+  padding: 0 var(--projections-space-3);
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
+}
+.gha-subtitle-part + .gha-subtitle-part::before {
+  content: '·';
+  margin: 0 var(--projections-space-2);
 }
 /* A removed card's edge is dashed, as a removed card in any graph is. */
 .gha-view .pk-entity-card.pk-region[data-change='removed'] {
   border-style: dashed;
 }
 
+/* Arrows: a quiet connector, a need that arrives or leaves in its change's ink (faded with its emphasis). */
 .gha-arrows {
   position: absolute;
   inset: 0;
@@ -67,7 +101,6 @@
   stroke-width: 2.5;
   stroke-linejoin: round;
 }
-/* A need that arrives or leaves, in its change's ink (the kit's `data-change`), faded with its emphasis. */
 .gha-arrow[data-change] > * {
   stroke: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--edge));
 }
@@ -81,77 +114,57 @@
   fill: var(--edge);
 }
 
-.gha-muted {
-  color: var(--muted);
-}
-.gha-icon {
-  flex: none;
-  width: 1em;
-  height: 1em;
-  color: var(--muted);
-}
+/* Text roles. */
 .gha-code {
   font-family: var(--font-mono);
-  font-size: 0.95em;
+  font-size: calc(1em - 1px);
   overflow-wrap: anywhere;
 }
-/* What only a run can evaluate: kept as written, set apart as code on a quiet ground, never as a change. */
+.gha-quiet {
+  color: var(--muted);
+}
+.gha-dimension {
+  color: var(--muted);
+  font-family: var(--projections-font-family);
+  font-size: var(--projections-font-size-xs);
+  font-weight: var(--projections-font-weight-normal);
+  text-align: start;
+}
+/* What only a run can evaluate: kept as written, set apart in the muted ink, never as a change. */
 .gha-expression {
-  padding: 0 0.25em;
-  border-radius: var(--projections-radius-sm);
-  background: var(--recessed);
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.95em;
-  overflow-wrap: anywhere;
 }
-/* A matrix value a run's name spells, as a placeholder: `Build on ‹os›`. */
-.gha-placeholder {
-  font-family: var(--font-mono);
-  font-size: 0.95em;
-  color: var(--accent-strong);
-}
-.gha-placeholder::before {
-  content: '‹';
-  color: var(--muted);
-}
-.gha-placeholder::after {
-  content: '›';
-  color: var(--muted);
-}
-/* A side-by-side pane tints the entries that differ from the other revision, without the diff's signs. */
-.gha-view:not([data-side='diff']) .pk-chip-sign {
-  display: none;
-}
-
-/* Kind and timeout: one muted line under the name. */
-.gha-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--projections-space-2);
-  margin: var(--projections-space-1) 0 0;
-  padding: 0 var(--projections-space-3);
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
-}
-.gha-timeout::before {
-  content: '⏱ ';
-}
+/* A name spelled from the matrix: its words as text, each matrix value a muted code slot, no brackets. */
 .gha-template {
-  margin: var(--projections-space-1) 0 0;
-  padding: 0 var(--projections-space-3);
+  font-family: var(--projections-font-family);
+  font-size: inherit;
+}
+.gha-placeholder {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: calc(1em - 1px);
+}
+.gha-note {
+  color: var(--muted);
   font-size: var(--projections-font-size-xs);
-  line-height: var(--projections-line-height-relaxed);
+}
+.gha-values + .gha-note {
+  margin-left: var(--projections-space-1);
+}
+.gha-pair-key {
+  color: var(--muted);
 }
 
+/* Facts: name and value on one baseline, the names in a column of their own. */
 .gha-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--projections-space-1) var(--projections-space-2);
-  margin: var(--projections-space-2) 0 0;
-  padding: 0 var(--projections-space-3) var(--projections-space-2);
-  font-size: var(--projections-font-size-xs);
+  gap: var(--projections-space-1) var(--projections-space-3);
   align-items: baseline;
+  max-width: 44rem;
+  margin: 0;
+  padding: var(--projections-space-3);
 }
 .gha-fact {
   display: contents;
@@ -163,33 +176,76 @@
   margin: 0;
   min-width: 0;
 }
-.gha-facts .pk-chips {
-  margin: 0;
+
+/* A list of values: comma-separated on a line, or one per line. */
+.gha-values {
+  display: inline;
+}
+.gha-values[data-separator='comma']:not(.gha-list) > .gha-item + .gha-item::before {
+  content: ', ';
+  color: var(--muted);
+}
+.gha-values[data-separator='dot'] > .gha-item + .gha-item::before {
+  content: ' · ';
+  color: var(--muted);
+}
+.gha-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gha-list > .gha-values {
+  display: contents;
+}
+.gha-value {
+  text-decoration: none;
+}
+/* A value that arrives or leaves: its change's ink on the text, a sign before it; one that leaves is struck through. */
+/* Arriving: in the change's ink, after its sign. Leaving: struck through in its ink. */
+.gha-value[data-change-hue] {
+  color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), currentcolor);
+}
+del.gha-value {
+  text-decoration: line-through;
+}
+.gha-sign {
+  margin-right: 2px;
+  font-family: var(--font-mono);
+}
+.gha-value-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5ch;
+}
+.gha-arrow-text {
+  color: var(--muted);
 }
 
-/* Events: each event's name, then its filters as worded rows of pills. */
+/* Events: each event's name, then its filters, indented under it. */
 .gha-events {
   display: flex;
   flex-direction: column;
   gap: var(--projections-space-2);
+  max-width: 40rem;
+  margin: 0;
+  padding: var(--projections-space-3);
 }
 .gha-event {
-  display: flex;
-  flex-direction: column;
-  gap: var(--projections-space-1);
-}
-.gha-event > dt,
-.gha-filter {
-  margin: 0;
-}
-.gha-filter {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--projections-space-3);
   align-items: baseline;
-  gap: var(--projections-space-1);
-  padding-left: var(--projections-space-3);
+}
+.gha-event-name {
+  grid-column: 1 / -1;
+  font-weight: var(--projections-font-weight-semibold);
+}
+.gha-filter {
+  display: contents;
 }
 .gha-filter-key {
+  padding-left: var(--projections-space-3);
   color: var(--muted);
 }
 
@@ -197,97 +253,92 @@
 .gha-matrix {
   display: flex;
   flex-direction: column;
-  gap: var(--projections-space-2);
-  margin: 0 var(--projections-space-3) var(--projections-space-2);
-  padding-top: var(--projections-space-2);
-  border-top: var(--projections-border-width) solid var(--divider);
-  font-size: var(--projections-font-size-xs);
+  gap: var(--projections-space-3);
+  margin: 0 var(--projections-space-3) var(--projections-space-3);
 }
-.gha-matrix-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--projections-space-2);
-  margin: 0;
-}
-.gha-count {
-  font-weight: var(--projections-font-weight-semibold);
-}
-.gha-constants {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--projections-space-1) var(--projections-space-2);
-}
-.gha-unknown {
-  margin: 0;
-}
+
+/* A grid of runs: dimension names in words, values in monospace, each run a small quiet region. */
 .gha-panel {
   margin: 0;
-  padding: var(--projections-space-1);
   border-radius: var(--projections-radius-sm);
 }
 .gha-panel.pk-region[data-change='removed'] {
   box-shadow: none;
   outline: var(--stroke) dashed color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), transparent);
+  outline-offset: var(--projections-space-1);
 }
 .gha-panel-title {
-  display: flex;
-  gap: var(--projections-space-2);
   margin: 0 0 var(--projections-space-1);
 }
 .gha-grid {
   border-collapse: separate;
   border-spacing: var(--projections-space-1);
-  margin: calc(-1 * var(--projections-space-1));
+  margin: 0;
 }
 .gha-grid th {
-  white-space: nowrap;
+  padding: 0 var(--projections-space-2) 0 0;
   font-weight: var(--projections-font-weight-normal);
   text-align: start;
   vertical-align: middle;
+  white-space: nowrap;
+}
+.gha-grid thead th {
+  padding-bottom: 2px;
+}
+.gha-grid caption {
+  padding-bottom: 2px;
 }
 .gha-grid td {
-  vertical-align: stretch;
-  height: 1px;
+  padding: 0;
+  vertical-align: middle;
 }
-.gha-corner {
-  color: var(--muted);
-}
+/* A value flush with its dimension's name; a changed one takes a small region whose inset never moves its text. */
 .gha-axis-value {
   display: inline-flex;
-  align-items: center;
-  gap: var(--projections-space-1);
-  padding: 1px var(--projections-space-1);
   border-radius: var(--projections-radius-sm);
 }
-/* A run: one small region per cell, its name on hover. */
+.gha-axis-value[data-change] {
+  margin: 0 calc(-1 * var(--projections-space-1));
+  padding: 0 var(--projections-space-1);
+}
+/* Column values sit centered over their cells; row values start the line. */
+.gha-grid thead th:not(.gha-dimension) {
+  padding: 0 var(--projections-space-2) 2px;
+  text-align: center;
+}
 .gha-run {
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 2px;
   box-sizing: border-box;
-  height: 100%;
-  min-width: 4rem;
-  white-space: nowrap;
-  padding: var(--projections-space-1) var(--projections-space-2);
+  min-width: 44px;
+  min-height: 28px;
+  padding: 2px var(--projections-space-2);
   border-radius: var(--projections-radius-sm);
   background: var(--raised);
   box-shadow: inset 0 0 0 var(--stroke) var(--border);
   font-family: var(--font-mono);
-  font-size: 0.95em;
+  font-size: calc(1em - 1px);
   line-height: var(--projections-line-height-tight);
+  white-space: nowrap;
+}
+/* A run its row and column fully name: a small mark, its name on hover. */
+/* A run its row and column fully name: a small mark, drawn as the cell's background so it centres at any zoom. */
+.gha-run-marked {
+  background-image: radial-gradient(circle, var(--subtle) 2.5px, transparent 3px);
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.gha-run-marked[data-change] {
+  background-image: radial-gradient(circle, var(--pk-change-ink) 2.5px, transparent 3px);
 }
 .gha-run-runner {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--projections-space-1);
   color: var(--muted);
 }
 /* No run here: an excluded combination, on the kit's vacant hatch (a fill, never an edge). */
 .gha-run.gha-vacant {
-  min-height: 1.6em;
   background: var(--pk-vacant);
   box-shadow: none;
 }
@@ -311,7 +362,7 @@
   padding: 0;
   list-style: none;
 }
-/* Text wraps within a readable measure; only a matrix's grid may make a card wider. */
-.gha-node :is(.gha-facts, .gha-template, .gha-constants, .gha-events) {
-  max-width: 40rem;
+/* A key and its value stay together: a list of pairs wraps between pairs, never inside one. */
+.gha-pair {
+  white-space: nowrap;
 }

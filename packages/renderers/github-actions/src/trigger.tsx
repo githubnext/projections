@@ -1,10 +1,11 @@
 // The start card: the events that start the workflow, each with its filters.
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {ChangePills, EntityCard} from '@githubnext/projections-renderer-kit/react'
+import {EntityCard} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {entries, triggerEvents, type Entry, type TriggerEvent} from './model.js'
-import {pills, shownMark, type Frame} from './pills.js'
+import {code, Value, Values, type Frame} from './values.js'
+import {Title} from './header.js'
 
 /** Filters in words. */
 const filterWords: Readonly<Record<string, string>> = {
@@ -34,17 +35,10 @@ function Event({
     (side?.filters.find(filter => filter.key === key)?.values ?? []).map(text => ({key: text, text}))
   return (
     <div className="gha-event">
-      <dt>
-        <ChangePills
-          items={[
-            {
-              key: event.key,
-              label: <code className="gha-code">{event.key}</code>,
-              change: shownMark(whole ? event.mark : 'unchanged', frame, strength),
-            },
-          ]}
-          label="Event"
-        />
+      <dt className="gha-event-name">
+        <Value mark={whole ? event.mark : 'unchanged'} frame={frame} strength={strength}>
+          {code(event.key)}
+        </Value>
       </dt>
       {keys.map(key => {
         const items = entries(values(was, key), values(is, key), frame.side).map(entry =>
@@ -53,7 +47,7 @@ function Event({
         return items.length ? (
           <dd key={key} className="gha-filter">
             <span className="gha-filter-key">{filterWords[key] ?? key}</span>
-            <ChangePills items={pills(items, frame, strength)} label={key} />
+            <Values items={items} frame={frame} strength={strength} />
           </dd>
         ) : null
       })}
@@ -76,16 +70,15 @@ export function TriggerCard({row, frame}: {row: EntityChange<Entity>; frame: Fra
   return (
     <EntityCard
       id={row.id}
-      label={shown.workflow ?? 'Workflow'}
+      label={<Title kind="Triggers">{shown.workflow ?? 'Workflow'}</Title>}
       selected={frame.props.selectedId === row.id}
       onSelect={frame.props.onSelect}
       {...(frame.comparing ? {change: row, emphasis: strength} : {})}
       {...(mark ? {mark} : {})}
+      // Modified triggers say what changed inside; the card stays neutral so change colors never nest.
+      holdsChanges={frame.comparing && row.status === 'modified'}
     >
-      <p className="gha-meta">
-        <span>Starts on</span>
-      </p>
-      <dl className="gha-facts gha-events">
+      <dl className="gha-events">
         {events.map(event => (
           <Event
             key={event.key}

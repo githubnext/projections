@@ -55,11 +55,18 @@ pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
 }
 
 /// What a definition of the built-in extractor `id` with `inputs` reads, when it reads one file or project: its
-/// workflow, its .NET project, or its TypeScript configuration (the root `tsconfig.json` when unset). `None` for an
+/// workflow, its .NET project, or its TypeScript program (its configurations, the root `tsconfig.json` when unset,
+/// and entrypoints). `None` for an
 /// extractor that reads the whole project.
 fn target(id: &str, inputs: &Value) -> Option<Value> {
     if id == super::typescript::EXTRACTOR {
-        return Some(inputs.get("tsconfig").cloned().unwrap_or_else(|| json!("tsconfig.json")));
+        // Its program: the configurations (the root one unless it names some) and any entrypoints.
+        let tsconfigs = inputs
+            .get("tsconfigs")
+            .or_else(|| inputs.get("tsconfig"))
+            .cloned()
+            .unwrap_or_else(|| json!("tsconfig.json"));
+        return Some(json!([tsconfigs, inputs.get("entrypoints")]));
     }
     let input = collectors::per_file_input(id)
         .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;

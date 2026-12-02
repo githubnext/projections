@@ -886,6 +886,12 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         r#"{"id": "library", "title": "Library", "extractor": "efcore-schema", "renderer": "database", "inputs": {"project": "src/Lib/Lib.csproj"}}"#,
     )
     .unwrap();
+    // A TypeScript definition with its own entrypoints is another program than the root tsconfig.json's.
+    fs::write(
+        root.join(".github/projections/cli-api.json"),
+        r#"{"id": "cli-api", "title": "CLI API", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"entrypoints": ["src/cli.ts"]}}"#,
+    )
+    .unwrap();
     for extractor in ["efcore-schema", "typescript-public-api"] {
         let preview = succeed(cli(root, &["adopt", extractor, "--bookmarks", "0", "--dry-run"]));
         assert!(

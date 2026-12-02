@@ -2,7 +2,7 @@
 // relationships joined to it.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {compareIds, isChanged, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {compareIds, isChanged, moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {collapseLimit} from './limits.js'
 
 export {collapseAbove, oneRevisionCollapseAbove} from './limits.js'
@@ -80,12 +80,14 @@ export function architectureView(
     children.set(source, [...(children.get(source) ?? []), target])
     parent.set(target, source)
   }
-  const linked = new Set(model.relationships.filter(row => shown(row).kind !== 'contains').flatMap(row => ends(model, row)))
-  const boundaries = new Set(
-    model.entities
-      .filter(row => architectureBoundaryKinds.includes(shown(row).kind) && children.has(row.id) && !linked.has(row.id))
-      .map(row => row.id),
-  )
+  // The boundaries are exactly those the layout draws (`moduleGroups`): containment-only entities of the boundary
+  // kinds, none sharing a child with another or holding a cycle.
+  const edges = model.relationships.flatMap(row => {
+    const [from, to] = ends(model, row)
+    return from && to ? [{id: row.id, from, to, kind: shown(row).kind}] : []
+  })
+  const nodes = model.entities.map(row => ({id: row.id, kind: shown(row).kind}))
+  const boundaries = new Set(moduleGroups(nodes, edges, architectureBoundaryKinds).keys())
   const collapsible = model.entities.filter(row => !boundaries.has(row.id)).length > limit
   const none: ArchitectureView = {model, collapsible, cards: new Map(), links: new Map(), hidden: new Map()}
   if (!collapsible || expansion === 'all') return none

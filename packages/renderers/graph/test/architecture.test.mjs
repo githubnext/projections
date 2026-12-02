@@ -142,3 +142,24 @@ test('packages that only contain others are boundaries too, and a collapsed one 
   assert.equal(extractors.after.kind, 'package')
   assert.equal(extractors.after.data.count, 30)
 })
+
+test('two packages sharing a child are cards, not boundaries, so the child is neither counted twice nor hidden', async () => {
+  const shared = document => {
+    const packaged = {
+      ...document,
+      entities: document.entities.map(entity => (entity.kind === 'module' ? {...entity, kind: 'package'} : entity)),
+    }
+    const child = packaged.relationships.find(edge => edge.kind === 'contains' && edge.from === 'extractors').to
+    return {
+      ...packaged,
+      relationships: [...packaged.relationships, {id: `contains:analytics->${child}`, kind: 'contains', from: 'analytics', to: child}],
+    }
+  }
+  const before = shared(fixture('large-architecture-before')),
+    after = shared(fixture('large-architecture-after'))
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const view = architectureView(model, new Set(), new Set())
+  const ids = cards(view).map(row => row.id)
+  assert.ok(!ids.includes('boundary:extractors') && !ids.includes('boundary:analytics'), ids.join(', '))
+  assert.ok(ids.includes('boundary:storage'))
+})

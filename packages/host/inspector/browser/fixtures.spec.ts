@@ -247,6 +247,16 @@ test('the view is a card on the gutter, like the Explorer and the panel', async 
     expect(inner.x + inner.width).toBeLessThanOrEqual(card.x + card.width + 0.5)
     expect(inner.y + inner.height).toBeLessThanOrEqual(card.y + card.height + 0.5)
   }
+  // A panel at its tallest leaves the view short: the view shrinks with its card, its foot (the summary bar) in view.
+  const handle = page.getByRole('separator', {name: 'Resize panel'})
+  await handle.focus()
+  for (let step = 0; step < 10; step++) await handle.press('Shift+ArrowUp')
+  await expect.poll(async () => Math.round((await box(panel)).height)).toBe(640)
+  card = await box(view)
+  const ph = await box(view.locator('.ph').first())
+  expect(ph.y + ph.height).toBeLessThanOrEqual(card.y + card.height + 0.5)
+  const foot = view.locator('.ph-stage-foot').first()
+  if (await foot.isVisible()) expect((await box(foot)).y + (await box(foot)).height).toBeLessThanOrEqual(card.y + card.height + 0.5)
   // With the sidebar and panel closed, one gutter from the window's edge and the status bar.
   await toggle(/^Hide .* sidebar$/u).click()
   await toggle(/^Hide panel$/u).click()

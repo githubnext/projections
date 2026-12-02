@@ -899,6 +899,14 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
             "{preview}"
         );
     }
+    // The root program, named as a list of configurations, is the one the template reads.
+    fs::write(
+        root.join(".github/projections/root-api.json"),
+        r#"{"id": "root-api", "title": "Root API", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"tsconfigs": ["tsconfig.json"]}}"#,
+    )
+    .unwrap();
+    let error = fail(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0", "--dry-run"]));
+    assert!(error.contains("already adopted"), "{error}");
 
     // Where the CI step goes is the person's decision: nothing writes a workflow, and
     // the removed command says where its guide is.

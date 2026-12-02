@@ -60,12 +60,13 @@ pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
 /// extractor that reads the whole project.
 fn target(id: &str, inputs: &Value) -> Option<Value> {
     if id == super::typescript::EXTRACTOR {
-        // Its program: the configurations (the root one unless it names some) and any entrypoints.
-        let tsconfigs = inputs
-            .get("tsconfigs")
-            .or_else(|| inputs.get("tsconfig"))
-            .cloned()
-            .unwrap_or_else(|| json!("tsconfig.json"));
+        // Its program: the configurations, as the extractor selects them (`tsconfig`, else `tsconfigs`, else the
+        // root one), and any entrypoints.
+        let tsconfigs = match (inputs.get("tsconfig"), inputs.get("tsconfigs")) {
+            (Some(one), _) => json!([one]),
+            (None, Some(several)) => several.clone(),
+            (None, None) => json!(["tsconfig.json"]),
+        };
         return Some(json!([tsconfigs, inputs.get("entrypoints")]));
     }
     let input = collectors::per_file_input(id)

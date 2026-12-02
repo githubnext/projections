@@ -97,7 +97,7 @@ pub fn catalog() -> Value {
 }
 
 pub fn default_definitions() -> Vec<Value> {
-    ["workspace-dependencies", "repository-map"]
+    ["workspace-dependencies"]
         .iter()
         .map(|id| template(&(find(id).unwrap().descriptor)()))
         .collect()

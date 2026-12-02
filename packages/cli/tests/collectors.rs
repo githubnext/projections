@@ -80,9 +80,8 @@ fn catalog_advertises_all_independent_contracts_and_default_selection() {
         assert!(entry["inputs"].is_object());
     }
     let defaults = collectors::default_definitions();
-    assert_eq!(defaults.len(), 2);
+    assert_eq!(defaults.len(), 1);
     assert_eq!(defaults[0]["extractor"], "workspace-dependencies");
-    assert_eq!(defaults[1]["extractor"], "repository-map");
     assert!(collectors::requires_trust(&definition("cargo-dependencies", json!({}))));
     assert!(!collectors::requires_trust(&definition(
         "cargo-dependencies",

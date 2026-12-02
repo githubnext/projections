@@ -112,6 +112,7 @@ export function assembleChangelog(changelog: string, fragments: readonly Fragmen
       isUpgradeLine(line) ? upgradeLine(release) : line,
     )
     if (!fragments.length && merged.join('\n') === body.join('\n')) return changelog
+    while (merged.length && !merged.at(-1)?.trim()) merged.pop()
     return [...lines.slice(0, existing.start), ...merged, '', ...lines.slice(existing.end)].join('\n')
   }
   if (!fragments.length) return changelog

@@ -185,3 +185,9 @@ test("a prerelease's notes name its base version but its own tarball, and the fi
   )
   assert.equal(assembleChangelog(final, [], '0.3.2'), final, 'nothing more to change')
 })
+
+test("a final release that adds a section after the prerelease's last keeps one blank line before the next release", () => {
+  const beta = assembleChangelog(changelog, readFragmentsOf({'8.md': fragment('behaviour-changes', '- **Changed** (#8).')}), '0.3.2-beta.1')
+  const final = assembleChangelog(beta, readFragmentsOf({'9.md': fragment('fixes', '- **Fix** (#9).')}), '0.3.2')
+  assert.ok(final.includes('### Fixes\n\n- **Fix** (#9).\n\n## v0.3.1'), final)
+})

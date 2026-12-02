@@ -11,6 +11,7 @@ import {token, type FontSizeStep, type FontWeightStep, type SpaceStep, type Icon
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {Icon} from './icons.js'
+import {useSelectable} from './shell/frame.js'
 import type {ChangeClassification} from '../emphasis.js'
 import {toneAttributes, type Tone} from '../tone.js'
 
@@ -119,6 +120,7 @@ export function Group({
   // A text title shows whole as the tooltip of a title that truncates.
   const text = typeof title === 'string' ? title : undefined
   const label = join('pk-group-label', 'pk-label', 'pk-truncate', marks['data-change'] !== undefined && 'pk-diff-text')
+  const selectable = useSelectable()
   return (
     <section
       className={join('pk-group', holdsChanges && 'pk-holds-changes', className)}
@@ -135,7 +137,7 @@ export function Group({
               <Icon name={icon} />
             </span>
           )}
-          {id !== undefined && onSelect ? (
+          {id !== undefined && onSelect && selectable ? (
             <button type="button" className={label} {...code} title={text} aria-pressed={selected} onClick={() => onSelect(id)}>
               {title}
             </button>

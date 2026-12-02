@@ -13,8 +13,11 @@ const blockAspect = 3
 
 /** A laid-out block: its centre and size, like a card's, and its cards in reading order. */
 export interface LayoutBlock extends Point {
+  /** The tray's width, its padding and any overhang into the columns' gaps included. */
   width: number
+  /** The tray's height, its caption and padding included. */
   height: number
+  /** Its cards' IDs, in reading order. */
   members: readonly string[]
 }
 

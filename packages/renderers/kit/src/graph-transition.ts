@@ -60,8 +60,11 @@ export interface TransitionEdge extends EntityChange<Relationship> {
 export interface TransitionBlock extends Point {
   /** The block's ID, the same in every layout that has it. */
   key: string
+  /** The tray's width, interpolated between the layouts the frame moves between. */
   width: number
+  /** The tray's height, interpolated between the layouts the frame moves between. */
   height: number
+  /** How present the tray is, 0 to 1: as present as its most present card. */
   opacity: number
   /** Its cards' entity row IDs, in reading order. */
   members: readonly string[]

@@ -17,6 +17,7 @@ import {HeightRequests, MessageGate} from './frame/admission.js'
 import {ProgressFlow} from './frame/progress-flow.js'
 import {initMessage, replay, selectMessage} from './frame/replay.js'
 import {fillStyle, frameElement, frameUrl, nonce, observeViewport, viewportOf} from './frame/element.js'
+import {environmentOf, outgoing, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
@@ -201,15 +202,7 @@ export class RendererFrame {
     this.fill = fill
     // A filling frame is the flexible item of its pane's column.
     Object.assign(this.iframe.style, fillStyle(fill, `${this.requestedHeight}px`))
-    const {theme, reducedMotion, locale, pane, selectable} = this.init
-    this.send({
-      type: 'environment',
-      theme,
-      reducedMotion,
-      locale,
-      ...(pane ? {pane} : {}),
-      ...(selectable === undefined ? {} : {selectable}),
-    })
+    this.send({type: 'environment', ...environmentOf(this.init)})
   }
 
   /** Changes the frame's accessible name without reloading it. */
@@ -236,13 +229,8 @@ export class RendererFrame {
 
   private send(message: HostMessage): void {
     if (this.status !== 'ready') return
-    // Nothing is selected or hovered in a view that isn't selectable.
-    if ((message.type === 'select' || message.type === 'hover') && this.init.selectable === false) return
-    // The environment says how this frame is sized: it follows the renderer's height unless it fills its container.
-    const sized =
-      message.type === 'init' || message.type === 'environment'
-        ? {...message, sizing: this.fill ? ('fill' as const) : ('content' as const)}
-        : message
+    const sized = outgoing(message, this.init, this.fill)
+    if (!sized) return
     // The frame has an opaque origin, so no target origin can name it. The
     // frame is torn down as soon as it navigates, so only this document receives.
     this.iframe.contentWindow?.postMessage({projections: rendererProtocolVersion, channel: this.channel, ...sized}, '*')
@@ -253,7 +241,7 @@ export class RendererFrame {
     const admission = this.gate.admit(event)
     if (admission.type === 'failed') this.lifecycle.fail(admission.message)
     else if (admission.type === 'rejected') this.onEvent(admission)
-    else if (admission.type === 'message') this.handle(admission.message)
+    else if (admission.type === 'message' && !unselectable(this.init, admission.message)) this.handle(admission.message)
   }
 
   private handle(message: RendererMessage): void {
@@ -263,7 +251,6 @@ export class RendererFrame {
     }
     if (this.status !== 'ready') return
     if (isPassedOn(message)) {
-      if (message.type === 'hover' && this.init.selectable === false) return
       this.onEvent(message)
       return
     }
@@ -282,7 +269,6 @@ export class RendererFrame {
         return
       }
       case 'select':
-        if (this.init.selectable === false) return
         this.selection = message.id
         this.selectionPath = message.path
         this.onEvent(message)

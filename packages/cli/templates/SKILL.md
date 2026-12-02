@@ -751,9 +751,8 @@ width and in dark mode, and check:
 7. In the diff, is change color only on what changed?
 
 Fix what fails, redraw and check again before showing the person.
-`projections check` catches some of these: `touching` fails, and
-`repeated-headers`, `chip-density` and `mixed-treatments` report craft notes
-as warnings. Fix each note, or tell the person why you kept it.
+`projections check` catches some of these: `touching` and `repeated-headers`
+fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ## Comparator
 

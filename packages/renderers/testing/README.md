@@ -204,18 +204,18 @@ Build the bundle before the tests. The checks:
   less than 1.5 px apart or overlap. The two pills of a value change and word
   highlights in a change hue may touch. Checked at full and phone width in the
   diff (or the extraction).
+- `repeated-headers`: Table cells shouldn't repeat their headings. Fails when a
+  table has column headings and a heading cell on each row, and more than half
+  of its cells contain both their row and column heading.
 
 ### Craft notes
 
-Three checks (`adviceChecks`) advise rather than fail. Their findings have
-status `advice`: craft notes to review before showing a renderer to anyone.
+Two checks (`adviceChecks`) advise rather than fail. Their findings have status
+`advice`: craft notes to review before showing a renderer to anyone.
 `projections check` reports them as warnings, and the workbench shows them
 separately from failures. They follow the visual craft rules in the authoring
 guide, though a renderer may have good reason to break them.
 
-- `repeated-headers`: Table cells shouldn't repeat their headings. Reported when
-  a table has column headings and a heading cell on each row, and more than half
-  of its cells contain both their row and column heading.
 - `chip-density`: Use chips sparingly. Reported when a unit has more than six
   boxed values (excluding change marks), or at least four and one for every 15
   characters of its text. A selectable chip counts as half.

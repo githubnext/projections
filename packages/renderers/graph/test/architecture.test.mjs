@@ -9,6 +9,7 @@ import {
   collapseAbove,
   oneRevisionCollapseAbove,
 } from '../node_modules/.cache/test/architecture/collapse.js'
+import {colorValue} from '../node_modules/.cache/test/facts/fields.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -110,7 +111,7 @@ test("a summary card carries its boundary's own data, so it can be described and
     ),
   }
   const card = cards(architectureView(described, new Set(), new Set())).find(row => row.id === 'boundary:extractors')
-  assert.deepEqual(card.after.data, {description: 'Every extractor', code: 18000, count: 30, collapsed: true})
+  assert.deepEqual(card.after.data, {description: 'Every extractor', code: 18000, count: 30, collapsed: true, boundaryKind: 'module'})
 })
 
 test('a boundary open for its changes shows its unchanged components as one card, which opens it whole', async () => {
@@ -148,6 +149,8 @@ test('packages that only contain others are boundaries too, and a collapsed one 
   assert.equal(view.cards.get('boundary:extractors').boundary, 'extractors')
   assert.equal(model.entities.find(row => row.id === 'extractors').after.kind, 'package')
   assert.ok(!architectureBoundaryKinds.includes(extractors.after.kind))
+  // Color by kind colors it as its boundary, as the legend lists it.
+  assert.equal(colorValue(extractors.after, 'kind'), 'package')
   assert.equal(extractors.after.data.count, 30)
 })
 

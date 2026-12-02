@@ -298,3 +298,38 @@ test("a boundary's rest card leaves out a component whose container stays shown,
   })
   assert.ok(moduleGroups(nodes, edges, architectureBoundaryKinds).has('p'))
 })
+
+test("a boundary's rest card leaves out components that share what they contain, so it stays outside", async () => {
+  // Package p holds c, v, w, x and y, and x and y both hold z, so the canvas draws z outside p. Only c changes: v and w
+  // join p's rest card, but x and y stay apart, since one card holding both would contain z alone and draw it in p.
+  const shared = (document, version) => {
+    const document_ = packaged(document)
+    const entity = (id, data = {}) => ({id, kind: 'service', label: id, data})
+    const contains = (from, to) => ({id: `contains:${from}->${to}`, kind: 'contains', from, to})
+    const members = ['p/c', 'p/v', 'p/w', 'p/x', 'p/y']
+    return {
+      ...document_,
+      entities: [
+        ...document_.entities,
+        {id: 'p', kind: 'package', label: 'p'},
+        ...members.map(id => entity(id, id === 'p/c' ? {version} : {})),
+        entity('z'),
+      ],
+      relationships: [...document_.relationships, ...members.map(id => contains('p', id)), contains('p/x', 'z'), contains('p/y', 'z')],
+    }
+  }
+  const before = shared(fixture('large-architecture-before'), 1),
+    after = shared(fixture('large-architecture-after'), 2)
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const view = architectureView(model, new Set(), new Set())
+  assert.deepEqual(view.cards.get('boundary-rest:p'), {boundary: 'p', count: 2, open: false, rest: true})
+  const rows = view.model.entityRow.after
+  const nodes = view.model.entities.map(row => ({id: row.id, kind: (row.after ?? row.before).kind}))
+  const edges = view.model.relationships.map(row => {
+    const edge = row.after ?? row.before
+    return {id: row.id, kind: edge.kind, from: rows.get(edge.from) ?? edge.from, to: rows.get(edge.to) ?? edge.to}
+  })
+  const groups = moduleGroups(nodes, edges, architectureBoundaryKinds)
+  assert.ok(groups.has('p'))
+  assert.ok(!groups.get('p').includes('z'))
+})

@@ -40,16 +40,25 @@ export function containersOf(edges: readonly LayoutEdge[]): Map<string, string[]
 }
 
 /**
- * The candidates a boundary's rest card can stand for: those it or another member contains. A component the canvas
- * lifted into the boundary from a card left shown stays beside that card, or the rest card would have two containers
- * and the boundary would be drawn as a card.
+ * The candidates a boundary's rest card can stand for: those it or another member contains, and that share nothing they
+ * contain with another member. A component the canvas lifted into the boundary from a card left shown stays beside that
+ * card, or the rest card would have two containers and the boundary would be drawn as a card. Members that share a
+ * descendant stay apart, or the rest card would contain it alone and the canvas would draw it inside the boundary.
  */
 export function restMembers(boundary: string, candidates: readonly string[], containers: ReadonlyMap<string, readonly string[]>): string[] {
   let members = [...candidates]
   for (let size = -1; size !== members.length;) {
     size = members.length
     const kept = new Set(members)
-    members = members.filter(member => (containers.get(member) ?? []).every(from => from === boundary || kept.has(from)))
+    const sharing = new Set(
+      [...containers.values()].flatMap(from => {
+        const within = [...new Set(from)].filter(id => kept.has(id))
+        return within.length > 1 ? within : []
+      }),
+    )
+    members = members.filter(
+      member => !sharing.has(member) && (containers.get(member) ?? []).every(from => from === boundary || kept.has(from)),
+    )
   }
   return members.toSorted(compareIds)
 }

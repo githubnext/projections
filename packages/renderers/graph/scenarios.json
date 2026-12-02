@@ -12,6 +12,14 @@
       "after": "fixtures/service-platform-after.json"
     },
     {
+      "id": "mcp-tools",
+      "title": "MCP tools, toolsets and OAuth scopes",
+      "description": "A toolset arrives with 11 tools, every one requiring the repo scope, among about 140 unchanged tools: each toolset's tools that share their scopes wrap into a block, whose routes run as one.",
+      "renderer": "graph",
+      "before": "fixtures/mcp-tools-before.json",
+      "after": "fixtures/mcp-tools-after.json"
+    },
+    {
       "id": "service-platform-priority",
       "title": "Service platform, payments first (custom order)",
       "description": "The priority-order example comparator presents the step that adds payments (with fraud and the cache) first; legacy billing retires afterwards.",

@@ -4,6 +4,13 @@ import type {Point} from '../edge-arrows.js'
 import {compareIds, type LayoutEdge, type GraphLayoutOptions, type LayoutNode} from './model.js'
 import {boundaryKinds, moduleGroups} from './groups.js'
 import {sharedStages, type SharedStage} from './shared-stages.js'
+import {blockArrangement, siblingBlocks} from './blocks.js'
+
+/** A sibling block as ELK lays it out: one node, its cards' places in it relative to its top-left corner. */
+export interface LaidBlock {
+  members: string[]
+  offsets: Map<string, {x: number; y: number; width: number; height: number}>
+}
 
 export interface ElkInput {
   nodes: readonly LayoutNode[]
@@ -15,8 +22,19 @@ export interface ElkInput {
   /** Each child's boundary. */
   member: Map<string, string>
   hints: ReadonlyMap<string, Point>
-  /** Relationships placed, in an order independent of their IDs. */
+  /**
+   * Relationships placed, in an order independent of their IDs, with a block's relationships drawn as one: one from
+   * each source to the block, one from the block to each target (see `routedAs`).
+   */
   placed: LayoutEdge[]
+  /** Each relationship of a block's card, by ID: the ID of the one placed for the whole block. */
+  routedAs: Map<string, string>
+  /** The relationships of blocks' cards, by ID. */
+  blocked: Map<string, LayoutEdge>
+  /** Sibling blocks (see `siblingBlocks`), by block ID. */
+  blocks: Map<string, LaidBlock>
+  /** Each block's card: its block. */
+  blockOf: Map<string, string>
   stages: SharedStage[]
   /** Relationships through a junction, and its stage. */
   viaJunction: Map<string, number>
@@ -24,7 +42,7 @@ export interface ElkInput {
   ordered: LayoutNode[]
   /** Cards with no relationships, placed in the room the rest leaves (see `placeUnlinked`). */
   unlinked: Set<string>
-  /** Nodes ELK lays out. */
+  /** Nodes ELK lays out: a block in place of its cards. */
   laid: LayoutNode[]
   elkId: Map<string, string>
   byElk: Map<string, string>
@@ -37,28 +55,78 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   const direction = options.orientation === 'horizontal' ? 'RIGHT' : 'DOWN'
   const kinds = boundaryKinds(options.compound)
   const groups = kinds.length ? moduleGroups(nodes, edges, kinds, options.boundaries) : new Map<string, string[]>()
-  const hints = options.hints ?? new Map<string, Point>()
+  const given = options.hints ?? new Map<string, Point>()
   const across = direction === 'DOWN' ? 'x' : 'y'
-  const byOrder = (a: string, b: string) => (hints.get(a)?.[across] ?? Infinity) - (hints.get(b)?.[across] ?? Infinity) || compareIds(a, b)
+  const byOrder = (a: string, b: string) => (given.get(a)?.[across] ?? Infinity) - (given.get(b)?.[across] ?? Infinity) || compareIds(a, b)
   const present = new Set(nodes.map(node => node.id))
-  const placed = edges
+  const relationships = edges
     .filter(edge => present.has(edge.from) && present.has(edge.to) && !(edge.kind === 'contains' && groups.has(edge.from)))
     // Independent of edge IDs, which differ between a comparison and its mirror.
     .toSorted((a, b) => byOrder(a.from, b.from) || byOrder(a.to, b.to) || compareIds(a.kind, b.kind) || compareIds(a.id, b.id))
-  const stages = options.junctions ? sharedStages(placed) : []
-  const viaJunction = new Map(stages.flatMap((stage, index) => stage.edges.map(edge => [edge.id, index])))
 
   // ELK IDs are positions, so geometry never depends on identifier text.
   const member = new Map<string, string>()
   for (const [group, children] of groups) for (const child of children) member.set(child, group)
-  const ordered = nodes.toSorted((a, b) => byOrder(a.id, b.id))
   // Cards with no relationships take places on the rest's layers after ELK lays it out, or a grid of their own when
   // there is no rest (see `placeUnlinked`).
-  const linked = new Set(placed.flatMap(edge => [edge.from, edge.to]))
+  const linked = new Set(relationships.flatMap(edge => [edge.from, edge.to]))
+  const free = new Set(nodes.filter(node => !groups.has(node.id) && !member.has(node.id) && linked.has(node.id)).map(node => node.id))
+  const blockMembers = siblingBlocks(free, relationships, byOrder, options.blocks)
+  const blockOf = new Map<string, string>()
+  for (const [id, members] of blockMembers) for (const card of members) blockOf.set(card, id)
+  const byId = new Map(nodes.map(node => [node.id, node]))
+  const blocks = new Map<string, LaidBlock>()
+  const blockNodes = new Map<string, LayoutNode>()
+  const hints = new Map(given)
+  for (const [id, members] of blockMembers) {
+    const {offsets, width, height} = blockArrangement(
+      members.map(card => byId.get(card)!),
+      direction,
+    )
+    blocks.set(id, {members, offsets})
+    blockNodes.set(id, {id, kind: 'pk-block', width, height})
+    // Where the reference layout had its cards: their middle.
+    const points = members.map(card => given.get(card)).filter(point => point !== undefined)
+    if (points.length) {
+      hints.set(id, {x: points.reduce((sum, point) => sum + point.x, 0) / points.length, y: points.reduce((sum, point) => sum + point.y, 0) / points.length})
+    }
+  }
+  // A block's relationships, placed as one per source and target.
+  const routedAs = new Map<string, string>()
+  const blocked = new Map<string, LayoutEdge>()
+  const placed: LayoutEdge[] = []
+  const shared = new Map<string, string>()
+  for (const edge of relationships) {
+    const from = blockOf.get(edge.from) ?? edge.from,
+      to = blockOf.get(edge.to) ?? edge.to
+    if (from === edge.from && to === edge.to) {
+      placed.push(edge)
+      continue
+    }
+    const key = JSON.stringify([from, to, edge.kind, edge.bundle ?? ''])
+    let id = shared.get(key)
+    if (id === undefined) {
+      id = `${blockOf.get(edge.from) ?? blockOf.get(edge.to)}:${shared.size}`
+      shared.set(key, id)
+      placed.push({...edge, id, from, to})
+    }
+    routedAs.set(edge.id, id)
+    blocked.set(edge.id, edge)
+  }
+  const stages = options.junctions ? sharedStages(placed) : []
+  const viaJunction = new Map(stages.flatMap((stage, index) => stage.edges.map(edge => [edge.id, index])))
+
+  const ordered = nodes.toSorted((a, b) => byOrder(a.id, b.id))
   const unlinked = new Set(
     ordered.filter(node => !groups.has(node.id) && !member.has(node.id) && !linked.has(node.id)).map(node => node.id),
   )
-  const laid = ordered.filter(node => !unlinked.has(node.id))
+  // A block takes its first card's place in the order.
+  const laid = ordered.flatMap(node => {
+    if (unlinked.has(node.id)) return []
+    const block = blockOf.get(node.id)
+    if (block === undefined) return [node]
+    return blocks.get(block)!.members[0] === node.id ? [blockNodes.get(block)!] : []
+  })
   const elkId = new Map(laid.map((node, index) => [node.id, `n${index}`]))
   const elkEdges: ElkExtendedEdge[] = []
   const add = (source: string, target: string) => {
@@ -90,6 +158,10 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
     member,
     hints,
     placed,
+    routedAs,
+    blocked,
+    blocks,
+    blockOf,
     stages,
     viaJunction,
     ordered,

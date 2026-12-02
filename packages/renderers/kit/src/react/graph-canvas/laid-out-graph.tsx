@@ -13,6 +13,7 @@ import {GraphFooter} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
 import {GroupNode} from './group-node.js'
+import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
@@ -131,6 +132,9 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
               .map(node => (
                 <GroupNode key={node.id} node={node} drawing={draw} holdsChanges={holding.has(node.id)} />
               ))}
+            {frame.blocks.map(block => (
+              <BlockTray key={block.key} block={block} nodes={nodeById} drawing={draw} />
+            ))}
             {links.map(link => {
               const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
               return (

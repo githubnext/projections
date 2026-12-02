@@ -34,7 +34,7 @@ interface Entry<K> {
 export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
   // Each cell's samples by drawing, so a route's own drawing (a trunk of routes drawn alike) costs nothing to pass over.
   const cells = new Map<number, Map<string, Entry<K>[]>>()
-  const courses = new Map<K, {cells: number[]; points: Point[]}>()
+  const courses = new Map<K, {cells: number[]; points: Point[]; box: readonly [number, number, number, number]; group: string}>()
   const remove = (key: K) => {
     const known = courses.get(key)
     if (!known) return
@@ -64,7 +64,14 @@ export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
       if (list) list.push(entry)
       else groups.set(group, [entry])
     }
-    courses.set(key, {cells: keys, points})
+    let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity]
+    for (const point of points) {
+      left = Math.min(left, point.x)
+      right = Math.max(right, point.x)
+      top = Math.min(top, point.y)
+      bottom = Math.max(bottom, point.y)
+    }
+    courses.set(key, {cells: keys, points, box: [left - touching, right + touching, top - touching, bottom + touching], group})
   }
   const nearby = (point: Point, group: string, counted: ((other: K) => boolean) | undefined, found: Set<K>) => {
     const [column, row] = [Math.floor(point.x / touching), Math.floor(point.y / touching)]
@@ -87,8 +94,17 @@ export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
     const runs = new Map<K, number>()
     const hidden = new Set<K>()
     const group = drawing(key)
+    const own = courses.get(key)
+    if (!own) return []
+    // Only routes drawn differently whose bounds meet this one's can run along it: most routes have none to look for.
+    const [left, right, top, bottom] = own.box
+    const reachable = [...courses].some(
+      ([other, {box, group: drawn}]) =>
+        drawn !== group && other !== key && box[0] <= right && box[1] >= left && box[2] <= bottom && box[3] >= top,
+    )
+    if (!reachable) return []
     const near = new Set<K>()
-    for (const point of courses.get(key)?.points ?? []) {
+    for (const point of own.points) {
       near.clear()
       nearby(point, group, counted, near)
       for (const other of runs.keys()) if (!near.has(other)) runs.delete(other)

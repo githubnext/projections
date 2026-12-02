@@ -136,6 +136,7 @@ Unresolved types with no package are skipped and listed in
 | `detail` | Granularity: package (default, packages used per source file) or type (types drawn inside each package). |
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
+| `root` | Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory. |
 | `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables. |
 
 <!-- end generated: inputs -->
@@ -155,6 +156,11 @@ Unresolved types with no package are skipped and listed in
   whose directory matches their name, or in the sole module if there is only
   one. Anything still unmatched renders outside the modules and appears in
   `metadata.unplacedProjects`.
+- **`root`:** tells the extractor which directory OpenRewrite ran in, since the
+  tables' `sourceFile` paths are relative to it. The value is relative to the
+  project and defaults to the project's own directory. When a nested project
+  uses tables from a run at the repository root, set `"root": ".."` (one `..`
+  per level of nesting) so the paths are read relative to the project.
 
 ## What a comparison shows
 

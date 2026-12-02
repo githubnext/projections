@@ -21,9 +21,11 @@ pub struct Options {
     pub packages: Vec<String>,
     /// Build project names (as `DependenciesInUse` reports them) to module directories.
     pub projects: BTreeMap<String, String>,
-    /// The definition's project, repository-relative (empty for the root): a source
-    /// path under it, as a run at the repository's root writes it, is rebased onto it.
+    /// The definition's project, repository-relative (empty for the root).
     pub project: String,
+    /// The directory the tables' source paths are relative to, repository-relative
+    /// (empty for the root): `inputs.root`, the project by default.
+    pub root: String,
 }
 
 pub struct Graph {
@@ -53,6 +55,17 @@ fn package_of(name: &str) -> Option<&str> {
 fn simple_name(name: &str) -> String {
     let package = package_of(name).map_or(0, |package| package.len() + 1);
     name[package..].replace('$', ".")
+}
+
+/// The repository-relative `path` relative to the repository-relative directory
+/// `project`: `..` segments for a path outside it.
+fn relative_to(project: &str, path: &str) -> String {
+    let project: Vec<&str> = project.split('/').filter(|part| !part.is_empty()).collect();
+    let path: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let common = project.iter().zip(&path).take_while(|(a, b)| a == b).count();
+    let mut parts = vec![".."; project.len() - common];
+    parts.extend(&path[common..]);
+    parts.join("/")
 }
 
 /// The build module a source file belongs to: the directory before its `src/`, `.` for the root.
@@ -116,14 +129,12 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
             };
             // OpenRewrite writes `Path.toString()`, so tables exported on Windows use `\`.
             let source = source.replace('\\', "/");
-            let source = source.trim_start_matches("./");
-            let source = match options.project.as_str() {
-                "" => source,
-                project => source
-                    .strip_prefix(project)
-                    .and_then(|rest| rest.strip_prefix('/'))
-                    .unwrap_or(source),
+            // Read from `root`, then made project-relative; a path leaving the repository names no source.
+            let Ok(source) = projections_extractor_sdk::project_path(&options.root, &source) else {
+                continue;
             };
+            let source = relative_to(&options.project, &source);
+            let source = source.as_str();
             if source.is_empty() {
                 continue;
             }
@@ -308,6 +319,10 @@ mod tests {
         assert_eq!(source_set("src/main/java/a/B.java"), "main");
         assert!(kept("org.junit.jupiter.api", &["org.junit".into()]));
         assert!(!kept("org.junitx", &["org.junit".into()]));
+        assert_eq!(relative_to("", "a/b.java"), "a/b.java");
+        assert_eq!(relative_to("app", "app/src/A.java"), "src/A.java");
+        assert_eq!(relative_to("app", "core/src/A.java"), "../core/src/A.java");
+        assert_eq!(relative_to("apps/web", "apps/core/A.java"), "../core/A.java");
     }
 
     fn read(table: Table, rows: &[&[&str]]) -> Read {
@@ -338,6 +353,7 @@ mod tests {
             packages: vec!["org.junit".into()],
             projects: BTreeMap::new(),
             project: String::new(),
+            root: String::new(),
         };
         let graph = build(&tables, &options);
         let contains = |from: &str, to: &str| {
@@ -365,6 +381,7 @@ mod tests {
             packages: vec![],
             projects: BTreeMap::new(),
             project: String::new(),
+            root: String::new(),
         };
         let graph = build(&tables, &options);
         let entity = |id: &str| graph.entities.iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("no {id}"));

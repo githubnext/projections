@@ -164,19 +164,25 @@ fn a_nested_project_reads_tables_outside_it() {
         "sourceFile,code,concreteType\napp/src/main/java/a/App.java,Instant,java.time.Instant\n",
     )
     .unwrap();
-    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "../tables"}});
-    let mut request = testing::request(&root, definition, false);
-    request["repository"]["project"] = json!("app");
-    let cx = projections_extractor_sdk::Context::new("openrewrite-data-tables", request)
-        .unwrap()
-        .with_files(repository_files(&root).unwrap());
-    let extraction = collect(&cx).unwrap();
+    let extract = |inputs: Value| {
+        let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": inputs});
+        let mut request = testing::request(&root, definition, false);
+        request["repository"]["project"] = json!("app");
+        let cx = projections_extractor_sdk::Context::new("openrewrite-data-tables", request)
+            .unwrap()
+            .with_files(repository_files(&root).unwrap());
+        collect(&cx).unwrap()
+    };
+    // By default source paths are the project's own: `app/...` is the project's `app` directory.
+    let own = extract(json!({"tables": "../tables"}));
+    assert!(ids(&own["entities"], "module").contains(&"module:app".to_owned()));
+    // With OpenRewrite run at the repository's root, `root` rebases them onto the project.
+    let extraction = extract(json!({"tables": "../tables", "root": ".."}));
     assert_eq!(
         extraction["metadata"]["tables"],
         json!([{"table": "org.openrewrite.java.table.TypeUses", "path": "../tables/TypeUses.csv"}])
     );
     assert!(ids(&extraction["entities"], "package").contains(&"package:java.time".to_owned()));
-    // A source path written from the repository's root is rebased onto the nested project.
     let source = extraction["entities"]
         .as_array()
         .unwrap()

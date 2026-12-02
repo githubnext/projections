@@ -36,7 +36,8 @@ pub fn descriptor() -> Descriptor {
             "tables": "Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables",
             "detail": "Granularity: package (default, packages used per source file) or type (types drawn inside each package)",
             "packages": "Array of package prefixes to include; default every package in the tables",
-            "projects": "Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory"
+            "projects": "Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory",
+            "root": "Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory"
         }),
         template_inputs: None,
         template_execution: None,
@@ -157,13 +158,21 @@ fn options(inputs: &Value) -> Result<Options> {
         packages,
         projects,
         project: String::new(),
+        root: String::new(),
     })
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let inputs = &cx.definition()["inputs"];
+    let root = match inputs.get("root") {
+        None => ".",
+        Some(value) => text(value, "inputs.root")?,
+    };
     let options = Options {
         project: cx.project().to_owned(),
+        root: cx
+            .repository_path(root)
+            .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))?,
         ..options(inputs)?
     };
     let Some(paths) = table_paths(cx, inputs)? else {

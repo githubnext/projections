@@ -599,6 +599,7 @@ A definition to start from:
 | `detail` | Granularity: package (default, packages used per source file) or type (types drawn inside each package). |
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
+| `root` | Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory. |
 | `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables. |
 
 A definition to start from:

@@ -76,8 +76,9 @@ export function frameBlocks(from: GraphLayout, to: GraphLayout, mix: number, nod
   for (const key of new Set([...from.blocks.keys(), ...to.blocks.keys()])) {
     const a = from.blocks.get(key),
       b = to.blocks.get(key)
-    const start = a ?? b!,
-      end = b ?? a!
+    const start = a ?? b,
+      end = b ?? a
+    if (!start || !end) continue
     const presence = a && b ? 1 : a ? 1 - mix : mix
     const members = (mix < 0.5 ? start : end).members
     const opacity = presence * Math.max(0, ...members.map(id => opacities.get(id) ?? 0))

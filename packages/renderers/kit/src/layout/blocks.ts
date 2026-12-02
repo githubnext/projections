@@ -38,12 +38,15 @@ function signatures(cards: ReadonlySet<string>, edges: readonly LayoutEdge[]): M
   return new Map([...ends].map(([id, list]) => [id, JSON.stringify(list.toSorted(compareIds))]))
 }
 
-function groupBy(ids: readonly string[], key: (id: string) => string): Map<string, string[]> {
+/** The IDs `keys` has, by their key. */
+function groupBy(ids: Iterable<string>, keys: ReadonlyMap<string, string>): Map<string, string[]> {
   const result = new Map<string, string[]>()
   for (const id of ids) {
-    const list = result.get(key(id)) ?? []
+    const key = keys.get(id)
+    if (key === undefined) continue
+    const list = result.get(key) ?? []
     list.push(id)
-    result.set(key(id), list)
+    result.set(key, list)
   }
   return result
 }
@@ -71,17 +74,13 @@ export function siblingBlocks(
   const blocks = new Map<string, string[]>()
   if (given) {
     for (const [id, members] of given) {
-      const present = members.filter(member => keys.has(member))
-      const bySignature = groupBy(present, member => keys.get(member)!)
+      const bySignature = groupBy(members, keys)
       const largest = [...bySignature.values()].toSorted((a, b) => b.length - a.length)[0]
       if (largest && largest.length >= 2) blocks.set(id, largest)
     }
     return blocks
   }
-  const bySignature = groupBy(
-    [...cards].filter(id => keys.has(id)),
-    id => keys.get(id)!,
-  )
+  const bySignature = groupBy(cards, keys)
   for (const [signature, members] of bySignature) {
     if (members.length >= blockMinimum) blocks.set(blockId(signature), members.toSorted(order))
   }
@@ -117,16 +116,13 @@ export interface BlockArrangement {
  * into the gaps between columns. Otherwise they start `blockGap` apart inside the tray's padding.
  */
 export function blockArrangement(members: readonly LayoutNode[], direction: 'DOWN' | 'RIGHT', pitch?: number): BlockArrangement {
-  const sizes = members.map(sizeOf)
+  const cards = members.map(node => ({id: node.id, size: sizeOf(node)}))
   const breadthOf = (size: {width: number; height: number}) => (direction === 'DOWN' ? size.width : size.height)
   const depthOf = (size: {width: number; height: number}) => (direction === 'DOWN' ? size.height : size.width)
-  const breadth = Math.max(...sizes.map(breadthOf))
-  const {across} = blockGrid(members.length, breadth, Math.max(...sizes.map(depthOf)))
-  const lines: number[] = []
-  members.forEach((_, index) => {
-    const line = Math.floor(index / across)
-    lines[line] = Math.max(lines[line] ?? 0, depthOf(sizes[index]!))
-  })
+  const breadth = Math.max(...cards.map(card => breadthOf(card.size)))
+  const {across} = blockGrid(members.length, breadth, Math.max(...cards.map(card => depthOf(card.size))))
+  // The block's lines, each its cards in order.
+  const lines = Array.from({length: Math.ceil(cards.length / across)}, (_, line) => cards.slice(line * across, (line + 1) * across))
   const [before, after] = direction === 'DOWN' ? [blockPadding.top, blockPadding.bottom] : [blockPadding.side, blockPadding.side]
   // Across the layers: the caption's side first (the left top to bottom, the top left to right).
   const [start, end] = direction === 'DOWN' ? [blockPadding.side, blockPadding.side] : [blockPadding.top, blockPadding.bottom]
@@ -134,16 +130,13 @@ export function blockArrangement(members: readonly LayoutNode[], direction: 'DOW
   const inset = pitch === undefined ? start : 0
   const offsets = new Map<string, {x: number; y: number; width: number; height: number}>()
   let alongAt = before
-  lines.forEach((depth, line) => {
-    for (let column = 0; column < across; column++) {
-      const index = line * across + column
-      const member = members[index]
-      if (!member) break
+  for (const line of lines) {
+    for (const [column, {id, size}] of line.entries()) {
       const acrossAt = inset + column * step
-      offsets.set(member.id, direction === 'DOWN' ? {x: acrossAt, y: alongAt, ...sizes[index]!} : {x: alongAt, y: acrossAt, ...sizes[index]!})
+      offsets.set(id, direction === 'DOWN' ? {x: acrossAt, y: alongAt, ...size} : {x: alongAt, y: acrossAt, ...size})
     }
-    alongAt += depth + blockGap
-  })
+    alongAt += Math.max(...line.map(card => depthOf(card.size))) + blockGap
+  }
   const alongExtent = alongAt - blockGap + after
   const acrossExtent = inset + (across - 1) * step + breadth + (pitch === undefined ? end : 0)
   return {

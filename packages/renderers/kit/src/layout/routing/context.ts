@@ -5,6 +5,7 @@ import {sampleSpline, type Spline} from '../../splines.js'
 import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
 import {leaveByBundle} from './departures.js'
+import {clearance} from './clearance.js'
 
 export interface RouteBox {
   /** Centre. */
@@ -33,10 +34,7 @@ export interface RoutingInput {
   grid?: boolean
 }
 
-/** Room kept between a direct S and any card it passes. */
-export const routeClearance = 8
-/** The side of the square cells cards are indexed in, in layout units: about a card's width. */
-const cellSize = 256
+export {routeClearance} from './clearance.js'
 
 /** One ELK edge's stretch of a relationship's route. */
 export interface Segment {
@@ -207,77 +205,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
           other.from === segment.from ? 6 : 3,
         ),
     ).length
-  // Cards' clearance boxes, kept for the whole routing, in square cells: a route is tested only against the cards near it.
-  const clearance = new Map(
-    [...cards].map(id => {
-      const card = box(id)
-      return [
-        id,
-        [
-          card.x - card.width / 2 - routeClearance,
-          card.x + card.width / 2 + routeClearance,
-          card.y - card.height / 2 - routeClearance,
-          card.y + card.height / 2 + routeClearance,
-        ] as const,
-      ]
-    }),
-  )
-  const cells = new Map<number, string[]>()
-  const cellRange = (low: number, high: number) => [Math.floor(low / cellSize), Math.floor(high / cellSize)] as const
-  const cellKey = (column: number, row: number) => (column + 0x100000) * 0x200000 + (row + 0x100000)
-  for (const [id, [left, right, top, bottom]] of clearance) {
-    const [c0, c1] = cellRange(left, right),
-      [r0, r1] = cellRange(top, bottom)
-    for (let column = c0; column <= c1; column++) {
-      for (let row = r0; row <= r1; row++) {
-        const list = cells.get(cellKey(column, row))
-        if (list) list.push(id)
-        else cells.set(cellKey(column, row), [id])
-      }
-    }
-  }
-  /** The cards whose clearance boxes may meet a rectangle (left, right, top, bottom): every one that does, and a few more. */
-  const cardsNear = (left: number, right: number, top: number, bottom: number): Set<string> => {
-    const found = new Set<string>()
-    const [c0, c1] = cellRange(left, right),
-      [r0, r1] = cellRange(top, bottom)
-    for (let column = c0; column <= c1; column++) {
-      for (let row = r0; row <= r1; row++) for (const id of cells.get(cellKey(column, row)) ?? []) found.add(id)
-    }
-    return found
-  }
-  const clear = (route: Spline, own: readonly string[]) => {
-    const samples = sampleSpline(route, 4)
-    // Runs of samples with their bounds: a card is tested only against the runs that reach it.
-    const runs: {from: number; to: number; box: readonly [number, number, number, number]}[] = []
-    for (let from = 0; from < samples.length; from += 16) {
-      const to = Math.min(samples.length, from + 16)
-      let left = Infinity,
-        right = -Infinity,
-        top = Infinity,
-        bottom = -Infinity
-      for (let index = from; index < to; index++) {
-        const {x, y} = samples[index]!
-        left = Math.min(left, x)
-        right = Math.max(right, x)
-        top = Math.min(top, y)
-        bottom = Math.max(bottom, y)
-      }
-      runs.push({from, to, box: [left, right, top, bottom]})
-    }
-    for (const run of runs) {
-      for (const id of cardsNear(...run.box)) {
-        if (own.includes(id)) continue
-        const [left, right, top, bottom] = clearance.get(id)!
-        if (run.box[1] <= left || run.box[0] >= right || run.box[3] <= top || run.box[2] >= bottom) continue
-        for (let index = run.from; index < run.to; index++) {
-          const point = samples[index]!
-          if (point.x > left && point.x < right && point.y > top && point.y < bottom) return false
-        }
-      }
-    }
-    return true
-  }
+  const {clear, cardsNear} = clearance(cards, box)
   const nextLayer = new Map<string, number>()
   const firstGap = (id: string) => {
     let value = nextLayer.get(id)

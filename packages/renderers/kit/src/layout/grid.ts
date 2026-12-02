@@ -44,7 +44,9 @@ export function columnGrid(input: ElkInput, boxes: ReadonlyMap<string, Box>): Gr
  * (cards in no block), or undefined for none.
  */
 export function cardBreadth(cards: readonly LayoutNode[], direction: 'DOWN' | 'RIGHT'): number | undefined {
-  const breadths = cards.map(node => (direction === 'DOWN' ? (node.width ?? cardWidth) : (node.height ?? cardHeight(node.kind)))).filter(value => value > 0)
+  const breadths = cards
+    .map(node => (direction === 'DOWN' ? (node.width ?? cardWidth) : (node.height ?? cardHeight(node.kind))))
+    .filter(value => value > 0)
   return breadths.length ? median(breadths) : undefined
 }
 

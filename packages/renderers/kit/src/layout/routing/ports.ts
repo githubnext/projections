@@ -16,7 +16,10 @@ export function assign(ctx: RoutingContext, target: string, ordered: readonly Se
   const {across, at, box, breadth, inFace} = ctx
   const middle = across(box(target))
   const offsets = ctx.input.blocks?.has(target)
-    ? blockPorts(ordered.map(segment => across(segment.start) - middle), breadth(target))
+    ? blockPorts(
+        ordered.map(segment => across(segment.start) - middle),
+        breadth(target),
+      )
     : spreadPorts(ordered.length, breadth(target), breadth(target) / (ordered.length + 1))
   for (const [index, segment] of ordered.entries()) {
     const end = at(inFace(target), middle + offsets[index]!)
@@ -40,12 +43,12 @@ export function byLeaving(ctx: RoutingContext, list: readonly Segment[]): Segmen
  */
 function blockPorts(wanted: readonly number[], length: number): number[] {
   const reach = Math.max(0, length / 2 - portInset)
-  const offsets = wanted.map(offset => Math.max(-reach, Math.min(reach, offset)))
-  for (let index = 1; index < offsets.length; index++) offsets[index] = Math.max(offsets[index]!, offsets[index - 1]! + hubPortSpacing)
-  // Pushed past the far end, they close up from it.
-  for (let index = offsets.length - 1; index >= 0; index--) {
-    const limit = index === offsets.length - 1 ? reach : offsets[index + 1]! - hubPortSpacing
-    offsets[index] = Math.min(offsets[index]!, limit)
+  const spread: number[] = []
+  for (const offset of wanted) {
+    spread.push(Math.max(Math.max(-reach, Math.min(reach, offset)), (spread.at(-1) ?? -Infinity) + hubPortSpacing))
   }
-  return offsets
+  // Pushed past the far end, they close up from it.
+  const closed: number[] = []
+  for (const offset of spread.toReversed()) closed.unshift(Math.min(offset, (closed[0] ?? reach + hubPortSpacing) - hubPortSpacing))
+  return closed
 }

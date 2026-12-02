@@ -83,21 +83,32 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   for (const [id, members] of blockMembers) for (const card of members) blockOf.set(card, id)
   const byId = new Map(nodes.map(node => [node.id, node]))
   const blocks = new Map<string, LaidBlock>()
+  // Each block as ELK lays it out, by its first card.
   const blockNodes = new Map<string, LayoutNode>()
   const hints = new Map(given)
   // Top to bottom, cards snap to a grid of columns (see `columnGrid`): a block's cards take its columns, ELK's pitch
   // apart here, so the block spans whole columns and a card over its middle column stays over it.
-  const median = direction === 'DOWN' && !groups.size ? cardBreadth(nodes.filter(node => !blockOf.has(node.id) && !groups.has(node.id)), direction) : undefined
+  const median =
+    direction === 'DOWN' && !groups.size
+      ? cardBreadth(
+          nodes.filter(node => !blockOf.has(node.id) && !groups.has(node.id)),
+          direction,
+        )
+      : undefined
   for (const [id, members] of blockMembers) {
-    const cards = members.map(card => byId.get(card)!)
+    const cards = members.flatMap(card => byId.get(card) ?? [])
     const gridded = median !== undefined && cards.every(card => (card.width ?? cardWidth) <= median + 0.5)
     const arranged = blockArrangement(cards, direction, gridded ? median + nodeSpacing : undefined)
     blocks.set(id, {members, arranged, nodes: cards, gridded})
-    blockNodes.set(id, {id, kind: 'pk-block', width: arranged.width, height: arranged.height})
+    // A block takes its first card's place in the order.
+    blockNodes.set(members[0] ?? id, {id, kind: 'pk-block', width: arranged.width, height: arranged.height})
     // Where the reference layout had its cards: their middle.
     const points = members.map(card => given.get(card)).filter(point => point !== undefined)
     if (points.length) {
-      hints.set(id, {x: points.reduce((sum, point) => sum + point.x, 0) / points.length, y: points.reduce((sum, point) => sum + point.y, 0) / points.length})
+      hints.set(id, {
+        x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+        y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+      })
     }
   }
   // A block's relationships, placed as one per source and target.
@@ -129,12 +140,11 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   const unlinked = new Set(
     ordered.filter(node => !groups.has(node.id) && !member.has(node.id) && !linked.has(node.id)).map(node => node.id),
   )
-  // A block takes its first card's place in the order.
   const laid = ordered.flatMap(node => {
     if (unlinked.has(node.id)) return []
-    const block = blockOf.get(node.id)
-    if (block === undefined) return [node]
-    return blocks.get(block)!.members[0] === node.id ? [blockNodes.get(block)!] : []
+    if (!blockOf.has(node.id)) return [node]
+    const block = blockNodes.get(node.id)
+    return block ? [block] : []
   })
   const elkId = new Map(laid.map((node, index) => [node.id, `n${index}`]))
   const elkEdges: ElkExtendedEdge[] = []

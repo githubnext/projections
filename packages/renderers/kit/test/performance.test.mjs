@@ -160,3 +160,18 @@ test('a first try that must grow to the widest gap stops routing, and the layout
   await layoutGraph(await sizedNodes(chain.entities), chain.relationships, {})
   assert.deepEqual({routed: routingWork.routed - quiet.routed, stopped: routingWork.stopped - quiet.stopped}, {routed: 1, stopped: 0})
 })
+
+/**
+ * A wide fan-out routes as one: the GitHub MCP Server's 150 tools under 23 toolsets, most requiring the `repo` scope,
+ * routed one by one into that hub took over a minute and hundreds of millions of segment tests. Wrapped into blocks
+ * (see `GraphLayout.blocks`), each toolset's tools send one route into it.
+ */
+test('a hub most cards route into lays out within its budget once their fan-outs wrap into blocks', async () => {
+  const tools = JSON.parse(await readFile(new URL('graph/fixtures/mcp-tools-after.json', renderers), 'utf8'))
+  const before = {...crossingWork}
+  const layout = await layoutGraph(await sizedNodes(tools.entities), tools.relationships, {})
+  const compared = crossingWork.compared - before.compared
+  assert.ok(layout.blocks.size >= 5, `${layout.blocks.size} blocks`)
+  assert.equal(layout.routes.size, tools.relationships.length)
+  assert.ok(compared <= 4_000_000, `${compared} segment pairs compared`)
+})

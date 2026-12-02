@@ -77,6 +77,17 @@
   content: '·';
   margin: 0 var(--projections-space-2);
 }
+/*
+ * A card keeps its surface in every state: a change's tint is layered over it, never put in its place (a card that
+ * holds its changes drains the tint to transparent, which would otherwise show the stage through it).
+ */
+.gha-node .pk-entity-card.pk-region[data-change] {
+  background-color: var(--canvas);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--pk-region-fill) var(--pk-region-amount), transparent),
+    color-mix(in srgb, var(--pk-region-fill) var(--pk-region-amount), transparent)
+  );
+}
 /* A removed card's edge is dashed, as a removed card in any graph is. */
 .gha-view .pk-entity-card.pk-region[data-change='removed'] {
   border-style: dashed;
@@ -365,4 +376,8 @@ del.gha-value {
 /* A key and its value stay together: a list of pairs wraps between pairs, never inside one. */
 .gha-pair {
   white-space: nowrap;
+}
+/* A run or value that leaves stays readable on its tint: the change's strong ink, struck through, not the muted text. */
+.gha-matrix .pk-region[data-change='removed'] .pk-diff-text {
+  color: var(--pk-change-strong);
 }

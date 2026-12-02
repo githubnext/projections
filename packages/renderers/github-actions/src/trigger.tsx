@@ -87,7 +87,9 @@ export function TriggerCard({row, frame}: {row: EntityChange<Entity>; frame: Fra
       }
       selected={frame.props.selectedId === row.id}
       onSelect={frame.props.onSelect}
-      {...(frame.comparing ? {change: row, emphasis: strength} : {})}
+      // In the diff only a changed card reserves the status footer it shows; an unchanged one hugs its content. A pane
+      // reserves it on every card, as it would with nothing to compare.
+      {...(frame.comparing && (frame.side !== 'diff' || isChanged(row)) ? {change: row, emphasis: strength} : {})}
       {...(mark ? {mark} : {})}
       // Modified triggers say what changed inside; the card stays neutral so change colors never nest.
       holdsChanges={frame.comparing && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}

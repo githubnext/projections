@@ -106,3 +106,33 @@ test('each side-by-side pane draws its own revision', async ({page}) => {
   const after = await open(page, fixture('pipeline/before'), fixture('pipeline/after'), 'after')
   expect((await layout(after)).cards).toHaveLength(10)
 })
+
+test('every card keeps its surface whatever its change, in light and dark', async ({page}) => {
+  const states = new Set<string>()
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({colorScheme: scheme})
+    for (const [before, after] of [
+      ['matrix/before', 'matrix/after'],
+      ['pipeline/before', 'pipeline/after'],
+      // Reversed, its added cards are removed ones.
+      ['pipeline/after', 'pipeline/before'],
+    ] as const) {
+      const renderer = await open(page, fixture(before), fixture(after), 'diff')
+      const cards = await renderer.frame.locator('.gha-node > .pk-entity-card').evaluateAll(nodes =>
+        nodes.map(node => ({
+          id: node.getAttribute('data-entity-id'),
+          change: node.getAttribute('data-change') ?? 'unchanged',
+          background: getComputedStyle(node).backgroundColor,
+        })),
+      )
+      const surfaces = new Set(cards.map(card => card.background))
+      // One surface under every card (a change layers its tint over it), and an opaque one: the stage never shows through.
+      expect([...surfaces], `${scheme} ${before}: ${JSON.stringify(cards)}`).toHaveLength(1)
+      expect([...surfaces][0]).not.toMatch(/rgba\(.*, 0\)|transparent/u)
+      for (const card of cards) states.add(card.change)
+      // Only a changed card reserves its status footer in the diff.
+      await expect(renderer.frame.locator('.gha-node > .pk-entity-card:not([data-change]) > .pk-change-footer')).toHaveCount(0)
+    }
+  }
+  expect([...states].toSorted(), 'the fixtures cover every change state').toEqual(['added', 'modified', 'removed', 'unchanged'])
+})

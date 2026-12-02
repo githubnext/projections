@@ -181,7 +181,9 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
       {...(entity.label !== key ? {identifier: key} : {})}
       selected={frame.props.selectedId === row.id}
       onSelect={frame.props.onSelect}
-      {...(frame.comparing ? {change: row, emphasis: strength} : {})}
+      // In the diff only a changed card reserves the status footer it shows; an unchanged one hugs its content. A pane
+      // reserves it on every card, as it would with nothing to compare.
+      {...(frame.comparing && (frame.side !== 'diff' || isChanged(row)) ? {change: row, emphasis: strength} : {})}
       {...(mark ? {mark} : {})}
       // A modified job says what changed inside it; while it shows, the card stays neutral so change colors never nest.
       holdsChanges={changed && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}

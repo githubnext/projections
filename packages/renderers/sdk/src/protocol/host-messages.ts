@@ -102,7 +102,7 @@ const parsers: Record<string, (message: Fields) => HostMessage | undefined> = {
       locale: message.locale as string,
       ...(message.pane === undefined ? {} : {pane: message.pane as 'before' | 'after'}),
       ...(message.sizing === undefined ? {} : {sizing: message.sizing as 'content' | 'fill'}),
-      ...(message.selectable === undefined ? {} : {selectable: message.selectable as boolean}),
+      ...(typeof message.selectable === 'boolean' ? {selectable: message.selectable} : {}),
     }
   },
 }

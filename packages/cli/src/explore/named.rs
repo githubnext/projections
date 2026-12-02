@@ -10,32 +10,46 @@ use std::path::Path;
 /// The candidates `projections adopt` accepts for `ids`: explore's, plus,
 /// for each of `ids` that names a built-in extractor explore doesn't propose
 /// here (such as `repository-map`, which it never proposes), one from that
-/// extractor's template.
+/// extractor's template. A named candidate counts as adopted only when a
+/// definition has its ID, or uses its extractor to read the same file or
+/// project ([`target`]).
 pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
     let mut candidates = candidates(runner, root)?;
+    let authored = authored(runner, root);
+    let adopted = |id: &str, extractor: &str, inputs: &Value| -> Value {
+        let wanted = target(extractor, inputs);
+        authored
+            .iter()
+            .find(|item| item["id"] == id || (item["extractor"] == extractor && target(extractor, &item["inputs"]) == wanted))
+            .and_then(|item| item["id"].as_str())
+            .map_or(Value::Null, |id| json!(id))
+    };
+    // Explore marks some of its own candidates adopted by extractor alone (a template's placeholder project, the
+    // TypeScript fallback); recount the ones being adopted the same way as the others.
+    for candidate in candidates
+        .iter_mut()
+        .filter(|candidate| ids.iter().any(|id| candidate["id"] == id.as_str()))
+    {
+        let (id, extractor) = (
+            candidate["id"].as_str().unwrap_or_default(),
+            candidate["extractor"].as_str().unwrap_or_default(),
+        );
+        candidate["adopted"] = adopted(id, extractor, &candidate["definition"]["inputs"]);
+    }
     let named: Vec<&String> = ids
         .iter()
         .filter(|id| !candidates.iter().any(|candidate| candidate["id"] == id.as_str()))
         .collect();
-    if named.is_empty() {
-        return Ok(candidates);
-    }
-    let authored = authored(runner, root);
     for descriptor in collectors::catalog()["extractors"].as_array().into_iter().flatten() {
         let id = descriptor["id"].as_str().unwrap_or_default();
         if !named.iter().any(|named| *named == id) {
             continue;
         }
         let template = descriptor["template"].clone();
-        // An extractor that reads one file or project is adopted only for the one its template names, as explore's
-        // per-file, .NET and TypeScript proposals match.
-        let wanted = target(id, &template["inputs"]);
-        let adopted = authored
-            .iter()
-            .find(|item| item["id"] == id || (item["extractor"] == id && target(id, &item["inputs"]) == wanted))
-            .and_then(|item| item["id"].as_str());
         let basis = json!({"named": true, "count": 0, "examples": []});
-        candidates.push(candidate(descriptor, id, basis, adopted, template));
+        let mut named = candidate(descriptor, id, basis, None, template);
+        named["adopted"] = adopted(id, id, &named["definition"]["inputs"]);
+        candidates.push(named);
     }
     Ok(candidates)
 }

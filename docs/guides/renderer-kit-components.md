@@ -312,7 +312,12 @@ accept token scale steps rather than raw lengths or colors—this is how
   select button, `label`, `identifier`, `children`, and worded change status. In
   progress modes, its leading edge picks up the change hue as `emphasis` rises
   while `presence` fades it in or out; in diff mode, `mark={change}` applies
-  standard kit change-region styling.
+  standard kit change-region styling. Its header gives the card one title:
+  `label` uses the `title` role (`titleFont="code"` for code identifiers), with
+  optional muted slots for `kind` above it ("Job", "Service"), a one-line
+  `subtitle` below it ("6 runs · fail-fast off"), and `aside` at the end of the
+  first line (such as a timeout). `Facts` placed directly inside a card align
+  with its title.
 - `RelationshipList` and `RelationshipItem` list a card's relationships, each a
   selectable unit with its own ID, `presence`, and (in diff mode) `mark` and
   `changeText`.
@@ -333,9 +338,18 @@ accept token scale steps rather than raw lengths or colors—this is how
   without pills.
 - `Stack` and `Inline` arrange children in a vertical column or wrapping row
   with `gap={1…8}` steps from the spacing scale.
-- `Text` renders typography using `size` (`xs`, `sm`, `md`, `lg`, `xl`),
-  `weight`, and `tone` (`default`, `muted`, `subtle`, or one of the kit's tones,
-  `quiet` and `flag`; see [Tones](#tones)).
+- `Text` renders text using a [type role](#type-roles) (`variant`), or `size`
+  (`xs`, `sm`, `md`, `lg`, `xl`) and `weight` when no role fits, along with
+  `tone` (`default`, `muted`, `subtle`, or one of the kit's tones, `quiet` and
+  `flag`; see [Tones](#tones)).
+- `Code`, `Slot`, and `Tag` are quiet text pieces; see
+  [Renderer kit: type and values](renderer-kit-type.md).
+
+## Type roles
+
+Text in kit components uses a type role (`title`, `heading`, `kind`, `label`,
+`value`, `code`, `meta`, or `figure`) instead of a raw size; see
+[Renderer kit: type and values](renderer-kit-type.md).
 
 ## Tones
 

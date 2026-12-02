@@ -269,7 +269,7 @@ test('each section is a titled panel: a heading in the UI font, then one table, 
   // Each title follows its subject's icon, decorative since the title names it.
   const titles = [
     ...markup.matchAll(
-      /<h2 class="pk-group-title" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="([a-z]+)" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label pk-truncate" title="([^"]+)">/gu,
+      /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="([a-z]+)" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label pk-truncate" title="([^"]+)">/gu,
     ),
   ]
   assert.deepEqual(
@@ -288,7 +288,7 @@ test('each section is a titled panel: a heading in the UI font, then one table, 
   // Each panel is labelled by its heading and holds one table.
   const panels = [
     ...markup.matchAll(
-      /<section class="pk-group rp-panel" aria-labelledby="([^"]+)"><header class="pk-group-header"><h2 class="pk-group-title" id="([^"]+)">.*?<\/header><(ul|div) class="rp-table (rp-list|rp-lanes)"/gu,
+      /<section class="pk-group rp-panel" aria-labelledby="([^"]+)"><header class="pk-group-header"><h2 class="pk-group-title pk-type-heading" id="([^"]+)">.*?<\/header><(ul|div) class="rp-table (rp-list|rp-lanes)"/gu,
     ),
   ]
   assert.equal(panels.length, 6)

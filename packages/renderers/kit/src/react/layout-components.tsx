@@ -7,18 +7,18 @@
 import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react'
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
 import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {token, type FontSizeStep, type FontWeightStep, type SpaceStep, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {token, type SpaceStep, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {Icon} from './icons.js'
 import type {ChangeClassification} from '../emphasis.js'
-import {toneAttributes, type Tone} from '../tone.js'
 
 interface StatusChange {
   status: Status
   renamed?: boolean | undefined
 }
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
+const has = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
 /**
  * The renderer's content root: scrolls as the host's main view (`data-projections-scroll`) and starts at the top of
@@ -128,7 +128,7 @@ export function Group({
       style={style}
     >
       <header className="pk-group-header">
-        <Heading className="pk-group-title" id={heading}>
+        <Heading className="pk-group-title pk-type-heading" id={heading}>
           {/* The icon sits in a line of its own, so it shares the title's baseline in every engine. */}
           {icon !== undefined && (
             <span className="pk-group-icon">
@@ -167,8 +167,16 @@ export function CardGrid({children, label}: {children: ReactNode; label?: string
 export interface EntityCardProps {
   /** The selection ID: the card's `data-entity-id`. */
   id: string
-  /** The entity's name, as text or as a `ValueChange` in the diff. */
+  /** The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. */
   label: ReactNode
+  /** The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. */
+  titleFont?: 'text' | 'code'
+  /** What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. */
+  kind?: ReactNode
+  /** One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). */
+  subtitle?: ReactNode
+  /** A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). */
+  aside?: ReactNode
   /** A code name shown under the label in the monospace font, usually the entity's ID. */
   identifier?: string
   /** Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. */
@@ -200,6 +208,10 @@ export interface EntityCardProps {
 export function EntityCard({
   id,
   label,
+  titleFont = 'text',
+  kind,
+  subtitle,
+  aside,
   identifier,
   selected,
   onSelect,
@@ -211,6 +223,16 @@ export function EntityCard({
   children,
 }: EntityCardProps) {
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
+  const name = (
+    <NameLine>
+      <span
+        className={join('pk-entity-card-label pk-type-title', mark !== undefined && 'pk-diff-text')}
+        {...(titleFont === 'code' ? identifierAttributes : {})}
+      >
+        {label}
+      </span>
+    </NameLine>
+  )
   return (
     <li
       className={join('pk-entity-card', mark !== undefined && 'pk-region', selected && 'selected', holdsChanges && 'pk-holds-changes')}
@@ -221,10 +243,14 @@ export function EntityCard({
       style={style as CSSProperties}
     >
       <button type="button" className="pk-entity-card-select" aria-pressed={selected} onClick={() => onSelect(id)}>
-        <NameLine>
-          <span className={join('pk-entity-card-label', mark !== undefined && 'pk-diff-text')}>{label}</span>
-        </NameLine>
+        {/* The first line: the kind, or else the name, with the aside at its end. */}
+        <span className="pk-entity-card-top">
+          {has(kind) ? <span className="pk-entity-card-kind pk-type-kind">{kind}</span> : name}
+          {has(aside) && <span className="pk-entity-card-aside pk-type-meta">{aside}</span>}
+        </span>
+        {has(kind) && name}
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
+        {has(subtitle) && <span className="pk-entity-card-subtitle pk-type-meta">{subtitle}</span>}
       </button>
       {children}
       {change && <ChangeFooter change={change} emphasis={emphasis} />}
@@ -301,7 +327,7 @@ export function Fields({children}: {children: ReactNode}) {
 export function Field({name, children}: {name: string; children: ReactNode}) {
   return (
     <div className="pk-field pk-fact">
-      <dt>
+      <dt className="pk-type-label">
         <Identifier>{name}</Identifier>
       </dt>
       <dd>{children}</dd>
@@ -312,21 +338,11 @@ export function Field({name, children}: {name: string; children: ReactNode}) {
 type Align = 'start' | 'center' | 'end' | 'baseline' | 'stretch'
 
 /** Children in a column, `gap` steps of the space scale apart. */
-export function Stack({
-  children,
-  gap = 2,
-  align,
-  as: Tag = 'div',
-}: {
-  children: ReactNode
-  gap?: SpaceStep
-  align?: Align
-  as?: ElementType
-}) {
+export function Stack({children, gap = 2, align, as: As = 'div'}: {children: ReactNode; gap?: SpaceStep; align?: Align; as?: ElementType}) {
   return (
-    <Tag className="pk-stack" style={{gap: token.space(gap), ...(align ? {alignItems: align} : {})}}>
+    <As className="pk-stack" style={{gap: token.space(gap), ...(align ? {alignItems: align} : {})}}>
       {children}
-    </Tag>
+    </As>
   )
 }
 
@@ -335,7 +351,7 @@ export function Inline({
   children,
   gap = 2,
   align = 'baseline',
-  as: Tag = 'div',
+  as: As = 'div',
 }: {
   children: ReactNode
   gap?: SpaceStep
@@ -343,43 +359,8 @@ export function Inline({
   as?: ElementType
 }) {
   return (
-    <Tag className="pk-inline" style={{gap: token.space(gap), alignItems: align}}>
+    <As className="pk-inline" style={{gap: token.space(gap), alignItems: align}}>
       {children}
-    </Tag>
-  )
-}
-
-/**
- * Text in the theme's type: a step of the type scale, a weight and a tone. `muted` and `subtle` are for secondary
- * text. The kit's tones (`Tone`) say how much the text asks for attention: `quiet` for a lesser item, `flag` for a
- * domain flag that isn't a change (semibold, whatever `weight` says). Change colors are never a
- * tone (use the kit's status components).
- */
-export function Text({
-  children,
-  size = 'md',
-  weight = 'normal',
-  tone = 'default',
-  as: Tag = 'span',
-}: {
-  children: ReactNode
-  size?: FontSizeStep
-  weight?: FontWeightStep
-  tone?: Tone | 'muted' | 'subtle'
-  as?: ElementType
-}) {
-  const color = tone === 'muted' ? token.color('fg-muted') : tone === 'subtle' ? token.color('fg-subtle') : undefined
-  return (
-    <Tag
-      className="pk-text"
-      {...toneAttributes(tone === 'muted' || tone === 'subtle' ? undefined : tone)}
-      style={{
-        fontSize: token.fontSize(size),
-        ...(tone === 'flag' ? {} : {fontWeight: token.fontWeight(weight)}),
-        ...(color ? {color} : {}),
-      }}
-    >
-      {children}
-    </Tag>
+    </As>
   )
 }

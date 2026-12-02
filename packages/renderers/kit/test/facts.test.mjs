@@ -9,7 +9,7 @@ const html = element => renderToStaticMarkup(element)
 
 test('facts are human labels in the UI font, each with its value and an optional note beside it', () => {
   const markup = html(createElement(Facts, null, createElement(Fact, {label: 'Steps', meta: 'and 8 run steps'}, 'actions/checkout@v5')))
-  assert.match(markup, /^<dl class="pk-facts" data-label-font="text"><div class="pk-fact"><dt>Steps<\/dt><dd>/u)
+  assert.match(markup, /^<dl class="pk-facts" data-label-font="text"><div class="pk-fact"><dt class="pk-type-label">Steps<\/dt><dd>/u)
   assert.doesNotMatch(markup, /data-projections-identifier/u)
   assert.match(markup, /<span class="pk-fact-meta">and 8 run steps<\/span><\/dd>/u)
   assert.match(html(createElement(Fact, {label: 'Steps', meta: '1 run step'})), /<span class="pk-fact-meta" data-alone="">/u)
@@ -22,7 +22,10 @@ test('facts are human labels in the UI font, each with its value and an optional
 
 test('a fact that leaves is struck through and said', () => {
   const markup = html(createElement(Fact, {label: 'Container', change: 'removed', emphasis: 0.5}, 'node:22'))
-  assert.match(markup, /<div class="pk-fact" style="--emphasis:0.5"><dt><del class="pk-value-mark" data-change="removed">/u)
+  assert.match(
+    markup,
+    /<div class="pk-fact" style="--emphasis:0.5"><dt class="pk-type-label"><del class="pk-value-mark" data-change="removed">/u,
+  )
   assert.match(markup, /<dd><del class="pk-value-mark" data-change="removed">node:22<\/del><\/dd>/u)
   assert.equal(plain(markup), 'Removed: Containernode:22')
 })

@@ -16,12 +16,12 @@ test('a group is a titled panel: a heading inside its header band labels the sec
   assert.match(
     markup,
     new RegExp(
-      `<header class="pk-group-header"><h2 class="pk-group-title" id="${labelled}"><span class="pk-group-label pk-label pk-truncate" title="Policies">Policies</span></h2></header><table class="body"></table></section>$`,
+      `<header class="pk-group-header"><h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-label pk-label pk-truncate" title="Policies">Policies</span></h2></header><table class="body"></table></section>$`,
     ),
   )
   // No status, actions, meta or entity without their props.
   assert.doesNotMatch(markup, /pk-change-status|pk-group-actions|pk-group-meta|data-entity-id|data-change=/u)
-  assert.match(html({title: 'Rules', level: 3}), /<h3 class="pk-group-title"/u)
+  assert.match(html({title: 'Rules', level: 3}), /<h3 class="pk-group-title pk-type-heading"/u)
 })
 
 test('a code title is an identifier in the monospace font; a title in words keeps the UI font', () => {
@@ -35,7 +35,7 @@ test('a code title is an identifier in the monospace font; a title in words keep
 test("the subject's icon leads the title, decorative, and only with the prop", () => {
   assert.match(
     html({title: 'Workloads', icon: 'workload'}),
-    /<h2 class="pk-group-title" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="workload" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label pk-truncate" title="Workloads">Workloads<\/span><\/h2>/u,
+    /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="workload" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label pk-truncate" title="Workloads">Workloads<\/span><\/h2>/u,
   )
   assert.doesNotMatch(html({title: 'Workloads'}), /data-icon/u)
 })

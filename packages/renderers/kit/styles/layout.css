@@ -229,6 +229,32 @@
   font-weight: var(--projections-font-weight-semibold);
   overflow-wrap: anywhere;
 }
+/* The card's first line: its kind (or its name), and an aside at its end. */
+.pk .pk-entity-card-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--projections-space-2);
+  align-self: stretch;
+  min-width: 0;
+}
+.pk .pk-entity-card-top > :first-child {
+  min-width: 0;
+}
+.pk .pk-entity-card-aside {
+  flex: none;
+  margin-inline-start: auto;
+}
+.pk .pk-entity-card-subtitle {
+  overflow-wrap: anywhere;
+}
+/* Facts straight in a card line up with its name and keep the card's inset below them. */
+.pk .pk-entity-card > .pk-facts:not(.pk-fields) {
+  margin-top: var(--projections-space-2);
+  padding: 0 var(--projections-space-3);
+}
+.pk .pk-entity-card > .pk-facts:not(.pk-fields):last-child {
+  margin-bottom: var(--projections-space-3);
+}
 .pk .pk-entity-card-id {
   color: var(--muted);
   overflow-wrap: anywhere;

@@ -1141,3 +1141,51 @@ test("a transition's stages keep their union's blocks, under the same IDs, and a
     [[key, 1]],
   )
 })
+
+test('type roles carry their class; code is an identifier; plain Text keeps the body size', async () => {
+  const {Text, Code, Slot, Tag, typeRoleClass} = await import('../dist/react.js')
+  const html = element => renderToStaticMarkup(element)
+  assert.equal(html(createElement(Text, {variant: 'title'}, 'build')), '<span class="pk-text pk-type-title">build</span>')
+  assert.match(html(createElement(Text, {variant: 'code'}, 'x')), /class="pk-text pk-type-code" data-projections-identifier=""/u)
+  assert.match(
+    html(createElement(Text, null, 'x')),
+    /font-size:var\(--projections-font-size\);font-weight:var\(--projections-font-weight-normal\)/u,
+  )
+  assert.match(
+    html(createElement(Text, {variant: 'meta', size: 'sm'}, 'x')),
+    /pk-type-meta" style="font-size:var\(--projections-font-size-sm\)"/u,
+  )
+  assert.equal(typeRoleClass('kind'), 'pk-type-kind')
+  assert.equal(html(createElement(Code, null, 'a.b')), '<code data-projections-identifier="" class="pk-code-inline">a.b</code>')
+  assert.equal(
+    html(createElement(Slot, {title: 'matrix.os'}, 'os')),
+    '<code data-projections-identifier="" class="pk-slot" title="matrix.os">os</code>',
+  )
+  assert.equal(html(createElement(Tag, null, 'Scoped')), '<span class="pk-tag pk-label">Scoped</span>')
+})
+
+test('a card leads with its title, its kind above it, a subtitle under it and an aside at the end of its first line', async () => {
+  const {EntityCard} = await import('../dist/react.js')
+  const card = renderToStaticMarkup(
+    createElement(EntityCard, {
+      id: 'job:build',
+      label: 'build',
+      titleFont: 'code',
+      kind: 'Matrix job',
+      subtitle: '6 runs',
+      aside: '40 min',
+      selected: false,
+      onSelect: () => undefined,
+    }),
+  )
+  assert.match(
+    card,
+    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title" data-projections-identifier="">build<\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
+  )
+  // Without a kind, the name is the first line.
+  const plain = renderToStaticMarkup(createElement(EntityCard, {id: 'a', label: 'a', selected: false, onSelect: () => undefined}))
+  assert.match(
+    plain,
+    /<button[^>]*><span class="pk-entity-card-top"><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title">a<\/span><\/span><\/span><\/span><\/button>/u,
+  )
+})

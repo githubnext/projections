@@ -574,7 +574,8 @@ kit already meets the checks the host holds every renderer to. The starter has
 no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
 `CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
 `Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
-`ValueList` for value lists with inline change marks instead of pills),
+`ValueList` for value lists with inline change marks instead of pills, and
+`Text variant` for type roles like `title`, `label` or `meta` instead of sizes),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings

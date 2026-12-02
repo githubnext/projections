@@ -61,7 +61,7 @@ export function Fact({
   const Label = change === 'removed' ? 'del' : change === 'added' ? 'ins' : 'span'
   return (
     <div className="pk-fact" style={emphasisStyle(emphasis)}>
-      <dt>
+      <dt className="pk-type-label">
         {changed ? (
           <Label className="pk-value-mark" data-change={change}>
             <span className="sr-only">{statusLabels[change]}: </span>

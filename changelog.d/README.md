@@ -26,11 +26,13 @@ section: fixes
 
 Write each item on a single line, however long, because GitHub can render a hard
 line break in release notes as a visible line break. Write links relative to the
-repository root (`docs/guide.md`), as `CHANGELOG.md` sees them. Indent two
-spaces to nest an item under the previous one. Lead with what changed in bold,
-cite the pull request as `(#271)`, then explain what someone upgrading needs to
-know. For a change that spans sections, such as a behaviour change that is also
-a fix, use one fragment per section (`271.md` and `271-behaviour-changes.md`).
+repository root (`docs/guide.md`), as `CHANGELOG.md` sees them. Links to a
+heading (`#behaviour-changes-in-032`) are checked once the release assembles the
+notes. Indent two spaces to nest an item under the previous one. Lead with what
+changed in bold, cite the pull request as `(#271)`, then explain what someone
+upgrading needs to know. For a change that spans sections, such as a behaviour
+change that is also a fix, use one fragment per section (`271.md` and
+`271-behaviour-changes.md`).
 
 ## Sections
 
@@ -56,7 +58,8 @@ first, then slugs. The headings for `security`, `behaviour-changes` and
 `renderer-authors` include the version so a release's intro can link to them
 without colliding with an older release's anchor. When `renderer-authors` has
 entries, the release notes for a version include a line telling renderer authors
-which package tarball to upgrade to.
+which package tarball to upgrade to: the release being cut, a prerelease's own
+included.
 
 ## Checking
 

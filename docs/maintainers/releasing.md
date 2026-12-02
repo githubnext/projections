@@ -101,7 +101,8 @@ and `CHANGELOG.md` unwrapped).
 section, using a fixed section order and fragment order within each section,
 then deletes them. Prerelease notes go under the base version (`0.2.0-beta.1`
 writes `## v0.2.0`), and the final release adds any newer fragments to that
-section. Before bumping, preview the release notes with
+section and points its renderer authors' upgrade line at the final release.
+Before bumping, preview the release notes with
 `npm run tools -- changelog <version>`. Add an intro with a `section: intro`
 fragment (or write it directly in `CHANGELOG.md` after the bump), and edit the
 assembled release notes so they read well as a whole. dist also bundles

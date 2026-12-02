@@ -168,3 +168,20 @@ function readFragmentsOf(texts: Record<string, string>) {
     rmSync(root, {recursive: true, force: true})
   }
 }
+
+test("a prerelease's notes name its base version but its own tarball, and the final release's notes upgrade to the final", () => {
+  const authors = readFragmentsOf({'51.md': fragment('renderer-authors', '- **Renamed** (#51).')})
+  const tarball = (release: string) =>
+    `https://github.com/githubnext/projections/releases/download/v${release}/githubnext-projections-${release}.tgz\` together with the ${release} CLI.`
+  const preview = renderSection(authors, '0.3.2-beta.1')
+  assert.match(preview, /^## v0\.3\.2\n\n### For renderer authors in 0\.3\.2\n/u)
+  assert.ok(preview.includes(tarball('0.3.2-beta.1')))
+  const beta = assembleChangelog(changelog, authors, '0.3.2-beta.1')
+  assert.ok(beta.includes(tarball('0.3.2-beta.1')))
+  const final = assembleChangelog(beta, [], '0.3.2')
+  assert.ok(
+    final.includes(tarball('0.3.2')) && !final.includes('beta.1'),
+    'the final release, with no new fragments, still updates the line',
+  )
+  assert.equal(assembleChangelog(final, [], '0.3.2'), final, 'nothing more to change')
+})

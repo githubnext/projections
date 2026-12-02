@@ -77,3 +77,10 @@ test("a changelog fragment's links resolve from the repository root, where CHANG
     ['changelog.d/12.md:5 Broken link: docs/gone.md: docs/gone.md does not exist'],
   )
 })
+
+test("a changelog fragment's anchor-only links wait for the assembled CHANGELOG.md", () => {
+  using repo = repository({
+    'changelog.d/intro.md': '---\nsection: intro\n---\n\nRead [the behaviour changes](#behaviour-changes-in-032).\n',
+  })
+  assert.deepEqual(linkProblems(repo.root, repo.paths), [])
+})

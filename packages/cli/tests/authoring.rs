@@ -853,6 +853,29 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         preview.contains("Would create .github/projections/github-actions-jobs.json"),
         "{preview}"
     );
+    // So is one that reads a .NET project or a TypeScript configuration (the root one when unset).
+    for (id, extractor, inputs) in [
+        ("lib-api", "dotnet-public-api", r#"{"project": "src/Lib/Lib.csproj"}"#),
+        ("sdk-api", "typescript-public-api", r#"{"tsconfig": "packages/sdk/tsconfig.json"}"#),
+    ] {
+        fs::write(
+            root.join(format!(".github/projections/{id}.json")),
+            format!(r#"{{"id": "{id}", "title": "{id}", "extractor": "{extractor}", "renderer": "api", "inputs": {inputs}}}"#),
+        )
+        .unwrap();
+        let preview = succeed(cli(root, &["adopt", extractor, "--bookmarks", "0", "--dry-run"]));
+        assert!(
+            preview.contains(&format!("Would create .github/projections/{extractor}.json")),
+            "{preview}"
+        );
+    }
+    fs::write(
+        root.join(".github/projections/app-api.json"),
+        r#"{"id": "app-api", "title": "App API", "extractor": "dotnet-public-api", "renderer": "api", "inputs": {"project": "src/App/App.csproj"}}"#,
+    )
+    .unwrap();
+    let error = fail(cli(root, &["adopt", "dotnet-public-api", "--bookmarks", "0", "--dry-run"]));
+    assert!(error.contains("already adopted"), "{error}");
 
     // Where the CI step goes is the person's decision: nothing writes a workflow, and
     // the removed command says where its guide is.

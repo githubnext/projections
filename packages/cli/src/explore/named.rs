@@ -27,17 +27,27 @@ pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
             continue;
         }
         let template = descriptor["template"].clone();
-        // An extractor that reads one file is adopted only for the file its template names, as `per_file` matches.
-        let same_input = |item: &Value| match collectors::per_file_input(id) {
-            Some(input) => item["inputs"][input] == template["inputs"][input],
-            None => true,
-        };
+        // An extractor that reads one file or project is adopted only for the one its template names, as explore's
+        // per-file, .NET and TypeScript proposals match.
+        let wanted = target(id, &template["inputs"]);
         let adopted = authored
             .iter()
-            .find(|item| item["id"] == id || (item["extractor"] == id && same_input(item)))
+            .find(|item| item["id"] == id || (item["extractor"] == id && target(id, &item["inputs"]) == wanted))
             .and_then(|item| item["id"].as_str());
         let basis = json!({"named": true, "count": 0, "examples": []});
         candidates.push(candidate(descriptor, id, basis, adopted, template));
     }
     Ok(candidates)
+}
+
+/// What a definition of the built-in extractor `id` with `inputs` reads, when it reads one file or project: its
+/// workflow, its .NET project, or its TypeScript configuration (the root `tsconfig.json` when unset). `None` for an
+/// extractor that reads the whole project.
+fn target(id: &str, inputs: &Value) -> Option<Value> {
+    if id == super::typescript::EXTRACTOR {
+        return Some(inputs.get("tsconfig").cloned().unwrap_or_else(|| json!("tsconfig.json")));
+    }
+    let input = collectors::per_file_input(id)
+        .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;
+    Some(inputs.get(input).cloned().unwrap_or(Value::Null))
 }

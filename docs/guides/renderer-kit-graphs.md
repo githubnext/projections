@@ -33,7 +33,11 @@ Several props tailor how cards look and behave:
   the comparison's standard wording in its accessible name
   (`Modified, Replace`).
 - `focus` brings selected rows forward (`ids`), recedes everything else, and
-  announces its `label` in the caption.
+  announces its `label` in the caption. Passing `focus` (even as `undefined`)
+  reserves the caption strip up front so focusing never refits the graph. When
+  selection is disabled (`RendererEnvironment.selectable: false`), no pane draws
+  the caption strip. The graph gets that extra space, and clicks and hover do
+  not select anything.
 - `detail(entity)` draws a short monospace identifier at the right edge of the
   kind line (such as a package version) that crossfades between revisions.
 - `prose(entity)` marks human-language labels so they render in sans instead of

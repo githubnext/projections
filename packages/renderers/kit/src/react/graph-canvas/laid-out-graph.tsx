@@ -16,9 +16,12 @@ import {GroupNode} from './group-node.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
+import {useSelectable} from '../shell/frame.js'
 
 export function LaidOutGraph(props: LaidOutGraphProps) {
   const {progress, onSelect, comparing, transition, orientation, count} = props
+  // Where nothing can be selected, the footer strip is never drawn: every pane of the view keeps the same room.
+  const selectable = useSelectable()
   const diff = props.diff && props.comparing
   // One frame per progress: what was drawn last (below) compares frames by identity.
   const target = useMemo(() => (diff ? transition.diff : transition(progress)), [diff, transition, progress])
@@ -175,8 +178,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
       </div>
       <GraphFooter
         caption={caption}
-        reserved={'focus' in props}
-        shared={shared}
+        strip={!selectable ? 'none' : 'focus' in props ? 'reserved' : 'needed'}
+        shared={selectable ? shared : []}
         nodeById={nodeById}
         sharedOpen={sharedOpen}
         setSharedOpen={setSharedOpen}

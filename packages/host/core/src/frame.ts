@@ -185,7 +185,9 @@ export class RendererFrame {
 
   setEnvironment(environment: RendererEnvironment): void {
     this.environment = environment
-    this.init = {...this.init, ...environment}
+    // An environment without `selectable` makes the view selectable again.
+    const {selectable: _selectable, ...init} = this.init
+    this.init = {...init, ...environment} as InitPayload
     this.send({type: 'environment', ...environment})
   }
 
@@ -199,8 +201,15 @@ export class RendererFrame {
     this.fill = fill
     // A filling frame is the flexible item of its pane's column.
     Object.assign(this.iframe.style, fillStyle(fill, `${this.requestedHeight}px`))
-    const {theme, reducedMotion, locale, pane} = this.init
-    this.send({type: 'environment', theme, reducedMotion, locale, ...(pane ? {pane} : {})})
+    const {theme, reducedMotion, locale, pane, selectable} = this.init
+    this.send({
+      type: 'environment',
+      theme,
+      reducedMotion,
+      locale,
+      ...(pane ? {pane} : {}),
+      ...(selectable === undefined ? {} : {selectable}),
+    })
   }
 
   /** Changes the frame's accessible name without reloading it. */
@@ -227,6 +236,8 @@ export class RendererFrame {
 
   private send(message: HostMessage): void {
     if (this.status !== 'ready') return
+    // Nothing is selected or hovered in a view that isn't selectable.
+    if ((message.type === 'select' || message.type === 'hover') && this.init.selectable === false) return
     // The environment says how this frame is sized: it follows the renderer's height unless it fills its container.
     const sized =
       message.type === 'init' || message.type === 'environment'
@@ -252,6 +263,7 @@ export class RendererFrame {
     }
     if (this.status !== 'ready') return
     if (isPassedOn(message)) {
+      if (message.type === 'hover' && this.init.selectable === false) return
       this.onEvent(message)
       return
     }
@@ -270,6 +282,7 @@ export class RendererFrame {
         return
       }
       case 'select':
+        if (this.init.selectable === false) return
         this.selection = message.id
         this.selectionPath = message.path
         this.onEvent(message)

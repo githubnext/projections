@@ -115,6 +115,12 @@ export type ProjectionOptions = {
    */
   focus?: RendererFocus | undefined
   /**
+   * `false` for a view where nothing can be selected, such as a read-only embed or a picture: every renderer frame is
+   * told so (`RendererEnvironment.selectable`), all panes alike, so renderers keep no room for what a selection would
+   * show and neither select nor report hover, and the frames pass no selection or hover either way. On by default.
+   */
+  selectable?: boolean | undefined
+  /**
    * The playback direction, for an embedder that moves `position` or `progress` itself (for example to record
    * playback): renderers draw the motion of that direction and report its step ends. Omitted, the core's own, which
    * follows playback and seeking.

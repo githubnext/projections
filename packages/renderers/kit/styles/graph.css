@@ -78,6 +78,10 @@
   -webkit-user-select: none;
   user-select: none;
 }
+/* Where nothing can be selected (`RendererEnvironment.selectable`), cards and relationships aren't controls. */
+.pk[data-selectable='false'] :is(.graph-node, .edge-hit) {
+  cursor: default;
+}
 .graph-node .node-surface {
   fill: var(--raised);
   stroke: var(--divider);

@@ -176,6 +176,7 @@ export function useRenderer<const A extends readonly RendererAccepts[] | undefin
                 locale: init.locale,
                 ...(init.pane === undefined ? {} : {pane: init.pane}),
                 ...(init.sizing === undefined ? {} : {sizing: init.sizing}),
+                ...(init.selectable === undefined ? {} : {selectable: init.selectable}),
               },
               progress: init.mode === 'extraction' ? initialProgress : isDiff(init) ? diffProgress : previous.progress,
             }))

@@ -2,7 +2,14 @@
 // relationships joined to it.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {compareIds, isChanged, moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {
+  compareIds,
+  isChanged,
+  moduleGroups,
+  type ComparisonModel,
+  type LayoutEdge,
+  type LayoutNode,
+} from '@githubnext/projections-renderer-kit'
 import {collapseLimit} from './limits.js'
 
 export {collapseAbove, oneRevisionCollapseAbove} from './limits.js'
@@ -71,23 +78,14 @@ export function architectureView(
   pinned: ReadonlySet<string>,
   limit = collapseLimit(model.mode),
 ): ArchitectureView {
-  const children = new Map<string, string[]>()
+  // The boundaries, and what each holds, are exactly those the canvas draws: `moduleGroups` over the union of both
+  // revisions it lays out (see `unionGraph`). Containment-only entities of the boundary kinds become boundaries, none
+  // sharing a child with another or holding a cycle, and a descendant two of them reach stays outside both.
+  const union = unionGraph(model)
+  const children = moduleGroups(union.nodes, union.edges, architectureBoundaryKinds)
+  const boundaries = new Set(children.keys())
   const parent = new Map<string, string>()
-  for (const row of model.relationships) {
-    if (shown(row).kind !== 'contains') continue
-    const [source, target] = ends(model, row)
-    if (!source || !target) continue
-    children.set(source, [...(children.get(source) ?? []), target])
-    parent.set(target, source)
-  }
-  // The boundaries are exactly those the layout draws (`moduleGroups`): containment-only entities of the boundary
-  // kinds, none sharing a child with another or holding a cycle.
-  const edges = model.relationships.flatMap(row => {
-    const [from, to] = ends(model, row)
-    return from && to ? [{id: row.id, from, to, kind: shown(row).kind}] : []
-  })
-  const nodes = model.entities.map(row => ({id: row.id, kind: shown(row).kind}))
-  const boundaries = new Set(moduleGroups(nodes, edges, architectureBoundaryKinds).keys())
+  for (const [boundary, members] of children) for (const member of members) if (!parent.has(member)) parent.set(member, boundary)
   const collapsible = model.entities.filter(row => !boundaries.has(row.id)).length > limit
   const none: ArchitectureView = {model, collapsible, cards: new Map(), links: new Map(), hidden: new Map()}
   if (!collapsible || expansion === 'all') return none
@@ -214,6 +212,37 @@ export function architectureView(
 
 function components(count: number) {
   return `${count} ${count === 1 ? 'component' : 'components'}`
+}
+
+/**
+ * The union of a comparison's revisions as the graph canvas lays it out, as the kit's summary nouns read it: a node per
+ * entity row, of the first of its kinds, and a relationship whose ends differ between the revisions as both its old and
+ * its new edge, between entity rows.
+ */
+function unionGraph(model: ComparisonModel): {nodes: LayoutNode[]; edges: LayoutEdge[]} {
+  const nodes = model.entities.map(row => ({
+    id: row.id,
+    kind: [row.before?.kind, row.after?.kind].filter((kind): kind is string => kind !== undefined).toSorted(compareIds)[0]!,
+  }))
+  const edges: LayoutEdge[] = []
+  for (const change of model.relationships) {
+    const end = (side: 'before' | 'after') => {
+      const row = change[side]
+      const map = model.entityRow[side]
+      const from = row && map.get(row.from),
+        to = row && map.get(row.to)
+      return from !== undefined && to !== undefined ? {from, to} : undefined
+    }
+    const old = end('before'),
+      next = end('after')
+    if ((change.before && !old) || (change.after && !next)) continue
+    if (old && old.from === next?.from && old.to === next.to) edges.push({id: change.id, kind: change.after!.kind, ...next})
+    else {
+      if (old) edges.push({id: `${change.id}:before`, kind: change.before!.kind, ...old})
+      if (next) edges.push({id: `${change.id}:after`, kind: change.after!.kind, ...next})
+    }
+  }
+  return {nodes, edges}
 }
 
 /** The rows a relationship row joins (its source, then its target), from whichever revision has it. */

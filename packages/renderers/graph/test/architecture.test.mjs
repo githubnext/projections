@@ -163,3 +163,64 @@ test('two packages sharing a child are cards, not boundaries, so the child is ne
   assert.ok(!ids.includes('boundary:extractors') && !ids.includes('boundary:analytics'), ids.join(', '))
   assert.ok(ids.includes('boundary:storage'))
 })
+
+const packaged = document => ({
+  ...document,
+  entities: document.entities.map(entity => (entity.kind === 'module' ? {...entity, kind: 'package'} : entity)),
+})
+
+test("a descendant two boundaries' children share stays outside both, uncounted", async () => {
+  const shared = document => {
+    const document_ = packaged(document)
+    const child = boundary => document_.relationships.find(edge => edge.kind === 'contains' && edge.from === boundary).to
+    const [x, y] = [child('extractors'), child('analytics')]
+    return {
+      ...document_,
+      entities: [...document_.entities, {id: 'shared-z', kind: 'service', label: 'z'}],
+      relationships: [
+        ...document_.relationships,
+        {id: `contains:${x}->shared-z`, kind: 'contains', from: x, to: 'shared-z'},
+        {id: `contains:${y}->shared-z`, kind: 'contains', from: y, to: 'shared-z'},
+      ],
+    }
+  }
+  const before = shared(fixture('large-architecture-before')),
+    after = shared(fixture('large-architecture-after'))
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const view = architectureView(model, new Set(), new Set())
+  const extractors = cards(view).find(row => row.id === 'boundary:extractors')
+  assert.equal(extractors.after.data.count, 30)
+  assert.ok(shows(view, 'shared-z'))
+})
+
+test('a boundary is judged on both revisions, as the canvas lays them out', async () => {
+  // A service holds storage before and another package after. In the union storage has a parent that isn't a
+  // boundary, so the canvas draws storage as a card and the unchanged package inside it as one too: neither collapses.
+  const rewired = (document, to) => {
+    const document_ = packaged(document)
+    return {
+      ...document_,
+      entities: [
+        ...document_.entities,
+        {id: 'holder', kind: 'service', label: 'holder'},
+        {id: 'elsewhere', kind: 'package', label: 'elsewhere'},
+        {id: 'storage/inner', kind: 'package', label: 'inner'},
+        {id: 'storage/inner/a', kind: 'service', label: 'a'},
+        {id: 'storage/inner/b', kind: 'service', label: 'b'},
+      ],
+      relationships: [
+        ...document_.relationships,
+        {id: 'rewired', kind: 'contains', from: 'holder', to},
+        {id: 'contains:storage->inner', kind: 'contains', from: 'storage', to: 'storage/inner'},
+        {id: 'contains:inner->a', kind: 'contains', from: 'storage/inner', to: 'storage/inner/a'},
+        {id: 'contains:inner->b', kind: 'contains', from: 'storage/inner', to: 'storage/inner/b'},
+      ],
+    }
+  }
+  const before = rewired(fixture('large-architecture-before'), 'storage'),
+    after = rewired(fixture('large-architecture-after'), 'elsewhere')
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const view = architectureView(model, new Set(), new Set())
+  assert.ok(!cards(view).some(row => row.id === 'boundary:storage/inner'))
+  assert.ok(shows(view, 'storage/inner/a'))
+})

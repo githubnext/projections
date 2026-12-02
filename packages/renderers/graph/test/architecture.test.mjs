@@ -263,3 +263,38 @@ test("a summary card whose members share a descendant isn't a boundary round it"
   })
   assert.ok(!moduleGroups(nodes, edges, architectureBoundaryKinds).has('boundary:p'))
 })
+
+test("a boundary's rest card leaves out a component whose container stays shown, so the boundary stays one", async () => {
+  // Package p holds w, x and y, and x holds z, so the canvas draws z inside p. Only x changes: w and y join p's rest
+  // card, but z stays beside x, since a card with x and p both containing it would make p a card too.
+  const nested = (document, version) => {
+    const document_ = packaged(document)
+    const entity = (id, data = {}) => ({id, kind: 'service', label: id, data})
+    const contains = (from, to) => ({id: `contains:${from}->${to}`, kind: 'contains', from, to})
+    return {
+      ...document_,
+      entities: [
+        ...document_.entities,
+        {id: 'p', kind: 'package', label: 'p'},
+        entity('p/w'),
+        entity('p/x', {version}),
+        entity('p/y'),
+        entity('p/z'),
+      ],
+      relationships: [...document_.relationships, contains('p', 'p/w'), contains('p', 'p/x'), contains('p', 'p/y'), contains('p/x', 'p/z')],
+    }
+  }
+  const before = nested(fixture('large-architecture-before'), 1),
+    after = nested(fixture('large-architecture-after'), 2)
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const view = architectureView(model, new Set(), new Set())
+  assert.deepEqual(view.cards.get('boundary-rest:p'), {boundary: 'p', count: 2, open: false, rest: true})
+  assert.ok(shows(view, 'p/z'))
+  const rows = view.model.entityRow.after
+  const nodes = view.model.entities.map(row => ({id: row.id, kind: (row.after ?? row.before).kind}))
+  const edges = view.model.relationships.map(row => {
+    const edge = row.after ?? row.before
+    return {id: row.id, kind: edge.kind, from: rows.get(edge.from) ?? edge.from, to: rows.get(edge.to) ?? edge.to}
+  })
+  assert.ok(moduleGroups(nodes, edges, architectureBoundaryKinds).has('p'))
+})

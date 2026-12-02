@@ -31,3 +31,25 @@ export function unionGraph(model: ComparisonModel): {nodes: LayoutNode[]; edges:
   }
   return {nodes, edges}
 }
+
+/** What directly contains each entity. */
+export function containersOf(edges: readonly LayoutEdge[]): Map<string, string[]> {
+  const containers = new Map<string, string[]>()
+  for (const edge of edges) if (edge.kind === 'contains') containers.set(edge.to, [...(containers.get(edge.to) ?? []), edge.from])
+  return containers
+}
+
+/**
+ * The candidates a boundary's rest card can stand for: those it or another member contains. A component the canvas
+ * lifted into the boundary from a card left shown stays beside that card, or the rest card would have two containers
+ * and the boundary would be drawn as a card.
+ */
+export function restMembers(boundary: string, candidates: readonly string[], containers: ReadonlyMap<string, readonly string[]>): string[] {
+  let members = [...candidates]
+  for (let size = -1; size !== members.length;) {
+    size = members.length
+    const kept = new Set(members)
+    members = members.filter(member => (containers.get(member) ?? []).every(from => from === boundary || kept.has(from)))
+  }
+  return members.toSorted(compareIds)
+}

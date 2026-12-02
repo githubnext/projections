@@ -4,7 +4,7 @@ import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, isChanged, moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {collapseLimit} from './limits.js'
-import {unionGraph} from './union.js'
+import {containersOf, restMembers, unionGraph} from './union.js'
 
 export {collapseAbove, oneRevisionCollapseAbove} from './limits.js'
 
@@ -100,11 +100,22 @@ export function architectureView(
   // A boundary that stays open for its changes shows them, and its unchanged components (two or more, outside any
   // boundary of their own) as one card beside them, unless the person opened it.
   const hiddenIn = new Set(outermost.flatMap(id => [id, ...descendants(id)]))
+  const containers = containersOf(union.edges)
   const rests = new Map(
     [...boundaries]
       .toSorted(compareIds)
       .filter(id => !hiddenIn.has(id))
-      .map(id => [id, (children.get(id) ?? []).filter(child => !boundaries.has(child) && quiet(child)).toSorted(compareIds)] as const)
+      .map(
+        id =>
+          [
+            id,
+            restMembers(
+              id,
+              (children.get(id) ?? []).filter(child => !boundaries.has(child) && quiet(child)),
+              containers,
+            ),
+          ] as const,
+      )
       .filter(([, members]) => members.length >= 2),
   )
   const partial = [...rests.keys()].filter(id => !expansion.has(id))

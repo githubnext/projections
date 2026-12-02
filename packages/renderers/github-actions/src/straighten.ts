@@ -25,13 +25,31 @@ const boxAt = (point: Point, size: Size, pad = 0): Box => ({
   top: point.y - size.height / 2 - pad,
   bottom: point.y + size.height / 2 + pad,
 })
-/** An arrow's points away from its ends, where it can't meet another arrow at a shared card. */
-function middle(route: Point[]): Point[] {
-  const first = route[0],
-    last = route.at(-1)
-  if (!first || !last) return []
-  const far = (point: Point, end: Point) => Math.hypot(point.x - end.x, point.y - end.y) > endReach
-  return sampleSpline(route).filter(point => far(point, first) && far(point, last))
+/** A route's end at a card it reaches: its start when the card is where it starts, else its end. */
+const endAt = (route: Point[], edge: LayoutEdge, card: string) => (edge.from === card ? route[0] : route.at(-1))
+
+/** Points of a route, less those within `endReach` of any of `ends`: where it meets another arrow at a card. */
+const awayFrom = (route: Point[], ends: readonly Point[]) =>
+  sampleSpline(route).filter(point => ends.every(end => Math.hypot(point.x - end.x, point.y - end.y) > endReach))
+
+/**
+ * Whether a straightened arrow crosses or runs along another arrow. Only where both reach the same card may they come
+ * together, near that card: arrows into one card arrive at its edge side by side.
+ */
+function meets(line: Point[], edge: LayoutEdge, routes: ReadonlyMap<string, Point[]>, edges: ReadonlyMap<string, LayoutEdge>) {
+  for (const [id, route] of routes) {
+    const other = edges.get(id)
+    if (id === edge.id || !other) continue
+    const shared = [edge.from, edge.to].filter(card => card === other.from || card === other.to)
+    const mine = shared.flatMap(card => endAt(line, edge, card) ?? [])
+    const theirs = shared.flatMap(card => endAt(route, other, card) ?? [])
+    const shaft = awayFrom(line, mine)
+    const near = awayFrom(route, theirs).some(point =>
+      shaft.some(sample => Math.hypot(point.x - sample.x, point.y - sample.y) < shaftClearance),
+    )
+    if (near) return true
+  }
+  return false
 }
 
 const inside = (point: Point, box: Box) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom
@@ -43,6 +61,7 @@ const inside = (point: Point, box: Box) => point.x > box.left && point.x < box.r
 function clear(
   layout: {points: ReadonlyMap<string, Point>; routes: ReadonlyMap<string, Point[]>},
   sizes: ReadonlyMap<string, Size>,
+  edges: ReadonlyMap<string, LayoutEdge>,
   card: {id: string; to: Point; size: Size; edge: LayoutEdge; line: Point[]},
 ): boolean {
   const slid = boxAt(card.to, card.size)
@@ -66,13 +85,7 @@ function clear(
   })
   if (through) return false
   // The new arrow crosses or runs along no other: one drawn over another would hide its hue in the diff.
-  const shaft = middle(card.line)
-  for (const [id, route] of layout.routes) {
-    if (id === card.edge.id) continue
-    const near = middle(route).some(point => shaft.some(sample => Math.hypot(point.x - sample.x, point.y - sample.y) < shaftClearance))
-    if (near) return false
-  }
-  return true
+  return !meets(card.line, card.edge, layout.routes, edges)
 }
 
 /**
@@ -87,6 +100,7 @@ export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], si
   for (const edge of edges) for (const id of [edge.from, edge.to]) degree.set(id, (degree.get(id) ?? 0) + 1)
   const points = new Map(layout.points)
   const routes = new Map(layout.routes)
+  const byId = new Map(edges.map(edge => [edge.id, edge]))
   // From the top of the drawing down, so a card slid into line is where the cards below it line up with.
   const top = (edge: LayoutEdge) => layout.points.get(edge.from)?.y ?? 0
   for (const edge of edges.toSorted((a, b) => top(a) - top(b))) {
@@ -110,7 +124,7 @@ export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], si
       lone === edge.from ? {x: start.x + shift, y: start.y} : start,
       lone === edge.to ? {x: end.x + shift, y: end.y} : end,
     )
-    if (!clear({points, routes}, sizes, {id: lone, to, size, edge, line})) continue
+    if (!clear({points, routes}, sizes, byId, {id: lone, to, size, edge, line})) continue
     points.set(lone, to)
     routes.set(edge.id, line)
   }

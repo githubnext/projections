@@ -389,6 +389,16 @@ test('a card stays put where sliding would crowd a neighbour in its row or leave
     along.edges.push({id: 'w', from: 'x', to: 'y'})
     assert.deepEqual(straighten(along.layout, along.edges, along.sizes).points.get('trigger'), {x: 300, y: 40})
   }
+  // An unrelated arrow crossing near the straight one's end, just beyond the card's clearance, also blocks it.
+  const unrelated = jogging()
+  unrelated.layout.routes.set('w', [
+    {x: 150, y: 79},
+    {x: 180, y: 79},
+    {x: 220, y: 79},
+    {x: 250, y: 79},
+  ])
+  unrelated.edges.push({id: 'w', from: 'x', to: 'y'})
+  assert.deepEqual(straighten(unrelated.layout, unrelated.edges, unrelated.sizes).points.get('trigger'), {x: 300, y: 40})
   // Another arrow meeting the straight one only where both reach job a still lets the trigger slide.
   const meeting = jogging()
   meeting.layout.routes.set('w', [

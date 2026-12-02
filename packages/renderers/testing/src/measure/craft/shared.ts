@@ -4,11 +4,16 @@ import {effectiveOpacity, visuallyHidden} from '../paint.js'
 /** A change mark: drawn to stand out, so never counted as a box a reader must look past. */
 export const changeMark = '[data-change], [data-change-hue], .pk-value-change'
 
+/** Whether an element is painted: it has a box, isn't hidden or transparent, and neither it nor an ancestor is `sr-only`. */
 export function shown(element: Element): boolean {
   const box = element.getBoundingClientRect()
   if (box.width <= 0 || box.height <= 0) return false
   const style = getComputedStyle(element)
-  return style.visibility !== 'hidden' && effectiveOpacity(element) > 0.01 && !visuallyHidden(element, style)
+  if (style.visibility === 'hidden' || effectiveOpacity(element) <= 0.01) return false
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (visuallyHidden(node, node === element ? style : getComputedStyle(node))) return false
+  }
+  return true
 }
 
 /** The text an element shows: not what only assistive technology hears (`sr-only`), nor a `title`. */

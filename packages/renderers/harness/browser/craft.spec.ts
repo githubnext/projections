@@ -52,8 +52,18 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
       <table class="marks" data-projections-unit="">
         <thead><tr><th>os × compiler</th><th>Transparent</th><th>Background</th></tr></thead>
         <tbody>
-          <tr><th>windows</th><td>●<span class="sr-only">windows · Transparent</span></td><td>●<span class="sr-only">windows · Background</span></td></tr>
-          <tr><th>macos</th><td>●<span class="sr-only">macos · Transparent</span></td><td>●<span class="sr-only">macos · Background</span></td></tr>
+          <tr><th>windows</th><td>●<span class="sr-only"><span>windows · Transparent</span></span></td><td>●<span class="sr-only"><span>windows · Background</span></span></td></tr>
+          <tr><th>macos</th><td>●<span class="sr-only"><span>macos · Transparent</span></span></td><td>●<span class="sr-only">macos · Background</span></td></tr>
+        </tbody>
+      </table>
+      <table class="sparse" data-projections-unit="">
+        <thead><tr><th>os × compiler</th><th>Transparent</th><th>Background</th></tr></thead>
+        <tbody>
+          <tr><th>windows</th><td>windows · Transparent</td><td>windows · Background</td></tr>
+          <tr><th>macos</th><td></td><td></td></tr>
+          <tr><th>ubuntu</th><td></td><td></td></tr>
+          <tr><th>alpine</th><td></td><td></td></tr>
+          <tr><th>freebsd</th><td></td><td></td></tr>
         </tbody>
       </table>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px sans-serif'

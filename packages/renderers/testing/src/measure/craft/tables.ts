@@ -6,7 +6,7 @@ const cellSelector = 'td, th, [role="cell"], [role="gridcell"], [role="columnhea
 const cellsOf = (row: Element) => [...row.children].filter(cell => cell.matches(cellSelector))
 const spans = (cell: Element) => cell instanceof HTMLTableCellElement && (cell.colSpan > 1 || cell.rowSpan > 1)
 
-/** How many of a row's cells hold text, and how many of those repeat both their row's and their column's heading. */
+/** How many of a row's data cells are shown (empty or not), and how many repeat both their row's and column's heading. */
 function rowRepeats(row: Element, columns: readonly string[]): {cells: number; repeated: number; example: string} {
   const result = {cells: 0, repeated: 0, example: ''}
   const cells = cellsOf(row)
@@ -15,11 +15,11 @@ function rowRepeats(row: Element, columns: readonly string[]): {cells: number; r
   const rowText = textOf(heading)
   if (rowText.length < 2) return result
   for (const [index, cell] of cells.entries()) {
-    const text = textOf(cell)
     const column = columns[index] ?? ''
-    if (cell === heading || !text || column.length < 2) continue
+    if (cell === heading || column.length < 2 || !shown(cell)) continue
     result.cells += 1
-    if (text.includes(rowText) && text.includes(column)) {
+    const text = textOf(cell)
+    if (text && text.includes(rowText) && text.includes(column)) {
       result.repeated += 1
       result.example ||= text
     }

@@ -38,16 +38,19 @@
 }
 /*
  * Code a pixel smaller than the text around it, as identifiers are: the class on any element (with the weight of one
- * class, so a renderer's own size wins), and the kit's `Code` and `Slot`, over the base rule that sets `code` at a fixed
- * size. Nested in another identifier or code, it keeps that one's size rather than shrinking again.
+ * class, so a renderer's own size wins), and on `code` and `pre` (the kit's `Code` and `Slot` among them), over the base
+ * rule that sets them at a fixed size. Nested in another identifier or code, it keeps that one's size rather than shrinking again.
  */
 .pk :where(.pk-type-code:not(svg *)) {
   font-size: calc(1em - 1px);
 }
-.pk code:is(.pk-code-inline, .pk-slot) {
+.pk :is(code, pre):is(.pk-type-code, .pk-code-inline, .pk-slot) {
   font-size: calc(1em - 1px);
 }
 .pk :where([data-projections-identifier], .pk-type-code) :is(.pk-type-code, code.pk-code-inline, code.pk-slot) {
+  font-size: inherit;
+}
+.pk :where(.pk-type-code [data-projections-identifier]) {
   font-size: inherit;
 }
 .pk .pk-type-figure {

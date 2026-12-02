@@ -30,6 +30,10 @@ body {
   border-radius: calc(var(--pj-radius) - 2px);
   background-color: var(--pj-surface-canvas);
 }
+/* The renderer workbench at a tablet or phone width: the view's card is that wide, and its dashed edge says so. */
+.pi-shell .pi-card.pi-viewport:not([data-viewport='desktop']) {
+  border-style: dashed;
+}
 /* The title bar's three columns: each side wide enough for the wider side's content, so the centre is centred. */
 .pi-shell .pi-titlebar-grid {
   grid-template-columns: minmax(var(--pi-side, 0px), 1fr) minmax(0, auto) minmax(var(--pi-side, 0px), 1fr);

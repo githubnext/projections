@@ -155,6 +155,31 @@ fn reads_display_name_headers_and_maps_named_projects() {
 }
 
 #[test]
+fn a_nested_project_reads_tables_outside_it() {
+    let root = scratch("nested");
+    fs::create_dir_all(root.join("app/src/main/java/a")).unwrap();
+    fs::write(root.join("app/src/main/java/a/App.java"), "").unwrap();
+    fs::write(
+        root.join("tables/TypeUses.csv"),
+        "sourceFile,code,concreteType\napp/src/main/java/a/App.java,Instant,java.time.Instant\n",
+    )
+    .unwrap();
+    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "../tables"}});
+    let mut request = testing::request(&root, definition, false);
+    request["repository"]["project"] = json!("app");
+    let cx = projections_extractor_sdk::Context::new("openrewrite-data-tables", request)
+        .unwrap()
+        .with_files(repository_files(&root).unwrap());
+    let extraction = collect(&cx).unwrap();
+    assert_eq!(
+        extraction["metadata"]["tables"],
+        json!([{"table": "org.openrewrite.java.table.TypeUses", "path": "../tables/TypeUses.csv"}])
+    );
+    assert!(ids(&extraction["entities"], "package").contains(&"package:java.time".to_owned()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_revision_without_the_tables_is_empty_and_a_wrong_table_fails_naming_it() {
     let root = scratch("errors");
     fs::write(root.join("tables/.keep"), "").unwrap();

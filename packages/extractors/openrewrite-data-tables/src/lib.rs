@@ -109,20 +109,26 @@ fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
             paths.insert(path);
             continue;
         }
-        let prefix = if path.is_empty() || path == "." {
+        // List the directory from the repository's files, so a directory outside a
+        // nested project (`../tables`) is read too; the paths stay project-relative.
+        let directory = cx.repository_path(&path)?;
+        let prefix = if directory.is_empty() {
             String::new()
         } else {
-            format!("{path}/")
+            format!("{directory}/")
         };
-        paths.extend(
-            files
-                .iter()
-                .filter(|file| {
-                    file.strip_prefix(&prefix)
-                        .is_some_and(|rest| !rest.contains('/') && table_file(rest))
-                })
-                .cloned(),
-        );
+        for file in cx.repository_files()? {
+            if let Some(name) = file.strip_prefix(&prefix)
+                && !name.contains('/')
+                && table_file(name)
+            {
+                paths.insert(if path.is_empty() || path == "." {
+                    name.to_owned()
+                } else {
+                    format!("{path}/{name}")
+                });
+            }
+        }
     }
     Ok(any.then(|| paths.into_iter().collect()))
 }

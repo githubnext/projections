@@ -412,6 +412,14 @@ optional category `dot` (a CSS color, such as [`useCategories`](#categories)'
 for words), trailing content as its children (a count, a note), and a
 [tone](#tones). `Chips` lays chips out as a wrapping list (`label` names it).
 
+Use chips sparingly, for a few distinct items to pick out or select (about five
+in a card at most), not for every value. A card full of bordered values reads as
+noise and buries its title. Show settings, versions and other values as plain
+text, marking changed ones inline in their change hue. Keep the kit's spacing
+between chips instead of overriding the list's gap. The authoring guide's
+[visual craft](../agents/create-projection.md#visual-craft) rules apply to every
+renderer.
+
 - **Change.** `change` is the chip's own change (`added`, `removed`, `modified`,
   `renamed`). A changed chip is painted in its hue, a removed one struck through
   and muted, all fading with `emphasis` (or, left out, the `--emphasis` of the

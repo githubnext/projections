@@ -30,6 +30,24 @@ components apply these roles themselves: an `EntityCard` name uses `title`,
 `Facts` labels use `label`, and a `Group` header band uses `heading`. Unmuted
 roles inherit the surrounding text color, so removed items stay muted.
 
+## Facts and value lists
+
+`Facts` and `Fact` render a key-value list with muted UI-font labels ("Runs on")
+in an aligned column. `meta` adds a muted note after a value ("and 8 run steps")
+instead of a separate row, and `change` marks an added or removed row. `Fields`
+and `Field` are the same list with `labelFont="code"` for raw data keys.
+
+`ValueList` renders a list of values as text, separated by commas (or
+`separator="dot"`) and wrapping between items, or stacked one per line
+(`layout="stack"`). Added items appear in the added hue after `+`, removed items
+are struck through in the removed hue after `−`, and changed items show the old
+value (`was`) struck through, an arrow, and the new value. Marks fade with
+`emphasis` (inheriting the surrounding item's when omitted) and are announced in
+words. Items are unboxed by default; `display="chips"` renders them as chips
+(`ChangePills`) for small or selectable sets. `ValueMark` marks one value the
+same way, and `ValueChange variant="text"` renders a single value change without
+pills.
+
 ## Quiet text pieces
 
 `Code` renders inline code in prose or a value (an expression, path, or version)

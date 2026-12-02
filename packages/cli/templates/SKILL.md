@@ -535,8 +535,9 @@ is its framework-free half, `/kit/react` its React components and hooks, and
 `/kit/react.css` their styles. Use it rather than your own markup and CSS: the
 kit already meets the checks the host holds every renderer to. The starter has
 no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
-`CardGrid`, `EntityCard`, `Fields`, `Stack`, `Inline`, `Text`, `Chip`, `Chips`)
-and their props,
+`CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
+`Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
+`ValueList` for value lists with inline change marks instead of pills),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings

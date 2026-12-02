@@ -285,15 +285,22 @@ export function RelationshipItem({
   )
 }
 
-/** Name and value rows, such as an entity's data. */
+/**
+ * Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels. For human
+ * labels ("Runs on"), use `Facts` and `Fact`.
+ */
 export function Fields({children}: {children: ReactNode}) {
-  return <dl className="pk-fields">{children}</dl>
+  return (
+    <dl className="pk-fields pk-facts" data-label-font="code">
+      {children}
+    </dl>
+  )
 }
 
 /** One row of `Fields`: the name is a code name, in the monospace font. */
 export function Field({name, children}: {name: string; children: ReactNode}) {
   return (
-    <div className="pk-field">
+    <div className="pk-field pk-fact">
       <dt>
         <Identifier>{name}</Identifier>
       </dt>

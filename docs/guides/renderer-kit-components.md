@@ -316,7 +316,21 @@ accept token scale steps rather than raw lengths or colors—this is how
 - `RelationshipList` and `RelationshipItem` list a card's relationships, each a
   selectable unit with its own ID, `presence`, and (in diff mode) `mark` and
   `changeText`.
-- `Fields` and `Field` display name-value pairs with identifier-styled names.
+- `Facts` and `Fact` render a key-value list with muted UI-font labels ("Runs
+  on") in an aligned column. `meta` adds a muted note after a value ("and 8 run
+  steps") instead of a separate row, and `change` marks an added or removed row.
+  `Fields` and `Field` are the same list with `labelFont="code"` for raw data
+  keys.
+- `ValueList` renders a list of values as text, separated by commas (or
+  `separator="dot"`) and wrapping between items, or stacked one per line
+  (`layout="stack"`). Added items appear in the added hue after `+`, removed
+  items are struck through in the removed hue after `−`, and changed items show
+  the old value (`was`) struck through, an arrow, and the new value. Marks fade
+  with `emphasis` (inheriting the surrounding item's when omitted) and are
+  announced in words. Items are unboxed by default; `display="chips"` renders
+  them as chips (`ChangePills`) for small or selectable sets.
+  `ValueChange variant="text"` renders a single value change the same way,
+  without pills.
 - `Stack` and `Inline` arrange children in a vertical column or wrapping row
   with `gap={1…8}` steps from the spacing scale.
 - `Text` renders typography using `size` (`xs`, `sm`, `md`, `lg`, `xl`),

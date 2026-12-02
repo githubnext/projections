@@ -152,9 +152,10 @@ Unresolved types with no package are skipped and listed in
 - **`packages`:** prefixes match on package boundaries, so `["org.junit"]` keeps
   `org.junit` and `org.junit.jupiter.api` while excluding `org.junitpioneer`.
 - **`projects`:** maps project names to module directories, such as
-  `{"Larkspur Core": "larkspur-core"}`. Unmapped projects are placed in a module
-  whose directory matches their name, or in the sole module if there is only
-  one. Anything still unmatched renders outside the modules and appears in
+  `{"Larkspur Core": "larkspur-core"}`. Unmapped projects are placed in the one
+  module whose directory matches their name, or in the sole module if there is
+  only one. If two modules share that directory name, or nothing matches, the
+  project renders outside the modules and appears in
   `metadata.unplacedProjects`.
 - **`root`:** tells the extractor which directory OpenRewrite ran in, since the
   tables' `sourceFile` paths are relative to it. The value is relative to the

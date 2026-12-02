@@ -239,7 +239,9 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
             return Some(directory.trim_start_matches("./").trim_end_matches('/').to_owned())
                 .map(|directory| if directory.is_empty() { ".".to_owned() } else { directory });
         }
-        if let Some(directory) = modules.iter().find(|directory| crate::basename(directory) == name) {
+        // Only an unambiguous directory name places a project; `projects` settles the rest.
+        let mut named = modules.iter().filter(|directory| crate::basename(directory) == name);
+        if let (Some(directory), None) = (named.next(), named.next()) {
             return Some(directory.clone());
         }
         (project_names.len() == 1 && modules.len() == 1).then(|| modules.iter().next().unwrap().clone())
@@ -364,6 +366,46 @@ mod tests {
         };
         assert!(contains("module:app", "project:app"));
         assert!(!contains("module:core", "project:app"));
+        assert!(graph.unplaced.is_empty());
+    }
+
+    #[test]
+    fn a_project_name_shared_by_two_module_directories_stays_unplaced() {
+        let tables = [
+            read(
+                Table::TypeUses,
+                &[
+                    &["apps/core/src/main/java/a/App.java", "org.slf4j.Logger"],
+                    &["libs/core/src/main/java/b/Lib.java", "org.slf4j.Logger"],
+                ],
+            ),
+            read(
+                Table::DependenciesInUse,
+                &[&["core", "main", "org.slf4j", "slf4j-api", "2.0.17", "compile"]],
+            ),
+        ];
+        let mut options = Options {
+            detail: Detail::Package,
+            packages: vec![],
+            projects: BTreeMap::new(),
+            project: String::new(),
+            root: String::new(),
+        };
+        let placed = |graph: &Graph| {
+            graph
+                .relationships
+                .iter()
+                .filter(|r| r["kind"] == "contains" && r["to"] == "project:core")
+                .map(|r| r["from"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let graph = build(&tables, &options);
+        assert!(placed(&graph).is_empty());
+        assert!(graph.unplaced.contains("core"));
+
+        options.projects.insert("core".into(), "libs/core".into());
+        let graph = build(&tables, &options);
+        assert_eq!(placed(&graph), ["module:libs%2Fcore"]);
         assert!(graph.unplaced.is_empty());
     }
 

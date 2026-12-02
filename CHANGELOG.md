@@ -8,6 +8,7 @@ What changed in each release of Projections. A version's section is the body of 
 
 - **`explore` proposes .NET extractors for a repository's own projects** (#262). `projections explore` used to propose `dotnet-public-api` and `dotnet-di` once each with the template's placeholder `inputs.project` (`src/App/App.csproj`), a path no repository has. Now it proposes `dotnet-public-api` once per `.csproj` (with IDs like `dotnet-public-api-<name>`) and `dotnet-di` once per `Program.cs` or `Startup.cs` whose directory holds exactly one `.csproj`, each with `inputs.project` set to that `.csproj`. Files that each get their own proposal (as workflows and these projects do) now get distinct IDs when they share a name.
 - **`projections init` shows where `execution` goes in its scope hint** (#263). Its "Next:" hint showed only `"execution": {"scope": …}`, and putting it under `extractor` failed with "extractor has unknown field execution". Now it says `execution` is a top-level field beside `extractor` (not inside it) and shows it in a whole definition.
+- **`tools test` builds out-of-date output before running unit tests** (#251). It ran a workspace's node tests against whatever `dist` was there, so an edited source was tested through its old output (#68). It now first builds whatever each tested workspace reads that is out of date; a failed build fails the run, and `--no-build` tests the output as it is and says what is out of date.
 
 ## v0.3.1
 

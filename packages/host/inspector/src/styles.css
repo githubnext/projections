@@ -35,7 +35,8 @@ body {
 .pi-shell .pi-view.pi-card > .pj-root.ph[data-fill] {
   min-height: 0;
 }
-/* The renderer workbench at a tablet or phone width: the view's card is that wide, and its dashed edge says so. */
+/* The renderer workbench's view (only it is a `.pi-viewport`) at a tablet or phone width: the card is that wide, and
+   its dashed edge says so. */
 .pi-shell .pi-card.pi-viewport:not([data-viewport='desktop']) {
   border-style: dashed;
 }

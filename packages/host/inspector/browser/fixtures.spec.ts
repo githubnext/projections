@@ -202,10 +202,14 @@ test('fixtures and renderer bundles reload live when their files change', async 
 
 test('the view is a card on the gutter, like the Explorer and the panel', async ({page, fixtures}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-desktop', 'One project covers the geometry')
-  await page.setViewportSize({width: 1440, height: 900})
+  const width = 1440
+  await page.setViewportSize({width, height: 900})
   await page.goto(at(fixtures, 'cases/platform'))
   await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible()
-  const gutter = 8
+  const gutter = await page
+    .locator('.pi-shell')
+    .evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--pi-gutter')))
+  expect(gutter).toBeGreaterThan(0)
   const box = async (locator: Locator) => {
     const found = await locator.boundingBox()
     if (!found) throw new Error('No box: the element is hidden')
@@ -226,6 +230,8 @@ test('the view is a card on the gutter, like the Explorer and the panel', async 
   const toggle = (name: RegExp) => page.locator('.pi-titlebar').getByRole('button', {name})
   if (!(await explorer.count())) await toggle(/^Show .* sidebar$/u).click()
   if (!(await panel.count())) await toggle(/^Show panel$/u).click()
+  await expect(explorer).toBeVisible()
+  await expect(panel).toBeVisible()
   // One radius, border and surface, and the view's own chrome flat inside; what it holds is clipped to its corners.
   expect(await look(view)).toEqual(await look(explorer))
   expect(await look(view)).toEqual(await look(panel))
@@ -236,7 +242,7 @@ test('the view is a card on the gutter, like the Explorer and the panel', async 
   const side = await box(explorer)
   expect(Math.round(card.x - (side.x + side.width))).toBe(gutter)
   expect(Math.round(card.y)).toBe(Math.round(side.y))
-  expect(Math.round(1440 - (card.x + card.width))).toBe(gutter)
+  expect(Math.round(width - (card.x + card.width))).toBe(gutter)
   expect(Math.round((await box(panel)).y - (card.y + card.height))).toBe(gutter)
   // The renderer's frame and the summary bar stay inside the card.
   for (const inside of [view.locator('iframe').first(), view.locator('.ph-stage-foot').first()]) {
@@ -260,6 +266,7 @@ test('the view is a card on the gutter, like the Explorer and the panel', async 
   // With the sidebar and panel closed, one gutter from the window's edge and the status bar.
   await toggle(/^Hide .* sidebar$/u).click()
   await toggle(/^Hide panel$/u).click()
+  await expect(explorer).toHaveCount(0)
   await expect(panel).toHaveCount(0)
   card = await box(view)
   expect(Math.round(card.x)).toBe(gutter)
@@ -268,6 +275,6 @@ test('the view is a card on the gutter, like the Explorer and the panel', async 
   await page.getByRole('radiogroup', {name: 'Viewport'}).getByRole('radio', {name: 'Phone'}).click()
   await expect(view).toHaveCSS('border-top-style', 'dashed')
   card = await box(view)
-  expect(Math.round(card.width)).toBe(392)
-  expect(Math.abs(card.x + card.width / 2 - 720)).toBeLessThanOrEqual(1)
+  expect(Math.round(card.width)).toBe(390 + 2)
+  expect(Math.abs(card.x + card.width / 2 - width / 2)).toBeLessThanOrEqual(1)
 })

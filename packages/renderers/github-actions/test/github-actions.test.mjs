@@ -114,7 +114,9 @@ test('a dimension added makes the old runs a column of their own, and excluded r
 test('a matrix only a run can know stays an expression, never guessed', () => {
   const build = job(fixture('pipeline/after'), 'build')
   const view = matrixView(build, build, 'after')
-  assert.deepEqual(view, {kind: 'unknown', expression: `target: ${'$'}{{ fromJSON(needs.plan.outputs.targets) }}`, policy: []})
+  assert.equal(view.kind, 'unknown')
+  assert.equal(view.expression, `target: ${'$'}{{ fromJSON(needs.plan.outputs.targets) }}`)
+  assert.deepEqual(view.policy, [])
 })
 
 test('cards say what starts the workflow, what each job runs on and uses, and its runs', () => {
@@ -192,4 +194,27 @@ test('renamed dimensions never multiply into a vast grid: the runs are listed in
   assert.ok(performance.now() - started < 2000, 'bounded')
   assert.equal(view.panels.length, 0)
   assert.equal(view.extra.length, 512)
+})
+
+test('runs at one place in the grid (a repeated value) are all listed instead', () => {
+  const runs = ['20', '20', '22'].map(node => ({values: {node}, added: false}))
+  const declared = {
+    runsOn: [],
+    services: [],
+    actions: [],
+    commands: 0,
+    matrix: {dimensions: [{key: 'node', values: ['20', '20', '22']}], named: [], runs},
+  }
+  const view = matrixView(declared, declared, 'after')
+  assert.equal(view.panels.length, 0)
+  assert.equal(view.extra.length, 3)
+})
+
+test('a matrix only a run knows keeps both revisions’ expressions', () => {
+  const [a, b] = ['a', 'b'].map(name => `$${'{'}{ fromJSON(${name}) }}`)
+  const declared = expression => ({runsOn: [], services: [], actions: [], commands: 0, matrix: {dimensions: [], named: [], expression}})
+  const view = matrixView(declared(a), declared(b), 'diff')
+  assert.equal(view.kind, 'unknown')
+  assert.equal(view.before, a)
+  assert.equal(view.after, b)
 })

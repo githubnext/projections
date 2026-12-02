@@ -30,7 +30,8 @@ export function MatrixFacts({view, frame, strength}: {view: MatrixView | undefin
   if (view.kind === 'unknown') {
     return (
       <Row title="Matrix">
-        {spelled(view.expression)} <span className="gha-note">known only at run time</span>
+        <Single before={view.before} after={view.after} frame={frame} strength={strength} render={spelled} />{' '}
+        <span className="gha-note">known only at run time</span>
       </Row>
     )
   }

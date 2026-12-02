@@ -9,7 +9,7 @@ import {identifier, type EntityChange} from '@githubnext/projections-renderer-sd
 import {entries, hasExpression, jobData, revision, shortRef, type JobData} from './model.js'
 import {matrixView, type MatrixView} from './grid.js'
 import {runnerKey} from './runs.js'
-import {Changed, Row, Single, Values, type Frame} from './values.js'
+import {Row, Single, Values, type Frame} from './values.js'
 import {Spelled, Template} from './text.js'
 import {Runs} from './matrix.js'
 import {Subtitle, Title} from './header.js'
@@ -77,14 +77,18 @@ function Steps({before, after, frame, strength}: {before: JobData; after: JobDat
   const items = entries(...actionItems(before, after), frame.side)
   const was = before.commands,
     is = after.commands
-  if (!items.length && !was && !is) return null
-  const words = (count: number) => `${items.length ? 'and ' : ''}${plural(count, 'run step', 'run steps')}`
-  const commands =
-    frame.side === 'diff' && was !== is ? <Changed before={words(was)} after={words(is)} /> : words(frame.side === 'before' ? was : is)
+  // The diff shows a count either revision has; a pane only its own.
+  const counts = frame.side === 'diff' ? was > 0 || is > 0 : (frame.side === 'before' ? was : is) > 0
+  if (!items.length && !counts) return null
+  const words = (count: number) => (count > 0 ? `${items.length ? 'and ' : ''}${plural(count, 'run step', 'run steps')}` : undefined)
   return (
     <Row title="Steps">
       {items.length > 0 && <Values items={items} frame={frame} strength={strength} render={action} />}
-      {(was > 0 || is > 0) && <span className="gha-note">{commands}</span>}
+      {counts && (
+        <span className="gha-note">
+          <Single before={words(was)} after={words(is)} frame={frame} strength={strength} render={text => text} />
+        </span>
+      )}
     </Row>
   )
 }
@@ -137,6 +141,16 @@ function Facts({
   )
 }
 
+/** A job's key from its entity ID (`job:<key>`, percent-encoded). */
+function jobKey(id: string): string {
+  const key = id.replace(/^job:/u, '')
+  try {
+    return decodeURIComponent(key)
+  } catch {
+    return key
+  }
+}
+
 const kind = (job: JobData) => (job.uses !== undefined ? 'Reusable workflow' : job.matrix ? 'Matrix job' : 'Job')
 
 /** One job: its kind and name, what sums it up, its facts, and its matrix's runs. */
@@ -149,11 +163,17 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
   const shown = frame.side === 'before' ? before : after
   const changed = frame.comparing && isChanged(row)
   const mark = frame.side === 'diff' && changed ? classifyChange(row) : undefined
-  const renamed = frame.side === 'diff' && row.before && row.after && row.before.label !== row.after.label
-  const key = row.id.replace(/^job:/u, '')
+  // The job's key is its revision's entity ID: the row's ID is the comparison's change ID, kept for selection.
+  const key = jobKey(entity.id)
   const view = matrixView(before, after, frame.side)
   const marked = changed ? strength : 0
-  const name = renamed ? <Changed before={row.before?.label} after={row.after?.label} /> : entity.label
+  // A name both revisions have reads old → new when it changed; a job that arrives or leaves is marked as a whole.
+  const name =
+    row.before && row.after ? (
+      <Single before={row.before.label} after={row.after.label} frame={frame} strength={marked} render={text => text} />
+    ) : (
+      entity.label
+    )
   return (
     <EntityCard
       id={row.id}

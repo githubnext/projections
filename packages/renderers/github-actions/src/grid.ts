@@ -3,7 +3,7 @@
 import {entries, orderFor, type Entry, type JobData, type Mark, type MatrixData, type Run, type Side} from './model.js'
 import {allValues, constants, index, policy, runnerKey, signature, telling, unknownOf, valueText} from './runs.js'
 import {axes, type Pair} from './axes.js'
-import {grids} from './panels.js'
+import {grids, notExpanded} from './panels.js'
 
 /** One run: what tells it apart beyond its place in the grid (nothing when its row and column say it all), its name and runner. */
 export interface GridCell {
@@ -52,7 +52,7 @@ export type MatrixView =
       policy: Entry[]
       count: {before?: number; after?: number}
     }
-  | {kind: 'unknown'; expression: string; policy: Entry[]}
+  | {kind: 'unknown'; expression: string; policy: Entry[]; before?: string; after?: string}
   | {kind: 'exceeds'; limit: number; dimensions: Entry[]; policy: Entry[]}
 
 /** Builds a run's cell from its two revisions, or `null` where the side shows none. */
@@ -98,16 +98,8 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
   if (!shown) return undefined
   const shownJob = shown === after.matrix ? after : before
   const policies = entries(policy(before.matrix), policy(after.matrix), side)
-  const expression = unknownOf(shown)
-  if (expression !== undefined) return {kind: 'unknown', expression, policy: policies}
-  if (shown.exceeds !== undefined || !shown.runs) {
-    const dimensions = shown.dimensions.map(item => ({
-      key: item.key,
-      text: `${item.key} × ${item.values?.length ?? 0}`,
-      mark: 'unchanged' as const,
-    }))
-    return {kind: 'exceeds', limit: shown.exceeds ?? 256, dimensions, policy: policies}
-  }
+  const unexpanded = notExpanded(shown, before, after, policies)
+  if (unexpanded) return unexpanded
   // The other revision: a matrix it expands to compares; none at all (a job that gains or loses its matrix) is a matrix
   // of no runs, so every run arrives or leaves; one only a run knows can't be compared, so the shown one stands alone.
   const otherJob = shownJob === after ? before : after
@@ -156,6 +148,6 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
     count:
       side === 'diff' && comparable
         ? {...(oldCount !== undefined ? {before: oldCount} : {}), ...(nowCount !== undefined ? {after: nowCount} : {})}
-        : {after: shown.runs.length},
+        : {after: (shown.runs ?? []).length},
   }
 }

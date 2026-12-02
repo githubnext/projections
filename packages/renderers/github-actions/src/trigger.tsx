@@ -4,7 +4,7 @@ import {EntityCard} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {entries, triggerEvents, type Entry, type TriggerEvent} from './model.js'
-import {code, Value, Values, type Frame} from './values.js'
+import {code, Single, Value, Values, type Frame} from './values.js'
 import {Title} from './header.js'
 
 /** Filters in words. */
@@ -70,7 +70,21 @@ export function TriggerCard({row, frame}: {row: EntityChange<Entity>; frame: Fra
   return (
     <EntityCard
       id={row.id}
-      label={<Title kind="Triggers">{shown.workflow ?? 'Workflow'}</Title>}
+      label={
+        <Title kind="Triggers">
+          {row.before && row.after && before.workflow !== after.workflow ? (
+            <Single
+              before={before.workflow ?? 'Workflow'}
+              after={after.workflow ?? 'Workflow'}
+              frame={frame}
+              strength={strength}
+              render={text => text}
+            />
+          ) : (
+            (shown.workflow ?? 'Workflow')
+          )}
+        </Title>
+      }
       selected={frame.props.selectedId === row.id}
       onSelect={frame.props.onSelect}
       {...(frame.comparing ? {change: row, emphasis: strength} : {})}

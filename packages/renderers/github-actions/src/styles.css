@@ -216,7 +216,7 @@ del.gha-value {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 0.5ch;
+  gap: 0 var(--projections-space-1);
 }
 .gha-arrow-text {
   color: var(--muted);

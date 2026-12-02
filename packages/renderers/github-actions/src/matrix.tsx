@@ -1,5 +1,6 @@
 // A matrix: its run count and policy, the values every run shares, then its runs as a grid (or grids), and any runs
 // `include` adds on their own. Dimension names are words, in the muted sans; values are monospace.
+import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Axis, AxisValue, GridCell, MatrixView, Panel} from './grid.js'
 import {shownMark, type Frame} from './values.js'
 import {Spelled} from './text.js'
@@ -10,7 +11,9 @@ const changeAttribute = (mark: string) => (mark !== 'unchanged' ? {'data-change'
 function Header({value, frame, strength}: {value: AxisValue; frame: Frame; strength: number}) {
   return (
     <span className="gha-axis-value pk-region" {...changeAttribute(shownMark(value.mark, frame, strength))}>
-      <code className="gha-code pk-label pk-diff-text">{value.text}</code>
+      <code {...identifier} className="gha-code pk-label pk-diff-text">
+        {value.text}
+      </code>
     </span>
   )
 }
@@ -34,12 +37,12 @@ function Cell({cell, frame, strength}: {cell: GridCell | null; frame: Frame; str
       {...changeAttribute(shownMark(cell.mark, frame, strength))}
     >
       {cell.label && (
-        <span className="gha-run-label pk-label pk-diff-text">
+        <span {...identifier} className="gha-run-label pk-label pk-diff-text">
           <Spelled text={cell.label} />
         </span>
       )}
       {cell.runner !== undefined && (
-        <span className="gha-run-runner pk-label">
+        <span {...identifier} className="gha-run-runner pk-label">
           <Spelled text={cell.runner} />
         </span>
       )}
@@ -68,7 +71,10 @@ function Grid({
         <figcaption className="gha-panel-title">
           {panel.title.map(item => (
             <span key={item.key}>
-              <span className="gha-dimension">{item.key}</span> <code className="gha-code pk-diff-text">{item.value.text}</code>
+              <span className="gha-dimension">{item.key}</span>{' '}
+              <code {...identifier} className="gha-code pk-diff-text">
+                {item.value.text}
+              </code>
             </span>
           ))}
         </figcaption>

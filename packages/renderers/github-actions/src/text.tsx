@@ -1,4 +1,5 @@
 // Text that may hold expressions: what a run evaluates is drawn as code, never guessed.
+import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {hasExpression} from './model.js'
 
 /** A text cut where `pattern` (with one capture group) matches, each part with its offset, which keys it. */
@@ -22,7 +23,7 @@ export function Spelled({text}: {text: string}) {
     <>
       {parts(text, expression).map(part =>
         part.match ? (
-          <code key={part.at} className="gha-expression" title="Evaluated when the workflow runs">
+          <code key={part.at} {...identifier} className="gha-expression" title="Evaluated when the workflow runs">
             {part.text}
           </code>
         ) : (
@@ -40,7 +41,7 @@ export function Template({text}: {text: string}) {
       {parts(text, placeholder).map(part => {
         const key = part.match ? /matrix\.([\w-]+)/u.exec(part.text)?.[1] : undefined
         return key !== undefined ? (
-          <span key={part.at} className="gha-placeholder" title={part.text}>
+          <span key={part.at} {...identifier} className="gha-placeholder" title={part.text}>
             {key}
           </span>
         ) : (

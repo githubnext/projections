@@ -45,7 +45,8 @@ function useGraph(model: RendererProps['model'], side: Side, comparing: boolean)
     )
     const edges = links.map((row): LayoutEdge => {
       const relationship = revision(row, side)
-      const change = side === 'diff' && isChanged(row) ? classifyChange(row) : undefined
+      // A changed need never shares a trunk with another, in the diff or a pane: it's drawn in its own hue.
+      const change = comparing && isChanged(row) ? classifyChange(row) : undefined
       return {
         id: row.id,
         from: relationship.from,

@@ -58,7 +58,8 @@ fn matrix_path(expression: &str) -> Option<Vec<String>> {
             }
             keys.push(after[..end].to_owned());
             rest = &after[end..];
-        } else if let Some(after) = rest.strip_prefix('[') {
+        } else {
+            let after = rest.strip_prefix('[')?;
             let quote = after.chars().next()?;
             if quote != '\'' && quote != '"' {
                 return None;
@@ -66,8 +67,6 @@ fn matrix_path(expression: &str) -> Option<Vec<String>> {
             let close = after[1..].find(quote)?;
             keys.push(after[1..1 + close].to_owned());
             rest = after[1 + close + 1..].strip_prefix(']')?;
-        } else {
-            return None;
         }
     }
     (!keys.is_empty()).then_some(keys)

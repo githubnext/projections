@@ -5,7 +5,7 @@ import type {ReactNode} from 'react'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
 import {EntityCard} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {entries, hasExpression, jobData, revision, shortRef, type JobData} from './model.js'
 import {matrixView, type MatrixView} from './grid.js'
 import {runnerKey} from './runs.js'
@@ -38,7 +38,7 @@ function action(text: string) {
   const name = at > 0 ? rest.slice(0, at) : rest
   const ref = at > 0 ? rest.slice(at) : ''
   return (
-    <code className="gha-code">
+    <code {...identifier} className="gha-code">
       {name}
       {ref && <span className="gha-quiet">{ref}</span>}
       {count && <span className="gha-quiet">{count}</span>}
@@ -56,7 +56,7 @@ function runnerItems(job: JobData): Item[] {
 }
 
 const spelled = (text: string) => (
-  <code className="gha-code">
+  <code {...identifier} className="gha-code">
     <Spelled text={text} />
   </code>
 )

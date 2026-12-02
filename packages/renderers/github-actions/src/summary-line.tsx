@@ -1,4 +1,5 @@
 // What sums a job up under its title (its runs, policy and timeout), and what its matrix says among its facts.
+import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ReactNode} from 'react'
 import {asText, type Entry, type JobData} from './model.js'
 import type {MatrixView} from './grid.js'
@@ -9,7 +10,7 @@ const minutes = (value: unknown) => (typeof value === 'number' ? `${value} min` 
 export const timeout = (job: JobData) => (job.timeoutMinutes !== undefined ? minutes(job.timeoutMinutes) : undefined)
 export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 const spelled = (text: string) => (
-  <code className="gha-code">
+  <code {...identifier} className="gha-code">
     <Spelled text={text} />
   </code>
 )

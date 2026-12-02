@@ -3,7 +3,7 @@
 import type {ReactNode} from 'react'
 import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entry, Mark, Side} from './model.js'
 import type {Style} from './stage.js'
 
@@ -23,7 +23,11 @@ export function shownMark(mark: Mark, frame: Frame, strength: number): Mark {
 }
 
 /** Text as code (an identifier, a path, a value) or as words. */
-export const code = (text: string) => <code className="gha-code">{text}</code>
+export const code = (text: string) => (
+  <code {...identifier} className="gha-code">
+    {text}
+  </code>
+)
 
 const signs: Partial<Record<Mark, string>> = {added: '+', removed: '−'}
 const words: Partial<Record<Mark, string>> = {added: 'added: ', removed: 'removed: '}

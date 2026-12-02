@@ -849,7 +849,10 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     )
     .unwrap();
     let preview = succeed(cli(root, &["adopt", "github-actions-jobs", "--bookmarks", "0", "--dry-run"]));
-    assert!(preview.contains("Would create .github/projections/github-actions-jobs.json"), "{preview}");
+    assert!(
+        preview.contains("Would create .github/projections/github-actions-jobs.json"),
+        "{preview}"
+    );
 
     // Where the CI step goes is the person's decision: nothing writes a workflow, and
     // the removed command says where its guide is.

@@ -8,6 +8,14 @@ What changed in each release of Projections. A version's section is the body of 
 
 - **`explore` no longer proposes `repository-map` or `code-statistics`, and `repository-map` is no longer a default projection** (#270). Both show every repository the same way: they demonstrate what a renderer can draw rather than project a codebase. Without definitions, the only default is `workspace-dependencies` when a root `package.json` is present; otherwise there are no projections, and `list`, `show`, `doctor`, `explore` and the GitHub Action summary point to `projections explore` and `projections init`. Both stay available by name: `projections adopt` accepts any built-in extractor ID alongside explore's candidates, and `projections init <id> --extractor repository-map` and `"extractor": "repository-map"` still work. `show -p repository-map` in a repository that doesn't define it now fails.
 
+### New built-ins
+
+- **`openrewrite-data-tables` is a new built-in extractor for Java** (#264). It reads the `TypeUses`, `MethodCalls` and `DependenciesInUse` CSV tables exported by the project's own OpenRewrite or Moderne run, mapping each Java source file's external packages (or types) within its build module and each build project's artifacts for `architecture` to draw. It runs no JVM, downloads nothing and pulls in no third-party code; see [its guide](docs/builtins/extractors/openrewrite-data-tables.md) to export the tables.
+
+### Renderers
+
+- **`architecture` draws packages as boundaries** (#264). A `package` containing only other items becomes a boundary, as a `module` already did. Collapsed, it keeps its kind (`Package · 12 components`).
+
 ### Authoring
 
 - **Agents aim for a projection maintainers recognize, and build custom renderers for it** (#266). The authoring guide (the projections skill and `projections help authoring`) and the explore and create-projection agent prompts now ask for the picture a long-time maintainer would draw to explain their system. They tell agents to find what's characteristic, match the picture to the system's nature, check it says something specific to this repository and ask the person whether it looks like their codebase. A custom renderer built on the kit is the normal path for a codebase's characteristic systems; built-ins suit standard systems such as Actions workflows, database schemas and package dependencies. Agents no longer recommend `repository-map` or `code-statistics` as a repository's projections.

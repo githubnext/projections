@@ -123,10 +123,9 @@ export function architectureView(
     for (const member of [id, ...descendants(id)]) cardOf.set(member, card)
     for (const member of descendants(id)) hidden.set(member, id)
     cards.set(card, {boundary: id, count: count(id), open: false})
-    // The card stands for the boundary, so it carries the boundary's own facts (what it is for, its size).
-    extra.push(
-      unchanged({id: card, kind: boundary(id).kind, label: label(id), data: {...boundary(id).data, count: count(id), collapsed: true}}),
-    )
+    // The card stands for the boundary, so it carries the boundary's own facts (what it is for, its size); its kind line
+    // shows the boundary's kind (see the view), but its own kind is none the canvas draws as a boundary round others.
+    extra.push(unchanged({id: card, kind: 'collapsed', label: label(id), data: {...boundary(id).data, count: count(id), collapsed: true}}))
   }
   for (const id of partial) {
     const card = `${restPrefix}${id}`

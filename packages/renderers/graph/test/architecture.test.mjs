@@ -2,8 +2,13 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import {comparisonModel, createGraphTransition, extractionModel, scheduleSteps} from '@githubnext/projections-renderer-kit'
-import {architectureView, collapseAbove, oneRevisionCollapseAbove} from '../node_modules/.cache/test/architecture/collapse.js'
+import {comparisonModel, createGraphTransition, extractionModel, moduleGroups, scheduleSteps} from '@githubnext/projections-renderer-kit'
+import {
+  architectureBoundaryKinds,
+  architectureView,
+  collapseAbove,
+  oneRevisionCollapseAbove,
+} from '../node_modules/.cache/test/architecture/collapse.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -129,7 +134,7 @@ test('a boundary open for its changes shows its unchanged components as one card
   assert.deepEqual(opened.cards.get('boundary-collapse:shared'), {boundary: 'shared', count: 4, open: true, rest: true})
 })
 
-test('packages that only contain others are boundaries too, and a collapsed one keeps its kind', async () => {
+test('packages that only contain others are boundaries too, and a collapsed one is labelled with its kind', async () => {
   const asPackages = document => ({
     ...document,
     entities: document.entities.map(entity => (entity.kind === 'module' ? {...entity, kind: 'package'} : entity)),
@@ -139,7 +144,10 @@ test('packages that only contain others are boundaries too, and a collapsed one 
   const model = comparisonModel(before, after, await engine.compare(before, after))
   const view = architectureView(model, new Set(), new Set())
   const extractors = cards(view).find(row => row.id === 'boundary:extractors')
-  assert.equal(extractors.after.kind, 'package')
+  // Its kind line reads the boundary's kind; its own kind is no boundary kind.
+  assert.equal(view.cards.get('boundary:extractors').boundary, 'extractors')
+  assert.equal(model.entities.find(row => row.id === 'extractors').after.kind, 'package')
+  assert.ok(!architectureBoundaryKinds.includes(extractors.after.kind))
   assert.equal(extractors.after.data.count, 30)
 })
 
@@ -223,4 +231,32 @@ test('a boundary is judged on both revisions, as the canvas lays them out', asyn
   const view = architectureView(model, new Set(), new Set())
   assert.ok(!cards(view).some(row => row.id === 'boundary:storage/inner'))
   assert.ok(shows(view, 'storage/inner/a'))
+})
+
+test("a summary card whose members share a descendant isn't a boundary round it", async () => {
+  // Package p holds x and y, which both hold z and nothing links to: z stays outside p, and their containment joins p's
+  // card to z, its only relationship.
+  const shared = document => {
+    const document_ = packaged(document)
+    const entity = (id, kind) => ({id, kind, label: id})
+    const contains = (from, to) => ({id: `contains:${from}->${to}`, kind: 'contains', from, to})
+    return {
+      ...document_,
+      entities: [...document_.entities, entity('p', 'package'), entity('p/x', 'service'), entity('p/y', 'service'), entity('z', 'service')],
+      relationships: [...document_.relationships, contains('p', 'p/x'), contains('p', 'p/y'), contains('p/x', 'z'), contains('p/y', 'z')],
+    }
+  }
+  const before = shared(fixture('large-architecture-before')),
+    after = shared(fixture('large-architecture-after'))
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const view = architectureView(model, new Set(), new Set())
+  assert.ok(view.model.relationships.some(row => row.after?.from === 'boundary:p' && row.after.to === 'z'))
+  // As the canvas groups the collapsed view, the card is a card.
+  const rows = view.model.entityRow.after
+  const nodes = view.model.entities.map(row => ({id: row.id, kind: (row.after ?? row.before).kind}))
+  const edges = view.model.relationships.map(row => {
+    const edge = row.after ?? row.before
+    return {id: row.id, kind: edge.kind, from: rows.get(edge.from) ?? edge.from, to: rows.get(edge.to) ?? edge.to}
+  })
+  assert.ok(!moduleGroups(nodes, edges, architectureBoundaryKinds).has('boundary:p'))
 })

@@ -2,15 +2,9 @@
 // relationships joined to it.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {
-  compareIds,
-  isChanged,
-  moduleGroups,
-  type ComparisonModel,
-  type LayoutEdge,
-  type LayoutNode,
-} from '@githubnext/projections-renderer-kit'
+import {compareIds, isChanged, moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {collapseLimit} from './limits.js'
+import {unionGraph} from './union.js'
 
 export {collapseAbove, oneRevisionCollapseAbove} from './limits.js'
 
@@ -212,37 +206,6 @@ export function architectureView(
 
 function components(count: number) {
   return `${count} ${count === 1 ? 'component' : 'components'}`
-}
-
-/**
- * The union of a comparison's revisions as the graph canvas lays it out, as the kit's summary nouns read it: a node per
- * entity row, of the first of its kinds, and a relationship whose ends differ between the revisions as both its old and
- * its new edge, between entity rows.
- */
-function unionGraph(model: ComparisonModel): {nodes: LayoutNode[]; edges: LayoutEdge[]} {
-  const nodes = model.entities.map(row => ({
-    id: row.id,
-    kind: [row.before?.kind, row.after?.kind].filter((kind): kind is string => kind !== undefined).toSorted(compareIds)[0]!,
-  }))
-  const edges: LayoutEdge[] = []
-  for (const change of model.relationships) {
-    const end = (side: 'before' | 'after') => {
-      const row = change[side]
-      const map = model.entityRow[side]
-      const from = row && map.get(row.from),
-        to = row && map.get(row.to)
-      return from !== undefined && to !== undefined ? {from, to} : undefined
-    }
-    const old = end('before'),
-      next = end('after')
-    if ((change.before && !old) || (change.after && !next)) continue
-    if (old && old.from === next?.from && old.to === next.to) edges.push({id: change.id, kind: change.after!.kind, ...next})
-    else {
-      if (old) edges.push({id: `${change.id}:before`, kind: change.before!.kind, ...old})
-      if (next) edges.push({id: `${change.id}:after`, kind: change.after!.kind, ...next})
-    }
-  }
-  return {nodes, edges}
 }
 
 /** The rows a relationship row joins (its source, then its target), from whichever revision has it. */

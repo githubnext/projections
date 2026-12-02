@@ -26,12 +26,18 @@ pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         if !named.iter().any(|named| *named == id) {
             continue;
         }
+        let template = descriptor["template"].clone();
+        // An extractor that reads one file is adopted only for the file its template names, as `per_file` matches.
+        let same_input = |item: &Value| match collectors::per_file_input(id) {
+            Some(input) => item["inputs"][input] == template["inputs"][input],
+            None => true,
+        };
         let adopted = authored
             .iter()
-            .find(|item| item["extractor"] == id || item["id"] == id)
+            .find(|item| item["id"] == id || (item["extractor"] == id && same_input(item)))
             .and_then(|item| item["id"].as_str());
         let basis = json!({"named": true, "count": 0, "examples": []});
-        candidates.push(candidate(descriptor, id, basis, adopted, descriptor["template"].clone()));
+        candidates.push(candidate(descriptor, id, basis, adopted, template));
     }
     Ok(candidates)
 }

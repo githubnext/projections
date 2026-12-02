@@ -1,8 +1,9 @@
 // A matrix job's runs as a grid: its dimensions as rows, columns and, beyond two, small multiples, with each run's
 // evaluated name, and in a comparison the rows, columns and runs that appear or disappear.
-import {entries, orderFor, type Entry, type JobData, type Mark, type Run, type Side} from './model.js'
-import {allValues, combine, constants, index, policy, runnerKey, signature, telling, unknownOf, valueText} from './runs.js'
-import {axes, gridRuns, type Pair} from './axes.js'
+import {entries, orderFor, type Entry, type JobData, type Mark, type MatrixData, type Run, type Side} from './model.js'
+import {allValues, constants, index, policy, runnerKey, signature, telling, unknownOf, valueText} from './runs.js'
+import {axes, type Pair} from './axes.js'
+import {grids} from './panels.js'
 
 /** One run: what tells it apart beyond its place in the grid (nothing when its row and column say it all), its name and runner. */
 export interface GridCell {
@@ -79,49 +80,10 @@ function cells(pair: Pair, keys: readonly string[], order: readonly string[], pl
       ...(run.name !== undefined ? {name: run.name} : {}),
       ...(runsOn ? {runner: runsOn.join(', ')} : {}),
       mark,
-      ...(mark === 'modified' && was?.name !== undefined && was.name !== is?.name ? {wasName: was.name} : {}),
+      // Only the diff reads a run's old name: a pane draws its own revision as it is.
+      ...(side === 'diff' && mark === 'modified' && was?.name !== undefined && was.name !== is?.name ? {wasName: was.name} : {}),
     }
   }
-}
-
-/** One grid per combination of the small multiples' values, each with a row per row value and a cell per column. */
-function grids(
-  pair: Pair,
-  plan: ReturnType<typeof axes>,
-  cellOf: ReturnType<typeof cells>,
-): {rows?: Axis; columns?: Axis; panels: Panel[]} {
-  const {keys, rowKey, columnKey, panelKeys, axisOf} = plan
-  const placedKey = (run: Run) => keys.map(key => `${key}=${valueText(run.values[key])}`).join('\u0000')
-  const oldGrid = index(gridRuns(pair.oldRuns), placedKey),
-    nowGrid = index(gridRuns(pair.nowRuns), placedKey)
-  const rows = rowKey !== undefined ? axisOf(rowKey) : undefined
-  const columns = columnKey !== undefined ? axisOf(columnKey) : undefined
-  const combos = panelKeys
-    .map(axisOf)
-    .reduce<{key: string; value: AxisValue}[][]>(
-      (out, axis) => out.flatMap(prefix => axis.values.map(value => [...prefix, {key: axis.key, value}])),
-      [[]],
-    )
-  const lines = <T>(axis: Axis | undefined, fallback: T) => axis?.values ?? [fallback]
-  const drawn = combos.flatMap((title): Panel[] => {
-    const at = (row: AxisValue | undefined, column: AxisValue | undefined) => {
-      const values = new Map(title.map(item => [item.key, item.value.text]))
-      if (rowKey !== undefined && row) values.set(rowKey, row.text)
-      if (columnKey !== undefined && column) values.set(columnKey, column.text)
-      return keys.map(name => `${name}=${values.get(name) ?? '—'}`).join('\u0000')
-    }
-    const grid = lines(rows, undefined).map(row => ({
-      key: row?.text ?? '',
-      cells: lines(columns, undefined).map(column => {
-        const key = at(row, column)
-        return {key: column?.text ?? '', cell: cellOf(key, oldGrid.get(key), nowGrid.get(key))}
-      }),
-    }))
-    if (grid.every(row => row.cells.every(item => item.cell === null))) return []
-    const key = title.map(item => `${item.key}=${item.value.text}`).join('\u0000')
-    return [{key, title, mark: combine(title.map(item => item.value.mark)), rows: grid}]
-  })
-  return {...(rows ? {rows} : {}), ...(columns ? {columns} : {}), panels: drawn}
 }
 
 /**
@@ -131,9 +93,10 @@ function grids(
  * modified when its name, runner or other values changed. Expressions only a run can evaluate stay as written.
  */
 export function matrixView(before: JobData, after: JobData, side: Side): MatrixView | undefined {
-  const shownJob = side === 'before' ? before : after
-  const shown = shownJob.matrix
+  // A pane shows its own revision's matrix; the diff After's, or Before's when the job no longer has one.
+  const shown = side === 'before' ? before.matrix : side === 'after' ? after.matrix : (after.matrix ?? before.matrix)
   if (!shown) return undefined
+  const shownJob = shown === after.matrix ? after : before
   const policies = entries(policy(before.matrix), policy(after.matrix), side)
   const expression = unknownOf(shown)
   if (expression !== undefined) return {kind: 'unknown', expression, policy: policies}
@@ -145,18 +108,23 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
     }))
     return {kind: 'exceeds', limit: shown.exceeds ?? 256, dimensions, policy: policies}
   }
-  // Both revisions compare only when both expand; otherwise the shown one stands alone, unmarked.
-  const other = side === 'before' ? after.matrix : before.matrix
-  const comparable = other?.runs !== undefined && unknownOf(other) === undefined
-  const old = comparable && side !== 'before' ? other : shown
-  const now = comparable && side === 'before' ? other : shown
+  // The other revision: a matrix it expands to compares; none at all (a job that gains or loses its matrix) is a matrix
+  // of no runs, so every run arrives or leaves; one only a run knows can't be compared, so the shown one stands alone.
+  const otherJob = shownJob === after ? before : after
+  const missing: MatrixData = {dimensions: [], named: [], runs: []}
+  const other = otherJob.matrix ?? missing
+  const comparable = other.runs !== undefined && unknownOf(other) === undefined
+  const shownIsOld = shownJob === before && (side !== 'diff' || !after.matrix)
+  const old = comparable && !shownIsOld ? other : shown
+  const now = comparable && shownIsOld ? other : shown
   const pair: Pair = {old, now, oldRuns: old.runs ?? [], nowRuns: now.runs ?? [], side, runner: runnerKey(shownJob)}
   const plan = axes(pair)
   const order = [plan.rowKey, plan.columnKey, ...plan.panelKeys].filter(key => key !== undefined)
   const cellOf = cells(pair, plan.keys, order, new Set(order.slice(0, 2)))
-  // With nothing to lay out across, every run is listed.
-  const gridded = plan.keys.length > 0
-  const grid = gridded ? grids(pair, plan, cellOf) : {panels: []}
+  // With nothing to lay out across, or more cells than a card can hold, every run is listed.
+  const drawn = plan.keys.length > 0 ? grids(pair, plan, cellOf) : undefined
+  const gridded = drawn !== undefined
+  const grid = drawn ?? {panels: []}
   const listed = (runs: readonly Run[]) => index(gridded ? runs.filter(run => run.added) : runs, allValues)
   const oldExtra = listed(pair.oldRuns),
     nowExtra = listed(pair.nowRuns)
@@ -172,6 +140,10 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
   ]
   const oldFixed = fixed(pair.oldRuns),
     nowFixed = fixed(pair.nowRuns)
+  // A revision without a matrix has no run count of its own to compare.
+  const counted = (job: JobData, runs: readonly Run[]) => (job.matrix ? runs.length : undefined)
+  const oldCount = counted(before, pair.oldRuns),
+    nowCount = counted(after, pair.nowRuns)
   return {
     kind: 'grid',
     ...grid,
@@ -183,7 +155,7 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
     policy: policies,
     count:
       side === 'diff' && comparable
-        ? {before: pair.oldRuns.length, after: pair.nowRuns.length}
-        : {after: (side === 'before' ? pair.oldRuns : pair.nowRuns).length},
+        ? {...(oldCount !== undefined ? {before: oldCount} : {}), ...(nowCount !== undefined ? {after: nowCount} : {})}
+        : {after: shown.runs.length},
   }
 }

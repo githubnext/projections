@@ -77,7 +77,15 @@ export function summary(view: MatrixView | undefined, before: JobData, after: Jo
   if (timeout(before) !== undefined || timeout(after) !== undefined) {
     parts.push({
       key: 'timeout',
-      node: <Single before={timeout(before)} after={timeout(after)} frame={frame} render={text => <span>times out after {text}</span>} />,
+      node: (
+        <Single
+          before={timeout(before)}
+          after={timeout(after)}
+          frame={frame}
+          strength={strength}
+          render={text => <span>times out after {text}</span>}
+        />
+      ),
     })
   }
   return parts

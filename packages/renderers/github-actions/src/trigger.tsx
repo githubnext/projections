@@ -76,7 +76,7 @@ export function TriggerCard({row, frame}: {row: EntityChange<Entity>; frame: Fra
       {...(frame.comparing ? {change: row, emphasis: strength} : {})}
       {...(mark ? {mark} : {})}
       // Modified triggers say what changed inside; the card stays neutral so change colors never nest.
-      holdsChanges={frame.comparing && row.status === 'modified'}
+      holdsChanges={frame.comparing && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}
     >
       <dl className="gha-events">
         {events.map(event => (

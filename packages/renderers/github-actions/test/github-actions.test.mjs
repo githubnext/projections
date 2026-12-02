@@ -155,8 +155,41 @@ test('the summary counts the runs the matrices start', async () => {
   const [fact] = workflowFacts({model})
   assert.equal(summaryCountText(fact.count, fact.noun), '7 runs')
   assert.deepEqual(fact.ids, ['job:build'])
+  // build's matrix is known only when it runs: there is no total to give.
+  assert.deepEqual(workflowFacts({model: extractionModel(fixture('pipeline/before'))}), [])
+})
+
+test('a job that gains a matrix shows every run arriving, and one that loses it every run leaving', () => {
+  const build = job(fixture('matrix/after'), 'build')
+  const {matrix, ...plain} = build
+  assert.ok(matrix)
+  const gained = matrixView(plain, build, 'diff')
   assert.deepEqual(
-    workflowFacts({model: extractionModel(fixture('pipeline/before'))}).map(item => item.count),
-    [10],
+    gained.panels[0].rows.flatMap(row => row.cells.map(item => item.cell.mark)),
+    Array.from({length: 6}, () => 'added'),
   )
+  assert.deepEqual(gained.count, {after: 6})
+  const lost = matrixView(build, plain, 'diff')
+  assert.deepEqual(
+    lost.panels[0].rows.flatMap(row => row.cells.map(item => item.cell.mark)),
+    Array.from({length: 6}, () => 'removed'),
+  )
+  assert.equal(matrixView(build, plain, 'after'), undefined)
+})
+
+test('renamed dimensions never multiply into a vast grid: the runs are listed instead', () => {
+  const matrix = prefix => ({
+    dimensions: Array.from({length: 8}, (_, at) => ({key: `${prefix}${at}`, values: ['0', '1']})),
+    named: [],
+    runs: Array.from({length: 256}, (_, n) => ({
+      values: Object.fromEntries(Array.from({length: 8}, (__, bit) => [`${prefix}${bit}`, String((n >> bit) & 1)])),
+      added: false,
+    })),
+  })
+  const declared = prefix => ({runsOn: [], services: [], actions: [], commands: 0, matrix: matrix(prefix)})
+  const started = performance.now()
+  const view = matrixView(declared('a'), declared('b'), 'diff')
+  assert.ok(performance.now() - started < 2000, 'bounded')
+  assert.equal(view.panels.length, 0)
+  assert.equal(view.extra.length, 512)
 })

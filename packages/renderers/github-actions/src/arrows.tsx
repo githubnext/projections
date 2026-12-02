@@ -5,6 +5,13 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {revision, type Side} from './model.js'
 import type {Size, Style} from './stage.js'
 
+/** A drawn relationship: its row, and its endpoints as the rows that present them. */
+export interface Link {
+  row: EntityChange<Relationship>
+  from: string
+  to: string
+}
+
 export function Arrows({
   layout,
   sizes,
@@ -14,15 +21,14 @@ export function Arrows({
 }: {
   layout: GraphLayout
   sizes: ReadonlyMap<string, Size>
-  links: readonly EntityChange<Relationship>[]
+  links: readonly Link[]
   side: Side
   strength: (row: EntityChange<Relationship>) => number
 }) {
   return (
     <svg className="gha-arrows" width={layout.width} height={layout.height} aria-hidden="true">
-      {links.map(row => {
+      {links.map(({row, to: target}) => {
         const route = layout.routes.get(row.id)
-        const target = revision(row, side).to
         const point = layout.points.get(target)
         const size = sizes.get(target)
         if (!route || route.length < 4 || !point || !size) return null

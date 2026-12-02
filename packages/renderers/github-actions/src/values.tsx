@@ -135,14 +135,27 @@ export function Single({
   before,
   after,
   frame,
+  strength,
   render,
 }: {
   before?: string | undefined
   after?: string | undefined
   frame: Frame
+  /** The job's emphasis: a pane tints a value that differs from the other revision only while it's emphasized. */
+  strength: number
   render: (text: string) => ReactNode
 }) {
   const shown = frame.side === 'before' ? before : after
+  // A pane tints a value that differs only while the change shows; at rest it reads as with nothing to compare.
+  if (frame.side !== 'diff' && before !== after && shown !== undefined && strength > 0.01) {
+    const other = frame.side === 'before' ? after : before
+    const mark: Mark = other === undefined ? (frame.side === 'before' ? 'removed' : 'added') : 'modified'
+    return (
+      <Value mark={mark} frame={frame} strength={strength}>
+        {render(shown)}
+      </Value>
+    )
+  }
   if (frame.side === 'diff' && before !== after) {
     if (before === undefined || after === undefined) {
       const text = before ?? after ?? ''

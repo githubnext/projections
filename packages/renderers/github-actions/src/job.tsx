@@ -22,12 +22,23 @@ interface Item {
 
 const template = (job: JobData) => (job.name !== undefined && hasExpression(job.name) ? job.name : undefined)
 
-/** The actions a job's steps use, each with its version and how many steps use it. */
-const actionItems = (job: JobData): Item[] =>
-  job.actions.map(use => ({
-    key: use.action,
-    text: `${use.action}${use.ref !== undefined ? `@${shortRef(use.ref)}` : ''}${use.count > 1 ? ` ×${use.count}` : ''}`,
-  }))
+/**
+ * The actions a job's steps use, each with its version and how many steps use it. An action used at one version in each
+ * revision is one entry, so a new version reads old → new; one used at several versions in either revision is an entry
+ * per version, so none hides another.
+ */
+function actionItems(before: JobData, after: JobData): [Item[], Item[]] {
+  const versions = (job: JobData, name: string) => job.actions.filter(use => use.action === name).length
+  const several = new Set(
+    [...before.actions, ...after.actions].map(use => use.action).filter(name => versions(before, name) > 1 || versions(after, name) > 1),
+  )
+  const items = (job: JobData) =>
+    job.actions.map(use => ({
+      key: several.has(use.action) ? `${use.action}@${use.ref ?? ''}` : use.action,
+      text: `${use.action}${use.ref !== undefined ? `@${shortRef(use.ref)}` : ''}${use.count > 1 ? ` ×${use.count}` : ''}`,
+    }))
+  return [items(before), items(after)]
+}
 
 /** An action as it reads: its name, then its version and count, quieter. */
 function action(text: string) {
@@ -63,7 +74,7 @@ const spelled = (text: string) => (
 const runner = (text: string) => (text.startsWith("each run's ") ? <span>{text}</span> : spelled(text))
 /** The actions on one line, then how many steps run a command, as a muted note: counted, never listed. */
 function Steps({before, after, frame, strength}: {before: JobData; after: JobData; frame: Frame; strength: number}) {
-  const items = entries(actionItems(before), actionItems(after), frame.side)
+  const items = entries(...actionItems(before, after), frame.side)
   const was = before.commands,
     is = after.commands
   if (!items.length && !was && !is) return null
@@ -105,7 +116,7 @@ function Facts({
     const present = frame.side === 'diff' ? read(before) !== undefined || read(after) !== undefined : read(shown) !== undefined
     return present ? (
       <Row key={title} title={title}>
-        <Single before={read(before)} after={read(after)} frame={frame} render={render} />
+        <Single before={read(before)} after={read(after)} frame={frame} strength={strength} render={render} />
       </Row>
     ) : null
   }
@@ -152,8 +163,8 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
       onSelect={frame.props.onSelect}
       {...(frame.comparing ? {change: row, emphasis: strength} : {})}
       {...(mark ? {mark} : {})}
-      // A modified job says what changed inside it; the card itself stays neutral so change colors never nest.
-      holdsChanges={changed && row.status === 'modified'}
+      // A modified job says what changed inside it; while it shows, the card stays neutral so change colors never nest.
+      holdsChanges={changed && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}
     >
       <Subtitle parts={summary(view, before, after, frame, marked)} />
       <Facts before={before} after={after} view={view} frame={frame} strength={marked} />

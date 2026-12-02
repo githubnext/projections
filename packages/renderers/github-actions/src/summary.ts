@@ -12,13 +12,16 @@ export const workflowNouns: SummaryNouns = {
   'relationships:triggers': false,
 }
 
-/** How many runs a revision's jobs start: a matrix job its expanded runs, any other one. */
+/** How many runs a revision's jobs start, a matrix job its expanded runs and any other one, when every matrix is known. */
 function runs(entities: readonly (Entity | undefined)[]): number | undefined {
   let total = 0
   let matrix = false
   for (const entity of entities) {
     if (entity?.kind !== 'job') continue
-    const expanded = jobData(entity).matrix?.runs
+    const declared = jobData(entity).matrix
+    const expanded = declared?.runs
+    // A matrix only a run knows (or too large to expand) starts an unknown number of runs: there is no total.
+    if (declared && !expanded) return undefined
     if (expanded) matrix = true
     total += expanded?.length ?? 1
   }

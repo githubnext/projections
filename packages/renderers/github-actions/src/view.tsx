@@ -28,40 +28,45 @@ import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
 import {TriggerCard} from './trigger.js'
 import {JobCard} from './job.js'
-import {Arrows} from './arrows.js'
+import {Arrows, type Link} from './arrows.js'
 import {useCardSizes, useStagePadding, type Size, type Style} from './stage.js'
 
 /** Whether a row is drawn on this side: the diff draws both revisions. */
 const present = (row: EntityChange<unknown>, side: Side) =>
   side === 'diff' ? true : side === 'before' ? row.before !== undefined : row.after !== undefined
 
-/** The cards and arrows a side draws, and the graph the layout places them by. */
+/**
+ * The cards and arrows a side draws, and the graph the layout places them by. A relationship names its endpoints by
+ * their extraction IDs; the cards are presented rows (a declared rename is one row for both IDs), so each endpoint is
+ * resolved through the model's `entityRow` of the revision the relationship is read from.
+ */
 function useGraph(model: RendererProps['model'], side: Side, comparing: boolean) {
   return useMemo(() => {
     const nodes = model.entities.filter(row => present(row, side) && ['trigger', 'job'].includes(revision(row, side).kind))
     const ids = new Set(nodes.map(row => row.id))
-    const links = model.relationships.filter(
-      row => present(row, side) && ids.has(revision(row, side).from) && ids.has(revision(row, side).to),
-    )
-    const edges = links.map((row): LayoutEdge => {
+    const links = model.relationships.flatMap((row): Link[] => {
+      if (!present(row, side)) return []
       const relationship = revision(row, side)
+      const rows = side === 'before' || row.after === undefined ? model.entityRow.before : model.entityRow.after
+      const from = rows.get(relationship.from) ?? relationship.from
+      const to = rows.get(relationship.to) ?? relationship.to
+      return ids.has(from) && ids.has(to) ? [{row, from, to}] : []
+    })
+    const edges = links.map(({row, from, to}): LayoutEdge => {
       // A changed need never shares a trunk with another, in the diff or a pane: it's drawn in its own hue.
       const change = comparing && isChanged(row) ? classifyChange(row) : undefined
-      return {
-        id: row.id,
-        from: relationship.from,
-        to: relationship.to,
-        kind: relationship.kind,
-        ...(change !== undefined ? {bundle: change} : {}),
-      }
+      return {id: row.id, from, to, kind: revision(row, side).kind, ...(change !== undefined ? {bundle: change} : {})}
     })
     return {nodes, links, edges, comparing}
   }, [model, side, comparing])
 }
 
-/** The layout of the cards at the sizes they draw at, once each is measured. */
+/**
+ * The layout of the cards at the sizes they draw at, once each is measured: only the one laid out for this very graph
+ * and these sizes, so a new graph (a need added) never draws with the last one's routes, nor reports itself painted.
+ */
 function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> | undefined, side: Side) {
-  const [layout, setLayout] = useState<{layout: GraphLayout; sizes: Map<string, Size>}>()
+  const [layout, setLayout] = useState<{layout: GraphLayout; sizes: Map<string, Size>; graph: ReturnType<typeof useGraph>}>()
   useEffect(() => {
     if (sizes?.size !== graph.nodes.length) return undefined
     let live = true
@@ -71,13 +76,13 @@ function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> 
     })
     // A single revision merges needs that several jobs share at one point, as the DAG does.
     void layoutGraph(nodes, graph.edges, {junctions: !graph.comparing, alignment: 'BALANCED'}).then(result => {
-      if (live) setLayout({layout: result, sizes})
+      if (live) setLayout({layout: result, sizes, graph})
     })
     return () => {
       live = false
     }
   }, [graph, sizes, side])
-  return layout?.sizes === sizes ? layout : undefined
+  return layout && layout.sizes === sizes && layout.graph === graph ? layout : undefined
 }
 
 /**

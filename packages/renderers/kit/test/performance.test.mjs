@@ -167,7 +167,7 @@ test('a first try that must grow to the widest gap stops routing, and the layout
  * (see `GraphLayout.blocks`), each toolset's tools send one route into it.
  */
 test('a hub most cards route into lays out within its budget once their fan-outs wrap into blocks', async () => {
-  const tools = JSON.parse(await readFile(new URL('graph/fixtures/mcp-tools-after.json', renderers), 'utf8'))
+  const tools = JSON.parse(await readFile(new URL('graph/fixtures/mcp-tools-full-after.json', renderers), 'utf8'))
   const before = {...crossingWork}
   const layout = await layoutGraph(await sizedNodes(tools.entities), tools.relationships, {})
   const compared = crossingWork.compared - before.compared

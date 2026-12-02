@@ -94,12 +94,12 @@ baseline.
 relationship, they wrap into a block instead of stretching their layer into one
 long row. Sharing every relationship means having the same sources and targets,
 of the same kinds, drawn the same way (`LayoutEdge.bundle`). ELK places the
-block as a single node. Its cards fill lines in reading order inside an inset
-tray about three times as broad as it is deep; in a top-to-bottom graph, the
-cards sit on the column grid. One route runs from each source into the tray,
-entering directly across from the source where possible, and one route runs from
-the tray to each target. Each relationship keeps its own link on the shared
-route so it can still be selected and marked. Links into or out of a tray carry
+block as a single node. Its cards fill lines in reading order inside a tray
+about three times as broad as it is deep; in a top-to-bottom graph, the cards
+sit on the column grid. One route runs from each source into the tray, entering
+directly across from the source where possible, and one route runs from the tray
+to each target. Each relationship keeps its own link on the shared route so it
+can still be selected and marked. Links into or out of a tray carry
 `data-to-block` or `data-from-block`. The canvas draws each tray under its cards
 with a caption that counts the cards and, while changes are emphasized, shows
 how many each change touches (`11 tools +11`). `GraphLayout.blocks` lists each

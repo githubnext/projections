@@ -1,8 +1,13 @@
-// Regenerates `mcp-tools-before.json` and `mcp-tools-after.json`: the GitHub MCP Server's tools, the toolsets that
-// contain them and the OAuth scopes each may ask for, as its `list-scopes --toolsets=all` command reports them (tool
-// names, toolsets and scopes are public, in github/github-mcp-server). The after revision adds the
-// `copilot_automations` toolset and its 11 tools, every one requiring `repo`: a wide fan-out from one toolset into one
-// scope among about 140 unchanged tools, 22 more toolsets and 12 scopes.
+// Regenerates the GitHub MCP Server's tools, the toolsets that contain them and the OAuth scopes each may ask for, as
+// its `list-scopes --toolsets=all` command reports them (tool names, toolsets and scopes are public, in
+// github/github-mcp-server). The after revision adds the `copilot_automations` toolset and its 11 tools, every one
+// requiring `repo`: a wide fan-out from one toolset into one scope among unchanged tools.
+//
+// - `mcp-tools-full-before.json` and `-after.json`: the whole inventory, about 140 unchanged tools in 22 more toolsets
+//   and 12 scopes, for the kit's layout performance tests.
+// - `mcp-tools-before.json` and `-after.json`: the `graph/mcp-tools` scenario, the arrival among eight of those
+//   toolsets (`scenarioToolsets`). Every browser suite lays each scenario out many times, in every engine, so it stays
+//   the size of the other graph scenarios: the whole inventory's checks outlast their time on CI runners.
 //
 //   node packages/renderers/graph/fixtures/make-mcp-tools.mjs
 import {writeFileSync} from 'node:fs'
@@ -214,14 +219,20 @@ const toolsets = {
 
 const added = 'copilot_automations'
 
-function extraction(withAdded) {
+/**
+ * The toolsets the scenario keeps besides the arrival: some whose tools require `repo` beside it, and some with other
+ * scopes (one, `notifications`, a block of its own).
+ */
+const scenarioToolsets = new Set([added, 'actions', 'code_security', 'context', 'copilot', 'dependabot', 'gists', 'labels', 'notifications'])
+
+function extraction(withAdded, kept = () => true) {
   const entities = []
   const relationships = []
   const scopes = new Set()
   // A tool in two toolsets (`get_label`) is one tool that both contain.
   const seen = new Set()
   for (const [toolset, tools] of Object.entries(toolsets)) {
-    if (toolset === added && !withAdded) continue
+    if ((toolset === added && !withAdded) || !kept(toolset)) continue
     entities.push({id: `toolset:${toolset}`, kind: 'toolset', label: toolset})
     for (const line of tools) {
       const [name, access, listed = 'repo'] = line.split(' ')
@@ -243,5 +254,7 @@ for (const [name, withAdded] of [
   ['before', false],
   ['after', true],
 ]) {
-  writeFileSync(path.join(here, `mcp-tools-${name}.json`), `${JSON.stringify(extraction(withAdded), null, 2)}\n`)
+  writeFileSync(path.join(here, `mcp-tools-full-${name}.json`), `${JSON.stringify(extraction(withAdded), null, 2)}\n`)
+  const scenario = extraction(withAdded, toolset => scenarioToolsets.has(toolset))
+  writeFileSync(path.join(here, `mcp-tools-${name}.json`), `${JSON.stringify(scenario, null, 2)}\n`)
 }

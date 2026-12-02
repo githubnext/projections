@@ -13,32 +13,38 @@ import {scenarios} from './scenarios.js'
  * and After of the progress modes and in diff mode's union (whose changed
  * cards draw a strong change edge), at device pixel ratios 1 and 2.
  */
-const drawing = ['graph', 'dependency-injection', 'database']
+const drawing = new Set(['graph', 'dependency-injection', 'database'])
+/** Every arrowhead those renderers draw, whether or not `arrowContacts` can judge it. */
+const heads = '.graph-link-head path.graph-arrowhead, [data-to-id] path[marker-end], path.database-arrowhead[data-head-of-link]'
 
+// One test per scenario, so each has its own time: a large graph never takes another scenario's.
 for (const scale of [1, 2]) {
   test.describe(`at a device pixel ratio of ${scale}`, () => {
     test.use({deviceScaleFactor: scale})
-    for (const directory of drawing) {
-      test(`${directory}: arrowheads touch their card's border without covering it, animated and in diff mode`, async ({page}) => {
+    for (const {key} of scenarios.filter(item => drawing.has(item.directory) && !item.customComparator)) {
+      test(`${key}: arrowheads touch their card's border without covering it, animated and in diff mode`, async ({page}) => {
         test.slow()
         const inspector = harnessInspector()
         let measured = 0
-        for (const {key} of scenarios.filter(item => item.directory === directory && !item.customComparator)) {
-          const stage = await openStage(page, inspector, {scenario: key, progress: 0, comparisonMode: 'animated'})
-          for (const progress of [0, 0.5, 1]) {
-            await stage.seek(progress)
-            const contacts = await stage.frame.locator('.pk').evaluate(arrowContacts)
-            measured += contacts.length
-            expect(contactIssues(contacts), `${key} at ${progress}`).toEqual([])
-          }
-          const diff = await openStage(page, inspector, {scenario: key, comparisonMode: 'diff'})
-          if ((await diff.state()).comparisonMode !== 'diff') continue
-          await diff.measure('settle')
-          const contacts = await diff.frame.locator('.pk').evaluate(arrowContacts)
+        const stage = await openStage(page, inspector, {scenario: key, progress: 0, comparisonMode: 'animated'})
+        for (const progress of [0, 0.5, 1]) {
+          await stage.seek(progress)
+          const contacts = await stage.frame.locator('.pk').evaluate(arrowContacts)
           measured += contacts.length
-          expect(contactIssues(contacts), `${key} in diff mode`).toEqual([])
+          expect(contactIssues(contacts), `${key} at ${progress}`).toEqual([])
         }
-        expect(measured, 'arrowheads measured').toBeGreaterThan(0)
+        // Nothing measured is right only where nothing draws an arrowhead.
+        if (!measured) {
+          expect(await stage.frame.locator(heads).count(), `${key}: arrowheads drawn but not measured`).toBe(0)
+        }
+        const diff = await openStage(page, inspector, {scenario: key, comparisonMode: 'diff'})
+        if ((await diff.state()).comparisonMode !== 'diff') return
+        await diff.measure('settle')
+        const contacts = await diff.frame.locator('.pk').evaluate(arrowContacts)
+        expect(contactIssues(contacts), `${key} in diff mode`).toEqual([])
+        if (!contacts.length) {
+          expect(await diff.frame.locator(heads).count(), `${key} in diff mode: arrowheads drawn but not measured`).toBe(0)
+        }
       })
     }
   })

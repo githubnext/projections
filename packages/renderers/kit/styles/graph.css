@@ -124,12 +124,13 @@
   stroke: var(--violet-border);
 }
 /*
- * A sibling block's tray (see `GraphLayout.blocks`): an inset well under its cards, ruled like the stage's other
- * structure, that its shared relationships enter and leave. Its caption reads like the summary bar: a count, then each
- * emphasized change's count in its hue.
+ * A sibling block's tray (see `GraphLayout.blocks`): a well under its cards, ruled like the stage's other structure,
+ * that its shared relationships enter and leave. It is filled with the stage itself, so it reads by its edge and by
+ * covering the dot grid, and the stage stays the stage wherever a tray reaches the frame's side. Its caption reads like
+ * the summary bar: a count, then each emphasized change's count in its hue.
  */
 .graph-block-tray {
-  fill: var(--inset);
+  fill: var(--stage);
   stroke: var(--divider);
   stroke-width: var(--stroke);
   rx: var(--projections-radius-lg);

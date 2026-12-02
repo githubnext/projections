@@ -1758,7 +1758,7 @@
     {
       "id": "mcp-tools",
       "title": "MCP tools, toolsets and OAuth scopes",
-      "description": "A toolset arrives with 11 tools, every one requiring the repo scope, among about 140 unchanged tools: each toolset's tools that share their scopes wrap into a block, whose routes run as one.",
+      "description": "A toolset arrives with 11 tools, every one requiring the repo scope, among eight unchanged toolsets of the GitHub MCP Server: each toolset's tools that share their scopes wrap into a block, whose routes run as one.",
       "renderer": "graph",
       "before": "fixtures/mcp-tools-before.json",
       "after": "fixtures/mcp-tools-after.json"

@@ -23,6 +23,8 @@ export interface RoutingInput {
   polylines: ReadonlyMap<string, Point[]>
   boxes: ReadonlyMap<string, RouteBox>
   cards: ReadonlySet<string>
+  /** Sibling blocks among `cards` (see `GraphLayout.blocks`): routes enter one across from their sources. */
+  blocks?: ReadonlySet<string>
   /** Cards with no relationships, placed in room the others leave: routes keep clear of them, but never run between them and the others. */
   loose?: ReadonlySet<string>
   direction: 'DOWN' | 'RIGHT'

@@ -8,7 +8,7 @@ import {elkInput} from './elk-input.js'
 import {elkRun} from './elk-run.js'
 import {placeCards, type Plan} from './elk-placement.js'
 import {placeUnlinked, type Box} from './unlinked.js'
-import type {LayoutBlock} from './blocks.js'
+import {blockArrangement, type LayoutBlock} from './blocks.js'
 import {columnGrid, snapToGrid} from './grid.js'
 
 /**
@@ -66,6 +66,16 @@ export async function layOut(
     if (direction === 'DOWN') width = reach
     else height = reach
   }
+  // A block's cards as they go: on the grid's columns, a pitch apart, where they took ELK's.
+  const arrangements = new Map(
+    [...blocks].map(([id, block]) => {
+      const arranged = grid && block.gridded ? blockArrangement(block.nodes, direction, grid.pitch) : block.arranged
+      const box = boxes.get(elkId.get(id)!)!
+      box.width = arranged.width
+      box.height = arranged.height
+      return [id, arranged] as const
+    }),
+  )
   // A step of a transition stays where the reference layout had it: ELK starts every layout at its padding, so one
   // narrower than the reference moves across as a whole to where its cards were. Cards with no relationships (see
   // below) then take their places in the room it leaves.
@@ -91,13 +101,16 @@ export async function layOut(
   // A block's cards in its lines, where ELK placed the block.
   const inBlocks = new Map<string, Box>()
   const laidBlocks = new Map<string, LayoutBlock>()
-  for (const [id, {members, offsets}] of blocks) {
+  for (const [id, {members}] of blocks) {
     const block = boxes.get(elkId.get(id)!)!
+    const {offsets, overhang} = arrangements.get(id)!
     for (const card of members) {
       const offset = offsets.get(card)!
       inBlocks.set(card, {...offset, x: block.x + offset.x, y: block.y + offset.y})
     }
-    laidBlocks.set(id, {x: block.x + block.width / 2, y: block.y + block.height / 2, width: block.width, height: block.height, members})
+    // Its tray: the footprint and, across the layers, the overhang.
+    const [width, height] = direction === 'DOWN' ? [block.width + 2 * overhang, block.height] : [block.width, block.height + 2 * overhang]
+    laidBlocks.set(id, {x: block.x + block.width / 2, y: block.y + block.height / 2, width, height, members})
   }
   const points = new Map<string, Point>(),
     sizes = new Map<string, {width: number; height: number}>()
@@ -128,6 +141,7 @@ export async function layOut(
       ]),
       // A block is one card to its routes; its own cards are inside it, clear of them.
       cards: new Set([...[...points.keys()].filter(id => !groups.has(id) && !blockOf.has(id)), ...blocks.keys()]),
+      blocks: new Set(blocks.keys()),
       loose: unlinked,
       direction,
       gap,

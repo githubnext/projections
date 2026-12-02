@@ -4,7 +4,7 @@ import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
 import {classifyChange, edgePaint, graphEdgeWeight, type ChangeClassification} from '../../emphasis.js'
-import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
+import type {TransitionBlock, TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {changeMark} from '../../diff/model.js'
 import {drawnEdge, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
@@ -22,6 +22,8 @@ export interface DrawnLink {
   emphasis: number
   change: ChangeClassification
   paint: ReturnType<typeof edgePaint>
+  /** The block whose tray it leaves or enters, when its source or target is a block's card (see `GraphLayout.blocks`). */
+  blocks: {from: string | undefined; to: string | undefined}
 }
 
 /** Each relationship's route, name, change and paint as drawn now. */
@@ -31,7 +33,15 @@ export function drawnLinks(
   drawing: Drawing,
   labelsIn: {before: (id: string) => string | undefined; after: (id: string) => string | undefined},
   borders: BorderWidths,
+  /** The block each block's card is in: its relationships run from and to the block's tray (see `GraphLayout.blocks`). */
+  blockOf: ReadonlyMap<string, TransitionBlock> = new Map(),
 ): DrawnLink[] {
+  // A block's relationships end on its tray, so their arrowheads stand on its face rather than a card's. A tray fades
+  // but never scales, as an arriving card does (see `cardBox`).
+  const end = (id: string) => {
+    const block = blockOf.get(id)
+    return block ? {...nodeById.get(id)!, x: block.x, y: block.y, width: block.width, height: block.height, opacity: 1} : nodeById.get(id)!
+  }
   // In the diff a rewired relationship is drawn twice: its old route is removed and its new one added.
   const edgeChange = (edge: TransitionEdge): ChangeClassification =>
     edge.part === 'before' ? 'removed' : edge.part === 'after' ? 'added' : classifyChange(edge)
@@ -42,7 +52,8 @@ export function drawnLinks(
     const change = edgeChange(edge)
     return {
       edge,
-      arrow: drawnEdge(edge, nodeById.get(edge.fromId)!, nodeById.get(edge.toId)!, cardBorderOutset(borders)),
+      arrow: drawnEdge(edge, end(edge.fromId), end(edge.toId), cardBorderOutset(borders)),
+      blocks: {from: blockOf.get(edge.fromId)?.key, to: blockOf.get(edge.toId)?.key},
       relationship,
       name: relationshipLabel(relationship, relationship === edge.after ? labelsIn.after : labelsIn.before),
       emphasis,
@@ -136,6 +147,8 @@ export function GraphLink({
       data-projections-annotation-anchor="bottom-right"
       data-from={edge.fromId}
       data-to={edge.toId}
+      data-from-block={link.blocks.from}
+      data-to-block={link.blocks.to}
       data-incident={incident ? '' : undefined}
       data-end={`${arrow.tip.x},${arrow.tip.y}`}
     >

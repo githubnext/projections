@@ -101,14 +101,22 @@ export function blockGrid(count: number, breadth: number, depth: number): {acros
 /** A card's size, as laid out. */
 const sizeOf = (node: LayoutNode) => ({width: node.width ?? cardWidth, height: node.height ?? cardHeight(node.kind)})
 
+/** A block's cards relative to its footprint's top-left corner, and the footprint's size. */
+export interface BlockArrangement {
+  offsets: Map<string, {x: number; y: number; width: number; height: number}>
+  width: number
+  height: number
+  /** How far the tray reaches past the footprint on either side across the layers (into the columns' gaps on a grid). */
+  overhang: number
+}
+
 /**
- * Where a block's cards go relative to its top-left corner, in reading order (line by line, each line from its start),
- * and the block's size. Each line is as deep as its deepest card, and every card is as broad as the broadest.
+ * Where a block's cards go, in reading order (line by line, each line from its start), and the block's footprint. Each
+ * line is as deep as its deepest card. With `pitch` (a grid's, see `columnGrid`), cards start a pitch apart across the
+ * layers, on the grid's columns, and the footprint is as broad as the columns they take: the tray's sides reach past it
+ * into the gaps between columns. Otherwise they start `blockGap` apart inside the tray's padding.
  */
-export function blockArrangement(
-  members: readonly LayoutNode[],
-  direction: 'DOWN' | 'RIGHT',
-): {offsets: Map<string, {x: number; y: number; width: number; height: number}>; width: number; height: number} {
+export function blockArrangement(members: readonly LayoutNode[], direction: 'DOWN' | 'RIGHT', pitch?: number): BlockArrangement {
   const sizes = members.map(sizeOf)
   const breadthOf = (size: {width: number; height: number}) => (direction === 'DOWN' ? size.width : size.height)
   const depthOf = (size: {width: number; height: number}) => (direction === 'DOWN' ? size.height : size.width)
@@ -119,25 +127,28 @@ export function blockArrangement(
     const line = Math.floor(index / across)
     lines[line] = Math.max(lines[line] ?? 0, depthOf(sizes[index]!))
   })
-  // Across the layers, the caption's side is the block's start; along them, its top.
-  const [startAlong, startAcross] = direction === 'DOWN' ? [blockPadding.top, blockPadding.side] : [blockPadding.side, blockPadding.top]
+  const [before, after] = direction === 'DOWN' ? [blockPadding.top, blockPadding.bottom] : [blockPadding.side, blockPadding.side]
+  // Across the layers: the caption's side first (the left top to bottom, the top left to right).
+  const [start, end] = direction === 'DOWN' ? [blockPadding.side, blockPadding.side] : [blockPadding.top, blockPadding.bottom]
+  const step = pitch ?? breadth + blockGap
+  const inset = pitch === undefined ? start : 0
   const offsets = new Map<string, {x: number; y: number; width: number; height: number}>()
-  let alongAt = startAlong
+  let alongAt = before
   lines.forEach((depth, line) => {
     for (let column = 0; column < across; column++) {
       const index = line * across + column
       const member = members[index]
       if (!member) break
-      const size = sizes[index]!
-      const acrossAt = startAcross + column * (breadth + blockGap)
-      offsets.set(member.id, direction === 'DOWN' ? {x: acrossAt, y: alongAt, ...size} : {x: alongAt, y: acrossAt, ...size})
+      const acrossAt = inset + column * step
+      offsets.set(member.id, direction === 'DOWN' ? {x: acrossAt, y: alongAt, ...sizes[index]!} : {x: alongAt, y: acrossAt, ...sizes[index]!})
     }
     alongAt += depth + blockGap
   })
-  const alongExtent = alongAt - blockGap + (direction === 'DOWN' ? blockPadding.bottom : blockPadding.side)
-  const acrossExtent =
-    startAcross + across * breadth + (across - 1) * blockGap + (direction === 'DOWN' ? blockPadding.side : blockPadding.bottom)
-  return direction === 'DOWN'
-    ? {offsets, width: acrossExtent, height: alongExtent}
-    : {offsets, width: alongExtent, height: acrossExtent}
+  const alongExtent = alongAt - blockGap + after
+  const acrossExtent = inset + (across - 1) * step + breadth + (pitch === undefined ? end : 0)
+  return {
+    offsets,
+    ...(direction === 'DOWN' ? {width: acrossExtent, height: alongExtent} : {width: alongExtent, height: acrossExtent}),
+    overhang: pitch === undefined ? 0 : blockPadding.side,
+  }
 }

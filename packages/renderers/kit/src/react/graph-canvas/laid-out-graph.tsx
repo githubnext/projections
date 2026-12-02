@@ -83,7 +83,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   useAnchoredScroll(scroller, change, transition, target, bounds, scale, keep)
   const draw = drawing(props, diff, emphasisInset(borders), borders.normal)
   const caption = props.focus ? props.focus.label : ''
-  const links = drawnLinks(edges, nodeById, draw, labelsIn, borders)
+  const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
+  const links = drawnLinks(edges, nodeById, draw, labelsIn, borders, blockOf)
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>

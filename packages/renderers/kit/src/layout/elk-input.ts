@@ -1,15 +1,22 @@
 // The graph ELK lays out: cards in a stable order, positional IDs, and relationships split at shared junctions.
 import type {ElkExtendedEdge} from 'elkjs/lib/elk-api.js'
 import type {Point} from '../edge-arrows.js'
-import {compareIds, type LayoutEdge, type GraphLayoutOptions, type LayoutNode} from './model.js'
+import {cardWidth, compareIds, type LayoutEdge, type GraphLayoutOptions, type LayoutNode} from './model.js'
 import {boundaryKinds, moduleGroups} from './groups.js'
 import {sharedStages, type SharedStage} from './shared-stages.js'
-import {blockArrangement, siblingBlocks} from './blocks.js'
+import {blockArrangement, siblingBlocks, type BlockArrangement} from './blocks.js'
+import {cardBreadth} from './grid.js'
+import {nodeSpacing} from './placement.js'
 
 /** A sibling block as ELK lays it out: one node, its cards' places in it relative to its top-left corner. */
 export interface LaidBlock {
   members: string[]
-  offsets: Map<string, {x: number; y: number; width: number; height: number}>
+  /** Its cards as ELK lays it out. */
+  arranged: BlockArrangement
+  /** Its cards' layout nodes, to arrange them again on the grid's columns (see `blockArrangement`). */
+  nodes: LayoutNode[]
+  /** Whether its cards go on the grid's columns, a pitch apart (see `columnGrid`). */
+  gridded: boolean
 }
 
 export interface ElkInput {
@@ -78,13 +85,15 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   const blocks = new Map<string, LaidBlock>()
   const blockNodes = new Map<string, LayoutNode>()
   const hints = new Map(given)
+  // Top to bottom, cards snap to a grid of columns (see `columnGrid`): a block's cards take its columns, ELK's pitch
+  // apart here, so the block spans whole columns and a card over its middle column stays over it.
+  const median = direction === 'DOWN' && !groups.size ? cardBreadth(nodes.filter(node => !blockOf.has(node.id) && !groups.has(node.id)), direction) : undefined
   for (const [id, members] of blockMembers) {
-    const {offsets, width, height} = blockArrangement(
-      members.map(card => byId.get(card)!),
-      direction,
-    )
-    blocks.set(id, {members, offsets})
-    blockNodes.set(id, {id, kind: 'pk-block', width, height})
+    const cards = members.map(card => byId.get(card)!)
+    const gridded = median !== undefined && cards.every(card => (card.width ?? cardWidth) <= median + 0.5)
+    const arranged = blockArrangement(cards, direction, gridded ? median + nodeSpacing : undefined)
+    blocks.set(id, {members, arranged, nodes: cards, gridded})
+    blockNodes.set(id, {id, kind: 'pk-block', width: arranged.width, height: arranged.height})
     // Where the reference layout had its cards: their middle.
     const points = members.map(card => given.get(card)).filter(point => point !== undefined)
     if (points.length) {

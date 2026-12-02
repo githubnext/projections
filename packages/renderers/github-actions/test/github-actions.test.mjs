@@ -340,6 +340,23 @@ test('a card with one arrow slides into line with its other end, and the arrow r
     out.routes.get('t').map(point => point.x),
     [200, 200, 200, 200],
   )
+  // Two cards competing for one place: whichever edge comes first in ID order wins, whatever the input order.
+  const competing = jogging({x: 420, y: 40})
+  competing.sizes.set('b', {width: 120, height: 60})
+  competing.layout.routes.set('s', [
+    {x: 420, y: 70},
+    {x: 420, y: 110},
+    {x: 220, y: 110},
+    {x: 220, y: 150},
+  ])
+  const both = [...competing.edges, {id: 's', from: 'b', to: 'c'}]
+  competing.sizes.set('c', {width: 10, height: 10})
+  competing.layout.points.set('c', {x: 220, y: 155})
+  const places = [both, both.toReversed()].map(order => {
+    const placed = straighten(competing.layout, order, competing.sizes)
+    return [placed.points.get('trigger'), placed.points.get('b')]
+  })
+  assert.deepEqual(places[0], places[1])
   // The layout is shared: the original is untouched.
   assert.deepEqual(layout.points.get('trigger'), {x: 300, y: 40})
 })

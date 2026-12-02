@@ -101,9 +101,11 @@ export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], si
   const points = new Map(layout.points)
   const routes = new Map(layout.routes)
   const byId = new Map(edges.map(edge => [edge.id, edge]))
-  // From the top of the drawing down, so a card slid into line is where the cards below it line up with.
+  // From the top of the drawing down, so a card slid into line is where the cards below it line up with; edges at one
+  // height by ID, so the result doesn't depend on the order the relationships came in.
   const top = (edge: LayoutEdge) => layout.points.get(edge.from)?.y ?? 0
-  for (const edge of edges.toSorted((a, b) => top(a) - top(b))) {
+  const order = (a: LayoutEdge, b: LayoutEdge) => top(a) - top(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  for (const edge of edges.toSorted(order)) {
     if (layout.shared.has(edge.id)) continue
     const route = routes.get(edge.id)
     const start = route?.[0],

@@ -538,8 +538,8 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     assert!(ids.contains(&"prisma-schema"), "{ids:?}");
     // Fixtures describe other systems.
     assert!(!ids.contains(&"terraform-infrastructure"), "{ids:?}");
-    // Specific detections come before the ones every repository matches.
-    assert!(ids.iter().position(|id| *id == "prisma-schema") < ids.iter().position(|id| *id == "repository-map"));
+    // Demonstrations that apply to every repository are never proposed.
+    assert!(!ids.contains(&"repository-map") && !ids.contains(&"code-statistics"), "{ids:?}");
     let prisma = candidates.iter().find(|item| item["id"] == "prisma-schema").unwrap();
     assert_eq!(prisma["basis"]["examples"][0], "db/schema.prisma");
     assert_eq!(prisma["requiresTrust"], false);
@@ -640,9 +640,6 @@ fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_tree
     assert_eq!(release["extractor"], "github-actions-jobs");
     assert_eq!(release["definition"]["inputs"]["workflowPath"], ".github/workflows/release.yaml");
     assert_eq!(release["title"], "GitHub Actions jobs: release.yaml");
-    let map = candidates.iter().find(|item| item["id"] == "repository-map").unwrap();
-    assert_eq!(map["definition"]["inputs"]["exclude"], json!([".repos/**"]));
-    assert_eq!(map["basis"]["skipped"], 1);
 
     // The trial runs with its input, and adopting it writes the input.
     succeed(cli(root, &["adopt", "github-actions-jobs-ci", "--bookmarks", "0"]));
@@ -836,6 +833,15 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     // Adopting again never replaces the file; unknown IDs name the candidates.
     assert!(fail(cli(root, &["adopt", "prisma-schema"])).contains("already adopted"));
     assert!(fail(cli(root, &["adopt", "nope", "--bookmarks", "0"])).contains("prisma-schema"));
+    // A built-in extractor explore doesn't propose is adopted by name, from its template.
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "repository-map", "--json"]))).unwrap();
+    assert_eq!(adopted["bookmarked"][0]["id"], "repository-map-pr-7", "{adopted}");
+    let map = read(root, ".github/projections/repository-map.json");
+    assert_eq!(
+        (map["extractor"].as_str(), map["renderer"].as_str()),
+        (Some("repository-map"), Some("file-packing"))
+    );
+    assert!(fail(cli(root, &["adopt", "repository-map"])).contains("already adopted"));
 
     // Where the CI step goes is the person's decision: nothing writes a workflow, and
     // the removed command says where its guide is.

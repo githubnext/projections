@@ -1431,7 +1431,7 @@
               "type": "integer"
             },
             "projections": {
-              "description": "The candidates to adopt (explore lists them)",
+              "description": "The candidates to adopt (explore lists them), or built-in extractor IDs the person named",
               "items": {
                 "description": "A projection ID",
                 "maxLength": 100,

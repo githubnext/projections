@@ -119,7 +119,7 @@ test('a view that is not selectable passes no selection or hover either way, and
   assert.deepEqual(
     sent.slice(-3).map(({type, id, selectable}) => ({type, id, selectable})),
     [
-      {type: 'environment', id: undefined, selectable: undefined},
+      {type: 'environment', id: undefined, selectable: true},
       {type: 'select', id: 'a', selectable: undefined},
       {type: 'hover', id: 'a', selectable: undefined},
     ],
@@ -136,4 +136,23 @@ test('a view that is not selectable passes no selection or hover either way, and
   frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
   answer({type: 'select', id: 'a'})
   assert.equal(events.filter(event => event.type === 'select').length, 1)
+})
+
+test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {
+  const {frame, sent, answer, init} = setup()
+  answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  frame.setInit({...init(2), selectable: false})
+  frame.select('a')
+  frame.setInit({...init(3), selectable: true})
+  assert.deepEqual(
+    sent.slice(-2).map(({type, id, selectable}) => ({type, id, selectable})),
+    [
+      {type: 'init', id: undefined, selectable: true},
+      {type: 'select', id: 'a', selectable: undefined},
+    ],
+  )
+  // Selectable by the host's environment: an init that says otherwise doesn't take it away.
+  frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
+  frame.setInit({...init(4), selectable: false})
+  assert.equal(inits(sent).at(-1).selectable, true)
 })

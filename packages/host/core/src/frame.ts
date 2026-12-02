@@ -17,7 +17,7 @@ import {HeightRequests, MessageGate} from './frame/admission.js'
 import {ProgressFlow} from './frame/progress-flow.js'
 import {initMessage, replay, selectMessage} from './frame/replay.js'
 import {fillStyle, frameElement, frameUrl, nonce, observeViewport, viewportOf} from './frame/element.js'
-import {environmentOf, outgoing, selectableChange, unselectable} from './frame/environment.js'
+import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
@@ -122,6 +122,7 @@ export class RendererFrame {
   setInit(init: InitPayload, progress?: ProgressPayload): void {
     // A new init (refreshed documents, a new focus) keeps the environment the host set since, such as the theme tokens
     // that say what covers the frame, which the host doesn't send again while they're unchanged.
+    const was = this.init
     this.init = this.environment ? {...init, ...this.environment} : init
     this.progress = progress
     this.flow.reset()
@@ -130,6 +131,7 @@ export class RendererFrame {
     this.gate.generation++
     if (this.status !== 'ready') return
     this.send(initMessage(init, this.capabilities, this.gate.generation))
+    this.reconcile(was)
     if (progress) this.setProgress(progress)
   }
 
@@ -185,14 +187,11 @@ export class RendererFrame {
   }
 
   setEnvironment(environment: RendererEnvironment): void {
-    this.environment = environment
+    this.environment = keptEnvironment(environment)
     const was = this.init
-    // An environment without `selectable` makes the view selectable again.
-    const {selectable: _selectable, ...init} = was
-    this.init = {...init, ...environment}
+    this.init = {...was, ...this.environment}
     this.send({type: 'environment', ...environment})
-    const held = {selection: this.selection, path: this.selectionPath, hovered: this.hovered, hover: Boolean(this.capabilities?.hover)}
-    for (const message of selectableChange(was, this.init, held)) this.post(message)
+    this.reconcile(was)
   }
 
   focus(): void {
@@ -228,6 +227,12 @@ export class RendererFrame {
     this.flow.dispose()
     this.resize?.disconnect()
     this.iframe.remove()
+  }
+
+  /** Clears or replays the selection and hover when the view's `selectable` changed from `was` (`selectableChange`). */
+  private reconcile(was: InitPayload): void {
+    const held = {selection: this.selection, path: this.selectionPath, hovered: this.hovered, capabilities: this.capabilities}
+    for (const message of selectableChange(was, this.init, held)) this.post(message)
   }
 
   private send(message: HostMessage): void {

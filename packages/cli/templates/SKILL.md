@@ -746,7 +746,7 @@ width and in dark mode, and check:
 4. Does any line mix more than two treatments (font, color, weight)?
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
-7. In the diff, is color only on what changed?
+7. In the diff, is change color only on what changed?
 
 Fix what fails, redraw and check again before showing the person.
 

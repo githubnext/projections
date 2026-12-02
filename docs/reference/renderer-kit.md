@@ -189,6 +189,14 @@ Whether to draw it is the caller's policy, and drawing it should be reported.
 | `crossed` | `"crossed": Array<number>` | The indices in `obstacles` of the cards `least` crosses. |
 | `least` | `"least": BoxEdge` | The candidate route that overlaps the obstacles least. |
 
+### `blockMinimum`
+
+```ts
+blockMinimum: 6
+```
+
+The fewest siblings wrapped into a block: fewer stand in their layer's row, as wide as a few cards.
+
 ### `BorderWidths`
 
 ```ts
@@ -1305,6 +1313,15 @@ edgeArrowHeadLength: 8.5
 
 The arrowhead's length from tip to base (see `arrowHeadLength`); paths from `boxEdge` end this far short of the card.
 
+### `edgeEnd`
+
+```ts
+edgeEnd(node: TransitionNode, block: TransitionBlock | undefined): TransitionNode
+```
+
+Where a relationship of a block's card ends (see `GraphLayout.blocks`): on the block's tray, which fades but never
+scales as an arriving card does (`cardBox`); any other ends on its card.
+
 ### `edgeKind`
 
 ```ts
@@ -1734,6 +1751,7 @@ What a graph transition draws at one progress (see `GraphTransition`), in layout
 
 | Member | Signature | Description |
 |---|---|---|
+| `blocks` | `"blocks": Array<TransitionBlock>` | Sibling blocks visible at this progress, drawn under their cards. |
 | `edges` | `"edges": Array<TransitionEdge>` | Relationships visible at this progress; a rewired one may appear twice, its old and new routes crossfading. |
 | `height` | `"height": number` | The drawing's height, interpolated between the layouts the frame moves between. |
 | `junctions` | `"junctions": Array<Point>` | Join/split points of shared-prerequisite stages, when the frame is settled on a layout that has them. |
@@ -1751,6 +1769,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 | Member | Signature | Description |
 |---|---|---|
 | `alignment` | `"alignment": "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How this layout placed its cards (see `GraphLayoutOptions.alignment`). |
+| `blocks` | `"blocks": Map<string, LayoutBlock>` | Sibling blocks by block ID: many cards that share every relationship, wrapped into a grid of lines in one place in their layer (see `GraphLayoutOptions.blocks`). Their relationships' routes are the block's: one from each source into the block's in face, one from its out face to each target, shared by every card in it. |
 | `groups` | `"groups": Map<string, Array<string>>` | Compound module boundaries and their direct members. |
 | `height` | `"height": number` | The height of the drawing, everything in it, its padding included. |
 | `junctions` | `"junctions": Array<Point>` | Join/split points of shared-prerequisite stages (see `GraphLayoutOptions.junctions`). |
@@ -1773,6 +1792,7 @@ How `layoutGraph` lays out a graph; every option has a default.
 | Member | Signature | Description |
 |---|---|---|
 | `alignment` | `"alignment"?: "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How to place the cards (see `GraphLayout.alignment`); chosen when absent. A transition passes its union's, so every step places its cards alike, in one ELK run. |
+| `blocks` | `"blocks"?: ReadonlyMap<string, Array<string>>` | The blocks of a reference layout (`GraphLayout.blocks`, by block ID, their cards in order). Without it, a layout wraps every `blockMinimum` or more cards that share all their relationships (the same sources and targets, kinds and bundles) into a block; with it, only cards one of these held, two or more still alike, so a transition's steps keep their union's blocks. |
 | `boundaries` | `"boundaries"?: ReadonlySet<string>` | Compound boundaries that stay boundaries even when nothing is left in them (see `moduleGroups`): a transition passes its union's, so no boundary turns into a card between steps. |
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries: `true` for `module`s (architecture), or the entity kinds that may become boundaries (infrastructure: modules, resource groups, parent resources). |
 | `hints` | `"hints"?: ReadonlyMap<string, Point>` | Where cards were in a reference layout. ELK then keeps that order within each layer (semi-interactive crossing minimization) and still minimizes the crossings of long edges. Transitions pass their union layout, so cards keep their relative places from step to step. |
@@ -2040,6 +2060,22 @@ layerGap: number
 ```
 
 Space between layers: room for a route's tail stub, two full turns (`routeRadius`) and its arrowhead's lead-in.
+
+### `LayoutBlock`
+
+```ts
+interface LayoutBlock extends Point
+```
+
+A laid-out block: its centre and size, like a card's, and its cards in reading order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `height` | `"height": number` | The tray's height, its caption and padding included. |
+| `members` | `"members": Array<string>` | Its cards' IDs, in reading order. |
+| `width` | `"width": number` | The tray's width, its padding and any overhang into the columns' gaps included. |
+| `x` | `"x": number` | Distance rightward. |
+| `y` | `"y": number` | Distance downward. |
 
 ### `LayoutEdge`
 
@@ -3638,6 +3674,25 @@ trackSpacing: 10
 ```
 
 Space between the crossing runs of S routes that share a gap and would otherwise lie on one another.
+
+### `TransitionBlock`
+
+```ts
+interface TransitionBlock extends Point
+```
+
+A sibling block in a frame (see `GraphLayout.blocks`): the tray its cards sit in, its centre and size in layout units,
+and how present it is: as present as its most present card, faded while a move goes to or from a layout without it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `height` | `"height": number` | The tray's height, interpolated between the layouts the frame moves between. |
+| `key` | `"key": string` | The block's ID, the same in every layout that has it. |
+| `members` | `"members": Array<string>` | Its cards' entity row IDs, in reading order. |
+| `opacity` | `"opacity": number` | How present the tray is, 0 to 1: as present as its most present card. |
+| `width` | `"width": number` | The tray's width, interpolated between the layouts the frame moves between. |
+| `x` | `"x": number` | Distance rightward. |
+| `y` | `"y": number` | Distance downward. |
 
 ### `TransitionEdge`
 

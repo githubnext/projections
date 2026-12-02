@@ -97,7 +97,8 @@ mounts and coordinates the sandboxed frames for the active comparison mode:
   between the selected item's anchors. For read-only views such as embeds or
   static images, pass `selectable: false`. Every pane receives that setting in
   its environment, renderers do not reserve space for selection UI, and frames
-  exchange no selection or hover messages.
+  exchange no selection or hover messages. The controller's `select` and `hover`
+  do nothing, and the table and text views show row names as plain text.
 - **Swipe** stacks both panes behind an accessible divider, placing the before
   label at the top left and the after label at the top right above both layers.
 - **Diff** mounts one frame with `comparisonMode: 'diff'` in `init` and sends no

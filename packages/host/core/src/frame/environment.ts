@@ -16,9 +16,12 @@ export function unselectable(init: InitPayload, message: HostMessage | RendererM
 
 /**
  * A message as the frame sends it, or undefined when it isn't sent (`unselectable`). An init or environment says how
- * the frame is sized: it follows the renderer's height unless it fills its container.
+ * the frame is sized (it follows the renderer's height unless it fills its container) and whether the view is
+ * selectable as the frame has it, so a new init after `setEnvironment` keeps what the frame enforces.
  */
 export function outgoing(message: HostMessage, init: InitPayload, fill: boolean): HostMessage | undefined {
   if (unselectable(init, message)) return undefined
-  return message.type === 'init' || message.type === 'environment' ? {...message, sizing: fill ? 'fill' : 'content'} : message
+  if (message.type !== 'init' && message.type !== 'environment') return message
+  const {selectable: _selectable, ...rest} = message
+  return {...rest, sizing: fill ? 'fill' : 'content', ...(init.selectable === undefined ? {} : {selectable: init.selectable})}
 }

@@ -332,6 +332,8 @@ export interface ProjectionController {
   summaryFilter: SummaryFilter | null
   /** Whether side by side draws the connector between the selected item's panes. */
   connector: boolean
+  /** Whether anything can be selected in the view (`ProjectionOptions.selectable`): `false`, `select` and `hover` do nothing. */
+  selectable: boolean
   search: string
   selectedId: string | null
   /** The selected row with the targets it presents, and the specific target when one was chosen. */
@@ -389,12 +391,13 @@ export interface ProjectionController {
   setSummaryFilter: (filter: SummaryFilter | null) => void
   setConnector: (connector: boolean) => void
   setSearch: (query: string) => void
-  /** Selects a presented row by its selection ID (`null` clears the selection). */
+  /** Selects a presented row by its selection ID (`null` clears the selection). Nothing, where the view isn't selectable. */
   select: (id: string | null) => void
   /**
    * Selects the row presenting a target in every pane and view, and reports
    * whether it is present. A target with a `path` the item lacks selects the
-   * item and reports `property`. An absent target leaves the selection unchanged.
+   * item and reports `property`. An absent target leaves the selection unchanged, as does any where the view isn't
+   * selectable.
    */
   selectTarget: (target: ProjectionTarget) => TargetResolution
   /** Where a target is presented, without selecting it. */

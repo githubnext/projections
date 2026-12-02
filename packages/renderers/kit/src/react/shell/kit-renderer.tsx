@@ -77,7 +77,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const partOf = useCallback((id: string) => owners.get(id), [owners])
   // In a view where nothing can be selected (the host says so for every pane alike), clicks and hover select nothing.
   const selectable = (renderer.environment ?? init)?.selectable !== false
-  const selecting = useSelection(client, {selection, selectionVersion}, root, interactive && selectable, partOf)
+  const selecting = useSelection(client, {selection, selectionVersion}, root, interactive, partOf, selectable)
   const selected = selectable ? selecting.selected : null
   const {setSelection} = selecting
   const onSelect = selectable ? selecting.onSelect : ignoreSelect

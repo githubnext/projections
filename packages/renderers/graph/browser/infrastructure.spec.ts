@@ -211,6 +211,11 @@ test('in a view where nothing can be selected, there is no focus strip and a cli
   await renderer.measure('settle')
   await expect(renderer.frame.locator('.receded')).toHaveCount(0)
   await expect(renderer.frame.locator('.graph-node.selected')).toHaveCount(0)
+  // Cards that only select are pictures, not controls; the host's filter still recedes what it leaves out.
+  await expect(renderer.frame.locator('.graph-node[role="button"], .edge-hit[role="button"]')).toHaveCount(0)
+  await renderer.filter({query: '', changesOnly: false, ids: [database]})
+  await expect(renderer.frame.locator(`.graph-node[data-entity-id="${database}"]`)).not.toHaveAttribute('data-projections-filtered')
+  await expect(renderer.frame.locator('.graph-node[data-projections-filtered]').first()).toBeAttached()
   await expect(renderer.frame.locator('.graph-footer')).toHaveCount(0)
 })
 

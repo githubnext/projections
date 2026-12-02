@@ -248,7 +248,10 @@ export function createDerive(primitives: ProjectionPrimitives) {
 
     const selection = selectionFor(selectedId, rows, subject, interaction.pinned)
     const selectedPath = pathsOf(selection)
+    // Where nothing can be selected, neither the host's views nor its frames select or hover.
+    const selectable = options.selectable !== false
     const selectRow = (id: string | null, target?: ProjectionTarget) => {
+      if (!selectable) return
       interact({type: 'selected', rowId: id, target})
       request('selectedId', id)
     }
@@ -310,6 +313,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       summary,
       summaryFilter: filters.summaryFilter,
       connector: value('connector'),
+      selectable,
       search: filters.search,
       selectedId,
       selection,
@@ -354,7 +358,9 @@ export function createDerive(primitives: ProjectionPrimitives) {
       activateAnnotation,
       anchorFor: (rowId, side) =>
         anchorOf(interaction.anchors, primitives.frames, selection, rowId === undefined ? selectedId : rowId, side),
-      hover: id => interact({type: 'hovered', rowId: id}),
+      hover: id => {
+        if (selectable) interact({type: 'hovered', rowId: id})
+      },
       setRenderer: name => {
         if (renderers.some(entry => entry.name === name)) request('rendererName', name)
       },

@@ -99,3 +99,23 @@ test('a renderer that echoes no generation is taken at its word, as before', () 
   answer({type: 'rendered', progress: 0.5})
   assert.equal(frame.renderedProgress, 0.5)
 })
+
+test('a view that is not selectable passes no selection or hover either way, and every init says so', () => {
+  const {frame, events, sent, answer, init} = setup()
+  answer({type: 'ready', capabilities: {changeHighlighting: 'supported', hover: true}})
+  frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en', selectable: false})
+  // A new document without `selectable` keeps what the frame enforces.
+  frame.setInit(init(2))
+  assert.equal(inits(sent).at(-1).selectable, false)
+  frame.select('a')
+  frame.hover('a')
+  assert.equal(sent.filter(message => message.type === 'select' || message.type === 'hover').length, 0)
+  answer({type: 'select', id: 'a'})
+  answer({type: 'hover', id: 'a'})
+  assert.equal(events.filter(event => event.type === 'select' || event.type === 'hover').length, 0)
+  // Selectable again: both pass.
+  frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
+  assert.equal('selectable' in sent.at(-1), false)
+  answer({type: 'select', id: 'a'})
+  assert.equal(events.filter(event => event.type === 'select').length, 1)
+})

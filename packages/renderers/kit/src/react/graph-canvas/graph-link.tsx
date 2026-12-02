@@ -1,4 +1,5 @@
 // A relationship as drawn: its hit target and emphasised line, and its arrowhead and origin dot over the cards.
+import type {KeyboardEvent} from 'react'
 import {relationshipLabel} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
@@ -123,6 +124,8 @@ export function GraphLink({
   const {props, diff} = drawing
   const menu = edge.shared
   const synthetic = props.synthetic?.(edge.id) ?? false
+  // Where nothing can be selected, only a synthetic relationship (its own action) is a control.
+  const control = synthetic || drawing.selectable
   // A selected or hovered card's relationships, drawn again over the others (`raisedLinks`).
   const incident = [props.selectedId, props.hoveredId].some(id => id !== null && (id === edge.fromId || id === edge.toId))
   // A relationship's annotation badge sits at its target end, clear of the source card's status footer.
@@ -142,22 +145,26 @@ export function GraphLink({
       <path
         d={arrow.d}
         className="edge-hit"
-        role="button"
-        tabIndex={0}
-        aria-haspopup={menu ? 'menu' : undefined}
-        aria-expanded={menu ? sharedOpen : undefined}
-        aria-label={`Inspect relationship ${name}${props.comparing ? `, ${edgeDescription(edge)}` : ''}`}
-        onClick={() => inspect(edge)}
-        onPointerEnter={() => onPointer?.(true)}
-        onPointerLeave={() => onPointer?.(false)}
-        onFocus={() => onFocusChange?.(true)}
-        onBlur={() => onFocusChange?.(false)}
-        onKeyDown={event => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            inspect(edge)
-          }
-        }}
+        aria-label={`${control ? 'Inspect relationship' : 'Relationship'} ${name}${props.comparing ? `, ${edgeDescription(edge)}` : ''}`}
+        {...(control
+          ? {
+              role: 'button',
+              tabIndex: 0,
+              'aria-haspopup': menu ? 'menu' : undefined,
+              'aria-expanded': menu ? sharedOpen : undefined,
+              onClick: () => inspect(edge),
+              onPointerEnter: () => onPointer?.(true),
+              onPointerLeave: () => onPointer?.(false),
+              onFocus: () => onFocusChange?.(true),
+              onBlur: () => onFocusChange?.(false),
+              onKeyDown: (event: KeyboardEvent) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  inspect(edge)
+                }
+              },
+            }
+          : {role: 'img'})}
       >
         <title>{name}</title>
       </path>

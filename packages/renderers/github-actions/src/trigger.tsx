@@ -5,7 +5,6 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {entries, triggerEvents, type Entry, type TriggerEvent} from './model.js'
 import {code, Single, Value, Values, type Frame} from './values.js'
-import {Title} from './header.js'
 
 /** Filters in words. */
 const filterWords: Readonly<Record<string, string>> = {
@@ -77,7 +76,7 @@ function Event({
         return items.length ? (
           <dd key={key} className="gha-filter">
             <span className="gha-filter-key">{filterWords[key] ?? key}</span>
-            <Values items={items} frame={frame} strength={strength} />
+            <Values items={items} frame={frame} strength={strength} label={filterWords[key] ?? key} />
           </dd>
         ) : null
       })}
@@ -100,20 +99,19 @@ export function TriggerCard({row, frame}: {row: EntityChange<Entity>; frame: Fra
   return (
     <EntityCard
       id={row.id}
+      kind="Triggers"
       label={
-        <Title kind="Triggers">
-          {row.before && row.after && before.workflow !== after.workflow ? (
-            <Single
-              before={before.workflow ?? 'Workflow'}
-              after={after.workflow ?? 'Workflow'}
-              frame={frame}
-              strength={strength}
-              render={text => text}
-            />
-          ) : (
-            (shown.workflow ?? 'Workflow')
-          )}
-        </Title>
+        row.before && row.after && before.workflow !== after.workflow ? (
+          <Single
+            before={before.workflow ?? 'Workflow'}
+            after={after.workflow ?? 'Workflow'}
+            frame={frame}
+            strength={strength}
+            render={text => text}
+          />
+        ) : (
+          (shown.workflow ?? 'Workflow')
+        )
       }
       selected={frame.props.selectedId === row.id}
       onSelect={frame.props.onSelect}

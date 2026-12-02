@@ -148,7 +148,7 @@ test('cards say what starts the workflow, what each job runs on and uses, and it
   assert.match(build, /6 runs/u)
   assert.match(build, /title="Build on macos-15 for 10.0 TransparentCompiler"/u)
   // The name only a run can spell is shown as its pattern, the matrix values as placeholders.
-  assert.match(build, /class="gha-placeholder"[^>]*>os</u)
+  assert.match(build, /class="pk-slot"[^>]*>os</u)
 })
 
 test('the summary counts the runs the matrices start', async () => {
@@ -273,7 +273,7 @@ test('filters keep every pattern in order: a repeated one can leave, and a reord
   const row = model.entities.find(item => item.id === 'trigger:on')
   const markup = renderToStaticMarkup(createElement(TriggerCard, {row, frame}))
   const marked = tag =>
-    [...markup.matchAll(new RegExp(`<${tag} class="gha-value"[^>]*>.*?<code[^>]*>([^<]*)</code>`, 'gu'))].map(match => match[1])
+    [...markup.matchAll(new RegExp(`<${tag} class="pk-value-mark"[^>]*>.*?<code[^>]*>([^<]*)</code>`, 'gu'))].map(match => match[1])
   assert.deepEqual(marked('del'), ['main', 'nightly', 'src/**'])
   assert.deepEqual(marked('ins'), ['nightly', 'main'])
 })
@@ -284,9 +284,10 @@ test('with highlighting off the diff still marks a change, its hue faded to neut
     0,
   )
   const row = model.entities.find(item => item.id === 'trigger:on')
+  const markup = renderToStaticMarkup(createElement(TriggerCard, {row, frame}))
   assert.match(
-    renderToStaticMarkup(createElement(TriggerCard, {row, frame})),
-    /<ins class="gha-value" data-change-hue="added" style="--emphasis:0">/u,
+    markup,
+    /<ul class="pk-value-list"[^>]*style="--emphasis:0"><li class="pk-value-item">.*?<ins class="pk-value-mark" data-change="added">/u,
   )
 })
 
@@ -309,9 +310,12 @@ test('a matrix diff says in words which runs and values leave', async () => {
   const markup = renderToStaticMarkup(createElement(JobCard, {row: model.entities.find(item => item.id === 'job:build'), frame}))
   assert.match(
     markup,
-    /<th scope="col"><span class="gha-axis-value pk-region" data-change="removed"><code[^>]*><span class="sr-only">removed: <\/span>/u,
+    /<th scope="col"><span class="pk-matrix-value pk-region" data-change="removed"><span class="pk-label pk-diff-text" data-projections-identifier=""><span class="sr-only">Removed: <\/span>/u,
   )
-  assert.match(markup, /data-change="removed"[^>]*>(?:(?!<\/span><\/span>).)*<span class="sr-only">removed: /u)
+  assert.match(
+    markup,
+    /<span class="pk-matrix-cell pk-region"[^>]* data-change="removed">(?:<span class="pk-matrix-content.*?<\/span>)?<span class="sr-only">Removed: /u,
+  )
 })
 
 /** A laid-out graph: a trigger over job `a` (the arrow's end at 200, off the trigger's middle), and `b` beside it. */

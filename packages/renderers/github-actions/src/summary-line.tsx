@@ -38,7 +38,7 @@ export function MatrixFacts({view, frame, strength}: {view: MatrixView | undefin
   if (view.kind === 'exceeds') {
     return (
       <Row title="Matrix">
-        <Values items={view.dimensions} frame={frame} strength={strength} />{' '}
+        <Values items={view.dimensions} frame={frame} strength={strength} label="Matrix" />{' '}
         <span className="gha-note">more than {view.limit} runs, not expanded</span>
       </Row>
     )
@@ -51,7 +51,7 @@ export function MatrixFacts({view, frame, strength}: {view: MatrixView | undefin
   }))
   return (
     <Row title="Every run">
-      <Values items={items} frame={frame} strength={strength} render={pair} separator="·" />
+      <Values items={items} frame={frame} strength={strength} render={pair} separator="·" label="Every run" />
     </Row>
   )
 }
@@ -73,7 +73,10 @@ export function summary(view: MatrixView | undefined, before: JobData, after: Jo
     })
   }
   if (view && view.policy.length > 0) {
-    parts.push({key: 'policy', node: <Values items={view.policy} frame={frame} strength={strength} render={text => <span>{text}</span>} />})
+    parts.push({
+      key: 'policy',
+      node: <Values items={view.policy} frame={frame} strength={strength} render={text => <span>{text}</span>} label="Policy" />,
+    })
   }
   if (timeout(before) !== undefined || timeout(after) !== undefined) {
     parts.push({

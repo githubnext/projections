@@ -3,7 +3,7 @@
 // its condition, environment, container and services), then its matrix's runs.
 import type {ReactNode} from 'react'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {EntityCard} from '@githubnext/projections-renderer-kit/react'
+import {EntityCard, Facts as FactList} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {entries, hasExpression, jobData, revision, shortRef, type JobData} from './model.js'
@@ -12,7 +12,7 @@ import {runnerKey} from './runs.js'
 import {Row, Single, Values, type Frame} from './values.js'
 import {Spelled, Template} from './text.js'
 import {Runs} from './matrix.js'
-import {Subtitle, Title} from './header.js'
+import {subtitle} from './header.js'
 import {MatrixFacts, plural, summary} from './summary-line.js'
 
 interface Item {
@@ -83,7 +83,7 @@ function Steps({before, after, frame, strength}: {before: JobData; after: JobDat
   const words = (count: number) => (count > 0 ? `${items.length ? 'and ' : ''}${plural(count, 'run step', 'run steps')}` : undefined)
   return (
     <Row title="Steps">
-      {items.length > 0 && <Values items={items} frame={frame} strength={strength} render={action} />}
+      {items.length > 0 && <Values items={items} frame={frame} strength={strength} render={action} label="Steps" />}
       {counts && (
         <span className="gha-note">
           <Single before={words(was)} after={words(is)} frame={frame} strength={strength} render={text => text} />
@@ -112,7 +112,7 @@ function Facts({
     const items = entries(read(before), read(after), frame.side)
     return items.length ? (
       <Row key={title} title={title}>
-        <Values items={items} frame={frame} strength={strength} {...(render ? {render} : {})} />
+        <Values items={items} frame={frame} strength={strength} label={title} {...(render ? {render} : {})} />
       </Row>
     ) : null
   }
@@ -125,7 +125,7 @@ function Facts({
     ) : null
   }
   return (
-    <dl className="gha-facts">
+    <FactList className="gha-facts" label="Job facts">
       {single('Calls', job => job.uses, spelled)}
       {list('Runs on', runnerItems, runner)}
       <Steps before={before} after={after} frame={frame} strength={strength} />
@@ -137,7 +137,7 @@ function Facts({
       {single('Environment', job => job.environment, spelled)}
       {single('Container', job => job.container, spelled)}
       {list('Services', job => job.services.map(name => ({key: name, text: name})))}
-    </dl>
+    </FactList>
   )
 }
 
@@ -177,7 +177,9 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
   return (
     <EntityCard
       id={row.id}
-      label={<Title kind={kind(shown)}>{name}</Title>}
+      kind={kind(shown)}
+      label={name}
+      subtitle={subtitle(summary(view, before, after, frame, marked))}
       {...(entity.label !== key ? {identifier: key} : {})}
       selected={frame.props.selectedId === row.id}
       onSelect={frame.props.onSelect}
@@ -188,7 +190,6 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
       // A modified job says what changed inside it; while it shows, the card stays neutral so change colors never nest.
       holdsChanges={changed && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}
     >
-      <Subtitle parts={summary(view, before, after, frame, marked)} />
       <Facts before={before} after={after} view={view} frame={frame} strength={marked} />
       {view?.kind === 'grid' && <Runs view={view} frame={frame} strength={marked} job={key} />}
     </EntityCard>

@@ -1,11 +1,10 @@
 // What every card reads (the frame) and how it writes values: plain text, identifiers in monospace, each change in its
 // hue with its sign, struck through when it leaves, old → new when it changes in place. No pills: a card reads as text.
 import type {ReactNode} from 'react'
-import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {Fact, ValueChange, ValueList, ValueMark, type RendererProps, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entry, Mark, Side} from './model.js'
-import type {Style} from './stage.js'
 
 /** What every card reads: the host's props, the revision shown and how strongly a change shows. */
 export interface Frame {
@@ -29,49 +28,27 @@ export const code = (text: string) => (
   </code>
 )
 
-const signs: Partial<Record<Mark, string>> = {added: '+', removed: '−'}
 const words: Partial<Record<Mark, string>> = {added: 'added: ', removed: 'removed: '}
 
 /** A shown mark in words, for assistive technology: what color and dashes say. */
 export const spoken = (mark: Mark) => (mark === 'unchanged' ? '' : (words[mark] ?? 'changed: '))
 
-/** One value, marked: its sign in the diff (a pane hides it), its change in words for assistive technology. */
+/** How strongly a change shows in this frame: the diff follows the host's highlighting, a pane the job's emphasis. */
+const emphasisIn = (frame: Frame, strength: number) => (frame.side === 'diff' ? frame.props.highlighting : strength)
+
+/** One value, marked (the kit's `ValueMark`): its sign in the diff (a pane hides it), its change in words. */
 export function Value({mark, frame, strength, children}: {mark: Mark; frame: Frame; strength: number; children: ReactNode}) {
   const shown = shownMark(mark, frame, strength)
-  if (shown === 'unchanged') return <span className="gha-value">{children}</span>
-  const Tag = shown === 'removed' ? 'del' : shown === 'added' ? 'ins' : 'span'
-  // The diff always marks a change; with highlighting off its hue fades to neutral.
-  const style: Style = {'--emphasis': frame.side === 'diff' ? frame.props.highlighting : strength}
   return (
-    <Tag className="gha-value" data-change-hue={shown} style={style}>
-      <span className="sr-only">{spoken(shown)}</span>
-      {frame.side === 'diff' && signs[shown] !== undefined && (
-        <span className="gha-sign" aria-hidden="true">
-          {signs[shown]}
-        </span>
-      )}
+    <ValueMark change={shown} sign={frame.side === 'diff'} emphasis={emphasisIn(frame, strength)}>
       {children}
-    </Tag>
+    </ValueMark>
   )
 }
 
-/** A value that changed in place: the old one struck through, then the new one. */
+/** A value that changed in place, as text: the old one struck through, then the new one. */
 export function Changed({before, after}: {before: ReactNode; after: ReactNode}) {
-  return (
-    <span className="gha-value-change">
-      <del className="gha-value" data-change-hue="removed">
-        <span className="sr-only">was </span>
-        {before}
-      </del>
-      <span className="gha-arrow-text" aria-hidden="true">
-        →
-      </span>
-      <ins className="gha-value" data-change-hue="added">
-        <span className="sr-only">, now </span>
-        {after}
-      </ins>
-    </span>
-  )
+  return <ValueChange variant="text" before={before} after={after} />
 }
 
 /** One entry as it reads in this frame: old → new in the diff when it changed in place, else marked. */
@@ -96,14 +73,15 @@ export function EntryValue({
   )
 }
 
-/** Entries as text: on one line, comma-separated, or one per line. */
+/** Entries as text (the kit's `ValueList`): on one line, comma-separated, or one per line. */
 export function Values({
   items,
   frame,
   strength,
-  render,
+  render = code,
   list = false,
   separator = ',',
+  label,
 }: {
   items: readonly Entry[]
   frame: Frame
@@ -112,26 +90,29 @@ export function Values({
   list?: boolean
   /** Between items on a line: a comma, or a middot for pairs that hold spaces of their own. */
   separator?: ',' | '·'
+  /** The list's accessible name. */
+  label: string
 }) {
+  const values: ValueItem[] = items.map(entry =>
+    frame.side === 'diff' && entry.mark === 'modified' && entry.was !== undefined
+      ? {key: entry.key, label: render(entry.text), was: render(entry.was), change: 'modified'}
+      : {key: entry.key, label: render(entry.text), change: shownMark(entry.mark, frame, strength)},
+  )
   return (
-    <span className={list ? 'gha-values gha-list' : 'gha-values'} data-separator={separator === '·' ? 'dot' : 'comma'}>
-      {items.map(entry => (
-        <span key={entry.key} className="gha-item">
-          <EntryValue entry={entry} frame={frame} strength={strength} {...(render ? {render} : {})} />
-        </span>
-      ))}
-    </span>
+    <ValueList
+      items={values}
+      label={label}
+      layout={list ? 'stack' : 'inline'}
+      separator={separator === '·' ? 'dot' : 'comma'}
+      sign={frame.side === 'diff'}
+      emphasis={emphasisIn(frame, strength)}
+    />
   )
 }
 
-/** One fact of a card: its name, then its value, on one baseline. */
+/** One fact of a card (the kit's `Fact`): its name, then its value, on one baseline. */
 export function Row({title, children}: {title: string; children: ReactNode}) {
-  return (
-    <div className="gha-fact">
-      <dt>{title}</dt>
-      <dd>{children}</dd>
-    </div>
-  )
+  return <Fact label={title}>{children}</Fact>
 }
 
 /** One value that may change: old → new in the diff, the side's own in a pane. */

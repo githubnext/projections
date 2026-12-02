@@ -97,7 +97,7 @@ export function DiffView(props: RendererProps) {
                           <Field key={key} name={key}>
                             {field ? (
                               <ValueChange
-                                layout="inline"
+                                variant="text"
                                 before={field.before === undefined ? undefined : formatValue(field.before)}
                                 after={field.after === undefined ? undefined : formatValue(field.after)}
                               />

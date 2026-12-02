@@ -1,5 +1,6 @@
 // Text that may hold expressions: what a run evaluates is drawn as code, never guessed.
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
+import {Slot} from '@githubnext/projections-renderer-kit/react'
 import {hasExpression} from './model.js'
 
 /** A text cut where `pattern` (with one capture group) matches, each part with its offset, which keys it. */
@@ -41,9 +42,9 @@ export function Template({text}: {text: string}) {
       {parts(text, placeholder).map(part => {
         const key = part.match ? /matrix\.([\w-]+)/u.exec(part.text)?.[1] : undefined
         return key !== undefined ? (
-          <span key={part.at} {...identifier} className="gha-placeholder" title={part.text}>
+          <Slot key={part.at} title={part.text}>
             {key}
-          </span>
+          </Slot>
         ) : (
           <Spelled key={part.at} text={part.text} />
         )

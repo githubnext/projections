@@ -28,10 +28,7 @@
   color: var(--muted);
 }
 /* A side-by-side pane tints the entries that differ from the other revision, without the diff's signs. */
-.aw-view:not([data-side='diff']) .pk-chip-sign {
-  display: none;
-}
-/* An entry's words and code spans wrap as one run inside its pill. */
+/* An entry's words and code spans wrap as one run. */
 .aw-words {
   display: inline;
   min-width: 0;

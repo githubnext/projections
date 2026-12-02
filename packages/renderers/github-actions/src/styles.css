@@ -52,31 +52,6 @@
 .gha-node .pk-entity-card-select {
   padding-top: var(--projections-space-3);
 }
-/* The kind above the title, as graph cards draw it; the title one step up from the body and semibold. */
-.gha-node .pk-entity-card-label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.gha-kind {
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
-  font-weight: var(--projections-font-weight-normal);
-}
-.gha-title {
-  font-size: var(--projections-font-size);
-  line-height: var(--projections-line-height-tight);
-}
-.gha-subtitle {
-  margin: var(--projections-space-1) 0 0;
-  padding: 0 var(--projections-space-3);
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
-}
-.gha-subtitle-part + .gha-subtitle-part::before {
-  content: '·';
-  margin: 0 var(--projections-space-2);
-}
 /*
  * A card keeps its surface in every state: a change's tint is layered over it, never put in its place (a card that
  * holds its changes drains the tint to transparent, which would otherwise show the stage through it).
@@ -134,13 +109,6 @@
 .gha-quiet {
   color: var(--muted);
 }
-.gha-dimension {
-  color: var(--muted);
-  font-family: var(--projections-font-family);
-  font-size: var(--projections-font-size-xs);
-  font-weight: var(--projections-font-weight-normal);
-  text-align: start;
-}
 /* What only a run can evaluate: kept as written, set apart in the muted ink, never as a change. */
 .gha-expression {
   color: var(--muted);
@@ -151,86 +119,23 @@
   font-family: var(--projections-font-family);
   font-size: inherit;
 }
-.gha-placeholder {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: calc(1em - 1px);
-}
 .gha-note {
   color: var(--muted);
   font-size: var(--projections-font-size-xs);
 }
-.gha-values + .gha-note {
+.pk-value-list + .gha-note {
   margin-left: var(--projections-space-1);
 }
 .gha-pair-key {
   color: var(--muted);
 }
 
-/* Facts: name and value on one baseline, the names in a column of their own. */
+/* Facts (the kit's `Facts`, which sets them in from the card's sides): at a readable width, the runs a step below. */
 .gha-facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--projections-space-1) var(--projections-space-3);
-  align-items: baseline;
   max-width: 44rem;
-  margin: 0;
-  padding: var(--projections-space-3);
 }
-.gha-fact {
-  display: contents;
-}
-.gha-fact > dt {
-  color: var(--muted);
-}
-.gha-fact > dd {
-  margin: 0;
-  min-width: 0;
-}
-
-/* A list of values: comma-separated on a line, or one per line. */
-.gha-values {
-  display: inline;
-}
-.gha-values[data-separator='comma']:not(.gha-list) > .gha-item + .gha-item::before {
-  content: ', ';
-  color: var(--muted);
-}
-.gha-values[data-separator='dot'] > .gha-item + .gha-item::before {
-  content: ' · ';
-  color: var(--muted);
-}
-.gha-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.gha-list > .gha-values {
-  display: contents;
-}
-.gha-value {
-  text-decoration: none;
-}
-/* A value that arrives or leaves: its change's ink on the text, a sign before it; one that leaves is struck through. */
-/* Arriving: in the change's ink, after its sign. Leaving: struck through in its ink. */
-.gha-value[data-change-hue] {
-  color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), currentcolor);
-}
-del.gha-value {
-  text-decoration: line-through;
-}
-.gha-sign {
-  margin-right: 2px;
-  font-family: var(--font-mono);
-}
-.gha-value-change {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--projections-space-1);
-}
-.gha-arrow-text {
-  color: var(--muted);
+.gha-facts + .gha-matrix {
+  margin-top: var(--projections-space-3);
 }
 
 /* Events: each event's name, then its filters, indented under it. */
@@ -268,55 +173,21 @@ del.gha-value {
   margin: 0 var(--projections-space-3) var(--projections-space-3);
 }
 
-/* A grid of runs: dimension names in words, values in monospace, each run a small quiet region. */
-.gha-panel {
-  margin: 0;
-  border-radius: var(--projections-radius-sm);
-}
-.gha-panel.pk-region[data-change='removed'] {
-  box-shadow: none;
-  outline: var(--stroke) dashed color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), transparent);
-  outline-offset: var(--projections-space-1);
-}
+/* A matrix's caption (one grid of several), a change region when its combination arrives or leaves. */
 .gha-panel-title {
-  margin: 0 0 var(--projections-space-1);
-}
-.gha-grid {
-  border-collapse: separate;
-  border-spacing: var(--projections-space-1);
-  margin: 0;
-}
-.gha-grid th {
-  padding: 0 var(--projections-space-2) 0 0;
-  font-weight: var(--projections-font-weight-normal);
-  text-align: start;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-.gha-grid thead th {
-  padding-bottom: 2px;
-}
-.gha-grid caption {
-  padding-bottom: 2px;
-}
-.gha-grid td {
-  padding: 0;
-  vertical-align: middle;
-}
-/* A value flush with its dimension's name; a changed one takes a small region whose inset never moves its text. */
-.gha-axis-value {
-  display: inline-flex;
   border-radius: var(--projections-radius-sm);
 }
-.gha-axis-value[data-change] {
-  margin: 0 calc(-1 * var(--projections-space-1));
-  padding: 0 var(--projections-space-1);
+/* What a run shows beyond its row and column: its own values, then its runner, quieter. */
+.gha-run-own {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: calc(1em - 1px);
+  line-height: var(--projections-line-height-tight);
 }
-/* Column values sit centered over their cells; row values start the line. */
-.gha-grid thead th:not(.gha-dimension) {
-  padding: 0 var(--projections-space-2) 2px;
-  text-align: center;
-}
+/* A run `include` adds of its own, beside the grids. */
 .gha-run {
   display: flex;
   flex-direction: column;
@@ -335,26 +206,11 @@ del.gha-value {
   line-height: var(--projections-line-height-tight);
   white-space: nowrap;
 }
-/* A run its row and column fully name: a small mark, its name on hover. */
-/* A run its row and column fully name: a small mark, drawn as the cell's background so it centres at any zoom. */
-.gha-run-marked {
-  background-image: radial-gradient(circle, var(--subtle) 2.5px, transparent 3px);
-  background-position: center;
-  background-repeat: no-repeat;
-}
-.gha-run-marked[data-change] {
-  background-image: radial-gradient(circle, var(--pk-change-ink) 2.5px, transparent 3px);
-}
 .gha-run-runner {
   color: var(--muted);
 }
-/* No run here: an excluded combination, on the kit's vacant hatch (a fill, never an edge). */
-.gha-run.gha-vacant {
-  background: var(--pk-vacant);
-  box-shadow: none;
-}
-/* Removed regions are dashed, and only they are. */
-.gha-matrix .pk-region[data-change='removed']:not(.gha-panel) {
+/* Removed runs `include` adds are dashed, and only they are. */
+.gha-extra .pk-region[data-change='removed'] {
   box-shadow: none;
   outline: var(--stroke) dashed color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), transparent);
   outline-offset: calc(-1 * var(--stroke));

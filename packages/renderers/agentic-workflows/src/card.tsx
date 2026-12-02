@@ -1,5 +1,5 @@
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {ChangePills, EntityCard, Icon, Prose, ValueChange, type PillItem} from '@githubnext/projections-renderer-kit/react'
+import {EntityCard, Icon, Prose, ValueChange, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import type {ReactNode} from 'react'
 import {dataOf} from './sections.js'
 import {asText, facts, lockText} from './facts.js'
@@ -35,34 +35,32 @@ function Directions({directions, strength}: {directions: readonly Direction[]; s
   )
 }
 
-/** An entry's text as one run, so its words and code spans wrap together inside a pill. */
+/** An entry's text as one run, so its words and code spans wrap together. */
+/** The longest old and new text, together, that reads as one old → new line; longer ones read as two lines. */
+const inlineChange = 48
+
 const Words = ({children}: {children: string}) => (
   <span className="aw-words">
     <Prose>{children}</Prose>
   </span>
 )
 
-/** The longest old and new text, together, that reads as one old → new pill; longer ones read as two pills. */
-const inlineChange = 48
-
 /**
- * An entry as pills. In the diff, arriving or leaving entries take the pill's sign and hue, and one changed in place
- * reads old → new, or, when that is too long for a line, as the old pill leaving and the new one arriving: the same
- * pills at every emphasis, whose hue follows it. A side-by-side pane draws its own revision's entries, tinted while
- * emphasized, one changed in place in the pane's hue (its pills' signs are hidden, so emphasis never moves anything).
+ * An entry as lines of a section's list. In the diff, arriving or leaving entries take their sign and hue, and one
+ * changed in place reads old → new: the same text at every emphasis, whose hue follows it. A side-by-side pane draws its
+ * own revision's entries, marked while emphasized, one changed in place in the pane's hue.
  */
-function pills(entry: Entry, side: Side, marked: boolean): PillItem[] {
+function items(entry: Entry, side: Side, marked: boolean): ValueItem[] {
   const diff = side === 'diff'
   if (diff && entry.mark === 'modified' && entry.was !== undefined) {
+    // Too long to read as old → new on one line: the old entry leaves and the new one arrives, a line each.
     if (entry.was.length + entry.text.length > inlineChange) {
       return [
         {key: `${entry.key}|was`, label: <Words>{entry.was}</Words>, change: 'removed'},
         {key: entry.key, label: <Words>{entry.text}</Words>, change: 'added'},
       ]
     }
-    return [
-      {key: entry.key, label: <ValueChange layout="inline" before={<Words>{entry.was}</Words>} after={<Words>{entry.text}</Words>} />},
-    ]
+    return [{key: entry.key, label: <Words>{entry.text}</Words>, was: <Words>{entry.was}</Words>, change: 'modified'}]
   }
   const mark = entry.mark === 'modified' && !diff ? (side === 'before' ? 'removed' : 'added') : entry.mark
   const change = (diff || marked) && (mark === 'added' || mark === 'removed') ? mark : 'unchanged'
@@ -82,7 +80,12 @@ function SectionRow({section, strength, frame}: {section: Section; strength: num
       </dt>
       <dd className="aw-section-body">
         {shown.length ? (
-          <ChangePills items={shown.flatMap(entry => pills(entry, frame.side, strength > 0.01))} label={section.spec.title} />
+          <ValueList
+            items={shown.flatMap(entry => items(entry, frame.side, strength > 0.01))}
+            label={section.spec.title}
+            layout="stack"
+            sign={frame.side === 'diff'}
+          />
         ) : (
           <span className="aw-muted">{section.spec.empty}</span>
         )}
@@ -93,7 +96,7 @@ function SectionRow({section, strength, frame}: {section: Section; strength: num
 
 /** One fact of the meta line: in the diff, a fact that changed reads old → new. */
 function Fact({was, now}: {was: ReactNode; now: ReactNode}) {
-  return was === undefined ? <>{now}</> : <ValueChange layout="inline" before={was} after={now} />
+  return was === undefined ? <>{now}</> : <ValueChange variant="text" before={was} after={now} />
 }
 
 /**

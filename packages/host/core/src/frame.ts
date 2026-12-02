@@ -17,7 +17,7 @@ import {HeightRequests, MessageGate} from './frame/admission.js'
 import {ProgressFlow} from './frame/progress-flow.js'
 import {initMessage, replay, selectMessage} from './frame/replay.js'
 import {fillStyle, frameElement, frameUrl, nonce, observeViewport, viewportOf} from './frame/element.js'
-import {environmentOf, outgoing, unselectable} from './frame/environment.js'
+import {environmentOf, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
@@ -186,10 +186,13 @@ export class RendererFrame {
 
   setEnvironment(environment: RendererEnvironment): void {
     this.environment = environment
+    const was = this.init
     // An environment without `selectable` makes the view selectable again.
-    const {selectable: _selectable, ...init} = this.init
+    const {selectable: _selectable, ...init} = was
     this.init = {...init, ...environment}
     this.send({type: 'environment', ...environment})
+    const held = {selection: this.selection, path: this.selectionPath, hovered: this.hovered, hover: Boolean(this.capabilities?.hover)}
+    for (const message of selectableChange(was, this.init, held)) this.post(message)
   }
 
   focus(): void {
@@ -228,12 +231,15 @@ export class RendererFrame {
   }
 
   private send(message: HostMessage): void {
-    if (this.status !== 'ready') return
     const sized = outgoing(message, this.init, this.fill)
-    if (!sized) return
+    if (sized) this.post(sized)
+  }
+
+  private post(message: HostMessage): void {
+    if (this.status !== 'ready') return
     // The frame has an opaque origin, so no target origin can name it. The
     // frame is torn down as soon as it navigates, so only this document receives.
-    this.iframe.contentWindow?.postMessage({projections: rendererProtocolVersion, channel: this.channel, ...sized}, '*')
+    this.iframe.contentWindow?.postMessage({projections: rendererProtocolVersion, channel: this.channel, ...message}, '*')
   }
 
   private readonly received = (event: MessageEvent) => {

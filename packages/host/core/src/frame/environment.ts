@@ -1,5 +1,6 @@
 // What a frame sends about its environment, and the selection and hover a view that isn't selectable never passes.
 import type {HostMessage, InitPayload, RendererEnvironment, RendererMessage} from '@githubnext/projections-renderer-sdk/protocol'
+import {selectMessage} from './replay.js'
 
 /** The environment an init carries, to send again on its own. */
 export function environmentOf(init: InitPayload): RendererEnvironment {
@@ -24,4 +25,23 @@ export function outgoing(message: HostMessage, init: InitPayload, fill: boolean)
   if (message.type !== 'init' && message.type !== 'environment') return message
   const {selectable: _selectable, ...rest} = message
   return {...rest, sizing: fill ? 'fill' : 'content', ...(init.selectable === undefined ? {} : {selectable: init.selectable})}
+}
+
+/** What a frame holds of the host's selection and hover, and whether its renderer takes hover. */
+export interface HeldSelection {
+  selection: string | null
+  path: string | undefined
+  hovered: string | null
+  hover: boolean
+}
+
+/**
+ * The selection and hover a change of `selectable` sends, past the frame's gate: cleared as the view stops being
+ * selectable, so nothing stays marked, and what the host holds replayed as it becomes selectable again.
+ */
+export function selectableChange(was: InitPayload, now: InitPayload, held: HeldSelection): HostMessage[] {
+  const on = now.selectable !== false
+  if ((was.selectable !== false) === on) return []
+  const hover: HostMessage[] = held.hover ? [{type: 'hover', id: on ? held.hovered : null}] : []
+  return [selectMessage(on ? held.selection : null, on ? held.path : undefined), ...hover]
 }

@@ -107,15 +107,33 @@ test('a view that is not selectable passes no selection or hover either way, and
   // A new document without `selectable` keeps what the frame enforces.
   frame.setInit(init(2))
   assert.equal(inits(sent).at(-1).selectable, false)
+  const since = sent.length
   frame.select('a')
   frame.hover('a')
-  assert.equal(sent.filter(message => message.type === 'select' || message.type === 'hover').length, 0)
+  assert.equal(sent.slice(since).filter(message => message.type === 'select' || message.type === 'hover').length, 0)
   answer({type: 'select', id: 'a'})
   answer({type: 'hover', id: 'a'})
   assert.equal(events.filter(event => event.type === 'select' || event.type === 'hover').length, 0)
-  // Selectable again: both pass.
+  // Selectable again: the selection and hover the host held are replayed, and both pass.
   frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
-  assert.equal('selectable' in sent.at(-1), false)
+  assert.deepEqual(
+    sent.slice(-3).map(({type, id, selectable}) => ({type, id, selectable})),
+    [
+      {type: 'environment', id: undefined, selectable: undefined},
+      {type: 'select', id: 'a', selectable: undefined},
+      {type: 'hover', id: 'a', selectable: undefined},
+    ],
+  )
+  // Not selectable again: what was shown is cleared.
+  frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en', selectable: false})
+  assert.deepEqual(
+    sent.slice(-2).map(({type, id}) => ({type, id})),
+    [
+      {type: 'select', id: null},
+      {type: 'hover', id: null},
+    ],
+  )
+  frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
   answer({type: 'select', id: 'a'})
   assert.equal(events.filter(event => event.type === 'select').length, 1)
 })

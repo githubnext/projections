@@ -89,6 +89,7 @@ function selectionClicks(
 }
 
 const ignore = () => undefined
+const never = () => false
 
 /**
  * The selection a kit renderer shows. It is optimistic locally, and every host `select` message wins, even one
@@ -145,6 +146,7 @@ export function useSelection(
   useInteractions(interactive ? client : undefined, root, selectable ? selected : null, {
     select: selectable ? setSelection : ignore,
     ...(partOf ? {partOf} : {}),
+    ...(selectable ? {} : {reportsHover: never}),
   })
   useEffect(
     () => (interactive && selectable && root.current ? selectionClicks(root.current, {handled, current, clicks}, setSelection) : undefined),

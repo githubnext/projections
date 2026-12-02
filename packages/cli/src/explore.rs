@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 mod django;
+mod dotnet;
 mod typescript;
 mod vendored;
 
@@ -152,6 +153,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(per_file(descriptor, input, &matched, &authored));
             continue;
         }
+        if let Some(found) = dotnet::candidates(descriptor, &matched, &files, &authored) {
+            specific.extend(found);
+            continue;
+        }
         let mut basis = json!({
             "pattern": pattern,
             "count": matched.len(),
@@ -204,10 +209,13 @@ fn per_file(descriptor: &Value, input: &str, matched: &[(&str, &String)], author
         .map(|(pattern, file)| {
             let name = file.rsplit('/').next().unwrap_or(file);
             let stem = name.split_once('.').map_or(name, |(stem, _)| stem);
-            let mut id = format!("{extractor}-{}", slug(stem));
-            if !seen.insert(id.clone()) {
-                id = format!("{extractor}-{}", slug(name));
-            }
+            // The file's stem, else its name, else its path, else its path numbered: never an ID already given.
+            let id = [slug(stem), slug(name), slug(file)]
+                .into_iter()
+                .chain((2..).map(|number| format!("{}-{number}", slug(file))))
+                .map(|suffix| format!("{extractor}-{suffix}"))
+                .find(|id| seen.insert(id.clone()))
+                .unwrap_or_default();
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(extractor)));

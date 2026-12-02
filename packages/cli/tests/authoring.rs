@@ -770,6 +770,8 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
     let row = &swept["projections"][0];
     assert_eq!((row["status"].as_str(), row["failed"].as_u64()), (Some("ready"), Some(2)), "{row}");
+    // A failed cell says why in the extractor's own words, not only how it exited.
+    assert_eq!(swept["cells"][0]["error"], "cannot read the schema", "{swept}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         stderr.contains("Every extraction failed (2 of 2), so this sweep shows nothing. The first, broken: cannot read the schema"),
@@ -779,6 +781,19 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(!output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("Every extraction failed (2 of 2)"), "{text}");
+
+    // A timeout keeps the runner's reason, not progress the extractor wrote before it.
+    fs::write(
+        root.join(".github/projections/slow.json"),
+        serde_json::to_vec(&json!({"id": "slow", "renderer": "graph", "execution": {"timeoutMs": 300},
+            "extractor": {"command": ["/bin/sh", "-c", "echo 'Loading schema' >&2; sleep 5"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = cli(root, &["explore", "--sweep", "--json", "--trust", "--last", "1", "-p", "slow"]);
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let error = swept["cells"][0]["error"].as_str().unwrap();
+    assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
 }
 
 #[test]

@@ -7,6 +7,10 @@ import type {Size} from './stage.js'
 const slideClearance = 24
 /** The least room kept between a card slid into line and any other arrow. */
 const routeClearance = 8
+/** How close the straightened arrow may come to another arrow, away from where arrows meet at a card. */
+const shaftClearance = 4
+/** How far from an arrow's ends other arrows may meet it: arrows into one card arrive at its edge together. */
+const endReach = 12
 
 interface Box {
   left: number
@@ -21,6 +25,15 @@ const boxAt = (point: Point, size: Size, pad = 0): Box => ({
   top: point.y - size.height / 2 - pad,
   bottom: point.y + size.height / 2 + pad,
 })
+/** An arrow's points away from its ends, where it can't meet another arrow at a shared card. */
+function middle(route: Point[]): Point[] {
+  const first = route[0],
+    last = route.at(-1)
+  if (!first || !last) return []
+  const far = (point: Point, end: Point) => Math.hypot(point.x - end.x, point.y - end.y) > endReach
+  return sampleSpline(route).filter(point => far(point, first) && far(point, last))
+}
+
 const inside = (point: Point, box: Box) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom
 
 /**
@@ -46,18 +59,27 @@ function clear(
     if (id !== card.edge.id && sampleSpline(route).some(point => inside(point, padded))) return false
   }
   const line = sampleSpline(card.line)
-  return ![...layout.points].some(([id, point]) => {
+  const through = [...layout.points].some(([id, point]) => {
     const size = sizes.get(id)
     if (id === card.edge.from || id === card.edge.to || !size) return false
     return line.some(sample => inside(sample, boxAt(point, size)))
   })
+  if (through) return false
+  // The new arrow crosses or runs along no other: one drawn over another would hide its hue in the diff.
+  const shaft = middle(card.line)
+  for (const [id, route] of layout.routes) {
+    if (id === card.edge.id) continue
+    const near = middle(route).some(point => shaft.some(sample => Math.hypot(point.x - sample.x, point.y - sample.y) < shaftClearance))
+    if (near) return false
+  }
+  return true
 }
 
 /**
  * The layout with each card that has a single arrow (the triggers card, or a job one other job needs and nothing
  * else) slid sideways into line with the card at that arrow's other end, so the arrow runs straight, wherever the card
- * still clears its neighbours in its row and every other arrow, its new arrow crosses no other card, and it stays inside
- * the drawing. The layered layout places cards to balance
+ * still clears its neighbours in its row and every other arrow, its new arrow crosses no other card or arrow, and it
+ * stays inside the drawing. The layered layout places cards to balance
  * whole layers, which can leave such an arrow jogging for no reason. The layout is shared, so this returns a copy.
  */
 export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], sizes: ReadonlyMap<string, Size>): GraphLayout {

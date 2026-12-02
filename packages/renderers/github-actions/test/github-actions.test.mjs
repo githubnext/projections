@@ -369,6 +369,36 @@ test('a card stays put where sliding would crowd a neighbour in its row or leave
   const between = jogging({x: 200, y: 115})
   between.sizes.set('b', {width: 40, height: 10})
   assert.deepEqual(straighten(between.layout, between.edges, between.sizes).points.get('trigger'), {x: 300, y: 40})
+  // An arrow crossing the straight one between the cards, and one running along it before turning away.
+  for (const route of [
+    [
+      {x: 150, y: 110},
+      {x: 180, y: 110},
+      {x: 220, y: 110},
+      {x: 250, y: 110},
+    ],
+    [
+      {x: 200, y: 80},
+      {x: 200, y: 110},
+      {x: 230, y: 120},
+      {x: 260, y: 140},
+    ],
+  ]) {
+    const along = jogging()
+    along.layout.routes.set('w', route)
+    along.edges.push({id: 'w', from: 'x', to: 'y'})
+    assert.deepEqual(straighten(along.layout, along.edges, along.sizes).points.get('trigger'), {x: 300, y: 40})
+  }
+  // Another arrow meeting the straight one only where both reach job a still lets the trigger slide.
+  const meeting = jogging()
+  meeting.layout.routes.set('w', [
+    {x: 120, y: 120},
+    {x: 160, y: 130},
+    {x: 195, y: 140},
+    {x: 200, y: 150},
+  ])
+  meeting.edges.push({id: 'w', from: 'x', to: 'a'})
+  assert.deepEqual(straighten(meeting.layout, meeting.edges, meeting.sizes).points.get('trigger'), {x: 200, y: 40})
   const forked = jogging({x: 420, y: 200})
   forked.edges.push({id: 'u', from: 'trigger', to: 'b'})
   assert.deepEqual(straighten(forked.layout, forked.edges, forked.sizes).points.get('trigger'), {x: 300, y: 40})

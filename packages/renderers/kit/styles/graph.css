@@ -295,6 +295,11 @@
   border-top: var(--projections-border-width) solid var(--border);
   background: var(--surface);
 }
+/* A reserved strip with nothing to say paints nothing, keeping its height: the stage shows through it. */
+.graph-footer[data-blank] {
+  border-top-color: transparent;
+  background: none;
+}
 /* The caption takes the strip's free width on one line, a line tall while blank, so a focus coming or going never
    changes the strip's height; the shared-dependencies button keeps its own. */
 .graph-footer > span {

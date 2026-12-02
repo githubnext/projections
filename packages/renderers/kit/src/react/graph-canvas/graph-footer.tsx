@@ -5,8 +5,9 @@ import {displayed} from './cards.js'
 /**
  * The footer strip takes a row when it has something to say: the focused item's label or the shared dependencies.
  * A renderer that can focus items (it passes GraphCanvas `focus`, if only as `undefined`) has the strip from the start,
- * blank until something is focused, so focusing never changes the drawing's room and its fit. Otherwise its status
- * stays mounted, visually hidden, so a new focus is still announced.
+ * so focusing never changes the drawing's room and its fit. Until something is focused, the strip is blank and paints
+ * nothing (`data-blank`): the stage shows through it. Otherwise its status stays mounted, visually hidden, so a new
+ * focus is still announced.
  */
 export function GraphFooter(props: {
   caption: string
@@ -20,7 +21,10 @@ export function GraphFooter(props: {
 }) {
   const {caption, reserved, shared, nodeById, sharedOpen, setSharedOpen, onSelect} = props
   return (
-    <div className={reserved || caption || shared.length > 0 ? 'graph-footer' : 'sr-only'}>
+    <div
+      className={reserved || caption || shared.length > 0 ? 'graph-footer' : 'sr-only'}
+      {...(!caption && shared.length === 0 ? {'data-blank': ''} : {})}
+    >
       <span role="status" {...(caption ? {title: caption} : {})}>
         {caption}
       </span>

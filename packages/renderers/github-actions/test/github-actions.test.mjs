@@ -11,6 +11,7 @@ import {entries, jobData, mergeOrder} from '../node_modules/.cache/test/model.js
 import {workflowFacts} from '../node_modules/.cache/test/summary.js'
 import {JobCard} from '../node_modules/.cache/test/job.js'
 import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
+import {straighten} from '../node_modules/.cache/test/straighten.js'
 
 const engine = createNativeEngine()
 const fixture = name =>
@@ -311,4 +312,50 @@ test('a matrix diff says in words which runs and values leave', async () => {
     /<th scope="col"><span class="gha-axis-value pk-region" data-change="removed"><code[^>]*><span class="sr-only">removed: <\/span>/u,
   )
   assert.match(markup, /data-change="removed"[^>]*>(?:(?!<\/span><\/span>).)*<span class="sr-only">removed: /u)
+})
+
+/** A laid-out graph: a trigger over job `a` (the arrow's end at 200, off the trigger's middle), and `b` beside it. */
+function jogging(b) {
+  const points = new Map([['trigger', {x: 300, y: 40}], ['a', {x: 200, y: 200}], ...(b ? [['b', b]] : [])])
+  const sizes = new Map([
+    ['trigger', {width: 120, height: 60}],
+    ['a', {width: 300, height: 100}],
+    ['b', {width: 120, height: 60}],
+  ])
+  const route = [
+    {x: 300, y: 70},
+    {x: 300, y: 110},
+    {x: 200, y: 110},
+    {x: 200, y: 150},
+  ]
+  const layout = {points, routes: new Map([['t', route]]), shared: new Set(), junctions: [], width: 500, height: 300}
+  return {layout, sizes, edges: [{id: 't', from: 'trigger', to: 'a'}]}
+}
+
+test('a card with one arrow slides into line with its other end, and the arrow runs straight', () => {
+  const {layout, sizes, edges} = jogging()
+  const out = straighten(layout, edges, sizes)
+  assert.deepEqual(out.points.get('trigger'), {x: 200, y: 40})
+  assert.deepEqual(
+    out.routes.get('t').map(point => point.x),
+    [200, 200, 200, 200],
+  )
+  // The layout is shared: the original is untouched.
+  assert.deepEqual(layout.points.get('trigger'), {x: 300, y: 40})
+})
+
+test('a card stays put where sliding would crowd a neighbour in its row or leave the drawing', () => {
+  const crowded = jogging({x: 90, y: 40})
+  for (const {layout, sizes, edges} of [crowded, {...jogging(), layout: {...jogging().layout, width: 250}}]) {
+    const out = straighten(layout, edges, sizes)
+    assert.deepEqual(out.points.get('trigger'), {x: 300, y: 40})
+    assert.equal(out.routes.get('t'), layout.routes.get('t'))
+  }
+  // A card that has more than one arrow, or an arrow sharing a junction, isn't moved either.
+  const shared = jogging()
+  shared.layout.shared.add('t')
+  assert.deepEqual(straighten(shared.layout, shared.edges, shared.sizes).points.get('trigger'), {x: 300, y: 40})
+  const forked = jogging({x: 420, y: 200})
+  forked.edges.push({id: 'u', from: 'trigger', to: 'b'})
+  assert.deepEqual(straighten(forked.layout, forked.edges, forked.sizes).points.get('trigger'), {x: 300, y: 40})
 })

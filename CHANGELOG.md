@@ -1,36 +1,6 @@
 # Changelog
 
-What changed in each release of Projections. A version's section is the body of its [GitHub release](https://github.com/githubnext/projections/releases), and its release candidates use it too ([release notes](docs/maintainers/releasing.md#release-notes)).
-
-## Unreleased
-
-### Behaviour changes
-
-- **`explore` no longer proposes `repository-map` or `code-statistics`, and `repository-map` is no longer a default projection** (#270). Both show every repository the same way: they demonstrate what a renderer can draw rather than project a codebase. Without definitions, the only default is `workspace-dependencies` when a root `package.json` is present; otherwise there are no projections, and `list`, `show`, `doctor`, `explore` and the GitHub Action summary point to `projections explore` and `projections init`. Both stay available by name: `projections adopt` accepts any built-in extractor ID alongside explore's candidates, and `projections init <id> --extractor repository-map` and `"extractor": "repository-map"` still work. `show -p repository-map` in a repository that doesn't define it now fails.
-
-### New built-ins
-
-- **`openrewrite-data-tables` is a new built-in extractor for Java** (#264). It reads the `TypeUses`, `MethodCalls` and `DependenciesInUse` CSV tables exported by the project's own OpenRewrite or Moderne run, mapping each Java source file's external packages (or types) within its build module and each build project's artifacts for `architecture` to draw. It runs no JVM, downloads nothing and pulls in no third-party code; see [its guide](docs/builtins/extractors/openrewrite-data-tables.md) to export the tables.
-
-### Renderers
-
-- **`architecture` draws packages as boundaries** (#264). A `package` containing only other items becomes a boundary, as a `module` already did. Collapsed, it keeps its kind (`Package · 12 components`).
-
-### Authoring
-
-- **Agents aim for a projection maintainers recognize, and build custom renderers for it** (#266). The authoring guide (the projections skill and `projections help authoring`) and the explore and create-projection agent prompts now ask for the picture a long-time maintainer would draw to explain their system. They tell agents to find what's characteristic, match the picture to the system's nature, check it says something specific to this repository and ask the person whether it looks like their codebase. A custom renderer built on the kit is the normal path for a codebase's characteristic systems; built-ins suit standard systems such as Actions workflows, database schemas and package dependencies. Agents no longer recommend `repository-map` or `code-statistics` as a repository's projections.
-
-### Fixes
-
-- **`explore` proposes .NET extractors for a repository's own projects** (#262). `projections explore` used to propose `dotnet-public-api` and `dotnet-di` once each with the template's placeholder `inputs.project` (`src/App/App.csproj`), a path no repository has. Now it proposes `dotnet-public-api` once per `.csproj` (with IDs like `dotnet-public-api-<name>`) and `dotnet-di` once per `Program.cs` or `Startup.cs` whose directory holds exactly one `.csproj`, each with `inputs.project` set to that `.csproj`. Files that each get their own proposal (as workflows and these projects do) now get distinct IDs when they share a name.
-- **`projections init` shows where `execution` goes in its scope hint** (#263). Its "Next:" hint showed only `"execution": {"scope": …}`, and putting it under `extractor` failed with "extractor has unknown field execution". Now it says `execution` is a top-level field beside `extractor` (not inside it) and shows it in a whole definition.
-- **A graph's blank focus strip paints nothing** (#273). Since #265, a graph that can focus items keeps a strip under the drawing from the start, so focusing never refits it. While the strip was blank, it still drew its fill and top border, leaving a lighter band at the foot of read-only views (embeds, share stills, carousels). Now it keeps its height but paints nothing until something is focused.
-- **`Chip` marks its category dot as a category colour** (#271). `Chip` didn't set `data-projections-category` on its dot as `Swatch` does, so `neutral-endpoints` failed when categories were ranked over both revisions. A new `category` prop sets the category key: pass it when the colour comes from a palette ranked over both revisions. When omitted, the dot's colour is the key, which suits only a colour fixed per category.
-- **`<Chips tabs>` passes the spacing check** (#271). Its row gap (22px) and bottom padding (18px) came from the status tab's height and were off the space scale. Both are now `space-5` (24px).
-- **A `Chip` whose children render nothing draws no trailing label** (#271). Children such as `[false, false]` used to leave an empty `pk-chip-trailing` element, shifting the label about half a pixel off centre.
-- **`Chip`'s `status` and `Fold`'s `noun` are documented more precisely** (#271). `Chip` reserves its status tab's width from `status`, so pass `status` to every chip in a comparison at every progress (`{status: 'unchanged'}` reserves nothing). `Fold`'s `noun` should be bare because the fold adds "unchanged" itself; `Fold` now warns once in the console when a noun already starts with "unchanged".
-- **`tools test` builds out-of-date output before running unit tests** (#251). It ran a workspace's node tests against whatever `dist` was there, so an edited source was tested through its old output (#68). It now first builds whatever each tested workspace reads that is out of date; a failed build fails the run, and `--no-build` tests the output as it is and says what is out of date.
-- **The viewer redirects when its URL has no trailing slash** (#269). Opening `http://127.0.0.1:PORT/TOKEN` without its trailing `/` served the page, but its relative script and styles (`./viewer.js`) resolved outside the token, so the page never ran. Now the viewer redirects (HTTP 308) to `…/TOKEN/`, keeping the query (such as `?viewer=NAME`). This may explain a GitHub Copilot app canvas that loaded its page but never its script.
+What changed in each release of Projections. Unreleased changes live as fragments in [`changelog.d/`](changelog.d/README.md). A version's section is the body of its [GitHub release](https://github.com/githubnext/projections/releases), and its release candidates use it too ([release notes](docs/maintainers/releasing.md#release-notes)).
 
 ## v0.3.1
 

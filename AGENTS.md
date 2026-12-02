@@ -44,6 +44,11 @@ that runs the same commands from anywhere, using the checkout you are in.
 
   Each reports `{file, line, message}` problems and what to run next.
 
+- For any pull request users would notice, add a changelog fragment at
+  `changelog.d/<pull request number>.md` instead of editing `CHANGELOG.md` (see
+  [changelog.d/README.md](changelog.d/README.md)) and check it with
+  `tools changelog`. For pull requests users won't notice, apply the
+  `no changelog` label instead.
 - Run `npm ci` only in a fresh checkout or when `tools doctor` says
   `node_modules` doesn't match the lockfile.
 - Model a lifecycle (anything with more than two states, a timer, a poll or a

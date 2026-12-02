@@ -128,6 +128,13 @@ function resolveTarget(root: string, pages: Pages, from: string, target: string,
   return undefined
 }
 
+/**
+ * The directory a file's relative links resolve from: its own, except a changelog fragment's (changelog.d/README.md),
+ * whose links are written from the repository root because the release copies them into CHANGELOG.md.
+ */
+const linkBase = (file: string) =>
+  /^changelog\.d\/[^/]+\.md$/u.test(file) && file !== 'changelog.d/README.md' ? '.' : posix(dirname(file))
+
 /** Problems with the relative links in the Markdown files given (repository-relative paths). */
 export function markdownLinkProblems(root: string, files: readonly string[]): Problem[] {
   const pages = pagesIn(root)
@@ -137,7 +144,7 @@ export function markdownLinkProblems(root: string, files: readonly string[]): Pr
     if (text === undefined) continue
     for (const link of links(text)) {
       if (external(link.target)) continue
-      const message = resolveTarget(root, pages, posix(dirname(file)), link.target, file)
+      const message = resolveTarget(root, pages, linkBase(file), link.target, file)
       if (message) problems.push({file, line: link.line, message: `Broken link: ${message}`})
     }
   }

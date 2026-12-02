@@ -20,6 +20,7 @@ import {
   entityTexts,
   identifierFonts,
   linkRoutes,
+  craft,
   entitySamples,
   hoveredEntities,
   horizontalOverflow,
@@ -70,6 +71,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   pixels: () => offPixelChildren(),
   lines: () => hiddenLines(),
   routes: () => linkRoutes(),
+  craft: () => craft(),
 }
 
 addEventListener('message', event => {

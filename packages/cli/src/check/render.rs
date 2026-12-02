@@ -264,17 +264,42 @@ fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, key: &str, c
                 .map(move |detail| format!("{title}: {}", detail.as_str().unwrap_or_default()))
         })
         .collect();
+    // Advisory checks' findings are craft notes: they make the step a warning, never a failure.
+    let notes: Vec<String> = all
+        .iter()
+        .filter(|check| check["status"] == "advice")
+        .flat_map(|check| {
+            let title = check["title"].as_str().unwrap_or_default().to_owned();
+            check["details"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .map(move |detail| format!("Craft note, {title}: {}", detail.as_str().unwrap_or_default()))
+        })
+        .collect();
     let passed = all.iter().filter(|check| check["status"] == "pass").count();
     let skipped = all.iter().filter(|check| check["status"] == "skip").count();
+    let advised = all.iter().filter(|check| check["status"] == "advice").count();
     let scenario = titles.get(key).map_or("working tree", String::as_str);
-    let mut value = step(
-        "render",
-        &format!("Renderer checks, {scenario}"),
-        if failures.is_empty() { "pass" } else { "fail" },
-        format!("{passed} passed, {} failed, {skipped} skipped", all.len() - passed - skipped),
-    );
+    let status = if !failures.is_empty() {
+        "fail"
+    } else if advised > 0 {
+        "warn"
+    } else {
+        "pass"
+    };
+    let failing = all.len() - passed - skipped - advised;
+    let summary = if advised > 0 {
+        format!("{passed} passed, {failing} failed, {skipped} skipped, {advised} with craft notes")
+    } else {
+        format!("{passed} passed, {failing} failed, {skipped} skipped")
+    };
+    let mut value = step("render", &format!("Renderer checks, {scenario}"), status, summary);
+    if !failures.is_empty() || !notes.is_empty() {
+        value["details"] = json!([failures.as_slice(), notes.as_slice()].concat());
+    }
     if !failures.is_empty() {
-        value["details"] = json!(failures);
         let failed: Vec<&str> = all
             .iter()
             .filter(|check| check["status"] == "fail")
@@ -316,6 +341,19 @@ mod tests {
         );
         let passed = checks_step(&HashMap::new(), &rerun, "check/head", json!([{"id": "palette", "status": "pass"}]));
         assert!(passed.get("rerun").is_none());
+        // An advisory check's findings warn, as craft notes, and never fail the step.
+        let advised = checks_step(
+            &HashMap::new(),
+            &rerun,
+            "check/head",
+            json!([
+                {"id": "palette", "title": "Colors", "status": "pass", "details": []},
+                {"id": "chip-density", "title": "Chips used sparingly", "status": "advice", "details": ["dense"]},
+            ]),
+        );
+        assert_eq!(advised["status"], "warn");
+        assert_eq!(advised["details"], json!(["Craft note, Chips used sparingly: dense"]));
+        assert!(advised.get("rerun").is_none());
         // A scenarios.json scenario --scenario can't name apart reruns every scenario.
         assert_eq!(
             rerun.command("cards/head", &["palette"]),

@@ -1,7 +1,7 @@
 import {allChecks, checkDescriptions, checkTitles} from '@githubnext/projections-renderer-testing'
 import type {CheckId, CheckResult} from '@githubnext/projections-renderer-testing'
 import {cn} from '@githubnext/projections-host/ui/components'
-import {CircleCheck, CircleDashed, CircleMinus, CircleX, LoaderCircle} from 'lucide-react'
+import {CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, LoaderCircle} from 'lucide-react'
 
 /** A scenario's latest check run. */
 export interface ScenarioChecks {
@@ -24,6 +24,8 @@ export function StatusIcon({status, className}: {status: CheckResult['status'] |
       return <CircleCheck aria-label="Passed" className={cn(shared, 'pj:text-added')} />
     case 'fail':
       return <CircleX aria-label="Failed" className={cn(shared, 'pj:text-destructive')} />
+    case 'advice':
+      return <CircleAlert aria-label="Craft notes" className={cn(shared, 'pj:text-modified')} />
     case 'skip':
       return <CircleMinus aria-label="Skipped" className={cn(shared, 'pj:text-muted-foreground')} />
     case 'running':
@@ -54,7 +56,11 @@ export function ChecksList({checks, running}: {checks: ScenarioChecks | undefine
                 {checkTitles[id]}
                 {result && (
                   <span className="pj:text-[11px] pj:font-normal pj:text-muted-foreground">
-                    {result.status === 'skip' ? 'skipped' : `${result.durationMs} ms`}
+                    {result.status === 'skip'
+                      ? 'skipped'
+                      : result.status === 'advice'
+                        ? `craft notes, ${result.durationMs} ms`
+                        : `${result.durationMs} ms`}
                   </span>
                 )}
               </p>
@@ -81,7 +87,14 @@ export function ChecksList({checks, running}: {checks: ScenarioChecks | undefine
   )
 }
 
-const statusLabels = {pass: 'Passed', fail: 'Failed', skip: 'Skipped', running: 'Running', pending: 'Not run'} as const
+const statusLabels = {
+  pass: 'Passed',
+  fail: 'Failed',
+  skip: 'Skipped',
+  advice: 'Craft notes',
+  running: 'Running',
+  pending: 'Not run',
+} as const
 
 /** The Explorer's Checks section: each built-in check's status for the selected scenario. */
 export function CheckResults({checks}: {checks: ScenarioChecks | undefined}) {

@@ -155,6 +155,7 @@ export type ProbeCall =
   | 'pixels'
   | 'lines'
   | 'routes'
+  | 'craft'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -411,6 +412,32 @@ export interface OverflowMeasurement {
   offenders: string[]
 }
 
+/** How one unit reads at a glance (probe call `craft`), for the craft checks. */
+export interface CraftUnitMeasurement {
+  /** The unit (`describe`). */
+  unit: string
+  /** How many characters of text it shows. */
+  text: number
+  /** Its small boxes around text (chips, pills, tags) that aren't change marks; a selectable one counts half. */
+  boxes: number
+  /** The first few of those boxes (`describe`). */
+  examples: string[]
+  /** Pairs of its boxes that face each other with less than a hairline between them, with the gap in CSS px. */
+  touching: {a: string; b: string; gap: number}[]
+  /**
+   * Its lines that add a decorative color (a hue that isn't a change's or a category's) to code or bold, or use all
+   * three, with the emphases each uses (`code`, `bold`, `color`); change marks are left out.
+   */
+  mixed: {line: string; treatments: string[]}[]
+}
+
+/** The craft measurements of a renderer document (probe call `craft`). */
+export interface CraftReport {
+  units: CraftUnitMeasurement[]
+  /** Tables whose cells mostly repeat both their row's and their column's heading. */
+  tables: {table: string; repeated: number; cells: number; example: string}[]
+}
+
 /** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
 export type CheckId =
   | 'neutral-endpoints'
@@ -443,15 +470,20 @@ export type CheckId =
   | 'label-centring'
   | 'centred-pixels'
   | 'link-routes'
+  | 'touching'
+  | 'repeated-headers'
+  | 'chip-density'
+  | 'mixed-treatments'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a
- * violation or couldn't load or measure, and how long it took in ms.
+ * violation or couldn't load or measure, `advice` when an advisory check (`adviceChecks`) found something to look at
+ * that doesn't fail the renderer, and how long it took in ms.
  */
 export interface CheckResult {
   id: CheckId
   title: string
-  status: 'pass' | 'fail' | 'skip'
+  status: 'pass' | 'fail' | 'skip' | 'advice'
   /** Why it failed or was skipped, or what was checked. */
   details: string[]
   durationMs: number

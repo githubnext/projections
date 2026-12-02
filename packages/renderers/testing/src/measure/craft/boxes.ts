@@ -1,0 +1,93 @@
+// Boxed values in a unit (chips, pills, tags) and the ones that touch (probe call `craft`).
+import {familyOf, type familyHues} from '../accents/hues.js'
+import {colorAlpha, describe, px} from '../paint.js'
+import {changeMark, shown} from './shared.js'
+
+/** Closer than this, in CSS px, two boxes touch. */
+const touchingGap = 1.5
+/** Box sides must overlap by more than this, in CSS px, to face each other. */
+const facing = 4
+/** What isn't a value box although it may look like one: status words, badges, table cells, controls, icons. */
+const notAValue = '.pk-status-tab, .pk-status-part, .badge, td, th, input, select, textarea, svg, [role="status"]'
+
+/** Whether a hue family is a change's: not the accent, and not a neutral. */
+const changeHue = (family: string | undefined) => family !== undefined && family !== 'accent'
+
+/** Whether an element draws a frame of its own around text: an edge on all four sides, or a rounded fill unlike its parent's. */
+function frameOf(element: HTMLElement, style: CSSStyleDeclaration): 'bordered' | 'filled' | undefined {
+  const sides = ['top', 'right', 'bottom', 'left'] as const
+  const edged = sides.every(
+    side =>
+      px(style.getPropertyValue(`border-${side}-width`)) > 0 &&
+      style.getPropertyValue(`border-${side}-style`) !== 'none' &&
+      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > 0.01,
+  )
+  if (edged) return 'bordered'
+  if (colorAlpha(style.backgroundColor) > 0.01 && px(style.borderTopLeftRadius) > 0) {
+    const parent = element.parentElement
+    const behind = parent ? getComputedStyle(parent).backgroundColor : ''
+    if (style.backgroundColor !== behind) return 'filled'
+  }
+  return undefined
+}
+
+export interface Box {
+  element: HTMLElement
+  frame: 'bordered' | 'filled'
+  rect: DOMRect
+  changed: boolean
+  selectable: boolean
+}
+
+/** The outermost small boxes around text in a unit: chips, pills, tags. */
+export function boxesIn(unit: Element, hues: ReturnType<typeof familyHues>): Box[] {
+  const width = unit.getBoundingClientRect().width
+  const found: Box[] = []
+  for (const element of unit.querySelectorAll<HTMLElement>('*')) {
+    if (!(element instanceof HTMLElement) || element.closest(notAValue)) continue
+    if (found.some(box => box.element.contains(element))) continue
+    if (!element.textContent.trim() || !shown(element)) continue
+    const style = getComputedStyle(element)
+    const rect = element.getBoundingClientRect()
+    // A pill is about a line tall (a line and its padding) and narrower than the unit; a row or a panel is neither.
+    if (rect.height > px(style.fontSize) * 2.6 || rect.width >= width * 0.9) continue
+    const frame = frameOf(element, style)
+    if (!frame) continue
+    found.push({
+      element,
+      frame,
+      rect,
+      // A change mark of its own (a changed chip, a value change's pill, a word highlight), not a box inside a changed card.
+      changed:
+        element.matches(changeMark) ||
+        !!element.querySelector(changeMark) ||
+        !!element.parentElement?.closest('.pk-value-change') ||
+        // A word highlight filled in a change's hue, drawn without its attribute.
+        (frame === 'filled' && changeHue(familyOf(style.backgroundColor, hues))),
+      selectable: element.matches('button, a, [tabindex]'),
+    })
+  }
+  return found
+}
+
+/** Pairs of boxes that face each other with less than a hairline between them, or overlap. */
+export function touching(boxes: readonly Box[]): {a: string; b: string; gap: number}[] {
+  const pairs: {a: string; b: string; gap: number}[] = []
+  // A pair of pills inside one value change sits apart by design; filled change marks are word highlights that may abut.
+  const candidates = boxes.filter(box => box.frame === 'bordered' || !box.changed)
+  for (const [i, first] of candidates.entries()) {
+    for (const second of candidates.slice(i + 1)) {
+      const a = first.rect
+      const b = second.rect
+      const across = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      const along = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const sideways = Math.max(a.left, b.left) - Math.min(a.right, b.right)
+      const upright = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)
+      const gap = across > facing ? sideways : along > facing ? upright : Number.POSITIVE_INFINITY
+      if (gap < touchingGap) {
+        pairs.push({a: describe(first.element), b: describe(second.element), gap: Math.round(gap * 10) / 10})
+      }
+    }
+  }
+  return pairs
+}

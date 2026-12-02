@@ -1,7 +1,7 @@
 // Runs the checks against one subject.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckResult, StageState, StageSubject} from '../types.js'
-import {checkTitles, allChecks, type CheckDriver, type CheckOptions} from './catalog.js'
+import {adviceChecks, checkTitles, allChecks, type CheckDriver, type CheckOptions} from './catalog.js'
 import {Skip, Passed, progressModes, type Settings, type Checks} from './support.js'
 import {styleChecks} from './style.js'
 import {comparisonChecks} from './comparison.js'
@@ -11,6 +11,7 @@ import {accentChecks} from './accents.js'
 import {dashChecks} from './dashes.js'
 import {edgeChecks} from './edges.js'
 import {labelChecks} from './labels.js'
+import {craftChecks} from './craft.js'
 
 /** The comparison modes a renderer declared, in preference order (the SDK's default when it declares none). */
 export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly ComparisonMode[] {
@@ -27,6 +28,7 @@ const run: Checks = {
   ...dashChecks,
   ...edgeChecks,
   ...labelChecks,
+  ...craftChecks,
 }
 
 /** Runs the checks in order against one subject. A failure to load or measure fails that check, not the run. */
@@ -51,7 +53,8 @@ export async function runChecks(driver: CheckDriver, subject: StageSubject, opti
     let result: CheckResult
     try {
       const failures = await run[id](driver, subject, settings)
-      result = {id, title: checkTitles[id], status: failures.length ? 'fail' : 'pass', details: failures, durationMs: 0}
+      const found = adviceChecks.includes(id) ? 'advice' : 'fail'
+      result = {id, title: checkTitles[id], status: failures.length ? found : 'pass', details: failures, durationMs: 0}
     } catch (error) {
       result =
         error instanceof Passed

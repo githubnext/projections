@@ -89,6 +89,10 @@ export const checkTitles: Record<CheckId, string> = {
   'label-centring': 'Labels centred on their capitals',
   'centred-pixels': 'Centred on whole pixels',
   'link-routes': 'Links routed around cards',
+  touching: 'Nothing touches',
+  'repeated-headers': "Cells don't repeat their headings",
+  'chip-density': 'Chips used sparingly',
+  'mixed-treatments': 'One emphasis per line',
 }
 
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
@@ -151,7 +155,18 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A painted box centred in a bar, chip or button (an icon, a pill, a mark) sits at equal, whole-pixel gaps either side: a half pixel either side, or a pixel more on one side, is drawn unevenly once snapped to device pixels. A box centres on whole pixels in whole, even room: the kit's `pk-label` gives a label a whole line box, and icons are even squares. Measured on every painted HTML box centred in its nearest painted ancestor at most 48px across that way (at equal gaps, or a pixel apart in a table cell), with at most 16px either side; a collapsed table rule counts half to each cell. Checked at full width in the diff (or the extraction).",
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
+  touching:
+    "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
+  'repeated-headers':
+    "Advice: a table's cells say what their headings don't. Reported when more than half of a table's cells (in a table with a row of column headings and a heading cell on each row) contain both their row's and their column's heading, as a matrix cell reading `windows-latest · TransparentCompiler` under and beside those headings does. Show a mark, or only what differs, instead.",
+  'chip-density':
+    "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
+  'mixed-treatments':
+    "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
 }
+
+/** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
+export const adviceChecks: readonly CheckId[] = ['repeated-headers', 'chip-density', 'mixed-treatments']
 
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

@@ -156,12 +156,16 @@ fn options(inputs: &Value) -> Result<Options> {
         detail,
         packages,
         projects,
+        project: String::new(),
     })
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let inputs = &cx.definition()["inputs"];
-    let options = options(inputs)?;
+    let options = Options {
+        project: cx.project().to_owned(),
+        ..options(inputs)?
+    };
     let Some(paths) = table_paths(cx, inputs)? else {
         // None of the declared tables exists at this revision (before they were added).
         return Ok(extraction(SCHEMA, vec![], vec![], None));

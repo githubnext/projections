@@ -176,6 +176,16 @@ fn a_nested_project_reads_tables_outside_it() {
         json!([{"table": "org.openrewrite.java.table.TypeUses", "path": "../tables/TypeUses.csv"}])
     );
     assert!(ids(&extraction["entities"], "package").contains(&"package:java.time".to_owned()));
+    // A source path written from the repository's root is rebased onto the nested project.
+    let source = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["kind"] == "source")
+        .unwrap();
+    assert_eq!(source["id"], "source:src%2Fmain%2Fjava%2Fa%2FApp.java");
+    assert_eq!(source["evidence"], json!([{"kind": "file", "source": "src/main/java/a/App.java"}]));
+    assert!(ids(&extraction["entities"], "module").contains(&"module:.".to_owned()));
     fs::remove_dir_all(root).unwrap();
 }
 

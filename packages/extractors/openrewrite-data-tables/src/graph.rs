@@ -21,6 +21,9 @@ pub struct Options {
     pub packages: Vec<String>,
     /// Build project names (as `DependenciesInUse` reports them) to module directories.
     pub projects: BTreeMap<String, String>,
+    /// The definition's project, repository-relative (empty for the root): a source
+    /// path under it, as a run at the repository's root writes it, is rebased onto it.
+    pub project: String,
 }
 
 pub struct Graph {
@@ -114,6 +117,13 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
             // OpenRewrite writes `Path.toString()`, so tables exported on Windows use `\`.
             let source = source.replace('\\', "/");
             let source = source.trim_start_matches("./");
+            let source = match options.project.as_str() {
+                "" => source,
+                project => source
+                    .strip_prefix(project)
+                    .and_then(|rest| rest.strip_prefix('/'))
+                    .unwrap_or(source),
+            };
             if source.is_empty() {
                 continue;
             }
@@ -327,6 +337,7 @@ mod tests {
             detail: Detail::Package,
             packages: vec!["org.junit".into()],
             projects: BTreeMap::new(),
+            project: String::new(),
         };
         let graph = build(&tables, &options);
         let contains = |from: &str, to: &str| {
@@ -353,6 +364,7 @@ mod tests {
             detail: Detail::Package,
             packages: vec![],
             projects: BTreeMap::new(),
+            project: String::new(),
         };
         let graph = build(&tables, &options);
         let entity = |id: &str| graph.entities.iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("no {id}"));

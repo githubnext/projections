@@ -15,13 +15,21 @@ function paints(element: Element): boolean {
   return px(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none' && colorAlpha(style.borderTopColor) > 0.01
 }
 
-/** The lowest bottom of the text a card shows outside `except`, in CSS px. */
-function textBottom(card: Element, except: Element): number {
+/** Drawn content that may hold no text: a diagram, an image, a canvas. */
+const graphic = 'svg, img, canvas, video'
+
+/** The lowest bottom of what a card shows outside `except` (its text, in HTML or SVG, and its graphics), in CSS px. */
+function contentBottom(card: Element, except: Element): number {
   let bottom = Number.NEGATIVE_INFINITY
+  for (const element of card.querySelectorAll(graphic)) {
+    if (!except.contains(element) && !element.parentElement?.closest('svg') && shown(element)) {
+      bottom = Math.max(bottom, element.getBoundingClientRect().bottom)
+    }
+  }
   const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
-    if (!parent || except.contains(parent) || parent.closest('svg') || !node.textContent?.trim() || !shown(parent)) continue
+    if (!parent || except.contains(parent) || !node.textContent?.trim() || !shown(parent)) continue
     const range = document.createRange()
     range.selectNodeContents(node)
     for (const rect of range.getClientRects()) if (rect.height > 0) bottom = Math.max(bottom, rect.bottom)
@@ -43,7 +51,7 @@ export function looseStatuses(root: Element): {card: string; status: string}[] {
     const box = card.getBoundingClientRect()
     const status = words.getBoundingClientRect()
     if (Math.abs((status.left + status.right) / 2 - (box.left + box.right) / 2) > centring) continue
-    if (textBottom(card, words) > status.top + 1) continue
+    if (contentBottom(card, words) > status.top + 1) continue
     const style = getComputedStyle(card)
     const inner = {
       left: box.left + px(style.borderLeftWidth),

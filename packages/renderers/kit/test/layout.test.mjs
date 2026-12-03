@@ -1183,6 +1183,19 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
     card,
     /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title" data-projections-identifier="">build<\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
   )
+  // Given a change, it shows status in a band at its foot, framed; renamed and changed, it is drawn neutral.
+  const changed = renderToStaticMarkup(
+    createElement(EntityCard, {
+      id: 'b',
+      label: 'b',
+      selected: false,
+      onSelect: () => undefined,
+      change: {status: 'modified', renamed: true},
+      emphasis: 1,
+    }),
+  )
+  assert.match(changed, /<li class="pk-entity-card pk-frame pk-mixed-change"/u)
+  assert.match(changed, /<div class="pk-entity-card-foot"><div class="pk-change-footer" data-change-footer="">/u)
   // Without a kind, the name is the first line.
   const plain = renderToStaticMarkup(createElement(EntityCard, {id: 'a', label: 'a', selected: false, onSelect: () => undefined}))
   assert.match(

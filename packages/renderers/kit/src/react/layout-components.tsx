@@ -13,7 +13,7 @@ import {changeMark} from '../diff/model.js'
 import {Icon} from './icons.js'
 import {useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
-import type {ChangeClassification} from '../emphasis.js'
+import {mixedChange, type ChangeClassification} from '../emphasis.js'
 
 interface StatusChange {
   status: Status
@@ -244,6 +244,8 @@ export function EntityCard({
         'pk-entity-card',
         // A card that shows status is a frame, so its edge is drawn over the band's corners.
         change && 'pk-frame',
+        // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
+        change && mixedChange(change) && 'pk-mixed-change',
         mark !== undefined && 'pk-region',
         selected && 'selected',
         holdsChanges && 'pk-holds-changes',

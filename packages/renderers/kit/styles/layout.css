@@ -291,12 +291,19 @@
   --pk-band-fill: var(--violet-highlight);
   --pk-band-edge: var(--violet-border);
 }
-/* Neutral wherever the card itself is drawn neutral (nesting.css): marked holding changes, or holding changed parts. */
+/*
+ * Neutral wherever a card is drawn neutral (nesting.css): marked holding changes, holding changed parts, or changed two
+ * ways (`pk-mixed-change`, renamed and changed, as a graph card is), its body and edge as well as its band.
+ */
 .pk
   .pk-entity-card:is(
     .pk-holds-changes,
+    .pk-mixed-change,
     :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now))
   ) {
+  --pk-region-fill: transparent;
+  --pk-region-edge: var(--border-emphasis);
+  --change: var(--border-emphasis);
   --pk-band-fill: var(--recessed);
   --pk-band-edge: var(--border-emphasis);
   --pk-band-dash: 100%;

@@ -33,12 +33,16 @@ jobs:
         with:
           persist-credentials: false
       # As in the check action: no incremental caches and line tables only, so builds and test suites fit the runner's
-      # disk. Removing the preinstalled toolchains nothing here uses takes a minute or two, so it runs in the background
-      # while the job installs and builds.
-      - name: Free disk space (in the background)
+      # disk. As in ci.yml, the release profile without fat LTO and with 16 codegen units: the link alone takes minutes
+      # otherwise, and the Rust cache main saves then fits what CI builds. Set for later steps, so the agent's own builds
+      # reuse this build. Removing the preinstalled toolchains nothing here uses takes a minute or two, so it runs in the
+      # background while the job installs and builds.
+      - name: Build settings, and free disk space (in the background)
         run: |
           echo CARGO_INCREMENTAL=0 >> "$GITHUB_ENV"
           echo CARGO_PROFILE_DEV_DEBUG=line-tables-only >> "$GITHUB_ENV"
+          echo CARGO_PROFILE_RELEASE_LTO=false >> "$GITHUB_ENV"
+          echo CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 >> "$GITHUB_ENV"
           nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
             /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
       - uses: actions/setup-node@v6.5.0

@@ -77,8 +77,11 @@ the Rust toolchain pinned in `rust-toolchain.toml` (with Clippy, rustfmt, and
 the Wasm target), runs `npm ci`, and installs Considered. Next, it builds every
 workspace with `npm run build` (native engine, CLI, and Storybook included) and
 installs Playwright's Chromium and WebKit with their system packages. Compiled
-Rust dependencies come from a cache saved only by runs on `main`. Setup finishes
-with `tools doctor`, so the session log shows what's ready and what's missing.
+Rust dependencies come from a cache saved only by runs on `main`. Setup also
+exports CI's release profile (`CARGO_PROFILE_RELEASE_LTO=false` and
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`); without them, the next build
+recompiles the CLI and every crate under it. Setup finishes with `tools doctor`,
+so the session log shows what's ready and what's missing.
 
 Verify in the order above. Because setup already built everything, `tools build`
 and `tools test` only rebuild what the session changes, and `--browser` works

@@ -34,3 +34,13 @@ extension Box where Value: Equatable {
 extension Box where Value: Hashable {
     public var comparable: Bool { false }
 }
+
+extension Box where Value == Bool {
+    public func count<S>(_ items: S) -> Int where S: Sequence, S.Element == Bool { 0 }
+    public subscript<K>(key: K) -> Bool where K: Hashable { value }
+}
+
+extension Box where Value == Int {
+    public func count<S>(_ items: S) -> Int where S: Sequence, S.Element == Int { 0 }
+    public subscript<K>(key: K) -> Int where K: Hashable { value }
+}

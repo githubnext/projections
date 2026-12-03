@@ -21,6 +21,20 @@ pub(crate) fn has_keyword(value: &Value, keyword: &str) -> bool {
     fragments(value).any(|(kind, spelling)| kind == "keyword" && spelling == keyword)
 }
 
+/// The declaration with more `where` constraints: after its own `where`
+/// clause's, or in a new clause, and before a property's or subscript's
+/// accessors (`{ get }`), where Swift writes the clause.
+pub(crate) fn constrained(value: &Value, constraints: &[&str]) -> String {
+    let text = text(value);
+    if constraints.is_empty() {
+        return text;
+    }
+    let accessors = text.rfind(" { ").filter(|_| text.ends_with(" }")).unwrap_or(text.len());
+    let (head, accessors) = text.split_at(accessors);
+    let joiner = if has_keyword(value, "where") { ", " } else { " where " };
+    format!("{head}{joiner}{}{accessors}", constraints.join(", "))
+}
+
 /// Attributes the declaration shows, such as `@discardableResult` or `@MainActor`.
 pub(crate) fn attributes(value: &Value) -> Vec<String> {
     fragments(value)

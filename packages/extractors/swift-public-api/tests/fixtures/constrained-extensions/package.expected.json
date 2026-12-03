@@ -122,11 +122,153 @@
           },
           "visibility": "public"
         },
-        "signature": "var comparable: Bool { get } where Value: Equatable\nvar comparable: Bool { get } where Value: Hashable"
+        "signature": "var comparable: Bool where Value : Equatable { get }\nvar comparable: Bool where Value : Hashable { get }"
       },
       "id": "swift:Repro.Box.comparable",
       "kind": "property",
       "label": "comparable"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "method",
+                "native": {
+                  "where": [
+                    "Value == Bool",
+                    "S.Element == Bool"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "items",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "S"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "Int"
+                    },
+                    "typeParameters": [
+                      {
+                        "constraints": [
+                          "Sequence"
+                        ],
+                        "name": "S"
+                      }
+                    ]
+                  }
+                ],
+                "term": "method",
+                "visibility": "public"
+              },
+              {
+                "declaration": "method",
+                "native": {
+                  "where": [
+                    "Value == Int",
+                    "S.Element == Int"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "items",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "S"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "Int"
+                    },
+                    "typeParameters": [
+                      {
+                        "constraints": [
+                          "Sequence"
+                        ],
+                        "name": "S"
+                      }
+                    ]
+                  }
+                ],
+                "term": "method",
+                "visibility": "public"
+              }
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "S"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Int"
+              },
+              "typeParameters": [
+                {
+                  "constraints": [
+                    "Sequence"
+                  ],
+                  "name": "S"
+                }
+              ]
+            },
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "S"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Int"
+              },
+              "typeParameters": [
+                {
+                  "constraints": [
+                    "Sequence"
+                  ],
+                  "name": "S"
+                }
+              ]
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "func count<S>(_ items: S) -> Int where S : Sequence, S.Element == Bool, Value == Bool\nfunc count<S>(_ items: S) -> Int where S : Sequence, S.Element == Int, Value == Int"
+      },
+      "id": "swift:Repro.Box.count(_:)",
+      "kind": "method",
+      "label": "count(_:)"
     },
     {
       "confidence": "authoritative",
@@ -338,7 +480,7 @@
           },
           "visibility": "public"
         },
-        "signature": "var flag: Bool { get } where Value == Bool\nvar flag: Bool { get } where Value == Int"
+        "signature": "var flag: Bool where Value == Bool { get }\nvar flag: Bool where Value == Int { get }"
       },
       "id": "swift:Repro.Box.flag",
       "kind": "property",
@@ -479,6 +621,78 @@
                 ],
                 "term": "subscript",
                 "visibility": "public"
+              },
+              {
+                "declaration": "index",
+                "native": {
+                  "where": [
+                    "Value == Bool"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "key",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "K"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "Bool"
+                    },
+                    "typeParameters": [
+                      {
+                        "constraints": [
+                          "Hashable"
+                        ],
+                        "name": "K"
+                      }
+                    ]
+                  }
+                ],
+                "term": "subscript",
+                "visibility": "public"
+              },
+              {
+                "declaration": "index",
+                "native": {
+                  "where": [
+                    "Value == Int"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "key",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "K"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "Int"
+                    },
+                    "typeParameters": [
+                      {
+                        "constraints": [
+                          "Hashable"
+                        ],
+                        "name": "K"
+                      }
+                    ]
+                  }
+                ],
+                "term": "subscript",
+                "visibility": "public"
               }
             ]
           },
@@ -514,12 +728,60 @@
               "returns": {
                 "text": "Int"
               }
+            },
+            {
+              "parameters": [
+                {
+                  "name": "key",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "K"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Bool"
+              },
+              "typeParameters": [
+                {
+                  "constraints": [
+                    "Hashable"
+                  ],
+                  "name": "K"
+                }
+              ]
+            },
+            {
+              "parameters": [
+                {
+                  "name": "key",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "K"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Int"
+              },
+              "typeParameters": [
+                {
+                  "constraints": [
+                    "Hashable"
+                  ],
+                  "name": "K"
+                }
+              ]
             }
           ],
           "term": "subscript",
           "visibility": "public"
         },
-        "signature": "subscript(index: Int) -> Bool { get } where Value == Bool\nsubscript(index: Int) -> Int { get } where Value == Int"
+        "signature": "subscript(index: Int) -> Bool where Value == Bool { get }\nsubscript(index: Int) -> Int where Value == Int { get }\nsubscript<K>(key: K) -> Bool where K : Hashable, Value == Bool { get }\nsubscript<K>(key: K) -> Int where K : Hashable, Value == Int { get }"
       },
       "id": "swift:Repro.Box.subscript(_:)",
       "kind": "subscript",
@@ -688,7 +950,7 @@
           "term": "property",
           "visibility": "public"
         },
-        "signature": "var total: Int { get } where Element == Int\nvar total: Double { get } where Element == Double"
+        "signature": "var total: Int where Element == Int { get }\nvar total: Double where Element == Double { get }"
       },
       "id": "swift:Repro/extension Swift.Array.total",
       "kind": "property",
@@ -720,6 +982,13 @@
       "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.comparable",
       "kind": "contains",
       "to": "swift:Repro.Box.comparable"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.count(_%3A)",
+      "kind": "contains",
+      "to": "swift:Repro.Box.count(_:)"
     },
     {
       "confidence": "authoritative",

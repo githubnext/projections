@@ -49,12 +49,13 @@ includes overloads, a static and an instance property with the same name, and
 members with the same name in differently constrained extensions
 (`static let required` in both `extension Validation where Value == Bool` and
 `where Value == Int`). The entity's signature has one line per declaration, in
-source order. Each line ends with the constraints from its extension not shared
-by the others (`static let required: Validation<Bool> where Value == Bool`). Its
-contract keeps the facts shared by every declaration (taking `declaration`,
-`term` and `visibility` from the first) and every declaration's `signatures`.
-Each declaration's own contract is in `native.declarations`. Its evidence lists
-every declaration.
+source order. Each line adds the constraints from its extension not shared by
+the others to its `where` clause, before any accessors
+(`static let required: Validation<Bool> where Value == Bool`). Its contract
+keeps the facts shared by every declaration (taking `declaration`, `term` and
+`visibility` from the first) and every declaration's `signatures`. Each
+declaration's own contract is in `native.declarations`. Its evidence lists every
+declaration.
 
 `model/contract.rs` turns a symbol into a contract: its kind's `declaration` and
 `term` (the symbol kind without `swift.`), `open` and `sealed` from
@@ -77,8 +78,9 @@ with the absolute directory replaced by `/fixtures/compatibility/<side>`.
 `tests/fixtures/constrained-extensions/package` declares members that share a
 path: the same property, subscript, typealias and method in differently
 constrained extensions (`Sources/Repro/Repro.swift` is the package from #290),
-static and instance properties, overloads, and members of constrained extensions
-of `Array`. `package.symbols` holds its graphs, made the same way. Unit tests
+generic methods and subscripts with their own `where` clauses, static and
+instance properties, overloads, and members of constrained extensions of
+`Array`. `package.symbols` holds its graphs, made the same way. Unit tests
 import both fixtures' graphs, check that the Engine accepts every extraction,
 and compare `after` with `after.expected.json` and the package with
 `package.expected.json`. They also use a stand-in toolchain to check the

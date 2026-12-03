@@ -228,10 +228,10 @@ struct Builder<'a> {
     sources: &'a Sources<'a>,
 }
 
-/// One declaration of a symbol entity: its text, its own contract, the
+/// One declaration of a symbol entity: its fragments, its own contract, the
 /// constraints of the extension that declares it and where it is.
 struct Declaration {
-    text: String,
+    fragments: Value,
     contract: Value,
     constraints: Vec<String>,
     evidence: Vec<Value>,
@@ -264,10 +264,10 @@ impl Builder<'_> {
         if !self.entities.contains_key(&id) {
             let (_, kind) = contract::declaration(symbol.kind()).unwrap_or(("function", "function"));
             let label = symbol.value["names"]["title"].as_str().unwrap_or_default().to_owned();
-            self.entity(id.clone(), kind, &label, text.clone(), contract.clone(), evidence.clone());
+            self.entity(id.clone(), kind, &label, text, contract.clone(), evidence.clone());
         }
         self.declarations.entry(id).or_default().push(Declaration {
-            text,
+            fragments: symbol.value["declarationFragments"].clone(),
             contract,
             constraints: contract::extension_constraints(symbol.value),
             evidence: evidence.and_then(|evidence| evidence.as_array().cloned()).unwrap_or_default(),
@@ -324,9 +324,9 @@ impl Builder<'_> {
     }
 }
 
-/// An entity of several declarations. Its signature has a line for each,
-/// followed by the constraints of its extension that not every declaration
-/// shares, so each line says which extension it is in. Its contract holds the
+/// An entity of several declarations. Its signature has a line for each, with
+/// the constraints of its extension that not every declaration shares in its
+/// `where` clause, so each line says which extension it is in. Its contract holds the
 /// facts every declaration shares (the first one's kind), each declaration's
 /// `signatures`, and each declaration's own contract in `native.declarations`.
 fn merge(entity: &mut Value, declarations: &[Declaration]) {
@@ -338,17 +338,17 @@ fn merge(entity: &mut Value, declarations: &[Declaration]) {
     let lines: Vec<String> = declarations
         .iter()
         .map(|declaration| {
-            let own: Vec<&str> = declaration
+            // As the compiler prints constraints in declarations: `S : Sequence`.
+            let own: Vec<String> = declaration
                 .constraints
                 .iter()
                 .filter(|constraint| !shared.contains(constraint))
-                .map(String::as_str)
+                .map(|constraint| match constraint.split_once(": ") {
+                    Some((lhs, rhs)) if !constraint.contains(" == ") => format!("{lhs} : {rhs}"),
+                    _ => constraint.clone(),
+                })
                 .collect();
-            if own.is_empty() {
-                declaration.text.clone()
-            } else {
-                format!("{} where {}", declaration.text, own.join(", "))
-            }
+            fragments::constrained(&declaration.fragments, &own.iter().map(String::as_str).collect::<Vec<_>>())
         })
         .collect();
     let contracts: Vec<&Value> = declarations.iter().map(|declaration| &declaration.contract).collect();

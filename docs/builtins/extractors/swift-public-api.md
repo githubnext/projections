@@ -119,12 +119,12 @@ are part of a Swift function's name, adding a parameter—even with a default
 value—shows up as a new function alongside the old one's removal. Declarations
 that share a path, such as overloads or a property declared in multiple
 constrained extensions, form a single entity. Its signature lists each
-declaration on its own line, followed by the `where` constraints that
-distinguish it (`static let required: Validation<Bool> where Value == Bool`).
-Its contract keeps the facts they all share and every declaration's
-`signatures`, with each declaration's own contract in `native.declarations`.
-Members added to a type from a non-re-exported module live under an extension
-entity (`swift:Ledger/extension Foundation.Date.ledgerDay`).
+declaration on its own line, with the `where` constraints that distinguish it
+(`static let required: Validation<Bool> where Value == Bool`). Its contract
+keeps the facts they all share and every declaration's `signatures`, with each
+declaration's own contract in `native.declarations`. Members added to a type
+from a non-re-exported module live under an extension entity
+(`swift:Ledger/extension Foundation.Date.ledgerDay`).
 
 <!-- prettier-ignore -->
 | Kind | Swift | Contract facts |

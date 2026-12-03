@@ -202,9 +202,17 @@ fn declarations_sharing_a_path_are_one_valid_entity_that_tells_them_apart() {
     assert_eq!(wheres(contract), [json!(["Value == Bool"]), json!(["Value == Int"])]);
     // Each kind of member, and a conformance constraint.
     for (id, lines) in [
+        // The clause goes before accessors, and joins a declaration's own.
         (
             "swift:Repro.Box.subscript(_:)",
-            "subscript(index: Int) -> Bool { get } where Value == Bool\nsubscript(index: Int) -> Int { get } where Value == Int",
+            "subscript(index: Int) -> Bool where Value == Bool { get }\nsubscript(index: Int) -> Int where Value == Int { get }\n\
+             subscript<K>(key: K) -> Bool where K : Hashable, Value == Bool { get }\n\
+             subscript<K>(key: K) -> Int where K : Hashable, Value == Int { get }",
+        ),
+        (
+            "swift:Repro.Box.count(_:)",
+            "func count<S>(_ items: S) -> Int where S : Sequence, S.Element == Bool, Value == Bool\n\
+             func count<S>(_ items: S) -> Int where S : Sequence, S.Element == Int, Value == Int",
         ),
         (
             "swift:Repro.Box.Element",
@@ -216,7 +224,7 @@ fn declarations_sharing_a_path_are_one_valid_entity_that_tells_them_apart() {
         ),
         (
             "swift:Repro.Box.comparable",
-            "var comparable: Bool { get } where Value: Equatable\nvar comparable: Bool { get } where Value: Hashable",
+            "var comparable: Bool where Value : Equatable { get }\nvar comparable: Bool where Value : Hashable { get }",
         ),
         // A static and an instance property: no extension tells them apart.
         ("swift:Repro.Box.shared", "static var shared: Int { get }\nvar shared: Int { get }"),
@@ -228,7 +236,7 @@ fn declarations_sharing_a_path_are_one_valid_entity_that_tells_them_apart() {
         // Members of constrained extensions of another module's type.
         (
             "swift:Repro/extension Swift.Array.total",
-            "var total: Int { get } where Element == Int\nvar total: Double { get } where Element == Double",
+            "var total: Int where Element == Int { get }\nvar total: Double where Element == Double { get }",
         ),
     ] {
         assert_eq!(data(id)["signature"], lines, "{id}");

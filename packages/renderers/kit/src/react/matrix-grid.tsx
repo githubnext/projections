@@ -34,8 +34,12 @@ export interface MatrixCell {
   title?: string
 }
 
-/** Whether a cell has content to show: anything React draws, so not nothing, a boolean or an empty string (a `0` shows). */
-const shows = (content: ReactNode) => content !== undefined && content !== null && typeof content !== 'boolean' && content !== ''
+/**
+ * Whether a cell has content to show: anything React draws, so not nothing, a boolean, an empty string or a list of
+ * those (an empty `.map()`). A `0` shows.
+ */
+const shows = (content: unknown): boolean =>
+  Array.isArray(content) ? content.some(shows) : content !== undefined && content !== null && typeof content !== 'boolean' && content !== ''
 
 const change = (value: ChangeClassification | undefined) => (value !== undefined && value !== 'unchanged' ? {'data-change': value} : {})
 

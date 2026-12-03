@@ -47,12 +47,15 @@ test('a cell with nothing to show is marked and said present, and a zero is cont
   const markup = renderToStaticMarkup(
     createElement(MatrixGrid, {
       label: 'flags',
-      rows: {name: 'flag', values: [{key: 'a'}, {key: 'b'}, {key: 'c'}, {key: 'd'}, {key: 'e'}]},
-      cell: row => ({a: {content: null}, b: {content: ''}, c: {}, d: {content: 0}, e: {content: true}})[row],
+      rows: {name: 'flag', values: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(key => ({key}))},
+      cell: row =>
+        ({a: {content: null}, b: {content: ''}, c: {}, d: {content: 0}, e: {content: true}, f: {content: []}, g: {content: [null, false]}})[
+          row
+        ],
       present: 'On',
     }),
   )
-  assert.equal(markup.match(/<span class="pk-matrix-cell" data-marked=""><span class="sr-only">On<\/span><\/span>/gu)?.length, 4)
+  assert.equal(markup.match(/<span class="pk-matrix-cell" data-marked=""><span class="sr-only">On<\/span><\/span>/gu)?.length, 6)
   assert.match(
     markup,
     /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">0<\/span><span class="sr-only"><\/span><\/span>/u,

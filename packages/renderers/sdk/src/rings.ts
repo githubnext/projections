@@ -108,6 +108,13 @@ export function ringStylesheet(attribute = 'data-entity-id'): string {
   const edges = (state: string, pieceState: string, shape = edge) =>
     [`${svg}${state} ${shape}`, `${shape}${svg}${state}`, `${piece}[${pieceState}] ${shape}`, `${shape}${piece}[${pieceState}]`].join(',\n')
   const filled = `[${ringEdgeAttribute}='fill']`
+  // Hover and selection ring only where something can be selected: `applyEnvironment` marks a read-only view's root
+  // `data-selectable="false"`, in `:where` so specificity stays as it was. Keyboard focus still rings what takes it.
+  const live = (selectors: string) =>
+    selectors
+      .split(',\n')
+      .map(selector => `:where(:root:not([data-selectable='false'])) ${selector}`)
+      .join(',\n')
   // A stacking context of its own, so the outline paints above every descendant, positioned ones included.
   const outline = (width: string, style: string, color: string) =>
     `outline: ${width} ${style} ${color} !important; outline-offset: calc(-1 * ${width}) !important; isolation: isolate; --projections-ringed: 1;`
@@ -126,21 +133,21 @@ export function ringStylesheet(attribute = 'data-entity-id'): string {
 @media (forced-colors: active) {
   :root { --pr-hover: Highlight; --pr-selected: Highlight; --pr-focus: CanvasText; }
 }
-${html}${hover} { ${outline('var(--pr-hover-width)', 'solid', 'var(--pr-hover)')} }
-${html}${selected} { ${outline('var(--pr-selected-width)', 'solid', 'var(--pr-selected)')} }
+${live(`${html}${hover}`)} { ${outline('var(--pr-hover-width)', 'solid', 'var(--pr-hover)')} }
+${live(`${html}${selected}`)} { ${outline('var(--pr-selected-width)', 'solid', 'var(--pr-selected)')} }
 ${html}${focus} { ${outline('var(--pr-focus-width)', 'double', 'var(--pr-focus)')} }
 /* Focusables inside a unit hand their outline to the unit's ring. */
 ${unit} :focus-visible:not(${nested}, svg *) { outline: none !important; }
 ${unit}:is(svg *) :focus, ${unit}:is(svg *):focus { outline: none !important; }
-${edges(hover, ringHoverAttribute)} { ${stroke('var(--pr-hover-width)', 'var(--pr-hover)')} }
-${edges(selected, ringSelectedAttribute)} { ${stroke('var(--pr-selected-width)', 'var(--pr-selected)')} }
+${live(edges(hover, ringHoverAttribute))} { ${stroke('var(--pr-hover-width)', 'var(--pr-hover)')} }
+${live(edges(selected, ringSelectedAttribute))} { ${stroke('var(--pr-selected-width)', 'var(--pr-selected)')} }
 ${edges(focus, ringFocusAttribute)} { ${stroke('var(--pr-selected-width)', 'var(--pr-focus)', 'calc(3 * var(--pr-selected-width)) var(--pr-selected-width)')} }
 /* A line (a relationship, an arrow, a connector) is highlighted as itself, never outlined: the accent, heavier with
    each state, and solid under focus, its arrowhead in the same color. */
 ${edges(focus, ringFocusAttribute, `[${ringEdgeAttribute}='line']:not([${ringEdgeAttribute}='fill'])`)} { stroke-width: calc(2 * var(--projections-border-width-thick, 2px)) !important; stroke-dasharray: none !important; }
 /* A filled edge shape (an arrowhead, a marker's head) takes the ring's color, keeping its shape. */
-${edges(hover, ringHoverAttribute, filled)} { fill: var(--pr-hover) !important; stroke: var(--pr-hover) !important; }
-${edges(selected, ringSelectedAttribute, filled)} { fill: var(--pr-selected) !important; stroke: var(--pr-selected) !important; }
+${live(edges(hover, ringHoverAttribute, filled))} { fill: var(--pr-hover) !important; stroke: var(--pr-hover) !important; }
+${live(edges(selected, ringSelectedAttribute, filled))} { fill: var(--pr-selected) !important; stroke: var(--pr-selected) !important; }
 ${edges(focus, ringFocusAttribute, filled)} { fill: var(--pr-focus) !important; stroke: var(--pr-focus) !important; }
 `
 }

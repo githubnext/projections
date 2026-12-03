@@ -141,6 +141,11 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
     for (const {mode, where} of passes) {
       await driver.load(subject, {progress: 1, selectable: false, ...mode})
       drawn += (await driver.measure<string[]>('entities')).length
+      for (const item of (await driver.measure<string[] | undefined>('hoverRings')) ?? []) {
+        failures.push(
+          `${where}${where ? 'hovering' : 'Hovering'} ${item} rings it though nothing can be selected: keep hover affordances to views that are selectable.`,
+        )
+      }
       for (const control of await driver.measure<string[]>('selectControls')) {
         failures.push(
           `${where}${where ? 'the' : 'The'} control ${control} takes keyboard focus though nothing can be selected: spread the kit's useSelectControl, or mark a control that is its own action data-projections-action.`,

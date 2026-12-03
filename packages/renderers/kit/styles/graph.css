@@ -467,7 +467,7 @@
   rx: calc(var(--projections-radius) + var(--stroke) / 2);
 }
 /* While the card is ringed, its band leaves the border's outer half to the ring. */
-.graph-node:is(:hover, :focus-visible, :has(:focus-visible), [data-projections-ring-hover], [data-projections-ring-selected])
-  .node-accent-rim {
+.graph-node:is(:focus-visible, :has(:focus-visible), [data-projections-ring-hover], [data-projections-ring-selected]) .node-accent-rim,
+:where(:root:not([data-selectable='false'])) .graph-node:hover .node-accent-rim {
   visibility: hidden;
 }

@@ -38,7 +38,7 @@
   font: inherit;
   font-weight: var(--projections-font-weight-semibold);
 }
-.entity-link:hover {
+.entity-link:hover:not([aria-disabled='true']) {
   text-decoration: underline;
   text-decoration-color: var(--subtle);
   text-underline-offset: 0.2em;

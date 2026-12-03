@@ -58,8 +58,10 @@ scrolling synchronized between them.
   `selectable: false` marks a read-only view where nothing can be selected, such
   as an embed or static image. When it is set, do not select items, report
   hover, or reserve space for selection UI. The host sends the same value to
-  every pane so both sides of a side-by-side view keep the same layout. The kit
-  handles this for you.
+  every pane so both sides of a side-by-side view keep the same layout.
+  `applyEnvironment` sets `data-selectable="false"` on the document root, so the
+  SDK's ring stylesheet draws no hover or selection rings. Keyboard focus rings
+  still appear on controls that take focus. The kit handles the rest for you.
 - `action` carries the `id` of a triggered `action` control.
 - `filter` (capability `filter`) carries `query`, `changesOnly`, `ids` (matching
   selection IDs, or `null`), and `scope` (what to lay out in Changes scope). Lay

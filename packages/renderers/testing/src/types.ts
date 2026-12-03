@@ -143,6 +143,7 @@ export type ProbeCall =
   | 'opening'
   | 'focus'
   | 'selectControls'
+  | 'hoverRings'
   | 'ringNeutral'
   | 'rings'
   | 'ringFocus'

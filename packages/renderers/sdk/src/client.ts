@@ -19,6 +19,7 @@ import {
   type ScrollPosition,
 } from './protocol.js'
 import {documentRings} from './rings.js'
+import {setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
@@ -351,8 +352,9 @@ export function applyEnvironment(environment: RendererEnvironment, element: HTML
   scheme.style.colorScheme = environment.theme.colorMode
   element.dataset.colorMode = environment.theme.colorMode
   element.dataset.reducedMotion = String(environment.reducedMotion)
-  if (environment.pane) element.dataset.pane = environment.pane
-  else delete element.dataset.pane
+  setData(element, 'pane', environment.pane)
+  // A read-only view: the ring stylesheet draws no hover or selection ring there.
+  setData(element, 'selectable', environment.selectable === false ? 'false' : undefined)
   element.lang = environment.locale
 }
 

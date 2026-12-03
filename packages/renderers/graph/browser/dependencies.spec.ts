@@ -259,3 +259,26 @@ test('a fitted graph centred in its canvas still starts at the top of the frame'
   expect(graph!.y, 'the drawing is centred below the top').toBeGreaterThan(8)
   expect((await renderer.measure<{top: number; element: string}>('contentTop')).top).toBeLessThanOrEqual(8)
 })
+
+test('in a view where nothing can be selected, hovering or tapping a package draws no ring', async ({page}) => {
+  const renderer = await openRenderer(page, {renderer: 'dependencies', before, after, progress: 1, selectable: false})
+  const card = renderer.frame.locator('[data-entity-id="package:express"]')
+  const ring = () =>
+    card.evaluate(node => {
+      const edge = node.querySelector('[data-projections-edge]') ?? node
+      const style = getComputedStyle(edge)
+      return `${style.stroke} ${style.strokeWidth}`
+    })
+  const resting = await ring()
+  await card.hover()
+  await renderer.measure('settle')
+  expect(await ring()).toBe(resting)
+  await card.click()
+  await renderer.measure('settle')
+  expect(await ring()).toBe(resting)
+  // Where something can be selected, the same hover rings it.
+  await renderer.setEnvironment({selectable: true})
+  await page.mouse.move(0, 0)
+  await card.hover()
+  await expect.poll(ring).not.toBe(resting)
+})

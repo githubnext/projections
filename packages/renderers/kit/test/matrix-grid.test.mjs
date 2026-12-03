@@ -20,6 +20,8 @@ const grid = props =>
 test('a matrix names its axes once and marks each cell without repeating its headings', () => {
   const markup = grid()
   assert.match(markup, /<th scope="col" class="pk-matrix-corner pk-type-label">os × compiler<\/th>/u)
+  // The table carries the grid's name too, for moving between tables.
+  assert.match(markup, /<table class="pk-matrix-grid" aria-label="build runs">/u)
   assert.match(
     markup,
     /<span class="pk-matrix-cell" data-marked="" title="windows · Transparent"><span class="sr-only">windows · Transparent<\/span><\/span>/u,

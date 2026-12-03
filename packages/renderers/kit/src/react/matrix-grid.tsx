@@ -117,7 +117,7 @@ export function MatrixGrid({
   return (
     <figure className="pk-matrix" aria-label={label} style={style}>
       {caption !== undefined && caption !== null && <figcaption className="pk-matrix-caption">{caption}</figcaption>}
-      <table className="pk-matrix-grid">
+      <table className="pk-matrix-grid" aria-label={label}>
         <thead>
           <tr>
             <th scope="col" className="pk-matrix-corner pk-type-label">

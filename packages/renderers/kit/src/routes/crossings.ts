@@ -2,12 +2,14 @@
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {crossingWork} from './crossing-work.js'
-import {segmentCrossing} from './segment-crossing.js'
+import {contactCrossings, segmentMeeting, type Contact} from './segment-crossing.js'
 
 /**
- * Where two routes cross: their sampled courses intersect anywhere but
- * within `ignore` of the given shared points (a common source port, or the
- * common target card they converge on).
+ * Where two routes cross: their sampled courses pass from one side of each
+ * other to the other anywhere but within `ignore` of the given shared points
+ * (a common source port, or the common target card they converge on). Routes
+ * meeting at a point, or running together along a stretch, cross there once
+ * if they leave on opposite sides from the ones they came from.
  */
 export function routeCrossings(a: Spline, b: Spline, ignore: readonly Point[] = [], radius = 3): Point[] {
   return polylineCrossings(samplesOf(a), samplesOf(b), ignore, radius)
@@ -46,6 +48,8 @@ interface Run {
 type Box = [left: number, right: number, top: number, bottom: number]
 const chunk = 16
 const group = 8
+// Bounds are widened by a hair: samples along one line (a track two routes share) differ by rounding, and must still meet.
+const margin = 1e-6
 // Routes are tested against each other many times while routing settles: their chunks are kept while they live.
 const chunked = new WeakMap<readonly Point[], Chunks>()
 
@@ -64,6 +68,10 @@ function chunksOf(points: readonly Point[]): Chunks {
       if (point.y < box[2]) box[2] = point.y
       if (point.y > box[3]) box[3] = point.y
     }
+    box[0] -= margin
+    box[1] += margin
+    box[2] -= margin
+    box[3] += margin
     runs.push({from, to, box})
     all[0] = Math.min(all[0], box[0])
     all[1] = Math.max(all[1], box[1])
@@ -87,10 +95,10 @@ function chunksOf(points: readonly Point[]): Chunks {
   for (let index = 0; index + 1 < points.length; index++) {
     const a = points[index]!,
       b = points[index + 1]!
-    bounds[4 * index] = Math.min(a.x, b.x)
-    bounds[4 * index + 1] = Math.max(a.x, b.x)
-    bounds[4 * index + 2] = Math.min(a.y, b.y)
-    bounds[4 * index + 3] = Math.max(a.y, b.y)
+    bounds[4 * index] = Math.min(a.x, b.x) - margin
+    bounds[4 * index + 1] = Math.max(a.x, b.x) + margin
+    bounds[4 * index + 2] = Math.min(a.y, b.y) - margin
+    bounds[4 * index + 3] = Math.max(a.y, b.y) + margin
   }
   value = {bounds, runs, groups, box: all}
   chunked.set(points, value)
@@ -113,6 +121,7 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
   const ca = chunksOf(pa),
     cb = chunksOf(pb)
   const result: Point[] = []
+  const contacts: Contact[] = []
   // Routes whose bounds don't meet never cross.
   if (!ca.runs.length || !cb.runs.length || apart(ca.box, cb.box)) return result
   // Routes from one point (a trunk) or into one point run together at first (or last): no crossing there.
@@ -175,7 +184,7 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
             crossingWork.compared++
             const b1 = pb[j]!,
               b2 = pb[j + 1]!
-            const met = segmentCrossing(pa, i, pb, j)
+            const met = segmentMeeting(pa, i, pb, j, contacts)
             // Segments near an ignored point don't count; that is tested last, as crossings are rare and the test is not.
             if (met && !near(a1) && !near(a2) && !near(b1) && !near(b2)) {
               result.push(met)
@@ -186,6 +195,8 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
       }
     }
   }
+  // Where the routes touch, at a point or along a stretch, they cross once if they part on opposite sides.
+  result.push(...contactCrossings(pa, pb, contacts, near, first))
   return result
 }
 

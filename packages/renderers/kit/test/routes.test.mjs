@@ -17,6 +17,7 @@ import {
   lineSpline,
   roundedSpline,
   routesCross,
+  polylineCrossings,
   polylinesCross,
   sampleSpline,
   sBend,
@@ -72,6 +73,98 @@ test('sampled routes cross where one passes through the other at one of its samp
   // One that touches the run and turns back, or runs along it and parts, doesn't cross.
   assert.ok(!polylinesCross(run, path([1.5, -6], [1.5, 0], [4, -3], [5, -6])))
   assert.ok(!polylinesCross(run, path([-6, 0], [0, 0], [3, 0], [4, 2], [5, 4])))
+})
+
+test('sampled routes cross where they meet at a sample of each, or along a stretch they share, once, if they leave to the other side', () => {
+  const path = (...points) => points.map(([x, y]) => ({x, y}))
+  // Perpendicular lines sampled every 3 units: both have a sample where they meet.
+  const across = path([-6, 0], [-3, 0], [0, 0], [3, 0], [6, 0])
+  const down = path([0, -6], [0, -3], [0, 0], [0, 3], [0, 6])
+  assert.deepEqual(polylineCrossings(across, down), [{x: 0, y: 0}])
+  assert.deepEqual(polylineCrossings(down, across), [{x: 0, y: 0}])
+  // Meeting at a shared sample and turning back isn't crossing.
+  assert.ok(!polylinesCross(across, path([0, -6], [0, -3], [0, 0], [3, -3], [6, -6])))
+  // Joining a run from one side, running along it between its samples and leaving to the other side is one crossing,
+  // whichever way either runs; leaving to the side it came from is none.
+  const run = path(...Array.from({length: 9}, (_, index) => [3 * index - 12, 0]))
+  const through = path([-9, -6], [-6, -3], [-4, 0], [-1, 0], [2, 0], [4, 0], [6, 3], [9, 6])
+  const back = path([-9, -6], [-6, -3], [-4, 0], [-1, 0], [2, 0], [4, 0], [6, -3], [9, -6])
+  for (const [a, b] of [
+    [run, through],
+    [through, run],
+    [run.toReversed(), through],
+    [run, through.toReversed()],
+  ]) {
+    assert.equal(polylineCrossings(a, b).length, 1)
+  }
+  assert.ok(!polylinesCross(run, back))
+  assert.ok(!polylinesCross(back, run))
+})
+
+test('terraform-deployment: lambda.api and lambda.payments sharing a track into subnet.private[0] cross where they part to opposite sides', async () => {
+  // As the two routes were drawn when only crossings at a shared sample counted: api joins payments' run from above
+  // and leaves it below. Sampled, the shared run's samples differ by rounding.
+  const spline = (...points) => points.map(([x, y]) => ({x, y}))
+  const api = spline(
+    [578, 278.5],
+    [578, 288.083],
+    [578, 297.667],
+    [578, 307.25],
+    [578, 318.296],
+    [586.954, 327.25],
+    [598, 327.25],
+    [698.667, 327.25],
+    [799.333, 327.25],
+    [900, 327.25],
+    [911.046, 327.25],
+    [920, 336.204],
+    [920, 347.25],
+    [920, 510.583],
+    [920, 673.917],
+    [920, 837.25],
+    [920, 848.296],
+    [928.954, 857.25],
+    [940, 857.25],
+    [949.667, 857.25],
+    [959.333, 857.25],
+    [969, 857.25],
+    [980.046, 857.25],
+    [989, 866.204],
+    [989, 877.25],
+    [989, 885.5],
+    [989, 893.75],
+    [989, 902],
+    [989, 906.833],
+    [989, 911.667],
+    [989, 916.5],
+  )
+  const payments = spline(
+    [806, 456.5],
+    [806, 583.417],
+    [806, 710.333],
+    [806, 837.25],
+    [806, 848.296],
+    [814.954, 857.25],
+    [826, 857.25],
+    [888.667, 857.25],
+    [951.333, 857.25],
+    [1014, 857.25],
+    [1025.046, 857.25],
+    [1034, 866.204],
+    [1034, 877.25],
+    [1034, 885.5],
+    [1034, 893.75],
+    [1034, 902],
+    [1034, 906.833],
+    [1034, 911.667],
+    [1034, 916.5],
+  )
+  assert.ok(routesCross(api, payments, [api.at(-1), payments.at(-1)]))
+  assert.ok(routesCross(payments, api, [api.at(-1), payments.at(-1)]))
+  // As drawn now, they don't.
+  const layout = await layoutOf(await fixture('terraform-deployment-before'), infrastructure)
+  const [a, b] = ['api', 'payments'].map(name => layout.routes.get(`references:aws_lambda_function.${name}:aws_subnet.private%5B0%5D`))
+  assert.ok(!routesCross(a, b, [a.at(-1), b.at(-1)]))
 })
 
 test('rounded orthogonal routes are one smooth chain through every corner of the polyline', () => {

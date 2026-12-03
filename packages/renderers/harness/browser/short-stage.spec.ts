@@ -6,7 +6,7 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
  * Compact examples open whole in a short, wide stage, as a slide in a carousel of examples shows them: 1056 by 520
  * (a 520 px stage is the shortest such a host draws a live slide in; it scales a shorter one down as a picture). A
  * slide can't be scrolled, so nothing in the renderer's document may scroll vertically there, in the diff or at either
- * end. `opens-fitted` lets a large view open at the text floor and scroll; these scenarios promise more, so a card
+ * end (Before and After). `opens-fitted` lets a large view open at the text floor and scroll; these scenarios promise more, so a card
  * that grows (a matrix laid out down the side instead of across, say) fails here rather than on a host's homepage.
  */
 const cases = ['github-actions/delivery', 'github-actions/build', 'dependency-injection/orders']
@@ -16,25 +16,30 @@ const stage = {width: 1056, height: 520}
 for (const key of cases) {
   test(`${key}: opens whole in a short, wide stage, with nothing to scroll`, async ({page}, info) => {
     test.skip(info.project.name !== 'chromium-desktop', 'The stage is a fixed size; one engine measures it.')
-    const opened = await openStage(page, harnessInspector(), {scenario: key, ...stage, progress: 1, comparisonMode: 'diff'})
-    const scrolling = () =>
-      opened.frame.locator('body').evaluate(() =>
-        [...new Set([document.scrollingElement, ...document.querySelectorAll('*')])]
-          .filter((element): element is Element => {
-            if (!element || element.scrollHeight <= element.clientHeight + 1) return false
-            if (element === document.scrollingElement) return true
-            return ['auto', 'scroll'].includes(getComputedStyle(element).overflowY)
-          })
-          .map(
-            element =>
-              `${element.tagName.toLowerCase()}.${[...element.classList].join('.')} ${element.scrollHeight}>${element.clientHeight}`,
-          ),
-      )
-    for (const progress of [1, 0]) {
-      await opened.seek(progress)
+    // The diff, then each end as a progress presentation draws it (Before at 0, After at 1); a diff never seeks.
+    const presentations = [
+      {name: 'the diff', comparisonMode: 'diff', progress: 1},
+      {name: 'Before', comparisonMode: 'animated', progress: 0},
+      {name: 'After', comparisonMode: 'animated', progress: 1},
+    ] as const
+    for (const {name, comparisonMode, progress} of presentations) {
+      const opened = await openStage(page, harnessInspector(), {scenario: key, ...stage, progress, comparisonMode})
+      const scrolling = () =>
+        opened.frame.locator('body').evaluate(() =>
+          [...new Set([document.scrollingElement, ...document.querySelectorAll('*')])]
+            .filter((element): element is Element => {
+              if (!element || element.scrollHeight <= element.clientHeight + 1) return false
+              if (element === document.scrollingElement) return true
+              return ['auto', 'scroll'].includes(getComputedStyle(element).overflowY)
+            })
+            .map(
+              element =>
+                `${element.tagName.toLowerCase()}.${[...element.classList].join('.')} ${element.scrollHeight}>${element.clientHeight}`,
+            ),
+        )
       // A renderer may draw before its stage settles to the frame's height, so this waits for the fit.
-      await expect.poll(scrolling, {message: `${key} at progress ${progress} scrolls vertically`, timeout: 3000}).toEqual([])
-      await opened.iframe.screenshot({path: info.outputPath(`${key.replace('/', '--')}-${progress}.png`)})
+      await expect.poll(scrolling, {message: `${key}, ${name}, scrolls vertically`, timeout: 3000}).toEqual([])
+      await opened.iframe.screenshot({path: info.outputPath(`${key.replace('/', '--')}-${name.replace(' ', '-')}.png`)})
     }
   })
 }

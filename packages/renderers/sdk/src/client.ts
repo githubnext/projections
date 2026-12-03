@@ -19,7 +19,7 @@ import {
   type ScrollPosition,
 } from './protocol.js'
 import {documentRings} from './rings.js'
-import {setData} from './client/dataset.js'
+import {markSelectable, setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
@@ -196,6 +196,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     if (message.type === 'select') rings?.controller.set({selected: message.id})
     if (message.type === 'hover') rings?.controller.set({hovered: message.id})
     if (message.type === 'init') rings?.controller.set({hovered: null, selected: null})
+    markSelectable(view, message)
     dispatch(handlers, message)
     for (const subscriber of subscribers) subscriber(message)
   }
@@ -353,8 +354,6 @@ export function applyEnvironment(environment: RendererEnvironment, element: HTML
   element.dataset.colorMode = environment.theme.colorMode
   element.dataset.reducedMotion = String(environment.reducedMotion)
   setData(element, 'pane', environment.pane)
-  // A read-only view: the ring stylesheet draws no hover or selection ring there.
-  setData(element, 'selectable', environment.selectable === false ? 'false' : undefined)
   element.lang = environment.locale
 }
 

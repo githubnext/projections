@@ -34,7 +34,16 @@ function ruleLists(): (CSSStyleSheet | CSSGroupingRule)[] {
     // Read first: a stylesheet from another origin throws here, and is left out.
     const rules = owner.cssRules
     lists.push(owner)
-    for (const rule of rules) if (rule instanceof CSSGroupingRule) visit(rule)
+    for (const rule of rules) {
+      if (rule instanceof CSSGroupingRule) visit(rule)
+      else if (rule instanceof CSSImportRule && rule.styleSheet) {
+        try {
+          visit(rule.styleSheet)
+        } catch {
+          // An imported stylesheet from another origin can't be read.
+        }
+      }
+    }
   }
   for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
     try {
@@ -79,7 +88,7 @@ function emulateHover(): () => void {
 const actionable = (element: Element) =>
   (element instanceof HTMLElement || element instanceof SVGElement) && element.tabIndex >= 0 && !element.matches(':disabled')
 
-/** What hover can change on an element: an outline that is drawn, a shadow, a tint, an underline, a stroke or fill. */
+/** What hover can change on an element: whether it shows, an outline that is drawn, a shadow, a tint, an underline, a stroke or fill. */
 function paintOf(element: Element): string {
   const style = getComputedStyle(element)
   // An outline that isn't drawn paints nothing, whatever color it would take.
@@ -87,7 +96,7 @@ function paintOf(element: Element): string {
     style.outlineStyle === 'none' || Number.parseFloat(style.outlineWidth) === 0
       ? 'none'
       : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
-  const box = `${outline} ${style.boxShadow} ${style.backgroundColor} ${style.backgroundImage} ${style.textDecorationLine}`
+  const box = `${style.visibility} ${outline} ${style.boxShadow} ${style.backgroundColor} ${style.backgroundImage} ${style.textDecorationLine}`
   return element instanceof SVGElement ? `${box} ${style.stroke} ${style.strokeWidth} ${style.fill}` : box
 }
 

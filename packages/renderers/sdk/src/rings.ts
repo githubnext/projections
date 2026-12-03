@@ -108,7 +108,7 @@ export function ringStylesheet(attribute = 'data-entity-id'): string {
   const edges = (state: string, pieceState: string, shape = edge) =>
     [`${svg}${state} ${shape}`, `${shape}${svg}${state}`, `${piece}[${pieceState}] ${shape}`, `${shape}${piece}[${pieceState}]`].join(',\n')
   const filled = `[${ringEdgeAttribute}='fill']`
-  // Hover and selection ring only where something can be selected: `applyEnvironment` marks a read-only view's root
+  // Hover and selection ring only where something can be selected: the SDK marks a read-only view's root
   // `data-selectable="false"`, in `:where` so specificity stays as it was. Keyboard focus still rings what takes it.
   const live = (selectors: string) =>
     selectors

@@ -1143,3 +1143,21 @@ test('badges at one corner of one item sit side by side, kept inside a clipped i
   const [first, second] = badgePositions([spot(743, 5), spot(743, 5)])
   assert.deepEqual([first.left, second.left], [704, 728])
 })
+
+test('a read-only view marks the document root, from init and environment alike, and only from them', async () => {
+  const {markSelectable} = await import('../dist/client/dataset.js')
+  const attributes = new Map()
+  const view = {
+    document: {
+      documentElement: {setAttribute: (name, value) => attributes.set(name, value), removeAttribute: name => attributes.delete(name)},
+    },
+  }
+  markSelectable(view, {type: 'init', selectable: false})
+  assert.equal(attributes.get('data-selectable'), 'false')
+  markSelectable(view, {type: 'select', id: null})
+  assert.equal(attributes.get('data-selectable'), 'false')
+  markSelectable(view, {type: 'environment'})
+  // A window without a document is left alone.
+  markSelectable({}, {type: 'init', selectable: false})
+  assert.equal(attributes.has('data-selectable'), false)
+})

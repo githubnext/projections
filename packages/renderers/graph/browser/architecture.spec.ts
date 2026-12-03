@@ -320,3 +320,24 @@ test("a field naming icons draws each before its card's kind, crossfades a chang
   await expect(diff.frame.locator('[data-entity-id="engine"] .node-icon')).toHaveAttribute('data-card-icon', 'server')
   await expect(diff.frame.locator('[data-entity-id="worker"] .node-icon')).toHaveAttribute('data-card-icon', 'workflow')
 })
+
+test("in a view where nothing can be selected, hovering a card leaves its accent band, and the read-only probe sees a rule that doesn't", async ({
+  page,
+}) => {
+  const {before, after} = capabilityUnits()
+  const options = {colorBy: '/data/scope'}
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 1, options, selectable: false})
+  const worker = renderer.frame.locator('[data-entity-id="unit:worker"]')
+  const rim = worker.locator('.node-accent-rim')
+  await expect(rim).toHaveCount(1)
+  await worker.hover()
+  expect(await rim.evaluate(element => getComputedStyle(element).visibility)).toBe('visible')
+  expect(await renderer.measure<string[]>('hoverPaint')).toEqual([])
+  // A hover rule that isn't kept to selectable views hides the bands: the probe names a card and what changed.
+  await renderer.frame.locator('head').evaluate(head => {
+    const style = document.createElement('style')
+    style.textContent = '.graph-node:hover .node-accent-rim { visibility: hidden }'
+    head.append(style)
+  })
+  expect((await renderer.measure<string[]>('hoverPaint')).join('\n')).toMatch(/graph-node.*node-accent-rim from "visible .* to "hidden /u)
+})

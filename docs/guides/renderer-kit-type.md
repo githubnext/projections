@@ -42,12 +42,13 @@ and `Field` are the same list with `labelFont="code"` for raw data keys.
 `separator="dot"`) and wrapping between items, or stacked one per line
 (`layout="stack"`). Added items appear in the added hue after `+`, removed items
 are struck through in the removed hue after `−`, and changed items show the old
-value (`was`) struck through, an arrow, and the new value. Marks fade with
-`emphasis` (inheriting the surrounding item's when omitted) and are announced in
-words. Items are unboxed by default; `display="chips"` renders them as chips
-(`ChangePills`) for small or selectable sets. `ValueMark` marks one value the
-same way, and `ValueChange variant="text"` renders a single value change without
-pills.
+value (`was`) struck through, an arrow, and the new value. The hue and
+strikethrough fade with `emphasis`, which inherits from the surrounding item
+when omitted. At zero emphasis, the sign stays visible in a muted color, as it
+does on a chip. Marks are announced in words to assistive technology. Items are
+unboxed by default; `display="chips"` renders them as chips (`ChangePills`) for
+small or selectable sets. `ValueMark` marks one value the same way, and
+`ValueChange variant="text"` renders a single value change without pills.
 
 ## Quiet text pieces
 

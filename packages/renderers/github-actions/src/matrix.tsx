@@ -19,7 +19,7 @@ function own(cell: GridCell) {
   return (
     <span className="gha-run-own">
       {cell.label && (
-        <span {...identifier} className="gha-run-label pk-label">
+        <span {...identifier} className="gha-run-label pk-label pk-diff-text">
           <Spelled text={cell.label} />
         </span>
       )}

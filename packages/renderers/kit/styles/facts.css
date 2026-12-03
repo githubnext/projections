@@ -2,8 +2,8 @@
  * Facts (`Facts`, `Fact`, and `Fields` on the same rules): a key-value list, the labels muted in a column of their own
  * so every value starts at the same place, each row on one baseline. Value lists (`ValueList`) and text value changes
  * (`ValueChange variant="text"`): values as text, a changed one marked inline in its change's hue (`--pk-change-ink`)
- * with its sign, struck through when it leaves, all fading with `--emphasis` so a change at an endpoint reads plain. No
- * value is boxed.
+ * with its sign, struck through when it leaves. The hue and strike fade with `--emphasis`, so a change at an endpoint
+ * reads plain; the sign stays, muted. No value is boxed.
  */
 .pk .pk-facts {
   display: grid;
@@ -79,11 +79,12 @@
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
 }
+/* A sign stays when highlighting is off, muted, as a chip's does, so a change never rests on its hue and strike alone. */
 .pk .pk-value-sign {
   margin-inline-end: 2px;
   font-family: var(--font-mono);
   font-weight: var(--projections-font-weight-semibold);
-  opacity: var(--emphasis, 1);
+  color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
 }
 .pk .pk-value-change[data-variant='text'] {
   display: inline;

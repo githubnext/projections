@@ -108,13 +108,6 @@ fragment (or write it directly in `CHANGELOG.md` after the bump), and edit the
 assembled release notes so they read well as a whole. dist also bundles
 `CHANGELOG.md` into every CLI archive next to the README and license.
 
-When `CHANGELOG.md` approaches the 50 KB file-size limit enforced by
-`npm run check:considered`, move the sections for the oldest releases into a
-file under `docs/changelog/` (for example, `docs/changelog/v0.1-v0.2.md`), link
-to it from the top of `CHANGELOG.md`, and add a line-length variance for that
-file in `.considered.yaml`. The corresponding GitHub releases retain their
-notes.
-
 To preview the title and body before tagging, run the dist version pinned in
 `dist-workspace.toml` (its default output only lists artifacts):
 

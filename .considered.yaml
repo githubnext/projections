@@ -51,7 +51,10 @@ exclude:
     # An agent skill is a prompt, read whole by an agent; its length and line breaks follow the guidance it gives.
     - '**/SKILL.md'
     - '**/skills/**'
-    # Changelog fragments: CHANGELOG.md's release notes before a release assembles them, unwrapped as it is.
+    # Release notes: CHANGELOG.md grows with every release, and it and its fragments are unwrapped on purpose (proseWrap:
+    # never in .oxfmtrc.json), because dist copies a version's section into its GitHub release body, where a line break can
+    # render mid-sentence (docs/maintainers/releasing.md#release-notes).
+    - CHANGELOG.md
     - 'changelog.d/[0-9a-z]*.md'
 standards:
   filesystem.bytes:
@@ -69,18 +72,6 @@ warnings:
   percentBelowMax: 10
   percentAboveMin: 10
 variances:
-  CHANGELOG.md:
-    kind: declarative
-    reason: "Release notes, unwrapped on purpose (proseWrap: never in .oxfmtrc.json): each paragraph and list item is one line, because dist copies a version's section into its GitHub release body, where a single line break can render as a break mid-sentence (docs/maintainers/releasing.md#release-notes). Split a longer entry into sub-items."
-    metrics:
-      filesystem.longest_line:
-        max: 1000
-  docs/changelog/v0.1-v0.2.md:
-    kind: declarative
-    reason: 'Release notes for 0.1 and 0.2, moved out of CHANGELOG.md to keep it under the size limit. Unwrapped like CHANGELOG.md (proseWrap: never in .oxfmtrc.json), so each published release body keeps one line per paragraph and list item.'
-    metrics:
-      filesystem.longest_line:
-        max: 1000
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."

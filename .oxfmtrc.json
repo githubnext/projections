@@ -48,7 +48,7 @@
       }
     },
     {
-      "files": ["CHANGELOG.md", "changelog.d/*.md", "docs/changelog/*.md"],
+      "files": ["CHANGELOG.md", "changelog.d/*.md"],
       "excludeFiles": ["changelog.d/README.md"],
       "options": {
         "proseWrap": "never"

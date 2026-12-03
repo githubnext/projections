@@ -67,3 +67,36 @@ that runs the same commands from anywhere, using the checkout you are in.
 - `tools --help` and `tools --llms` describe every command.
 - Report friction with `tools feedback "<summary>"`. It drafts an issue; only
   `--submit`, with the person's agreement, files it.
+
+## Cloud sessions
+
+GitHub Copilot cloud agent runs on an Ubuntu GitHub Actions runner prepared by
+[`copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml) before
+the agent's first step. It installs the Node version from `.node-version` and
+the Rust toolchain pinned in `rust-toolchain.toml` (with Clippy, rustfmt, and
+the Wasm target), runs `npm ci`, and installs Considered. Next, it builds every
+workspace with `npm run build` (native engine, CLI, and Storybook included) and
+installs Playwright's Chromium and WebKit with their system packages. Compiled
+Rust dependencies come from a cache saved only by runs on `main`. Setup finishes
+with `tools doctor`, so the session log shows what's ready and what's missing.
+
+Verify in the order above. Because setup already built everything, `tools build`
+and `tools test` only rebuild what the session changes, and `--browser` works
+with any Chromium or WebKit project.
+
+A few things still require CI or a local machine:
+
+- WebKit on macOS. Linux WebKit runs every browser suite in the cloud, while the
+  renderer harness on macOS WebKit (the platform Safari uses) runs only in CI's
+  `browser-macos` job.
+- The macOS and Windows suites, the Windows VS Code smoke test, and the release
+  proofs, all of which run only in CI (see
+  [platform coverage](docs/maintainers/runner-coverage.md#platform-coverage)).
+- The opt-in native extractor suites (.NET, Django, Spring, SCIP, and
+  Terraform). Setup doesn't install the toolchain versions CI pins for them.
+- The generated reference docs, which need the pinned nightly that
+  `tools doctor` names. Without it, `tools check` skips the docs gate.
+
+Copilot only uses `copilot-setup-steps.yml` from the default branch, so edits to
+it take effect for sessions once merged. A pull request that modifies the file
+runs it as a regular workflow, showing whether it still works.

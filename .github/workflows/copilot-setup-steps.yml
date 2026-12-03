@@ -1,9 +1,12 @@
 name: Copilot setup steps
 # Prepares the environment GitHub Copilot cloud agent works in when it runs on GitHub Actions: the toolchains this
-# repository pins, its dependencies, a build and Chromium, so the agent can build, test and render from its first
-# step. It runs on its own when it changes, so a pull request shows whether it still works.
+# repository pins, its dependencies, Considered, a build, and Chromium and WebKit, so the agent can check, build, test
+# and render from its first step. It runs on its own when it changes, so a pull request shows whether it still works.
 on:
   workflow_dispatch:
+  # Weekly, so the Rust cache Copilot's sessions restore follows main's lockfile.
+  schedule:
+    - cron: '17 6 * * 1'
   push:
     paths:
       - .github/workflows/copilot-setup-steps.yml
@@ -29,22 +32,44 @@ jobs:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      # As in the check action: no incremental caches, line tables only, and the preinstalled toolchains nothing here
-      # uses removed, so builds and test suites fit the runner's disk.
-      - run: |
+      # As in the check action: no incremental caches and line tables only, so builds and test suites fit the runner's
+      # disk. Removing the preinstalled toolchains nothing here uses takes a minute or two, so it runs in the background
+      # while the job installs and builds.
+      - name: Free disk space (in the background)
+        run: |
           echo CARGO_INCREMENTAL=0 >> "$GITHUB_ENV"
           echo CARGO_PROFILE_DEV_DEBUG=line-tables-only >> "$GITHUB_ENV"
-          sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
-            /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL
+          nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
+            /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
           cache: npm
           cache-dependency-path: package-lock.json
-      # Installs the toolchain rust-toolchain.toml pins, then the workspace, its build (the native engine and CLI
-      # included) and Chromium for the renderer checks and screenshots.
-      - run: |
+      # The toolchain rust-toolchain.toml pins (with clippy, rustfmt and the Wasm target), then the dependencies' build
+      # output, as in the check action. Only runs on main save it (pushes of this file, the weekly run and manual runs);
+      # Copilot's sessions run on their own branches and restore main's.
+      - name: Install Rust
+        run: |
           rustup toolchain install
-          npm ci --no-audit --no-fund
-          npm run build
-          tools/scripts/install-browsers.sh chromium
+          rustc --version
+          cargo --version
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: build
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install npm dependencies
+        run: npm ci --no-audit --no-fund
+      # The pinned file-standards checker (checksum verified), which tools check --fast runs.
+      - name: Install Considered
+        run: node tools/scripts/considered.mjs install
+      # Every workspace, the native engine, CLI and Storybook included, so the agent's tools build and tools test find
+      # them up to date.
+      - name: Build
+        run: npm run build
+      # Chromium and WebKit with their system packages, as in the browser action, for the browser suites.
+      - name: Install browsers
+        run: tools/scripts/install-browsers.sh chromium webkit
+      # What is installed, built and missing, in the session log.
+      - name: Doctor
+        run: npm run tools -- doctor

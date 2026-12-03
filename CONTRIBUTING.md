@@ -62,10 +62,8 @@ agents:
 You can optionally run `npm run tools -- link` to place a `projections-tools`
 command on your `PATH` that works from any directory in whichever checkout or
 worktree you're in, though `npm run tools --` remains the documented entry
-point. In the cloud, GitHub Copilot cloud agent boots from
-[`copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml), which
-installs the pinned toolchains and dependencies, builds the workspace, and
-installs Chromium before the agent's first step.
+point. For GitHub Copilot cloud agent, see
+[Cloud sessions](AGENTS.md#cloud-sessions).
 
 The browser test suites (`npm run test:browser`) use Playwright's Chromium and
 WebKit, which `npm ci` doesn't download. Install them once—and again after

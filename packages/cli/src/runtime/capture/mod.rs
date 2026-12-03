@@ -92,6 +92,30 @@ fn pathspec(paths: Option<&[String]>) -> Result<Vec<&str>> {
     Ok(std::iter::once("--").chain(paths.iter().map(String::as_str)).collect())
 }
 
+/// Pairs of `paths` that are one name when case is ignored, the later in byte
+/// order (the one written out second, and so skipped) first: two files, or a
+/// file and a directory another path is inside.
+fn case_collisions<'a>(paths: &[&'a str]) -> Vec<(&'a str, &'a str)> {
+    let mut files: BTreeMap<String, &str> = BTreeMap::new();
+    let mut collisions = Vec::new();
+    for path in paths {
+        if let Some(other) = files.insert(path.to_lowercase(), path) {
+            collisions.push((other.max(path), other.min(path)));
+        }
+    }
+    for path in paths {
+        let mut end = 0;
+        while let Some(offset) = path[end..].find('/') {
+            end += offset;
+            if let Some(file) = files.get(&path[..end].to_lowercase()) {
+                collisions.push((file.max(path), file.min(path)));
+            }
+            end += 1;
+        }
+    }
+    collisions
+}
+
 /// Whether the file system revisions are materialized to ignores case.
 fn case_insensitive_temporary() -> Result<bool> {
     let probe = tempfile::Builder::new().prefix("projections-case-").tempdir()?;
@@ -142,24 +166,22 @@ impl Runner {
             .unwrap_or_default();
         let tracked: std::collections::BTreeSet<&str> = names(&indexed)?.chain(names(&committed)?).collect();
         let mut report = UnmaterializablePaths::default();
-        let mut folded: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-        for filename in tracked {
+        for filename in &tracked {
             if let Some(reason) = super::revision::unsafe_reason(filename) {
                 report.refused.push(format!("{filename:?} ({reason})"));
             } else if let Some(reason) = super::revision::unwritable_reason(filename) {
                 report.skipped.push(format!("{filename} ({reason})"));
-            } else {
-                folded.entry(filename.to_lowercase()).or_default().push(filename);
             }
         }
-        if folded.values().any(|paths| paths.len() > 1) && case_insensitive_temporary()? {
-            for paths in folded.values().filter(|paths| paths.len() > 1) {
-                report.skipped.extend(
-                    paths[1..]
-                        .iter()
-                        .map(|path| format!("{path} (has the same name as {} on this case-insensitive file system)", paths[0])),
-                );
-            }
+        // Each snapshot on its own, so a staged case-only rename isn't a collision.
+        let snapshots = [names(&indexed)?.collect::<Vec<_>>(), names(&committed)?.collect()];
+        if snapshots.iter().any(|paths| !case_collisions(paths).is_empty()) && case_insensitive_temporary()? {
+            let collided: std::collections::BTreeSet<String> = snapshots
+                .iter()
+                .flat_map(|paths| case_collisions(paths))
+                .map(|(skipped, other)| format!("{skipped} (has the same name as {other} on this case-insensitive file system)"))
+                .collect();
+            report.skipped.extend(collided);
         }
         Ok(report)
     }
@@ -286,3 +308,6 @@ impl Runner {
         Ok(entries)
     }
 }
+
+#[cfg(test)]
+mod tests;

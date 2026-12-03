@@ -1466,4 +1466,34 @@ fn paths_colliding_on_a_case_insensitive_file_system_are_skipped_and_named() {
     assert!(ok, "{stderr}");
     let limitations = serde_json::from_str::<Value>(&stdout).unwrap()["provenance"]["limitations"].to_string();
     assert_eq!(limitations.contains("Readme.md (another path"), insensitive, "{limitations}");
+
+    // An extractor program that collided fails, naming it, rather than running the file that took its name.
+    definition(repo, "runner", vec!["./run.sh".into()]);
+    git(repo, &["add", ".projections/runner.json"]);
+    git(repo, &["commit", "--quiet", "-m", "runner"]);
+    for name in ["RUN.sh", "run.sh"] {
+        let crafted = crafted_commit(repo, "100755", name, "#!/bin/sh\n/bin/cat state.json\n");
+        git(repo, &["update-ref", "HEAD", &crafted]);
+    }
+    git(repo, &["read-tree", "HEAD"]);
+    let examined = git(repo, &["rev-parse", "HEAD"]);
+    git(repo, &["commit", "--quiet", "--allow-empty", "-m", "later"]);
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &["show", &examined, "-p", "runner", "--trust", "--workspace", "fresh", "--json"],
+    );
+    if insensitive {
+        assert!(!ok && stderr.contains("Extractor file run.sh was skipped"), "{stderr}");
+    } else {
+        assert!(ok, "{stderr}");
+    }
+
+    // A staged case-only rename is one name in each snapshot, so doctor doesn't warn.
+    let renamed = mapped_fixture();
+    fs::write(renamed.path().join("Notes.md"), "notes").unwrap();
+    commit(renamed.path());
+    git(renamed.path(), &["mv", "Notes.md", "NOTES.md"]);
+    let (_, stdout, stderr) = run(renamed.path(), path.path(), &["doctor", "--json"]);
+    assert!(!stdout.contains("same name"), "{stdout}{stderr}");
 }

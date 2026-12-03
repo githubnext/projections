@@ -367,6 +367,18 @@ pub fn text<'a>(value: &'a Value, label: &str) -> Result<&'a str>
 pub fn unique_relationships(relationships: Vec<Value>) -> Vec<Value>
 ```
 
+### `windows_reason`
+
+```rust
+pub fn windows_reason(filename: &str) -> Option<String>
+```
+
+Why Windows can't create `filename`: a character it doesn't allow in file
+names (`:` would write an NTFS alternate data stream, `\` another
+directory), a trailing dot or space it would drop, or a reserved device
+name. Defined on every platform so it is tested everywhere; the runner
+skips such paths on Windows, and so does reading a Git tree there.
+
 ### `within`
 
 ```rust

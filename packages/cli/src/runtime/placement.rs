@@ -69,9 +69,15 @@ impl Runner {
         let repository = self.repository_root()?;
         let mut notes = Vec::new();
         if self.isolation.is_some() {
-            let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), &mut notes)?;
-            let definition = (examined.repository != program.repository)
-                .then(|| self.materialize_noting(program, Some(&program_paths(definition)), &mut notes))
+            let holds_program = examined.repository == program.repository;
+            let copy = self.materialize_noting(
+                examined,
+                scoped_paths(definition).as_deref(),
+                holds_program.then_some(definition),
+                &mut notes,
+            )?;
+            let definition = (!holds_program)
+                .then(|| self.materialize_noting(program, Some(&program_paths(definition)), Some(definition), &mut notes))
                 .transpose()?;
             let root = copy.root().to_path_buf();
             let cwd = definition
@@ -126,7 +132,7 @@ impl Runner {
             if self.in_place(program)?.is_some() {
                 return Ok(repository.clone());
             }
-            let copy = self.materialize_noting(program, Some(&program_paths(definition)), notes)?;
+            let copy = self.materialize_noting(program, Some(&program_paths(definition)), Some(definition), notes)?;
             let root = copy.root().to_path_buf();
             held.push(copy);
             Ok(root)
@@ -189,7 +195,8 @@ impl Runner {
                 choice.reason
             ),
             crate::workspaces::Strategy::Fresh => {
-                let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), &mut notes)?;
+                let holds_program = (examined.repository == program.repository).then_some(definition);
+                let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), holds_program, &mut notes)?;
                 let root = copy.root().to_path_buf();
                 held.push(copy);
                 limitations.push(examined.materialized_limitation().to_owned());
@@ -277,10 +284,20 @@ impl Runner {
         })
     }
 
-    /// [`Runner::materialize_within`], recording its note.
-    fn materialize_noting(&self, revision: &Revision, paths: Option<&[String]>, notes: &mut Vec<String>) -> Result<Revision> {
+    /// [`Runner::materialize_within`], recording its note. When the copy holds
+    /// `program`'s own files, each one it runs or declares must have been written.
+    fn materialize_noting(
+        &self,
+        revision: &Revision,
+        paths: Option<&[String]>,
+        program: Option<&Value>,
+        notes: &mut Vec<String>,
+    ) -> Result<Revision> {
         let (copy, note) = self.materialize_within(revision, paths)?;
         notes.extend(note);
+        for path in program.map(required_paths).unwrap_or_default() {
+            copy.require_writable(&path, "Extractor file")?;
+        }
         // Paths found to collide only once written out (on a case-insensitive file system).
         let known = revision.unwritable_within(None);
         let collided: Vec<String> = copy
@@ -371,6 +388,25 @@ pub(super) fn program_paths(definition: &Value) -> Vec<String> {
     }
     paths.sort();
     paths.dedup();
+    paths
+}
+
+/// The files a definition's extractor runs or declares: its declared sources
+/// and the command's program and arguments that are relative paths,
+/// repository-relative. A skipped one fails the extraction instead of running
+/// whatever else holds its name.
+fn required_paths(definition: &Value) -> Vec<String> {
+    let mut paths = crate::artifact::definition_sources(definition);
+    for argument in definition["extractor"]["command"].as_array().into_iter().flatten() {
+        let argument = argument.as_str().unwrap_or_default();
+        if argument.contains('/')
+            && !argument.starts_with(['/', '-'])
+            && let Ok(path) = crate::project::resolve(argument)
+            && !path.is_empty()
+        {
+            paths.push(path);
+        }
+    }
     paths
 }
 

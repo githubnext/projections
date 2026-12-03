@@ -249,7 +249,8 @@ impl Reader {
 
 /// Normalizes a scope path: repository-relative, `/`-separated, no trailing slash.
 pub(crate) fn scope_path(value: &str) -> Result<String> {
-    let normalized = relative_path(value)?.to_string_lossy().replace('\\', "/");
+    // `relative_path` keeps `\\` as a file-name character except on Windows, where it is the separator.
+    let normalized = relative_path(value)?.to_string_lossy().replace(crate::paths::SEPARATORS, "/");
     ensure!(!normalized.is_empty(), "A scope path must name a file or directory");
     Ok(normalized)
 }

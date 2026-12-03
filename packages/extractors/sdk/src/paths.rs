@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// The characters that separate path segments: `/`, and on Windows also `\`.
 /// Elsewhere `\` and `:` are ordinary file-name characters, as Git and the
 /// file system treat them.
-const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+pub(crate) const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
 
 /// Whether `path` starts at a root or (on Windows) a drive, so it can't be
 /// relative to the repository.
@@ -298,5 +298,26 @@ mod canonical_tests {
         }
         let long = format!(r"\\?\C:\{}", "a".repeat(300));
         assert_eq!(simple(&long), PathBuf::from(&long));
+    }
+}
+
+#[cfg(test)]
+mod separator_tests {
+    use super::*;
+
+    #[test]
+    fn backslashes_and_colons_separate_only_on_windows() {
+        let scope = crate::source::scope_path("back\\slash/inner").unwrap();
+        if cfg!(windows) {
+            assert_eq!(project_path("", "back\\slash.txt").unwrap(), "back/slash.txt");
+            assert_eq!(scope, "back/slash/inner");
+            assert!(relative_path("c:outside").is_err());
+        } else {
+            assert_eq!(project_path("back\\slash", "a:b.txt").unwrap(), "back\\slash/a:b.txt");
+            assert_eq!(scope, "back\\slash/inner");
+            assert_eq!(relative_path("c:inside").unwrap(), PathBuf::from("c:inside"));
+        }
+        assert!(project_path("", "../outside").is_err());
+        assert!(relative_path("/absolute").is_err());
     }
 }

@@ -38,13 +38,11 @@ export function segmentMeeting(a: readonly Point[], i: number, b: readonly Point
   // Most pairs whose bounds meet don't: one lies wholly to one side of the other's line.
   if ((d1 > tiny && d2 > tiny) || (d1 < -tiny && d2 < -tiny)) return undefined
   const onB = (point: Point) => j + (lb ? clamp(dot(b1, b2, point) / lb) : 0)
-  const touch = (from: number, to: number, start: Point, end: Point) => {
-    contacts.push({from, to, fromOnOther: onB(start), toOnOther: onB(end)})
-  }
   if (Math.abs(d1) <= tiny && Math.abs(d2) <= tiny) {
     // Collinear: the stretch of `a` that `b` overlaps, if any.
     if (!la) {
-      if (within(a1, b1, b2, lb)) touch(i, i, a1, a1)
+      // A repeated sample: the contact spans the whole (empty) segment, so it joins those either side.
+      if (within(a1, b1, b2, lb)) record(contacts, i, i + 1, onB(a1), onB(a1))
       return undefined
     }
     const t1 = dot(a1, a2, b1) / la,
@@ -52,8 +50,9 @@ export function segmentMeeting(a: readonly Point[], i: number, b: readonly Point
     const lo = Math.max(0, Math.min(t1, t2)),
       hi = Math.max(lo, Math.min(1, Math.max(t1, t2)))
     if (Math.min(1, Math.max(t1, t2)) < lo - 1e-9) return undefined
-    const at = (t: number) => ({x: a1.x + (a2.x - a1.x) * t, y: a1.y + (a2.y - a1.y) * t})
-    touch(i + lo, i + hi, at(lo), at(hi))
+    // Along one line, `b`'s position is in step with `a`'s.
+    const onOther = (t: number) => j + (t2 === t1 ? 0 : clamp((t - t1) / (t2 - t1)))
+    record(contacts, i + lo, i + hi, onOther(lo), onOther(hi))
     return undefined
   }
   const d3 = cross(a1, a2, b1),
@@ -64,14 +63,30 @@ export function segmentMeeting(a: readonly Point[], i: number, b: readonly Point
     return {x: a1.x + (a2.x - a1.x) * t, y: a1.y + (a2.y - a1.y) * t}
   }
   // An end of one lies on the other (neither lies wholly to one side of the other's line, and they aren't collinear).
-  if (Math.abs(d1) <= tiny) touch(i, i, a1, a1)
-  else if (Math.abs(d2) <= tiny) touch(i + 1, i + 1, a2, a2)
+  if (Math.abs(d1) <= tiny) record(contacts, i, i, onB(a1), onB(a1))
+  else if (Math.abs(d2) <= tiny) record(contacts, i + 1, i + 1, onB(a2), onB(a2))
   else {
-    const end = Math.abs(d3) <= tiny ? b1 : b2
-    const t = i + (la ? clamp(dot(a1, a2, end) / la) : 0)
-    touch(t, t, end, end)
+    const t = i + (la ? clamp(dot(a1, a2, Math.abs(d3) <= tiny ? b1 : b2) / la) : 0),
+      other = Math.abs(d3) <= tiny ? j : j + 1
+    record(contacts, t, t, other, other)
   }
   return undefined
+}
+
+/**
+ * Adds a contact, extending the last one instead where it continues it (contacts mostly come in order along `a`, and a
+ * stretch the routes share meets one segment after another).
+ */
+function record(contacts: Contact[], from: number, to: number, fromOnOther: number, toOnOther: number): void {
+  const last = contacts.at(-1)
+  if (last && from >= last.from && from <= last.to + 1e-6) {
+    if (to > last.to) {
+      last.to = to
+      last.toOnOther = toOnOther
+    }
+    return
+  }
+  contacts.push({from, to, fromOnOther, toOnOther})
 }
 
 /** Whether `p` lies on the segment from `q` to `r` (`length` its squared length), given it lies on its line. */
@@ -104,14 +119,18 @@ function angle(ux: number, uy: number, vx: number, vy: number): number {
   return value < 0 ? value + turn : value
 }
 
-/**
- * Which side of route `b` (at `position` along it, the point `at`) the point `p` lies on, 1 or -1, as seen near `at`:
- * between `b`'s way on and its way back counterclockwise, or clockwise. 0 where `b` ends there, or `p` lies along it.
- */
-function side(b: readonly Point[], position: number, at: Point, p: Point): number {
+/** The samples of route `b` either side of `position` along it (the point `at`), unless it ends there. */
+function around(b: readonly Point[], position: number, at: Point): {back: Point; on: Point} | undefined {
   const back = neighbour(b, position, -1, at),
     on = neighbour(b, position, 1, at)
-  if (!back || !on) return 0
+  return back && on ? {back, on} : undefined
+}
+
+/**
+ * Which side of a route passing through `at` (from `back` to `on`) the point `p` lies on, 1 or -1, as seen near `at`:
+ * between its way on and its way back counterclockwise, or clockwise. 0 where `p` lies along it.
+ */
+function side({back, on}: {back: Point; on: Point}, at: Point, p: Point): number {
   const vx = on.x - at.x,
     vy = on.y - at.y
   const behind = angle(vx, vy, back.x - at.x, back.y - at.y),
@@ -145,28 +164,30 @@ export function contactCrossings(
  * Where route `a` crosses route `b` across a contact (a point they share, or the whole stretch, see `Contact`): it
  * comes in from one side of `b` (its last sample before) and leaves to the other (its first sample after). Routes that
  * touch and turn back, run together and part to the side they came from, or begin or end there (a shared trunk) don't.
- * `skip` is asked about the points the answer rests on: true for any discards the crossing.
+ * `skip` is asked about where the routes meet and the samples either side of that, on both routes: true for any
+ * discards the crossing, whichever route is `a`.
  */
 function contactCrossing(a: readonly Point[], b: readonly Point[], contact: Contact, skip: (point: Point) => boolean): Point | undefined {
   const start = pointAt(a, contact.from),
     end = pointAt(a, contact.to)
   const before = neighbour(a, contact.from, -1, start),
     after = neighbour(a, contact.to, 1, end)
-  if (!before || !after) return undefined
-  const entered = side(b, contact.fromOnOther, start, before)
-  if (!entered) return undefined
-  const left = side(b, contact.toOnOther, end, after)
-  if (left !== -entered) return undefined
-  if (skip(start) || skip(end) || skip(before) || skip(after)) return undefined
+  const into = around(b, contact.fromOnOther, start),
+    out = around(b, contact.toOnOther, end)
+  if (!before || !after || !into || !out) return undefined
+  const entered = side(into, start, before)
+  if (!entered || side(out, end, after) !== -entered) return undefined
+  // `b`'s samples outside the stretch: at a single point both ways, else away from the stretch at either end.
+  const forward = contact.toOnOther >= contact.fromOnOther
+  const outside = contact.to > contact.from ? [forward ? into.back : into.on, forward ? out.on : out.back] : [into.back, into.on]
+  if ([start, end, before, after, ...outside].some(skip)) return undefined
   return pointAt(a, (contact.from + contact.to) / 2)
 }
 
 /** Contacts joined into one per point or stretch the routes share, in order along the first route. */
 function mergedContacts(contacts: Contact[]): Contact[] {
-  // They mostly come in order already (along the first route's segments); each is the caller's own, so it is extended in place.
-  if (contacts.some((contact, index) => contact.from < (contacts[index - 1]?.from ?? -Infinity))) {
-    contacts.sort((p, q) => p.from - q.from || p.to - q.to)
-  }
+  // Few by now (`record` joins those in order), and each is the caller's own, so it is extended in place.
+  contacts.sort((p, q) => p.from - q.from || p.to - q.to)
   const result: Contact[] = []
   for (const contact of contacts) {
     const current = result.at(-1)

@@ -2674,9 +2674,11 @@ throw a `RangeError`.
 routeCrossings(a: Array<Point>, b: Array<Point>, ignore?: Array<Point>, radius?: number): Array<Point>
 ```
 
-Where two routes cross: their sampled courses intersect anywhere but
-within `ignore` of the given shared points (a common source port, or the
-common target card they converge on).
+Where two routes cross: their sampled courses pass from one side of each
+other to the other anywhere but within `ignore` of the given shared points
+(a common source port, or the common target card they converge on). Routes
+meeting at a point, or running together along a stretch, cross there once
+if they leave on opposite sides from the ones they came from.
 
 ### `RouteOptions`
 

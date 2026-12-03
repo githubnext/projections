@@ -82,6 +82,15 @@ test('sampled routes cross where they meet at a sample of each, or along a stret
   const down = path([0, -6], [0, -3], [0, 0], [0, 3], [0, 6])
   assert.deepEqual(polylineCrossings(across, down), [{x: 0, y: 0}])
   assert.deepEqual(polylineCrossings(down, across), [{x: 0, y: 0}])
+  // A repeated sample there is still one crossing, and a crossing whose samples either side (on either route) are
+  // within an ignored point's radius isn't one, whichever route is given first.
+  const repeated = path([-6, 0], [0, 0], [0, 0], [6, 0]),
+    vertical = path([0, -6], [0, 0], [0, 6]),
+    horizontal = path([-6, 0], [6, 0])
+  assert.equal(polylineCrossings(repeated, vertical).length, 1)
+  assert.equal(polylineCrossings(vertical, repeated).length, 1)
+  assert.deepEqual(polylineCrossings(horizontal, vertical, [{x: 0, y: -6}], 1), [])
+  assert.deepEqual(polylineCrossings(vertical, horizontal, [{x: 0, y: -6}], 1), [])
   // Meeting at a shared sample and turning back isn't crossing.
   assert.ok(!polylinesCross(across, path([0, -6], [0, -3], [0, 0], [3, -3], [6, -6])))
   // Joining a run from one side, running along it between its samples and leaving to the other side is one crossing,

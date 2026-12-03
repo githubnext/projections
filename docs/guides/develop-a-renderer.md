@@ -278,12 +278,13 @@ what broke and where), or skipped:
   clicking it again or clicking the background must clear the selection, and
   selections pushed from the host must display and clear cleanly. Renderers
   built with the kit get both clear behaviors out of the box.
-- **No selection or rings in a read-only view** — When the host disables
-  selection (`selectable: false`), hovering or tapping an item must not show a
-  ring, and selection controls must stay out of the keyboard tab order. Spread
-  the attributes from the kit's `useSelectControl` onto each selection control.
-  Mark other controls, such as toggles, with `data-projections-action` so the
-  check skips them.
+- **No selection or hover in a read-only view** — When the host disables
+  selection (`selectable: false`), hovering or tapping an item must not change
+  how it looks (no ring, tint, or underline), and selection controls must stay
+  out of the keyboard tab order. Scope hover styles under
+  `:where(:root:not([data-selectable='false']))`, spread the kit's
+  `useSelectControl` attributes onto each selection control, and mark other
+  controls like toggles with `data-projections-action` so the check skips them.
 
 These checks work on any renderer that marks entities with `data-entity-id` and
 units with `data-projections-unit`, which the SDK's interaction helpers add for

@@ -73,7 +73,7 @@ export const checkTitles: Record<CheckId, string> = {
   summary: 'Summary counts and facts match the documents',
   'phone-overflow': 'No horizontal overflow at phone width',
   selection: 'Selection round trip',
-  'read-only': 'Nothing to select or ring in a read-only view',
+  'read-only': 'Nothing to select or hover in a read-only view',
   identifiers: 'Identifiers in a monospace font',
   'stable-layout': 'No layout shift from change status',
   'status-text': 'Change status as text',
@@ -123,7 +123,7 @@ export const checkDescriptions: Record<CheckId, string> = {
   selection:
     "Clicking an entity reports it to the host; clicking it again, or the renderer's background, clears the selection; and the host's selection (and clearing it) is shown.",
   'read-only':
-    "In a view where nothing can be selected (`RendererEnvironment.selectable: false`, a read-only embed or a picture), hovering or tapping an item draws no ring on it, and no control that selects an item stays in the tab order: nothing with `aria-pressed`, marked `data-projections-select`, or an item's own button. The kit's `useSelectControl` takes a control out of the tab order there and marks it unavailable; a control that is its own action, such as a toggle, carries `data-projections-action`. Checked in the default mode and the diff.",
+    "In a view where nothing can be selected (`RendererEnvironment.selectable: false`, a read-only embed or a picture), hovering or tapping an item changes nothing it paints (no ring, tint or underline, apart from controls in it that still act, such as a fold), and no control that selects an item stays in the tab order: nothing with `aria-pressed`, marked `data-projections-select`, or an item's own button. The kit's `useSelectControl` takes a control out of the tab order there and marks it unavailable; a control that is its own action, such as a toggle, carries `data-projections-action`. Checked in the default mode and the diff.",
   'stable-layout':
     'Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off.',
   'status-text':

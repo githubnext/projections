@@ -281,11 +281,11 @@ design 3 restyles their stroke instead):
 
 ## Selection controls
 
-A control that selects an item spreads `useSelectControl()(selected)` instead of
-setting `aria-pressed`. In a read-only view (`selectable: false`), it leaves the
-tab order and is marked disabled, `onSelect` does nothing, and the SDK draws no
-hover or selection ring, so keep your own hover styling to selectable views.
-`useSelectable()` says which applies. The `read-only` check enforces all of it.
+Spread `useSelectControl()(selected)` on selection controls instead of setting
+`aria-pressed`. In a read-only view (`selectable: false`), they stay out of the
+tab order, `onSelect` does nothing, and the SDK draws no hover or selection
+ring. Scope hover styles with `:where(:root:not([data-selectable='false']))`.
+The `read-only` check enforces all of this.
 
 ## Layout components
 

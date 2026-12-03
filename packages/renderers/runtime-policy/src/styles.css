@@ -233,8 +233,8 @@
  * lane, and a chip, is a part, tinted quietly (pk-part). Tints are layered as
  * images, so change fills stay.
  */
-.rp-row.pk-part:hover,
-.rp-chip.pk-part:hover {
+:where(:root:not([data-selectable='false'])) .rp-row.pk-part:hover,
+:where(:root:not([data-selectable='false'])) .rp-chip.pk-part:hover {
   background-image: linear-gradient(var(--hover), var(--hover));
 }
 .rp-row.pk-part.selected {

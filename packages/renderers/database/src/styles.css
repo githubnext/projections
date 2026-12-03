@@ -330,10 +330,10 @@
  * A table card is one item: the SDK rings the whole card, header included, over its own edge. A column is a part:
  * hovering it tints it quietly; selecting it tints it with an accent bar.
  */
-.database-row .entity-link:hover {
+:where(:root:not([data-selectable='false'])) .database-row .entity-link:hover {
   text-decoration: none;
 }
-.database-column:hover {
+:where(:root:not([data-selectable='false'])) .database-column:hover {
   background: var(--hover);
 }
 .database-column.selected {

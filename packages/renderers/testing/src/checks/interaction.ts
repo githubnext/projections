@@ -141,9 +141,9 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
     for (const {mode, where} of passes) {
       await driver.load(subject, {progress: 1, selectable: false, ...mode})
       drawn += (await driver.measure<string[]>('entities')).length
-      for (const item of (await driver.measure<string[] | undefined>('hoverRings')) ?? []) {
+      for (const item of (await driver.measure<string[] | undefined>('hoverPaint')) ?? []) {
         failures.push(
-          `${where}${where ? 'hovering' : 'Hovering'} ${item} rings it though nothing can be selected: keep hover affordances to views that are selectable.`,
+          `${where}${where ? 'hovering' : 'Hovering'} ${item} changes how it is painted (a ring, tint or underline) though nothing can be selected: keep hover affordances to views that are selectable, under :where(:root:not([data-selectable='false'])).`,
         )
       }
       for (const control of await driver.measure<string[]>('selectControls')) {

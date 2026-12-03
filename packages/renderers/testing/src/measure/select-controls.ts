@@ -31,8 +31,10 @@ const hoverAttribute = 'data-projections-probe-hover'
 function ruleLists(): (CSSStyleSheet | CSSGroupingRule)[] {
   const lists: (CSSStyleSheet | CSSGroupingRule)[] = []
   const visit = (owner: CSSStyleSheet | CSSGroupingRule) => {
+    // Read first: a stylesheet from another origin throws here, and is left out.
+    const rules = owner.cssRules
     lists.push(owner)
-    for (const rule of owner.cssRules) if (rule instanceof CSSGroupingRule) visit(rule)
+    for (const rule of rules) if (rule instanceof CSSGroupingRule) visit(rule)
   }
   for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
     try {
@@ -73,56 +75,91 @@ function emulateHover(): () => void {
   }
 }
 
-/** What a ring paints on an element: an HTML outline or shadow, or the stroke of its SVG edge shapes. */
-function ringPaint(element: Element): string {
+/** Whether an element is still a control a person can act on: in the tab order and not disabled. */
+const actionable = (element: Element) =>
+  (element instanceof HTMLElement || element instanceof SVGElement) && element.tabIndex >= 0 && !element.matches(':disabled')
+
+/** What hover can change on an element: an outline that is drawn, a shadow, a tint, an underline, a stroke or fill. */
+function paintOf(element: Element): string {
   const style = getComputedStyle(element)
   // An outline that isn't drawn paints nothing, whatever color it would take.
   const outline =
     style.outlineStyle === 'none' || Number.parseFloat(style.outlineWidth) === 0
       ? 'none'
       : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
-  const own = element instanceof SVGElement ? '' : `${outline} ${style.boxShadow}`
-  const edges = [element, ...element.querySelectorAll('[data-projections-edge]')]
-    .filter(edge => edge instanceof SVGElement && edge.hasAttribute('data-projections-edge'))
-    .map(edge => {
-      const paint = getComputedStyle(edge)
-      return `${paint.stroke} ${paint.strokeWidth} ${paint.fill}`
-    })
-  return [own, ...edges].join('|')
+  const box = `${outline} ${style.boxShadow} ${style.backgroundColor} ${style.backgroundImage} ${style.textDecorationLine}`
+  return element instanceof SVGElement ? `${box} ${style.stroke} ${style.strokeWidth} ${style.fill}` : box
 }
 
 /**
- * Items that change their ring when the pointer is over them, as a person hovering or tapping them would see. The
- * pointer is emulated (`emulateHover`): every `:hover` rule in the document applies to the item and its ancestors through an
- * attribute, so it runs in any browser without moving the mouse. In a view where nothing can be selected, there should
- * be none.
+ * How an item is painted, element by element, leaving out the controls in it that can still be acted on (a fold, a
+ * group's expander): their hover is theirs to show.
  */
-export function hoverRings(max = 40): string[] {
+function itemPaint(item: Element): [Element, string][] {
+  return [item, ...item.querySelectorAll('*')]
+    .filter(element => {
+      for (let cursor: Element | null = element; cursor; cursor = cursor === item ? null : cursor.parentElement) {
+        if (actionable(cursor)) return false
+      }
+      return true
+    })
+    .map(element => [element, paintOf(element)])
+}
+
+/** The first element whose paint differs between two readings of an item, and how; undefined when none does. */
+function paintChange(before: [Element, string][], after: [Element, string][]): string | undefined {
+  const index = before.findIndex(([, paint], at) => after[at]?.[1] !== paint)
+  const changed = before[index]
+  if (!changed) return undefined
+  return `${describe(changed[0])} from "${changed[1]}" to "${after[index]?.[1] ?? ''}"`
+}
+
+/** Where a pointer over an item lands: the item, and the controls and nested items in it, at most `max` of them. */
+function pointerTargets(unit: Element, max: number): Element[] {
+  const inner = [...unit.querySelectorAll('button, [role="button"], [data-entity-id], [aria-disabled]')].filter(
+    element => visible(element) && !actionable(element),
+  )
+  return [unit, ...inner.slice(0, max - 1)]
+}
+
+/**
+ * Items whose paint changes when the pointer is over them or over a control or nested item in them (a ring, a tint, an
+ * underline), as a person hovering or tapping them would see, apart from controls that can still be acted on. The
+ * pointer is emulated (`emulateHover`): every `:hover` rule in the document applies to the pointer's target and its
+ * ancestors through an attribute, so it runs in any browser without moving the mouse. In a view where nothing can be
+ * selected, there should be none.
+ */
+export function hoverPaint(max = 40, targets = 8): string[] {
   const style = document.createElement('style')
   // Without transitions, so the hovered paint is read at once rather than partway there.
   style.textContent = '*, *::before, *::after { transition: none !important; }'
   document.head.append(style)
   const restore = emulateHover()
-  const ringed: string[] = []
+  const changed: string[] = []
   try {
     // Every ring unit: a top-level item, a nested item marked as a unit of its own, and a marked ring item.
     const units = [
       ...document.querySelectorAll(
         '[data-entity-id]:not([data-entity-id] *), [data-entity-id][data-projections-unit], [data-projections-ring-item]',
       ),
-    ].filter(element => visible(element))
+    ].filter(element => visible(element) && !actionable(element))
     for (const unit of units.slice(0, max)) {
-      const path: Element[] = []
-      for (let element: Element | null = unit; element; element = element.parentElement) path.push(element)
-      const before = ringPaint(unit)
-      for (const element of path) element.setAttribute(hoverAttribute, '')
-      const after = ringPaint(unit)
-      for (const element of path) element.removeAttribute(hoverAttribute)
-      if (after !== before) ringed.push(describe(unit))
+      const before = itemPaint(unit)
+      for (const target of pointerTargets(unit, targets)) {
+        const path: Element[] = []
+        for (let element: Element | null = target; element; element = element.parentElement) path.push(element)
+        for (const element of path) element.setAttribute(hoverAttribute, '')
+        const change = paintChange(before, itemPaint(unit))
+        for (const element of path) element.removeAttribute(hoverAttribute)
+        if (change) {
+          changed.push(`${target === unit ? describe(unit) : `${describe(target)} in ${describe(unit)}`} (it paints ${change})`)
+          break
+        }
+      }
     }
   } finally {
     restore()
     style.remove()
   }
-  return ringed
+  return changed
 }

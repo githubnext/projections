@@ -272,6 +272,6 @@
   background: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 0) * 100%), transparent);
   color: color-mix(in srgb, var(--pk-change-strong) calc(var(--emphasis, 0) * 100%), var(--text));
 }
-.aw-matrix-workflow:hover {
+:where(:root:not([data-selectable='false'])) .aw-matrix-workflow:hover {
   background-image: linear-gradient(var(--hover), var(--hover));
 }

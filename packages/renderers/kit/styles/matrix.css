@@ -112,6 +112,11 @@
     outline: var(--pk-matrix-edge) solid CanvasText;
     outline-offset: calc(-1 * var(--pk-matrix-edge));
   }
+  /* A heading that arrives or changes is outlined the same way, around it rather than over its text, and not at all at 0. */
+  .pk .pk-matrix .pk-matrix-value[data-change]:not([data-change='removed']) {
+    outline: calc((var(--stroke) + 2 * (var(--stroke-strong) - var(--stroke))) * var(--emphasis, 1)) solid CanvasText;
+    outline-offset: 0;
+  }
   .pk .pk-matrix-cell[data-marked]::before {
     content: '●';
     content: '●' / '';

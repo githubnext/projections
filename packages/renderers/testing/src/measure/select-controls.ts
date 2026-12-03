@@ -27,6 +27,9 @@ export function focusableSelectControls(): string[] {
 
 const hoverAttribute = 'data-projections-probe-hover'
 
+/** Whether a rule holds rules of its own (`@media`, `@supports`, `@layer` and the like), found by shape. */
+const isGrouping = (rule: CSSRule): rule is CSSGroupingRule => 'cssRules' in rule && 'insertRule' in rule && !(rule instanceof CSSStyleRule)
+
 /** The rule lists of the document's stylesheets that can be read, grouping rules' included. */
 function ruleLists(): (CSSStyleSheet | CSSGroupingRule)[] {
   const lists: (CSSStyleSheet | CSSGroupingRule)[] = []
@@ -35,7 +38,7 @@ function ruleLists(): (CSSStyleSheet | CSSGroupingRule)[] {
     const rules = owner.cssRules
     lists.push(owner)
     for (const rule of rules) {
-      if (rule instanceof CSSGroupingRule) visit(rule)
+      if (isGrouping(rule)) visit(rule)
       else if (rule instanceof CSSImportRule && rule.styleSheet) {
         try {
           visit(rule.styleSheet)
@@ -45,7 +48,7 @@ function ruleLists(): (CSSStyleSheet | CSSGroupingRule)[] {
       }
     }
   }
-  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+  for (const sheet of [...document.styleSheets, ...((document.adoptedStyleSheets as CSSStyleSheet[] | undefined) ?? [])]) {
     try {
       visit(sheet)
     } catch {
@@ -84,9 +87,11 @@ function emulateHover(): () => void {
   }
 }
 
-/** Whether an element is still a control a person can act on: in the tab order and not disabled. */
+/** Whether an element is still a control a person can act on: in the tab order and not disabled, natively or by ARIA. */
 const actionable = (element: Element) =>
-  (element instanceof HTMLElement || element instanceof SVGElement) && element.tabIndex >= 0 && !element.matches(':disabled')
+  (element instanceof HTMLElement || element instanceof SVGElement) &&
+  element.tabIndex >= 0 &&
+  !element.matches(':disabled, [aria-disabled="true"]')
 
 /** What hover can change on an element: whether it shows, an outline that is drawn, a shadow, a tint, an underline, a stroke or fill. */
 function paintOf(element: Element): string {
@@ -96,7 +101,7 @@ function paintOf(element: Element): string {
     style.outlineStyle === 'none' || Number.parseFloat(style.outlineWidth) === 0
       ? 'none'
       : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
-  const box = `${style.visibility} ${outline} ${style.boxShadow} ${style.backgroundColor} ${style.backgroundImage} ${style.textDecorationLine}`
+  const box = `${style.display} ${style.visibility} ${style.opacity} ${outline} ${style.boxShadow} ${style.backgroundColor} ${style.backgroundImage} ${style.textDecorationLine} ${style.textDecorationColor}`
   return element instanceof SVGElement ? `${box} ${style.stroke} ${style.strokeWidth} ${style.fill}` : box
 }
 
@@ -147,11 +152,12 @@ export function hoverPaint(max = 40, targets = 8): string[] {
   const changed: string[] = []
   try {
     // Every ring unit: a top-level item, a nested item marked as a unit of its own, and a marked ring item.
-    const units = [
-      ...document.querySelectorAll(
-        '[data-entity-id]:not([data-entity-id] *), [data-entity-id][data-projections-unit], [data-projections-ring-item]',
-      ),
-    ].filter(element => visible(element) && !actionable(element))
+    const units = [...document.querySelectorAll('[data-entity-id], [data-projections-ring-item]')].filter(
+      element =>
+        (!element.parentElement?.closest('[data-entity-id]') || element.matches('[data-projections-unit], [data-projections-ring-item]')) &&
+        visible(element) &&
+        !actionable(element),
+    )
     for (const unit of units.slice(0, max)) {
       const before = itemPaint(unit)
       for (const target of pointerTargets(unit, targets)) {

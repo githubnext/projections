@@ -339,5 +339,7 @@ test("in a view where nothing can be selected, hovering a card leaves its accent
     style.textContent = '.graph-node:hover .node-accent-rim { visibility: hidden }'
     head.append(style)
   })
-  expect((await renderer.measure<string[]>('hoverPaint')).join('\n')).toMatch(/graph-node.*node-accent-rim from "visible .* to "hidden /u)
+  expect((await renderer.measure<string[]>('hoverPaint')).join('\n')).toMatch(
+    /graph-node.*node-accent-rim from "\w+ visible .* to "\w+ hidden /u,
+  )
 })

@@ -265,8 +265,8 @@
  * status centred in it. The foot (`pk-entity-card-foot`) keeps a gap above the band and sits at the card's bottom;
  * the band reaches the card's sides and bottom, its corners take the frame's inner radius, and the card is a frame
  * (`pk-frame`), so its edge is drawn over them. Its height is reserved on every card that shows status, and tint and
- * rule fade with `--emphasis`, so at either endpoint nothing shows and nothing moves. A card that holds its changes
- * (`pk-holds-changes`) keeps a neutral band, as its edge is neutral. Words too long for the band end in an ellipsis.
+ * rule fade with `--emphasis`, so at either endpoint nothing shows and nothing moves. A card that holds changes
+ * (`pk-holds-changes`, or changed parts inside it) keeps a neutral band, as its edge is neutral. Words too long for the band end in an ellipsis.
  */
 .pk .pk-entity-card {
   --pk-frame-radius: var(--projections-radius-sm);
@@ -291,7 +291,12 @@
   --pk-band-fill: var(--violet-highlight);
   --pk-band-edge: var(--violet-border);
 }
-.pk .pk-entity-card.pk-holds-changes {
+/* Neutral wherever the card itself is drawn neutral (nesting.css): marked holding changes, or holding changed parts. */
+.pk
+  .pk-entity-card:is(
+    .pk-holds-changes,
+    :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now))
+  ) {
   --pk-band-fill: var(--recessed);
   --pk-band-edge: var(--border-emphasis);
   --pk-band-dash: 100%;

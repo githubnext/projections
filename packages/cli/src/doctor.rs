@@ -7,6 +7,8 @@ use crate::{browser, collectors, dev_server, runtime::Runner, scaffold, workspac
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
+mod paths;
+
 fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
     json!({"status": status, "title": title, "message": message.into()})
 }
@@ -211,6 +213,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
             "This repository has no commits yet; commit once (git commit --allow-empty -m Start)",
         ));
     }
+    items.extend(paths::items(runner));
     let (status, message) = crate::skill::health::status(&root);
     items.push(item(status, "Agent skill", message));
     let environment = runner.environment_report();

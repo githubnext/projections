@@ -300,3 +300,54 @@ fn symlinks_in_revisions_are_skipped_like_special_entries() {
     assert!(text.contains("special entry was not materialized"), "{text}");
     assert!(text.contains("link"));
 }
+
+/// githubnext/projections#276 on Windows: a tracked `weird:name.txt` can't be
+/// written here (`:` would name an NTFS alternate data stream), so it is skipped
+/// and named rather than failing the revision, and doctor warns about it.
+#[test]
+fn names_windows_cannot_write_are_skipped_and_named() {
+    use std::io::Write;
+    let root = fixture();
+    assert!(
+        cli(root.path(), &["init", "repository-map", "--extractor", "repository-map"])
+            .status
+            .success()
+    );
+    commit(root.path());
+    let mut hash = Command::new("git")
+        .args(["hash-object", "-w", "--stdin"])
+        .current_dir(root.path())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    hash.stdin.take().unwrap().write_all(b"b").unwrap();
+    let blob = String::from_utf8(hash.wait_with_output().unwrap().stdout).unwrap();
+    // Git for Windows won't add the path itself, so the tree is written directly.
+    let listing = format!(
+        "{}\n100644 blob {}\tweird:name.txt\n",
+        git(root.path(), &["ls-tree", "HEAD"]),
+        blob.trim()
+    );
+    let mut tree = Command::new("git")
+        .arg("mktree")
+        .current_dir(root.path())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    tree.stdin.take().unwrap().write_all(listing.as_bytes()).unwrap();
+    let tree = String::from_utf8(tree.wait_with_output().unwrap().stdout).unwrap();
+    let crafted = git(root.path(), &["commit-tree", tree.trim(), "-p", "HEAD", "-m", "colon"]);
+    let shown = document(cli(root.path(), &["show", &crafted, "-p", "repository-map", "--json"]));
+    let entities = shown["extraction"]["entities"].to_string();
+    assert!(entities.contains("file.txt") && !entities.contains("weird:name.txt"), "{entities}");
+    let limitations = shown["provenance"]["limitations"].to_string();
+    assert!(
+        limitations.contains("can't be written on this platform") && limitations.contains("weird:name.txt"),
+        "{limitations}"
+    );
+    git(root.path(), &["update-ref", "HEAD", &crafted]);
+    let doctor = String::from_utf8(cli(root.path(), &["doctor", "--json"]).stdout).unwrap();
+    assert!(doctor.contains("Repository paths") && doctor.contains("weird:name.txt"), "{doctor}");
+}

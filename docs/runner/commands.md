@@ -137,9 +137,11 @@ projections validate /tmp/services.extraction.json
   declared, what the working tree has prepared, stale steps, and missing tools),
   the active workspace strategy and why it was chosen, each extractor's program
   and files, custom renderer bundles (and running dev servers), comparator
-  files, the agent skill, and an available browser for images and checks. It
-  never runs repository code or modifies files, exits nonzero if anything is
-  missing, and supports `--json` for the `projections.doctor` document.
+  files, tracked paths this platform can't write to disk (naming each one; see
+  [Execution](execution.md)), the agent skill, and an available browser for
+  images and checks. It never runs repository code or modifies files, exits
+  nonzero if anything is missing, and supports `--json` for the
+  `projections.doctor` document.
 - `prepare` runs the environment file's prepare steps in the working tree—or,
   with `--revision REV`, in the workspace for that commit. Each step runs only
   if its key files changed since its last run there (`--force` reruns all steps;

@@ -6,28 +6,36 @@ use serde_json::{Value, json};
 use super::{
     Runner,
     diagnostics::code,
-    revision::{Revision, named_paths},
+    revision::{Revision, named_paths, unwritable_limitation},
 };
 use crate::artifact;
 
 const WORKING_TREE: &str = "working-tree";
 
-/// A comparison notice naming the submodules and special entries neither
-/// extraction saw, when there are any the definition's scope covers.
-fn skipped_notice<'a>(revisions: impl IntoIterator<Item = &'a Revision>, definition: &Value) -> Option<String> {
+/// Comparison notices naming the submodules and special entries neither
+/// extraction saw, and the paths this platform couldn't write, when there are
+/// any the definition's scope covers.
+fn skipped_notice<'a>(revisions: impl IntoIterator<Item = &'a Revision> + Clone, definition: &Value) -> Vec<String> {
     let scope = super::effective_scope(definition);
-    let mut skipped: Vec<String> = revisions
-        .into_iter()
-        .flat_map(|revision| revision.skipped_within(scope.as_deref()))
-        .collect();
-    skipped.sort();
-    skipped.dedup();
-    (!skipped.is_empty()).then(|| {
-        format!(
+    let gather = |each: &dyn Fn(&Revision) -> Vec<String>| {
+        let mut paths: Vec<String> = revisions.clone().into_iter().flat_map(each).collect();
+        paths.sort();
+        paths.dedup();
+        paths
+    };
+    let skipped = gather(&|revision| revision.skipped_within(scope.as_deref()));
+    let unwritable = gather(&|revision| revision.unwritable_within(scope.as_deref()));
+    let mut notices = Vec::new();
+    if !skipped.is_empty() {
+        notices.push(format!(
             "Submodules and special entries are not materialized, as git archive omits them, so this comparison does not cover {}",
             named_paths(&skipped)
-        )
-    })
+        ));
+    }
+    if !unwritable.is_empty() {
+        notices.push(unwritable_limitation(&unwritable));
+    }
+    notices
 }
 
 /// Which revision's projection definition explains a comparison.

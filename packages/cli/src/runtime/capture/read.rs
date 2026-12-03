@@ -23,6 +23,7 @@ impl Runner {
     /// read from Git in one batch.
     pub(in crate::runtime) fn read_files(&self, revision: &Revision, paths: &[String], maximum: usize) -> Result<Vec<Vec<u8>>> {
         for path in paths {
+            revision.require_writable(path, "File")?;
             safe_path(path)?;
         }
         if let Some(root) = revision.directory() {

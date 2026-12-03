@@ -105,6 +105,24 @@ On Windows, symlinks are skipped the same way because creating them requires
 Developer Mode or administrator rights; extractors that depend on symlinks
 should run on Unix or inside a container.
 
+File names follow the runner's platform. On macOS and Linux, any name Git can
+track is written as is, including names with `:` or `\`. On Windows, Projections
+skips names containing `<>:"|?*\` or control characters, names ending in a dot
+or space, and reserved device names such as `NUL` or `COM1`. If a definition
+explicitly requires one of those skipped names (a declared source or extractor
+program), extraction fails and names the file. On a case-insensitive file system
+(the default on macOS and Windows), two tracked paths that differ only in case
+can't both be written out. Projections writes the first in byte order and skips
+the second. Skipped paths are listed in provenance `limitations`, each with its
+reason, and `projections doctor` warns about them ahead of time.
+
+Skipping never applies to a path that would land outside the revision's
+directory or inside `.git`. That covers empty or absolute paths, paths with `.`
+or `..` segments, and `.git` (along with the names Windows treats as `.git`). On
+Windows, it also covers a drive such as `C:` or a `\..\` segment. Git itself
+refuses to check out these paths, so Projections refuses any revision that
+contains one, and the error names the path.
+
 For the working tree, Projections sees the same files Git does: tracked files as
 they currently exist on disk, plus untracked non-ignored files, respecting
 deletions. File-only built-ins see that exact set (the SDK refuses ignored

@@ -9,7 +9,7 @@ use serde_json::json;
 use super::{Listing, names, pathspec, read::batch_contents, skip_nested};
 use crate::runtime::{
     MAX_BYTES, MAX_FILES, Runner, WorkingTreeChanged, read_regular,
-    revision::{Revision, Storage, mode, safe_path, windows_symlink, write_entry},
+    revision::{Revision, Storage, mode, windows_symlink},
 };
 
 const STATUS: [&str; 4] = ["status", "--porcelain=v1", "-z", "--untracked-files=all"];
@@ -74,7 +74,9 @@ impl Runner {
             if skip_nested(filename, &mut listing.skipped)? {
                 continue;
             }
-            safe_path(filename)?;
+            if !listing.admits(filename)? {
+                continue;
+            }
             if parent_missing(repository, filename)? {
                 continue;
             }
@@ -98,16 +100,14 @@ impl Runner {
                 listing.skipped.push(filename.to_owned());
                 continue;
             }
-            write_entry(target, filename, &bytes, mode(&before))?;
-            listing.add(filename, mode(&before), None);
+            listing.write(target, filename, &bytes, mode(&before), None)?;
         }
         Ok(())
     }
 
     /// Writes a commit's blobs to `target`, read from Git in one batch.
     fn copy_commit(&self, repository: &Path, commit: &str, pathspec: &[&str], target: &Path, listing: &mut Listing) -> Result<()> {
-        let (listed, skipped) = self.tree_entries(repository, commit, pathspec, 16 * 1024 * 1024)?;
-        listing.skipped.extend(skipped);
+        let listed = self.tree_entries(repository, commit, pathspec, 16 * 1024 * 1024, listing)?;
         too_large(listed.len() <= MAX_FILES, || format!("{MAX_FILES} files"))?;
         if listed.is_empty() {
             return Ok(());
@@ -132,8 +132,7 @@ impl Runner {
             if windows_symlink(&entry.mode) {
                 listing.skipped.push(entry.filename.clone());
             } else {
-                write_entry(target, &entry.filename, bytes, &entry.mode)?;
-                listing.add(&entry.filename, &entry.mode, Some(entry.object.clone()));
+                listing.write(target, &entry.filename, bytes, &entry.mode, Some(entry.object.clone()))?;
             }
         }
         ensure!(end == output.len(), "Trailing Git object bytes");
@@ -235,7 +234,10 @@ fn parent_missing(repository: &Path, filename: &str) -> Result<bool> {
             }
             Err(error) => return Err(error.into()),
         };
-        ensure!(metadata.is_dir() && !metadata.is_symlink(), "Working path traverses a symlink");
+        ensure!(
+            metadata.is_dir() && !metadata.is_symlink(),
+            "Working path traverses a symlink: {filename}"
+        );
     }
     Ok(false)
 }
@@ -261,7 +263,7 @@ fn read_unchanged(source: &Path, before: &fs::Metadata, filename: &str) -> Resul
         use std::os::unix::fs::MetadataExt;
         ensure!(
             before.ino() == after.ino() && before.ctime() == after.ctime() && before.ctime_nsec() == after.ctime_nsec(),
-            WorkingTreeChanged("Working file replaced during capture".into())
+            WorkingTreeChanged(format!("Working file replaced during capture: {filename}"))
         );
     }
     Ok(bytes)

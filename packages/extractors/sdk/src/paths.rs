@@ -6,15 +6,23 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// The characters that separate path segments: `/`, and on Windows also `\`.
+/// Elsewhere `\` and `:` are ordinary file-name characters, as Git and the
+/// file system treat them.
+const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+
+/// Whether `path` starts at a root or (on Windows) a drive, so it can't be
+/// relative to the repository.
+fn rooted(path: &str) -> bool {
+    path.starts_with(SEPARATORS) || (cfg!(windows) && path.as_bytes().get(1) == Some(&b':'))
+}
+
 pub fn relative_path(relative: &str) -> Result<PathBuf> {
     ensure!(
-        !relative.contains('\0')
-            && !relative.starts_with('/')
-            && !relative.starts_with('\\')
-            && !(relative.as_bytes().get(1) == Some(&b':')),
+        !relative.contains('\0') && !rooted(relative),
         "Path must stay within the repository: {relative}"
     );
-    let normalized = relative.replace('\\', "/");
+    let normalized = relative.replace(SEPARATORS, "/");
     let p = Path::new(&normalized);
     ensure!(
         !p.is_absolute()
@@ -34,12 +42,12 @@ pub fn relative_path(relative: &str) -> Result<PathBuf> {
 pub fn project_path(project: &str, relative: &str) -> Result<String> {
     for path in [project, relative] {
         ensure!(
-            !path.contains('\0') && !path.starts_with(['/', '\\']) && path.as_bytes().get(1) != Some(&b':'),
+            !path.contains('\0') && !rooted(path),
             "Path must stay within the repository: {relative}"
         );
     }
     let mut parts: Vec<&str> = Vec::new();
-    for part in project.split(['/', '\\']).chain(relative.split(['/', '\\'])) {
+    for part in project.split(SEPARATORS).chain(relative.split(SEPARATORS)) {
         match part {
             "" | "." => {}
             ".." => {
@@ -49,6 +57,37 @@ pub fn project_path(project: &str, relative: &str) -> Result<String> {
         }
     }
     Ok(parts.join("/"))
+}
+
+/// Why Windows can't create `filename`: a character it doesn't allow in file
+/// names (`:` would write an NTFS alternate data stream, `\` another
+/// directory), a trailing dot or space it would drop, or a reserved device
+/// name. Defined on every platform so it is tested everywhere; the runner
+/// skips such paths on Windows, and so does reading a Git tree there.
+pub fn windows_reason(filename: &str) -> Option<String> {
+    for segment in filename.split('/') {
+        if let Some(character) = segment
+            .chars()
+            .find(|character| matches!(character, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\\') || u32::from(*character) < 32)
+        {
+            return Some(format!("Windows doesn't allow {character:?} in file names"));
+        }
+        if segment.ends_with(['.', ' ']) {
+            return Some("Windows drops a trailing dot or space from file names".into());
+        }
+        let stem = segment.split('.').next().unwrap_or_default().trim_end_matches(' ');
+        let reserved = ["CON", "PRN", "AUX", "NUL"].iter().any(|name| stem.eq_ignore_ascii_case(name))
+            || ["COM", "LPT"].iter().any(|prefix| {
+                stem.len() > 3
+                    && stem.is_char_boundary(3)
+                    && stem[..3].eq_ignore_ascii_case(prefix)
+                    && matches!(&stem[3..], "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+            });
+        if reserved {
+            return Some(format!("{stem} is a reserved device name on Windows"));
+        }
+    }
+    None
 }
 
 pub fn path(root: &Path, relative: &str, allow_final_symlink: bool, allow_missing: bool) -> Result<PathBuf> {

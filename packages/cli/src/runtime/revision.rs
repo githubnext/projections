@@ -13,7 +13,8 @@ use tempfile::TempDir;
 
 use super::MAX_BYTES;
 pub use super::entries::read_regular;
-pub(super) use super::entries::{listed_entry, mode, safe_path, windows_symlink, working_entry, write_entry};
+pub(super) use super::entries::{listed_entry, listed_path, mode, safe_path, windows_symlink, working_entry, write_entry};
+pub(super) use super::entries::{unsafe_reason, unwritable_reason};
 
 /// Where a revision's bytes are.
 pub(super) enum Storage {
@@ -35,6 +36,10 @@ pub(super) struct Revision {
     /// Submodule gitlinks and other special entries that were not materialized,
     /// as `git archive` omits them.
     pub(super) skipped: Vec<String>,
+    /// Paths this platform can't write as named (a `:` on Windows, or two
+    /// that collide on a case-insensitive file system), skipped rather than
+    /// failing the revision, and why.
+    pub(super) unwritable: BTreeMap<String, String>,
     pub(super) repository: Value,
     /// The examined Git tree, for a commit.
     pub(super) tree: Option<String>,
@@ -52,6 +57,28 @@ pub(super) fn named_paths(paths: &[String]) -> String {
         named.push_str(&format!(" and {} more", paths.len() - MAX_NAMED_SKIPPED));
     }
     named
+}
+
+/// Whether a projection reading `scope` (everything, when `None`) could read `skipped`.
+fn within(scope: Option<&[String]>, skipped: &str) -> bool {
+    scope.is_none_or(|scope| {
+        scope.iter().any(|path| {
+            let path = path.trim_end_matches('/');
+            path == skipped || skipped.starts_with(&format!("{path}/")) || path.starts_with(&format!("{skipped}/"))
+        })
+    })
+}
+
+/// The limitation or notice naming `unwritable` paths, each with why.
+pub(super) fn unwritable_limitation(unwritable: &[String]) -> String {
+    format!(
+        "{} {} can't be written on this platform, so {} skipped and extractors did not see {}: {}.",
+        unwritable.len(),
+        if unwritable.len() == 1 { "path's name" } else { "paths' names" },
+        if unwritable.len() == 1 { "it was" } else { "they were" },
+        if unwritable.len() == 1 { "it" } else { "them" },
+        named_paths(unwritable)
+    )
 }
 
 impl Revision {
@@ -99,39 +126,56 @@ impl Revision {
     /// The skipped submodules and special entries a projection reading
     /// `scope` (everything, when `None`) could have read.
     pub(super) fn skipped_within(&self, scope: Option<&[String]>) -> Vec<String> {
-        self.skipped
+        self.skipped.iter().filter(|skipped| within(scope, skipped)).cloned().collect()
+    }
+
+    /// The paths this platform can't write that a projection reading `scope`
+    /// (everything, when `None`) could have read, each with why.
+    pub(super) fn unwritable_within(&self, scope: Option<&[String]>) -> Vec<String> {
+        self.unwritable
             .iter()
-            .filter(|skipped| {
-                scope.is_none_or(|scope| {
-                    scope.iter().any(|path| {
-                        let path = path.trim_end_matches('/');
-                        path == skipped.as_str() || skipped.starts_with(&format!("{path}/")) || path.starts_with(&format!("{skipped}/"))
-                    })
-                })
-            })
-            .cloned()
+            .filter(|(path, _)| within(scope, path))
+            .map(|(path, reason)| format!("{path} ({reason})"))
             .collect()
     }
 
-    /// The limitation recorded when entries within `scope` were skipped.
-    pub(super) fn skipped_limitation(&self, scope: Option<&[String]>) -> Option<String> {
+    /// The limitations recorded when entries within `scope` were skipped.
+    pub(super) fn skipped_limitations(&self, scope: Option<&[String]>) -> Vec<String> {
         let skipped = self.skipped_within(scope);
-        (!skipped.is_empty()).then(|| {
-            format!(
+        let unwritable = self.unwritable_within(scope);
+        let mut limitations = Vec::new();
+        if !skipped.is_empty() {
+            limitations.push(format!(
                 "{} submodule or special {} not materialized, as git archive omits them, so extractors did not see {}: {}.",
                 skipped.len(),
                 if skipped.len() == 1 { "entry was" } else { "entries were" },
                 if skipped.len() == 1 { "it" } else { "them" },
                 named_paths(&skipped)
-            )
-        })
+            ));
+        }
+        if !unwritable.is_empty() {
+            limitations.push(unwritable_limitation(&unwritable));
+        }
+        limitations
     }
 
     /// Fails clearly when a path the projection explicitly requires lies in a skipped entry.
     pub(super) fn require_materialized(&self, path: &str, purpose: &str) -> Result<()> {
+        self.require_writable(path, purpose)?;
         if let Some(skipped) = self.skipped_containing(path) {
             bail!(
                 "{purpose} {path} is inside {skipped}, a submodule or special entry that Projections does not materialize in {}",
+                self.repository["ref"]
+            );
+        }
+        Ok(())
+    }
+
+    /// Fails clearly when `path` is one this platform can't write, so it was skipped.
+    pub(super) fn require_writable(&self, path: &str, purpose: &str) -> Result<()> {
+        if let Some(reason) = self.unwritable.get(path.trim_start_matches("./")) {
+            bail!(
+                "{purpose} {path} was skipped in {}: its name can't be written on this platform ({reason}). Rename it, or run Projections on another platform",
                 self.repository["ref"]
             );
         }
@@ -148,6 +192,7 @@ impl Revision {
                 files: self.files.clone(),
                 entries: self.entries.clone(),
                 skipped: self.skipped.clone(),
+                unwritable: self.unwritable.clone(),
                 repository: self.repository.clone(),
                 tree: self.tree.clone(),
                 identity: self.identity.clone(),
@@ -162,13 +207,15 @@ impl Revision {
             } else {
                 read_regular(&source, MAX_BYTES)?
             };
-            write_entry(temporary.path(), filename, &bytes, mode(&metadata))?;
+            let skipped = write_entry(temporary.path(), filename, &bytes, mode(&metadata))?;
+            debug_assert!(skipped.is_none(), "a materialized revision's files have distinct names");
         }
         Ok(Self {
             storage: Storage::Temporary(temporary),
             files: self.files.clone(),
             entries: self.entries.clone(),
             skipped: self.skipped.clone(),
+            unwritable: self.unwritable.clone(),
             repository: self.repository.clone(),
             tree: self.tree.clone(),
             identity: self.identity.clone(),

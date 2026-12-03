@@ -9,7 +9,7 @@ use tempfile::TempDir;
 
 use super::{
     Runner, effective_scope,
-    revision::{Revision, Storage, named_paths},
+    revision::{Revision, Storage, named_paths, unwritable_limitation},
     short,
 };
 
@@ -281,6 +281,16 @@ impl Runner {
     fn materialize_noting(&self, revision: &Revision, paths: Option<&[String]>, notes: &mut Vec<String>) -> Result<Revision> {
         let (copy, note) = self.materialize_within(revision, paths)?;
         notes.extend(note);
+        // Paths found to collide only once written out (on a case-insensitive file system).
+        let known = revision.unwritable_within(None);
+        let collided: Vec<String> = copy
+            .unwritable_within(None)
+            .into_iter()
+            .filter(|named| !known.contains(named))
+            .collect();
+        if !collided.is_empty() {
+            notes.push(unwritable_limitation(&collided));
+        }
         Ok(copy)
     }
 

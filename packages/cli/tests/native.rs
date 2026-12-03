@@ -1320,3 +1320,150 @@ fn submodules_are_skipped_with_limitations_and_notices_unless_explicitly_require
     assert!(!ok);
     assert!(stderr.contains("vendor/lib/extract.sh is inside vendor/lib"), "{stderr}");
 }
+
+#[cfg(unix)]
+/// A commit of HEAD's tree with one more root entry, `name`, that Git's own
+/// commands won't add (a crafted tree), returning the commit.
+fn crafted_commit(repo: &Path, mode: &str, name: &str, contents: &str) -> String {
+    use std::io::Write;
+    let mut hash = Command::new("git")
+        .args(["hash-object", "-w", "--stdin"])
+        .current_dir(repo)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    hash.stdin.take().unwrap().write_all(contents.as_bytes()).unwrap();
+    let blob = String::from_utf8(hash.wait_with_output().unwrap().stdout).unwrap();
+    let listing = format!("{}\n{mode} blob {}\t{name}\n", git(repo, &["ls-tree", "HEAD"]), blob.trim());
+    let mut tree = Command::new("git")
+        .arg("mktree")
+        .current_dir(repo)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    tree.stdin.take().unwrap().write_all(listing.as_bytes()).unwrap();
+    let tree = String::from_utf8(tree.wait_with_output().unwrap().stdout).unwrap();
+    git(
+        repo,
+        &[
+            "-c",
+            "user.name=Native fixture",
+            "-c",
+            "user.email=native@example.invalid",
+            "commit-tree",
+            tree.trim(),
+            "-p",
+            "HEAD",
+            "-m",
+            "crafted",
+        ],
+    )
+}
+
+/// githubnext/projections#276: a tracked `weird:name.txt` (or `back\slash.txt`)
+/// is a valid name on macOS and Linux, so it is listed and written out like any
+/// other file; a path that leaves the revision still fails, naming itself.
+#[test]
+#[cfg(unix)]
+fn colons_and_backslashes_in_tracked_names_work_where_valid_and_traversal_is_refused_by_name() {
+    let root = mapped_fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    let before = git(repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("weird:name.txt"), "b").unwrap();
+    fs::write(repo.join("back\\slash.txt"), "c").unwrap();
+    fs::write(repo.join("package.json"), r#"{"name":"x","version":"1.0.0"}"#).unwrap();
+    fs::write(repo.join("state.json"), state("seen").to_string()).unwrap();
+    // A toolchain extractor that needs both files on disk, so a fresh workspace writes the commit out.
+    let script = "root=$(/usr/bin/sed -n 's/.*\"root\":\"\\([^\"]*\\)\".*/\\1/p')\ntest -f \"$root/weird:name.txt\" && test -f \"$root/back\\slash.txt\" && /bin/cat \"$root/state.json\"\n";
+    fs::write(repo.join("probe.sh"), script).unwrap();
+    definition(repo, "probe", vec!["/bin/sh".into(), "probe.sh".into()]);
+    let after = commit(repo);
+    fs::write(repo.join("file.txt"), "later").unwrap();
+    commit(repo);
+
+    for revision in [after.as_str(), "working-tree"] {
+        let (ok, stdout, stderr) = run(repo, path.path(), &["show", revision, "-p", "repository-map", "--json"]);
+        assert!(ok, "{revision}: {stderr}");
+        let document: Value = serde_json::from_str(&stdout).unwrap();
+        let entities = document["extraction"]["entities"].to_string();
+        assert!(
+            entities.contains("weird:name.txt") && entities.contains("back\\\\slash.txt"),
+            "{entities}"
+        );
+        assert!(!document["provenance"]["limitations"].to_string().contains("can't be written"));
+    }
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &["compare", &format!("{before}..{after}"), "-p", "repository-map", "--json"],
+    );
+    assert!(ok, "{stderr}");
+    let (ok, stdout, stderr) = run(
+        repo,
+        path.path(),
+        &["show", &after, "-p", "probe", "--trust", "--workspace", "fresh", "--json"],
+    );
+    assert!(ok, "{stderr}");
+    let document: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(document["extraction"]["entities"][0]["label"], "seen");
+    assert_eq!(document["provenance"]["execution"]["source"], "local-materialized");
+
+    let (ok, stdout, stderr) = run(repo, path.path(), &["doctor", "--json"]);
+    assert!(ok, "{stdout}{stderr}");
+    assert!(!stdout.contains("Repository paths"), "{stdout}");
+
+    // A crafted tree whose entry leaves the revision fails every projection of it, naming the entry.
+    let crafted = crafted_commit(repo, "100644", "..", "outside");
+    let (ok, _, stderr) = run(repo, path.path(), &["show", &crafted, "-p", "repository-map", "--json"]);
+    assert!(!ok);
+    assert!(stderr.contains("Unsafe repository path \"..\""), "{stderr}");
+}
+
+/// Two tracked paths that differ only in case are one name on a
+/// case-insensitive file system (macOS's default): the second is skipped and
+/// named, and doctor warns, instead of failing the whole revision.
+#[test]
+#[cfg(unix)]
+fn paths_colliding_on_a_case_insensitive_file_system_are_skipped_and_named() {
+    let probe = tempfile::tempdir().unwrap();
+    fs::write(probe.path().join("a"), "").unwrap();
+    let insensitive = probe.path().join("A").exists();
+    let root = mapped_fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::write(repo.join("Readme.md"), "first").unwrap();
+    commit(repo);
+    let crafted = crafted_commit(repo, "100644", "README.md", "second");
+    git(repo, &["update-ref", "HEAD", &crafted]);
+    git(repo, &["read-tree", "HEAD"]);
+    let (ok, stdout, stderr) = run(repo, path.path(), &["doctor", "--json"]);
+    assert_eq!(
+        stdout.contains("Readme.md (has the same name as README.md on this case-insensitive file system)"),
+        insensitive,
+        "{ok} {stdout}{stderr}"
+    );
+    // A toolchain extractor writes the commit out; the colliding path is named, not fatal.
+    fs::write(repo.join("state.json"), state("seen").to_string()).unwrap();
+    fs::write(
+        repo.join("probe.sh"),
+        "root=$(/usr/bin/sed -n 's/.*\"root\":\"\\([^\"]*\\)\".*/\\1/p')\n/bin/cat \"$root/state.json\"\n",
+    )
+    .unwrap();
+    definition(repo, "probe", vec!["/bin/sh".into(), "probe.sh".into()]);
+    git(repo, &["add", "state.json", "probe.sh", ".projections/probe.json"]);
+    git(repo, &["commit", "--quiet", "-m", "probe"]);
+    let examined = git(repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("file.txt"), "later").unwrap();
+    git(repo, &["commit", "--quiet", "-m", "later", "file.txt"]);
+    let (ok, stdout, stderr) = run(
+        repo,
+        path.path(),
+        &["show", &examined, "-p", "probe", "--trust", "--workspace", "fresh", "--json"],
+    );
+    assert!(ok, "{stderr}");
+    let limitations = serde_json::from_str::<Value>(&stdout).unwrap()["provenance"]["limitations"].to_string();
+    assert_eq!(limitations.contains("Readme.md (another path"), insensitive, "{limitations}");
+}

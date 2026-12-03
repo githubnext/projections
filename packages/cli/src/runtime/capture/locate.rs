@@ -12,7 +12,7 @@ use serde_json::json;
 use super::{Listing, names, pathspec, skip_nested};
 use crate::runtime::{
     Runner,
-    revision::{Revision, Storage, listed_entry, mode, safe_path, windows_symlink},
+    revision::{Revision, Storage, listed_entry, mode, windows_symlink},
 };
 
 impl Runner {
@@ -41,11 +41,8 @@ impl Runner {
                 None,
             ));
         }
-        let (listed, skipped) = self.tree_entries(&repository, &commit, &pathspec, 64 * 1024 * 1024)?;
-        let mut listing = Listing {
-            skipped,
-            ..Listing::default()
-        };
+        let mut listing = Listing::default();
+        let listed = self.tree_entries(&repository, &commit, &pathspec, 64 * 1024 * 1024, &mut listing)?;
         for entry in listed {
             if windows_symlink(&entry.mode) {
                 listing.skipped.push(entry.filename);
@@ -83,7 +80,9 @@ impl Runner {
             if deleted.contains(filename) || listing.entries.contains_key(filename) {
                 continue;
             }
-            safe_path(filename)?;
+            if !listing.admits(filename)? {
+                continue;
+            }
             if !["100644", "100755", "120000"].contains(&mode) || windows_symlink(mode) {
                 // A submodule's gitlink or another special entry.
                 listing.skipped.push(filename.to_owned());
@@ -99,7 +98,9 @@ impl Runner {
             if skip_nested(filename, &mut listing.skipped)? {
                 continue;
             }
-            safe_path(filename)?;
+            if !listing.admits(filename)? {
+                continue;
+            }
             let Some(metadata) = listed_entry(repository, filename, &mut directories)? else {
                 continue;
             };

@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use super::{
     Runner,
-    revision::{Revision, Storage, safe_path},
+    revision::{Revision, Storage, listed_path, safe_path, write_entry},
 };
 
 /// A revision's files as Git (or the working tree) lists them.
@@ -26,6 +26,8 @@ struct Listing {
     entries: BTreeMap<String, (String, Option<String>)>,
     /// Submodule gitlinks and other special entries.
     skipped: Vec<String>,
+    /// Paths this platform can't write as named, and why.
+    unwritable: BTreeMap<String, String>,
 }
 
 impl Listing {
@@ -34,12 +36,37 @@ impl Listing {
         self.files.push(filename.to_owned());
     }
 
+    /// Writes `filename` under `target` and lists it, or records it as
+    /// unwritable when another of the revision's paths already holds its name.
+    fn write(&mut self, target: &Path, filename: &str, bytes: &[u8], mode: &str, object: Option<String>) -> Result<()> {
+        match write_entry(target, filename, bytes, mode)? {
+            Some(reason) => {
+                self.unwritable.insert(filename.to_owned(), reason);
+            }
+            None => self.add(filename, mode, object),
+        }
+        Ok(())
+    }
+
+    /// Whether `filename` is listed: an unsafe one fails, naming it; one this
+    /// platform can't write is recorded as skipped instead.
+    fn admits(&mut self, filename: &str) -> Result<bool> {
+        match listed_path(filename)? {
+            Some(reason) => {
+                self.unwritable.insert(filename.to_owned(), reason);
+                Ok(false)
+            }
+            None => Ok(true),
+        }
+    }
+
     fn revision(self, storage: Storage, repository: Value, tree: Option<String>) -> Revision {
         Revision {
             storage,
             files: self.files,
             entries: self.entries,
             skipped: self.skipped,
+            unwritable: self.unwritable,
             repository,
             tree,
             identity: std::sync::OnceLock::new(),
@@ -65,6 +92,13 @@ fn pathspec(paths: Option<&[String]>) -> Result<Vec<&str>> {
     Ok(std::iter::once("--").chain(paths.iter().map(String::as_str)).collect())
 }
 
+/// Whether the file system revisions are materialized to ignores case.
+fn case_insensitive_temporary() -> Result<bool> {
+    let probe = tempfile::Builder::new().prefix("projections-case-").tempdir()?;
+    fs::write(probe.path().join("a"), "")?;
+    Ok(fs::symlink_metadata(probe.path().join("A")).is_ok())
+}
+
 /// The NUL-separated names or lines Git printed, without empty ones.
 fn names(bytes: &[u8]) -> Result<impl Iterator<Item = &str>> {
     Ok(std::str::from_utf8(bytes)?.split('\0').filter(|name| !name.is_empty()))
@@ -75,12 +109,61 @@ fn skip_nested(filename: &str, skipped: &mut Vec<String>) -> Result<bool> {
     let Some(directory) = filename.strip_suffix('/') else {
         return Ok(false);
     };
-    safe_path(directory)?;
+    listed_path(directory)?;
     skipped.push(directory.to_owned());
     Ok(true)
 }
 
+/// Tracked paths a revision can't hold as named on this platform, each with
+/// why: what `projections doctor` reports.
+#[derive(Debug, Default)]
+pub struct UnmaterializablePaths {
+    /// Refused: every revision holding one fails.
+    pub refused: Vec<String>,
+    /// Skipped, with a limitation naming them.
+    pub skipped: Vec<String>,
+}
+
 impl Runner {
+    /// The paths `HEAD` and the index track that this platform can't
+    /// materialize as named: unsafe ones, names it can't write, and names that
+    /// collide on the case-insensitive file system revisions are written to.
+    pub fn unmaterializable_paths(&self) -> Result<UnmaterializablePaths> {
+        let root = self.repository_root()?;
+        let indexed = self.git(&root, &["ls-files", "-z", "--cached"], None, 64 * 1024 * 1024)?;
+        // A checkout can't hold a path its platform can't write, so the index may lack one HEAD has.
+        let committed = self
+            .git(
+                &root,
+                &["ls-tree", "-rz", "--name-only", "--full-tree", "HEAD"],
+                None,
+                64 * 1024 * 1024,
+            )
+            .unwrap_or_default();
+        let tracked: std::collections::BTreeSet<&str> = names(&indexed)?.chain(names(&committed)?).collect();
+        let mut report = UnmaterializablePaths::default();
+        let mut folded: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for filename in tracked {
+            if let Some(reason) = super::revision::unsafe_reason(filename) {
+                report.refused.push(format!("{filename:?} ({reason})"));
+            } else if let Some(reason) = super::revision::unwritable_reason(filename) {
+                report.skipped.push(format!("{filename} ({reason})"));
+            } else {
+                folded.entry(filename.to_lowercase()).or_default().push(filename);
+            }
+        }
+        if folded.values().any(|paths| paths.len() > 1) && case_insensitive_temporary()? {
+            for paths in folded.values().filter(|paths| paths.len() > 1) {
+                report.skipped.extend(
+                    paths[1..]
+                        .iter()
+                        .map(|path| format!("{path} (has the same name as {} on this case-insensitive file system)", paths[0])),
+                );
+            }
+        }
+        Ok(report)
+    }
+
     /// The repository's Git common directory, canonical: shared by its worktrees.
     pub fn common_directory(&self) -> Result<PathBuf> {
         let root = self.repository_root()?;
@@ -167,22 +250,31 @@ impl Runner {
         Ok((working, commit))
     }
 
-    /// A commit's regular files and symlinks under `pathspec`, from `git ls-tree`,
-    /// and the submodule gitlinks and other special entries it skips.
-    fn tree_entries(&self, repository: &Path, commit: &str, pathspec: &[&str], maximum: usize) -> Result<(Vec<TreeEntry>, Vec<String>)> {
+    /// A commit's regular files and symlinks under `pathspec`, from `git ls-tree`;
+    /// the submodule gitlinks and other special entries it skips, and the
+    /// paths this platform can't write, go to `listing`.
+    fn tree_entries(
+        &self,
+        repository: &Path,
+        commit: &str,
+        pathspec: &[&str],
+        maximum: usize,
+        listing: &mut Listing,
+    ) -> Result<Vec<TreeEntry>> {
         let mut arguments = vec!["--literal-pathspecs", "ls-tree", "-rz", "--full-tree", commit];
         arguments.extend(pathspec);
         let listed = self.git(repository, &arguments, None, maximum)?;
         let mut entries = Vec::new();
-        let mut skipped = Vec::new();
         for line in names(&listed)? {
             let (record, filename) = line.split_once('\t').context("Invalid Git tree entry")?;
             let parts: Vec<_> = record.split(' ').collect();
-            ensure!(parts.len() == 3, "Invalid Git tree entry");
-            safe_path(filename)?;
+            ensure!(parts.len() == 3, "Invalid Git tree entry: {filename:?}");
+            if !listing.admits(filename)? {
+                continue;
+            }
             if !(parts[1] == "blob" && ["100644", "100755", "120000"].contains(&parts[0])) {
                 // Submodule gitlinks (160000 commit) and other special entries.
-                skipped.push(filename.to_owned());
+                listing.skipped.push(filename.to_owned());
                 continue;
             }
             entries.push(TreeEntry {
@@ -191,6 +283,6 @@ impl Runner {
                 filename: filename.to_owned(),
             });
         }
-        Ok((entries, skipped))
+        Ok(entries)
     }
 }

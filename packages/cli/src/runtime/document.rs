@@ -91,7 +91,7 @@ impl Runner {
                 path.display()
             )]);
         }
-        if let Some(limitation) = examined.skipped_limitation(super::effective_scope(definition).as_deref()) {
+        for limitation in examined.skipped_limitations(super::effective_scope(definition).as_deref()) {
             document["provenance"]["limitations"]
                 .as_array_mut()
                 .expect("limitations")

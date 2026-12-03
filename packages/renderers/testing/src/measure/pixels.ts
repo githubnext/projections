@@ -67,12 +67,26 @@ function cellBetween(child: Element, holder: Element): boolean {
   return false
 }
 
+/** How much the transforms on it and above it scale an element as drawn, across and down. */
+function scaleOf(element: Element): {x: number; y: number} {
+  let x = 1
+  let y = 1
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const transform = getComputedStyle(node).transform
+    if (!transform || transform === 'none') continue
+    const matrix = new DOMMatrixReadOnly(transform)
+    x *= Math.hypot(matrix.a, matrix.b)
+    y *= Math.hypot(matrix.c, matrix.d)
+  }
+  return {x, y}
+}
+
 /**
  * Every painted box (an icon, a pill, a mark) centred in the bar, chip or button that holds it (its nearest painted
  * ancestor, at most 48px across that way, with at most 16px either side) whose gaps either side aren't equal and whole:
  * a half pixel either side, or one more on one side than the other, which snapping to device pixels makes uneven. A box
  * centres on whole pixels when the room around it is whole and even: whole line boxes (the kit's `pk-label`) and
- * even icons.
+ * even icons. Gaps are in the holder's own CSS pixels, so a drawing scaled to fit is held to the layout it scales.
  */
 export function offPixelChildren(root: Element = document.body): OffPixelChild[] {
   const found: OffPixelChild[] = []
@@ -87,9 +101,28 @@ export function offPixelChildren(root: Element = document.body): OffPixelChild[]
     const edges = innerEdges(holder, outer)
     const {left, right} = innerSides(holder, outer)
     const inCell = cellBetween(child, holder)
+    // In the holder's own CSS pixels: a drawing scaled to fit (a zoomed canvas) can't land on whole pixels, so its
+    // scale is taken out, and the holder's borders (in its own pixels) are taken off after it.
+    const {x: scaleX, y: scaleY} = scaleOf(holder)
     const gaps = [
-      ['vertical', centredGaps(inner.top - edges.top, edges.bottom - inner.bottom, outer.height, inCell)],
-      ['horizontal', centredGaps(inner.left - left, right - inner.right, outer.width, inCell)],
+      [
+        'vertical',
+        centredGaps(
+          (inner.top - outer.top) / scaleY - (edges.top - outer.top),
+          (outer.bottom - inner.bottom) / scaleY - (outer.bottom - edges.bottom),
+          outer.height / scaleY,
+          inCell,
+        ),
+      ],
+      [
+        'horizontal',
+        centredGaps(
+          (inner.left - outer.left) / scaleX - (left - outer.left),
+          (outer.right - inner.right) / scaleX - (outer.right - right),
+          outer.width / scaleX,
+          inCell,
+        ),
+      ],
     ] as const
     for (const [axis, around] of gaps) {
       if (!around || (whole(around[0]) && whole(around[1]) && Math.abs(around[0] - around[1]) <= 0.02)) continue

@@ -205,7 +205,8 @@ export interface EntityCardProps {
 
 /**
  * One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
- * identifier, and its change status in words, in space that is always reserved. In the progress modes its edge takes
+ * identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
+ * reserved, as a graph card's is. In the progress modes its edge takes
  * the change's hue as the step emphasizes it; in diff mode (`mark`) it is filled and edged like any kit region.
  */
 export function EntityCard({
@@ -239,7 +240,14 @@ export function EntityCard({
   )
   return (
     <li
-      className={join('pk-entity-card', mark !== undefined && 'pk-region', selected && 'selected', holdsChanges && 'pk-holds-changes')}
+      className={join(
+        'pk-entity-card',
+        // A card that shows status is a frame, so its edge is drawn over the band's corners.
+        change && 'pk-frame',
+        mark !== undefined && 'pk-region',
+        selected && 'selected',
+        holdsChanges && 'pk-holds-changes',
+      )}
       data-entity-id={id}
       data-projections-unit=""
       data-status={mark === undefined && change && emphasis > 0 ? (change.renamed ? 'renamed' : change.status) : undefined}
@@ -257,7 +265,11 @@ export function EntityCard({
         {has(subtitle) && <span className="pk-entity-card-subtitle pk-type-meta">{subtitle}</span>}
       </button>
       {children}
-      {change && <ChangeFooter change={change} emphasis={emphasis} />}
+      {change && (
+        <div className="pk-entity-card-foot">
+          <ChangeFooter change={change} emphasis={emphasis} />
+        </div>
+      )}
     </li>
   )
 }

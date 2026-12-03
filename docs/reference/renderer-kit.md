@@ -4230,7 +4230,8 @@ EntityCard(__0: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
-identifier, and its change status in words, in space that is always reserved. In the progress modes its edge takes
+identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
+reserved, as a graph card's is. In the progress modes its edge takes
 the change's hue as the step emphasizes it; in diff mode (`mark`) it is filled and edged like any kit region.
 
 ### `EntityCardProps`

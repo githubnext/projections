@@ -438,6 +438,8 @@ export interface CraftReport {
   units: CraftUnitMeasurement[]
   /** Tables whose cells mostly repeat both their row's and their column's heading. */
   tables: {table: string; repeated: number; cells: number; example: string}[]
+  /** Status words centred at a card's foot that no band across the card's bottom holds, by card and status element. */
+  bands: {card: string; status: string}[]
 }
 
 /** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
@@ -475,6 +477,7 @@ export type CheckId =
   | 'link-routes'
   | 'touching'
   | 'repeated-headers'
+  | 'status-bands'
   | 'chip-density'
   | 'mixed-treatments'
 

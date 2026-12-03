@@ -35,7 +35,7 @@ function lines(found: {key: string; line: string}[]): string[] {
   return out.length > limit ? [...out.slice(0, limit), `… and ${out.length - limit} more.`] : out
 }
 
-export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'chip-density' | 'mixed-treatments'> = {
+export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status-bands' | 'chip-density' | 'mixed-treatments'> = {
   async touching(driver, subject, settings) {
     const found: {key: string; line: string}[] = []
     for (const {where, report} of await reports(driver, subject, settings, true)) {
@@ -59,6 +59,19 @@ export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'chip-d
         found.push({
           key: `${where}|${unitName(table)}`,
           line: `${where}, ${repeated} of ${cells} cells in ${table} repeat both their row's and their column's heading (such as "${example}"): show a mark, or only what the headings don't say`,
+        })
+      }
+    }
+    return lines(found)
+  },
+
+  async 'status-bands'(driver, subject, settings) {
+    const found: {key: string; line: string}[] = []
+    for (const {where, report} of await reports(driver, subject, settings, false)) {
+      for (const {card, status} of report.bands) {
+        found.push({
+          key: `${where}|${unitName(card)}`,
+          line: `${where}, ${card} shows its change status (${status}) as loose text at its foot: draw it as a footer band across the card's bottom (the kit's \`EntityCard\` with \`change\` does)`,
         })
       }
     }

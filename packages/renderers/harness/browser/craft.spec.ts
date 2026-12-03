@@ -8,7 +8,9 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
  * (not change marks), finds boxes that touch, tables whose cells repeat both headings in their visible text, and lines
  * that add a decorative color to another emphasis.
  */
-test('the craft probe finds touching boxes, dense chips, repeated headings and mixed emphases, and only those', async ({page}, info) => {
+test('the craft probe finds touching boxes, dense chips, repeated headings, mixed emphases and loose card status, and only those', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
   const stage = await openStage(page, harnessInspector(), {scenario: 'graph/service-platform', progress: 1, comparisonMode: 'diff'})
   await stage.measure('settle')
@@ -84,7 +86,21 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
         <tbody>
           <tr><th>windows</th><td>windows Compiler</td><td>windows Mode</td><td>3</td><td>40</td></tr>
         </tbody>
-      </table>`
+      </table>
+      <ul style="list-style:none;margin:0;padding:0;width:240px">
+        <li class="loose-card" data-entity-id="loose" style="border:1px solid #888">
+          <p style="margin:8px">Runs on ubuntu</p>
+          <div style="text-align:center"><span class="pk-status-text">Added</span></div>
+        </li>
+        <li class="banded-card" data-entity-id="banded" style="border:1px solid #888">
+          <p style="margin:8px">Runs on ubuntu</p>
+          <div style="text-align:center;background:#dafbe1;border-top:1px solid #4ac26b"><span class="pk-status-text">Added</span></div>
+        </li>
+        <li class="header-card" data-entity-id="header" style="border:1px solid #888">
+          <div style="text-align:center"><span class="pk-status-text">Added</span></div>
+          <p style="margin:8px">Runs on ubuntu</p>
+        </li>
+      </ul>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px sans-serif'
     body.append(fixture)
   })
@@ -106,4 +122,6 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
   expect(unit('chip-changes').boxes).toBe(0)
   expect(unit('lines').mixed.map(line => line.line)).toEqual(['Build on os for label'])
   expect(report.tables.map(table => table.table)).toEqual(['table.grid', 'table.split'])
+  // Status at a card's foot is a band reaching its sides and bottom; loose text there fails, and a header's status isn't a footer.
+  expect(report.bands.map(band => band.card)).toEqual(['li.loose-card[data-entity-id="loose"]'])
 })

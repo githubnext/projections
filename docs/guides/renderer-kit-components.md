@@ -325,7 +325,7 @@ accept token scale steps rather than raw lengths or colors—this is how
   optional muted slots for `kind` above it ("Job", "Service"), a one-line
   `subtitle` below it ("6 runs · fail-fast off"), and `aside` at the end of the
   first line (such as a timeout). `Facts` placed directly inside a card align
-  with its title.
+  with its title; `change` adds a status footer band, as graph cards have.
 - `RelationshipList` and `RelationshipItem` list a card's relationships, each a
   selectable unit with its own ID, `presence`, and (in diff mode) `mark` and
   `changeText`.

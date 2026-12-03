@@ -1,11 +1,12 @@
 // What a person sees at a glance in each unit: boxed values, boxes that touch, tables whose cells repeat their headings,
-// and lines with more than one emphasis (probe call `craft`). The craft checks advise from it.
+// lines with more than one emphasis, and card status outside a footer band (probe call `craft`). The craft checks read it.
 import type {CraftReport} from '../types.js'
 import {familyHues} from './accents/hues.js'
 import {describe} from './paint.js'
 import {boxesIn, touching} from './craft/boxes.js'
 import {mixedLines} from './craft/lines.js'
 import {repeatedHeadings} from './craft/tables.js'
+import {looseStatuses} from './craft/bands.js'
 import {shown} from './craft/shared.js'
 
 const unitSelector = '[data-projections-unit], [data-entity-id]'
@@ -22,7 +23,10 @@ function textLength(unit: Element): number {
   return length
 }
 
-/** Each top-level unit's craft measurements, outermost units only, and the document's tables that repeat their headings. */
+/**
+ * Each top-level unit's craft measurements, outermost units only, the document's tables that repeat their headings, and
+ * its card status that no footer band holds.
+ */
 export function craft(root: Element = document.body): CraftReport {
   const units = [...root.querySelectorAll(unitSelector)].filter(unit => !unit.parentElement?.closest(unitSelector) && shown(unit))
   const hues = familyHues()
@@ -42,5 +46,6 @@ export function craft(root: Element = document.body): CraftReport {
       }
     }),
     tables: repeatedHeadings(root),
+    bands: looseStatuses(root),
   }
 }

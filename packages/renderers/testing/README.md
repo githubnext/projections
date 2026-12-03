@@ -207,6 +207,10 @@ Build the bundle before the tests. The checks:
 - `repeated-headers`: Table cells shouldn't repeat their headings. Fails when a
   table has column headings and a heading cell on each row, and more than half
   of its cells contain both their row and column heading.
+- `status-bands`: A card's change status belongs in a footer band. Fails when
+  status text centred at the bottom of a card appears as loose text, with no
+  painted surface or rule spanning the card's inner sides and bottom. The kit's
+  `EntityCard` draws this band when given `change`.
 
 ### Craft notes
 

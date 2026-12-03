@@ -94,6 +94,7 @@ export const checkTitles: Record<CheckId, string> = {
   'link-routes': 'Links routed around cards',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
+  'status-bands': 'Card status in a footer band',
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
 }
@@ -164,6 +165,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
   'repeated-headers':
     "A table's cells say what their headings don't. Fails when more than half of a table's cells (in a table with a row of column headings and a heading cell on each row) contain both their row's and their column's heading, as a matrix cell reading `windows-latest · TransparentCompiler` under and beside those headings does. Show a mark, or only what differs, instead.",
+  'status-bands':
+    "A card's change status is a footer band, as the kit's cards draw it: status words centred at the foot of a card (below everything else it shows) sit in an element that paints a surface or a rule and reaches the card's inner sides and bottom, not as loose text under its body. Use the kit's `EntityCard` with `change` and `emphasis`, which draws the band. Status in a header, beside a row or in SVG is left out. Checked at full width in the diff (or the extraction).",
   'chip-density':
     "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
   'mixed-treatments':

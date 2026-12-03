@@ -701,7 +701,9 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 - At progress 0 and 1, and whenever highlighting is 0, nothing is emphasized:
   both endpoints look like plain extractions. Use `emphasis(row)`.
 - State change status in words (`ChangeFooter`, `ChangeStatus`) in space that
-  is always reserved, never by color alone.
+  is always reserved, never by color alone. A card's status belongs in a footer
+  band across the bottom. Pass `change` and `emphasis` to `EntityCard` to draw
+  it, rather than placing status text at the bottom of the card yourself.
 - Put `data-entity-id` on every selectable element; wrap identifiers (IDs,
   paths, kinds) in `Identifier` so they use the monospace font.
 - Draw relationships and put the relationship's ID in `data-entity-id` on
@@ -787,8 +789,8 @@ width and in dark mode, and check:
 7. In the diff, is change color only on what changed?
 
 Fix what fails, redraw and check again before showing the person.
-`projections check` catches some of these: `touching` and `repeated-headers`
-fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`projections check` catches some of these: `touching`, `repeated-headers` and
+`status-bands` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ### Comparator
 

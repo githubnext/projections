@@ -260,19 +260,65 @@
   overflow-wrap: anywhere;
 }
 /*
- * A card's footer strip centres its status, icon and word together, and a word too long for it ends in an ellipsis
- * (its line box tall enough for descenders, which the clip would otherwise cut). The strip keeps its full reserved
- * height for that line above its bottom padding, so the padding never squeezes the line into the clip.
+ * A card's change status is a footer band, as a graph card draws it (`CardChangeMarks`): a strip across the card's
+ * bottom, ruled off from its body in its change's edge (dashed when removed), tinted a step stronger than the card, the
+ * status centred in it. The foot (`pk-entity-card-foot`) keeps a gap above the band and sits at the card's bottom;
+ * the band reaches the card's sides and bottom, its corners take the frame's inner radius, and the card is a frame
+ * (`pk-frame`), so its edge is drawn over them. Its height is reserved on every card that shows status, and tint and
+ * rule fade with `--emphasis`, so at either endpoint nothing shows and nothing moves. A card that holds its changes
+ * (`pk-holds-changes`) keeps a neutral band, as its edge is neutral. Words too long for the band end in an ellipsis.
  */
-.pk .pk-entity-card > .pk-change-footer {
-  justify-content: center;
-  height: calc(var(--pk-footer-height) + var(--projections-space-2));
-  padding: 0 var(--projections-space-3) var(--projections-space-2);
+.pk .pk-entity-card {
+  --pk-frame-radius: var(--projections-radius-sm);
+  --pk-band-fill: transparent;
+  --pk-band-edge: transparent;
+  --pk-band-dash: 100%;
 }
-.pk .pk-entity-card > .pk-change-footer .pk-status-part {
+.pk .pk-entity-card:is([data-change='added'], [data-status='added']) {
+  --pk-band-fill: var(--green-highlight);
+  --pk-band-edge: var(--green-border);
+}
+.pk .pk-entity-card:is([data-change='removed'], [data-status='removed']) {
+  --pk-band-fill: var(--red-highlight);
+  --pk-band-edge: var(--red-border);
+  --pk-band-dash: 5px;
+}
+.pk .pk-entity-card:is([data-change='modified'], [data-status='modified']) {
+  --pk-band-fill: var(--amber-highlight);
+  --pk-band-edge: var(--amber-border);
+}
+.pk .pk-entity-card:is([data-change='renamed'], [data-change='moved'], [data-status='renamed'], [data-status='moved']) {
+  --pk-band-fill: var(--violet-highlight);
+  --pk-band-edge: var(--violet-border);
+}
+.pk .pk-entity-card.pk-holds-changes {
+  --pk-band-fill: var(--recessed);
+  --pk-band-edge: var(--border-emphasis);
+  --pk-band-dash: 100%;
+}
+.pk .pk-entity-card > .pk-entity-card-foot {
+  margin-top: auto;
+  padding-top: var(--projections-space-2);
+}
+.pk .pk-entity-card-foot > .pk-change-footer {
+  --pk-band-ink: color-mix(in srgb, var(--pk-band-fill) calc(var(--emphasis, 0) * 100%), transparent);
+  --pk-band-rule: color-mix(in srgb, var(--pk-band-edge) calc(var(--emphasis, 0) * 100%), transparent);
+  justify-content: center;
+  padding: 0 var(--projections-space-3);
+  border-radius: 0 0 var(--pk-group-inner-radius) var(--pk-group-inner-radius);
+  background:
+    repeating-linear-gradient(
+        to right,
+        var(--pk-band-rule) 0 var(--pk-band-dash),
+        transparent var(--pk-band-dash) calc(var(--pk-band-dash) + 3px)
+      )
+      0 0 / 100% var(--stroke) no-repeat,
+    linear-gradient(var(--pk-band-ink), var(--pk-band-ink));
+}
+.pk .pk-entity-card-foot > .pk-change-footer .pk-status-part {
   min-width: 0;
 }
-.pk .pk-entity-card > .pk-change-footer .pk-status-word {
+.pk .pk-entity-card-foot > .pk-change-footer .pk-status-word {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

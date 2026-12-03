@@ -27,32 +27,61 @@ export function focusableSelectControls(): string[] {
 
 const hoverAttribute = 'data-projections-probe-hover'
 
-/** The document's `:hover` rules, rewritten to match `hoverAttribute` instead, for the media that apply now. */
-function hoverRules(): string[] {
-  const rules: string[] = []
-  const visit = (list: CSSRuleList) => {
-    for (const rule of list) {
-      if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) {
-        rules.push(`${rule.selectorText.replaceAll(':hover', `[${hoverAttribute}]`)} { ${rule.style.cssText} }`)
-      } else if (rule instanceof CSSMediaRule) {
-        if (matchMedia(rule.conditionText).matches) visit(rule.cssRules)
-      } else if (rule instanceof CSSGroupingRule) visit(rule.cssRules)
-    }
+/** The rule lists of the document's stylesheets that can be read, grouping rules' included. */
+function ruleLists(): (CSSStyleSheet | CSSGroupingRule)[] {
+  const lists: (CSSStyleSheet | CSSGroupingRule)[] = []
+  const visit = (owner: CSSStyleSheet | CSSGroupingRule) => {
+    lists.push(owner)
+    for (const rule of owner.cssRules) if (rule instanceof CSSGroupingRule) visit(rule)
   }
   for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
     try {
-      visit(sheet.cssRules)
+      visit(sheet)
     } catch {
       // A stylesheet from another origin can't be read.
     }
   }
-  return rules
+  return lists
+}
+
+/**
+ * Emulates the pointer: each `:hover` rule gets a copy right after it, in the same list, that matches `hoverAttribute`
+ * instead, so the copy keeps the original's place in the cascade (a later rule that overrides it still does). Returns
+ * a function that removes the copies.
+ */
+function emulateHover(): () => void {
+  const lists = ruleLists()
+  for (const list of lists) {
+    for (let index = list.cssRules.length - 1; index >= 0; index--) {
+      const rule = list.cssRules[index]
+      if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) {
+        try {
+          list.insertRule(`${rule.selectorText.replaceAll(':hover', `[${hoverAttribute}]`)} { ${rule.style.cssText} }`, index + 1)
+        } catch {
+          // A selector the copy can't parse is left out.
+        }
+      }
+    }
+  }
+  return () => {
+    for (const list of lists) {
+      for (let index = list.cssRules.length - 1; index >= 0; index--) {
+        const rule = list.cssRules[index]
+        if (rule instanceof CSSStyleRule && rule.selectorText.includes(hoverAttribute)) list.deleteRule(index)
+      }
+    }
+  }
 }
 
 /** What a ring paints on an element: an HTML outline or shadow, or the stroke of its SVG edge shapes. */
 function ringPaint(element: Element): string {
   const style = getComputedStyle(element)
-  const own = element instanceof SVGElement ? '' : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.boxShadow}`
+  // An outline that isn't drawn paints nothing, whatever color it would take.
+  const outline =
+    style.outlineStyle === 'none' || Number.parseFloat(style.outlineWidth) === 0
+      ? 'none'
+      : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+  const own = element instanceof SVGElement ? '' : `${outline} ${style.boxShadow}`
   const edges = [element, ...element.querySelectorAll('[data-projections-edge]')]
     .filter(edge => edge instanceof SVGElement && edge.hasAttribute('data-projections-edge'))
     .map(edge => {
@@ -64,30 +93,35 @@ function ringPaint(element: Element): string {
 
 /**
  * Items that change their ring when the pointer is over them, as a person hovering or tapping them would see. The
- * pointer is emulated: every `:hover` rule in the document is applied to the item and its ancestors through an
+ * pointer is emulated (`emulateHover`): every `:hover` rule in the document applies to the item and its ancestors through an
  * attribute, so it runs in any browser without moving the mouse. In a view where nothing can be selected, there should
  * be none.
  */
 export function hoverRings(max = 40): string[] {
   const style = document.createElement('style')
   // Without transitions, so the hovered paint is read at once rather than partway there.
-  style.textContent = ['*, *::before, *::after { transition: none !important; }', ...hoverRules()].join('\n')
+  style.textContent = '*, *::before, *::after { transition: none !important; }'
   document.head.append(style)
+  const restore = emulateHover()
   const ringed: string[] = []
   try {
-    const items = [...document.querySelectorAll('[data-entity-id]')].filter(
-      element => !element.parentElement?.closest('[data-entity-id]') && visible(element),
-    )
-    for (const item of items.slice(0, max)) {
+    // Every ring unit: a top-level item, a nested item marked as a unit of its own, and a marked ring item.
+    const units = [
+      ...document.querySelectorAll(
+        '[data-entity-id]:not([data-entity-id] *), [data-entity-id][data-projections-unit], [data-projections-ring-item]',
+      ),
+    ].filter(element => visible(element))
+    for (const unit of units.slice(0, max)) {
       const path: Element[] = []
-      for (let element: Element | null = item; element; element = element.parentElement) path.push(element)
-      const before = ringPaint(item)
+      for (let element: Element | null = unit; element; element = element.parentElement) path.push(element)
+      const before = ringPaint(unit)
       for (const element of path) element.setAttribute(hoverAttribute, '')
-      const after = ringPaint(item)
+      const after = ringPaint(unit)
       for (const element of path) element.removeAttribute(hoverAttribute)
-      if (after !== before) ringed.push(describe(item))
+      if (after !== before) ringed.push(describe(unit))
     }
   } finally {
+    restore()
     style.remove()
   }
   return ringed

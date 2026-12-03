@@ -13,13 +13,14 @@ function rowRepeats(row: Element, columns: readonly string[]): {cells: number; r
   const heading = cells.find(cell => cell.matches('th, [role="rowheader"]'))
   if (!heading) return result
   const rowText = textOf(heading)
-  if (rowText.length < 2) return result
   for (const [index, cell] of cells.entries()) {
-    const column = columns[index] ?? ''
-    if (cell === heading || column.length < 2 || !shown(cell)) continue
+    if (cell === heading || !shown(cell)) continue
     result.cells += 1
+    // A heading shorter than two characters ("#", "%") is in too many texts to say a cell repeats it.
+    const column = columns[index] ?? ''
+    if (rowText.length < 2 || column.length < 2) continue
     const text = textOf(cell)
-    if (text && text.includes(rowText) && text.includes(column)) {
+    if (text.includes(rowText) && text.includes(column)) {
       result.repeated += 1
       result.example ||= text
     }

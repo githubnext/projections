@@ -30,7 +30,10 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
       <div class="changes" data-projections-unit="" style="width:400px">
         ${['+a', '+b', '+c', '+d', '+e', '+f', '+g'].map(text => `<span data-change="added" style="display:inline-block;margin:4px;border:1px solid #888;border-radius:3px">${text}</span>`).join('')}
       </div>
-      <div class="lines" data-projections-unit="" style="width:600px">
+      <div class="chip-changes" data-projections-unit="" style="width:400px">
+        ${['+a', '+b', '+c', '+d', '+e', '+f', '+g'].map(text => `<span data-chip-change="added" style="display:inline-block;margin:4px;border:1px solid #888;border-radius:3px">${text}</span>`).join('')}
+      </div>
+      <div class="lines" data-projections-unit=""" style="width:600px">
         <p class="decorated">Build on <code style="color:var(--projections-color-accent)">os</code> for label</p>
         <p class="quiet">Steps <code>checkout@v5</code> <span style="color:var(--projections-color-fg-muted)">and 8 run steps</span></p>
       </div>
@@ -65,6 +68,19 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
           <tr><th>alpine</th><td></td><td></td></tr>
           <tr><th>freebsd</th><td></td><td></td></tr>
         </tbody>
+      </table>
+      <table class="split" data-projections-unit="">
+        <thead><tr><th>os × compiler</th><th>TransparentCompiler</th></tr></thead>
+        <tbody>
+          <tr><th>windows</th><td>windows · Transparent<strong>Compiler</strong></td></tr>
+          <tr><th>macos</th><td>macos · Transparent<strong>Compiler</strong></td></tr>
+        </tbody>
+      </table>
+      <table class="short" data-projections-unit="">
+        <thead><tr><th>build</th><th>Compiler</th><th>Mode</th><th>#</th><th>%</th></tr></thead>
+        <tbody>
+          <tr><th>windows</th><td>windows Compiler</td><td>windows Mode</td><td>3</td><td>40</td></tr>
+        </tbody>
       </table>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px sans-serif'
     body.append(fixture)
@@ -82,6 +98,7 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
   expect(unit('twins').mixed).toEqual([])
   expect(unit('dense').boxes).toBe(7)
   expect(unit('changes').boxes).toBe(0)
+  expect(unit('chip-changes').boxes).toBe(0)
   expect(unit('lines').mixed.map(line => line.line)).toEqual(['Build on os for label'])
-  expect(report.tables.map(table => table.table)).toEqual(['table.grid'])
+  expect(report.tables.map(table => table.table)).toEqual(['table.grid', 'table.split'])
 })

@@ -282,13 +282,10 @@ design 3 restyles their stroke instead):
 ## Selection controls
 
 A control that selects an item spreads `useSelectControl()(selected)` instead of
-setting `aria-pressed` directly. In a read-only view (`selectable: false`), it
-leaves the tab order and is marked disabled, and `onSelect` does nothing.
-`useSelectable()` says whether the view is selectable. The kit's own components
-follow it. In read-only views, the SDK draws no hover or selection rings, so
-limit your own hover styling to selectable views. The `read-only` check enforces
-both rules, failing if a selection control stays in the tab order or if an item
-gains a ring on hover.
+setting `aria-pressed`. In a read-only view (`selectable: false`), it leaves the
+tab order and is marked disabled, `onSelect` does nothing, and the SDK draws no
+hover or selection ring, so keep your own hover styling to selectable views.
+`useSelectable()` says which applies. The `read-only` check enforces all of it.
 
 ## Layout components
 

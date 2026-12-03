@@ -25,12 +25,15 @@ export interface MatrixAxis {
 
 /** What one cell holds: whether something is there, its change, and anything its headings don't say. */
 export interface MatrixCell {
-  /** What tells the cell apart beyond its headings; a `MatrixMark` is drawn when there is nothing. */
+  /** What tells the cell apart beyond its headings; a mark is drawn when there is nothing to show. */
   content?: ReactNode
   change?: ChangeClassification | undefined
   /** The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). */
   title?: string
 }
+
+/** Whether a cell has content to show: anything but nothing, `false` or an empty string (a `0` shows). */
+const shows = (content: ReactNode) => content !== undefined && content !== null && content !== false && content !== ''
 
 const change = (value: ChangeClassification | undefined) => (value !== undefined && value !== 'unchanged' ? {'data-change': value} : {})
 
@@ -53,7 +56,7 @@ function Heading({value, code}: {value: MatrixValue; code: boolean}) {
 /**
  * A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
  * edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
- * name as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
+ * name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
  * is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
  * through when it leaves, fading with `emphasis` (or the item's around it). Leave out `columns` for a single list of
  * cells along `rows`. `caption` names the grid when several stand together (one per further dimension).
@@ -65,6 +68,7 @@ export function MatrixGrid({
   cell,
   caption,
   vacant = 'None',
+  present = 'Present',
   emphasis,
 }: {
   /** The grid's accessible name. */
@@ -75,6 +79,8 @@ export function MatrixGrid({
   caption?: ReactNode
   /** What assistive technology hears in a vacant cell. */
   vacant?: string
+  /** What assistive technology hears in a marked cell without a `title`. */
+  present?: string
   emphasis?: number
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
@@ -90,18 +96,19 @@ export function MatrixGrid({
       )
     }
     const changed = said(found.change)
+    const content = shows(found.content)
     return (
       <td key={column?.key ?? 'cell'}>
         <span
           className={changed ? 'pk-matrix-cell pk-region' : 'pk-matrix-cell'}
-          data-marked={found.content === undefined ? '' : undefined}
+          data-marked={content ? undefined : ''}
           title={found.title}
           {...change(found.change)}
         >
-          {found.content !== undefined && <span className="pk-matrix-content pk-diff-text">{found.content}</span>}
+          {content && <span className="pk-matrix-content pk-diff-text">{found.content}</span>}
           <span className="sr-only">
             {said(found.change) ? `${statusLabels[found.change]}: ` : ''}
-            {found.title ?? ''}
+            {found.title ?? (content ? '' : present)}
           </span>
         </span>
       </td>

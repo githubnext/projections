@@ -60,8 +60,13 @@
   background-position: center;
   background-repeat: no-repeat;
 }
+/* A changed cell's mark takes the change's hue, fading back to the plain mark as `emphasis` falls to 0. */
 .pk .pk-matrix-cell[data-marked][data-change] {
-  background-image: radial-gradient(circle, var(--pk-change-ink) 2.5px, transparent 3px);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--subtle)) 2.5px,
+    transparent 3px
+  );
 }
 .pk .pk-matrix-cell[data-vacant] {
   background: var(--pk-vacant);

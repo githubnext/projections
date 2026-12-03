@@ -40,3 +40,19 @@ test('a cell with content of its own shows it, and the grid takes its own emphas
   assert.match(markup, /^<figure class="pk-matrix" aria-label="build runs" style="--emphasis:0.5">/u)
   assert.match(markup, /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">node 22<\/span>/u)
 })
+
+test('a cell with nothing to show is marked and said present, and a zero is content', () => {
+  const markup = renderToStaticMarkup(
+    createElement(MatrixGrid, {
+      label: 'flags',
+      rows: {name: 'flag', values: [{key: 'a'}, {key: 'b'}, {key: 'c'}, {key: 'd'}]},
+      cell: row => ({a: {content: null}, b: {content: ''}, c: {}, d: {content: 0}})[row],
+      present: 'On',
+    }),
+  )
+  assert.equal(markup.match(/<span class="pk-matrix-cell" data-marked=""><span class="sr-only">On<\/span><\/span>/gu)?.length, 3)
+  assert.match(
+    markup,
+    /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">0<\/span><span class="sr-only"><\/span><\/span>/u,
+  )
+})

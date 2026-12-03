@@ -64,6 +64,7 @@ or flags by environment). The corner names both axes (`os × compiler`), the
 edges list row and column values once, and each cell shows only what its
 headings don't already say. `cell(row, column)` returns a cell, or `null` for an
 empty hatched cell. A cell without `content` shows a small mark, using its full
-name (`title`) as a tooltip and for screen readers. Added or removed values and
-cells render as change regions. Pass a `caption` to place several grids side by
-side, one per extra dimension.
+name (`title`) as a tooltip and for screen readers (or `present`, "Present" by
+default, when it has no title). Added or removed values and cells render as
+change regions. Pass a `caption` to place several grids side by side, one per
+extra dimension.

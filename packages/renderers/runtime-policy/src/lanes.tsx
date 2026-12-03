@@ -1,7 +1,7 @@
 import {escapeProse, type Entity} from '@githubnext/projections-schemas'
 import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {Icon} from '@githubnext/projections-renderer-kit/react'
+import {Icon, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {effectIcon, type HookItem, type ProbeItem, type SelectorItem} from './model.js'
 import {conditionLines, effectProse, hookSummary, stabilityText} from './prose.js'
 import {emphasisStyle, inherits, markOf, regionOf, runAttributes, runs, showsStatus, type Frame, type Inherit, type Run} from './frame.js'
@@ -14,6 +14,7 @@ import {Prose} from './breaks.js'
  * rules there. It is the hook's own unit; an added or removed hook marks the whole lane.
  */
 export function Lane({hook, frame}: {hook: HookItem; frame: Frame}) {
+  const selectControl = useSelectControl()
   const {type, stability} = hookSummary(hook.entity)
   const strength = frame.strength(hook)
   const selected = frame.props.selectedId === hook.row.id
@@ -45,7 +46,7 @@ export function Lane({hook, frame}: {hook: HookItem; frame: Frame}) {
         <button
           type="button"
           className="rp-cell rp-main rp-select"
-          aria-pressed={selected}
+          {...selectControl(selected)}
           onClick={() => frame.props.onSelect(hook.row.id)}
         >
           <span className="rp-code rp-muted" {...identifier}>

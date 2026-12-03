@@ -1,4 +1,4 @@
-import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
+import {ChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {DiffValue, StatNote} from './diff.js'
 import {Bar, Delta} from './marks.js'
 import type {RowPresentation} from './presentation.js'
@@ -46,6 +46,7 @@ function BarRow({item, scale, p}: {item: Series; scale: number; p: RowPresentati
 
 /** The bar chart: one row per series, scaled to the largest count of either revision. */
 export function BarsChart({shown, scale, p}: {shown: readonly Series[]; scale: number; p: RowPresentation}) {
+  const selectControl = useSelectControl()
   const {diff, noun, selectedId, onSelect, labelText, counted, described, region} = p
   return (
     <div className="statistics-bars" role="group" aria-label={`${noun} by ${p.grouping}`}>
@@ -71,7 +72,7 @@ export function BarsChart({shown, scale, p}: {shown: readonly Series[]; scale: n
                     type="button"
                     className="stat-hit"
                     aria-label={`Inspect ${description}`}
-                    aria-pressed={selectedId === item.id}
+                    {...selectControl(selectedId === item.id)}
                     tabIndex={item.presence < 0.02 ? -1 : 0}
                     onClick={() => onSelect(item.id)}
                   >

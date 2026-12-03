@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {classifyChange, describeChange, isChanged, statusGlyphs, statusParts} from '@githubnext/projections-renderer-kit'
-import {Icon, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {Icon, ValueChange, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {interpretationIcons, interpretationText, type Item} from './model.js'
 import {warnings} from './prose.js'
 import {emphasisStyle, markOf, runAttributes, type Frame, type Run} from './frame.js'
@@ -140,6 +140,7 @@ export function Row({
   cells?: ReactNode
   as?: 'div' | 'li'
 }) {
+  const selectControl = useSelectControl()
   const strength = frame.strength(item)
   const selected = frame.props.selectedId === item.row.id
   const mark = regionFill ? undefined : markOf(item, frame, inherited)
@@ -153,7 +154,12 @@ export function Row({
       style={emphasisStyle(strength)}
     >
       <Sign item={item} frame={frame} strength={strength} />
-      <button type="button" className="rp-cell rp-main rp-select" aria-pressed={selected} onClick={() => frame.props.onSelect(item.row.id)}>
+      <button
+        type="button"
+        className="rp-cell rp-main rp-select"
+        {...selectControl(selected)}
+        onClick={() => frame.props.onSelect(item.row.id)}
+      >
         {main}
       </button>
       {cells}

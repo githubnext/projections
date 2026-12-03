@@ -279,6 +279,14 @@ design 3 restyles their stroke instead):
 | Rows in a rounded group | inside the group's edge (allowed, with the group's inner radius at shared corners) | the same |
 | SVG shapes | not painted, or the square bounding box | not painted |
 
+## Selection controls
+
+A control that selects an item spreads `useSelectControl()(selected)` instead of
+setting `aria-pressed` directly. In a read-only view (`selectable: false`), it
+leaves the tab order and is marked disabled, and `onSelect` does nothing.
+`useSelectable()` says whether the view is selectable. The kit's own components
+follow it, and the `read-only` check holds every renderer to it.
+
 ## Layout components
 
 If you compose your renderer from these primitives, you do not need any custom
@@ -450,8 +458,8 @@ renderer.
   it is never narrower than its tab and never changes width; put such chips in
   `<Chips tabs>`, which keeps the tab's room under every line.
 - **Selection.** With `id` and `onSelect` a chip is a button that selects the
-  item. It is a part (`pk-part`) of the unit around it, or, with `unit`, a ring
-  unit of its own.
+  item, or plain text when selection is disabled. It is a part (`pk-part`) of
+  the unit around it, or, with `unit`, a ring unit of its own.
 
 ```tsx
 <Chips label="Tools" tabs>

@@ -52,7 +52,7 @@ function Passage({value, side}: {value: unknown; side?: 'before' | 'after'}) {
 
 function Toggle({pressed, onToggle, children}: {pressed: boolean; onToggle: () => void; children: ReactNode}) {
   return (
-    <button type="button" className="pk-generated-toggle" aria-pressed={pressed} onClick={onToggle}>
+    <button type="button" className="pk-generated-toggle" data-projections-action="" aria-pressed={pressed} onClick={onToggle}>
       {children}
     </button>
   )

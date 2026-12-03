@@ -2,7 +2,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {balancedWrap, changeMark, classifyChange, describeChange, easeWithin, isChanged} from '@githubnext/projections-renderer-kit'
-import {StatusTab, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {StatusTab, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 
@@ -162,6 +162,7 @@ function TagMeasures({tags, changes}: {tags: readonly Tag[]; changes: ReadonlyMa
 
 /** One tag in its slot: fading in or out there, crossfading its name when renamed. */
 function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undefined; props: RendererProps; diff: boolean}) {
+  const selectControl = useSelectControl()
   const id = tag.change.id
   const emphasis = props.emphasis(tag.change)
   const renamed = tag.label.from !== tag.label.to
@@ -186,7 +187,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
         type="button"
         data-entity-id={id}
         aria-label={`${shown}${status}${former ? `, was ${former}` : ''}`}
-        aria-pressed={props.selectedId === id}
+        {...selectControl(props.selectedId === id)}
         onClick={() => props.onSelect(id)}
         className={`${tagClass} ${classifyChange(tag.change)}${props.selectedId === id ? ' selected' : ''}`}
         {...(classifyChange(tag.change) === 'unchanged' ? {} : {'data-change-hue': classifyChange(tag.change)})}

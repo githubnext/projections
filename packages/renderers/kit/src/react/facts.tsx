@@ -5,6 +5,7 @@ import {identifier as identifierAttributes} from '@githubnext/projections-render
 import {statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
 import {Chip, Chips} from './chip.js'
+import {useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -143,6 +144,8 @@ export function ValueList({
   selectedId?: string | null | undefined
   className?: string
 }) {
+  // Where nothing can be selected, the items are text, not buttons (a chip sees to its own).
+  const selectable = useSelectable()
   if (display === 'chips') {
     // Chips wrap in a row, so `layout` and `separator` don't apply; everything else does.
     return (
@@ -195,7 +198,7 @@ export function ValueList({
           )
         return (
           <li key={item.key} className="pk-value-item">
-            {id !== undefined && onSelect ? (
+            {id !== undefined && onSelect && selectable ? (
               <button
                 type="button"
                 className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}

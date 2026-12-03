@@ -251,7 +251,14 @@ function RevisionChoice({
   return (
     <div className="gl-revisions" role="group" aria-label={`Revision of ${title}`}>
       {(['before', 'after'] as const).map(side => (
-        <button key={side} type="button" className="gl-revision" aria-pressed={chosen === side} onClick={() => onChoose(side)}>
+        <button
+          key={side}
+          type="button"
+          className="gl-revision"
+          data-projections-action=""
+          aria-pressed={chosen === side}
+          onClick={() => onChoose(side)}
+        >
           <span className="pk-label">{side === 'before' ? 'Before' : 'After'}</span>
         </button>
       ))}

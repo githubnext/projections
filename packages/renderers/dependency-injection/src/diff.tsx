@@ -26,6 +26,7 @@ import {
   useOpeningFloor,
   useStageZoom,
   type RendererProps,
+  useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {unitParts} from './model.js'
@@ -163,6 +164,7 @@ function Part({
   selected: boolean
   onSelect: (id: string) => void
 }) {
+  const selectControl = useSelectControl()
   return (
     <g
       className={`di-zone di-zone-${part} di-part`}
@@ -170,7 +172,7 @@ function Part({
       role="button"
       tabIndex={0}
       aria-label={label}
-      aria-pressed={selected}
+      {...selectControl(selected)}
       {...change}
       style={{'--emphasis': emphasis} as CSSProperties}
       onClick={event => {

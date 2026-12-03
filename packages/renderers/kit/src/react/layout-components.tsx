@@ -12,6 +12,7 @@ import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {Icon} from './icons.js'
 import {useSelectable} from './shell/frame.js'
+import {useSelectControl} from './select-control.js'
 import type {ChangeClassification} from '../emphasis.js'
 
 interface StatusChange {
@@ -224,6 +225,7 @@ export function EntityCard({
   holdsChanges = false,
   children,
 }: EntityCardProps) {
+  const selectControl = useSelectControl()
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
@@ -244,7 +246,7 @@ export function EntityCard({
       {...(mark !== undefined ? changeMark(mark) : {})}
       style={style as CSSProperties}
     >
-      <button type="button" className="pk-entity-card-select" aria-pressed={selected} onClick={() => onSelect(id)}>
+      <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>
         {/* The first line: the kind, or else the name, with the aside at its end. */}
         <span className="pk-entity-card-top">
           {has(kind) ? <span className="pk-entity-card-kind pk-type-kind">{kind}</span> : name}
@@ -293,6 +295,7 @@ export function RelationshipItem({
   changeText?: string
   children: ReactNode
 }) {
+  const selectControl = useSelectControl()
   const style = {
     ...(mark !== undefined ? {'--emphasis': emphasis} : {}),
     ...(presence < 1 ? {opacity: presence, maxHeight: `${1.5 * presence}em`} : {}),
@@ -305,7 +308,7 @@ export function RelationshipItem({
       {...(mark !== undefined ? changeMark(mark) : {})}
       style={style}
     >
-      <button type="button" aria-pressed={selected} onClick={() => onSelect(id)}>
+      <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
         <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'}>{children}</span>
         {changeText && <span className="sr-only">, {changeText}</span>}
       </button>

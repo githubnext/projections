@@ -1,4 +1,4 @@
-import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
+import {ChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {DonutCentre} from './centre.js'
 import {DiffValue, StatNote} from './diff.js'
 import {donutSlice} from './timeline.js'
@@ -31,6 +31,7 @@ interface ShareProps {
 
 /** Diff mode's paired rings, After outside and Before inside, so a removed language keeps its slice where it was. */
 function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
+  const selectControl = useSelectControl()
   const {noun, count, selectedId, labelText, counted, described, region} = p
   const outer = ring(shown, p.value, total, sliver / 92)
   const inner = ring(shown, item => item.before, totalBefore, sliver / 62)
@@ -49,7 +50,7 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
                 data-statistics-id={item.id}
                 data-entity-id={item.entity ? item.id : undefined}
                 {...region(item)}
-                {...sliceSemantics(item, p)}
+                {...sliceSemantics(item, p, selectControl)}
                 aria-label={`${labelText(item)}, ${counted(item)}, ${shares(item, totalBefore, totalAfter)}${described(item)}`}
               >
                 <title>{`${labelText(item)}: ${counted(item)}`}</title>

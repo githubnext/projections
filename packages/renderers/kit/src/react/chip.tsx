@@ -6,6 +6,7 @@ import {classifyChange, describeChange, statusLabels, type ChangeClassification}
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
+import {useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -109,6 +110,8 @@ export function Chip({
     ...(status && emphasis === undefined ? {'data-chip-inherits': ''} : {}),
     style,
   }
+  // Where nothing can be selected, a chip is text, not a button.
+  const selectable = useSelectable()
   const content = (
     <>
       {status && (
@@ -135,7 +138,7 @@ export function Chip({
       {status && <StatusTab change={status} emphasis={emphasis ?? 1} />}
     </>
   )
-  if (id !== undefined && onSelect) {
+  if (id !== undefined && onSelect && selectable) {
     return (
       <button
         type="button"

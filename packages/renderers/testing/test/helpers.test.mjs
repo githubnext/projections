@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 34)
+  assert.equal(allChecks.length, 35)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -712,6 +712,27 @@ test('link-routes reports a link drawn across cards, and skips a renderer that r
   const [unmeasured] = await runChecks(routesDriver(undefined), subject, {checks: ['link-routes']})
   assert.equal(unmeasured.status, 'skip')
   assert.match(unmeasured.details.join('\n'), /doesn't measure link routes/u)
+})
+
+test('read-only presents the subject where nothing can be selected, and reports select controls that take focus', async () => {
+  const loads = []
+  const readOnlyDriver = controls => ({
+    async load(_subject, options) {
+      loads.push(options)
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      if (call === 'entities') return ['a']
+      return call === 'selectControls' ? controls : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clear] = await runChecks(readOnlyDriver([]), subject, {checks: ['read-only']})
+  assert.equal(clear.status, 'pass', clear.details.join('\n'))
+  assert.ok(loads.slice(1).every(options => options.selectable === false))
+  const [focusable] = await runChecks(readOnlyDriver(['button.row[data-entity-id="a"] "a"']), subject, {checks: ['read-only']})
+  assert.equal(focusable.status, 'fail')
+  assert.match(focusable.details[0], /^The control button\.row\[data-entity-id="a"\] "a" takes keyboard focus/u)
 })
 
 test('nested-accents measures the animation in animated mode, after the diff', async () => {

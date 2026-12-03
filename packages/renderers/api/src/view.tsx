@@ -12,6 +12,7 @@ import {
   Prose,
   useFolds,
   type RendererProps,
+  useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {changesFirst, comparisonRows, declarationLimit, limitEntries, limitScope, qualifiedNames, revisionRows} from './model.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
@@ -81,6 +82,7 @@ function Declaration({
   names: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
   children: ReactNode
 }) {
+  const selectControl = useSelectControl()
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
@@ -103,7 +105,7 @@ function Declaration({
             className="entity-link pk-truncate"
             {...identifier}
             title={entity.label}
-            aria-pressed={selected}
+            {...selectControl(selected)}
             onClick={() => onSelect(row.id)}
           >
             {entity.label}

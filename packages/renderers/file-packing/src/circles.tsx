@@ -2,6 +2,7 @@ import {memo, useEffect, type KeyboardEvent} from 'react'
 import {classifyChange, statusParts, otherToken} from '@githubnext/projections-renderer-kit'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
+import {useSelectControl} from '@githubnext/projections-renderer-kit/react'
 
 /** A change's status as one centred line (`+ Added`), for a circle's reserved status band. */
 function StatusLine({row, emphasis, y}: {row: Circle['row']; emphasis: number; y: number}) {
@@ -136,6 +137,7 @@ export const drawMark = 'file-packing:draw'
  */
 export const Circles = memo(
   ({drawn, selectedId, arcIds}: {drawn: readonly Drawn[]; selectedId: string | null; arcIds: ReadonlyMap<string, string>}) => {
+    const selectControl = useSelectControl()
     useEffect(() => {
       performance.mark(drawMark)
     })
@@ -153,7 +155,7 @@ export const Circles = memo(
             role="button"
             tabIndex={0}
             aria-label={label}
-            aria-pressed={selectedId === id}
+            {...selectControl(selectedId === id)}
             onClick={select}
             onKeyDown={(event: KeyboardEvent) => {
               if (event.key === 'Enter' || event.key === ' ') {

@@ -22,6 +22,7 @@ import {
   useOpeningFloor,
   useStageZoom,
   type RendererProps,
+  useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {unitParts, type DiUnit} from './model.js'
 import {createDiTransition, type DiUnitFrame} from './transition.js'
@@ -107,6 +108,7 @@ function Zone({
   selected: boolean
   onSelect: () => void
 }) {
+  const selectControl = useSelectControl()
   // A transparent hit area over the text; its tint is drawn underneath.
   return (
     <path
@@ -116,7 +118,7 @@ function Zone({
       role="button"
       tabIndex={0}
       aria-label={label}
-      aria-pressed={selected}
+      {...selectControl(selected)}
       onClick={event => {
         event.stopPropagation()
         onSelect()

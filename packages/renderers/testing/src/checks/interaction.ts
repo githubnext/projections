@@ -2,7 +2,7 @@
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {Skip, primaryMode, limit, until, type Checks} from './support.js'
 
-export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selection'> = {
+export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selection' | 'read-only'> = {
   async affordances(driver, subject, {maxEntities, modes}) {
     // The primary mode, then the diff when the renderer also offers one: a comparison opens in it.
     const passes: {mode: {comparisonMode?: ComparisonMode}; where: string; count: number}[] = [
@@ -129,5 +129,25 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
     }
     await driver.select(null)
     return failures
+  },
+
+  async 'read-only'(driver, subject, {modes}) {
+    const passes: {mode: {comparisonMode?: ComparisonMode}; where: string}[] = [{mode: primaryMode(subject, modes), where: ''}]
+    if (subject.mode === 'comparison' && modes.includes('diff') && primaryMode(subject, modes).comparisonMode !== 'diff') {
+      passes.push({mode: {comparisonMode: 'diff'}, where: 'In diff mode, '})
+    }
+    const failures: string[] = []
+    let drawn = 0
+    for (const {mode, where} of passes) {
+      await driver.load(subject, {progress: 1, selectable: false, ...mode})
+      drawn += (await driver.measure<string[]>('entities')).length
+      for (const control of await driver.measure<string[]>('selectControls')) {
+        failures.push(
+          `${where}${where ? 'the' : 'The'} control ${control} takes keyboard focus though nothing can be selected: spread the kit's useSelectControl, or mark a control that is its own action data-projections-action.`,
+        )
+      }
+    }
+    if (!drawn) throw new Skip('The renderer draws no entities (elements with data-entity-id).')
+    return failures.slice(0, limit)
   },
 }

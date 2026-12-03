@@ -1,5 +1,5 @@
 import {useRef, type CSSProperties} from 'react'
-import {ChangeStatus, Group, Prose, SlantedHeading, useSlantedHeadings} from '@githubnext/projections-renderer-kit/react'
+import {ChangeStatus, Group, Prose, SlantedHeading, useSlantedHeadings, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {changeMark, isChanged} from '@githubnext/projections-renderer-kit'
 import {dataOf, sectionSpecs} from './sections.js'
 import type {AgenticModel, Column, GroupView, MatrixCategory, WorkflowItem} from './model.js'
@@ -30,6 +30,7 @@ const glyphs: Record<Cell, string> = {present: '●', added: '+', removed: '−'
 const words: Record<Cell, string> = {present: 'yes', added: 'added', removed: 'removed', absent: 'no'}
 
 function Row({item, view, frame}: {item: WorkflowItem; view: AgenticModel; frame: Frame}) {
+  const selectControl = useSelectControl()
   const strength = frame.strength(item.row)
   const selected = frame.props.selectedId === item.row.id
   return (
@@ -40,7 +41,7 @@ function Row({item, view, frame}: {item: WorkflowItem; view: AgenticModel; frame
       style={{'--emphasis': strength} as CSSProperties}
     >
       <th scope="row" className="aw-matrix-row">
-        <button type="button" className="aw-matrix-select" aria-pressed={selected} onClick={() => frame.props.onSelect(item.row.id)}>
+        <button type="button" className="aw-matrix-select" {...selectControl(selected)} onClick={() => frame.props.onSelect(item.row.id)}>
           <code className="pk-code">{item.entity.label}</code>
         </button>
       </th>
@@ -73,13 +74,14 @@ function Row({item, view, frame}: {item: WorkflowItem; view: AgenticModel; frame
 
 /** A group's heading row, across the capabilities, selectable, with its change in words in the change column. */
 function GroupRow({group, span, frame}: {group: GroupView; span: number; frame: Frame}) {
+  const selectControl = useSelectControl()
   const row = group.row
   const selected = frame.props.selectedId === row?.id
   return (
     <tr className="aw-matrix-group" {...(row ? {'data-entity-id': row.id} : {})}>
       <th scope="rowgroup" colSpan={span} className="aw-matrix-group-title">
         {row ? (
-          <button type="button" className="aw-matrix-select" aria-pressed={selected} onClick={() => frame.props.onSelect(row.id)}>
+          <button type="button" className="aw-matrix-select" {...selectControl(selected)} onClick={() => frame.props.onSelect(row.id)}>
             <code className="pk-code">{group.title}</code>
           </button>
         ) : (

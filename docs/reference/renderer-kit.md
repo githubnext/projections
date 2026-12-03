@@ -4737,6 +4737,23 @@ Everything a kit renderer component receives for one host state.
 | `setControl` | `"setControl": { (id: string, value: false \| number \| string \| true): void }` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
 | `viewport` | `"viewport": undefined \| { "height": number; "width": number }` | The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. |
 
+### `selectControlAttribute`
+
+```ts
+selectControlAttribute: "data-projections-select"
+```
+
+Marks a control whose activation selects an item (`useSelectControl`). Elements that are their own action, such as a
+toggle or a choice of revision, carry `data-projections-action` instead, so the read-only check passes them by.
+
+### `SelectControlProps`
+
+```ts
+type SelectControlProps = { "aria-disabled": true; "data-projections-select": ""; "tabIndex": -1 } | { "aria-pressed": false | true; "data-projections-select": "" }
+```
+
+What `useSelectControl` returns for one control: spread after the element's own attributes.
+
 ### `SlantedHeading`
 
 ```ts
@@ -5090,6 +5107,27 @@ frame's top and foot. `height` is the content's height (content units) and the s
 a drawing drawn larger that still fits the stage's height (a flat graph zoomed in) keeps its padding where, centred,
 it clears the bands, and takes just enough more where it doesn't (`scrolledPadding`), so it moves no more than it
 must as it zooms. The fit never reads it.
+
+### `useSelectable`
+
+```ts
+useSelectable(): false | true
+```
+
+Whether anything can be selected in the host's view (`RendererEnvironment.selectable`): `false` in a read-only view,
+an embed or a picture, where nothing should keep room for what a selection would show.
+
+### `useSelectControl`
+
+```ts
+useSelectControl(): { (selected: false | true): { "aria-disabled": true; "data-projections-select": ""; "tabIndex": -1 } | { "aria-pressed": false | true; "data-projections-select": "" } }
+```
+
+The attributes of a control that selects an item, given whether that item is selected: `aria-pressed` with it, where
+the host's view is selectable. Where it isn't (`RendererEnvironment.selectable: false`, a read-only embed or a
+picture), the control leaves the tab order and says it is unavailable, and the shell's `onSelect` does nothing, so it
+neither takes focus nor acts. Spread the result after the element's own `tabIndex`, as in
+`<button onClick={() => onSelect(id)} {...selectControl(selected)}>`.
 
 ### `useSharedOrder`
 

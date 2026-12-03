@@ -2,6 +2,7 @@ import type {CSSProperties, KeyboardEvent} from 'react'
 import {changeMark, describeChange, isChanged, type EmphasisOf} from '@githubnext/projections-renderer-kit'
 import {signed} from './timeline.js'
 import type {Series} from './series.js'
+import type {SelectControlProps} from '@githubnext/projections-renderer-kit/react'
 
 /** Each line kind's noun, singular and plural, for a row's note. */
 const lineNouns = {
@@ -107,12 +108,15 @@ export function rowPresentation({
 export type RowPresentation = ReturnType<typeof rowPresentation>
 
 /** A slice's semantics: a toggle button when it addresses an entity, otherwise an image. */
-export function sliceSemantics(item: Series, {selectedId, onSelect}: Pick<RowPresentation, 'selectedId' | 'onSelect'>) {
+export function sliceSemantics(
+  item: Series,
+  {selectedId, onSelect}: Pick<RowPresentation, 'selectedId' | 'onSelect'>,
+  selectControl: (selected: boolean) => SelectControlProps,
+) {
   if (!item.entity) return {role: 'img'}
   return {
     role: 'button',
     tabIndex: 0,
-    'aria-pressed': selectedId === item.id,
     onClick: () => onSelect(item.id),
     onKeyDown: (event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -120,6 +124,7 @@ export function sliceSemantics(item: Series, {selectedId, onSelect}: Pick<RowPre
         onSelect(item.id)
       }
     },
+    ...selectControl(selectedId === item.id),
   }
 }
 

@@ -23,6 +23,7 @@ import {
   useStageCover,
   useStageInsetBottom,
   useStageInsetTop,
+  useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {lifetimeNames} from './facets.js'
 import type {DiUnit, Lifetime} from './model.js'
@@ -349,6 +350,7 @@ export function LinkView({
   onSelect: (id: string) => void
   diff?: boolean
 }) {
+  const selectControl = useSelectControl()
   const {d, start, end} = route
   const paint = edgePaint(link, emphasis, graphEdgeWeight)
   const arrowId = edgeMarkerId(markerId, link.key)
@@ -377,7 +379,7 @@ export function LinkView({
         role="button"
         tabIndex={0}
         aria-label={`Inspect ${kind}${link.parameter ? ` ${link.parameter}` : ''}, ${describeChange(link)}${part}`}
-        aria-pressed={selectedId === link.id}
+        {...selectControl(selectedId === link.id)}
         onClick={() => onSelect(link.id)}
         onKeyDown={event => activate(event, () => onSelect(link.id))}
       >

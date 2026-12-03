@@ -2,7 +2,7 @@ import type {CSSProperties, MouseEvent, ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, isChanged, isFold} from '@githubnext/projections-renderer-kit'
-import {ChangeStatus, ValueChange, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {ChangeStatus, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
@@ -102,6 +102,7 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
 
 /** A key or index of the table: its kind marker, the columns it covers and its own name, whole. */
 function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonNullable<FrameColumn['key']>}) {
+  const selectControl = useSelectControl()
   const {props, rowBadges, firstKey, wrap, text} = card
   const {change: column, top, height, opacity, lines, slots} = row
   const fits = oneLine(slots?.[0] ?? height)
@@ -130,7 +131,7 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
           </span>
           {/* Data whole, never truncated: the columns and the name wrap, and the row is laid out tall enough for them. */}
           <span className="database-rowtext">
-            <button type="button" className={`entity-link${text}`} aria-pressed={selected} title={title} {...identifier}>
+            <button type="button" className={`entity-link${text}`} {...selectControl(selected)} title={title} {...identifier}>
               <span className="pk-label">
                 <Breakable lines={wrap('key', keyRow.text, fits)} />
               </span>
@@ -223,6 +224,7 @@ function FoldRow({card, row}: {card: Card; row: FrameColumn}) {
 
 /** A column: its key marker, then its name and type whole, on one line when the card has room. */
 function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
+  const selectControl = useSelectControl()
   const {props, rowBadges, wrap, text} = card
   const {change: column, entity: version, top, height, opacity, marker, lines, slots, roleSource} = row
   const fits = oneLine(slots?.[0] ?? height)
@@ -256,7 +258,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
           <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} />
           {/* Name and type whole: on one line when the card has room, else each wraps and the type goes under the name. */}
           <span className="database-rowtext">
-            <button type="button" className={`entity-link${text}`} aria-pressed={selected} {...identifier}>
+            <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>
               <span className="pk-label">
                 <Breakable lines={wrap('column', version.label, fits)} />
               </span>
@@ -283,6 +285,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
 
 /** A card's header: its name whole (wrapping where the frame is too narrow), its kind and its status. */
 function CardHeader({card, entity, header, status}: {card: Card; entity: Entity; header: number; status: number}) {
+  const selectControl = useSelectControl()
   const {props, diff, wrap, change, text} = card
   const headerFits = header <= textMetrics.header + 0.5
   const view = entity.kind === 'view'
@@ -299,7 +302,7 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
       <button
         type="button"
         className={`entity-link${text}`}
-        aria-pressed={props.selectedId === change.id}
+        {...selectControl(props.selectedId === change.id)}
         {...(renamed ? {title: `${entity.label} (was ${renamed})`} : {})}
         {...identifier}
       >

@@ -1,5 +1,5 @@
 import {changeMark, describeChange, arrowHeadStyle, edgePaint, isChanged} from '@githubnext/projections-renderer-kit'
-import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {useSelectControl, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {FrameLink} from './frame.js'
 import {linkHead, linkPath} from './link-geometry.js'
 
@@ -43,6 +43,7 @@ export function Link({
   focusable: boolean
   diff: boolean
 }) {
+  const selectControl = useSelectControl()
   const own = props.selectedId === link.relationship
   const {selected, emphasis, paint} = linkPaint(link, props)
   // A leaving link is dashed while emphasized, so its status doesn't rest on color alone.
@@ -76,7 +77,7 @@ export function Link({
         role="button"
         tabIndex={focusable ? 0 : -1}
         aria-label={label}
-        aria-pressed={own}
+        {...selectControl(own)}
         onClick={select}
         onKeyDown={event => {
           if (event.key === 'Enter' || event.key === ' ') {

@@ -75,6 +75,12 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 1000
+  docs/changelog/v0.1-v0.2.md:
+    kind: declarative
+    reason: 'Release notes for 0.1 and 0.2, moved out of CHANGELOG.md to keep it under the size limit. Unwrapped like CHANGELOG.md (proseWrap: never in .oxfmtrc.json), so each published release body keeps one line per paragraph and list item.'
+    metrics:
+      filesystem.longest_line:
+        max: 1000
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."

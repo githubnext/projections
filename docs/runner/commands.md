@@ -336,7 +336,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--theme light\|dark` | `light` | Host theme passed to the renderer. |
 | `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners, shrinking vertically to hug the content up to `--height` (`--frames` keeps every frame at the full viewport size). `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. |
 | `--matte COLOR` | | Card frame only: fills outside the rounded corners with `#rgb` or `#rrggbb` instead of transparency, for image formats without alpha (see animations below). |
-| `--width N`, `--height N` | `1280`, `800` | Viewport dimensions in CSS pixels (64–4096). The stage fills the viewport up to the content's height in card mode; overflowing content is clipped since renderers scroll internally. |
+| `--width N`, `--height N` | `1280`, `800` | Viewport dimensions in CSS pixels (64–4096). In card mode, the image hugs the content. Without `--height`, it grows to fit (up to 4096 CSS pixels and 8192 device pixels) and prints a note if the content still doesn't fit. Passing `--height` sets the maximum height and clips taller content. |
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
 | `--mode animated\|side-by-side\|diff` | the renderer's default | Comparisons only. Without `--mode`, it defaults to the mode the Inspector opens in: the renderer's diff if it supports one, otherwise side by side. Choosing an unsupported mode fails and lists the available modes. |
 | `--progress 0..1` | `1` | Animated comparisons only (implies `--mode animated`): transition progress, from 0 (base) to 1 (head). |
@@ -391,6 +391,7 @@ match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `--browser`. GitHub-hosted runners include Chrome out of the box. Because the
 CLI never disables the browser's sandbox, Chrome will refuse to launch as root
 (such as inside a container)—run the command as a regular user.
+`projections doctor` warns if run as root.
 
 The browser launches with a clean temporary profile, no extensions, sync,
 first-run UI, or background networking, and blocks DNS resolution for every host

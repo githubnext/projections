@@ -41,6 +41,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         height: request.height,
         scale: 1.0,
         hug: false,
+        grow: false,
         timeout: request.timeout,
         cancel: Arc::new(AtomicBool::new(false)),
     };

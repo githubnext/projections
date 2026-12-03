@@ -177,6 +177,24 @@ fn a_browser_that_never_answers_fails_after_the_callers_startup_budget_with_its_
     assert!(message.contains("within 1 s") && message.contains("still starting"), "{message}");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_browser_that_exits_fails_at_once_while_a_process_it_started_holds_its_connection() {
+    let directory = tempfile::tempdir().unwrap();
+    let (exiting, _) = fake_browser(
+        directory.path(),
+        "sleep 60 &\necho 'Running as root without --no-sandbox is not supported' >&2\nexit 1",
+    );
+    let started = Instant::now();
+    let error = launch_fake(&exiting).err().expect("an exiting browser fails");
+    let message = format!("{error:#}");
+    assert!(started.elapsed() < Duration::from_secs(10), "{message}");
+    assert!(
+        message.contains("The browser exited") && message.contains("--no-sandbox") && !message.contains("within 30 s"),
+        "{message}"
+    );
+}
+
 /// A stand-in browser that records each start, then answers every DevTools command on the pipe.
 #[cfg(unix)]
 fn answering_browser(directory: &Path) -> (std::path::PathBuf, std::path::PathBuf) {

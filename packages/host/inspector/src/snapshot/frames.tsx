@@ -103,7 +103,11 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
         >
           {alert ?? (
             <>
-              <div style={{flex: grow, minHeight: 0, padding: inset, ...(hugged === undefined ? {} : {height: hugged})}}>
+              {/* The height the renderer asks for, so a capture can tell when the page cuts its content off. */}
+              <div
+                data-requested-height={hugged}
+                style={{flex: grow, minHeight: 0, padding: inset, ...(hugged === undefined ? {} : {height: hugged})}}
+              >
                 {stage(false)}
               </div>
               <ProjectionLegend

@@ -253,6 +253,14 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         Ok(report) => items.extend(environment_items(report, toolchains)),
     }
     items.push(match browser::find(None) {
+        Ok(path) if browser::as_root() => item(
+            "warn",
+            "Browser",
+            format!(
+                "{} can't draw --png images or run the renderer checks in projections check as root: Chrome won't start as root with its sandbox, which Projections never turns off. Run projections as a regular user",
+                path.display()
+            ),
+        ),
         Ok(path) => item("pass", "Browser", format!("{} (for --png and check)", path.display())),
         Err(_) => item(
             "warn",

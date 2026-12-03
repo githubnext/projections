@@ -93,3 +93,21 @@
   color: color-mix(in srgb, var(--muted) calc(var(--emphasis, 1) * 100%), var(--text));
   text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
 }
+/*
+ * Forced colors drop fills, shadows and gradients, the mark and the hatch among them: an occupied cell keeps an edge in
+ * the system's text color and its mark as a dot of text (silent to assistive technology, which hears the cell's name),
+ * and a vacant cell has neither.
+ */
+@media (forced-colors: active) {
+  .pk .pk-matrix-cell:not([data-vacant]) {
+    outline: var(--stroke) solid CanvasText;
+    outline-offset: calc(-1 * var(--stroke));
+  }
+  .pk .pk-matrix-cell[data-marked]::before {
+    content: '●';
+    content: '●' / '';
+    color: CanvasText;
+    font-size: 0.5em;
+    line-height: 1;
+  }
+}

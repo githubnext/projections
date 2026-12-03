@@ -116,8 +116,13 @@ benefit from warm builds and caching:
 Each declaration becomes an entity whose ID combines its module and Swift path
 (such as `swift:Ledger.Entry.init(amount:kind:memo:)`). Because argument labels
 are part of a Swift function's name, adding a parameter—even with a default
-value—shows up as a new function alongside the old one's removal. Overloads that
-share the same name are grouped into a single entity with multiple `signatures`.
+value—shows up as a new function alongside the old one's removal. Declarations
+that share a path, such as overloads or a property declared in multiple
+constrained extensions, form a single entity. Its signature lists each
+declaration on its own line, followed by the `where` constraints that
+distinguish it (`static let required: Validation<Bool> where Value == Bool`).
+Its contract keeps the facts they all share and every declaration's
+`signatures`, with each declaration's own contract in `native.declarations`.
 Members added to a type from a non-re-exported module live under an extension
 entity (`swift:Ledger/extension Foundation.Date.ledgerDay`).
 
@@ -136,9 +141,10 @@ Compiler-printed attributes (`@discardableResult`, `@MainActor`) and
 availability (`@available(*, deprecated, message: "…")`) are stored in
 `attributes`. Swift-specific qualifiers live under `native`: `open` (members
 subclasses can override), `async`, `throws`, `rethrows`, `mutating`, `final`,
-`convenience`, `required`, `nonisolated`, and same-type `where` constraints. The
-extraction sets `metadata.ecosystem: "swift"`, and omits implicit conformances
-(`Copyable`, `Escapable`, `SendableMetatype`) and synthesized members.
+`convenience`, `required`, `nonisolated`, and `where` (same-type constraints,
+and every constraint of the extension that declares it). The extraction sets
+`metadata.ecosystem: "swift"`, and omits implicit conformances (`Copyable`,
+`Escapable`, `SendableMetatype`) and synthesized members.
 
 ## What a comparison shows
 

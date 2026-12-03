@@ -9,7 +9,7 @@ mod fragments;
 use anyhow::{Result, ensure};
 use contract::Facts;
 use projections_extractor_sdk::{extraction, relationship};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Conformances every type has implicitly, which say nothing about its API.
@@ -92,6 +92,7 @@ pub fn api(graphs: &[Value], modules: &BTreeSet<String>, sources: &Sources) -> R
     }
     let mut builder = Builder {
         entities: BTreeMap::new(),
+        declarations: BTreeMap::new(),
         relationships: Vec::new(),
         sources,
     };
@@ -128,15 +129,10 @@ pub fn api(graphs: &[Value], modules: &BTreeSet<String>, sources: &Sources) -> R
         own.owner = parent.map(|parent| parent.path());
         builder.symbol(id, symbol, &own);
     }
-    let mut relationships = builder.relationships;
+    let (entities, mut relationships) = builder.finish();
     relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     relationships.dedup_by(|a, b| a["id"] == b["id"]);
-    Ok(extraction(
-        "api/v0",
-        builder.entities.into_values().collect(),
-        relationships,
-        Some(json!({"ecosystem": "swift"})),
-    ))
+    Ok(extraction("api/v0", entities, relationships, Some(json!({"ecosystem": "swift"}))))
 }
 
 fn generic_names(value: &Value) -> Vec<String> {
@@ -226,8 +222,21 @@ fn facts<'a>(symbols: &BTreeMap<Key<'a>, Symbol<'a>>, relationships: &[(&'a str,
 
 struct Builder<'a> {
     entities: BTreeMap<String, Value>,
+    /// Every declaration of each symbol entity.
+    declarations: BTreeMap<String, Vec<Declaration>>,
     relationships: Vec<Value>,
     sources: &'a Sources<'a>,
+}
+
+/// One declaration of a symbol entity: its text, its own contract, the
+/// constraints of the extension that declares it and where it is.
+struct Declaration {
+    text: String,
+    contract: Value,
+    constraints: Vec<String>,
+    evidence: Vec<Value>,
+    /// Its file, line and column, to put declarations in source order.
+    at: Option<(String, u64, u64)>,
 }
 
 impl Builder<'_> {
@@ -239,32 +248,42 @@ impl Builder<'_> {
         self.entities.insert(id, entity);
     }
 
-    /// A symbol's entity; an overload with the same path adds its signature
-    /// to the entity already there, and an extension block's conformances to
-    /// the extension already there.
+    /// A symbol's entity. Declarations that share a path, such as overloads or
+    /// a property declared in several constrained extensions, are one entity
+    /// (see `merge`); an extension block's conformances go to the extension
+    /// already there.
     fn symbol(&mut self, id: String, symbol: &Symbol, facts: &Facts) {
-        let declaration = fragments::text(&symbol.value["declarationFragments"]);
         if symbol.kind() == "swift.extension" {
             return self.extension(id, symbol, facts);
         }
         let Some(contract) = contract::contract(symbol.value, facts) else {
             return;
         };
-        if let Some(existing) = self.entities.get_mut(&id) {
-            let signature = format!("{}\n{declaration}", existing["data"]["signature"].as_str().unwrap_or_default());
-            existing["data"]["signature"] = json!(signature);
-            if let (Some(signatures), Some(more)) = (
-                existing["data"]["contract"]["signatures"].as_array_mut(),
-                contract["signatures"].as_array(),
-            ) {
-                signatures.extend(more.iter().cloned());
-            }
-            return;
-        }
-        let (_, kind) = contract::declaration(symbol.kind()).unwrap_or(("function", "function"));
-        let label = symbol.value["names"]["title"].as_str().unwrap_or_default().to_owned();
+        let text = fragments::text(&symbol.value["declarationFragments"]);
         let evidence = self.evidence(symbol.value);
-        self.entity(id, kind, &label, declaration, contract, evidence);
+        if !self.entities.contains_key(&id) {
+            let (_, kind) = contract::declaration(symbol.kind()).unwrap_or(("function", "function"));
+            let label = symbol.value["names"]["title"].as_str().unwrap_or_default().to_owned();
+            self.entity(id.clone(), kind, &label, text.clone(), contract.clone(), evidence.clone());
+        }
+        self.declarations.entry(id).or_default().push(Declaration {
+            text,
+            contract,
+            constraints: contract::extension_constraints(symbol.value),
+            evidence: evidence.and_then(|evidence| evidence.as_array().cloned()).unwrap_or_default(),
+            at: location(symbol.value),
+        });
+    }
+
+    /// The entities, each built from all its declarations.
+    fn finish(mut self) -> (Vec<Value>, Vec<Value>) {
+        for (id, declarations) in &mut self.declarations {
+            declarations.sort_by_key(|declaration| (declaration.at.is_none(), declaration.at.clone()));
+            if let (Some(entity), [_, _, ..]) = (self.entities.get_mut(id), declarations.as_slice()) {
+                merge(entity, declarations);
+            }
+        }
+        (self.entities.into_values().collect(), self.relationships)
     }
 
     fn extension(&mut self, id: String, symbol: &Symbol, facts: &Facts) {
@@ -303,4 +322,81 @@ impl Builder<'_> {
         let line = symbol["location"]["position"]["line"].as_u64()? + 1;
         Some(json!([{"kind": "source", "source": source, "location": {"line": line}}]))
     }
+}
+
+/// An entity of several declarations. Its signature has a line for each,
+/// followed by the constraints of its extension that not every declaration
+/// shares, so each line says which extension it is in. Its contract holds the
+/// facts every declaration shares (the first one's kind), each declaration's
+/// `signatures`, and each declaration's own contract in `native.declarations`.
+fn merge(entity: &mut Value, declarations: &[Declaration]) {
+    let shared: Vec<&String> = declarations[0]
+        .constraints
+        .iter()
+        .filter(|constraint| declarations.iter().all(|other| other.constraints.contains(constraint)))
+        .collect();
+    let lines: Vec<String> = declarations
+        .iter()
+        .map(|declaration| {
+            let own: Vec<&str> = declaration
+                .constraints
+                .iter()
+                .filter(|constraint| !shared.contains(constraint))
+                .map(String::as_str)
+                .collect();
+            if own.is_empty() {
+                declaration.text.clone()
+            } else {
+                format!("{} where {}", declaration.text, own.join(", "))
+            }
+        })
+        .collect();
+    let contracts: Vec<&Value> = declarations.iter().map(|declaration| &declaration.contract).collect();
+    let mut contract = common(&contracts, &["declaration", "term", "visibility"]);
+    if contracts[0].get("signatures").is_some() {
+        let signatures: Vec<Value> = contracts
+            .iter()
+            .filter_map(|contract| contract["signatures"].as_array())
+            .flatten()
+            .cloned()
+            .collect();
+        contract.insert("signatures".into(), json!(signatures));
+    }
+    let natives: Vec<&Value> = contracts
+        .iter()
+        .map(|contract| contract.get("native").unwrap_or(&Value::Null))
+        .collect();
+    let mut native = common(&natives, &[]);
+    native.insert("declarations".into(), json!(contracts));
+    contract.insert("native".into(), Value::Object(native));
+    entity["data"] = json!({"signature": lines.join("\n"), "contract": contract});
+    let evidence: Vec<Value> = declarations
+        .iter()
+        .flat_map(|declaration| declaration.evidence.iter().cloned())
+        .collect();
+    if !evidence.is_empty() {
+        entity["evidence"] = json!(evidence);
+    }
+}
+
+fn location(symbol: &Value) -> Option<(String, u64, u64)> {
+    let location = &symbol["location"];
+    Some((
+        location["uri"].as_str()?.to_owned(),
+        location["position"]["line"].as_u64()?,
+        location["position"]["character"].as_u64()?,
+    ))
+}
+
+/// The fields of the first object that every object has with the same value,
+/// and the first one's `kept` fields whatever the others have.
+fn common(objects: &[&Value], kept: &[&str]) -> Map<String, Value> {
+    let Some(first) = objects[0].as_object() else {
+        return Map::new();
+    };
+    first
+        .iter()
+        .filter(|(key, value)| kept.contains(&key.as_str()) || objects.iter().all(|other| other.get(key.as_str()) == Some(value)))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
 }

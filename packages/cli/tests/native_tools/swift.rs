@@ -40,18 +40,24 @@ fn native_swift_dump_package_agrees_with_reading_the_manifest() {
     assert!(!computed.to_string().contains(root.to_str().unwrap()));
 }
 
-/// swift-public-api builds each side of the compatibility fixture with the
-/// real toolchain, and reads the same declarations from the graphs it writes
-/// as from the graphs captured in the fixture.
+/// swift-public-api builds each side of the compatibility fixture, and the
+/// package whose declarations share paths, with the real toolchain, and reads
+/// the same declarations from the graphs it writes as from the graphs captured
+/// in the fixture.
 #[test]
 fn native_swift_public_api_reads_what_the_compiler_writes() {
     if !selected(&["PROJECTIONS_NATIVE_SWIFT"]) {
         return;
     }
-    let fixture = fixtures("swift-public-api").join("compatibility");
+    let fixtures = fixtures("swift-public-api");
     let execution = json!({"timeoutMs": 300000, "environment": ["HOME", "DEVELOPER_DIR", "TMPDIR"]});
     let swift = tool("PROJECTIONS_SWIFT", "swift");
-    for side in ["before", "after"] {
+    for (fixture, side, module, source) in [
+        ("compatibility", "before", "Ledger", "Sources/Ledger/Ledger.swift"),
+        ("compatibility", "after", "Ledger", "Sources/Ledger/Ledger.swift"),
+        ("constrained-extensions", "package", "Repro", "Sources/Repro/Repro.swift"),
+    ] {
+        let fixture = fixtures.join(fixture);
         let scratch = Scratch::new();
         let root = &scratch.0;
         copy(&fixture.join(side), root, &[".build"]);
@@ -66,7 +72,7 @@ fn native_swift_public_api_reads_what_the_compiler_writes() {
             root,
             &definition(
                 "swift-public-api",
-                json!({"symbolGraphPath": "captured", "modules": ["Ledger"]}),
+                json!({"symbolGraphPath": "captured", "modules": [module]}),
                 json!({}),
             ),
             false,
@@ -83,7 +89,7 @@ fn native_swift_public_api_reads_what_the_compiler_writes() {
         assert!(
             items(&built, "entities")
                 .iter()
-                .any(|entity| entity["evidence"][0]["source"] == "Sources/Ledger/Ledger.swift")
+                .any(|entity| entity["evidence"][0]["source"] == source)
         );
     }
 }

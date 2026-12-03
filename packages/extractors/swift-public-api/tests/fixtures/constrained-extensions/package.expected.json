@@ -1,0 +1,810 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module Repro"
+      },
+      "id": "swift:Repro",
+      "kind": "module",
+      "label": "Repro"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "term": "struct",
+          "typeParameters": [
+            {
+              "constraints": [],
+              "name": "Value"
+            }
+          ],
+          "visibility": "public"
+        },
+        "signature": "struct Box<Value>"
+      },
+      "id": "swift:Repro.Box",
+      "kind": "struct",
+      "label": "Box"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "alias",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "alias",
+                "native": {
+                  "where": [
+                    "Value == Bool"
+                  ]
+                },
+                "term": "typealias",
+                "type": {
+                  "text": "Bool"
+                },
+                "visibility": "public"
+              },
+              {
+                "declaration": "alias",
+                "native": {
+                  "where": [
+                    "Value == Int"
+                  ]
+                },
+                "term": "typealias",
+                "type": {
+                  "text": "Int"
+                },
+                "visibility": "public"
+              }
+            ]
+          },
+          "term": "typealias",
+          "visibility": "public"
+        },
+        "signature": "typealias Element = Bool where Value == Bool\ntypealias Element = Int where Value == Int"
+      },
+      "id": "swift:Repro.Box.Element",
+      "kind": "typealias",
+      "label": "Box.Element"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Value: Equatable"
+                  ]
+                },
+                "readonly": true,
+                "term": "property",
+                "type": {
+                  "text": "Bool"
+                },
+                "visibility": "public"
+              },
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Value: Hashable"
+                  ]
+                },
+                "readonly": true,
+                "term": "property",
+                "type": {
+                  "text": "Bool"
+                },
+                "visibility": "public"
+              }
+            ]
+          },
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "Bool"
+          },
+          "visibility": "public"
+        },
+        "signature": "var comparable: Bool { get } where Value: Equatable\nvar comparable: Bool { get } where Value: Hashable"
+      },
+      "id": "swift:Repro.Box.comparable",
+      "kind": "property",
+      "label": "comparable"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "method",
+                "native": {
+                  "where": [
+                    "Value == Bool"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "String"
+                    }
+                  }
+                ],
+                "term": "method",
+                "visibility": "public"
+              },
+              {
+                "declaration": "method",
+                "native": {
+                  "where": [
+                    "Value == Int"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "String"
+                    }
+                  }
+                ],
+                "term": "method",
+                "visibility": "public"
+              }
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": "String"
+              }
+            },
+            {
+              "parameters": [],
+              "returns": {
+                "text": "String"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "func describe() -> String where Value == Bool\nfunc describe() -> String where Value == Int"
+      },
+      "id": "swift:Repro.Box.describe()",
+      "kind": "method",
+      "label": "describe()"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "method",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "other",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "Int"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "String"
+                    }
+                  }
+                ],
+                "term": "method",
+                "visibility": "public"
+              },
+              {
+                "declaration": "method",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "other",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "String"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "String"
+                    }
+                  }
+                ],
+                "term": "method",
+                "visibility": "public"
+              }
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "other",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "String"
+              }
+            },
+            {
+              "parameters": [
+                {
+                  "name": "other",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "String"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "func describe(_ other: Int) -> String\nfunc describe(_ other: String) -> String"
+      },
+      "id": "swift:Repro.Box.describe(_:)",
+      "kind": "method",
+      "label": "describe(_:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Value == Bool"
+                  ]
+                },
+                "readonly": true,
+                "term": "property",
+                "type": {
+                  "text": "Bool"
+                },
+                "visibility": "public"
+              },
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Value == Int"
+                  ]
+                },
+                "readonly": true,
+                "term": "property",
+                "type": {
+                  "text": "Bool"
+                },
+                "visibility": "public"
+              }
+            ]
+          },
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "Bool"
+          },
+          "visibility": "public"
+        },
+        "signature": "var flag: Bool { get } where Value == Bool\nvar flag: Bool { get } where Value == Int"
+      },
+      "id": "swift:Repro.Box.flag",
+      "kind": "property",
+      "label": "flag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "value",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Value"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Box"
+              }
+            }
+          ],
+          "term": "init",
+          "visibility": "public"
+        },
+        "signature": "init(value: Value)"
+      },
+      "id": "swift:Repro.Box.init(value:)",
+      "kind": "init",
+      "label": "init(value:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "property",
+                "readonly": true,
+                "static": true,
+                "term": "type.property",
+                "type": {
+                  "text": "Int"
+                },
+                "visibility": "public"
+              },
+              {
+                "declaration": "property",
+                "readonly": true,
+                "term": "property",
+                "type": {
+                  "text": "Int"
+                },
+                "visibility": "public"
+              }
+            ]
+          },
+          "readonly": true,
+          "term": "type.property",
+          "type": {
+            "text": "Int"
+          },
+          "visibility": "public"
+        },
+        "signature": "static var shared: Int { get }\nvar shared: Int { get }"
+      },
+      "id": "swift:Repro.Box.shared",
+      "kind": "property",
+      "label": "shared"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "index",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "index",
+                "native": {
+                  "where": [
+                    "Value == Bool"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "index",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "Int"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "Bool"
+                    }
+                  }
+                ],
+                "term": "subscript",
+                "visibility": "public"
+              },
+              {
+                "declaration": "index",
+                "native": {
+                  "where": [
+                    "Value == Int"
+                  ]
+                },
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "index",
+                        "optional": false,
+                        "passing": "value",
+                        "type": {
+                          "text": "Int"
+                        },
+                        "variadic": false
+                      }
+                    ],
+                    "returns": {
+                      "text": "Int"
+                    }
+                  }
+                ],
+                "term": "subscript",
+                "visibility": "public"
+              }
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "index",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Bool"
+              }
+            },
+            {
+              "parameters": [
+                {
+                  "name": "index",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Int"
+              }
+            }
+          ],
+          "term": "subscript",
+          "visibility": "public"
+        },
+        "signature": "subscript(index: Int) -> Bool { get } where Value == Bool\nsubscript(index: Int) -> Int { get } where Value == Int"
+      },
+      "id": "swift:Repro.Box.subscript(_:)",
+      "kind": "subscript",
+      "label": "subscript(_:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "type": {
+            "text": "Value"
+          },
+          "visibility": "public"
+        },
+        "signature": "var value: Value"
+      },
+      "id": "swift:Repro.Box.value",
+      "kind": "property",
+      "label": "value"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "term": "struct",
+          "typeParameters": [
+            {
+              "constraints": [],
+              "name": "Value"
+            }
+          ],
+          "visibility": "public"
+        },
+        "signature": "struct Validation<Value>"
+      },
+      "id": "swift:Repro.Validation",
+      "kind": "struct",
+      "label": "Validation"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "(Value) -> Bool"
+          },
+          "visibility": "public"
+        },
+        "signature": "let isValid: (Value) -> Bool"
+      },
+      "id": "swift:Repro.Validation.isValid",
+      "kind": "property",
+      "label": "isValid"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Value == Bool"
+                  ]
+                },
+                "readonly": true,
+                "static": true,
+                "term": "type.property",
+                "type": {
+                  "text": "Validation<Bool>"
+                },
+                "visibility": "public"
+              },
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Value == Int"
+                  ]
+                },
+                "readonly": true,
+                "static": true,
+                "term": "type.property",
+                "type": {
+                  "text": "Validation<Int>"
+                },
+                "visibility": "public"
+              }
+            ]
+          },
+          "readonly": true,
+          "static": true,
+          "term": "type.property",
+          "visibility": "public"
+        },
+        "signature": "static let required: Validation<Bool> where Value == Bool\nstatic let required: Validation<Int> where Value == Int"
+      },
+      "id": "swift:Repro.Validation.required",
+      "kind": "property",
+      "label": "required"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "implementation",
+          "term": "extension",
+          "type": {
+            "text": "Swift.Array"
+          },
+          "visibility": "public"
+        },
+        "signature": "extension Swift.Array"
+      },
+      "id": "swift:Repro/extension Swift.Array",
+      "kind": "extension",
+      "label": "extension Swift.Array"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "native": {
+            "declarations": [
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Element == Int"
+                  ]
+                },
+                "readonly": true,
+                "term": "property",
+                "type": {
+                  "text": "Int"
+                },
+                "visibility": "public"
+              },
+              {
+                "declaration": "property",
+                "native": {
+                  "where": [
+                    "Element == Double"
+                  ]
+                },
+                "readonly": true,
+                "term": "property",
+                "type": {
+                  "text": "Double"
+                },
+                "visibility": "public"
+              }
+            ]
+          },
+          "readonly": true,
+          "term": "property",
+          "visibility": "public"
+        },
+        "signature": "var total: Int { get } where Element == Int\nvar total: Double { get } where Element == Double"
+      },
+      "id": "swift:Repro/extension Swift.Array.total",
+      "kind": "property",
+      "label": "total"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "swift"
+  },
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro/extension Swift.Array",
+      "id": "contains:swift%3ARepro%2Fextension%20Swift.Array:swift%3ARepro%2Fextension%20Swift.Array.total",
+      "kind": "contains",
+      "to": "swift:Repro/extension Swift.Array.total"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.Element",
+      "kind": "contains",
+      "to": "swift:Repro.Box.Element"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.comparable",
+      "kind": "contains",
+      "to": "swift:Repro.Box.comparable"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.describe()",
+      "kind": "contains",
+      "to": "swift:Repro.Box.describe()"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.describe(_%3A)",
+      "kind": "contains",
+      "to": "swift:Repro.Box.describe(_:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.flag",
+      "kind": "contains",
+      "to": "swift:Repro.Box.flag"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.init(value%3A)",
+      "kind": "contains",
+      "to": "swift:Repro.Box.init(value:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.shared",
+      "kind": "contains",
+      "to": "swift:Repro.Box.shared"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.subscript(_%3A)",
+      "kind": "contains",
+      "to": "swift:Repro.Box.subscript(_:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Box",
+      "id": "contains:swift%3ARepro.Box:swift%3ARepro.Box.value",
+      "kind": "contains",
+      "to": "swift:Repro.Box.value"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Validation",
+      "id": "contains:swift%3ARepro.Validation:swift%3ARepro.Validation.isValid",
+      "kind": "contains",
+      "to": "swift:Repro.Validation.isValid"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro.Validation",
+      "id": "contains:swift%3ARepro.Validation:swift%3ARepro.Validation.required",
+      "kind": "contains",
+      "to": "swift:Repro.Validation.required"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro",
+      "id": "contains:swift%3ARepro:swift%3ARepro%2Fextension%20Swift.Array",
+      "kind": "contains",
+      "to": "swift:Repro/extension Swift.Array"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro",
+      "id": "contains:swift%3ARepro:swift%3ARepro.Box",
+      "kind": "contains",
+      "to": "swift:Repro.Box"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Repro",
+      "id": "contains:swift%3ARepro:swift%3ARepro.Validation",
+      "kind": "contains",
+      "to": "swift:Repro.Validation"
+    }
+  ],
+  "schema": "api/v0"
+}

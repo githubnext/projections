@@ -1,17 +1,31 @@
 use super::*;
-use projections_extractor_sdk::{Output, testing};
+use projections_extractor_sdk::{Output, normalize_extraction, testing};
 use std::sync::{Arc, Mutex};
 
-fn fixtures() -> PathBuf {
+fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/compatibility")
+        .join("tests/fixtures")
+        .join(name)
         .canonicalize()
         .unwrap()
 }
 
+fn fixtures() -> PathBuf {
+    fixture("compatibility")
+}
+
+/// The extraction of `{graphs}.symbols` in a fixture, which the Engine must accept.
+fn import(fixture: &Path, graphs: &str, module: &str) -> Value {
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {"symbolGraphPath": format!("{graphs}.symbols"), "modules": [module]}});
+    let extraction = collect(&testing::context(fixture, definition)).unwrap();
+    if let Err(error) = normalize_extraction(&extraction) {
+        panic!("{}/{graphs}.symbols: {error:#}", fixture.display());
+    }
+    extraction
+}
+
 fn imported(side: &str) -> Value {
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"symbolGraphPath": format!("{side}.symbols"), "modules": ["Ledger"]}});
-    collect(&testing::context(&fixtures(), definition)).unwrap()
+    import(&fixtures(), side, "Ledger")
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -153,4 +167,78 @@ fn imported_graphs_are_the_revisions_files_and_each_module_keeps_its_own_symbols
     assert_eq!(readonly("swift:LedgerCore.Amount.minorUnits"), None, "a stored var");
     assert_eq!(readonly("swift:LedgerCore.Amount.currency"), Some(json!(true)), "a let");
     assert_eq!(readonly("swift:Ledger.Account.id"), Some(json!(true)), "{{ get }}");
+}
+
+#[test]
+fn declarations_sharing_a_path_are_one_valid_entity_that_tells_them_apart() {
+    let root = fixture("constrained-extensions");
+    let extraction = import(&root, "package", "Repro");
+    projections_extractor_sdk::testing::golden(&root.join("package.expected.json"), &extraction);
+    let data = |id: &str| entity(&extraction, id)["data"].clone();
+    let wheres = |contract: &Value| -> Vec<Value> {
+        contract["native"]["declarations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|declaration| declaration["native"]["where"].clone())
+            .collect()
+    };
+    // #290: the same static property in two constrained extensions.
+    let required = data("swift:Repro.Validation.required");
+    assert_eq!(
+        required["signature"],
+        "static let required: Validation<Bool> where Value == Bool\nstatic let required: Validation<Int> where Value == Int"
+    );
+    let contract = &required["contract"];
+    assert_eq!(contract["static"], true);
+    assert_eq!(contract.get("type"), None, "the declarations' types differ");
+    let types: Vec<&Value> = contract["native"]["declarations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|declaration| &declaration["type"]["text"])
+        .collect();
+    assert_eq!(types, ["Validation<Bool>", "Validation<Int>"]);
+    assert_eq!(wheres(contract), [json!(["Value == Bool"]), json!(["Value == Int"])]);
+    // Each kind of member, and a conformance constraint.
+    for (id, lines) in [
+        (
+            "swift:Repro.Box.subscript(_:)",
+            "subscript(index: Int) -> Bool { get } where Value == Bool\nsubscript(index: Int) -> Int { get } where Value == Int",
+        ),
+        (
+            "swift:Repro.Box.Element",
+            "typealias Element = Bool where Value == Bool\ntypealias Element = Int where Value == Int",
+        ),
+        (
+            "swift:Repro.Box.describe()",
+            "func describe() -> String where Value == Bool\nfunc describe() -> String where Value == Int",
+        ),
+        (
+            "swift:Repro.Box.comparable",
+            "var comparable: Bool { get } where Value: Equatable\nvar comparable: Bool { get } where Value: Hashable",
+        ),
+        // A static and an instance property: no extension tells them apart.
+        ("swift:Repro.Box.shared", "static var shared: Int { get }\nvar shared: Int { get }"),
+        // Overloads in the type itself.
+        (
+            "swift:Repro.Box.describe(_:)",
+            "func describe(_ other: Int) -> String\nfunc describe(_ other: String) -> String",
+        ),
+        // Members of constrained extensions of another module's type.
+        (
+            "swift:Repro/extension Swift.Array.total",
+            "var total: Int { get } where Element == Int\nvar total: Double { get } where Element == Double",
+        ),
+    ] {
+        assert_eq!(data(id)["signature"], lines, "{id}");
+    }
+    let describe = &data("swift:Repro.Box.describe()")["contract"];
+    assert_eq!(describe["signatures"].as_array().unwrap().len(), 2);
+    assert_eq!(wheres(describe), [json!(["Value == Bool"]), json!(["Value == Int"])]);
+    let comparable = &data("swift:Repro.Box.comparable")["contract"];
+    assert_eq!(comparable["type"], json!({"text": "Bool"}), "a fact they share");
+    assert_eq!(wheres(comparable), [json!(["Value: Equatable"]), json!(["Value: Hashable"])]);
+    // One declaration keeps its contract as it was.
+    assert_eq!(data("swift:Repro.Validation.isValid")["contract"]["native"], Value::Null);
 }

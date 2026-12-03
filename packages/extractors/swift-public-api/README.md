@@ -44,12 +44,27 @@ fallback name for types outside the selected modules. Extension block symbols
 (`swift.extension`) of types outside the graph are `extension` entities holding
 the conformances and members they add.
 
+Declarations that share a path share an ID and form a single entity. This
+includes overloads, a static and an instance property with the same name, and
+members with the same name in differently constrained extensions
+(`static let required` in both `extension Validation where Value == Bool` and
+`where Value == Int`). The entity's signature has one line per declaration, in
+source order. Each line ends with the constraints from its extension not shared
+by the others (`static let required: Validation<Bool> where Value == Bool`). Its
+contract keeps the facts shared by every declaration (taking `declaration`,
+`term` and `visibility` from the first) and every declaration's `signatures`.
+Each declaration's own contract is in `native.declarations`. Its evidence lists
+every declaration.
+
 `model/contract.rs` turns a symbol into a contract: its kind's `declaration` and
 `term` (the symbol kind without `swift.`), `open` and `sealed` from
 `accessLevel`, `readonly` and `type` from the declaration fragments,
 `signatures` from `functionSignature` with defaults, variadics and `inout` read
 from the declaration's parameter list (`model/fragments.rs`), own generic
 parameters (those the parent declares are left out) and availability.
+`native.where` lists its generics' same-type constraints and every constraint of
+the extension that declares it, written as Swift writes them (`Value == Bool`,
+`Value: Hashable`).
 
 ## Tests
 
@@ -58,14 +73,20 @@ after a change that exercises the contract facts (an `open` class made `public`,
 a new protocol requirement, a new enum case, a new defaulted parameter, a
 deprecation, a conformance added in another module). `{before,after}.symbols`
 are the graphs Swift 6.4.2's `swift package dump-symbol-graph` wrote for them,
-with the absolute directory replaced by `/fixtures/compatibility/<side>`. Unit
-tests import them and compare `after` with `after.expected.json`, and check the
-commands the extractor runs with a stand-in toolchain. Regenerate the golden
-file with
+with the absolute directory replaced by `/fixtures/compatibility/<side>`.
+`tests/fixtures/constrained-extensions/package` declares members that share a
+path: the same property, subscript, typealias and method in differently
+constrained extensions (`Sources/Repro/Repro.swift` is the package from #290),
+static and instance properties, overloads, and members of constrained extensions
+of `Array`. `package.symbols` holds its graphs, made the same way. Unit tests
+import both fixtures' graphs, check that the Engine accepts every extraction,
+and compare `after` with `after.expected.json` and the package with
+`package.expected.json`. They also use a stand-in toolchain to check the
+commands the extractor runs. Regenerate the golden files with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-swift-public-api`.
 
-The native test builds both sides with the real toolchain and compares the
-extraction with the imported graphs:
+The native test builds both sides and the package with the real toolchain and
+compares each extraction with the imported graphs:
 
 ```sh
 PROJECTIONS_NATIVE_SWIFT=1 cargo test -p projections-cli --test native_tools native_swift

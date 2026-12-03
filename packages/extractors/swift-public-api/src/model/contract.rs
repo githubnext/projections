@@ -209,16 +209,41 @@ fn native(symbol: &Value, open: bool) -> Map<String, Value> {
             native.insert(keyword.into(), json!(true));
         }
     }
-    let constraints: Vec<String> = symbol["swiftGenerics"]["constraints"]
+    // Its generics' same-type constraints (their conformances are in
+    // `typeParameters`) and every constraint of the extension that declares it.
+    let mut constraints: Vec<String> = symbol["swiftGenerics"]["constraints"]
         .as_array()
         .into_iter()
         .flatten()
-        .chain(symbol["swiftExtension"]["constraints"].as_array().into_iter().flatten())
         .filter(|constraint| constraint["kind"] == "sameType")
-        .filter_map(|constraint| Some(format!("{} == {}", constraint["lhs"].as_str()?, constraint["rhs"].as_str()?)))
+        .filter_map(constraint)
         .collect();
+    for extension in extension_constraints(symbol) {
+        if !constraints.contains(&extension) {
+            constraints.push(extension);
+        }
+    }
     if !constraints.is_empty() {
         native.insert("where".into(), json!(constraints));
     }
     native
+}
+
+/// The constraints of the extension that declares a symbol, as Swift writes
+/// them: `Value == Bool`, `Value: Hashable`.
+pub(crate) fn extension_constraints(symbol: &Value) -> Vec<String> {
+    symbol["swiftExtension"]["constraints"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(constraint)
+        .collect()
+}
+
+fn constraint(constraint: &Value) -> Option<String> {
+    let (lhs, rhs) = (constraint["lhs"].as_str()?, constraint["rhs"].as_str()?);
+    Some(match constraint["kind"].as_str()? {
+        "sameType" => format!("{lhs} == {rhs}"),
+        _ => format!("{lhs}: {rhs}"),
+    })
 }

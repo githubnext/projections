@@ -1,0 +1,470 @@
+{
+ "metadata": {
+  "formatVersion": {
+   "major": 0,
+   "minor": 6,
+   "patch": 0
+  },
+  "generator": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)"
+ },
+ "module": {
+  "name": "Repro",
+  "platform": {
+   "architecture": "arm64",
+   "vendor": "apple",
+   "operatingSystem": {
+    "name": "macosx",
+    "minimumVersion": {
+     "major": 12,
+     "minor": 0
+    }
+   }
+  }
+ },
+ "symbols": [
+  {
+   "kind": {
+    "identifier": "swift.extension",
+    "displayName": "Extension"
+   },
+   "identifier": {
+    "precise": "s:e:s:Sa5ReproSiRszlE5totalSivp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Array"
+   ],
+   "names": {
+    "title": "Array",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Array"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "extension"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Array",
+      "preciseIdentifier": "s:Sa"
+     }
+    ]
+   },
+   "swiftGenerics": {
+    "parameters": [
+     {
+      "name": "Element",
+      "index": 0,
+      "depth": 0
+     }
+    ],
+    "constraints": [
+     {
+      "kind": "sameType",
+      "lhs": "Element",
+      "rhs": "Int",
+      "rhsPrecise": "s:Si"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Swift",
+    "typeKind": "swift.struct",
+    "constraints": [
+     {
+      "kind": "sameType",
+      "lhs": "Element",
+      "rhs": "Int",
+      "rhsPrecise": "s:Si"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "extension"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Array",
+     "preciseIdentifier": "s:Sa"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "where"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Element"
+    },
+    {
+     "kind": "text",
+     "spelling": " == "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/constrained-extensions/package/Sources/Repro/Array.swift",
+    "position": {
+     "line": 0,
+     "character": 0
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:Sa5ReproSiRszlE5totalSivp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Array",
+    "total"
+   ],
+   "names": {
+    "title": "total",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "total"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Swift",
+    "typeKind": "swift.struct",
+    "constraints": [
+     {
+      "kind": "sameType",
+      "lhs": "Element",
+      "rhs": "Int",
+      "rhsPrecise": "s:Si"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "total"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/constrained-extensions/package/Sources/Repro/Array.swift",
+    "position": {
+     "line": 1,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.extension",
+    "displayName": "Extension"
+   },
+   "identifier": {
+    "precise": "s:e:s:Sa5ReproSdRszlE5totalSdvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Array"
+   ],
+   "names": {
+    "title": "Array",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Array"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "extension"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Array",
+      "preciseIdentifier": "s:Sa"
+     }
+    ]
+   },
+   "swiftGenerics": {
+    "parameters": [
+     {
+      "name": "Element",
+      "index": 0,
+      "depth": 0
+     }
+    ],
+    "constraints": [
+     {
+      "kind": "sameType",
+      "lhs": "Element",
+      "rhs": "Double",
+      "rhsPrecise": "s:Sd"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Swift",
+    "typeKind": "swift.struct",
+    "constraints": [
+     {
+      "kind": "sameType",
+      "lhs": "Element",
+      "rhs": "Double",
+      "rhsPrecise": "s:Sd"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "extension"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Array",
+     "preciseIdentifier": "s:Sa"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "where"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Element"
+    },
+    {
+     "kind": "text",
+     "spelling": " == "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Double",
+     "preciseIdentifier": "s:Sd"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/constrained-extensions/package/Sources/Repro/Array.swift",
+    "position": {
+     "line": 4,
+     "character": 0
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:Sa5ReproSdRszlE5totalSdvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Array",
+    "total"
+   ],
+   "names": {
+    "title": "total",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "total"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Double",
+      "preciseIdentifier": "s:Sd"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Swift",
+    "typeKind": "swift.struct",
+    "constraints": [
+     {
+      "kind": "sameType",
+      "lhs": "Element",
+      "rhs": "Double",
+      "rhsPrecise": "s:Sd"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "total"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Double",
+     "preciseIdentifier": "s:Sd"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/constrained-extensions/package/Sources/Repro/Array.swift",
+    "position": {
+     "line": 5,
+     "character": 15
+    }
+   }
+  }
+ ],
+ "relationships": [
+  {
+   "kind": "extensionTo",
+   "source": "s:e:s:Sa5ReproSiRszlE5totalSivp",
+   "target": "s:Sa",
+   "targetFallback": "Swift.Array"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:Sa5ReproSiRszlE5totalSivp",
+   "target": "s:e:s:Sa5ReproSiRszlE5totalSivp",
+   "targetFallback": "Swift.Array"
+  },
+  {
+   "kind": "extensionTo",
+   "source": "s:e:s:Sa5ReproSdRszlE5totalSdvp",
+   "target": "s:Sa",
+   "targetFallback": "Swift.Array"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:Sa5ReproSdRszlE5totalSdvp",
+   "target": "s:e:s:Sa5ReproSdRszlE5totalSdvp",
+   "targetFallback": "Swift.Array"
+  }
+ ]
+}

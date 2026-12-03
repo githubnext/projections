@@ -96,17 +96,21 @@
 /*
  * Forced colors drop fills, shadows and gradients, the mark and the hatch among them: an occupied cell keeps an edge in
  * the system's text color and its mark as a dot of text (silent to assistive technology, which hears the cell's name
- * and change), and a vacant cell has neither. A changed cell's edge is thicker, in the highlight color.
+ * and change), and a vacant cell has neither. A changed cell's edge is thicker.
  */
 @media (forced-colors: active) {
   .pk .pk-matrix-cell:not([data-vacant]) {
     outline: var(--stroke) solid CanvasText;
     outline-offset: calc(-1 * var(--stroke));
   }
-  /* A cell that arrives or changes draws its edge twice as thick in the highlight color; a removed one stays dashed. */
+  /*
+   * A cell that arrives or changes draws a thicker edge, thinning to the plain one as `emphasis` falls to 0 (forced
+   * colors can't mix colors, so the thickness carries it). A removed one stays dashed.
+   */
   .pk .pk-matrix .pk-matrix-cell[data-change]:not([data-change='removed']) {
-    outline: var(--stroke-strong) solid Highlight;
-    outline-offset: calc(-1 * var(--stroke-strong));
+    --pk-matrix-edge: calc(var(--stroke) + 2 * (var(--stroke-strong) - var(--stroke)) * var(--emphasis, 1));
+    outline: var(--pk-matrix-edge) solid CanvasText;
+    outline-offset: calc(-1 * var(--pk-matrix-edge));
   }
   .pk .pk-matrix-cell[data-marked]::before {
     content: '●';

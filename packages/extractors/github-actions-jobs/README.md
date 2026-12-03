@@ -60,11 +60,12 @@ missing or empty `jobs` mapping, `needs` references to an undeclared job or an
 expression, and `needs` cycles, reported as a path such as
 `build → test → build`.
 
-`tests/fixtures` contains two before-and-after pairs with golden extractions
-(rewritten with `PROJECTIONS_UPDATE_GOLDEN=1`): a build matrix narrowed to one
-runtime and a release pipeline that gains a signing job. The
-[`github-actions` renderer](../../renderers/github-actions/README.md) uses these
-same fixtures for its scenarios and tests.
+`tests/fixtures` contains three before-and-after pairs with golden extractions
+(update with `PROJECTIONS_UPDATE_GOLDEN=1`): a build matrix narrowed to one
+runtime, a release pipeline that adds a signing job, and a delivery workflow
+whose single-dimension test matrix updates to newer Node.js versions. The
+[`github-actions` renderer](../../renderers/github-actions/README.md) reuses
+these fixtures for its scenarios and tests.
 
 If you need an evaluated pipeline (for another CI system or for what actually
 ran), write a custom extractor that emits `dag/v0` jobs and `precedes`

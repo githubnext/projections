@@ -65,7 +65,8 @@ function Heading({value, code}: {value: MatrixValue; code: boolean}) {
  * name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
  * is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
  * through when it leaves, fading with `emphasis` (or the item's around it). Leave out `columns` for a single list of
- * cells along `rows`. `caption` names the grid when several stand together (one per further dimension).
+ * cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
+ * several stand together (one per further dimension).
  */
 export function MatrixGrid({
   label,
@@ -75,6 +76,7 @@ export function MatrixGrid({
   caption,
   vacant = 'None',
   present = 'Present',
+  across = false,
   emphasis,
 }: {
   /** The grid's accessible name. */
@@ -87,6 +89,12 @@ export function MatrixGrid({
   vacant?: string
   /** What assistive technology hears in a marked cell without a `title`. */
   present?: string
+  /**
+   * With one axis (no `columns`), lays its values across in one row, its name before them and each cell under its
+   * value, rather than down the side: two rows however many values, for a few short ones (versions). Long values
+   * (runner labels) read better down the side.
+   */
+  across?: boolean
   emphasis?: number
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
@@ -94,7 +102,7 @@ export function MatrixGrid({
     const found = cell(row.key, column?.key)
     if (!found) {
       return (
-        <td key={column?.key ?? 'cell'}>
+        <td key={column?.key ?? row.key}>
           <span className="pk-matrix-cell" data-vacant="">
             <span className="sr-only">{vacant}</span>
           </span>
@@ -104,7 +112,7 @@ export function MatrixGrid({
     const changed = said(found.change)
     const content = shows(found.content)
     return (
-      <td key={column?.key ?? 'cell'}>
+      <td key={column?.key ?? row.key}>
         <span
           className={changed ? 'pk-matrix-cell pk-region' : 'pk-matrix-cell'}
           data-marked={content ? undefined : ''}
@@ -120,6 +128,7 @@ export function MatrixGrid({
       </td>
     )
   }
+  const line = across && !columns
   return (
     <figure className="pk-matrix" aria-label={label} style={style}>
       {caption !== undefined && caption !== null && <figcaption className="pk-matrix-caption">{caption}</figcaption>}
@@ -135,22 +144,32 @@ export function MatrixGrid({
                 rows.name
               )}
             </th>
-            {columns?.values.map(value => (
+            {(line ? rows : columns)?.values.map(value => (
               <th key={value.key} scope="col">
-                <Heading value={value} code={columns.code ?? false} />
+                <Heading value={value} code={(line ? rows : columns)?.code ?? false} />
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.values.map(row => (
-            <tr key={row.key}>
+          {line && (
+            <tr>
+              {/* The row's heading is the grid itself: its name, heard but not shown, as the axis's is above it. */}
               <th scope="row">
-                <Heading value={row} code={rows.code ?? false} />
+                <span className="sr-only">{label}</span>
               </th>
-              {columns ? columns.values.map(column => body(row, column)) : body(row, undefined)}
+              {rows.values.map(value => body(value, undefined))}
             </tr>
-          ))}
+          )}
+          {!line &&
+            rows.values.map(row => (
+              <tr key={row.key}>
+                <th scope="row">
+                  <Heading value={row} code={rows.code ?? false} />
+                </th>
+                {columns ? columns.values.map(column => body(row, column)) : body(row, undefined)}
+              </tr>
+            ))}
         </tbody>
       </table>
     </figure>

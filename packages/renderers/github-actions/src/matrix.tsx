@@ -74,7 +74,8 @@ function Grid({
   strength: number
   job: string
 }) {
-  // One dimension across lays its values down the side instead.
+  // A lone dimension lies as the axes put it: across, in one row under its values, unless it's the runner, whose long
+  // labels go down the side.
   const side = rows ?? columns
   if (!side) return null
   const across = rows ? columns : undefined
@@ -106,6 +107,7 @@ function Grid({
       label={`${job} runs`}
       rows={axisOf(side, frame, strength)}
       {...(across ? {columns: axisOf(across, frame, strength)} : {})}
+      across={!rows}
       cell={(row, column) => cellOf(find(row, column), frame, strength)}
       vacant="No run: this combination is excluded"
       {...(caption ? {caption} : {})}

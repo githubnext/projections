@@ -107,3 +107,20 @@ fn a_pipeline_keeps_its_needs_reusable_calls_and_dynamic_matrices() {
         json!({"event": "workflow_dispatch", "filters": [{"key": "inputs", "values": ["dry-run"]}]})
     );
 }
+
+#[test]
+fn a_matrix_over_one_dimension_moves_to_newer_versions() {
+    let before = case("delivery", "before");
+    let after = case("delivery", "after");
+    let versions = |extraction: &Value| {
+        entity(extraction, "job:test")["data"]["matrix"]["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|run| run["values"]["node"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(versions(&before), [json!(20), json!(22)]);
+    assert_eq!(versions(&after), [json!(22), json!(24)]);
+    assert!(edges(&after, "precedes").contains(&("job:test".into(), "job:deploy-worker".into())));
+}

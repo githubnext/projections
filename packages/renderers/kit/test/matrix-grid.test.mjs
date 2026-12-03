@@ -61,3 +61,22 @@ test('a cell with nothing to show is marked and said present, and a zero is cont
     /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">0<\/span><span class="sr-only"><\/span><\/span>/u,
   )
 })
+
+test('a single axis laid across is one row of cells under its values, its name before them', () => {
+  const markup = renderToStaticMarkup(
+    createElement(MatrixGrid, {
+      label: 'test runs',
+      across: true,
+      rows: {name: 'node', code: true, values: [{key: '22'}, {key: '24', change: 'added'}]},
+      cell: row => ({title: `node ${row}`, ...(row === '24' ? {change: 'added'} : {})}),
+    }),
+  )
+  const text = plain(markup)
+  assert.equal(markup.match(/<tr>/gu)?.length, 2)
+  assert.match(markup, /<thead><tr><th scope="col" class="pk-matrix-corner pk-type-label">node<\/th><th scope="col">/u)
+  assert.match(
+    markup,
+    /<tbody><tr><th scope="row"><span class="sr-only">test runs<\/span><\/th><td><span class="pk-matrix-cell" data-marked="" title="node 22">/u,
+  )
+  assert.match(text, /Added: node 24/u)
+})

@@ -68,4 +68,6 @@ empty hatched cell. A cell without `content` shows a small mark, using its full
 name (`title`) as a tooltip and for screen readers (or `present`, "Present" by
 default, when it has no title). Added or removed values and cells render as
 change regions. Pass a `caption` to place several grids side by side, one per
-extra dimension.
+extra dimension. With one axis (no `columns`), cells run down the side by
+default. Pass `across` to place them in one row under their values instead,
+keeping a few short values (such as versions) to two rows.

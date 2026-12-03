@@ -19,6 +19,13 @@
       "after": "../../extractors/github-actions-jobs/tests/fixtures/pipeline/after.expected.json"
     },
     {
+      "id": "delivery",
+      "title": "Test on newer Node.js and deploy the worker on its own",
+      "description": "A short delivery workflow whose test job runs on two Node.js versions moves from 20 and 22 to 22 and 24, and gains a deploy job for the worker beside the existing one. Compact enough to open whole in a short, wide stage, with nothing to scroll.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/delivery/before.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/delivery/after.expected.json"
+    },
+    {
       "id": "build",
       "title": "A build and test workflow",
       "description": "One revision: what starts the workflow, its two jobs side by side, and the build matrix as a grid of six named runs.",

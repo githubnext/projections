@@ -1,0 +1,153 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "events": [
+          {
+            "event": "push",
+            "filters": [
+              {
+                "key": "branches",
+                "values": [
+                  "main"
+                ]
+              }
+            ]
+          }
+        ],
+        "workflow": "Delivery"
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/delivery.yml"
+        }
+      ],
+      "id": "trigger:on",
+      "kind": "trigger",
+      "label": "push"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "v4"
+            }
+          ],
+          "run": 1,
+          "total": 2
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/delivery.yml"
+        }
+      ],
+      "id": "job:deploy",
+      "kind": "job",
+      "label": "deploy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "matrix": {
+          "dimensions": [
+            {
+              "key": "node",
+              "values": [
+                20,
+                22
+              ]
+            }
+          ],
+          "runs": [
+            {
+              "values": {
+                "node": 20
+              }
+            },
+            {
+              "values": {
+                "node": 22
+              }
+            }
+          ]
+        },
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "v4"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "v4"
+            }
+          ],
+          "run": 1,
+          "total": 3
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/delivery.yml"
+        }
+      ],
+      "id": "job:test",
+      "kind": "job",
+      "label": "test"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": ".github/workflows/delivery.yml"
+  },
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/delivery.yml"
+        }
+      ],
+      "from": "job:test",
+      "id": "precedes:job%3Atest:job%3Adeploy",
+      "kind": "precedes",
+      "to": "job:deploy"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/delivery.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Atest",
+      "kind": "triggers",
+      "to": "job:test"
+    }
+  ],
+  "schema": "dag/v0"
+}

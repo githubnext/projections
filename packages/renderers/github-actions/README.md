@@ -31,11 +31,13 @@ change regions in its layered graph layout.
 - **Matrix grid.** Varying dimensions form the grid axes. The runner's dimension
   runs down the rows, or the dimension with the most values otherwise; the next
   runs across the columns, and any additional dimensions produce one grid per
-  combination of their values. Dimension names appear as words and their values
-  in monospace. Each cell represents one run, showing only a small mark or the
-  values its row and column don't already name, with its evaluated name on
-  hover. Combinations removed by `exclude` appear as hatched gaps, and
-  standalone runs added by `include` are listed after the grid.
+  combination of their values. If there is only one dimension and it isn't the
+  runner, its values run across the top with one row of runs underneath
+  (`node 22 24`). Dimension names appear as words and their values in monospace.
+  Each cell represents one run, showing only a small mark or the values its row
+  and column don't already name, with its evaluated name on hover. Combinations
+  removed by `exclude` appear as hatched gaps, and standalone runs added by
+  `include` are listed after the grid.
 - **Runtime expressions.** Expressions that can only be evaluated at run time
   stay as written in muted monospace. A matrix built with `fromJSON`, a `needs`
   output, or an `if:` condition is shown verbatim rather than guessed.
@@ -63,6 +65,8 @@ npm run tools -- test packages/renderers/github-actions                         
 npm run tools -- test packages/renderers/github-actions --browser chromium-desktop        # layout and diff in the real frame
 ```
 
-[`scenarios.json`](scenarios.json) defines the gallery's scenarios from the
+[`scenarios.json`](scenarios.json) defines four gallery scenarios from the
 extractor's fixtures: a build matrix narrowed to one runtime, a release pipeline
-that gains a signing job, and a single revision of a build and test workflow.
+that adds a signing job, a short delivery workflow that updates its Node.js test
+versions and adds a deploy job, and a single revision of a build-and-test
+workflow.

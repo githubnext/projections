@@ -89,6 +89,8 @@ Inspector on an OS-assigned loopback port. The harness's own suites check that
 every scenario opens in the gallery without renderer errors
 (`browser/gallery.spec.ts`), that every scenario passes the built-in checks
 (`browser/checks.spec.ts`, Chromium desktop; known renderer issues are listed
-there with their cause and must keep failing until fixed), and that hover and
+there with their cause and must keep failing until fixed), that hover and
 selection stay inside their unit for every scenario
-(`browser/affordances.spec.ts`).
+(`browser/affordances.spec.ts`), and that compact scenarios open in full without
+scrolling in a 1056 × 520 stage, the size of a carousel slide
+(`browser/short-stage.spec.ts`; add a scenario there when it should fit).

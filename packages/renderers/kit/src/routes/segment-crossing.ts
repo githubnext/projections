@@ -33,10 +33,10 @@ export function segmentMeeting(a: readonly Point[], i: number, b: readonly Point
   const la = (a2.x - a1.x) ** 2 + (a2.y - a1.y) ** 2,
     lb = (b2.x - b1.x) ** 2 + (b2.y - b1.y) ** 2
   const tiny = 1e-6 * Math.max(1, Math.sqrt(la * lb))
-  const apart = (p: number, q: number) => (p > tiny && q > tiny) || (p < -tiny && q < -tiny)
   const d1 = cross(b1, b2, a1),
     d2 = cross(b1, b2, a2)
-  if (apart(d1, d2)) return undefined
+  // Most pairs whose bounds meet don't: one lies wholly to one side of the other's line.
+  if ((d1 > tiny && d2 > tiny) || (d1 < -tiny && d2 < -tiny)) return undefined
   const onB = (point: Point) => j + (lb ? clamp(dot(b1, b2, point) / lb) : 0)
   const touch = (from: number, to: number, start: Point, end: Point) => {
     contacts.push({from, to, fromOnOther: onB(start), toOnOther: onB(end)})
@@ -58,7 +58,7 @@ export function segmentMeeting(a: readonly Point[], i: number, b: readonly Point
   }
   const d3 = cross(a1, a2, b1),
     d4 = cross(a1, a2, b2)
-  if (apart(d3, d4)) return undefined
+  if ((d3 > tiny && d4 > tiny) || (d3 < -tiny && d4 < -tiny)) return undefined
   if (Math.abs(d1) > tiny && Math.abs(d2) > tiny && Math.abs(d3) > tiny && Math.abs(d4) > tiny) {
     const t = d1 / (d1 - d2)
     return {x: a1.x + (a2.x - a1.x) * t, y: a1.y + (a2.y - a1.y) * t}
@@ -121,6 +121,8 @@ function side(b: readonly Point[], position: number, at: Point, p: Point): numbe
   return toward < behind ? 1 : -1
 }
 
+const none: readonly Point[] = []
+
 /** Where route `a` crosses route `b` across its `contacts` with it (see `contactCrossings`), or the first such place. */
 export function contactCrossings(
   a: readonly Point[],
@@ -128,7 +130,8 @@ export function contactCrossings(
   contacts: Contact[],
   skip: (point: Point) => boolean,
   first: boolean,
-): Point[] {
+): readonly Point[] {
+  if (!contacts.length) return none
   const result: Point[] = []
   for (const contact of mergedContacts(contacts)) {
     const met = contactCrossing(a, b, contact, skip)
@@ -160,11 +163,14 @@ function contactCrossing(a: readonly Point[], b: readonly Point[], contact: Cont
 
 /** Contacts joined into one per point or stretch the routes share, in order along the first route. */
 function mergedContacts(contacts: Contact[]): Contact[] {
-  contacts.sort((p, q) => p.from - q.from || p.to - q.to)
+  // They mostly come in order already (along the first route's segments); each is the caller's own, so it is extended in place.
+  if (contacts.some((contact, index) => contact.from < (contacts[index - 1]?.from ?? -Infinity))) {
+    contacts.sort((p, q) => p.from - q.from || p.to - q.to)
+  }
   const result: Contact[] = []
   for (const contact of contacts) {
     const current = result.at(-1)
-    if (!current || contact.from > current.to + 1e-6) result.push({...contact})
+    if (!current || contact.from > current.to + 1e-6) result.push(contact)
     else if (contact.to > current.to) {
       current.to = contact.to
       current.toOnOther = contact.toOnOther

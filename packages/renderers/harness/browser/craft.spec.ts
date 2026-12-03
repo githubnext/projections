@@ -38,6 +38,9 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
         <p class="quiet">Steps <code>checkout@v5</code> <span style="color:var(--projections-color-fg-muted)">and 8 run steps</span></p>
       </div>
       <table class="in-cells" data-projections-unit=""><tbody><tr><td>${pill('x', 'margin-right:0')}${pill('y')}</td></tr></tbody></table>
+      <div class="filled-change" data-projections-unit="" style="width:400px">
+        <span data-chip-change="added" style="display:inline-block;padding:0 4px;border-radius:3px;background:#dafbe1;line-height:18px">new</span>${pill('old')}
+      </div>
       <div class="value-change" data-projections-unit="" style="width:400px">
         <span class="pk-value-change">${pill('old', 'margin-right:0')}${pill('new')}</span>
       </div>
@@ -95,6 +98,8 @@ test('the craft probe finds touching boxes, dense chips, repeated headings and m
   // Chips inside a table cell count; a value change's two pills may touch; two blocks alike in name are two lines.
   expect(unit('in-cells').touching).toHaveLength(1)
   expect(unit('value-change').touching).toEqual([])
+  // A changed chip filled in its hue is a box like any other: it may not touch an unrelated chip.
+  expect(unit('filled-change').touching).toHaveLength(1)
   expect(unit('twins').mixed).toEqual([])
   expect(unit('dense').boxes).toBe(7)
   expect(unit('changes').boxes).toBe(0)

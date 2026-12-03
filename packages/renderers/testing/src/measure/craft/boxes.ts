@@ -38,6 +38,8 @@ export interface Box {
   frame: 'bordered' | 'filled'
   rect: DOMRect
   changed: boolean
+  /** A word highlight: a fill in a change's hue on words in running text, which may abut the next. */
+  highlight: boolean
   selectable: boolean
 }
 
@@ -55,6 +57,7 @@ export function boxesIn(unit: Element, hues: ReturnType<typeof familyHues>): Box
     if (rect.height > px(style.fontSize) * 2.6 || rect.width >= width * 0.9) continue
     const frame = frameOf(element, style)
     if (!frame) continue
+    const hued = frame === 'filled' && changeHue(familyOf(style.backgroundColor, hues))
     found.push({
       element,
       frame,
@@ -65,7 +68,8 @@ export function boxesIn(unit: Element, hues: ReturnType<typeof familyHues>): Box
         !!element.querySelector(changeMark) ||
         !!element.parentElement?.closest('.pk-value-change') ||
         // A word highlight filled in a change's hue, drawn without its attribute.
-        (frame === 'filled' && changeHue(familyOf(style.backgroundColor, hues))),
+        hued,
+      highlight: hued && !element.matches('.pk-chip, [data-chip-change]') && !element.closest('.pk-value-change'),
       selectable: element.matches('button, a, [tabindex]'),
     })
   }
@@ -75,8 +79,8 @@ export function boxesIn(unit: Element, hues: ReturnType<typeof familyHues>): Box
 /** Pairs of boxes that face each other with less than a hairline between them, or overlap. */
 export function touching(boxes: readonly Box[]): {a: string; b: string; gap: number}[] {
   const pairs: {a: string; b: string; gap: number}[] = []
-  // A pair of pills inside one value change sits apart by design; filled change marks are word highlights that may abut.
-  const candidates = boxes.filter(box => box.frame === 'bordered' || !box.changed)
+  // Word highlights may abut; changed chips and pills are boxes like any other.
+  const candidates = boxes.filter(box => !box.highlight)
   for (const [i, first] of candidates.entries()) {
     for (const second of candidates.slice(i + 1)) {
       const a = first.rect

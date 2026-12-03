@@ -18,6 +18,7 @@ export interface MatrixValue {
 export interface MatrixAxis {
   /** What the axis is ("os", "compiler"), in the label role. */
   name: ReactNode
+  /** The axis's values, in the order their headings run. */
   values: readonly MatrixValue[]
   /** Sets its values as code (identifiers, versions), in the monospace font. */
   code?: boolean
@@ -27,6 +28,7 @@ export interface MatrixAxis {
 export interface MatrixCell {
   /** What tells the cell apart beyond its headings; a mark is drawn when there is nothing to show. */
   content?: ReactNode
+  /** The cell's own change: it arrives or leaves while its row and column stay. */
   change?: ChangeClassification | undefined
   /** The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). */
   title?: string

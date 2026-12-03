@@ -7,10 +7,18 @@ use serde_json::Value;
 
 /// Tracked paths this platform can't materialize, named: unsafe ones fail
 /// every projection of a revision that holds them; names it can't write are
-/// skipped, so projections that read them miss them. Nothing when all can be.
+/// skipped, so projections that read them miss them. Nothing when all can be,
+/// and a warning when they can't be checked.
 pub(super) fn items(runner: &Runner) -> Vec<Value> {
-    let Ok(paths) = runner.unmaterializable_paths() else {
-        return Vec::new();
+    let paths = match runner.unmaterializable_paths() {
+        Ok(paths) => paths,
+        Err(error) => {
+            return vec![item(
+                "warn",
+                "Repository paths",
+                format!("Couldn't check which tracked paths this platform can materialize: {error:#}"),
+            )];
+        }
     };
     let mut items = Vec::new();
     if !paths.refused.is_empty() {

@@ -299,11 +299,11 @@ impl Runner {
             copy.require_writable(&path, "Extractor file")?;
         }
         // Paths found to collide only once written out (on a case-insensitive file system).
-        let known = revision.unwritable_within(None);
         let collided: Vec<String> = copy
-            .unwritable_within(None)
-            .into_iter()
-            .filter(|named| !known.contains(named))
+            .unwritable
+            .iter()
+            .filter(|(path, _)| !revision.unwritable.contains_key(*path))
+            .map(|(path, reason)| format!("{path} ({reason})"))
             .collect();
         if !collided.is_empty() {
             notes.push(unwritable_limitation(&collided));

@@ -211,6 +211,9 @@ export function ValueList({
               >
                 {value}
               </button>
+            ) : id !== undefined && onSelect ? (
+              // Not selectable here, still the item the host's filter and annotations find.
+              <span data-entity-id={id}>{value}</span>
             ) : (
               value
             )}

@@ -72,9 +72,9 @@ export function BarsChart({shown, scale, p}: {shown: readonly Series[]; scale: n
                     type="button"
                     className="stat-hit"
                     aria-label={`Inspect ${description}`}
-                    {...selectControl(selectedId === item.id)}
                     tabIndex={item.presence < 0.02 ? -1 : 0}
                     onClick={() => onSelect(item.id)}
+                    {...selectControl(selectedId === item.id)}
                   >
                     {row}
                   </button>

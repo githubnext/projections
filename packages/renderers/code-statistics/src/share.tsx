@@ -66,6 +66,7 @@ function Slice({item, arc, total, patternId, p}: {item: Series; arc: Arc; total:
 
 /** The share chart: a donut of the current counts, with each row's count and change beside it. */
 export function ShareChart({shown, total, patternId, p}: {shown: readonly Series[]; total: number; patternId: string; p: RowPresentation}) {
+  const selectControl = useSelectControl()
   const {noun, count, number, value, onSelect} = p
   const outer = ring(shown, value, total)
   const arcs = shown.filter(item => outer.has(item.id)).map(item => ({item, arc: outer.get(item.id)!}))
@@ -106,6 +107,7 @@ export function ShareChart({shown, total, patternId, p}: {shown: readonly Series
                       className="entity-link"
                       tabIndex={item.presence < 0.02 ? -1 : 0}
                       onClick={() => onSelect(item.id)}
+                      {...selectControl(p.selectedId === item.id)}
                     >
                       {item.label}
                     </button>

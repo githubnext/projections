@@ -89,6 +89,7 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
 
 /** Diff mode's share chart: the paired rings and each row's counts. */
 export function DiffShareChart(props: ShareProps) {
+  const selectControl = useSelectControl()
   const {shown, p} = props
   const {noun, count, number, selectedId, onSelect, labelText, counted, described, region} = p
   return (
@@ -109,6 +110,7 @@ export function DiffShareChart(props: ShareProps) {
                     className="entity-link pk-diff-text"
                     aria-label={`Inspect ${labelText(item)}, ${counted(item)}${described(item)}`}
                     onClick={() => onSelect(item.id)}
+                    {...selectControl(selectedId === item.id)}
                   >
                     {item.previousLabel && <del className="stat-was-label">{item.previousLabel}</del>}
                     {item.label}

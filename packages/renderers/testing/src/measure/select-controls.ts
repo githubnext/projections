@@ -1,22 +1,22 @@
 // Controls that select an item and still take keyboard focus.
 import {describe, visible} from './paint.js'
 
-const focusable = '[tabindex]:not([tabindex^="-"]), button:not([disabled]), a[href], input, select, textarea, summary'
+const candidates = '[aria-pressed], [data-projections-select], button[data-entity-id], [role="button"][data-entity-id]'
 
 /**
  * Controls in the tab order that select an item: those that say whether it is selected (`aria-pressed`), those marked
- * as selecting (`data-projections-select`), and buttons that are the item themselves. A control that is its own action
- * (a toggle, a choice of revision) is marked `data-projections-action` and passed by, as are disabled, inert and unseen
- * ones. In a view where nothing can be selected, there should be none.
+ * as selecting (`data-projections-select`), and buttons that are the item themselves, in the tab order (a `tabIndex` of 0
+ * or more and not disabled), whatever ARIA says. A control that is its own action (a toggle, a choice of revision) is
+ * marked `data-projections-action` and passed by, as are inert and unseen ones. In a view where nothing can be
+ * selected, there should be none.
  */
 export function focusableSelectControls(): string[] {
-  return [...document.querySelectorAll(focusable)]
+  return [...document.querySelectorAll<HTMLElement | SVGElement>(candidates)]
     .filter(
       element =>
-        !element.closest('[data-projections-action], [inert], [aria-disabled="true"]') &&
-        (element.hasAttribute('aria-pressed') ||
-          element.hasAttribute('data-projections-select') ||
-          (element.hasAttribute('data-entity-id') && (element.tagName === 'BUTTON' || element.getAttribute('role') === 'button'))) &&
+        element.tabIndex >= 0 &&
+        !element.matches(':disabled') &&
+        !element.closest('[data-projections-action], [inert]') &&
         visible(element),
     )
     .map(element => {

@@ -187,7 +187,7 @@ async function rerunCustom(
   return {...value, before, after, comparison}
 }
 
-/** Verifies a comparison by the default comparator: the same build, rerun, must reproduce it. */
+/** Verifies a comparison by the default comparator: the same build, rerun, must reproduce it; another build's is checked against its extractions. */
 async function rerunDefault(
   value: ComparisonDocument,
   engine: ProjectionEngine,
@@ -197,11 +197,19 @@ async function rerunDefault(
   const defaultComparatorOptions = typeof comparator === 'object' ? comparator.options : undefined
   const defaultComparator = await engine.defaultComparator()
   if (value.comparator.digest !== defaultComparator.digest) {
-    throw new ArtifactError(
-      'ARTIFACT_COMPARATOR',
-      '/comparator/digest',
-      'The comparison was produced by a different build of the default comparator; compare the extractions again',
-    )
+    // Another build's default comparator (a document another CLI version saved) can't be rerun here. Its changes are
+    // still checked against its extractions, as a custom comparator's are, so they can't hide or invent any; the CLI
+    // that serves it says so in a notice.
+    try {
+      const comparison = await engine.validateComparison(before.extraction, after.extraction, value.comparison)
+      return {...value, before, after, comparison}
+    } catch (error) {
+      throw new ArtifactError(
+        'ARTIFACT_COMPARISON',
+        '/comparison',
+        `Saved comparison is inconsistent with its extractions: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
   }
   // Comparators are deterministic: rerun rather than trust the saved claims.
   const comparison = await engine.compare(before.extraction, after.extraction, defaultComparatorOptions ?? {})

@@ -14,17 +14,43 @@ export interface Entry {
   subpath: string
   file: string
 }
-/** Adds a subpath's entry point: the first of `relative` and then `fallbacks` (repository-relative) the program has. */
-type Add = (pkg: Package, subpath: string, relative: string, fallbacks?: string[]) => void
+/** A subpath's entry point: the first of `relative` and then `fallbacks` (repository-relative) the program has. */
+type Resolve = (pkg: Package, subpath: string, relative: string, fallbacks?: string[]) => string
 
-/** The conditions' targets, preferring `types` where a condition object names it. */
-function targets(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value)) return value.flatMap(targets)
+/**
+ * Whether a condition chooses a module format or its types rather than an environment: these don't label an entry.
+ * The rest (`react-server`, `node`, `browser`, `development`) name environments that can see a different module.
+ */
+const format = (condition: string): boolean =>
+  ['import', 'require', 'module', 'module-sync', 'default', 'types'].includes(condition) || condition.startsWith('types@')
+
+/** Targets a subpath reaches under some environment conditions (none for its default). */
+interface Branch {
+  conditions: string[]
+  targets: string[]
+}
+
+/**
+ * The targets each set of environment conditions reaches, preferring `types` among the format conditions where a
+ * condition object names it. TypeScript stops at the first matching key, so an environment condition after `types`
+ * or `default` is never reached and adds nothing.
+ */
+function branches(value: unknown, conditions: string[] = []): Branch[] {
+  if (typeof value === 'string') return [{conditions, targets: [value]}]
+  if (Array.isArray(value)) return value.flatMap(item => branches(item, conditions))
   if (typeof value !== 'object' || value === null) return []
-  const conditions = value as Record<string, unknown>
-  if (conditions.types !== undefined) return targets(conditions.types)
-  return Object.values(conditions).flatMap(targets)
+  const keys = Object.entries(value as Record<string, unknown>)
+  const types = (value as Record<string, unknown>).types
+  const formats =
+    types !== undefined
+      ? branches(types, conditions)
+      : keys.filter(([key]) => format(key)).flatMap(([, item]) => branches(item, conditions))
+  const last = keys.findIndex(([key]) => key === 'types' || key === 'default')
+  const environments = keys
+    .slice(0, last === -1 ? undefined : last)
+    .filter(([key]) => !format(key))
+    .flatMap(([key, item]) => branches(item, [...conditions, key]))
+  return [...formats, ...environments]
 }
 
 /** A package's public subpaths and their targets, from `exports`, or `types`/`typings`. */
@@ -43,7 +69,15 @@ function mappings(manifest: Record<string, unknown>): [string, unknown][] {
  * Every program source a wildcard export target matches, as its own subpath. As in Node's subpath patterns, the
  * subpath has one `*`, and every `*` in the target stands for the same text, which takes the subpath's `*`'s place.
  */
-function addWildcard(project: Project, add: Add, pkg: Package, subpath: string, target: string, relative: string, layout: Layout[]): void {
+function addWildcard(
+  project: Project,
+  add: (subpath: string, relative: string) => void,
+  pkg: Package,
+  subpath: string,
+  target: string,
+  relative: string,
+  layout: Layout[],
+): void {
   const [head, tail, ...more] = subpath.split('*')
   if (tail === undefined || more.length) {
     throw new Error(
@@ -66,29 +100,70 @@ function addWildcard(project: Project, add: Add, pkg: Package, subpath: string, 
       const replacement = file.slice(pieces[0]!.length, pieces[0]!.length + (file.length - fixed) / (pieces.length - 1))
       if (pieces.join(replacement) !== file) continue
       matched = true
-      add(pkg, `${head}${slash(replacement)}${tail}`, slash(path.relative(project.root, source.fileName)))
+      add(`${head}${slash(replacement)}${tail}`, slash(path.relative(project.root, source.fileName)))
     }
     if (matched) return
   }
   throw new Error(`Package export wildcard ${code(target)} matched no program sources; set \`inputs.entrypoints\``)
 }
 
-function addPackage(project: Project, add: Add, pkg: Package, layout: Layout[]): void {
+const same = (one: Set<string>, other: Set<string>): boolean => one.size === other.size && [...one].every(file => other.has(file))
+
+/**
+ * A package's entries. Format conditions (`import`, `require`) reaching different sources are combined under the
+ * subpath, as are environment conditions when every condition reaches the same sources. Otherwise an environment
+ * condition (`react-server`) whose sources differ from those of the conditions enclosing it (or the default) is its
+ * own entry, labelled with its conditions: `./query (react-server)`.
+ */
+function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: Package, layout: Layout[]): void {
   const exports = pkg.manifest.exports
   for (const [subpath, value] of mappings(pkg.manifest)) {
     if (value === null) continue
-    const all = [...new Set(targets(value))].toSorted()
-    if (!all.length) throw new Error(`Unsupported package exports for ${code(pkg.name)} ${code(subpath)}; set \`inputs.entrypoints\``)
-    // A subpath that exports only data or styles (`./package.json`, `./styles.css`) has no API.
-    const paths = all.filter(codeTarget)
+    const found = branches(value)
+    if (!found.some(branch => branch.targets.length)) {
+      throw new Error(`Unsupported package exports for ${code(pkg.name)} ${code(subpath)}; set \`inputs.entrypoints\``)
+    }
     const fallbacks = typesVersionTargets(pkg.manifest, subpath).map(target => slash(path.join(pkg.directory, target)))
-    for (const target of paths) {
-      if (!target.startsWith('./') && exports !== undefined) {
-        throw new Error(`Package export ${code(pkg.name)} ${code(subpath)} must be repository-local; set \`inputs.entrypoints\``)
+    // Each set of conditions' sources, by the concrete subpath (a wildcard's match) they are for.
+    const surfaces = new Map<string, {conditions: string[]; files: Map<string, Set<string>>}>()
+    for (const {conditions, targets} of found) {
+      const key = JSON.stringify(conditions)
+      const surface = surfaces.get(key) ?? {conditions, files: new Map<string, Set<string>>()}
+      surfaces.set(key, surface)
+      const put = (concrete: string, file: string): void => {
+        surface.files.set(concrete, (surface.files.get(concrete) ?? new Set()).add(file))
       }
-      const relative = slash(path.join(pkg.directory, target))
-      if (target.includes('*')) addWildcard(project, add, pkg, subpath, target, relative, layout)
-      else add(pkg, subpath, relative, fallbacks)
+      // A subpath that exports only data or styles (`./package.json`, `./styles.css`) has no API.
+      for (const target of [...new Set(targets)].toSorted().filter(codeTarget)) {
+        if (!target.startsWith('./') && exports !== undefined) {
+          throw new Error(`Package export ${code(pkg.name)} ${code(subpath)} must be repository-local; set \`inputs.entrypoints\``)
+        }
+        const relative = slash(path.join(pkg.directory, target))
+        if (target.includes('*')) {
+          addWildcard(project, (concrete, file) => put(concrete, resolve(pkg, concrete, file)), pkg, subpath, target, relative, layout)
+        } else put(subpath, resolve(pkg, subpath, relative, fallbacks))
+      }
+    }
+    const all = [...surfaces.values()].toSorted((one, other) => one.conditions.length - other.conditions.length)
+    for (const concrete of new Set(all.flatMap(surface => [...surface.files.keys()]))) {
+      const reached = all.filter(surface => surface.files.has(concrete))
+      const files = (surface: (typeof all)[number]): Set<string> => surface.files.get(concrete)!
+      const push = (label: string, sources: Set<string>): void => {
+        for (const file of sources) entries.push({pkg, subpath: label, file})
+      }
+      if (reached.every(surface => same(files(surface), files(reached[0]!)))) {
+        push(concrete, files(reached[0]!))
+        continue
+      }
+      for (const surface of reached) {
+        const enclosing = reached.filter(
+          other =>
+            other.conditions.length < surface.conditions.length &&
+            other.conditions.every((condition, index) => surface.conditions[index] === condition),
+        )
+        if (enclosing.some(other => same(files(other), files(surface)))) continue
+        push(surface.conditions.length ? `${concrete} (${surface.conditions.join(', ')})` : concrete, files(surface))
+      }
     }
   }
 }
@@ -98,7 +173,7 @@ export function apiEntries(project: Project): Entry[] {
   const entries: Entry[] = []
   const layout = layouts(project)
   const inProgram = (candidate: string): boolean => project.sources.some(item => native(item.source.fileName) === candidate)
-  const add: Add = (pkg, subpath, relative, fallbacks = []) => {
+  const resolve: Resolve = (pkg, subpath, relative, fallbacks = []) => {
     const absolute = path.resolve(project.root, relative)
     // An output file that isn't there (an unbuilt `dist/index.d.mts`) is found by the source the tsconfig builds it from.
     const candidates = [
@@ -119,16 +194,19 @@ export function apiEntries(project: Project): Entry[] {
           : `Public API entrypoint ${code(relative)} for ${code(pkg.name)} (${code(subpath)}) is missing or outside the selected tsconfig program. Set \`inputs.entrypoints\` to source entrypoints or include its declarations.`,
       )
     }
-    entries.push({pkg, subpath, file})
+    return file
   }
   if (explicit !== undefined) {
     const mapping = Array.isArray(explicit)
       ? strings(explicit, 'inputs.entrypoints').map(file => ['.', file] as const)
       : (Object.entries(record(explicit, 'inputs.entrypoints')) as [string, string][])
-    for (const [subpath, relative] of mapping) add(owner(project, path.resolve(project.root, relative)), subpath, relative)
+    for (const [subpath, relative] of mapping) {
+      const pkg = owner(project, path.resolve(project.root, relative))
+      entries.push({pkg, subpath, file: resolve(pkg, subpath, relative)})
+    }
     return entries
   }
-  for (const pkg of project.packages) addPackage(project, add, pkg, layout)
+  for (const pkg of project.packages) addPackage(project, resolve, entries, pkg, layout)
   if (!entries.length) {
     throw new Error(
       'Cannot identify the public API. Define `package.json` `exports` or `types`, or `inputs.entrypoints` (an array of paths or a subpath-to-path object).',

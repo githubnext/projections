@@ -1035,6 +1035,49 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
 }
 
 #[test]
+fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let schema = "model User {\n  id Int @id\n}\n";
+    fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "posts", 7, "Add posts", || {
+        fs::write(
+            root.join("prisma/schema.prisma"),
+            format!("{schema}model Post {{\n  id Int @id\n}}\n"),
+        )
+        .unwrap();
+    });
+    // A generated schema: far more models than a picture can show readably.
+    merge(root, "generated", 8, "Generate tables", || {
+        let generated: String = (0..250).map(|index| format!("model Table{index} {{\n  id Int @id\n}}\n")).collect();
+        let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
+        fs::write(root.join("prisma/schema.prisma"), format!("{current}{generated}")).unwrap();
+    });
+
+    let output = cli(root, &["adopt", "prisma-schema", "--bookmarks", "1", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    // The most-changed readable change is bookmarked instead.
+    assert_eq!(adopted["bookmarked"][0]["id"], "prisma-schema-pr-7", "{adopted}");
+    assert_eq!(adopted["bookmarked"].as_array().unwrap().len(), 1);
+    let skipped = &adopted["skipped"][0];
+    assert_eq!(
+        (
+            skipped["projection"].as_str(),
+            skipped["change"]["number"].as_u64(),
+            skipped["reason"].as_str()
+        ),
+        (Some("prisma-schema"), Some(8), Some("changes")),
+        "{adopted}"
+    );
+    assert!(skipped["changes"].as_u64().unwrap() > 200, "{adopted}");
+    assert!(stderr.contains("skipped #8 for prisma-schema: it changed "), "{stderr}");
+}
+
+#[test]
 fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     let repo = repository(None);
     let root = repo.path();
@@ -1057,6 +1100,7 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--json"]))).unwrap();
     assert_eq!(adopted["written"], true);
     assert_eq!(adopted["bookmarked"][0]["id"], "prisma-schema-pr-7");
+    assert!(adopted["skipped"].as_array().unwrap().is_empty(), "{adopted}");
     let definition = read(root, ".github/projections/prisma-schema.json");
     assert_eq!(definition["extractor"], "prisma-schema");
     // The bookmark runs like any other.

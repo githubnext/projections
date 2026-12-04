@@ -220,7 +220,13 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
       outcome.status === 'single'
         ? {mode: 'extraction', extraction: outcome.document.extraction}
         : outcome.status === 'compared'
-          ? {mode: 'comparison', before: outcome.before.extraction, after: outcome.after.extraction, comparison: outcome.result.comparison}
+          ? {
+              mode: 'comparison',
+              before: outcome.before.extraction,
+              after: outcome.after.extraction,
+              comparison: outcome.result.comparison,
+              review: outcome.result.review,
+            }
           : undefined,
     [outcome],
   )

@@ -101,7 +101,9 @@ example with tests.
   Engine's strict parser, which rejects duplicate keys and unsafe numbers.
 - `extraction`, `relationship`, `key`, `stable`, `exported` and friends: build
   extractions with stable, escaped identities; `normalize_extraction` checks and
-  normalizes an extraction your data holds, such as a fixture.
+  normalizes an extraction your data holds, such as a fixture, and `review` is
+  the Engine's review of a comparison it holds (whether it changed and how many
+  changes are reviewable), to record rather than count its `changes`.
 - `Scratch`: a private build directory inside the examined revision.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, and `golden` compares JSON with a

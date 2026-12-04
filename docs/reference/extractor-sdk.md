@@ -322,6 +322,20 @@ with `.` segments dropped). Fails if `relative` does not stay within the
 repository. Like `relative_path`, it treats `\` as a separator only on
 Windows and keeps it as part of the file name elsewhere.
 
+### `review`
+
+```rust
+pub fn review(comparison: &Value) -> Result<Value>
+```
+
+The Engine's review of a comparison (`comparison/v0`): `{status, reviewable,
+content, identity, variation}`, whether it changed and how many of its
+changes are reviewable, the count every view shows. For an extractor whose
+data holds comparisons, such as fixtures: record it beside the comparison
+rather than counting `changes`, which also lists changes that only varied
+within tolerance. Fails with the Engine's diagnostics when a change has no
+valid `status`, `correspondence` or `varied`.
+
 ### `run`
 
 ```rust

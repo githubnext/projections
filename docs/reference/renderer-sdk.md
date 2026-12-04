@@ -87,7 +87,7 @@ What `embedRenderer` runs and how it reports back.
 | Member | Signature | Description |
 |---|---|---|
 | `colorMode` | `"colorMode"?: ColorMode` | The color mode its document paints before `init`, so its first paint matches; default `init`'s, else light. |
-| `init` | `"init": RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" \| "diff" \| "side-by-side" \| "swipe"; "mode": "comparison" } \| RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } \| { (capabilities: RendererCapabilities): InitPayload }` | What the nested renderer presents, and its environment; `sizing` defaults to `fill`, the frame's own size. A function is called with the renderer's capabilities once it is ready, to choose for them (diff or animated). |
+| `init` | `"init": RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" \| "diff" \| "side-by-side" \| "swipe"; "mode": "comparison"; "review"?: ComparisonReview } \| RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } \| { (capabilities: RendererCapabilities): InitPayload }` | What the nested renderer presents, and its environment; `sizing` defaults to `fill`, the frame's own size. A function is called with the renderer's capabilities once it is ready, to choose for them (diff or animated). |
 | `onFailure` | `"onFailure"?: { (message: string): void }` | Called once when the frame can't run: the host refused its document, or it never became ready. |
 | `onMessage` | `"onMessage"?: { (message: RendererMessage): void }` | Each valid message the nested renderer sends, after `embedRenderer` has handled it (`ready`, `rendered`, `height` and nested `document-request`s are handled; a host can follow `select`, `hover`, `error` and the rest). |
 | `options` | `"options"?: RendererOptions` | Its settings, as `options` would carry them. |
@@ -131,7 +131,7 @@ are rounded to hundredths of a pixel.
 | `legend` | `"legend": { (legend: RendererLegend): void }` | Asks the host to draw the renderer's legend once beside the frames, with the host's design system, instead of drawing one in each pane. Items use theme tokens (preferred) or CSS colors; an empty list clears it. Throws when the legend is invalid. |
 | `observeHeight` | `"observeHeight": { (element: Element): { (): void } }` | Requests the height of `element` now and whenever it resizes. Returns a function that stops observing. |
 | `open` | `"open": { (path: string, line?: number \| undefined): void }` | Asks the host to open a repository file; the host decides whether to navigate. |
-| `rendered` | `"rendered": { (progress: number, init?: RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" \| "diff" \| "side-by-side" \| "swipe"; "mode": "comparison" } \| RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } \| undefined): void }` | Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't taken for the new one; without it, the latest `init` is assumed. |
+| `rendered` | `"rendered": { (progress: number, init?: RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" \| "diff" \| "side-by-side" \| "swipe"; "mode": "comparison"; "review"?: ComparisonReview } \| RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } \| undefined): void }` | Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't taken for the new one; without it, the latest `init` is assumed. |
 | `requestDocument` | `"requestDocument": { (name: string): Promise<string> }` | Asks the host for the document of the built-in renderer `name` (for example `graph`), to run in a frame nested in this one (`embedRenderer` does both). Resolves with its `index.html` text, as the host runs it; rejects with the host's reason when it supplies none (an unknown or custom renderer, or a host without documents), or after `rendererLimits.documentTimeoutMs` without an answer. Repeated requests for one name share one answer. |
 | `select` | `"select": { (id: null \| string, path?: string \| undefined): void }` | Reports the renderer's selection, or `null` when it clears it. `path`, an RFC 6901 pointer such as `/data/owner`, selects a property of the item (capability `properties`); it is ignored with a `null` ID and throws if invalid. |
 | `setControl` | `"setControl": { (id: string, value: ControlValue): void }` | Sets a declared control's value from the renderer's own content, as the person changed it there (a sortable column header, say). The host applies it as if they had set it in its settings and answers with `options`; it ignores a value the control doesn't accept. |
@@ -1159,6 +1159,17 @@ something, for example "api → queue (publishes)". `entityLabel` looks up an
 entity's label in the extraction the relationship comes from; endpoints it
 doesn't know show their IDs.
 
+### `reviewSentence`
+
+```ts
+reviewSentence(review: Pick<ComparisonReview, "reviewable">): string
+```
+
+A comparison's review in words, the one count of changes every view shows: its reviewable changes ("1 change",
+"1,234 changes"), or "No changes" when nothing is reviewable, even if some values varied within tolerance. Read the
+review the engine made (`ProjectionEngine.review`, a host's `ViewSubject.review`, a renderer's `init.review`) rather
+than counting `comparison.changes`, which also lists changes that only varied within tolerance.
+
 ### `RowContext`
 
 ```ts
@@ -1957,7 +1968,7 @@ Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
 ### `HostEnvelope`
 
 ```ts
-type HostEnvelope = Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | Envelope & { "height": number; "type": "viewport"; "width": number } | Envelope & { "id": null | string; "path"?: string; "type": "select" } | Envelope & { "id": null | string; "type": "hover" } | Envelope & { "id": string; "type": "action" } | Envelope & { "items": Array<AnnotationMark>; "type": "annotations" } | Envelope & { "options": RendererOptions; "type": "options" } | Envelope & { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | Envelope & { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | Envelope & { "type": "environment" } & RendererEnvironment | Envelope & { "type": "filter" } & FilterPayload | Envelope & { "type": "progress" } & ProgressPayload | Envelope & { "type": "scroll" } & ScrollPosition
+type HostEnvelope = Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | Envelope & { "height": number; "type": "viewport"; "width": number } | Envelope & { "id": null | string; "path"?: string; "type": "select" } | Envelope & { "id": null | string; "type": "hover" } | Envelope & { "id": string; "type": "action" } | Envelope & { "items": Array<AnnotationMark>; "type": "annotations" } | Envelope & { "options": RendererOptions; "type": "options" } | Envelope & { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | Envelope & { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | Envelope & { "type": "environment" } & RendererEnvironment | Envelope & { "type": "filter" } & FilterPayload | Envelope & { "type": "progress" } & ProgressPayload | Envelope & { "type": "scroll" } & ScrollPosition
 ```
 
 A host message as posted to the frame: the message with the protocol version and channel.
@@ -1965,7 +1976,7 @@ A host message as posted to the frame: the message with the protocol version and
 ### `HostMessage`
 
 ```ts
-type HostMessage = { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
+type HostMessage = { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
 ```
 
 Every message a host sends a renderer, without its envelope (`HostEnvelope`), as `parseHostMessage` accepts it.
@@ -2055,12 +2066,21 @@ The theme token that holds an icon's image, `icon-<name>` (`iconToken`).
 ### `InitPayload`
 
 ```ts
-type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": X; "before": X; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": X; "mode": "extraction" }
+type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": X; "before": X; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": X; "mode": "extraction" }
 ```
 
 What the host sends a renderer to present. `X` is the extraction type: a renderer that declares what it
 accepts (`RendererManifest.accepts`) can narrow it, with `AcceptedExtraction`, to the typed extractions
 the engine guarantees. Every entity and relationship carries `data`, `{}` when the extraction omits it.
+
+### `isComparisonReview`
+
+```ts
+isComparisonReview(value: unknown): value is ComparisonReview
+```
+
+Whether a value is a comparison's review as the engine makes it (`ComparisonReview`, a comparison `init`'s
+`review`): its four counts, and a `status` that agrees with them (`changed` exactly when a change is reviewable).
 
 ### `isControlValue`
 
@@ -2195,7 +2215,7 @@ known types and icons, defaults that are valid values.
 ### `parseHostMessage`
 
 ```ts
-parseHostMessage(value: unknown, channel: string): undefined | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
+parseHostMessage(value: unknown, channel: string): undefined | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
 ```
 
 Validates the shape of a host-to-renderer message. Documents inside `init`
@@ -2787,7 +2807,7 @@ The extraction a renderer that accepts `A` receives: any extraction when it decl
 ### `isDiff`
 
 ```ts
-isDiff(init: RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | undefined): false | true
+isDiff(init: RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | undefined): false | true
 ```
 
 Whether the host presents this comparison in `diff` mode: one static frame, no `progress`.
@@ -2814,7 +2834,7 @@ The host state `useRenderer` keeps, each field as the host last sent it.
 | `environment` | `"environment": RendererEnvironment \| undefined` | The theme, motion preference, locale and pane from `init` or a later `environment`; undefined until `init`. |
 | `filter` | `"filter": FilterPayload \| undefined` | The host's scope, summary filter and find (capability `filter`); undefined until it sends one. Kept from the first message: a host sends the filter it has chosen right after `init`, before a later subscriber could see it. |
 | `hovered` | `"hovered": null \| string` | The entity the host says is hovered in any pane, or `null`. |
-| `init` | `"init": RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": X; "before": X; "comparison": Comparison; "comparisonMode"?: "animated" \| "diff" \| "side-by-side" \| "swipe"; "mode": "comparison" } \| RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": X; "mode": "extraction" } \| undefined` | The extraction or comparison to present; undefined until the host sends `init`, or when the renderer doesn't accept it. |
+| `init` | `"init": RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": X; "before": X; "comparison": Comparison; "comparisonMode"?: "animated" \| "diff" \| "side-by-side" \| "swipe"; "mode": "comparison"; "review"?: ComparisonReview } \| RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": X; "mode": "extraction" } \| undefined` | The extraction or comparison to present; undefined until the host sends `init`, or when the renderer doesn't accept it. |
 | `options` | `"options": RendererOptions` | The host's latest `options` (control values by ID); `{}` until it sends any. Prefer `controlValues`. |
 | `progress` | `"progress": ProgressPayload` | The position to draw. `{progress: 1, highlighting: 0, direction: 1}` until the host sends one and for an extraction; `{progress: 1, highlighting: 1, direction: 1}` for a comparison in diff mode until the host sends one. |
 | `selection` | `"selection": null \| string` | The item the host selected, or `null`; the renderer's own `client.select` calls don't change it. |

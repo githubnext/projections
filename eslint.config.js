@@ -216,12 +216,14 @@ export default defineConfig(
     rules: {'considered/regex-backtick': 'error'},
   },
   {
-    // Tests of GitHub Actions workflows and of prose about template literals: the literal `${` text is what they check.
+    // Tests of GitHub Actions workflows, of prose about template literals and of lint rules on code that has them: the
+    // literal `${` text is what they check.
     files: [
       'packages/cli/test/release.test.mjs',
       'packages/integrations/github-action/test/action.test.mjs',
       'packages/renderers/agentic-workflows/test/agentic-workflows.test.mjs',
       'packages/schemas/test/prose.test.mjs',
+      'tools/scripts/engine-contracts.test.mjs',
     ],
     rules: {'no-template-curly-in-string': 'off'},
   },
@@ -233,8 +235,9 @@ export default defineConfig(
   {
     // Decisions the engine owns (tools/scripts/engine-contracts.mjs): the code outside it asks the engine.
     files: ['**/src/**/*.{ts,tsx,js,mjs}', 'tools/**/*.{ts,tsx,js,mjs}'],
-    // Renderers can't reach the engine from their sandboxed frames; they classify rows through the renderer SDK.
-    ignores: ['packages/engine/**', 'packages/renderers/**', 'tools/scripts/engine-contracts.test.mjs'],
+    // Renderers apply them too: they can't reach the engine from their sandboxed frames, so they read the review a host
+    // gives them (`init.review`).
+    ignores: ['packages/engine/**', 'tools/scripts/engine-contracts.test.mjs'],
     rules: {'no-restricted-syntax': engineContractsRule},
   },
   {

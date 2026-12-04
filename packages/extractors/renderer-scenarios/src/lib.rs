@@ -1,11 +1,12 @@
 //! Renderer fixture scenarios as data: every `projections.scenarios` document
 //! in the revision, each scenario with the renderer that draws it and its
-//! synthetic extraction, or its before and after and their comparison. The
-//! `gallery` renderer presents them, nested; nothing here runs repository code.
+//! synthetic extraction, or its before and after, their comparison and the
+//! Engine's review of it. The `gallery` renderer presents them, nested;
+//! nothing here runs repository code.
 
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::{
-    ComparisonRequest, Context, Descriptor, Trust, extraction, glob, globs, key, normalize_extraction, object, relationship,
+    ComparisonRequest, Context, Descriptor, Trust, extraction, glob, globs, key, normalize_extraction, object, relationship, review,
 };
 use regex::Regex;
 use serde_json::{Map, Value, json};
@@ -210,6 +211,7 @@ impl Document<'_> {
                 data.insert("mode".into(), json!("comparison"));
                 data.insert("before".into(), before);
                 data.insert("after".into(), after);
+                data.insert("review".into(), review(&comparison)?);
                 data.insert("comparison".into(), comparison);
                 data.insert("comparator".into(), json!(comparator));
             }

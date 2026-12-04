@@ -7,4 +7,58 @@ definitions into [`packages/schemas/schemas/cli/screenshot/v0.json`](../../../pa
 
 ## Document
 
-Type: object or object or object.
+Type: [`rendered`](#rendered) or [`page`](#page) or [`refusal`](#refusal).
+
+## Definitions
+
+### `rendered`
+
+A projection rendered by its renderer.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `format` | `"projections.screenshot"` | Yes |  |
+| `version` | `0` | Yes |  |
+| `projection` | any | Yes | The projection drawn. |
+| `scenario` | any | Yes | The scenario drawn, or `null`. |
+| `before` | any | Yes | The revision before, or `null`. |
+| `after` | any | Yes | The revision after, or `null` for a scenario. |
+| `mode` | string or null | Yes |  |
+| `progress` | any | Yes | The comparison progress drawn. |
+| `theme` | string | Yes |  |
+| `width` | integer | Yes | At least 0. At most 9007199254740991. |
+| `height` | integer | Yes | At least 0. At most 9007199254740991. |
+| `notices` | array of string | Yes |  |
+| `bytes` | integer | Yes | At least 0. At most 9007199254740991. |
+| `defaults` | string |  | Which of the projection and revisions came from what the viewer shows. |
+
+No other properties are allowed.
+
+### `page`
+
+The viewer's page, captured with `--page`.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `format` | `"projections.screenshot"` | Yes |  |
+| `version` | `0` | Yes |  |
+| `page` | `true` | Yes |  |
+| `viewer` | string | Yes |  |
+| `projection` | string | Yes |  |
+| `theme` | string | Yes |  |
+| `width` | integer | Yes | At least 0. At most 9007199254740991. |
+| `height` | integer | Yes | At least 0. At most 9007199254740991. |
+| `notices` | array of string | Yes |  |
+| `bytes` | integer | Yes | At least 0. At most 9007199254740991. |
+
+No other properties are allowed.
+
+### `refusal`
+
+The viewer refused; the command fails. It has no `format`.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `error` | string | Yes |  |
+
+No other properties are allowed.

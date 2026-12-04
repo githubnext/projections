@@ -28,31 +28,30 @@
     "environment": {"$ref": "#/$defs/environment"}
   },
   "$defs": {
+    "workspaceStrategy": {
+      "description": "The workspace strategy in effect, where it was set, and why.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strategy", "source", "reason"],
+      "properties": {
+        "strategy": {"enum": ["fresh", "worktree", "clone", "sparse", "none"]},
+        "source": {"enum": ["flag", "config", "environment", "automatic"]},
+        "reason": {"type": "string"}
+      }
+    },
+    "workspaceError": {
+      "description": "Why the workspace strategy couldn't be chosen.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {"error": {"type": "string"}}
+    },
     "environment": {
       "type": "object",
       "additionalProperties": false,
       "required": ["workspace"],
       "properties": {
-        "workspace": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["strategy", "source", "reason"],
-              "properties": {
-                "strategy": {"enum": ["fresh", "worktree", "clone", "sparse", "none"]},
-                "source": {"enum": ["flag", "config", "environment", "automatic"]},
-                "reason": {"type": "string"}
-              }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["error"],
-              "properties": {"error": {"type": "string"}}
-            }
-          ]
-        },
+        "workspace": {"anyOf": [{"$ref": "#/$defs/workspaceStrategy"}, {"$ref": "#/$defs/workspaceError"}]},
         "workspaces": {
           "type": "array",
           "items": {

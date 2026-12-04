@@ -38,7 +38,10 @@
       "additionalProperties": false,
       "required": ["projection", "status"],
       "properties": {
-        "projection": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "projection": {
+          "description": "The projection, as given: a failed row keeps an ID that names no definition.",
+          "type": "string"
+        },
         "status": {"$ref": "#/$defs/projectionStatus"},
         "requiresTrust": {"type": "boolean"},
         "error": {"description": "Why it was skipped or failed.", "type": "string"},

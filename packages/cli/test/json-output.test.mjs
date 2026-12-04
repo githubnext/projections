@@ -3,7 +3,7 @@
 // here until its TypeBox source (packages/schemas/src/typebox/cli.ts) changes with it.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile} from 'node:fs/promises'
+import {cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test, {after} from 'node:test'
@@ -14,6 +14,7 @@ import {commit, fixture} from './repository.mjs'
 
 const executable = fileURLToPath(new URL(`../dist/projections${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url))
 const schemas = fileURLToPath(new URL('../../schemas/schemas/', import.meta.url))
+const priorityOrder = fileURLToPath(new URL('../../../examples/comparators/priority-order/', import.meta.url))
 const host = 'https://schemas.projections.githubnext.com/'
 
 const ajv = new Ajv2020({allErrors: true, strictTuples: false})
@@ -107,6 +108,9 @@ test('explore, sweep and adopt print their documents', async () => {
   assert.ok(candidate, 'a candidate to adopt')
   conforms('cli/adopt', await ok(root, ['adopt', candidate.id, '--dry-run', '--json', '--bookmarks', '1', '--last', '2']))
   conforms('cli/adopt', await ok(root, ['adopt', candidate.id, '--json', '--bookmarks', '0']))
+  // A requested ID that names no projection is a failed row that keeps it.
+  const unknown = conforms('cli/sweep', (await run(root, ['explore', '--sweep', '-p', 'bad/id', '--json', '--last', '2'])).stdout)
+  assert.equal(unknown.projections[0].status, 'failed')
 })
 
 test('check, doctor, prepare and the workspaces print their documents', async () => {
@@ -120,6 +124,22 @@ test('check, doctor, prepare and the workspaces print their documents', async ()
   conforms('cli/workspaces', await ok(root, ['workspace', 'list', '--json']))
   conforms('cli/doctor', (await run(root, ['doctor', '--json'])).stdout)
   conforms('cli/workspace-clean', await ok(root, ['workspace', 'clean', '--json']))
+  // A custom comparator's tests: their cases, coverage and the snapshot --update writes, and a comparator without tests.
+  const projections = path.join(root, '.github', 'projections')
+  await cp(priorityOrder, projections, {recursive: true, filter: source => !source.endsWith('README.md')})
+  await rm(path.join(projections, 'snapshots'), {recursive: true})
+  await cp(path.join(projections, 'priority-order.comparator.yaml'), path.join(projections, 'untested.comparator.yaml'))
+  const comparator = file => ({file: `.github/projections/${file}`, options: {priority: ['package:@acme/core']}})
+  const definition = (id, file) => ({id, extractor: 'repository-map', renderer: 'graph', comparator: comparator(file)})
+  await writeFile(path.join(projections, 'ordered.json'), JSON.stringify(definition('ordered', 'priority-order.comparator.yaml')))
+  await writeFile(path.join(projections, 'untested.json'), JSON.stringify(definition('untested', 'untested.comparator.yaml')))
+  const tested = conforms(
+    'cli/check',
+    (await run(root, ['check', '--json', '--no-render', '--update', '--coverage', '-p', 'ordered', '-p', 'untested'])).stdout,
+  )
+  const steps = tested.projections.flatMap(projection => projection.steps).filter(step => step.file)
+  assert.ok(steps.some(step => step.cases?.length && step.coverage && step.written))
+  assert.ok(steps.some(step => step.status === 'warn'))
   // An invalid definition file is its own entry.
   await writeFile(path.join(root, '.github', 'projections', 'broken.json'), '{"id": "broken"}')
   const broken = conforms('cli/check', (await run(root, ['check', '--json', '--no-render', '-p', 'broken'])).stdout)
@@ -134,6 +154,9 @@ test('list, batches, bookmarks, saved documents, validate, extractors and errors
   conforms('cli/batch', await ok(root, ['compare', `${before}..${head}`, '--all', '--json', '--trust']))
   conforms('bookmarks', await ok(root, ['bookmark', 'list', '--json']))
   conforms('cli/batch', await ok(root, ['bookmark', 'run', '--json', '--trust']))
+  // A requested bookmark that doesn't exist is an error result that keeps its name.
+  const missing = conforms('cli/batch', (await run(root, ['bookmark', 'run', 'bad/id', '--json'])).stdout)
+  assert.equal(missing.results[0].status, 'error')
   conforms('extraction-document', await ok(root, ['show', head, '-p', 'files', '--json']))
   const comparison = conforms('comparison-document', await ok(root, ['compare', `${middle}..${head}`, '-p', 'files', '--json']))
   const saved = path.join(root, 'saved.json')
@@ -184,13 +207,19 @@ test('the viewer commands print their documents', async t => {
   conforms('cli/view', await ok(root, ['view', 'show', '-p', 'files', '--json']))
   conforms('cli/view', await ok(root, ['view', 'current', '--json']))
   conforms('cli/view', await ok(root, ['view', 'refresh', '--json']))
-  // Where no browser can run (Chrome refuses to as root), the renderer's screenshot prints the refusal its schema
-  // allows and the page's prints nothing.
+  // Both captures must succeed wherever a browser can run. Only where none can (none is installed, or Chrome refuses
+  // to run as root) may they fail: the renderer's then prints the refusal its schema allows, the page's nothing.
+  const unavailable = /No Chrome, Chromium or Edge|Chrome won't run as root/u
   for (const page of [[], ['--page']]) {
     const image = path.join(root, '..', `screenshot-${path.basename(root)}-${page.length}.png`)
     t.after(() => rm(image, {force: true}))
-    const {stdout, failed} = await run(root, ['view', 'screenshot', '--out', image, ...page, '--json'])
-    if (stdout || !failed) conforms('cli/screenshot', stdout)
+    const {stdout, stderr, failed} = await run(root, ['view', 'screenshot', '--out', image, ...page, '--json'])
+    if (!failed) {
+      assert.equal(conforms('cli/screenshot', stdout).format, 'projections.screenshot')
+      continue
+    }
+    assert.match(`${stdout}${stderr}`, unavailable, `view screenshot ${page.join(' ')} failed with a browser available`)
+    if (stdout) conforms('cli/screenshot', stdout)
   }
 })
 

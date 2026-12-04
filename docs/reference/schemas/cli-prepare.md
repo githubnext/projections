@@ -16,6 +16,34 @@ definitions into [`packages/schemas/schemas/cli/prepare/v0.json`](../../../packa
 | `root` | string | Yes | Where the steps ran. |
 | `strategy` | `"worktree"` or `"clone"` or `"sparse"` |  | The workspace's strategy, for a commit. |
 | `notes` | array of string |  |  |
-| `steps` | array of object or object | Yes |  |
+| `steps` | array of [`currentStep`](#currentstep) or [`ranStep`](#ranstep) | Yes |  |
+
+No other properties are allowed.
+
+## Definitions
+
+### `currentStep`
+
+Unchanged keys: not run.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | Yes |  |
+| `key` | string | Yes |  |
+| `status` | `"current"` | Yes |  |
+
+No other properties are allowed.
+
+### `ranStep`
+
+A step that ran and succeeded; a failed step fails the command.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | Yes |  |
+| `key` | string | Yes |  |
+| `status` | `"succeeded"` | Yes |  |
+| `durationMs` | integer | Yes | At least 0. At most 9007199254740991. |
+| `log` | string | Yes |  |
 
 No other properties are allowed.

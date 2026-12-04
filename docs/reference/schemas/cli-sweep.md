@@ -43,7 +43,7 @@ One projection of the sweep, and its tally over the swept changes.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `projection` | [`identifier`](definition.md#identifier) | Yes |  |
+| `projection` | string | Yes | The projection, as given: a failed row keeps an ID that names no definition. |
 | `status` | [`projectionStatus`](#projectionstatus) | Yes |  |
 | `requiresTrust` | boolean |  |  |
 | `error` | string |  | Why it was skipped or failed. |

@@ -25,7 +25,7 @@ One projection's (or bookmark's) result: its document, or why it failed.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `id` | [`identifier`](definition.md#identifier) | Yes |  |
+| `id` | string | Yes | The projection or bookmark, as requested: an error keeps an ID that names neither. |
 | `status` | `"extracted"` or `"changed"` or `"unchanged"` or `"head-only"` or `"base-only"` or `"error"` | Yes | `extracted` (show), `changed` or `unchanged` (compared), `head-only` or `base-only` (one revision defines it, shown alone), or `error`. |
 | `projectionId` | [`identifier`](definition.md#identifier) |  | A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's. |
 | `extraction` | [Saved extraction](extraction-document.md) |  |  |

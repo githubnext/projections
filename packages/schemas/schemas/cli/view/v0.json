@@ -3,8 +3,9 @@
   "$id": "https://schemas.projections.githubnext.com/cli/view/v0.json",
   "title": "CLI viewer",
   "description": "What the viewer shows and what the person selected (`projections view show|current|refresh --json`).",
-  "anyOf": [
-    {
+  "anyOf": [{"$ref": "#/$defs/nothingShown"}, {"$ref": "#/$defs/shown"}, {"$ref": "#/$defs/refusal"}],
+  "$defs": {
+    "nothingShown": {
       "description": "Nothing is shown yet.",
       "type": "object",
       "additionalProperties": false,
@@ -18,7 +19,7 @@
         "viewers": {"description": "The other viewers running."}
       }
     },
-    {
+    "shown": {
       "description": "What the viewer shows.",
       "type": "object",
       "additionalProperties": false,
@@ -134,12 +135,12 @@
         }
       }
     },
-    {
+    "refusal": {
       "description": "The viewer refused; the command fails. It has no `format`.",
       "type": "object",
       "additionalProperties": false,
       "required": ["error"],
       "properties": {"error": {"type": "string"}}
     }
-  ]
+  }
 }

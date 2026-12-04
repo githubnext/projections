@@ -25,7 +25,10 @@
       "additionalProperties": false,
       "required": ["id", "status"],
       "properties": {
-        "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "id": {
+          "description": "The projection or bookmark, as requested: an error keeps an ID that names neither.",
+          "type": "string"
+        },
         "status": {
           "description": "`extracted` (show), `changed` or `unchanged` (compared), `head-only` or `base-only` (one revision defines it, shown alone), or `error`.",
           "enum": ["extracted", "changed", "unchanged", "head-only", "base-only", "error"]

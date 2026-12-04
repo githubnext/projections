@@ -20,11 +20,33 @@ No other properties are allowed.
 
 ## Definitions
 
+### `workspaceStrategy`
+
+The workspace strategy in effect, where it was set, and why.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `strategy` | `"fresh"` or `"worktree"` or `"clone"` or `"sparse"` or `"none"` | Yes |  |
+| `source` | `"flag"` or `"config"` or `"environment"` or `"automatic"` | Yes |  |
+| `reason` | string | Yes |  |
+
+No other properties are allowed.
+
+### `workspaceError`
+
+Why the workspace strategy couldn't be chosen.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `error` | string | Yes |  |
+
+No other properties are allowed.
+
 ### `environment`
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `workspace` | object or object | Yes |  |
+| `workspace` | [`workspaceStrategy`](#workspacestrategy) or [`workspaceError`](#workspaceerror) | Yes |  |
 | `workspaces` | array of [`workspace`](cli-workspaces.md#workspace) |  |  |
 | `workspacesError` | string |  |  |
 | `declared` | string or null |  | The environment file, or `null` when none is declared. |

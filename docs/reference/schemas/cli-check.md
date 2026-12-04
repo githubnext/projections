@@ -12,7 +12,7 @@ definitions into [`packages/schemas/schemas/cli/check/v0.json`](../../../package
 | `format` | `"projections.check"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `ok` | boolean | Yes |  |
-| `projections` | array of object or object | Yes |  |
+| `projections` | array of [`projection`](#projection) or [`invalidProjection`](#invalidprojection) | Yes |  |
 
 No other properties are allowed.
 
@@ -30,6 +30,48 @@ No other properties are allowed.
 
 No other properties are allowed.
 
+### `comparatorTestDiagnostic`
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `pointer` | string | Yes |  |
+| `message` | string | Yes |  |
+| `location` | object | Yes |  |
+| `location.path` | string | Yes |  |
+| `location.line` | integer | Yes | At least 0. At most 9007199254740991. |
+| `location.column` | integer | Yes | At least 0. At most 9007199254740991. |
+
+No other properties are allowed.
+
+### `comparatorTestCase`
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | Yes |  |
+| `name` | string | Yes |  |
+| `status` | `"pass"` or `"fail"` or `"skip"` | Yes |  |
+| `location` | object | Yes |  |
+| `location.path` | string | Yes |  |
+| `location.line` | integer | Yes | At least 0. At most 9007199254740991. |
+| `location.column` | integer | Yes | At least 0. At most 9007199254740991. |
+| `failures` | array of object | Yes |  |
+| `message` | string |  | Why it failed or was skipped. |
+| `durationMs` | integer | Yes | At least 0. At most 9007199254740991. |
+
+No other properties are allowed.
+
+### `comparatorCoverage`
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `comparator` | string | Yes | The comparator file. |
+| `summary` | map of object or null | Yes | Covered of total, by category (functions, expressions, branches); `null` when nothing ran. |
+| `uncovered` | array of object |  |  |
+| `excluded` | array of object |  |  |
+| `entries` | any |  | The rules interpreter's raw coverage. |
+
+No other properties are allowed.
+
 ### `step`
 
 | Property | Type | Required | Description |
@@ -42,5 +84,38 @@ No other properties are allowed.
 | `details` | array of string |  |  |
 | `rerun` | string |  | The command that runs the failed renderer checks again. |
 | `checks` | array of [`rendererCheck`](#renderercheck) |  | Every renderer check, on a renderer step. |
+| `file` | string |  | The comparator test file, on a comparator tests step, whether or not it exists. |
+| `cases` | array of [`comparatorTestCase`](#comparatortestcase) |  |  |
+| `diagnostics` | array of [`comparatorTestDiagnostic`](#comparatortestdiagnostic) |  | Why the comparator test file is invalid. |
+| `written` | array of string |  | The snapshots `--update` wrote. |
+| `coverage` | [`comparatorCoverage`](#comparatorcoverage) |  |  |
+
+No other properties are allowed.
+
+### `projection`
+
+A projection checked: each step of its check.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `id` | [`identifier`](definition.md#identifier) | Yes |  |
+| `title` | string | Yes |  |
+| `ok` | boolean | Yes |  |
+| `steps` | array of [`step`](#step) | Yes |  |
+
+No other properties are allowed.
+
+### `invalidProjection`
+
+A definition file that failed to load.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | Yes |  |
+| `title` | string | Yes |  |
+| `path` | string | Yes |  |
+| `ok` | `false` | Yes |  |
+| `steps` | array of [`step`](#step) | Yes |  |
+| `diagnostics` | array of [`definitionDiagnostic`](cli-list.md#definitiondiagnostic) | Yes |  |
 
 No other properties are allowed.

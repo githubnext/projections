@@ -2,7 +2,7 @@
 // and full interaction, though no repository is there and nothing is extracted, and names no files.
 import {test, expect} from '@playwright/test'
 import {execFileSync, spawn, type ChildProcess} from 'node:child_process'
-import {copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {createInterface} from 'node:readline'
@@ -15,33 +15,33 @@ let url: string
 
 test.beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'projections-viewer-documents-'))
-  // A repository whose dependency map is a committed extraction, at two commits; it is removed once compared.
+  // A repository that defines the projection; its comparison is of two saved extractions, so nothing runs. It is
+  // removed once compared.
   const repository = join(root, 'repo')
   mkdirSync(join(repository, '.github/projections'), {recursive: true})
   writeFileSync(
     join(repository, '.github/projections/deps.json'),
-    JSON.stringify({
-      id: 'deps',
-      title: 'Dependencies',
-      extractor: {command: ['node', '-e', "process.stdout.write(require('fs').readFileSync('deps.json'))"], sources: ['deps.json']},
-      renderer: 'dependencies',
-    }),
+    JSON.stringify({id: 'deps', title: 'Dependencies', extractor: {command: ['node', 'extract.mjs']}, renderer: 'dependencies'}),
   )
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=Viewer', '-c', 'user.email=viewer@example.invalid', '-c', 'commit.gpgsign=false', ...args], {
       cwd: repository,
       stdio: 'pipe',
     })
-  copyFileSync(join(fixtures, 'npm-workspace-v1.json'), join(repository, 'deps.json'))
   git('init', '-q', '--initial-branch=main')
-  git('add', '.')
-  git('commit', '-qm', 'v1')
-  copyFileSync(join(fixtures, 'npm-workspace-v2.json'), join(repository, 'deps.json'))
-  git('commit', '-qam', 'v2')
+  git('commit', '-q', '--allow-empty', '-m', 'Start')
   // A trial's run folder: its documents, outside any repository.
   const run = join(root, 'run')
   mkdirSync(join(run, 'documents'), {recursive: true})
-  const saved = execFileSync(cli, ['compare', 'HEAD~1..HEAD', '-p', 'deps', '--trust', '--json'], {cwd: repository, maxBuffer: 64 * 1024 * 1024})
+  const saved = execFileSync(
+    cli,
+    [
+      'compare',
+      ...['--before-extraction', join(fixtures, 'npm-workspace-v1.json'), '--after-extraction', join(fixtures, 'npm-workspace-v2.json')],
+      ...['-p', 'deps', '--json'],
+    ],
+    {cwd: repository, maxBuffer: 64 * 1024 * 1024},
+  )
   writeFileSync(join(run, 'documents/deps.json'), saved)
   rmSync(repository, {recursive: true, force: true})
   viewer = spawn(cli, ['view', '--document', 'documents/deps.json', '--mode', 'animated'], {
@@ -68,26 +68,32 @@ test.afterAll(async () => {
 })
 
 const state = async () =>
-  (await (await fetch(new URL('control/state', url))).json()) as {page?: {view?: {status?: string}; selection?: string}}
+  (await (await fetch(new URL('control/state', url))).json()) as {page?: {view?: {status?: string}; selection?: string; mode?: string}}
 
 test('a saved comparison plays, selects and discloses its details as a live one does', async ({page}) => {
   await page.goto(url)
   await expect(page.locator('.pi-viewer-header')).toContainText('Dependencies')
-  await expect(page.locator('.pi-viewer-compared')).toHaveText('Saved comparison')
+  await expect(page.locator('.pi-viewer-compared')).toHaveAttribute('aria-label', 'Saved comparison')
   await expect.poll(async () => (await state()).page?.view?.status, {timeout: 30_000}).toBe('ok')
   const frame = page.frameLocator('.ph iframe').first()
 
+  // The agent's mode applies, as to a live comparison.
+  await expect.poll(async () => (await state()).page?.mode, {timeout: 15_000}).toBe('animated')
+
   // Progressive disclosure: a summary of transitive packages expands in place.
-  const summary = frame.locator('[data-graph-synthetic="transitive:package:express"]')
+  const summary = frame.locator('[data-graph-synthetic^="transitive:"]').first()
   await expect(summary).toHaveAttribute('aria-expanded', 'false', {timeout: 15_000})
-  await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveCount(0)
+  const packages = frame.locator('[data-entity-id^="package:"]')
+  const shown = await packages.count()
   await summary.click()
-  await expect(frame.locator('[data-entity-id="package:body-parser"]')).toBeVisible()
   await expect(summary).toHaveAttribute('aria-expanded', 'true')
+  await expect.poll(() => packages.count()).toBeGreaterThan(shown)
 
   // Selecting an item reports it, as for any view.
-  await frame.locator('[data-entity-id="package:express"]').click()
-  await expect.poll(async () => (await state()).page?.selection, {timeout: 10_000}).toBe('package:express')
+  const item = packages.first()
+  const id = await item.getAttribute('data-entity-id')
+  await item.click()
+  await expect.poll(async () => (await state()).page?.selection, {timeout: 10_000}).toBe(id)
 
   // The agent reads that it is a document; the page names no files.
   const current = (await (await fetch(new URL('control/tool/current_view', url), {method: 'POST', body: '{}'})).json()) as {

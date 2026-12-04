@@ -421,9 +421,10 @@ impl Context {
             .with_context(|| format!("Cannot read UTF-8 extractor input {relative}"))
     }
 
-    /// A JSON file of the revision, parsed by the Engine.
+    /// A JSON file of the revision, parsed by the Engine. A leading byte order
+    /// mark is ignored, as Node, npm and .NET ignore it.
     pub fn read_json(&self, relative: &str) -> Result<Value> {
-        parse_json(&self.read_source(relative)?).with_context(|| format!("Cannot read JSON input {relative}"))
+        parse_json(crate::paths::without_bom(&self.read_source(relative)?)).with_context(|| format!("Cannot read JSON input {relative}"))
     }
 
     /// The generation store's snapshot the runner handed this run
@@ -468,15 +469,17 @@ impl Context {
         }
     }
 
-    /// The base tool environment (a UTF-8 locale, UTC, `PATH` and `SystemRoot`)
-    /// plus each of `names` this process received.
+    /// The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and
+    /// the temporary directory the runner gives the extractor in `TMPDIR`, `TMP`
+    /// and `TEMP`) plus each of `names` this process received.
     pub fn environment(&self, names: &[String]) -> BTreeMap<String, String> {
         let mut environment = BTreeMap::from([
             ("LANG".into(), "C.UTF-8".into()),
             ("LC_ALL".into(), "C.UTF-8".into()),
             ("TZ".into(), "UTC".into()),
         ]);
-        for name in ["PATH", "SystemRoot"].into_iter().chain(names.iter().map(String::as_str)) {
+        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP"];
+        for name in base.into_iter().chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());
             }
@@ -529,17 +532,19 @@ impl Context {
             return;
         }
         let mut diagnostics = self.diagnostics.lock().expect("diagnostics lock");
-        if diagnostics.len() <= MAX_DIAGNOSTIC_BYTES {
-            diagnostics.push_str(text);
-            if !text.ends_with('\n') {
-                diagnostics.push('\n');
-            }
+        diagnostics.push_str(text);
+        if !text.ends_with('\n') {
+            diagnostics.push('\n');
+        }
+        // The latest are kept: a tool's error comes after its warnings.
+        if diagnostics.len() > MAX_DIAGNOSTIC_BYTES {
+            *diagnostics = crate::process::end(&diagnostics, MAX_DIAGNOSTIC_BYTES);
         }
     }
 
-    /// The diagnostics recorded so far, bounded.
+    /// The diagnostics recorded so far: their last 32 KiB.
     pub fn diagnostics(&self) -> String {
-        bounded(&self.diagnostics.lock().expect("diagnostics lock"), MAX_DIAGNOSTIC_BYTES)
+        self.diagnostics.lock().expect("diagnostics lock").clone()
     }
 }
 
@@ -575,8 +580,21 @@ pub fn execute(
     requires_trust: bool,
 ) -> Result<String> {
     let tool = argv.first().cloned().unwrap_or_default();
-    execute_reporting(cx, cwd, argv, stdin, overrides, requires_trust)
-        .with_context(|| format!("Extractor tool {tool} failed; install the selected ecosystem's required tool explicitly"))
+    execute_reporting(cx, cwd, argv, stdin, overrides, requires_trust).map_err(|error| {
+        // A tool that ran and failed said why; installing it is advice only for one that didn't start.
+        let started = !error.chain().any(|cause| {
+            cause
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied))
+        });
+        if started {
+            error.context(format!("Extractor tool {tool} failed"))
+        } else {
+            error.context(format!(
+                "Extractor tool {tool} failed; install the selected ecosystem's required tool explicitly"
+            ))
+        }
+    })
 }
 
 /// [`execute`] without its generic tool-installation advice, for helpers whose own

@@ -87,6 +87,19 @@ export const gates: Gate[] = [
     plan: () => ({commands: [npm('run', '--silent', 'check:portability')]}),
   },
   {
+    name: 'silent-failures',
+    fast: true,
+    description: 'No caught failure reads as absence beyond the probes in .silent-failures.yaml (npm run check:silent-failures)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:silent-failures')]}),
+  },
+  {
+    name: 'styles',
+    fast: true,
+    description:
+      'Host stylesheets restyle the shared stage through its paneEdge and custom properties, never with !important (npm run check:styles)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:styles')]}),
+  },
+  {
     name: 'change-hues',
     fast: true,
     description:

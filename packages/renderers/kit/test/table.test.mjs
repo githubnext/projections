@@ -3,8 +3,17 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {parseControls} from '@githubnext/projections-renderer-sdk/protocol'
-import {nextSort, parseTableSort, sortTableRows, tableSortControls, tableSortOf, tableSortValue} from '../dist/index.js'
-import {DataTable} from '../dist/react.js'
+import {
+  nextSort,
+  parseTableSort,
+  scheduleSteps,
+  sortTableRows,
+  stepHolds,
+  tableSortControls,
+  tableSortOf,
+  tableSortValue,
+} from '../dist/index.js'
+import {DataTable, useTableProps} from '../dist/react.js'
 
 const noop = () => undefined
 
@@ -167,7 +176,68 @@ test('the progress modes show the version reached and nothing changed at the end
   assert.doesNotMatch(before, /data-entity-id="b"[^>]*inert/u)
   const moving = table({progress: 0.7, emphasis: row => (row.status === 'unchanged' ? 0 : 0.5)})
   const modified = moving.slice(moving.indexOf('data-entity-id="m"'), moving.indexOf('data-entity-id="n"'))
-  assert.match(modified, /class="pk-change-pill pk-table-value" data-change="added"><span class="sr-only">now <\/span>40/u)
+  assert.match(
+    modified,
+    /class="pk-change-pill pk-table-value" data-change="added"><span class="sr-only">now <\/span><span class="pk-label">40<\/span>/u,
+  )
   const settled = table({progress: 1, emphasis: () => 0})
   assert.doesNotMatch(settled, /pk-change-pill/u)
+})
+
+test('useTableProps changes each row in its own step: nothing while the host holds, and the revisions at the ends', () => {
+  const changed = [
+    {id: 'm', before: {name: 'mid', lines: 5, owner: 'y'}, after: {name: 'mid', lines: 40, owner: 'y'}, status: 'modified'},
+    {id: 'a', after: {name: 'alpha', lines: 10, owner: 'x'}, status: 'added'},
+    {id: 'r', before: {name: 'gone', lines: 50, owner: 'y'}, status: 'removed'},
+    // A change no step names (as a custom comparator may leave one).
+    {id: 'u', before: {name: 'loose', lines: 1, owner: 'z'}, after: {name: 'loose', lines: 2, owner: 'z'}, status: 'modified'},
+  ]
+  const step = (index, entities, extra) => ({index, kind: 'modify', entities, relationships: [], ...extra})
+  const schedule = scheduleSteps({
+    // The removal is a relationship's step: a table may list relationships too.
+    steps: [step(0, ['m']), step(1, ['a'], {adds: true}), {index: 2, kind: 'remove', entities: [], relationships: ['r'], removes: true}],
+    reverse: 'mirror',
+  })
+  const View = ({progress}) =>
+    createElement(DataTable, {
+      ...useTableProps({
+        comparing: true,
+        diff: false,
+        progress,
+        emphasis: () => 0,
+        selectedId: null,
+        onSelect: noop,
+        locale: 'en',
+        controls: {},
+        setControl: noop,
+        schedule,
+      }),
+      label: 'Files',
+      columns,
+      rows: changed,
+    })
+  const at = progress => renderToStaticMarkup(createElement(View, {progress}))
+  for (const {start, end} of stepHolds(schedule)) {
+    // Forward and backward through each hold: the frame stays the same.
+    const inside = [0.01, 0.5, 0.99].map(share => start + (end - start) * share)
+    const frames = [...inside, ...inside.toReversed()].map(at)
+    assert.ok(
+      frames.every(frame => frame === frames[0]),
+      `the hold ${start}–${end} draws one frame`,
+    )
+  }
+  // The row's Lines cell: its second.
+  const shown = (markup, id) => {
+    const row = markup.slice(markup.indexOf(`data-entity-id="${id}"`)).split('data-entity-id=')[1] ?? ''
+    return [...row.matchAll(/class="pk-table-text"[^>]*>([^<]*)</gu)][1]?.[1]
+  }
+  assert.equal(shown(at(0), 'm'), '5')
+  assert.equal(shown(at(1), 'm'), '40')
+  assert.equal(shown(at(0), 'u'), '1')
+  assert.equal(shown(at(1), 'u'), '2', 'a change no step names shows After at the end')
+  assert.match(at(1), /data-entity-id="r"[^>]*inert/u)
+  // Gone from the hold after its own step, not only at the end.
+  const last = stepHolds(schedule).at(-1)
+  assert.match(at((last.start + last.end) / 2), /data-entity-id="r"[^>]*inert/u)
+  assert.doesNotMatch(at(1), /data-entity-id="a"[^>]*inert/u)
 })

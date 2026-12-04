@@ -3,7 +3,7 @@
 
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::{
-    Context, Descriptor, Scratch, Trust, execute, extraction, input, path, percent, read_file, relative_path, strings,
+    Context, Descriptor, Scratch, Trust, execute, extraction, input, path, percent, read_file, repository_path, strings,
 };
 use protobuf::Message;
 use scip::symbol::{SymbolFormatOptions, format_symbol_with, is_local_symbol, parse_symbol};
@@ -52,9 +52,7 @@ pub fn requires_trust(inputs: &Value) -> bool {
 pub fn collect(cx: &Context) -> Result<Value> {
     let (root, files, definition) = (cx.root(), cx.files()?, cx.definition());
     let inputs = &definition["inputs"];
-    let prefix = relative_path(input(definition, "root", Some("."))?)?
-        .to_string_lossy()
-        .replace('\\', "/");
+    let prefix = repository_path(input(definition, "root", Some("."))?)?;
     let has = |name: &str| inputs.get(name).is_some_and(|v| !v.is_null());
     let (bytes, source, generated) = match (has("indexer"), has("index")) {
         (true, true) => bail!("Set inputs.indexer or inputs.index, not both"),
@@ -91,7 +89,7 @@ fn index(root: &Path, files: &[String], prefix: &str, definition: &Value, cx: &C
     ensure!(directory.is_dir(), "inputs.root must be a directory in the revision: {prefix}");
     let scratch;
     let (argv, output): (Vec<String>, PathBuf) = if argv.iter().any(|a| a.contains(OUTPUT)) {
-        scratch = Scratch::new(&std::env::temp_dir(), "scip")?;
+        scratch = Scratch::temporary("scip")?;
         let output = scratch.0.join(DEFAULT_INDEX);
         let text = output.to_str().context("Temporary index path is not UTF-8")?;
         (argv.iter().map(|a| a.replace(OUTPUT, text)).collect(), output)
@@ -210,10 +208,8 @@ fn references(index: Index, files: &[String], prefix: &str, source: &str, genera
     let mut documents: BTreeMap<String, Vec<_>> = BTreeMap::new();
     let mut excluded = BTreeSet::new();
     for document in index.documents {
-        let relative = relative_path(&document.relative_path)
-            .with_context(|| format!("SCIP document path {:?}", document.relative_path))?
-            .to_string_lossy()
-            .replace('\\', "/");
+        let relative =
+            repository_path(&document.relative_path).with_context(|| format!("SCIP document path {:?}", document.relative_path))?;
         ensure!(!relative.is_empty(), "SCIP document has an empty path");
         let file = if prefix.is_empty() {
             relative

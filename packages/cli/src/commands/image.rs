@@ -41,7 +41,7 @@ pub enum ImageMode {
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ImageFrame {
-    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height
+    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels)
     Card,
     /// The renderer's content alone, edge to edge, without the legend or the summary bar
     None,
@@ -56,6 +56,11 @@ pub enum FocusOn {
 }
 
 impl Png {
+    /// The viewport height: `--height`, else 800.
+    fn height(&self) -> u32 {
+        self.height.unwrap_or(800)
+    }
+
     /// The focus `--focus`, `--entity` and `--fit` ask for.
     pub fn focus(&self) -> snapshot::Focus {
         snapshot::Focus {
@@ -92,9 +97,9 @@ pub struct Png {
     /// Viewport width in CSS pixels
     #[arg(long, default_value_t = 1280, requires = "image")]
     pub width: u32,
-    /// Viewport height in CSS pixels; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content
-    #[arg(long, default_value_t = 800, requires = "image")]
-    pub height: u32,
+    /// Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card whose content is taller grows to fit it, up to 4096 CSS and 8192 device pixels
+    #[arg(long, requires = "image")]
+    pub height: Option<u32>,
     /// Device pixels per CSS pixel; 2 for high-density displays
     #[arg(long, default_value_t = 1.0, requires = "image")]
     pub scale: f64,
@@ -175,8 +180,9 @@ pub(super) async fn draw_with(
         },
         matte: png.matte.clone(),
         width: png.width,
-        height: png.height,
+        height: png.height(),
         scale: png.scale,
+        grow: png.height.is_none(),
         browser: browser::find(png.browser.as_deref())?,
         transport: browser::Transport::default(),
         timeout,
@@ -224,7 +230,7 @@ fn write_frames(directory: &Path, frames: &[snapshot::PlaybackFrame]) -> Result<
 fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
     snapshot::validate_settings(
         png.width,
-        png.height,
+        png.height(),
         png.scale,
         png.progress,
         Duration::from_secs(png.timeout.unwrap_or(60)),

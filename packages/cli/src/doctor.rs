@@ -3,7 +3,7 @@
 //! (asking a Python launcher only for its version), and never executes
 //! repository code, installs anything or changes files.
 
-use crate::{browser, collectors, dev_server, runtime::Runner, scaffold, workspace};
+use crate::{browser, dev_server, extractors, runtime::Runner, scaffold, workspace};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -234,11 +234,11 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                     "This repository defines no projections yet. Find the built-in ones that apply with projections explore, or create one with projections init <id>",
                 ));
             }
-            let catalog = collectors::catalog();
+            let catalog = extractors::catalog();
             toolchains = definitions.iter().any(|definition| {
                 definition["extractor"]
                     .as_str()
-                    .is_none_or(|id| !collectors::reads_files_only(id, &definition["inputs"]))
+                    .is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"]))
             });
             for definition in definitions
                 .iter()
@@ -253,6 +253,14 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         Ok(report) => items.extend(environment_items(report, toolchains)),
     }
     items.push(match browser::find(None) {
+        Ok(path) if browser::as_root() => item(
+            "warn",
+            "Browser",
+            format!(
+                "{} can't draw --png images or run the renderer checks in projections check as root: Chrome won't start as root with its sandbox, which Projections never turns off. Run projections as a regular user",
+                path.display()
+            ),
+        ),
         Ok(path) => item("pass", "Browser", format!("{} (for --png and check)", path.display())),
         Err(_) => item(
             "warn",
@@ -327,20 +335,7 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
     } else {
         items.push(item("pass", "Environment", "None declared; no projection runs a toolchain"));
     }
-    let workspace = &report["workspace"];
-    items.push(match workspace["strategy"].as_str() {
-        Some(strategy) => item(
-            "pass",
-            "Workspace",
-            format!(
-                "{strategy} ({}: {}); {} kept",
-                workspace["source"].as_str().unwrap_or_default(),
-                workspace["reason"].as_str().unwrap_or_default(),
-                report["workspaces"].as_array().map_or(0, Vec::len)
-            ),
-        ),
-        None => item("warn", "Workspace", workspace["error"].as_str().unwrap_or("unknown")),
-    });
+    items.push(workspaces::item(report));
     items
 }
 
@@ -375,3 +370,7 @@ pub fn text(report: &Value) -> String {
     });
     text
 }
+
+#[cfg(test)]
+mod tests;
+mod workspaces;

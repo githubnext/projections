@@ -203,7 +203,11 @@
                         "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
                       },
                       "error": {"type": "string"},
-                      "stderr": {"type": "string", "description": "The end of a failed extractor's stderr."}
+                      "stderr": {"type": "string", "description": "The end of a failed extractor's stderr."},
+                      "versionOnly": {
+                        "type": "boolean",
+                        "description": "Changed, but only version strings moved (a dependency or action bump)."
+                      }
                     }
                   }
                 }

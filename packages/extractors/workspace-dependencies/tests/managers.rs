@@ -1,4 +1,4 @@
-//! The same workspace, locked by npm, pnpm, Yarn classic and Yarn Berry. Each
+//! The same workspace, locked by npm, pnpm, Yarn classic, Yarn Berry and Bun. Each
 //! fixture's lockfile was written by the package manager itself; regenerate the
 //! golden extractions with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-workspace-dependencies`.
@@ -175,6 +175,48 @@ fn every_manager_reports_the_same_graph_for_the_same_workspace() {
     }
 }
 
+#[test]
+fn bun_text_lockfiles_resolve_the_same_graph_as_npm() {
+    // Bun 1.4 wrote the fixture's bun.lock (registry URLs blanked, as for the default registry).
+    let bun = manager("bun");
+    assert_eq!(bun["metadata"]["packageManager"], "bun");
+    assert_eq!(bun["metadata"]["lockfile"], "bun.lock");
+    assert_eq!(bun["metadata"]["lockfileVersion"], "2");
+    assert_eq!(bun["metadata"]["unresolved"], json!([]));
+    // Bun records the dependencies it locked with their ranges and installs peers, as npm does.
+    assert_eq!(edges(&bun), edges(&manager("npm")));
+    assert_eq!(entity(&bun, "package:is-number@3")["data"]["version"], "3.0.0");
+}
+
+#[test]
+fn a_binary_bun_lockfile_leaves_versions_unresolved_and_says_why() {
+    let root = Scratch::new(
+        "bun-binary",
+        &[
+            (
+                "package.json",
+                r#"{"name":"app","workspaces":["packages/*"],"dependencies":{"is-number":"^7.0.0"}}"#,
+            ),
+            ("packages/a/package.json", r#"{"name":"a","dependencies":{"app":"workspace:*"}}"#),
+            ("bun.lockb", "#!/usr/bin/env bun\nbun-lockfile-format-v0\n"),
+        ],
+    );
+    let extraction = extract(&root.0, json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["packageManager"], "bun");
+    assert_eq!(extraction["metadata"]["lockfile"], Value::Null);
+    assert!(
+        extraction["metadata"]["limitations"][0]
+            .as_str()
+            .unwrap()
+            .contains("bun install --save-text-lockfile")
+    );
+    assert!(edges(&extraction).contains(r#""workspace:app" "dependencies" "package:is-number" null "^7.0.0" null"#));
+    // Declared by package.json alone, Bun is still detected.
+    fs::remove_file(root.0.join("bun.lockb")).unwrap();
+    fs::write(root.0.join("package.json"), r#"{"name":"app","packageManager":"bun@1.2.23"}"#).unwrap();
+    assert_eq!(extract(&root.0, json!({})).unwrap()["metadata"]["packageManager"], "bun");
+}
+
 struct Scratch(PathBuf);
 
 impl Scratch {
@@ -208,6 +250,23 @@ fn a_missing_root_manifest_is_named_as_missing_instead_of_extracting_nothing_sil
         assert_eq!(extraction["entities"], json!([]));
         assert_eq!(extraction["missingInputs"], json!([missing]));
     }
+}
+
+/// Outside Windows, `\` is a file-name character, as Git treats it: a root
+/// named `back\slash` is that directory, not `back/slash`.
+#[cfg(unix)]
+#[test]
+fn a_backslash_in_the_root_is_part_of_its_name_on_unix() {
+    let scratch = Scratch::new(
+        "backslash",
+        &[
+            ("back\\slash/package.json", r#"{"name":"root","workspaces":["packages/*"]}"#),
+            ("back\\slash/packages/a/package.json", r#"{"name":"a","version":"1.0.0"}"#),
+        ],
+    );
+    let extraction = extract(&scratch.0, json!({"root":"back\\slash"})).unwrap();
+    assert_eq!(extraction["missingInputs"], Value::Null);
+    entity(&extraction, "workspace:a");
 }
 
 #[test]
@@ -433,4 +492,17 @@ fn two_members_with_one_name_name_both_manifests() {
         error.contains("Duplicate workspace package name \"shared\": a/package.json and b/package.json both use it"),
         "{error}"
     );
+}
+
+#[test]
+fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
+    let scratch = Scratch::new(
+        "bom",
+        &[
+            ("package.json", r#"{"name":"x","workspaces":["packages/*"]}"#),
+            ("packages/a/package.json", "\u{feff}{\"name\":\"a\"}"),
+        ],
+    );
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    assert_eq!(entity(&extraction, "workspace:a")["label"], "a");
 }

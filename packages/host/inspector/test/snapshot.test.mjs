@@ -79,3 +79,31 @@ test('an animated snapshot is painted at the progress it asked for, not where a 
   assert.equal(snapshotReadiness(state(0.5)), 'waiting')
   assert.equal(snapshotReadiness(state(0.4999995)), 'painted')
 })
+
+test("a snapshot whose renderers couldn't load says so, not that the build lacks the renderer", async () => {
+  const {snapshotReadiness} = await import('../dist/ui/snapshot/readiness.js')
+  const state = catalogFailure => ({
+    projection: {renderer: undefined, availableModes: [], panes: {}},
+    settings: {theme: 'light', frame: 'card', withheld: false},
+    comparing: false,
+    requested: 'api',
+    custom: false,
+    notice: undefined,
+    ...(catalogFailure === undefined ? {} : {catalogFailure}),
+    panes: [],
+  })
+  assert.deepEqual(snapshotReadiness(state(undefined)), {failure: 'The renderer "api" is not available in this build of Projections'})
+  assert.deepEqual(snapshotReadiness(state('renderers/index.json returned 404')), {
+    failure: "The renderers couldn't load: renderers/index.json returned 404",
+  })
+})
+
+test("a hugging card's two panes ask for what both need in their arrangement", async () => {
+  const {pairedHeight} = await import('../dist/ui/snapshot/hug.js')
+  // A stage 800 px tall whose panes' frames got 700 px; the after pane asks for 1500.
+  const panes = {current: 800, requested: [600, 1500], actual: [700, 700]}
+  assert.equal(pairedHeight({...panes, stacked: false}), 1600, 'left and right: the taller pane decides')
+  assert.equal(pairedHeight({...panes, stacked: true}), 2400, 'stacked: each equal row grows by it')
+  assert.equal(pairedHeight({...panes, requested: [300, 400], stacked: false}), 500, 'content shorter than its frames hugs closer')
+  assert.equal(pairedHeight({...panes, requested: [600, undefined], stacked: false}), undefined, 'until both panes ask')
+})

@@ -20,7 +20,7 @@ pub(in crate::tools) fn describe_part(input: &Value) -> Answer {
 /// The built-in extractors, or the one named `id`.
 fn describe_extractor(id: Option<&str>) -> Answer {
     let mut out = String::new();
-    let catalog = crate::collectors::catalog();
+    let catalog = crate::extractors::catalog();
     let extractors: Vec<&Value> = catalog["extractors"].as_array().into_iter().flatten().collect();
     let Some(id) = id else {
         let _ = writeln!(out, "Built-in extractors (\"extractor\": \"<id>\" in a definition):");
@@ -65,11 +65,9 @@ fn describe_extractor(id: Option<&str>) -> Answer {
             let _ = writeln!(out, "- {name}: {}", text(description));
         }
     }
-    let _ = writeln!(
-        out,
-        "Definition template:\n{}",
-        serde_json::to_string_pretty(&extractor["template"]).unwrap_or_default()
-    );
+    #[expect(clippy::disallowed_methods, reason = "serializing a JSON value can't fail")]
+    let template = serde_json::to_string_pretty(&extractor["template"]).unwrap_or_default();
+    let _ = writeln!(out, "Definition template:\n{template}");
     Ok(Outcome::new(out, json!({"part": "extractor", "extractor": extractor})))
 }
 

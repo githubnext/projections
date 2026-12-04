@@ -176,7 +176,11 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             let mut changes = if last == 0 {
                 Vec::new()
             } else {
-                crate::sweep::changes(&runner, &root, last)?
+                let changes = crate::sweep::changes(&runner, &root, last)?;
+                if let Err(error) = crate::sweep::record(&runner, last) {
+                    eprintln!("projections: warning: {error:#}");
+                }
+                changes
             };
             // Each pair at its commits; one that doesn't name commits here is left out.
             for (before, after, title) in &pairs {
@@ -311,6 +315,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         width: 960,
         height: 600,
         scale: 0.5,
+        grow: false,
         browser: browser.clone(),
         transport: crate::browser::Transport::default(),
         timeout: Duration::from_secs(25),

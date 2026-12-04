@@ -25,8 +25,13 @@ final class BootReports {
         return List.of(application.getPackageName());
     }
 
-    /** Spring Boot's condition evaluation report: why each configuration class and @Bean method was registered. */
+    /**
+     * Spring Boot's condition evaluation report: why each configuration class and @Bean method was registered.
+     * A message that names a file on the classpath (such as the bundle MessageSourceAutoConfiguration found) names it
+     * without where the build or the user's caches put it: see {@link ClasspathNames}.
+     */
     static Map<String, List<String>> conditions(Class<?> application, RecordingBeanFactory factory) {
+        ClasspathNames names = ClasspathNames.ofRuntime();
         Map<String, List<String>> result = new TreeMap<>();
         try {
             Class<?> type = Class.forName(CONDITION_REPORT, false, application.getClassLoader());
@@ -38,7 +43,7 @@ final class BootReports {
                     Object outcome = conditionAndOutcome.getClass().getMethod("getOutcome").invoke(conditionAndOutcome);
                     Object match = outcome.getClass().getMethod("isMatch").invoke(outcome);
                     Object message = outcome.getClass().getMethod("getMessage").invoke(outcome);
-                    if (Boolean.TRUE.equals(match) && message != null) messages.add(message.toString());
+                    if (Boolean.TRUE.equals(match) && message != null) messages.add(names.apply(message.toString()));
                 }
                 if (!messages.isEmpty()) result.put(String.valueOf(entry.getKey()), messages);
             }

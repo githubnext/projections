@@ -72,12 +72,13 @@ constraints, and foreign-key column pairs. Django 5.2 composite primary keys are
 supported through their registry field names. Unmanaged models are included and
 marked; abstract, proxy, and swapped-out models do not add tables.
 
-Defaults are **never evaluated**. Importable functions are stored by qualified
-name; partials, deconstructible expressions, decimals, UUIDs, dates, durations,
-bytes, collections, and JSON values have stable serialization. Opaque objects
-and anonymous/local callables fail instead of leaking nondeterministic
-memory-address representations. Generated expressions and persistence are
-recorded when exposed by Django.
+Defaults are **never evaluated**. Importable functions, including methods of
+built-in classes such as `datetime.date.today`, are stored by qualified name;
+partials, deconstructible expressions, decimals, UUIDs, dates, durations, bytes,
+collections, and JSON values have stable serialization. Opaque objects and
+anonymous/local callables fail with an error naming the model and field instead
+of leaking nondeterministic memory-address representations. Generated
+expressions and persistence are recorded when exposed by Django.
 
 ### Django boundaries and safety
 
@@ -131,7 +132,7 @@ producer's responsibility; it is not relabeled as a fresh framework inspection.
 
 ## Tests and CI setup
 
-`cargo test -p projections-cli --test collectors` reads the self-contained
+`cargo test -p projections-cli --test extractors` reads the self-contained
 Django extraction (`tests/fixtures/django.extraction.json`), which was exported
 from the real Django fixture in `tests/fixtures/django`, not a custom
 Python-source parser. `cargo test -p projections-extractor-django-schema` checks

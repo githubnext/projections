@@ -105,6 +105,34 @@ fn native_spring_boot_context_through_gradle_and_maven() {
             .iter()
             .any(|item| { item["id"].as_str().unwrap().starts_with("service:scopedTarget.") })
     );
+    // A condition names a file on the classpath without where the build put it: a jar by its file name (Gradle builds
+    // the common module's common.jar in a scratch directory under the revision) and a file in a classpath directory
+    // relative to it (Maven packages the module's resources with the application's in target/classes).
+    let bundle = |state: &Value| -> String {
+        entity(state, "service:messageSource:registration")["data"]["conditions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|condition| condition.starts_with("ResourceBundle found bundle"))
+            .unwrap_or_else(|| panic!("a bundle condition in {state}"))
+            .to_owned()
+    };
+    assert_eq!(
+        bundle(&gradle),
+        "ResourceBundle found bundle URL [jar:common.jar!/messages.properties]"
+    );
+    let portable = |state: &Value, root: &Path| {
+        let serialized = state.to_string();
+        for spelling in [root.to_path_buf(), root.canonicalize().unwrap()] {
+            assert!(
+                !serialized.contains(&*spelling.to_string_lossy()),
+                "the extraction names {}",
+                spelling.display()
+            );
+        }
+    };
+    portable(&gradle, &before);
 
     // The bean factory's own resolution: primary and qualified candidates, collections, Optional and fields.
     assert_eq!(
@@ -146,7 +174,8 @@ fn native_spring_boot_context_through_gradle_and_maven() {
     );
 
     // The same sources on Spring Boot 3 through Maven compose the same application beans.
-    let maven = collect(&revision("maven", false), json!({"build":"maven"})).unwrap();
+    let maven_root = revision("maven", false);
+    let maven = collect(&maven_root, json!({"build":"maven"})).unwrap();
     assert_eq!(maven["metadata"]["springBoot"].as_str().unwrap().split('.').next(), Some("3"));
     let application = |state: &Value| -> std::collections::BTreeSet<String> {
         items(state, "entities")
@@ -160,6 +189,8 @@ fn native_spring_boot_context_through_gradle_and_maven() {
         dependencies(&maven, "implementation:ordersService"),
         dependencies(&gradle, "implementation:ordersService")
     );
+    assert_eq!(bundle(&maven), "ResourceBundle found bundle file [messages.properties]");
+    portable(&maven, &maven_root);
 
     // Add a service, change a lifetime and swap an implementation.
     let after = collect(&revision("after", true), json!({})).unwrap();

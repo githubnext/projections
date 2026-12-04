@@ -46,6 +46,7 @@ export const SweepCellSchema = Type.Object({
   counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
   error: Type.Optional(Type.String()),
   stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
+  versionOnly: Type.Optional(Type.Boolean({description: 'Changed, but only version strings moved (a dependency or action bump).'})),
 })
 
 /** A history sweep. */

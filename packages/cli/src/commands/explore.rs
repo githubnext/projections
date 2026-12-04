@@ -5,7 +5,7 @@ use std::{
     path::Path,
 };
 
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail};
 use clap::Args;
 use serde_json::{Value, json};
 
@@ -79,9 +79,9 @@ pub struct Adopt {
     /// Bookmark each projection's N most-changed recent changes (0 sweeps nothing)
     #[arg(long, value_name = "N", default_value_t = 3, value_parser = clap::value_parser!(u8).range(0..=20))]
     pub bookmarks: u8,
-    /// The recent changes to look for them in (1-100)
-    #[arg(long, value_name = "N", default_value_t = crate::sweep::DEFAULT_LAST as u16, value_parser = clap::value_parser!(u16).range(1..=100))]
-    pub last: u16,
+    /// The recent changes to look for them in (1-100) [default: as many as the latest `explore --sweep` swept, else 20]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..=100))]
+    pub last: Option<u16>,
     /// Print what would be written, writing nothing
     #[arg(long)]
     pub dry_run: bool,
@@ -104,13 +104,30 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut highlights = Vec::new();
     let mut notes = Vec::new();
     if args.bookmarks > 0 {
-        let changes = sweep::changes(&runner, &root, usize::from(args.last))?;
+        let last = match args.last {
+            Some(last) => usize::from(last),
+            None => match sweep::recorded(&runner) {
+                Some(last) => {
+                    if last != sweep::DEFAULT_LAST {
+                        notes.push(format!(
+                            "Bookmarks are from the last {last} changes, matching the latest sweep; use --last to change it"
+                        ));
+                    }
+                    last
+                }
+                None => sweep::DEFAULT_LAST,
+            },
+        };
+        let changes = sweep::changes(&runner, &root, last)?;
+        notes.extend(sweep::shallow_note(&runner, &root, changes.len(), last));
+        notes.extend(sweep::history_note(&changes));
         if !changes.is_empty() {
             let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
             install_cancellation(&trial)?;
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
             let cache = sweep::Cache::default();
+            let progress = SweepProgress::new(changes.len());
             sweep::run(
                 &trial,
                 sweep::Request {
@@ -120,9 +137,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     concurrency: sweep::DEFAULT_CONCURRENCY,
                 },
                 &|row| rows.lock().unwrap().push(row),
-                &|cell| cells.lock().unwrap().push(cell.value),
+                &|cell| {
+                    let mut cells = cells.lock().unwrap();
+                    cells.push(cell.value);
+                    progress.report(&rows.lock().unwrap(), cells.len());
+                },
             )?;
             let cells = cells.into_inner().unwrap();
+            progress.finish(!cells.is_empty());
             for row in rows.into_inner().unwrap() {
                 let id = row["projection"].as_str().unwrap_or_default();
                 if row["status"] != "ready" {
@@ -176,13 +198,24 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     } else {
         args.projections
     };
-    let changes = sweep::changes(&runner, root, usize::from(args.last))?;
-    ensure!(
-        !changes.is_empty(),
-        "This repository has no changes to sweep yet: it needs at least two commits"
-    );
+    let last = usize::from(args.last);
+    let changes = sweep::changes(&runner, root, last)?;
+    let shallow = sweep::shallow_note(&runner, root, changes.len(), last);
+    if changes.is_empty() {
+        bail!(
+            "{}",
+            shallow.unwrap_or_else(|| "This repository has no changes to sweep yet: it needs at least two commits".to_owned())
+        );
+    }
+    let notes: Vec<String> = shallow.into_iter().chain(sweep::history_note(&changes)).collect();
+    for note in &notes {
+        eprintln!("projections: note: {note}");
+    }
+    if let Err(error) = sweep::record(&runner, last) {
+        eprintln!("projections: warning: {error:#}");
+    }
     let cache = sweep::Cache::default();
-    let progress = !args.json && io::stderr().is_terminal();
+    let progress = SweepProgress::new(changes.len());
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
     sweep::run(
@@ -197,16 +230,11 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         &|cell| {
             let mut cells = cells.lock().unwrap();
             cells.push(cell.value);
-            if progress {
-                let ready = rows.lock().unwrap().iter().filter(|row| row["status"] == "ready").count();
-                eprint!("\rSwept {} of {}", cells.len(), ready * changes.len());
-            }
+            progress.report(&rows.lock().unwrap(), cells.len());
         },
     )?;
-    if progress {
-        eprintln!();
-    }
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
+    progress.finish(!cells.is_empty());
     if args.json {
         // Rows best signal first, each ready one with its signal.
         let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>())
@@ -216,6 +244,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
                 if let Some(tally) = tally {
                     row["signal"] = json!(tally.signal.name());
                     row["changed"] = json!(tally.changed);
+                    row["versionOnly"] = json!(tally.versions);
                     row["failed"] = json!(tally.failed);
                 }
                 row
@@ -224,7 +253,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         output(
             &json!({"format": "projections.sweep", "version": 0,
                 "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
-                "projections": rows, "cells": cells}),
+                "projections": rows, "cells": cells, "notes": notes}),
             None,
             32 * 1024 * 1024,
         )?;
@@ -239,4 +268,37 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             String::new()
         }
     })
+}
+
+/// A sweep's progress on stderr, as its cells come in: a terminal sees a counter; anything else (an agent reading
+/// --json) a line per change swept.
+struct SweepProgress {
+    terminal: bool,
+    changes: usize,
+}
+
+impl SweepProgress {
+    fn new(changes: usize) -> Self {
+        Self {
+            terminal: io::stderr().is_terminal(),
+            changes,
+        }
+    }
+
+    /// Reports `swept` cells, given the sweep's projection rows so far.
+    fn report(&self, rows: &[Value], swept: usize) {
+        let ready = rows.iter().filter(|row| row["status"] == "ready").count();
+        if self.terminal {
+            eprint!("\rSwept {swept} of {}", ready * self.changes);
+        } else if ready > 0 && swept.is_multiple_of(ready) {
+            eprintln!("Swept {} of {} changes", swept / ready, self.changes);
+        }
+    }
+
+    /// Ends the terminal's counter line, once it has shown one.
+    fn finish(&self, reported: bool) {
+        if self.terminal && reported {
+            eprintln!();
+        }
+    }
 }

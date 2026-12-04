@@ -1,5 +1,5 @@
 //! Node workspace package graph with declared ranges and lockfile resolutions,
-//! read the way npm, pnpm and Yarn read them.
+//! read the way npm, pnpm, Yarn and Bun read them.
 
 mod declarations;
 mod installed;
@@ -11,7 +11,7 @@ mod workspace;
 use anyhow::{Context as _, Result};
 use lockfile::Lockfile;
 pub use manager::Manager;
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, relative_path};
+use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, repository_path};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use workspace::{Package, Workspace};
@@ -22,13 +22,13 @@ pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "Workspace dependencies",
-        description: "Node workspace packages, declared dependency ranges and lockfile resolutions for npm, pnpm and Yarn",
+        description: "Node workspace packages, declared dependency ranges and lockfile resolutions for npm, pnpm, Yarn and Bun",
         schema: "graph/v0",
         renderer: "dependencies",
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
-        inputs: json!({"root":"Repository-relative workspace root; default \".\"","packageManager":"npm, pnpm or yarn; default from package.json packageManager or the lockfile present"}),
+        inputs: json!({"root":"Repository-relative workspace root; default \".\"","packageManager":"npm, pnpm, yarn or bun; default from package.json packageManager or the lockfile present"}),
         template_inputs: None,
         template_execution: None,
         detects: &["package.json"],
@@ -51,7 +51,7 @@ struct Graph {
 pub fn collect(cx: &Context) -> Result<Value> {
     let (files, definition) = (cx.files()?, cx.definition());
     let requested = input(definition, "root", Some("."))?;
-    let prefix = relative_path(requested)?.to_string_lossy().replace('\\', "/");
+    let prefix = repository_path(requested)?;
     let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
     let present: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let root_file = format!("{base}package.json");
@@ -115,9 +115,18 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if let Some(lockfile) = &lockfile {
         metadata["lockfileVersion"] = json!(lockfile.version);
     }
+    let mut limitations = Vec::new();
     if !selection.ignored.is_empty() {
         metadata["ignoredPatterns"] = json!(selection.ignored);
-        metadata["limitations"] = json!(["Yarn classic ignores negated workspace patterns, so the packages they name remain workspaces."]);
+        limitations.push("Yarn classic ignores negated workspace patterns, so the packages they name remain workspaces.");
+    }
+    if manager == Manager::Bun && lockfile.is_none() && lockfiles.contains(&manager::BUN_BINARY) {
+        limitations.push(
+            "bun.lockb is Bun's binary lockfile, which isn't read, so dependencies show their declared ranges without resolved versions. Bun 1.2 and newer write the text lockfile bun.lock: run `bun install --save-text-lockfile` once to switch.",
+        );
+    }
+    if !limitations.is_empty() {
+        metadata["limitations"] = json!(limitations);
     }
     Ok(extraction("graph/v0", entities, relationships, Some(metadata)))
 }

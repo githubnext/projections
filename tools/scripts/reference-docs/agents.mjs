@@ -13,16 +13,50 @@ export const agentsDir = 'docs/agents'
  * The CLI's `DOCS_BASE` (packages/cli/src/docs.rs) and the VS Code extension's are the same; repoint all three together.
  */
 const DOCS_BASE = 'https://github.com/githubnext/projections/blob/main/'
+/**
+ * The release this checkout is (the Cargo workspace's version, which `tools version` sets). The prompts link the
+ * install prompt at its tag, so a prompt read at a release installs with that release's instructions; `tools version`
+ * moves the links with the version.
+ */
+async function releaseTag() {
+  const cargo = await readFile(join(root, 'Cargo.toml'), 'utf8')
+  const version = /^\[workspace\.package\][^[]*?\nversion\s*=\s*"([^"]+)"/mu.exec(cargo)?.[1]
+  if (!version) fail('Cargo.toml has no [workspace.package] version')
+  return `v${version}`
+}
 
-/** A markdown file's body for an agent: without its title and prompt blocks, links absolute (GitHub source). */
-async function agentBody(file) {
-  let text = await readFile(join(root, file), 'utf8')
-  text = text.replace(/^# .*\n+/u, '').replaceAll(/^\x60\x60\x60prompt[^\n]*\n[\s\S]*?^\x60\x60\x60\n+/gmu, '')
-  return text.replaceAll(/\]\((?![a-z][a-z0-9+.-]*:|#)([^)#\s]+)(#[^)\s]*)?\)/giu, (_, path, anchor = '') => {
-    const target = posix.normalize(posix.join(posix.dirname(file), path))
-    if (target.startsWith('..')) fail(`${file}: link ${path} leaves the repository`)
-    return `](${DOCS_BASE}${target}${anchor})`
+/**
+ * A markdown page's body for an agent: without its title, links absolute (GitHub source), and each prompt block (the
+ * docs site's copy button, `\x60\x60\x60prompt Title`) as a plain `text` block, so the sentence leading into it still
+ * has what it introduces.
+ */
+export function agentText(file, text) {
+  return text
+    .replace(/^# .*\n+/u, '')
+    .replaceAll(/^\x60\x60\x60prompt[^\n]*$/gmu, '\x60\x60\x60text')
+    .replaceAll(/\]\((?![a-z][a-z0-9+.-]*:|#)([^)#\s]+)(#[^)\s]*)?\)/giu, (_, path, anchor = '') => {
+      const target = posix.normalize(posix.join(posix.dirname(file), path))
+      if (target.startsWith('..')) fail(`${file}: link ${path} leaves the repository`)
+      return `](${DOCS_BASE}${target}${anchor})`
+    })
+}
+const agentBody = async file => agentText(file, await readFile(join(root, file), 'utf8'))
+
+/**
+ * The lines of `text` outside code that end a paragraph with a colon but aren't followed by what it introduces (a
+ * list, code block, table, quote or HTML), as `line: text`: a block the generator dropped leaves one of these.
+ */
+export function danglingLeadIns(text) {
+  const lines = text.split('\n')
+  const found = []
+  let fenced = false
+  lines.forEach((line, index) => {
+    if (/^\s*\x60\x60\x60/u.test(line)) fenced = !fenced
+    if (fenced || !/:\s*$/u.test(line) || lines[index + 1]?.trim()) return
+    const next = lines.slice(index + 1).find(candidate => candidate.trim())
+    if (next === undefined || !/^\s*(?:[-*+] |\d+[.)] |\x60\x60\x60|[|<>]| {4})/u.test(next)) found.push(`${index + 1}: ${line.trim()}`)
   })
+  return found
 }
 /** Demotes every heading outside code by one level, so a guide nests under the brief's title. */
 const demoteHeadings = text => {
@@ -46,16 +80,16 @@ ${steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}
 `
 
 export async function agents() {
-  const install = `${DOCS_BASE}${agentsDir}/install.md`
+  const install = `https://github.com/githubnext/projections/blob/${await releaseTag()}/${agentsDir}/install.md`
   const authoring = run(projections(), ['help', 'authoring'])
-  return {
+  const docs = {
     [`${agentsDir}/install.md`]: `${brief(
       'Install the Projections CLI',
       ['docs/setup/install.md'],
       'This file guides you, a coding agent, to install the Projections CLI on this machine for the person you are helping.',
       [
         'Check whether it is already installed: `projections --version`. If it prints a version, you are done.',
-        'Download the release asset for this platform and verify it, as below. Never skip the verification.',
+        'Download and verify the release asset for this platform as described below. Never skip verification. If `gh` fails with HTTP 403, follow “When `gh` gets a 403” to download and verify without a token.',
         'Put it on the PATH as `projections`, in a directory in the person’s home directory unless they ask otherwise.',
         'Verify: `projections --version` prints a version.',
       ],
@@ -71,7 +105,7 @@ ${await agentBody('docs/setup/install.md')}`,
         "Propose: the `explore` tool, or `projections explore --list --json`, lists the projections whose built-in extractors apply here, each with the files that suggested it and what it `needs` first (configuration, or an install such as the repository's own TypeScript): do that, or leave it out.",
         'Sweep: the `sweep` tool, or `projections explore --sweep --json`, runs each one on the last 20 merges into this branch (`--last N` for more). Projections that run repository code are skipped unless you pass `--trust`; ask the person first.',
         'Report, per projection, the pull requests it changed on and how (for example `#12: 3 added, 1 removed`), ' +
-          "why it failed when it did (the sweep gives the extractor's own words), and its `signal`, which ranks the sweep: `rare` (only on structural work: worth a look), `noisy` (on nearly every change: likely noise, so don’t recommend it) or `quiet` (never changed here); and the pull requests where several changed. " +
+          "why it failed when it did (the sweep gives the extractor's own words), and its `signal`, which ranks the sweep: `rare` (only on structural work: worth a look), `noisy` (on nearly every change: likely noise, so don’t recommend it) or `quiet` (never changed here, or only version updates: a dependency or action bump marked `versionOnly`); and the pull requests where several changed. " +
           'Recommend projections that show something characteristic of this codebase (the picture a long-time maintainer would recognize as theirs), not just the ones that change least. Don’t add `repository-map` or `code-statistics`, which explore no longer proposes: they only show what Projections can draw, not this codebase. ' +
           'To look at one yourself, draw it: `projections compare <before>..<after> -p <id> --png FILE` (a new file outside the repository).',
         'Ask the person which projections to keep. Never adopt or change CI on your own; a request to set projections up for them is their go-ahead to adopt the few the sweep shows are worth having, so you can show them. Say which you adopted and why.',
@@ -124,4 +158,9 @@ ${demoteHeadings(authoring.trim())}
     )}
 ${await agentBody('docs/setup/ci.md')}`,
   }
+  for (const [file, text] of Object.entries(docs)) {
+    const dangling = danglingLeadIns(text)
+    if (dangling.length) fail(`${file}: a sentence ends with a colon and nothing follows it (line ${dangling.join(', line ')})`)
+  }
+  return docs
 }

@@ -24,8 +24,10 @@ Before every run, the CLI verifies that the directory contains the exact
 embedded files—byte for byte by SHA-256—with no extra entries or symlinks. On
 Unix, it also checks that the cache directories are owned by the current user
 and writable only by them (shared, group-writable, or world-writable cache
-directories are refused). Anything that fails verification is replaced from the
-embedded copy rather than executed. Deleting the cache is always safe.
+directories are refused, and the error gives the `chmod` that fixes one).
+Projections creates every cache directory with mode 700 whatever the umask.
+Anything that fails verification is replaced from the embedded copy rather than
+executed. Deleting the cache is always safe.
 
 ## Extraction cache
 

@@ -40,7 +40,7 @@ The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_STDERR: usize = _
 ```
 
-The most stderr a tool may write.
+How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
 
 ### `MAX_STDOUT`
 
@@ -280,6 +280,9 @@ Reads a bounded regular file without following a final symlink.
 pub fn read_json(root: &Path, relative: &str) -> Result<Value>
 ```
 
+A JSON file under `root`, parsed by the Engine, ignoring a leading byte
+order mark as Node, npm and .NET do.
+
 ### `read_source`
 
 ```rust
@@ -308,6 +311,17 @@ Every regular file and symlink below `root` as repository-relative POSIX paths i
 byte order, which is Git's index order. Directories are walked without
 following symlinks.
 
+### `repository_path`
+
+```rust
+pub fn repository_path(relative: &str) -> Result<String>
+```
+
+Converts `relative` to a `/`-separated repository path (empty for the root,
+with `.` segments dropped). Fails if `relative` does not stay within the
+repository. Like `relative_path`, it treats `\` as a separator only on
+Windows and keeps it as part of the file name elsewhere.
+
 ### `run`
 
 ```rust
@@ -333,6 +347,15 @@ pub fn sha256(text: &str) -> String
 
 `sha256:` and the lowercase hex SHA-256 of `text`'s UTF-8 bytes.
 
+### `slashed`
+
+```rust
+pub fn slashed(path: &Path) -> String
+```
+
+Returns `path` with native path separators replaced by `/`. On Windows, `\`
+becomes `/`; elsewhere it is a file-name character and stays unchanged.
+
 ### `spawn`
 
 ```rust
@@ -340,8 +363,9 @@ pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTr
 ```
 
 Runs `argv` without a shell in `cwd` with exactly `environment`, writing
-`stdin` to it. Stdout is bounded to `MAX_STDOUT` and stderr to
-`MAX_STDERR`; exceeding either, a nonzero exit or non-UTF-8 stdout fails.
+`stdin` to it. Stdout is bounded to `MAX_STDOUT`: exceeding it, a nonzero
+exit or non-UTF-8 stdout fails. Only the last `MAX_STDERR` bytes of stderr
+are kept, however much the tool writes.
 
 ### `stable`
 
@@ -453,10 +477,10 @@ same whoever starts it.
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |
 | `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes. |
-| `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far, bounded. |
+| `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: their last 32 KiB. |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
-| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH` and `SystemRoot`) plus each of `names` this process received. |
+| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: everything materialized under it, what Git lists in a checkout (tracked and untracked, not ignored), or the Git tree's blobs; only those in the scope when one is declared. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
@@ -474,7 +498,7 @@ same whoever starts it.
 | `project` | `pub fn project(&self) -> &str` | The definition's project, relative to the repository's root (`repository.project`); empty for the root. |
 | `read` | `pub fn read(extractor: &str) -> Result<Self>` | The context for the request on stdin. |
 | `read_bytes` | `pub fn read_bytes(&self, relative: &str, maximum: usize) -> Result<Vec<u8>>` | The bytes of a regular file of the revision, at most `maximum`; never through a symlink. |
-| `read_json` | `pub fn read_json(&self, relative: &str) -> Result<Value>` | A JSON file of the revision, parsed by the Engine. |
+| `read_json` | `pub fn read_json(&self, relative: &str) -> Result<Value>` | A JSON file of the revision, parsed by the Engine. A leading byte order mark is ignored, as Node, npm and .NET ignore it. |
 | `read_source` | `pub fn read_source(&self, relative: &str) -> Result<String>` | A UTF-8 file of the revision (at most 32 MiB), as `crate::read_source` reads one. |
 | `repository_files` | `pub fn repository_files(&self) -> Result<&[String]>` | The examined revision's files in the scope, repository-relative, in byte order. |
 | `repository_path` | `pub fn repository_path(&self, relative: &str) -> Result<String>` | `relative`, a path in the project (`..` may leave it, but not the repository), as a repository-relative path. |
@@ -543,6 +567,7 @@ A tool that failed, with what it wrote.
 | Member | Signature | Description |
 |---|---|---|
 | `message` | `pub message: String` |  |
+| `said` | `pub fn said(&self) -> String` | What the tool said about its failure: the end of its stderr or, for a tool that reports errors on stdout as Maven and `dotnet restore` do, of its stdout. A tool says why it failed last, after its warnings. |
 | `stderr` | `pub stderr: Vec<u8>` |  |
 | `stdout` | `pub stdout: Vec<u8>` |  |
 
@@ -609,12 +634,13 @@ Captured output of a completed tool process.
 pub struct Scratch(pub PathBuf)
 ```
 
-A private build directory inside the examined revision, removed on drop.
+A private build directory, removed on drop.
 
 | Member | Signature | Description |
 |---|---|---|
 | `0` | `0: PathBuf` |  |
-| `new` | `pub fn new(root: &Path, kind: &str) -> Result<Self>` |  |
+| `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
+| `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
 
 ### `Trust`
 

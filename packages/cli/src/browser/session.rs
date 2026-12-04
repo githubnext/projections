@@ -211,12 +211,15 @@ impl Browser {
             }
         };
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = Some(writer);
-        self.call("Browser.getVersion", json!({}), None, deadline).with_context(|| {
-            format!(
+        if let Err(error) = self.call("Browser.getVersion", json!({}), None, deadline) {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return Err(error);
+            }
+            return Err(error.context(format!(
                 "The browser did not answer on its DevTools connection within {} s",
                 startup.as_secs()
-            )
-        })?;
+            )));
+        }
         Ok(())
     }
 
@@ -281,6 +284,10 @@ impl Browser {
         let text = text.trim();
         if text.is_empty() {
             String::new()
+        } else if super::as_root() && text.contains("--no-sandbox") {
+            format!(
+                ". Browser output:\n{text}\nChrome won't run as root with its sandbox, and Projections never turns the sandbox off: run projections as a regular user"
+            )
         } else {
             format!(". Browser output:\n{text}")
         }
@@ -318,7 +325,12 @@ impl Browser {
                 }
                 Ok(Ok(_event)) => {}
                 Ok(Err(error)) => bail!("{error}{}", self.diagnostics()),
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                // A process the browser started can hold the connection open after the browser itself exits.
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if let Ok(Some(status)) = self.child.try_wait() {
+                        bail!("The browser exited ({status}) without answering {method}{}", self.diagnostics());
+                    }
+                }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
                     let _ = self.child.try_wait();
                     bail!("The browser closed its DevTools connection{}", self.diagnostics());

@@ -252,7 +252,7 @@ test('sweep columns summarize how often a projection changed and order by signal
     ...changes.map((after, index) => cell('deps', after, index < 2 ? 1 + index : 0)),
     ...changes.map(after => cell('quiet', after, 0)),
   ]
-  assert.deepEqual(columnStats('files', cells), {swept: 5, changed: 5, failed: 0, median: 2, signal: 'noisy'})
+  assert.deepEqual(columnStats('files', cells), {swept: 5, changed: 5, versionOnly: 0, failed: 0, median: 2, signal: 'noisy'})
   assert.equal(columnStats('schema', cells).signal, 'rare')
   assert.equal(columnStats('deps', cells).median, 1.5)
   assert.equal(columnStats('deps', cells).signal, 'steady')
@@ -277,6 +277,14 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.equal(counts.get('a'), 2)
   assert.equal(counts.get('b'), 1)
   assert.equal(counts.get('c'), undefined)
+  // A change that only moved versions (a dependency or action bump) isn't a change in what it shows.
+  const bumped = changes.map((after, index) => ({...cell('actions', after, index < 2 ? 1 : 0), versionOnly: index < 2}))
+  assert.deepEqual(columnStats('actions', bumped), {swept: 5, changed: 0, versionOnly: 2, failed: 0, median: 0, signal: 'quiet'})
+  assert.deepEqual(statsText(columnStats('actions', bumped)), {
+    summary: 'Changed in 0 of 5 changes · only versions on 2',
+    hint: 'Only versions changed here (dependency or action bumps)',
+  })
+  assert.equal(signalCounts({cells: bumped, projections: [{projection: 'actions', status: 'ready'}]}).size, 0)
 })
 
 test('choices are named for people: the ref, the commit subject and age, never a bare commit when the runner knows it', async () => {

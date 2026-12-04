@@ -21,11 +21,12 @@ pub const ID: &str = "spring-di";
 const SCHEMA: &str = "architecture/v0";
 
 /// The helper's sources, relative to the helper directory.
-const SOURCES: [&str; 11] = [
+const SOURCES: [&str; 12] = [
     "projections/spring/Extractor.java",
     "projections/spring/MainClass.java",
     "projections/spring/Composition.java",
     "projections/spring/BootReports.java",
+    "projections/spring/ClasspathNames.java",
     "projections/spring/Registration.java",
     "projections/spring/DefinitionFacts.java",
     "projections/spring/Injections.java",
@@ -255,7 +256,7 @@ fn extract(cx: &Context) -> Result<Value> {
             helper.join(source).display()
         );
     }
-    let scratch = Scratch::new(root, "spring")?;
+    let scratch = Scratch::temporary("spring")?;
     let (classpath, classes) = match build {
         Build::Gradle => gradle(root, &project, cx, &scratch.0, &env)?,
         Build::Maven => maven(root, &project, cx, &scratch.0, &env)?,
@@ -379,7 +380,14 @@ fn gradle(
                 "spring-di runs the project's Gradle build: commit the Gradle wrapper (gradlew) or put gradle on PATH",
             )
         })
-        .context("The project's Gradle build failed. inputs.project must be the Spring Boot application's project, which applies the java plugin")?;
+        .map_err(|error| {
+            // The task exists only in a project that applies the java plugin; any other failure is the build's own.
+            if format!("{error:#}").contains("'projectionsClasspath' not found") {
+                error.context("The project's Gradle build failed. inputs.project must be the Spring Boot application's project, which applies the java plugin")
+            } else {
+                error.context("The project's Gradle build failed")
+            }
+        })?;
     let text = fs::read_to_string(&report).context("Gradle did not report the runtime classpath")?;
     let mut lines = text.lines();
     Ok((split(lines.next()), split(lines.next())))

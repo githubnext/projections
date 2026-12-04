@@ -41,6 +41,18 @@ pub use page::Page;
 pub use pool::Pool;
 pub use session::Browser;
 
+/// Whether this process runs as root on Linux, where Chrome refuses to start with its sandbox, which the CLI never
+/// turns off.
+#[cfg(target_os = "linux")]
+pub fn as_root() -> bool {
+    unsafe { libc::geteuid() == 0 }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn as_root() -> bool {
+    false
+}
+
 /// The largest protocol message accepted, enough for a full-size screenshot.
 const MAX_MESSAGE_BYTES: usize = 256 * 1024 * 1024;
 const STDERR_TAIL_BYTES: usize = 4096;

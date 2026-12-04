@@ -129,7 +129,7 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<(Value, String)> {
         .map(slashed)
         .filter(|parent| !parent.is_empty())
         .unwrap_or_else(|| ".".into());
-    let scratch = Scratch::new(root, "rustdoc")?;
+    let scratch = Scratch::temporary("rustdoc")?;
     let mut argv = vec![
         input(d, "cargoPath", Some("cargo"))?.to_owned(),
         "rustdoc".into(),

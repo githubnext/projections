@@ -568,3 +568,47 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
         assert_eq!((&probe["installed"], &probe["generated"]), (&json!("one"), &json!(true)), "{mode}");
     }
 }
+
+#[test]
+fn an_untracked_file_is_listed_in_place_in_the_working_tree_with_or_without_prepare() {
+    let repository = Repository::new(INSTALL, true);
+    fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
+    fs::write(
+        repository.path().join(".projections/probe.json"),
+        serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
+            "execution":{"environment":["PROBE"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(repository.path());
+    // A new file the user hasn't committed yet, which Git doesn't ignore.
+    fs::write(repository.path().join("new.txt"), "uncommitted").unwrap();
+    let own = json!([
+        ".gitignore",
+        ".projections/environment.json",
+        ".projections/probe.json",
+        "deps.lock",
+        "extract.py",
+        "new.txt",
+        "package-lock.json",
+        "src.txt"
+    ]);
+    let runner = repository.runner(true);
+    runner.show("probe", "working-tree", None).unwrap();
+    let probe = repository.request();
+    assert_eq!(
+        (&probe["mode"], &probe["files"], &probe["installed"]),
+        (&json!("in-place"), &own, &Value::Null),
+        "{probe}"
+    );
+    // Prepared in the working tree: the dependencies are there to read, the listing is unchanged.
+    runner.prepare_environment(None, &environment::Options::default()).unwrap();
+    runner.show("probe", "working-tree", None).unwrap();
+    let probe = repository.request();
+    assert_eq!(
+        (&probe["mode"], &probe["files"], &probe["installed"]),
+        (&json!("in-place"), &own, &json!("one")),
+        "{probe}"
+    );
+}

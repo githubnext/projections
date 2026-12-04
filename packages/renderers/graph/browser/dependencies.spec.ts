@@ -132,11 +132,9 @@ test("the Changes scope draws an added dependency with the path to its workspace
   const cards = renderer.frame.locator('svg.graph .graph-node[data-entity-id]')
   await expect(renderer.frame.locator('svg.graph')).toHaveAttribute('aria-label', 'Graph, 3 entities')
   await expect(cards).toHaveCount(3)
-  expect((await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-entity-id')))).toSorted()).toEqual([
-    'package:linkedom',
-    'workspace:renderer',
-    'workspace:root',
-  ])
+  expect(
+    (await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-entity-id') ?? ''))).toSorted((a, b) => a.localeCompare(b)),
+  ).toEqual(['package:linkedom', 'workspace:renderer', 'workspace:root'])
 })
 
 test('a shared package keeps the edge that pulls it in and counts its other dependents; selecting it brings them forward', async ({

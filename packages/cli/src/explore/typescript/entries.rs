@@ -50,8 +50,9 @@ fn code(target: &str) -> bool {
 }
 
 /// The public subpaths of the package whose manifest is `manifest` in project-relative `directory`, each with its
-/// code targets; subpaths that export only data or styles (`./package.json`) have none and are left out.
-pub(super) fn exports(manifest: &Value, directory: &str) -> Vec<Export> {
+/// code targets; subpaths that export only data or styles (`./package.json`) have none and are left out, which the
+/// second value says.
+pub(super) fn exports(manifest: &Value, directory: &str) -> (Vec<Export>, bool) {
     let mappings: Vec<(String, &Value)> = match manifest.get("exports") {
         Some(Value::Object(map)) if map.keys().any(|key| key.starts_with('.')) => {
             map.iter().map(|(key, value)| (key.clone(), value)).collect()
@@ -63,18 +64,63 @@ pub(super) fn exports(manifest: &Value, directory: &str) -> Vec<Export> {
             .map(|types| vec![(".".to_owned(), types)])
             .unwrap_or_default(),
     };
-    mappings
+    let mut skipped = false;
+    let exports = mappings
         .into_iter()
+        .filter(|(_, value)| !value.is_null())
         .filter_map(|(subpath, value)| {
             let targets: BTreeSet<String> = targets(value)
                 .into_iter()
                 .filter(|target| code(target))
                 .filter_map(|target| join(directory, &target))
                 .collect();
+            skipped |= targets.is_empty();
             (!targets.is_empty()).then(|| Export {
                 subpath,
                 targets: targets.into_iter().collect(),
             })
+        })
+        .collect();
+    (exports, skipped)
+}
+
+/// The files the extractor tries for a target by itself: the target, its same-stem TypeScript source, and its
+/// declarations. Any other source must be named in `inputs.entrypoints`.
+pub(super) fn discoverable(target: &str) -> Vec<String> {
+    let swap = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .find_map(|(from, to)| target.strip_suffix(from).map(|stem| format!("{stem}{to}")))
+            .unwrap_or_else(|| target.to_owned())
+    };
+    vec![
+        target.to_owned(),
+        swap(&[(".mjs", ".mts"), (".cjs", ".cts"), (".jsx", ".ts"), (".js", ".ts")]),
+        swap(&[(".mjs", ".d.mts"), (".cjs", ".d.cts"), (".js", ".d.ts")]),
+    ]
+}
+
+/// The subpaths a pattern export (`./features/*` to `src/features/*.ts`) has among `files`, each with its file: as in
+/// Node's subpath patterns, every `*` in the pattern stands for the same text, which takes the subpath's `*`'s place.
+pub(super) fn expand<'a>(subpath: &str, pattern: &str, files: impl IntoIterator<Item = &'a str>) -> Vec<(String, String)> {
+    let pieces: Vec<&str> = pattern.split('*').collect();
+    let fixed: usize = pieces.iter().map(|piece| piece.len()).sum();
+    let (Some(first), Some(last)) = (pieces.first(), pieces.last()) else {
+        return Vec::new();
+    };
+    if pieces.len() < 2 || subpath.matches('*').count() != 1 {
+        return Vec::new();
+    }
+    files
+        .into_iter()
+        .filter(|file| file.len() > fixed && file.starts_with(first) && file.ends_with(last))
+        .filter_map(|file| {
+            let extra = file.len() - fixed;
+            if !extra.is_multiple_of(pieces.len() - 1) {
+                return None;
+            }
+            let star = file.get(first.len()..first.len() + extra / (pieces.len() - 1))?;
+            (pieces.join(star) == file).then(|| (subpath.replacen('*', star, 1), file.to_owned()))
         })
         .collect()
 }
@@ -103,19 +149,6 @@ pub(super) fn committed(files: &BTreeSet<&str>, target: &str) -> Vec<String> {
         .into_iter()
         .filter(|candidate| files.contains(candidate.as_str()) && seen.insert(candidate.clone()))
         .collect()
-}
-
-/// Whether a wildcard target (`dist/*.js`) matches a committed file: itself, its same-stem sources, or `sources`,
-/// the patterns a tsconfig builds it from.
-pub(super) fn wildcard_matches(files: &BTreeSet<&str>, target: &str, sources: &[String]) -> bool {
-    let patterns: Vec<String> = std::iter::once(target.to_owned())
-        .chain(with_source_extensions(target))
-        .chain(sources.iter().cloned())
-        .collect();
-    patterns.iter().any(|pattern| {
-        let expression = format!("^{}$", regex::escape(pattern).replace(r"\*", "[^/]+(?:/[^/]+)*"));
-        regex::Regex::new(&expression).is_ok_and(|matcher| files.iter().any(|file| matcher.is_match(file)))
-    })
 }
 
 /// For build output that isn't committed (`dist/types/index.d.ts`), the source at the same path under `src/`
@@ -154,10 +187,9 @@ mod tests {
             "./styles.css": "./dist/styles.css",
             "./features/*": "./src/features/*.ts",
         }});
-        let found: Vec<(String, Vec<String>)> = exports(&manifest, "packages/a")
-            .into_iter()
-            .map(|export| (export.subpath, export.targets))
-            .collect();
+        let (exports_found, skipped) = exports(&manifest, "packages/a");
+        assert!(skipped);
+        let found: Vec<(String, Vec<String>)> = exports_found.into_iter().map(|export| (export.subpath, export.targets)).collect();
         assert_eq!(
             found,
             [
@@ -165,7 +197,19 @@ mod tests {
                 ("./features/*".to_owned(), vec!["packages/a/src/features/*.ts".to_owned()]),
             ]
         );
-        assert_eq!(exports(&json!({"types": "./index.d.ts"}), "")[0].targets, ["index.d.ts"]);
+        assert_eq!(exports(&json!({"types": "./index.d.ts"}), "").0[0].targets, ["index.d.ts"]);
+        assert_eq!(
+            expand(
+                "./features/*",
+                "a/src/features/*.ts",
+                ["a/src/features/one.ts", "a/src/features/deep/two.ts", "a/src/x.ts"]
+            ),
+            [
+                ("./features/one".to_owned(), "a/src/features/one.ts".to_owned()),
+                ("./features/deep/two".to_owned(), "a/src/features/deep/two.ts".to_owned()),
+            ]
+        );
+        assert_eq!(discoverable("a/index.mjs"), ["a/index.mjs", "a/index.mts", "a/index.d.mts"]);
     }
 
     #[test]
@@ -181,9 +225,6 @@ mod tests {
         .into_iter()
         .collect();
         assert_eq!(committed(&files, "c/index.js"), ["c/index.js", "c/index.d.ts"]);
-        assert!(wildcard_matches(&files, "a/src/*.js", &[]));
-        assert!(!wildcard_matches(&files, "a/dist/*.js", &[]));
-        assert!(wildcard_matches(&files, "a/dist/*.js", &["a/src/*.ts".to_owned()]));
         assert_eq!(committed(&files, "b/index.js"), ["b/index.ts"]);
         assert!(committed(&files, "a/dist/index.d.ts").is_empty());
         assert_eq!(conventional(&files, "a", "a/dist/index.d.mts").as_deref(), Some("a/src/index.ts"));

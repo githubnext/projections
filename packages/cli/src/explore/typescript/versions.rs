@@ -57,30 +57,72 @@ fn parts(text: &str) -> Option<[Option<u32>; 3]> {
     pieces.next().is_none().then_some(found)
 }
 
-/// Whether `version` satisfies a range: `*`, comparators (`>=5.0 <6`) and alternatives (`<4.8 || >=5`).
+/// A partial version's parts with the missing ones zero.
+fn filled(parts: [Option<u32>; 3]) -> [Option<u32>; 3] {
+    parts.map(|part| Some(part.unwrap_or(0)))
+}
+
+/// A comparison against a partial version: `(operator, version)`.
+type Comparator = (&'static str, [Option<u32>; 3]);
+
+/// One comparator of a range as `(operator, version)`, `^` and `~` as the pair of bounds they stand for.
+fn comparators(token: &str) -> Option<Vec<Comparator>> {
+    if token == "*" || token == "x" || token.is_empty() {
+        return Some(Vec::new());
+    }
+    if let Some(text) = token.strip_prefix('^') {
+        let lower = parts(text)?;
+        let [major, minor, patch] = lower.map(|part| part.unwrap_or(0));
+        let upper = match (major, lower[1], minor) {
+            (0, Some(_), 0) if lower[2].is_some() => [Some(0), Some(0), Some(patch + 1)],
+            (0, Some(_), _) => [Some(0), Some(minor + 1), Some(0)],
+            _ => [Some(major + 1), Some(0), Some(0)],
+        };
+        return Some(vec![(">=", filled(lower)), ("<", upper)]);
+    }
+    if let Some(text) = token.strip_prefix('~') {
+        let lower = parts(text)?;
+        let [major, minor, _] = lower.map(|part| part.unwrap_or(0));
+        let upper = if lower[1].is_some() {
+            [Some(major), Some(minor + 1), Some(0)]
+        } else {
+            [Some(major + 1), Some(0), Some(0)]
+        };
+        return Some(vec![(">=", filled(lower)), ("<", upper)]);
+    }
+    let (operator, text) = [">=", "<=", ">", "<", "="]
+        .iter()
+        .find_map(|operator| token.strip_prefix(operator).map(|text| (*operator, text)))
+        .unwrap_or(("=", token));
+    Some(vec![(operator, parts(text)?)])
+}
+
+/// Whether `version` satisfies a range, as the compiler reads `typesVersions` keys: `*`, comparators (`>=5.0 <6`),
+/// caret and tilde ranges (`^5.4`, `~5.9`), hyphen ranges (`5.0 - 5.9`) and alternatives (`<4.8 || >=5`).
 pub(super) fn in_range(range: &str, version: [u32; 3]) -> bool {
     range.split("||").any(|alternative| {
-        alternative.split_whitespace().all(|comparator| {
-            if comparator == "*" || comparator == "x" {
-                return true;
-            }
-            let (operator, text) = [">=", "<=", ">", "<", "="]
-                .iter()
-                .find_map(|operator| comparator.strip_prefix(operator).map(|text| (*operator, text)))
-                .unwrap_or(("", comparator));
-            let Some(bounds) = parts(text) else { return false };
-            let order = bounds
-                .iter()
-                .zip(version)
-                .find_map(|(bound, part)| bound.map(|bound| part.cmp(&bound)).filter(|order| order.is_ne()))
-                .unwrap_or(std::cmp::Ordering::Equal);
-            match operator {
-                ">=" => order.is_ge(),
-                ">" => order.is_gt(),
-                "<=" => order.is_le(),
-                "<" => order.is_lt(),
-                _ => order.is_eq(),
-            }
+        let alternative = alternative.trim();
+        let tokens: Vec<String> = match alternative.split_once(" - ") {
+            Some((low, high)) => vec![format!(">={}", low.trim()), format!("<={}", high.trim())],
+            None => alternative.split_whitespace().map(str::to_owned).collect(),
+        };
+        tokens.iter().all(|token| {
+            comparators(token).is_some_and(|list| {
+                list.iter().all(|(operator, bounds)| {
+                    let order = bounds
+                        .iter()
+                        .zip(version)
+                        .find_map(|(bound, part)| bound.map(|bound| part.cmp(&bound)).filter(|order| order.is_ne()))
+                        .unwrap_or(std::cmp::Ordering::Equal);
+                    match *operator {
+                        ">=" => order.is_ge(),
+                        ">" => order.is_gt(),
+                        "<=" => order.is_le(),
+                        "<" => order.is_lt(),
+                        _ => order.is_eq(),
+                    }
+                })
+            })
         })
     })
 }
@@ -144,6 +186,9 @@ mod tests {
         assert!(!in_range("<5.0", [5, 9, 3]));
         assert!(in_range("<4.8 || >=5", [5, 0, 0]));
         assert!(in_range(">=5.4 <6", [5, 9, 3]) && !in_range(">=5.4 <6", [6, 0, 0]));
+        assert!(in_range("^5.0", [5, 9, 3]) && !in_range("^5.0", [6, 0, 0]) && !in_range("^5.4", [5, 3, 0]));
+        assert!(in_range("~5.9", [5, 9, 3]) && !in_range("~5.9", [5, 10, 0]));
+        assert!(in_range("5.0 - 5.9", [5, 4, 0]) && !in_range("5.0 - 5.9", [6, 0, 0]));
     }
 
     #[test]

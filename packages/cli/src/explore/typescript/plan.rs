@@ -22,6 +22,8 @@ pub(super) struct Package<'a> {
     pub directory: &'a str,
     pub manifest: &'a Value,
     pub exports: &'a [Export],
+    /// Whether it exports data or styles (`./package.json`), which the extractor would read by itself.
+    pub skipped: bool,
     /// Its `typesVersions` tables in order, and the compiler version their ranges are read against.
     pub tables: versions::Tables,
     pub version: [u32; 3],
@@ -30,8 +32,17 @@ pub(super) struct Package<'a> {
 /// Where an export's source was found.
 struct Sources {
     files: Vec<String>,
-    /// Whether the extractor finds them in the tsconfig's program by itself: committed files it includes.
-    found: bool,
+    /// Whether the extractor finds them in the tsconfig's program by itself, from the targets alone.
+    alone: bool,
+    /// A target of several (an `import` and a `require` condition) that has no source.
+    missing: Option<String>,
+}
+
+/// A pattern export's subpaths: those the extractor finds by itself, from the pattern alone in the tsconfig's program,
+/// or else those its sources' patterns match, which `inputs.entrypoints` must name.
+struct Expansion {
+    subpaths: Vec<(String, String)>,
+    alone: bool,
 }
 
 /// The tsconfig files a package in `directory` may be read with: those beside its manifest, and those they reference
@@ -62,44 +73,113 @@ fn test(file: &str) -> bool {
     name.contains(".test.") || name.contains(".spec.")
 }
 
-/// A target's source: a committed file the tsconfig includes, one it builds the target from, any committed file the
-/// target names, or the same path under `src/`; with whether the extractor finds it by itself.
-fn resolve(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, directory: &str, target: &str) -> Option<(String, bool)> {
-    let committed = entries::committed(listed, target);
-    if let Some(file) = committed.iter().find(|file| covered.contains(file)) {
-        return Some((file.clone(), true));
+/// A target's source, with whether the extractor finds it by itself: a committed file the tsconfig includes that the
+/// extractor tries for the target, else a committed source it includes, one it builds the target from, or any
+/// committed file the target names.
+fn resolve(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, target: &str) -> Option<(String, bool)> {
+    if let Some(file) = entries::discoverable(target).into_iter().find(|file| covered.contains(&file)) {
+        return Some((file, true));
     }
-    config
-        .sources_of(target, covered)
-        .into_iter()
-        .find(|source| listed.contains(source.as_str()))
+    let committed = entries::committed(listed, target);
+    committed
+        .iter()
+        .find(|file| covered.contains(file))
+        .cloned()
+        .or_else(|| {
+            config
+                .sources_of(target, covered)
+                .into_iter()
+                .find(|source| listed.contains(source.as_str()))
+        })
         .or_else(|| committed.into_iter().next())
-        .or_else(|| entries::conventional(listed, directory, target))
         .map(|file| (file, false))
 }
 
-/// An export's sources, through its targets or, when none has one, what `typesVersions` maps its subpath to.
+/// An export's sources: its targets', else the first `typesVersions` maps its subpath to, else the same path under `src/`.
 fn sources(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, package: &Package, export: &Export) -> Sources {
-    let mut found = export
+    let found: Vec<Option<(String, bool)>> = export
         .targets
         .iter()
-        .map(|target| resolve(config, covered, listed, package.directory, target))
-        .collect::<Vec<_>>();
-    if found.iter().all(Option::is_none) {
-        found = versions::targets(package.manifest, &package.tables, &export.subpath, package.version)
-            .iter()
-            .filter_map(|target| tsconfig::join(package.directory, target))
-            .map(|target| resolve(config, covered, listed, package.directory, &target).map(|(file, _)| (file, false)))
-            .collect();
+        .map(|target| resolve(config, covered, listed, target))
+        .collect();
+    if found.iter().any(Option::is_some) {
+        let mut files = Vec::new();
+        for (file, _) in found.iter().flatten() {
+            if !files.contains(file) {
+                files.push(file.clone());
+            }
+        }
+        return Sources {
+            files,
+            alone: found.iter().all(|item| item.as_ref().is_some_and(|(_, alone)| *alone)),
+            missing: export
+                .targets
+                .iter()
+                .zip(&found)
+                .find(|(_, item)| item.is_none())
+                .map(|(target, _)| target.clone()),
+        };
     }
-    let mut files = Vec::new();
-    for (file, _) in found.iter().flatten() {
+    if let Some(file) = versions::targets(package.manifest, &package.tables, &export.subpath, package.version)
+        .iter()
+        .filter_map(|target| tsconfig::join(package.directory, target))
+        .find_map(|target| resolve(config, covered, listed, &target).map(|(file, _)| file))
+    {
+        return Sources {
+            files: vec![file],
+            alone: false,
+            missing: None,
+        };
+    }
+    // Each condition's own source where convention puts it, so none is dropped.
+    let conventional: Vec<Option<String>> = export
+        .targets
+        .iter()
+        .map(|target| entries::conventional(listed, package.directory, target))
+        .collect();
+    let mut files: Vec<String> = Vec::new();
+    for file in conventional.iter().flatten() {
         if !files.contains(file) {
             files.push(file.clone());
         }
     }
-    let alone = !found.is_empty() && found.iter().all(|item| item.as_ref().is_some_and(|(_, alone)| *alone));
-    Sources { files, found: alone }
+    Sources {
+        missing: (!files.is_empty())
+            .then(|| {
+                export
+                    .targets
+                    .iter()
+                    .zip(&conventional)
+                    .find(|(_, file)| file.is_none())
+                    .map(|(target, _)| target.clone())
+            })
+            .flatten(),
+        files,
+        alone: false,
+    }
+}
+
+/// A pattern export's subpaths in the tsconfig's program, through the pattern itself, else through its same-stem source
+/// patterns or those the tsconfig builds it from, among committed files.
+fn expansion(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {
+    for target in &export.targets {
+        let subpaths = entries::expand(&export.subpath, target, covered.iter().map(|file| file.as_str()));
+        if !subpaths.is_empty() {
+            return Expansion { subpaths, alone: true };
+        }
+    }
+    let subpaths = export
+        .targets
+        .iter()
+        .flat_map(|target| {
+            tsconfig::with_source_extensions(target)
+                .into_iter()
+                .chain(config.sources_of(target, covered))
+        })
+        .map(|pattern| entries::expand(&export.subpath, &pattern, listed.iter().copied()))
+        .find(|subpaths| !subpaths.is_empty())
+        .unwrap_or_default();
+    Expansion { subpaths, alone: false }
 }
 
 /// A configuration need, in words.
@@ -110,8 +190,8 @@ fn need(message: String) -> Value {
 /// The tsconfig a package's proposal reads (the one covering the most entry points, then including the fewest
 /// tests, then `tsconfig.json`), and its entry points when the extractor wouldn't find them in its program by itself.
 pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
-    let (fixed, wildcards): (Vec<&Export>, Vec<&Export>) = package.exports.iter().partition(|export| !export.wildcard());
-    let (_, config, found, covered) = tsconfigs(project, files, package.directory)
+    let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package.exports.iter().partition(|export| !export.wildcard());
+    let (_, config, found, expanded, covered) = tsconfigs(project, files, package.directory)
         .into_iter()
         .filter(|config| !config.solution())
         .map(|config| {
@@ -120,18 +200,24 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
                 .iter()
                 .map(|export| sources(&config, &covered, listed, package, export))
                 .collect();
+            let expanded: Vec<Expansion> = patterns.iter().map(|export| expansion(&config, &covered, listed, export)).collect();
             let reached = found
                 .iter()
                 .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))
-                .count();
+                .count()
+                + expanded
+                    .iter()
+                    .filter(|expansion| expansion.subpaths.iter().any(|(_, file)| covered.contains(&file)))
+                    .count();
             let tests = covered.iter().filter(|file| test(file)).count();
             let named = config.path.rsplit('/').next() == Some("tsconfig.json");
-            ((reached, std::cmp::Reverse(tests), named), config, found, covered)
+            ((reached, std::cmp::Reverse(tests), named), config, found, expanded, covered)
         })
         .max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.path.cmp(&a.1.path)))?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
-    let explicit = found.iter().any(|sources| !sources.found);
+    // A skipped data export (`./package.json`) is one more the extractor would try to read by itself.
+    let explicit = package.skipped || found.iter().any(|sources| !sources.alone) || expanded.iter().any(|expansion| !expansion.alone);
     let fix = "set inputs.entrypoints to its source files";
     for (export, sources) in fixed.iter().zip(&found) {
         if sources.files.is_empty() {
@@ -139,6 +225,11 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             needs.push(need(format!(
                 "its entry point {target} isn't committed, and {} doesn't build it from a source file it includes: {fix}",
                 config.path
+            )));
+        } else if let Some(target) = &sources.missing {
+            needs.push(need(format!(
+                "its export {} names {target}, which has no source: {fix}",
+                export.subpath
             )));
         } else if explicit && sources.files.len() > 1 {
             needs.push(need(format!(
@@ -148,34 +239,22 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             )));
         }
     }
-    for export in &wildcards {
-        let built: Vec<String> = export
-            .targets
-            .iter()
-            .flat_map(|target| config.sources_of(target, &covered))
-            .collect();
-        if !export
-            .targets
-            .iter()
-            .any(|target| entries::wildcard_matches(listed, target, &built))
-        {
+    for (export, expansion) in patterns.iter().zip(&expanded) {
+        if expansion.subpaths.is_empty() {
             needs.push(need(format!(
                 "its pattern export {} matches no committed source: {fix}",
-                export.subpath
-            )));
-        } else if explicit {
-            needs.push(need(format!(
-                "its other entry points need inputs.entrypoints, which can't name its pattern export {}: {fix}",
                 export.subpath
             )));
         }
     }
     if explicit && needs.is_empty() {
-        let entrypoints: Map<String, Value> = fixed
-            .iter()
-            .zip(&found)
-            .map(|(export, sources)| (export.subpath.clone(), json!(sources.files[0])))
-            .collect();
+        let mut entrypoints = Map::new();
+        for (export, sources) in fixed.iter().zip(&found) {
+            entrypoints.insert(export.subpath.clone(), json!(sources.files[0]));
+        }
+        for (subpath, file) in expanded.iter().flat_map(|expansion| &expansion.subpaths) {
+            entrypoints.entry(subpath.clone()).or_insert_with(|| json!(file));
+        }
         inputs["entrypoints"] = Value::Object(entrypoints);
     }
     Some(Plan {

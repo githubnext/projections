@@ -44,11 +44,12 @@ pub(super) fn candidates(
             if ["exports", "types", "typings"].iter().all(|field| value.get(*field).is_none()) {
                 return None;
             }
-            let exports = entries::exports(&value, directory);
+            let (exports, skipped) = entries::exports(&value, directory);
             let package = Package {
                 directory,
                 manifest: &value,
                 exports: &exports,
+                skipped,
                 tables: versions::Tables::of(&text),
                 version: version(&project, directory),
             };
@@ -160,7 +161,9 @@ fn installed(project: &Path, directory: &str) -> Option<Value> {
                 add_command(project, directory, "@typescript/typescript6"))})
         });
     }
-    typescript.is_none().then(|| {
+    // The TypeScript 6 API package is a compiler API by itself.
+    let api = package(project, directory, "@typescript/typescript6").is_some();
+    (typescript.is_none() && !api).then(|| {
         json!({"kind": "install", "message":
             format!("the repository's own TypeScript isn't installed: run {}", install_command(project, directory))})
     })
@@ -459,6 +462,82 @@ mod tests {
     }
 
     #[test]
+    fn proposals_name_entry_points_the_extractor_would_not_find_by_itself() {
+        let src = r#"{"include": ["src"]}"#;
+        let (root, files) = repository(&[
+            // `typesVersions` outranks the `src/` convention.
+            (
+                "versions/package.json",
+                r#"{"name": "versions", "types": "./dist/index.d.ts", "typesVersions": {"^5.0": {"dist/index.d.ts": ["lib/public.ts"]}}}"#,
+            ),
+            ("versions/tsconfig.json", r#"{"include": ["lib", "src"]}"#),
+            ("versions/lib/public.ts", ""),
+            ("versions/src/index.ts", ""),
+            // One condition without a source is a need, not a partial map.
+            (
+                "partial/package.json",
+                r#"{"name": "partial", "exports": {".": {"import": "./src/esm.ts", "require": "./dist/cjs.cjs"}}}"#,
+            ),
+            ("partial/tsconfig.json", src),
+            ("partial/src/esm.ts", ""),
+            // A data export the extractor would read, and a declaration name only an entry point maps to its source.
+            (
+                "data/package.json",
+                r#"{"name": "data", "types": "./src/index.d.ts", "exports": {".": "./src/index.d.ts", "./package.json": "./package.json"}}"#,
+            ),
+            ("data/tsconfig.json", src),
+            ("data/src/index.ts", ""),
+            // A pattern of sources the tsconfig includes needs nothing; one of output is expanded.
+            ("pattern/package.json", r#"{"name": "pattern", "exports": {"./*": "./src/*.ts"}}"#),
+            ("pattern/tsconfig.json", r#"{"include": ["scripts"]}"#),
+            ("pattern/tsconfig.build.json", src),
+            ("pattern/src/one.ts", ""),
+            ("pattern/scripts/release.ts", ""),
+            ("output/package.json", r#"{"name": "output", "exports": {"./*": "./src/*.js"}}"#),
+            ("output/tsconfig.json", src),
+            ("output/src/one.ts", ""),
+            // A composite project's output mirrors its own directory.
+            (
+                "composite/package.json",
+                r#"{"name": "composite", "types": "./dist/src/index.d.ts"}"#,
+            ),
+            (
+                "composite/tsconfig.json",
+                r#"{"compilerOptions": {"composite": true, "outDir": "dist"}, "include": ["src"]}"#,
+            ),
+            ("composite/src/index.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let by = |id: &str| {
+            found
+                .iter()
+                .find(|proposal| proposal["id"] == format!("typescript-public-api-{id}"))
+                .unwrap()
+        };
+        let entrypoints = |id: &str| by(id)["definition"]["inputs"]["entrypoints"].clone();
+        assert_eq!(entrypoints("versions"), json!({".": "versions/lib/public.ts"}));
+        assert!(
+            by("partial")["needs"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("names partial/dist/cjs.cjs, which has no source")
+        );
+        assert_eq!(entrypoints("data"), json!({".": "data/src/index.ts"}));
+        assert_eq!(
+            by("pattern")["definition"]["inputs"],
+            json!({"tsconfig": "pattern/tsconfig.build.json"})
+        );
+        assert_eq!(entrypoints("output"), json!({"./one": "output/src/one.ts"}));
+        assert_eq!(entrypoints("composite"), json!({".": "composite/src/index.ts"}));
+        assert!(
+            ["versions", "data", "pattern", "output", "composite"]
+                .iter()
+                .all(|id| by(id)["needs"] == json!([])),
+            "{found:?}"
+        );
+    }
+
+    #[test]
     fn a_tsconfig_is_chosen_by_the_sources_of_unbuilt_entry_points() {
         let (root, files) = repository(&[
             ("package.json", r#"{"name": "app", "types": "./dist/index.d.ts"}"#),
@@ -518,6 +597,9 @@ mod tests {
         );
         std::fs::create_dir_all(root.path().join("node_modules/@typescript/typescript6")).unwrap();
         std::fs::write(root.path().join("node_modules/@typescript/typescript6/package.json"), "{}").unwrap();
+        assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
+        // The TypeScript 6 API package alone is a compiler API too.
+        std::fs::remove_dir_all(root.path().join("node_modules/typescript")).unwrap();
         assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
     }
 

@@ -19,6 +19,7 @@ pub(super) struct Tsconfig {
     out_dir: Option<String>,
     declaration_dir: Option<String>,
     root_dir: Option<String>,
+    composite: Option<bool>,
     /// The tsconfig files it references.
     pub references: Vec<String>,
 }
@@ -124,6 +125,7 @@ impl Tsconfig {
         config.out_dir = option("outDir").or(config.out_dir);
         config.declaration_dir = option("declarationDir").or(config.declaration_dir);
         config.root_dir = option("rootDir").or(config.root_dir);
+        config.composite = value["compilerOptions"]["composite"].as_bool().or(config.composite);
         config.references = value["references"]
             .as_array()
             .into_iter()
@@ -148,6 +150,7 @@ impl Tsconfig {
         self.out_dir = base.out_dir.or(self.out_dir.take());
         self.declaration_dir = base.declaration_dir.or(self.declaration_dir.take());
         self.root_dir = base.root_dir.or(self.root_dir.take());
+        self.composite = base.composite.or(self.composite.take());
     }
 
     /// A solution tsconfig: no files of its own, only the projects it references.
@@ -182,10 +185,17 @@ impl Tsconfig {
             .collect()
     }
 
-    /// The source files an output file (`dist/index.d.mts`) may be built from: the same path under `rootDir`, else
-    /// under the directory of the sources it covers, as the compiler lays its output out.
+    /// The source files an output file (`dist/index.d.mts`) may be built from: the same path under `rootDir`, else, for a
+    /// composite project, under its own directory, else under the directory of the sources it covers, as the compiler
+    /// lays its output out.
     pub(super) fn sources_of(&self, output: &str, covered: &[&String]) -> Vec<String> {
-        let root = self.root_dir.clone().unwrap_or_else(|| common_directory(covered));
+        let root = self.root_dir.clone().unwrap_or_else(|| {
+            if self.composite == Some(true) {
+                parent(&self.path).to_owned()
+            } else {
+                common_directory(covered)
+            }
+        });
         [&self.declaration_dir, &self.out_dir]
             .into_iter()
             .flatten()

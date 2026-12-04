@@ -1,12 +1,13 @@
-//! Where a saved document's custom renderer comes from when no repository
-//! revision defines it: a built bundle in a projections folder, laid out as a
-//! repository's `.github/projections` is (definitions, and each renderer's
-//! built `index.html` and `renderer.json`). Only the bundle's two files are
-//! ever served, and only into the sandboxed renderer frame.
+//! Where a saved document's custom renderer comes from: the repository's
+//! definition at the document's revision, else its working tree's (see
+//! [`from_repository`]), or a built bundle in a projections folder, laid out as
+//! a repository's `.github/projections` is (definitions, and each renderer's
+//! built `index.html` and `renderer.json`). Only a bundle's two files are ever
+//! served, and only into the sandboxed renderer frame.
 
 use std::path::{Component, Path, PathBuf};
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 use crate::fixtures::RENDERER_FILES;
@@ -57,9 +58,9 @@ pub fn find(folder: &Path, bundle: &str) -> Option<PathBuf> {
     (0..parts.len()).find_map(|start| {
         let directory = parts[start..].iter().fold(root.clone(), |path, part| path.join(part));
         let canonical = directory.canonicalize().ok()?;
-        let regular = RENDERER_FILES.iter().all(|name| {
-            std::fs::symlink_metadata(canonical.join(name)).is_ok_and(|metadata| metadata.file_type().is_file())
-        });
+        let regular = RENDERER_FILES
+            .iter()
+            .all(|name| std::fs::symlink_metadata(canonical.join(name)).is_ok_and(|metadata| metadata.file_type().is_file()));
         (canonical.starts_with(&root) && regular).then_some(canonical)
     })
 }
@@ -99,6 +100,68 @@ pub fn missing(document: &Value, folder: Option<&Path>) -> String {
     )
 }
 
+/// The revision whose definition serves the custom renderer `definition` names: `revision` when the repository at
+/// `repo` defines it there with its bundle, else the working tree's when that does (a saved document's commit the
+/// repository lacks, or one whose history never had the definition); an error saying why otherwise.
+pub fn renderer_revision(repo: &Path, definition: &Value, revision: &str) -> Result<String> {
+    let runner = crate::runtime::Runner::new(repo.to_path_buf(), false);
+    let id = definition["id"]
+        .as_str()
+        .context("The document's definition has no projection ID")?;
+    let at = |revision: &str| runner.renderer_file(id, revision, "renderer.json").map(|_| ());
+    let error = match at(revision) {
+        Ok(()) => return Ok(revision.to_owned()),
+        Err(error) => error,
+    };
+    if revision != "working-tree" && at("working-tree").is_ok() {
+        return Ok("working-tree".to_owned());
+    }
+    Err(error.context(format!(
+        "The custom renderer {} isn't in this repository at {}{}",
+        bundle_of(definition),
+        if revision == "working-tree" {
+            "the working tree".to_owned()
+        } else {
+            format!("{revision} or in the working tree")
+        },
+        "; pass --projections DIR, a folder laid out as .github/projections holding its built bundle"
+    )))
+}
+
+/// The revision whose definition serves a document's custom renderer from a repository, and, when the renderer is
+/// withheld (the built-in one for its schema draws instead), why.
+pub struct FromRepository {
+    pub revision: String,
+    pub withheld: Option<String>,
+}
+
+/// How the repository at `repo` serves the custom renderer `definition` names at `revision` (see
+/// [`renderer_revision`]). Without trust, a renderer the repository lacks would be withheld anyway, so it is, and says
+/// why; with trust, it is an error.
+pub fn from_repository(repo: &Path, trust: bool, definition: &Value, revision: &str) -> Result<FromRepository> {
+    let withheld = |revision: &str, why: String| FromRepository {
+        revision: revision.to_owned(),
+        withheld: Some(why),
+    };
+    let revision = match renderer_revision(repo, definition, revision) {
+        Ok(revision) => revision,
+        Err(error) if !trust => return Ok(withheld(revision, format!("{error:#}"))),
+        Err(error) => return Err(error),
+    };
+    if !trust && crate::runtime::Runner::new(repo.to_path_buf(), false).renderer_requires_trust(definition, &revision)? {
+        let bundle = bundle_of(definition);
+        return Ok(withheld(
+            &revision,
+            format!("The custom renderer {bundle} is repository code that differs from the default branch's, so it needs --trust"),
+        ));
+    }
+    Ok(FromRepository { revision, withheld: None })
+}
+
+fn bundle_of(definition: &Value) -> &str {
+    definition["renderer"]["bundle"].as_str().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,7 +187,10 @@ mod tests {
         let saved = run.path().join("documents/flags.json");
         let found = locate(&document(".github/projections/flags/renderer/dist"), Some(&saved), None).unwrap();
         assert_eq!(found, Some(folder.join("flags/renderer/dist").canonicalize().unwrap()));
-        assert_eq!(locate(&json!({"format": "projections.extraction"}), Some(&saved), None).unwrap(), None);
+        assert_eq!(
+            locate(&json!({"format": "projections.extraction"}), Some(&saved), None).unwrap(),
+            None
+        );
     }
 
     #[test]

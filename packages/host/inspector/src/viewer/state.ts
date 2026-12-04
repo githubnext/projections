@@ -30,6 +30,11 @@ export interface ViewerState {
   viewer?: string
   /** The page whose report made this generation: for that page, the generation is its own report's echo. */
   reportedBy?: string | null
+  /**
+   * The saved document it shows instead of the repository's revisions: the key the page reads it under
+   * (`documents/KEY/`), new each time the server opens it.
+   */
+  document?: string | null
 }
 
 /** The options of `mountViewer`: where the viewer is and how to reach it, and what the embedding host offers. */

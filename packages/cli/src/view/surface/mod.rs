@@ -159,6 +159,7 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
         "scenario": defaults.scenario,
         "parts": defaults.parts, "mode": defaults.mode, "progress": defaults.progress, "theme": defaults.theme,
         "width": defaults.width, "height": defaults.height, "definitionRevision": defaults.definition_revision,
+        "document": defaults.document, "documentBundle": defaults.document_bundle,
     })
 }
 
@@ -178,6 +179,8 @@ fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
         width: value["width"].as_u64(),
         height: value["height"].as_u64(),
         definition_revision: value["definitionRevision"].as_str().map(str::to_owned),
+        document: value["document"].as_str().map(str::to_owned),
+        document_bundle: value["documentBundle"].as_str().map(str::to_owned),
     })
 }
 
@@ -200,7 +203,11 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
     let control = control_state(shared, view);
     let state = &control["state"];
     let projection = state["projection"].as_str()?.to_owned();
-    let definition = definition(shared, &projection).await;
+    let document = view.document();
+    let definition = match &document {
+        Some(opened) => crate::document_renderer::definition(&opened.document).clone(),
+        None => definition(shared, &projection).await,
+    };
     let page = &control["page"];
     let shown = page["summary"]["projection"]["id"] == projection.as_str();
     Some(ViewDefaults {
@@ -219,6 +226,11 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
         width: page["width"].as_u64().filter(|_| shown),
         height: page["height"].as_u64().filter(|_| shown),
         definition_revision: state["definitionRevision"].as_str().map(str::to_owned),
+        document: document.as_ref().map(|opened| opened.path.display().to_string()),
+        document_bundle: document
+            .as_ref()
+            .and_then(|opened| opened.bundle.as_ref())
+            .map(|bundle| bundle.display().to_string()),
         projection,
     })
 }
@@ -307,15 +319,24 @@ async fn refresh(shared: &Shared, view: &NamedView) -> Outcome {
     if view.projection().is_none() {
         return current(shared, view, true).await;
     }
-    view.state.send_modify(ViewState::refresh);
+    let document = view.document().is_some();
+    if document {
+        // A document is read again, not extracted: nothing runs.
+        if let Err(message) = super::documents::reopen(shared, view).await {
+            return Outcome::failure(message);
+        }
+    } else {
+        view.state.send_modify(ViewState::refresh);
+    }
     let pages = settled(shared, view, Duration::from_secs(120)).await;
     let mut outcome = current(shared, view, true).await;
     outcome.text = format!(
         "{}\n\n{}",
-        if pages {
-            "Extracted again."
-        } else {
-            "Asked the viewer to extract again: no page is open, so it does when one opens."
+        match (document, pages) {
+            (true, true) => "Read the document again.",
+            (true, false) => "Read the document again: no page is open, so it shows when one opens.",
+            (false, true) => "Extracted again.",
+            (false, false) => "Asked the viewer to extract again: no page is open, so it does when one opens.",
         },
         outcome.text
     );

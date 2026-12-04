@@ -173,7 +173,8 @@ fn saved_renderer(runner: &Runner, document: &Value, file: &Path, projections: O
         return Ok(None);
     };
     let definition = crate::document_renderer::definition(document);
-    if crate::document_renderer::bundle(document).is_none() || crate::snapshot::renderer_revision(&runner.repo, definition, &revision).is_ok()
+    if crate::document_renderer::bundle(document).is_none()
+        || crate::document_renderer::renderer_revision(&runner.repo, definition, &revision).is_ok()
     {
         return Ok(None);
     }

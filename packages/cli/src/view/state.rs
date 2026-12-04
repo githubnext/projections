@@ -58,6 +58,9 @@ pub struct ViewState {
     pub chosen_by: Chooser,
     /// The page whose report made this generation, so that page knows the generation is its own report's echo.
     pub reported_by: Option<String>,
+    /// The saved document it shows instead of the repository's revisions: the key its page reads it under
+    /// (`TOKEN/documents/KEY/`), new each time it is opened.
+    pub document: Option<String>,
 }
 
 /// What `open_projection` asks the viewer to show, resolved to revisions and words.
@@ -102,6 +105,7 @@ impl ViewState {
             "definitionRevision": self.definition_revision,
             "chosenBy": self.projection.as_ref().map(|_| self.chosen_by.name()),
             "reportedBy": self.reported_by,
+            "document": self.document,
         })
     }
 
@@ -123,6 +127,13 @@ impl ViewState {
         let (mode, selection) = (self.mode.take(), self.selection.take());
         self.mode = shown.mode.or(if same { mode } else { None });
         self.selection = shown.selection.or(if same { selection } else { None });
+        self.document = None;
+    }
+
+    /// Shows a saved document, opened under `key`, as `open_projection` asked; like [`ViewState::show`] otherwise.
+    pub fn show_document(&mut self, shown: Shown, key: String) {
+        self.show(shown);
+        self.document = Some(key);
     }
 
     /// Extracts the shown pair again.

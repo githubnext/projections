@@ -248,13 +248,14 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
     let renderer_builds = workspace
         .is_some()
         .then(|| crate::renderer_builds::RendererBuilds::new(repo.clone(), options.trust));
+    let renderer_bundle = options.document.as_ref().and(options.renderer_bundle);
     let state = Arc::new(ServiceState {
         repo,
         trust: options.trust,
         executable: options.executable,
         document: options.document,
         custom_renderers: options.custom_renderers,
-        renderer_bundle: options.document.as_ref().and(options.renderer_bundle),
+        renderer_bundle,
         assets,
         capability,
         closing: AtomicBool::new(false),

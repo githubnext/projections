@@ -265,7 +265,28 @@ fn shown() -> ViewDefaults {
         width: Some(5000),
         height: Some(600),
         definition_revision: None,
+        ..Default::default()
     }
+}
+
+#[test]
+fn a_screenshot_of_a_shown_document_renders_the_document() {
+    let view = ViewDefaults {
+        document: Some("/run/documents/map.json".into()),
+        document_bundle: Some("/run/projections/map/dist".into()),
+        ..shown()
+    };
+    let (input, note) = with_view_defaults("screenshot", json!({}), Some(&view)).unwrap();
+    assert_eq!(input["savedDocument"], "/run/documents/map.json");
+    assert_eq!(input["savedBundle"], "/run/projections/map/dist");
+    let note = note.unwrap();
+    assert!(
+        note.contains("the saved document the viewer shows") && !note.contains("Revisions:"),
+        "{note}"
+    );
+    // Revisions asked for are the repository's, not the document's.
+    let (input, _) = with_view_defaults("screenshot", json!({"before": "main"}), Some(&view)).unwrap();
+    assert!(input.get("savedDocument").is_none());
 }
 
 #[test]

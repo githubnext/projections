@@ -65,6 +65,26 @@ pub struct InspectorOptions {
     pub execution: crate::runtime::ExecutionPolicy,
 }
 
+impl InspectorOptions {
+    /// A service that presents `document` (a saved extraction or comparison, or none at all, for a viewer outside any
+    /// repository) and runs nothing; a custom renderer comes from its built `renderer_bundle` only.
+    pub fn offline(directory: PathBuf, document: Value, renderer_bundle: Option<PathBuf>, assets: PathBuf) -> Self {
+        Self {
+            repo: directory,
+            trust: false,
+            document: Some(document),
+            custom_renderers: false,
+            renderer_bundle,
+            assets,
+            fixtures: None,
+            executable: None,
+            explore: None,
+            candidates: Vec::new(),
+            execution: Default::default(),
+        }
+    }
+}
+
 pub struct FixturesOptions {
     /// Scenario documents, or directories holding `scenarios.json`.
     pub sources: Vec<PathBuf>,
@@ -91,6 +111,16 @@ impl Service {
     /// The repository it serves.
     pub fn repository(&self) -> &Path {
         &self.state.repo
+    }
+
+    /// The Inspector's assets it serves.
+    pub fn assets(&self) -> &Path {
+        &self.state.assets
+    }
+
+    /// Whether it serves no repository: a saved document, or nothing (a viewer outside any repository).
+    pub fn offline(&self) -> bool {
+        self.state.document.is_some()
     }
 
     /// Whether it may run repository code (`--trust`).

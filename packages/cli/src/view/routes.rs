@@ -140,6 +140,22 @@ async fn handle(shared: &Arc<Shared>, request: Request, path: &str) -> Result<Re
         Ok(response) => return Ok(response),
         Err(request) => request,
     };
+    // A saved document's own service: its reads and its renderers, never a job.
+    if let Some(rest) = path.strip_prefix("/documents/") {
+        let (key, rest) = rest.split_once('/').unwrap_or((rest, ""));
+        let rest = format!("/{rest}");
+        let Some(opened) = shared.views.document(key) else {
+            discard(request).await;
+            return Err((StatusCode::NOT_FOUND, "This document is no longer shown".to_owned()));
+        };
+        let read = method == Method::GET
+            && (READS.contains(&rest.as_str()) || rest.starts_with("/renderers/") || rest.starts_with("/custom-renderers/"));
+        if !read {
+            discard(request).await;
+            return Err((StatusCode::FORBIDDEN, "The viewer only reads".to_owned()));
+        }
+        return forward_to(&opened.service, request, &rest, &format!("/{}/documents/{key}", shared.token)).await;
+    }
     if path.starts_with("/api/") {
         let read = method == Method::GET && (READS.contains(&path) || path.starts_with("/api/jobs/"));
         let job = method == Method::POST && (path == "/api/jobs" || (path.starts_with("/api/jobs/") && path.ends_with("/cancel")));
@@ -230,7 +246,11 @@ async fn endpoint(shared: &Arc<Shared>, request: Request, method: &Method, path:
         (Method::POST, "/control/refresh") => {
             shared.touch();
             let view = shared.view(&body(request).await?).map_err(refused)?;
-            view.state.send_modify(ViewState::refresh);
+            if view.document().is_some() {
+                super::documents::reopen(shared, &view).await.map_err(refused)?;
+            } else {
+                view.state.send_modify(ViewState::refresh);
+            }
             json_response(StatusCode::OK, &control_state(shared, &view))
         }
         _ => return Ok(Err(request)),
@@ -281,6 +301,12 @@ async fn body(request: Request) -> Result<Value, Failure> {
 /// Forwards a request to the service, without the token; the custom renderer
 /// base it returns gets the token back.
 async fn forward(shared: &Shared, request: Request, path: &str) -> Result<Response, Failure> {
+    forward_to(&shared.service, request, path, &format!("/{}", shared.token)).await
+}
+
+/// Forwards a request to `service`; the custom renderer base it returns gets `prefix` (the token, and a document's
+/// path) back.
+async fn forward_to(service: &crate::service::Service, request: Request, path: &str, prefix: &str) -> Result<Response, Failure> {
     let (parts, body) = request.into_parts();
     let uri = match parts.uri.query() {
         Some(query) => format!("{path}?{query}"),
@@ -293,7 +319,7 @@ async fn forward(shared: &Shared, request: Request, path: &str) -> Result<Respon
     let forwarded = forwarded
         .body(body)
         .map_err(|_| (StatusCode::BAD_REQUEST, "Invalid request".to_owned()))?;
-    let response = shared.service.handle(forwarded).await;
+    let response = service.handle(forwarded).await;
     if path != "/api/renderers" || !response.status().is_success() {
         return Ok(response);
     }
@@ -303,7 +329,7 @@ async fn forward(shared: &Shared, request: Request, path: &str) -> Result<Respon
     let mut list: Value =
         serde_json::from_slice(&bytes).map_err(|_| (StatusCode::BAD_GATEWAY, "The renderer list isn't JSON".to_owned()))?;
     if let Some(base) = list["customRendererBase"].as_str().filter(|base| base.starts_with('/')) {
-        list["customRendererBase"] = json!(format!("/{}{base}", shared.token));
+        list["customRendererBase"] = json!(format!("{prefix}{base}"));
     }
     Ok(json_response(StatusCode::OK, &list))
 }

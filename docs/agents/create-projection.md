@@ -7,7 +7,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 ## Your task
 
 1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.2/docs/agents/install.md.
-2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too.
+2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
 5. Look at it before the person does: draw a real change (`projections compare <before>..<after> -p <id> --trust --definition-revision working-tree --png FILE`); for a custom renderer, check it against the “Visual craft” list below. Fix what fails, redraw and check again.
@@ -270,6 +270,21 @@ Files go under `.github/projections/`:
 | `<id>/renderer/` | A custom renderer: an npm package (TypeScript, Vite, React) |
 | `<id>/<id>.comparator.yaml` | A custom comparator: its comparator file |
 | `<id>/<id>.comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
+
+**Make the files the repository's own.** `projections init` writes them in
+Projections' style (two-space indentation, single quotes), which may not match
+the repository's. Run the repository's formatter and linter on them with the
+commands its CI or `package.json` scripts use (`npm run lint`, `bun run check`,
+`biome check --write`, `prettier --write`, `ruff format`, `gofmt -w`). Fix what
+they report instead of excluding the files.
+
+**Install through the repository's package registry.** The custom renderer is
+its own npm package, and npm reads a project's `.npmrc` only from that package's
+directory. If the repository configures a registry (in `.npmrc`, `bunfig.toml`
+or `.yarnrc.yml`), add the same `registry` and scoped registry settings to
+`<id>/renderer/.npmrc` before `npm install`. Copy token lines only as
+environment-variable references (`${NPM_TOKEN}`), never as values. Don't install
+from the public registry when the repository uses another.
 
 ### The loop
 

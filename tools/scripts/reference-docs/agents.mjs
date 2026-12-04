@@ -129,7 +129,8 @@ ${await agentBody('docs/setup/quick-start.md')}`,
         'Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). ' +
           'It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. ' +
           'Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. ' +
-          'If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too.',
+          'If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. ' +
+          'Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).',
         'Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). ' +
           'For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. ' +
           'Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.',

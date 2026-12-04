@@ -263,6 +263,21 @@ Files go under `.github/projections/`:
 | `<id>/<id>.comparator.yaml` | A custom comparator: its comparator file |
 | `<id>/<id>.comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
 
+**Make the files the repository's own.** `projections init` writes them in
+Projections' style (two-space indentation, single quotes), which may not match
+the repository's. Run the repository's formatter and linter on them with the
+commands its CI or `package.json` scripts use (`npm run lint`, `bun run check`,
+`biome check --write`, `prettier --write`, `ruff format`, `gofmt -w`). Fix what
+they report instead of excluding the files.
+
+**Install through the repository's package registry.** The custom renderer is
+its own npm package, and npm reads a project's `.npmrc` only from that package's
+directory. If the repository configures a registry (in `.npmrc`, `bunfig.toml`
+or `.yarnrc.yml`), add the same `registry` and scoped registry settings to
+`<id>/renderer/.npmrc` before `npm install`. Copy token lines only as
+environment-variable references (`${NPM_TOKEN}`), never as values. Don't install
+from the public registry when the repository uses another.
+
 ## The loop
 
 Work in small steps and verify each with the CLI. Never claim a projection

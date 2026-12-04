@@ -255,3 +255,71 @@ test('a card says what changed beyond its entries: engine, strict mode, lock, de
   assert.match(pane(0), /data-change="removed"[^>]*>(?:(?!<\/li>).)*timeout/u)
   assert.match(pane(1), /data-change="added"[^>]*>(?:(?!<\/li>).)*timeout/u)
 })
+
+test('every data change is visible: handler settings, custom steps and anything else', async () => {
+  const extraction = (name, data) => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities: [
+      {id: `workflow:.github/workflows/${name}.md`, kind: 'workflow', label: name, data: {path: `.github/workflows/${name}.md`, ...data}},
+    ],
+    relationships: [],
+  })
+  const labels = blocked => ({handlers: [{kind: 'add-labels', allowed: ['bug'], max: 3, ...(blocked ? {blocked, maxLabels: 2} : {})}]})
+  const old = extraction('triage', {safeOutputs: labels(), custom: {jobs: [], steps: {preAgentSteps: 3}}, concurrency: 'triage'})
+  const now = extraction('triage', {
+    safeOutputs: labels(['pilot:*', 'factory:*']),
+    custom: {jobs: [], steps: {preAgentSteps: 4}},
+    concurrency: 'triage-${{ github.ref }}',
+  })
+  const model = comparisonModel(old, now, await interpreted(old, now))
+  const sections = buildModel(model, 'diff').groups[0].workflows[0].sections
+  const entriesOf = id => sections.find(section => section.spec.id === id).entries.map(entry => [entry.mark, entry.was, entry.text])
+  // A blocked list and a label cap, which the extraction once left out, read in words.
+  assert.deepEqual(entriesOf('outputs'), [
+    ['modified', '`add-labels` max `3`, only `bug`', '`add-labels` max `3`, only `bug`, at most `2` labels, never `pilot:*`, `factory:*`'],
+  ])
+  assert.deepEqual(entriesOf('custom'), [['modified', '`pre-agent-steps`: 3 steps', '`pre-agent-steps`: 4 steps']])
+  // What no section shows is listed under its path.
+  assert.deepEqual(entriesOf('other'), [['modified', '`concurrency` `triage`', '`concurrency` `triage-${{ github.ref }}`']])
+  // Without a comparison there is nothing else to say.
+  assert.deepEqual(
+    buildModel(extractionModel(now), 'after').groups[0].workflows[0].sections.find(section => section.spec.id === 'other').entries,
+    [],
+  )
+})
+
+test('the Changes scope folds unchanged workflows', async () => {
+  const workflow = (name, data) => ({
+    id: `workflow:.github/workflows/${name}.md`,
+    kind: 'workflow',
+    label: name,
+    data: {path: `.github/workflows/${name}.md`, ...data},
+  })
+  const revision = timeout => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities: [
+      workflow('a', {}),
+      workflow('b', {}),
+      workflow('c', {limits: {timeoutMinutes: {value: timeout, declared: true}}}),
+      workflow('d', {}),
+    ],
+    relationships: [],
+  })
+  const [old, now] = [revision(10), revision(20)]
+  const comparison = await interpreted(old, now)
+  const model = comparisonModel(old, now, comparison)
+  const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
+  const scope = {shown: new Set(['workflow:.github/workflows/c.md'])}
+  const markup = plain(renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {scope}))))
+  // The changed workflow comes first, and every unchanged one folds after it.
+  assert.ok(markup.includes('3 unchanged workflows'), markup)
+  assert.ok(markup.indexOf('.github/workflows/c.md') < markup.indexOf('3 unchanged workflows'), markup)
+  assert.ok(!markup.includes('.github/workflows/a.md') && !markup.includes('.github/workflows/d.md'), markup)
+  // The All scope draws every card.
+  const all = plain(renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init))))
+  assert.ok(all.includes('.github/workflows/a.md') && !all.includes('unchanged workflow'), all)
+})

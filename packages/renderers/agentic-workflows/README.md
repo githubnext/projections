@@ -30,12 +30,15 @@ extractor targets it; any extractor writing the model can.
   strict mode is off, then a row per section: **Starts on** (triggers and
   declared roles), **Tools** (tools, GitHub toolsets, MCP servers and guards
   such as `min-integrity`), **Repositories**, **Bash**, **Network**,
-  **Permissions**, **Writes** (safe outputs with their limits and target
-  repositories), **Budgets**, **Loads** (skills and imports, with their classes,
-  such as `guardrail`) and **Secrets**. An item an import added says so
+  **Permissions**, **Writes** (safe outputs with their limits, target
+  repositories and policy, such as `never pilot:*`), **Budgets**, **Custom
+  steps**, **Loads** (skills and imports, with their classes, such as
+  `guardrail`), **Secrets** and, in a comparison, **Also changed** (any other
+  data that changed, by its path). An item an import added says so
   (`*.sentry.io via shared/otlp.md`); a default says so (`max 1 (default)`), and
   a budget left at its default shows only when the other revision declares it.
-  `permissions: {}` reads `none`. The extractor's warnings close the card.
+  `permissions: {}` reads `none`. The extractor's warnings close the card. The
+  Changes scope folds runs of unchanged workflows.
 - **The matrix**, with the `view` control set to **Matrix**: a row per workflow
   under its group and a column per capability any workflow has (what it loads,
   gates first, its tools, what it writes and the network it reaches), and in a

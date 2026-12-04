@@ -69,19 +69,30 @@ export function dependencyView(
     entityRow.after.set(row.id, row.id)
   }
   const {shown, neighbors, otherDependents} = shownEdges(graph, visible, paths)
+  // An unchanged card that presents a changed package (a version bump it pulls in) is modified: it carries that change.
+  const marked = new Set([...presented.values()].filter(id => graph.rows.get(id)?.status === 'unchanged'))
   const collapsed = {
     visible,
+    presented,
+    marked,
     summaryOf,
     summaries,
     membersOf: (card: string) => {
       const by = summaryOwner(card)
-      return [...new Set([...(ownedIn.before.get(by) ?? []), ...(ownedIn.after.get(by) ?? []), ...(opened.get(by) ?? [])])]
+      const maps = [ownedIn.before, ownedIn.after, opened.before, opened.after]
+      return [...new Set(maps.flatMap(map => map.get(by) ?? []))]
     },
   }
   return {
     model: {
       ...model,
-      entities: [...model.entities.filter(row => visible.has(row.id)).map(displayed), ...summaries],
+      entities: [
+        ...model.entities
+          .filter(row => visible.has(row.id))
+          .map(row => (marked.has(row.id) ? {...row, status: 'modified' as const} : row))
+          .map(displayed),
+        ...summaries,
+      ],
       relationships: [...shown, ...summaryEdges],
       entityRow,
       steps: withSummaries(model.steps, graph, collapsed),

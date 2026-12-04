@@ -61,23 +61,24 @@ export function collapse(graph: DependencyGraph, expansion: Expansion) {
     before: membersBy(sideOwnership(graph, shown, 'before')),
     after: membersBy(sideOwnership(graph, shown, 'after')),
   })
-  const membersOf = (owned: ReturnType<typeof ownedIn>, by: string) => [
-    ...new Set([...(owned.before.get(by) ?? []), ...(owned.after.get(by) ?? [])]),
-  ]
   const visible = expansion === 'all' ? base : reveal(expansion)
   const sideOwner = {before: sideOwnership(graph, visible, 'before'), after: sideOwnership(graph, visible, 'after')}
   const owned = {before: membersBy(sideOwner.before), after: membersBy(sideOwner.after)}
   const ownerOf = (id: string) => (rows.get(id)?.after ? sideOwner.after : sideOwner.before).get(id)
   // An expanded package that shows keeps a card where its summary was, to collapse it again: it counts what its
   // summary would, so the same card opens and closes the same packages.
-  const opened = new Map<string, string[]>()
+  const opened = {before: new Map<string, string[]>(), after: new Map<string, string[]>()}
   if (expansion !== 'all') {
     for (const by of [...expansion].toSorted(compareIds)) {
       if (!visible.has(by) || owned.before.has(by) || owned.after.has(by)) continue
       const rest = new Set(expansion)
       rest.delete(by)
-      const members = membersOf(ownedIn(reveal(rest)), by)
-      if (members.length > 0) opened.set(by, members)
+      // Each revision's members: the packages that revision would count on its summary.
+      const closed = ownedIn(reveal(rest))
+      for (const side of ['before', 'after'] as const) {
+        const members = closed[side].get(by)
+        if (members !== undefined && members.length > 0) opened[side].set(by, members)
+      }
     }
   }
   const hidden = new Set([...sideOwner.before.keys(), ...sideOwner.after.keys()])
@@ -120,17 +121,18 @@ function sideOwnership({rows, depth, childrenIn}: DependencyGraph, shown: Readon
 export function summaryCards(
   rows: ReadonlyMap<string, EntityChange<Entity>>,
   ownedIn: Record<'before' | 'after', ReadonlyMap<string, string[]>>,
-  opened: ReadonlyMap<string, string[]>,
+  opened: Record<'before' | 'after', ReadonlyMap<string, string[]>>,
 ) {
   const summaries: EntityChange<Entity>[] = []
   const summaryEdges: EntityChange<Relationship>[] = []
   const summaryOf = new Map<string, string>()
-  for (const by of [...new Set([...ownedIn.before.keys(), ...ownedIn.after.keys(), ...opened.keys()])].toSorted(compareIds)) {
-    const open = opened.has(by)
+  const keys = [ownedIn.before, ownedIn.after, opened.before, opened.after].flatMap(map => [...map.keys()])
+  for (const by of [...new Set(keys)].toSorted(compareIds)) {
+    const open = opened.before.has(by) || opened.after.has(by)
     const ownerRow = rows.get(by)!
     const id = `${transitivePrefix}${by}`
     const entity = (side: 'before' | 'after'): Entity | undefined => {
-      const members = (open ? opened : ownedIn[side]).get(by) ?? []
+      const members = (open ? opened[side] : ownedIn[side]).get(by) ?? []
       const count = members.filter(member => rows.get(member)?.[side]).length
       const packages = count === 1 ? 'package' : 'packages'
       return ownerRow[side] && count
@@ -142,8 +144,15 @@ export function summaryCards(
     const before = entity('before')
     const after = entity('after')
     if (!before && !after) continue
-    // Mark a summary card modified when its count differs between revisions.
-    const status = before && after ? (before.data?.count === after.data?.count ? 'unchanged' : 'modified') : after ? 'added' : 'removed'
+    // A card whose count differs between revisions, or that counts a changed package, is modified.
+    const counted = [...(ownedIn.before.get(by) ?? []), ...(ownedIn.after.get(by) ?? [])]
+    const changes =
+      before?.data?.count !== after?.data?.count ||
+      counted.some(member => {
+        const row = rows.get(member)
+        return row !== undefined && isChanged(row)
+      })
+    const status = before && after ? (changes ? 'modified' : 'unchanged') : after ? 'added' : 'removed'
     summaries.push({id, ...(before ? {before} : {}), ...(after ? {after} : {}), status, correspondence: 'exact'})
     const edgeId = `${transitiveEdgePrefix}${by}`
     const edge = (side: 'before' | 'after', present: Entity | undefined): Relationship | undefined =>

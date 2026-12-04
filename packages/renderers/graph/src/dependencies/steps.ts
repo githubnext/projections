@@ -12,6 +12,10 @@ export interface Collapsed {
   summaries: readonly EntityChange<Entity>[]
   /** The hidden rows a summary card counts, in either revision. */
   membersOf: (card: string) => readonly string[]
+  /** Each folded changed package and the card that presents it. */
+  presented: ReadonlyMap<string, string>
+  /** Unchanged cards marked modified because they present a changed package. */
+  marked: ReadonlySet<string>
 }
 
 /**
@@ -22,7 +26,7 @@ export interface Collapsed {
  * in a comparison and its reverse. A step's hidden packages are dropped: their cards stand for them.
  */
 export function withSummaries<S extends ModelStep>(sequence: readonly S[], graph: DependencyGraph, collapsed: Collapsed): S[] {
-  const {visible, summaryOf, summaries, membersOf} = collapsed
+  const {visible, summaryOf, summaries, membersOf, presented, marked} = collapsed
   const owners = new Set(sequence.flatMap(step => step.entities.filter(id => summaryOf.has(id))))
   const stepOf = new Map<string, number>()
   sequence.forEach((step, index) => {
@@ -44,14 +48,25 @@ export function withSummaries<S extends ModelStep>(sequence: readonly S[], graph
     const index = stepOf.get(named[0] ?? into[0] ?? '')
     if (index !== undefined) placed.set(index, [...(placed.get(index) ?? []), owner])
   }
+  // A marked card joins the step of the first changed package it presents, by ID.
+  const marks = new Map<number, string[]>()
+  for (const card of marked) {
+    const first = [...presented]
+      .filter(([id, by]) => by === card && stepOf.has(id))
+      .map(([id]) => id)
+      .toSorted(compareIds)[0]
+    const index = stepOf.get(first ?? '')
+    if (index !== undefined) marks.set(index, [...(marks.get(index) ?? []), card])
+  }
   return sequence.map((step, index) => {
     const stepOwners = [...step.entities.filter(id => summaryOf.has(id)), ...(placed.get(index) ?? [])]
+    const stepMarks = (marks.get(index) ?? []).filter(id => !step.entities.includes(id))
     const hidden = step.entities.filter(id => !visible.has(id) && graph.rows.has(id))
-    if (!stepOwners.length && !hidden.length) return step
+    if (!stepOwners.length && !hidden.length && !stepMarks.length) return step
     const cards = stepOwners.flatMap(id => summaryOf.get(id) ?? [])
     return {
       ...step,
-      entities: [...step.entities.filter(id => !hidden.includes(id)), ...cards.filter(id => !step.entities.includes(id))],
+      entities: [...step.entities.filter(id => !hidden.includes(id)), ...stepMarks, ...cards.filter(id => !step.entities.includes(id))],
       relationships: [...step.relationships, ...stepOwners.map(id => `${transitiveEdgePrefix}${id}`)],
     }
   })

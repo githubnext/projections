@@ -256,6 +256,48 @@ test('a folded package always has a card to count it in every revision it is in,
     assert.ok(at[0].entities.includes('package:a'), 'with a, the first cause by ID')
     assert.ok(at[0].relationships.includes('transitive-edge:package:z'))
   }
+  // Only a transitive package moves to another version: the card that presents it carries the change.
+  const versioned = (id, version) => ({...pkg(id), data: {version}})
+  const bumped = await compare(
+    {
+      ...before,
+      entities: [workspace, pkg('a'), versioned('deep', '1.0.0')],
+      relationships: [edge('workspace:w', 'package:a'), edge('package:a', 'package:deep')],
+    },
+    {
+      ...before,
+      entities: [workspace, pkg('a'), versioned('deep', '1.1.0')],
+      relationships: [edge('workspace:w', 'package:a'), edge('package:a', 'package:deep')],
+    },
+  )
+  const bump = dependencyView(bumped, scheduleSteps(bumped), new Set())
+  assert.ok(!ids(bump).includes('package:deep'))
+  assert.equal(bump.folded.get('package:deep'), 'package:a')
+  assert.equal(viewRow(bump, 'package:a').status, 'modified')
+  assert.equal(viewRow(bump, 'transitive:package:a').status, 'modified')
+  const marking = bump.schedule.filter(step => step.entities.includes('package:a'))
+  assert.equal(marking.length, 1)
+  assert.ok(marking[0].entities.includes('transitive:package:a'))
+  // An expanded card follows each revision's members: a stops pulling shared in, which b still does.
+  const both = {
+    ...before,
+    entities: [workspace, pkg('a'), pkg('b'), pkg('shared')],
+    relationships: [
+      edge('workspace:w', 'package:a'),
+      edge('workspace:w', 'package:b'),
+      edge('package:a', 'package:shared'),
+      edge('package:b', 'package:shared'),
+    ],
+  }
+  const dropped = {
+    ...both,
+    entities: [workspace, versioned('a', '2.0.0'), pkg('b'), pkg('shared')],
+    relationships: both.relationships.filter(row => row.id !== 'package:a>package:shared'),
+  }
+  const expanded = dependencyView(await compare(both, dropped), [], new Set(['package:a']))
+  const card = viewRow(expanded, 'transitive:package:a')
+  assert.equal(card?.before?.data?.expanded, true)
+  assert.equal(card?.after, undefined, 'After, a counts nothing to collapse')
   await counted(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
   await counted(fixture('npm-bundler-rspack'), fixture('npm-bundler-cleanup'))
   for (const summary of summaries(view)) {

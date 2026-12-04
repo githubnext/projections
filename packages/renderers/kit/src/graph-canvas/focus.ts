@@ -22,8 +22,9 @@ export interface FocusArea {
 /**
  * The area a focus request frames in a laid-out graph: the item it names with the cards it connects to, or every
  * changed card and relationship (with the cards at their ends) that this graph draws, and in the Changes scope
- * (`shown`) the cards that give them context; undefined for everything (`all`, or nothing it names is drawn). Without
- * a request, diff mode frames the changes; other modes everything.
+ * (`shown`) the context cards one relationship away from a changed card, not the rest of the scope's context (a path
+ * that pulls a change in can be far wider than the change); undefined for everything (`all`, or nothing it names is
+ * drawn). Without a request, diff mode frames the changes; other modes everything.
  */
 export function focusArea(
   transition: GraphTransition,
@@ -42,7 +43,16 @@ export function focusArea(
     for (const edge of edges) {
       if (edge.id === request.id || edge.fromId === request.id || edge.toId === request.id) wanted.add(edge.fromId).add(edge.toId)
     }
-  } else for (const row of model.entities) if (isChanged(row) || shown?.has(row.id)) wanted.add(row.id)
+  } else {
+    const changed = new Set(model.entities.filter(isChanged).map(row => row.id))
+    for (const id of changed) wanted.add(id)
+    if (shown) {
+      for (const edge of edges) {
+        if (changed.has(edge.fromId) && shown.has(edge.toId)) wanted.add(edge.toId)
+        if (changed.has(edge.toId) && shown.has(edge.fromId)) wanted.add(edge.fromId)
+      }
+    }
+  }
   const routes = edges.filter(edge => (request?.id === undefined ? isChanged(edge) : edge.id === request.id))
   for (const edge of routes) wanted.add(edge.fromId).add(edge.toId)
   const boxOf = (node: {x: number; y: number; width: number; height: number}) => ({

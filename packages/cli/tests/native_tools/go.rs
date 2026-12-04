@@ -173,7 +173,11 @@ fn native_go_public_api_reads_a_module_below_the_root() {
     // A module of only `package main`, as a service's is, exports no API.
     fs::create_dir_all(nested.join("services/api")).unwrap();
     fs::write(nested.join("services/api/go.mod"), "module example.com/service\n\ngo 1.24\n").unwrap();
-    fs::write(nested.join("services/api/main.go"), "package main\n\nfunc Serve() {}\n\nfunc main() { Serve() }\n").unwrap();
+    fs::write(
+        nested.join("services/api/main.go"),
+        "package main\n\nfunc Serve() {}\n\nfunc main() { Serve() }\n",
+    )
+    .unwrap();
     let service = definition(
         "go-public-api",
         json!({"goPath": go, "module": "services/api"}),

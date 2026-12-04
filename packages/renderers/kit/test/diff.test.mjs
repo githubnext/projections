@@ -140,7 +140,7 @@ test('a value change is the old value struck through in a removed pill, then the
     /<ins class="pk-change-pill" data-change="added"><span class="sr-only">, now <\/span><span class="pk-label">monitor<\/span><\/ins>/u,
   )
   const inline = html(createElement(ValueChange, {before: 'a', after: 'b', layout: 'inline'}))
-  assert.match(inline, /<span class="pk-value-arrow" aria-hidden="true">→<\/span>/u)
+  assert.match(inline, /<span class="pk-value-arrow pk-label" aria-hidden="true">→<\/span>/u)
   assert.equal(plain(html(createElement(ValueChange, {after: 'only'}))), 'now only')
 })
 
@@ -361,4 +361,31 @@ test('a field change too long for a card shows the part that differs', () => {
     fields: [{key: 'path', before: 'aaaaaaaaa/'.repeat(90), after: 'bbbbbbbbb/'.repeat(90)}],
   })
   assert.ok(separated.lines.filter(line => line.className === 'node-field-value').length <= 6)
+})
+
+test('a detail only one revision has reads as a change: struck where it went away, marked new where it appeared', () => {
+  const version = revision => revision.data?.version
+  const pin = data => ({id: 'package:swift-issue-reporting', kind: 'package', label: 'swift-issue-reporting', data})
+  const detail = card => card.lines.filter(line => line.className === 'node-detail').map(line => line.spans)
+  // Dropped from the lockfile, and pinned again.
+  assert.deepEqual(detail(diffCardText({before: pin({version: '2.1.0'}), after: pin({}), detail: version})), [
+    [{text: '2.1.0', tone: 'was'}],
+  ])
+  assert.deepEqual(detail(diffCardText({before: pin({}), after: pin({version: '2.1.2'}), detail: version})), [
+    [{text: '2.1.2', tone: 'now'}],
+  ])
+  // Either way it is a change, as from one version to another is; the same detail, or none, is not.
+  assert.deepEqual(detail(diffCardText({before: pin({version: '2.1.0'}), after: pin({version: '2.1.2'}), detail: version})), [
+    [
+      {text: '2.1.0', tone: 'was'},
+      {text: ' → ', tone: 'arrow'},
+      {text: '2.1.2', tone: 'now'},
+    ],
+  ])
+  assert.deepEqual(detail(diffCardText({before: pin({version: '2.1.0'}), after: pin({version: '2.1.0'}), detail: version})), [
+    [{text: '2.1.0'}],
+  ])
+  assert.deepEqual(detail(diffCardText({before: pin({}), after: pin({}), detail: version})), [])
+  // An added item's detail is its own, not a change of it.
+  assert.deepEqual(detail(diffCardText({after: pin({version: '2.1.2'}), detail: version})), [[{text: '2.1.2'}]])
 })

@@ -48,7 +48,8 @@ pub fn descriptor() -> Descriptor {
         }),
         template_inputs: Some(json!({"paths":["**/*.yaml","**/*.yml"]})),
         template_execution: None,
-        detects: &[],
+        // Explore keeps only the files with a policy document.
+        detects: &["**/*.yaml", "**/*.yml"],
     }
 }
 
@@ -78,7 +79,7 @@ fn extract(cx: &Context) -> Result<Value> {
     let sources = sources(root, files, definition, cx)?;
     let crds = crds(cx, root, inputs)?;
     let mut model = policy::Model::default();
-    let read = documents::read(&mut model, &sources, crds.as_ref(), namespace)?;
+    let read = documents::read(cx, &mut model, &sources, crds.as_ref(), namespace)?;
     if let Some(crds) = &crds {
         model.limitations.insert(format!(
             "Policies are checked against the CRDs in {} without their CEL rules (`x-kubernetes-validations`).",

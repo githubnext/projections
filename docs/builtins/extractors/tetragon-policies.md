@@ -15,7 +15,7 @@ new, drops enforcement, widens a policy's scope, or leaves a hook unwatched.
 - Drawn by default with: [`runtime-policy`](../renderers/runtime-policy.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
-- Never suggested by `projections explore`: add it yourself
+- Suggested when the repository has: `**/*.yaml`, `**/*.yml`
 
 <!-- end generated: facts -->
 
@@ -43,7 +43,10 @@ to automatically classify changes in security terms.
   documents). You can instead read pre-rendered manifests from
   `renderedManifestsPath`, or render charts on the fly with `helm`
   (`helm template`) or `kustomize` (`kustomize build`)—both run your local tool
-  without a shell and require `--trust`.
+  without a shell and require `--trust`. `projections explore` proposes this
+  extractor when a YAML file has a top-level `kind: TracingPolicy` or
+  `kind: TracingPolicyNamespaced` with a `cilium.io` `apiVersion`, outside
+  tests, examples and vendored code.
 - **Hooks.** Covers `kprobes`, `fentries`, `tracepoints`, `lsmhooks`, `uprobes`,
   `usdts`, and `loader`, creating one shared hook per function, tracepoint, LSM
   hook, or binary symbol across all policies that attach to it. `lists` expand
@@ -188,11 +191,14 @@ classifications and summary facts are omitted.
 
 ## Limitations
 
-- Unrendered templates fail rather than being guessed at: any file mentioning
-  `TracingPolicy` that isn't valid YAML (such as a raw Helm template) causes
-  extraction to fail. Render manifests in CI and pass `renderedManifestsPath`,
-  or use `helm` with `--trust`. `${…}` placeholders are kept as literal text and
-  the policy is tagged `templated`.
+- Unrendered templates fail rather than being guessed at: a file declaring a
+  policy (`kind: TracingPolicy` or `kind: TracingPolicyNamespaced` with a
+  `cilium.io` `apiVersion`, at any depth, so a `List`'s items count) that isn't
+  valid YAML, such as a raw Helm template, fails extraction. A file that only
+  mentions `TracingPolicy` and isn't valid YAML, such as documentation, is
+  skipped with a diagnostic naming it. Render manifests in CI and pass
+  `renderedManifestsPath`, or use `helm` with `--trust`. `${…}` placeholders are
+  kept as literal text and the policy is tagged `templated`.
 - Unlabeled selectors are matched by position, so inserting one shifts the
   remaining selectors and marks them modified—add a `label` to selectors to
   avoid noisy diffs. Renaming a policy shows up as a removal and addition unless

@@ -13,7 +13,7 @@
 //! run at once.
 
 use crate::runtime::Runner;
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -23,6 +23,10 @@ use std::{
 
 mod run;
 pub mod signal;
+mod titles;
+
+pub use titles::{history_note, merge_title};
+use titles::{number, subject_of, title};
 
 pub use run::run;
 
@@ -61,21 +65,6 @@ impl Change {
     }
 }
 
-fn number(subject: &str) -> Option<u64> {
-    let start = subject.find('#')? + 1;
-    let digits: String = subject[start..].chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().ok()
-}
-
-/// A change's title: a merged pull request's own title (the merge commit body's first line), else the subject.
-fn title(subject: &str, body: &str) -> String {
-    let first = body.lines().map(str::trim).find(|line| !line.is_empty());
-    match first {
-        Some(line) if subject.starts_with("Merge pull request #") || subject.starts_with("Merge branch ") => line.to_owned(),
-        _ => subject.to_owned(),
-    }
-}
-
 /// The last `last` changes into `HEAD`. They are the first-parent merges when
 /// merges are how this branch takes changes: at least half of its last `last`
 /// first-parent commits. Otherwise (a repository that squashes or rebases,
@@ -106,12 +95,13 @@ pub fn changes(runner: &Runner, root: &Path, last: usize) -> Result<Vec<Change>>
                 let body = parts.next().unwrap_or_default();
                 let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
                 let parent = parents.next()?;
-                let merge = parents.next().is_some();
+                let second = parents.next();
+                let merge = second.is_some();
                 Some(Change {
                     before: parent.to_owned(),
                     after: commit.to_owned(),
-                    title: title(subject, body),
-                    number: number(subject),
+                    title: title(subject, body, merge, || second.and_then(|second| subject_of(runner, root, second))),
+                    number: number(subject, merge),
                     kind: if merge { "merge" } else { "commit" },
                     date: date.to_owned(),
                 })
@@ -160,12 +150,20 @@ fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
 }
 
 /// Remembers how many changes this repository's latest sweep covered, so
-/// `adopt` looks for bookmarks across the same range. Best effort.
-pub fn record(runner: &Runner, last: usize) {
-    if let Some(path) = recorded_path(runner) {
-        let _ =
-            std::fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| std::fs::write(&path, json!({"last": last}).to_string()));
-    }
+/// `adopt` looks for bookmarks across the same range. A sweep goes on without
+/// it, but should say why: `adopt` would otherwise use an older range.
+pub fn record(runner: &Runner, last: usize) -> anyhow::Result<()> {
+    recorded_path(runner).map_or(Ok(()), |path| record_at(&path, last))
+}
+
+/// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
+fn record_at(path: &std::path::Path, last: usize) -> anyhow::Result<()> {
+    (|| {
+        crate::cache::private_directory(path.parent().unwrap_or(path))?;
+        std::fs::write(path, json!({"last": last}).to_string())?;
+        anyhow::Ok(())
+    })()
+    .context("Cannot record this sweep's range for `adopt`, which will look for bookmarks across an older one")
 }
 
 /// How many changes this repository's latest sweep covered, if one was recorded.
@@ -363,13 +361,30 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
     }
 }
 
-/// Why a swept cell failed, in the extractor's own words when it said any (its last line of standard error), else the
-/// runner's.
+/// Why a swept cell failed, in the extractor's own words when it said any (its last line of standard error that isn't
+/// part of a stack trace), else the runner's.
 pub fn failure_reason(cell: &Value) -> String {
-    let said = cell["stderr"]
-        .as_str()
-        .and_then(|stderr| stderr.lines().rev().map(str::trim).find(|line| !line.is_empty()));
+    let said = cell["stderr"].as_str().and_then(|stderr| {
+        // A kept tail (`…` and the end of stderr) starts partway through a line, which says nothing whole.
+        let whole = match stderr.strip_prefix('…') {
+            Some(tail) => tail.split_once('\n').map_or("", |(_, rest)| rest),
+            None => stderr,
+        };
+        whole
+            .lines()
+            .rev()
+            .filter(|line| !stack_frame(line))
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+    });
     said.or(cell["error"].as_str()).unwrap_or("it failed").to_owned()
+}
+
+/// Whether a line is part of a .NET, Java or JavaScript stack trace (`   at Program.Main()`,
+/// `   ... N more`, or `--- End of ...`) rather than an error message.
+fn stack_frame(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    (trimmed.len() < line.len() && (trimmed.starts_with("at ") || trimmed.starts_with("... "))) || trimmed.starts_with("--- End of ")
 }
 
 /// The last `count` lines of `text`.

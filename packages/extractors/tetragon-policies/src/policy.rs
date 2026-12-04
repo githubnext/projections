@@ -51,10 +51,50 @@ pub struct Model {
     pub subjects: BTreeMap<String, Value>,
     pub relationships: Vec<Value>,
     pub limitations: BTreeSet<String>,
-    pub identities: BTreeSet<String>,
+    /// Each policy's identity and the source that declared it.
+    pub identities: BTreeMap<String, String>,
     /// Each policy's workload scope, for agent and workload checks.
     pub scopes: Vec<(String, Workloads)>,
     pub sites: Vec<Site>,
+}
+
+/// The model before a policy was added, to undo a policy that fails partway.
+pub struct Checkpoint {
+    entities: usize,
+    hooks: BTreeSet<String>,
+    subjects: BTreeSet<String>,
+    relationships: usize,
+    limitations: BTreeSet<String>,
+    identities: BTreeSet<String>,
+    scopes: usize,
+    sites: usize,
+}
+
+impl Model {
+    /// Adding a policy only appends and inserts, so this is enough to undo it.
+    pub fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            entities: self.entities.len(),
+            hooks: self.hooks.keys().cloned().collect(),
+            subjects: self.subjects.keys().cloned().collect(),
+            relationships: self.relationships.len(),
+            limitations: self.limitations.clone(),
+            identities: self.identities.keys().cloned().collect(),
+            scopes: self.scopes.len(),
+            sites: self.sites.len(),
+        }
+    }
+
+    pub fn rollback(&mut self, checkpoint: Checkpoint) {
+        self.entities.truncate(checkpoint.entities);
+        self.hooks.retain(|key, _| checkpoint.hooks.contains(key));
+        self.subjects.retain(|key, _| checkpoint.subjects.contains(key));
+        self.relationships.truncate(checkpoint.relationships);
+        self.limitations = checkpoint.limitations;
+        self.identities.retain(|key, _| checkpoint.identities.contains(key));
+        self.scopes.truncate(checkpoint.scopes);
+        self.sites.truncate(checkpoint.sites);
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]

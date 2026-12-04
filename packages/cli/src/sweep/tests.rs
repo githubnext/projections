@@ -190,6 +190,19 @@ fn a_change_that_only_moves_versions_is_told_apart() {
         &before,
         &document("main", "1.2.3")
     ));
+    // A hash in other text is content, not a pin; one after `@` pins an image.
+    let digest = |prefix: &str, hash: &str| format!("{prefix}sha256:{}", hash.repeat(64));
+    let job = modified(&["job:build"]);
+    assert!(!super::run::version_only(
+        &job,
+        &document(&digest("", "a"), "1"),
+        &document(&digest("", "b"), "1")
+    ));
+    assert!(super::run::version_only(
+        &job,
+        &document(&digest("node@", "a"), "1"),
+        &document(&digest("node@", "b"), "1")
+    ));
     let mut renamed = document("v5", "1.2.3");
     renamed["extraction"]["entities"][0]["label"] = json!("compile");
     assert!(!super::run::version_only(&modified(&["job:build"]), &before, &renamed));

@@ -269,7 +269,9 @@ pub(super) fn version_only(comparison: &Value, before: &Value, after: &Value) ->
 /// An item with every version-like string masked and its evidence left out.
 fn masked(item: &Value) -> Value {
     static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"\b[0-9a-f]{40}\b|\b[0-9a-f]{64}\b|\bv?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b").expect("a valid pattern")
+        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text.
+        regex::Regex::new(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\bv?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b")
+            .expect("a valid pattern")
     });
     match item {
         Value::String(text) => Value::String(VERSION.replace_all(text, "<version>").into_owned()),

@@ -16,6 +16,8 @@ fn change(after: &str, number: Option<u64>) -> sweep::Change {
         number,
         kind: "merge",
         date: String::new(),
+        author: None,
+        bot: false,
     }
 }
 

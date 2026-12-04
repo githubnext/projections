@@ -11,6 +11,10 @@
 //! digest and the revision's Git tree, each revision is materialized once for
 //! every projection, and at most [`DEFAULT_CONCURRENCY`] extractor processes
 //! run at once.
+//!
+//! Bot changes ([`bots`]) and changes that only move versions are swept like
+//! any other; they only count for less, or not at all, when projections are
+//! ranked ([`signal`]). Neither changes an extraction, a comparison or a picture.
 
 use crate::runtime::Runner;
 use anyhow::{Context as _, Result};
@@ -21,6 +25,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub mod bots;
 mod run;
 pub mod signal;
 mod titles;
@@ -52,12 +57,20 @@ pub struct Change {
     /// `merge` (a merge commit) or `commit`.
     pub kind: &'static str,
     pub date: String,
+    /// Who made it: a commit's author, or the author of the pull request a merge merged.
+    pub author: Option<String>,
+    /// Whether a bot made it ([`bots`]), so it counts for less when projections are ranked.
+    pub bot: bool,
 }
 
 impl Change {
     pub fn json(&self) -> Value {
-        json!({"before": self.before, "after": self.after, "title": self.title,
-            "number": self.number, "kind": self.kind, "date": self.date})
+        let mut value = json!({"before": self.before, "after": self.after, "title": self.title,
+            "number": self.number, "kind": self.kind, "date": self.date, "bot": self.bot});
+        if let Some(author) = &self.author {
+            value["author"] = json!(author);
+        }
+        value
     }
 
     /// How a change reads: `#123`, else the short commit.
@@ -69,18 +82,33 @@ impl Change {
 
 /// Changes from `git log -z --format=LOG_FORMAT`: each commit compared with its first parent. A merge's title comes
 /// from its message, else from its merged branch's subject.
-pub(super) const LOG_FORMAT: &str = "--format=%H%x09%P%x09%cI%x09%s%x09%b";
+pub(super) const LOG_FORMAT: &str = "--format=%H%x09%P%x09%cI%x09%an%x09%ae%x09%cn%x09%ce%x09%s%x09%b";
 
 pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change> {
-    text.split('\0')
-        .filter_map(|record| {
-            let mut parts = record.trim_start_matches('\n').splitn(5, '\t');
-            let (commit, parents, date, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-            let body = parts.next().unwrap_or_default();
+    let records: Vec<Vec<&str>> = text
+        .split('\0')
+        .map(|record| record.trim_start_matches('\n').splitn(9, '\t').collect())
+        .filter(|parts: &Vec<&str>| parts.len() >= 8)
+        .collect();
+    // A merge's pull request author is its merged branch's head author: every merge's, in one call.
+    let merged: Vec<&str> = records.iter().filter_map(|parts| parts[1].split(' ').nth(1)).collect();
+    let authors = authors(runner, root, &merged);
+    records
+        .into_iter()
+        .filter_map(|parts| {
+            let (commit, parents, date, subject) = (parts[0], parts[1], parts[2], parts[7]);
+            let body = parts.get(8).copied().unwrap_or_default();
             let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
             let parent = parents.next()?;
             let second = parents.next();
             let merge = second.is_some();
+            let (author, bot) = match second.and_then(|second| authors.get(second)) {
+                Some((name, email)) => (name.clone(), bots::is_bot(name, email)),
+                None => (
+                    parts[3].to_owned(),
+                    bots::is_bot(parts[3], parts[4]) || (!merge && bots::is_bot(parts[5], parts[6])),
+                ),
+            };
             Some(Change {
                 before: parent.to_owned(),
                 after: commit.to_owned(),
@@ -88,7 +116,28 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
                 number: number(subject, merge),
                 kind: if merge { "merge" } else { "commit" },
                 date: date.to_owned(),
+                author: Some(author),
+                bot,
             })
+        })
+        .collect()
+}
+
+/// Each commit's author name and email; none when Git can't say.
+fn authors(runner: &Runner, root: &Path, commits: &[&str]) -> HashMap<String, (String, String)> {
+    if commits.is_empty() {
+        return HashMap::new();
+    }
+    let mut args = vec!["log", "-z", "--no-walk=unsorted", "--format=%H%x09%an%x09%ae"];
+    args.extend(commits);
+    let Ok(text) = runner.git_text(root, &args) else {
+        return HashMap::new();
+    };
+    text.split('\0')
+        .filter_map(|record| {
+            let mut parts = record.trim_start_matches('\n').splitn(3, '\t');
+            let (commit, name, email) = (parts.next()?, parts.next()?, parts.next()?);
+            Some((commit.to_owned(), (name.to_owned(), email.trim_end().to_owned())))
         })
         .collect()
 }
@@ -262,6 +311,9 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
         changes.len(),
         if changes.len() == 1 { "" } else { "s" }
     );
+    if let Some(note) = bot_note(changes.iter().filter(|change| change.bot).count(), changes.len()) {
+        text.push_str(&format!("  {note}\n"));
+    }
     let ranked = signal::ranked(rows, &cells.iter().collect::<Vec<_>>());
     for (row, tally) in &ranked {
         let id = row["projection"].as_str().unwrap_or_default();
@@ -282,6 +334,19 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
         text.push('\n');
     }
     text
+}
+
+/// How many of a sweep's changes bots made, when any did: `7 of 20 changes were bot updates`, and what that means
+/// for the ranking.
+pub fn bot_note(bots: usize, changes: usize) -> Option<String> {
+    (bots > 0).then(|| {
+        format!(
+            "{bots} of {changes} change{} {} bot update{} (Renovate, Dependabot, release bots), which count a quarter as much as other changes when ranking",
+            if changes == 1 { "" } else { "s" },
+            if bots == 1 { "was a" } else { "were" },
+            if bots == 1 { "" } else { "s" },
+        )
+    })
 }
 
 /// How many of a sweep's cells failed, and the first reason, when any did.
@@ -319,12 +384,13 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
             (cell["status"] == "changed" && cell["versionOnly"] != true).then(|| {
                 format!(
-                    "{} ({} change{}, {} step{})",
+                    "{} ({} change{}, {} step{}{})",
                     change.label(),
                     cell["changes"],
                     if cell["changes"] == 1 { "" } else { "s" },
                     cell["steps"],
-                    if cell["steps"] == 1 { "" } else { "s" }
+                    if cell["steps"] == 1 { "" } else { "s" },
+                    if change.bot { ", bot update" } else { "" }
                 )
             })
         })

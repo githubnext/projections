@@ -67,8 +67,12 @@ projections explore --sweep
 
 The sweep reports how often each projection changed across those pull requests
 and distinguishes noisy ones (changing on nearly every pull request) from
-structural ones (showing up only when a change reshapes something). Pass
-`--json` if you want structured output for scripts or tools.
+structural ones (showing up only when a change reshapes something). Dependency
+bumps count for less: a pull request from Renovate, Dependabot or a release bot
+counts a quarter as much, and in a dependency projection one that only moves
+versions, transitive lockfile entries included, doesn't count. Neither changes
+what a projection extracts or draws, only how the sweep ranks it. Pass `--json`
+if you want structured output for scripts or tools.
 
 In a busy repository, the last 20 merges might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:

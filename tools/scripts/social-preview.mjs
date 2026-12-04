@@ -105,12 +105,12 @@ function dust(count = 46) {
 const number = (value, digits = 2) => String(Math.round(value * 10 ** digits) / 10 ** digits)
 
 /**
- * One line of text, shaped at `weight` and `size` px with `tracking` em between letters: its ink extent from the
+ * One line of text, shaped at `weight` and `size` pixels with `tracking` em between letters: its ink extent from the
  * origin, and `path(x, baseline)`, its glyph outlines as SVG path data with the origin at (x, baseline).
  */
-function shape(font, text, {weight, size, tracking = 0}) {
+function shape(font, text, {weight, size: pixels, tracking = 0}) {
   const instance = font.getVariation({wght: weight})
-  const scale = size / instance.unitsPerEm
+  const scale = pixels / instance.unitsPerEm
   // Like CSS, letter-spacing turns optional ligatures off.
   const run = instance.layout(text, tracking ? {liga: false} : {})
   const glyphs = []
@@ -202,7 +202,10 @@ export async function render() {
   await initWasm(readFile(createRequire(import.meta.url).resolve('@resvg/resvg-wasm/index_bg.wasm')))
   const font = fontkit.create(await readFile(fontFile))
   return Object.fromEntries(
-    Object.values(themes).map(theme => [theme.file, Buffer.from(new Resvg(draw(font, theme), {font: {loadSystemFonts: false}}).render().asPng())]),
+    Object.values(themes).map(theme => [
+      theme.file,
+      Buffer.from(new Resvg(draw(font, theme), {font: {loadSystemFonts: false}}).render().asPng()),
+    ]),
   )
 }
 

@@ -51,6 +51,13 @@
       "description": "A CI workflow of 22 jobs, 15 of them started by the trigger, with three matrix jobs and publish jobs that need most of the rest, gains a fuzzing job and moves its matrices to newer Go versions.",
       "before": "../../extractors/github-actions-jobs/tests/fixtures/many/before.expected.json",
       "after": "../../extractors/github-actions-jobs/tests/fixtures/many/after.expected.json"
+    },
+    {
+      "id": "parallel",
+      "title": "Trade one of 22 parallel jobs",
+      "description": "A CI workflow of 22 jobs that all start from the trigger, and a release job that needs three of them, drops its Python 3.9 tests for Python 3.14 tests, which release now needs too. The 22 jobs wrap into rows six wide rather than one row thousands of pixels across, each keeping its place in both revisions.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/parallel/before.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/parallel/after.expected.json"
     }
   ]
 }

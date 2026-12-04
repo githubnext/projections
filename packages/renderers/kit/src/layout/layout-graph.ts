@@ -30,6 +30,7 @@ export function layoutGraph(
     options.compound,
     options.boundaries && [...options.boundaries],
     options.blocks && [...options.blocks],
+    options.wraps && [...options.wraps].map(([id, wrap]) => [id, [...wrap.cells]]),
     options.junctions,
     options.hints && [...options.hints],
     options.layerGap,

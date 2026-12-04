@@ -168,3 +168,18 @@ fn a_workflow_of_many_jobs_gains_one() {
     };
     assert_eq!((jobs("before"), jobs("after")), (21, 22));
 }
+
+#[test]
+fn a_workflow_of_22_parallel_jobs_trades_one() {
+    let side = |name| {
+        let extraction = case("parallel", name);
+        let jobs = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["kind"] == "job")
+            .count();
+        (jobs, edges(&extraction, "precedes").len())
+    };
+    assert_eq!((side("before"), side("after")), ((26, 18), (26, 18)));
+}

@@ -98,6 +98,11 @@ function clear(
 export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], sizes: ReadonlyMap<string, Size>): GraphLayout {
   const degree = new Map<string, number>()
   for (const edge of edges) for (const id of [edge.from, edge.to]) degree.set(id, (degree.get(id) ?? 0) + 1)
+  // A wrapped layer's cards keep their cells (see `GraphLayout.wraps`).
+  const cells = new Set([...layout.wraps.values()].flatMap(wrap => [...wrap.cells.keys()]))
+  const wrapped = new Set(
+    cells.size > 0 ? [...cells, ...[...layout.blocks].flatMap(([id, block]) => (cells.has(id) ? block.members : []))] : [],
+  )
   const points = new Map(layout.points)
   const routes = new Map(layout.routes)
   const byId = new Map(edges.map(edge => [edge.id, edge]))
@@ -113,7 +118,7 @@ export function straighten(layout: GraphLayout, edges: readonly LayoutEdge[], si
     if (!start || !end || start === end) continue
     // Slide whichever end has only this arrow: the start's first, as it is the higher.
     const lone = degree.get(edge.from) === 1 ? edge.from : degree.get(edge.to) === 1 ? edge.to : undefined
-    if (lone === undefined) continue
+    if (lone === undefined || wrapped.has(lone)) continue
     const shift = lone === edge.from ? end.x - start.x : start.x - end.x
     if (Math.abs(shift) < 0.5) continue
     const point = points.get(lone),

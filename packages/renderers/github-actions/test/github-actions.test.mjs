@@ -334,7 +334,16 @@ function jogging(b) {
     {x: 200, y: 110},
     {x: 200, y: 150},
   ]
-  const layout = {points, routes: new Map([['t', route]]), shared: new Set(), junctions: [], width: 500, height: 300}
+  const layout = {
+    points,
+    routes: new Map([['t', route]]),
+    shared: new Set(),
+    junctions: [],
+    blocks: new Map(),
+    wraps: new Map(),
+    width: 500,
+    height: 300,
+  }
   return {layout, sizes, edges: [{id: 't', from: 'trigger', to: 'a'}]}
 }
 

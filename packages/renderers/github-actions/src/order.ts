@@ -7,14 +7,16 @@ import type {Size} from './stage.js'
 /**
  * Hints that keep `layout`'s layers and put each layer's changed cards before the rest, each part in the order it had,
  * and its blocks of alike cards without the changed ones, which stand on their own; or nothing when every layer
- * already reads that way. A block moves as one, its cards in their order.
+ * already reads that way. A block moves as one, its cards in their order. A layer wrapped into rows (`GraphLayout.wraps`)
+ * is narrow enough to show its changes as it is: its cards keep their cells, which the hints and wraps keep.
  */
 export function changesFirst(
-  layout: GraphLayout,
+  layout: Pick<GraphLayout, 'points' | 'blocks'> & Partial<Pick<GraphLayout, 'wraps'>>,
   rows: readonly EntityChange<Entity>[],
   sizes: Map<string, Size>,
-): {hints: Map<string, Point>; blocks: Map<string, string[]>} | undefined {
+): {hints: Map<string, Point>; blocks: Map<string, string[]>; wraps?: GraphLayout['wraps']} | undefined {
   const changed = new Set(rows.filter(isChanged).map(row => row.id))
+  const wrapped = new Set([...(layout.wraps?.values() ?? [])].flatMap(wrap => [...wrap.cells.keys()]))
   const blocks = new Map([...layout.blocks].map(([id, block]) => [id, block.members.filter(member => !changed.has(member))]))
   const blocked = new Set([...blocks.values()].flat())
   // A changed card leaving its block reorders the layer.
@@ -33,6 +35,7 @@ export function changesFirst(
       top: block.y - block.height / 2,
       bottom: block.y + block.height / 2,
       changed: false,
+      wrapped: wrapped.has(id),
     })),
     ...rows.flatMap(row => {
       const point = layout.points.get(row.id)
@@ -47,6 +50,7 @@ export function changesFirst(
               top: point.y - height / 2,
               bottom: point.y + height / 2,
               changed: changed.has(row.id),
+              wrapped: wrapped.has(row.id),
             },
           ]
         : []
@@ -65,11 +69,16 @@ export function changesFirst(
     // whatever their heights, and the layers keep their own places apart.
     const y = (Math.min(...layer.map(unit => unit.top)) + Math.max(...layer.map(unit => unit.bottom))) / 2
     const placed = layer.toSorted((a, b) => a.x - b.x || a.ordinal - b.ordinal)
+    // A row of a wrapped layer stays where it is, in its cells.
+    if (layer.every(unit => unit.wrapped)) {
+      for (const unit of placed) for (const [rank, id] of unit.ids.entries()) hints.set(id, {x: unit.x + rank / unit.ids.length / 2, y})
+      continue
+    }
     const ordered = placed.toSorted((a, b) => Number(b.changed) - Number(a.changed))
     if (ordered.some((unit, position) => unit !== placed[position])) moved = true
     for (const [position, unit] of ordered.entries()) {
       for (const [rank, id] of unit.ids.entries()) hints.set(id, {x: position + rank / unit.ids.length / 2, y})
     }
   }
-  return moved ? {hints, blocks} : undefined
+  return moved ? {hints, blocks, ...((layout.wraps?.size ?? 0) > 0 ? {wraps: layout.wraps} : {})} : undefined
 }

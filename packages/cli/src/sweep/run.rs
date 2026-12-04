@@ -237,11 +237,25 @@ fn compared(mut value: Value, comparison: Value) -> Cell {
     value["status"] = json!(crate::runtime::changed(&comparison));
     value["changes"] = json!(changes);
     value["steps"] = json!(steps);
+    value["items"] = json!(drawn(&comparison));
     value["counts"] = counts(&comparison);
     Cell {
         value,
         comparison: (changes > 0).then(|| Arc::new(comparison)),
     }
+}
+
+/// The items a comparison's picture draws: those of either side, each once.
+pub(super) fn drawn(comparison: &Value) -> usize {
+    let mut ids = std::collections::HashSet::new();
+    for side in ["before", "after"] {
+        for (collection, items) in comparison[side]["extraction"].as_object().into_iter().flatten() {
+            for id in items.as_array().into_iter().flatten().filter_map(|item| item["id"].as_str()) {
+                ids.insert((collection.as_str(), id));
+            }
+        }
+    }
+    ids.len()
 }
 
 /// Whether every change a comparison found only moved version strings, as a

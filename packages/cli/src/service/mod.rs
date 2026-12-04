@@ -44,6 +44,9 @@ pub struct InspectorOptions {
     /// With a document, also serve its definition's custom renderer bundle from
     /// `repo`, under the same trust policy as live inspection (`--png` on `projections show` and `compare`).
     pub custom_renderers: bool,
+    /// With a document, serve its custom renderer from this built bundle directory (its `index.html` and
+    /// `renderer.json`, see [`crate::document_renderer`]) instead of from the repository.
+    pub renderer_bundle: Option<PathBuf>,
     pub assets: PathBuf,
     /// Fixtures mode: scenario documents and renderer bundles instead of a repository.
     pub fixtures: Option<FixturesOptions>,

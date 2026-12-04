@@ -65,6 +65,7 @@ pub(super) struct ServiceState {
     pub(super) executable: Option<PathBuf>,
     pub(super) document: Option<Value>,
     pub(super) custom_renderers: bool,
+    pub(super) renderer_bundle: Option<PathBuf>,
     pub(super) assets: PathBuf,
     /// A random per-service path segment of custom renderer URLs, so a bundle
     /// URL from one service never resolves in another.
@@ -253,6 +254,7 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
         executable: options.executable,
         document: options.document,
         custom_renderers: options.custom_renderers,
+        renderer_bundle: options.document.as_ref().and(options.renderer_bundle),
         assets,
         capability,
         closing: AtomicBool::new(false),

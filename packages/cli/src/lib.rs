@@ -11,6 +11,7 @@ pub mod determinism;
 pub mod dev_server;
 pub mod diagnostics;
 pub mod docs;
+pub mod document_renderer;
 pub mod doctor;
 pub mod environment;
 pub mod explore;

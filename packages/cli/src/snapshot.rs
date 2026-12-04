@@ -55,6 +55,9 @@ pub struct Request {
     /// The revision whose definition supplies the custom renderer, when it is not the document's own: one side of a
     /// comparison keeps the comparison's definition revision (see `side`).
     pub definition_revision: Option<String>,
+    /// A saved document's custom renderer as a built bundle directory (see [`crate::document_renderer`]), served
+    /// instead of the repository's.
+    pub renderer_bundle: Option<PathBuf>,
     /// The Inspector's browser assets.
     pub assets: PathBuf,
     /// The comparison mode; omitted, animated when the renderer supports it, else its default.
@@ -171,13 +174,28 @@ pub fn side(comparison: &Value, after: bool, source: DefinitionSource) -> Result
     Ok((part, definition_revision(comparison, source)))
 }
 
-/// The definition a document records (both sides of a comparison share it).
-fn definition(document: &Value) -> &Value {
-    if document["format"] == "projections.comparison" {
-        &document["after"]["provenance"]["definition"]
-    } else {
-        &document["provenance"]["definition"]
+use crate::document_renderer::definition;
+
+/// The revision whose definition serves the custom renderer `definition` names: `revision` when the repository at
+/// `repo` defines it there with its bundle, else the working tree's when that does (a saved document's commit the
+/// repository lacks, or one whose history never had the definition); an error saying why otherwise.
+pub fn renderer_revision(repo: &std::path::Path, definition: &Value, revision: &str) -> Result<String> {
+    let runner = Runner::new(repo.to_path_buf(), false);
+    let id = definition["id"].as_str().context("The document's definition has no projection ID")?;
+    let at = |revision: &str| runner.renderer_file(id, revision, "renderer.json").map(|_| ());
+    let error = match at(revision) {
+        Ok(()) => return Ok(revision.to_owned()),
+        Err(error) => error,
+    };
+    if revision != "working-tree" && at("working-tree").is_ok() {
+        return Ok("working-tree".to_owned());
     }
+    Err(error.context(format!(
+        "The custom renderer {} isn't in this repository at {}{}",
+        definition["renderer"]["bundle"].as_str().unwrap_or_default(),
+        if revision == "working-tree" { "the working tree".to_owned() } else { format!("{revision} or in the working tree") },
+        "; pass --projections DIR, a folder laid out as .github/projections holding its built bundle"
+    )))
 }
 
 fn query(name: &str, value: &str) -> String {
@@ -263,20 +281,34 @@ async fn prepare(request: Request) -> Result<Prepared> {
         parameters += "&fit=1";
     }
     let bundle = definition(&request.document)["renderer"]["bundle"].as_str().map(str::to_owned);
-    if let Some(bundle) = &bundle {
+    // A bundle directory serves the document's own renderer, whatever revision the page names.
+    if bundle.is_some() && request.renderer_bundle.is_some() {
+        parameters += &query("definition", "working-tree");
+    } else if let Some(bundle) = &bundle {
         let revision = request
             .definition_revision
             .clone()
             .or_else(|| definition_revision(&request.document, request.definition))
             .context("The document does not name the revision of its custom renderer")?;
-        parameters += &query("definition", &revision);
         let (repo, trust, recorded) = (request.repo.clone(), request.trust, definition(&request.document).clone());
-        let withheld = tokio::task::spawn_blocking(move || {
-            Ok::<_, anyhow::Error>(!trust && Runner::new(repo, false).renderer_requires_trust(&recorded, &revision)?)
+        // Found before the page waits for a renderer frame that would never load.
+        // Without trust a renderer the repository lacks would be withheld anyway: the built-in one draws, and says why.
+        let (revision, withheld, missing) = tokio::task::spawn_blocking(move || {
+            let revision = match renderer_revision(&repo, &recorded, &revision) {
+                Ok(revision) => revision,
+                Err(error) if !trust => return Ok::<_, anyhow::Error>((revision, true, Some(format!("{error:#}")))),
+                Err(error) => return Err(error),
+            };
+            let withheld = !trust && Runner::new(repo, false).renderer_requires_trust(&recorded, &revision)?;
+            Ok((revision, withheld, None))
         })
         .await?
-        .with_context(|| format!("Cannot check the custom renderer {bundle}"))?;
-        if withheld {
+        .with_context(|| format!("Cannot draw with the custom renderer {bundle}"))?;
+        parameters += &query("definition", &revision);
+        if let Some(missing) = missing {
+            parameters += "&withheld=1";
+            notices.push(format!("{missing}; the snapshot uses the built-in renderer for its schema instead"));
+        } else if withheld {
             parameters += "&withheld=1";
             notices.push(format!(
                 "The custom renderer {bundle} is repository code that differs from the default branch's, so it needs --trust; the snapshot uses the built-in renderer for its schema instead"
@@ -288,7 +320,8 @@ async fn prepare(request: Request) -> Result<Prepared> {
             repo: request.repo.clone(),
             trust: request.trust,
             document: Some(request.document.clone()),
-            custom_renderers: bundle.is_some(),
+            custom_renderers: bundle.is_some() && request.renderer_bundle.is_none(),
+            renderer_bundle: request.renderer_bundle.clone(),
             assets: request.assets.clone(),
             fixtures: None,
             executable: None,

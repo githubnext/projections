@@ -93,6 +93,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         crate::snapshot::Request {
             document,
             definition_revision: Some(definition.clone()),
+            renderer_bundle: None,
             repo: service.repository().to_path_buf(),
             trust: service.trusted(),
             definition: if before.is_some() {

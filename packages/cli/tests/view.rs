@@ -79,6 +79,7 @@ impl Fixture {
                 trust,
                 document: None,
                 custom_renderers: false,
+                renderer_bundle: None,
                 assets: root.join("assets"),
                 fixtures: None,
                 executable: Some(env!("CARGO_BIN_EXE_projections").into()),

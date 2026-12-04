@@ -692,7 +692,16 @@ on All, everything. Pick one way in the first version:
               onToggle={() => (entry.open ? collapse : expand)(entry.key)}
             />
           ) : (
-            <EntityCard key={entry.item.id} id={entry.item.id} label={entry.item.entity.label} change={entry.item.row} mark={entry.item.change} emphasis={props.emphasis(entry.item.row)} />
+            <EntityCard
+              key={entry.item.id}
+              id={entry.item.id}
+              label={entry.item.entity.label}
+              selected={props.selectedId === entry.item.id}
+              onSelect={props.onSelect}
+              change={entry.item.row}
+              mark={entry.item.change}
+              emphasis={props.emphasis(entry.item.row)}
+            />
           ),
         )}
       </Stack>

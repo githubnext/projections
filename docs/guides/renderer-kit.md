@@ -388,17 +388,6 @@ Building a solid diff mode takes seven steps:
    comparison and documents (see
    [Presentation helpers and components](renderer-kit-components.md#presentation-helpers-and-components)).
 
-A large system's diff is mostly unchanged items, so fold them from your
-renderer's first version. The host opens comparisons on its Changes scope (the
-changes and the items around them) only for renderers that declare
-`changesScope`, and on All otherwise. A canvas or card layout passes
-`scope: {layout: 'subset'}` in its `options` (the starter does): the kit hands
-it a `model` of only what the scope shows, and declares `changesScope`. A list
-folds each run the scope leaves out into one row with `useFolds(items, idOf,
-props.scope)` and `Fold`, and declares `capabilities: {changesScope: true}`;
-`DataTable` folds its rows itself (see
-[data tables](renderer-kit-components.md#data-tables)).
-
 Selection, hover, anchors, filtering, and annotations all work in diff mode—keep
 `data-entity-id` on every item and make sure the union layout stays responsive
 down to 390 px. Automated checks (`diff-changes`, `diff-neutral`,

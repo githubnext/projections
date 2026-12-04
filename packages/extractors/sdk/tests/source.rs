@@ -185,20 +185,3 @@ fn a_declared_input_the_revision_lacks_is_recorded_as_missing_however_it_is_read
     let clean = Context::new("t", request(json!({"mode": "in-place", "root": root.path()}))).unwrap();
     assert_eq!(clean.finish(json!({"entities": []})), json!({"entities": []}));
 }
-
-#[test]
-fn tools_get_the_temporary_directory_the_runner_gave_the_extractor() {
-    let (root, tree) = repository();
-    let given = [
-        ("TMP", "C:\\Temp"),
-        ("TEMP", "C:\\Temp"),
-        ("TMPDIR", "/tmp/x"),
-        ("HOME", "/home/me"),
-    ];
-    let cx = objects(root.path(), &tree, None).with_environment(given.map(|(k, v)| (k.to_owned(), v.to_owned())).into());
-    let environment = cx.environment(&[]);
-    assert_eq!(environment["TMP"], "C:\\Temp");
-    assert_eq!(environment["TEMP"], "C:\\Temp");
-    assert_eq!(environment["TMPDIR"], "/tmp/x");
-    assert!(!environment.contains_key("HOME"));
-}

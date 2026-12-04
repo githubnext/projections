@@ -469,9 +469,9 @@ impl Context {
         }
     }
 
-    /// The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot` and
-    /// the temporary directory the runner gave this process) plus each of `names`
-    /// this process received.
+    /// The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and
+    /// the temporary directory the runner gives the extractor in `TMPDIR`, `TMP`
+    /// and `TEMP`) plus each of `names` this process received.
     pub fn environment(&self, names: &[String]) -> BTreeMap<String, String> {
         let mut environment = BTreeMap::from([
             ("LANG".into(), "C.UTF-8".into()),

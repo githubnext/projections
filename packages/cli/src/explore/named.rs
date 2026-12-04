@@ -15,7 +15,7 @@ use std::path::Path;
 /// project ([`target`]).
 pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
     let mut candidates = candidates(runner, root)?;
-    let authored = authored(runner, root);
+    let authored = authored(runner, root)?;
     let named: Vec<&String> = ids
         .iter()
         .filter(|id| !candidates.iter().any(|candidate| candidate["id"] == id.as_str()))

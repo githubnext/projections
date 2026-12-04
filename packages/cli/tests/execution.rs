@@ -435,6 +435,40 @@ fn with_gh(repository: &Repository, gh: &Path) -> Runner {
 const USES_ACTION: &str = "printf 'jobs:\\n  build:\\n    steps:\\n      - uses: githubnext/projections@v0\\n'";
 
 #[test]
+fn a_downloaded_ci_artifact_without_its_manifest_fails_with_why() {
+    let (repository, first, _, _published) = published();
+    let bin = tempfile::tempdir().unwrap();
+    let runs = format!("{{\"workflow_runs\":[{}]}}", workflow_run(4242, "push", "acme/demo"));
+    let gh = fake_gh(
+        bin.path(),
+        &[
+            (&format!("*\"actions/runs?head_sha={first}\"*"), &format!("printf '%s' '{runs}'")),
+            ("*\"contents/.github/workflows/ci.yml\"*", USES_ACTION),
+            (
+                "*\"actions/runs/4242/artifacts\"*",
+                r#"printf '%s' '{"artifacts":[{"name":"projections","expired":false}]}'"#,
+            ),
+            // The artifact downloads, but holds no manifest.
+            ("\"run download 4242\"*", "shift 8; echo '{}' > \"$1/other.json\""),
+            ("*", r#"printf '%s' '{"workflow_runs":[]}'"#),
+        ],
+    );
+    let cache = tempfile::tempdir().unwrap();
+    let error = with_gh(&repository, &gh)
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true)
+        .show("probe", &first, None)
+        .unwrap_err();
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("Run 4242's projections artifact has no projections.artifact.json"),
+        "{message}"
+    );
+    assert!(!repository.probe_ran());
+}
+
+#[test]
 fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
     let (repository, first, _, published) = published();
     let bin = tempfile::tempdir().unwrap();

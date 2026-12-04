@@ -116,7 +116,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     let marked: std::collections::BTreeSet<String> = marked.iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
     let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
-    let definitions = authored(runner, root);
+    let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
     let mut specific = Vec::new();
     let mut general = Vec::new();
@@ -187,12 +187,18 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     Ok(specific)
 }
 
-/// The definitions the repository authors, never a session's trials.
-fn authored(runner: &Runner, root: &Path) -> Vec<Value> {
+/// The definitions the repository authors, never a session's trials: none
+/// when it authors none. When they can't be read (a definition directory
+/// that is a symlink, a file that can't be read), which candidates are
+/// adopted is unknown, so this fails rather than proposing them all as new.
+fn authored(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     if !crate::workspace::authored(root) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    runner.without_trials().discover("working-tree").unwrap_or_default()
+    runner
+        .without_trials()
+        .discover("working-tree")
+        .context("Explore can't tell which candidates are adopted: the repository's definitions couldn't be read")
 }
 
 fn candidate(descriptor: &Value, id: &str, basis: Value, adopted: Option<&str>, definition: Value) -> Value {

@@ -424,13 +424,10 @@ pub(super) fn files_list(files: &[String]) -> Result<tempfile::NamedTempFile> {
     Ok(file)
 }
 
-/// `revision`'s files present under `root`, a checkout of it: a commit's
-/// files that a sparse or partial checkout left out aren't there to read.
-/// The working tree's were listed from disk already.
-fn on_disk(root: &Path, revision: &Revision) -> Vec<String> {
-    if !revision.is_commit() {
-        return revision.files.clone();
-    }
+/// `revision`'s files present under `root`, a checkout of it: files a sparse
+/// or partial checkout left out (in the working tree, skip-worktree entries,
+/// which Git doesn't report as deleted) aren't there to read.
+pub(super) fn on_disk(root: &Path, revision: &Revision) -> Vec<String> {
     revision
         .files
         .iter()

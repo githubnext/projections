@@ -612,3 +612,26 @@ fn an_untracked_file_is_listed_in_place_in_the_working_tree_with_or_without_prep
         "{probe}"
     );
 }
+
+#[test]
+fn a_sparse_working_trees_absent_files_are_not_listed() {
+    let repository = Repository::new(INSTALL, false);
+    fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
+    fs::write(
+        repository.path().join(".projections/probe.json"),
+        serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
+            "execution":{"environment":["PROBE"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(repository.path());
+    // Left out of the checkout as sparse checkout leaves files: Git doesn't report it deleted.
+    git(repository.path(), &["update-index", "--skip-worktree", "src.txt"]);
+    fs::remove_file(repository.path().join("src.txt")).unwrap();
+    repository.runner(true).show("probe", "working-tree", None).unwrap();
+    let probe = repository.request();
+    assert_eq!(probe["mode"], "in-place", "{probe}");
+    assert!(!probe["files"].as_array().unwrap().contains(&json!("src.txt")), "{probe}");
+    assert!(probe["files"].as_array().unwrap().contains(&json!("deps.lock")), "{probe}");
+}

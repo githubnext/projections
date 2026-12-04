@@ -236,7 +236,7 @@ export function EntityCard({
   children,
 }: EntityCardProps) {
   const selectControl = useSelectControl()
-  const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined))
+  const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined), presence, emphasis)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
@@ -249,9 +249,9 @@ export function EntityCard({
     </NameLine>
   )
   const fold = place?.fold
-  // A card a closed fold takes keeps its place, hidden; the fold is drawn in the place of its first card.
-  const hidden = <li hidden {...place?.slot} />
-  if (fold && !fold.open && !place.leads) return hidden
+  // A card a closed fold takes keeps its place, hidden, with its parts (the fold presents them); the fold is drawn in
+  // the place of its first card.
+  const folded = fold !== undefined && !fold.open
   const card = (
     <li
       className={join(
@@ -267,6 +267,7 @@ export function EntityCard({
       data-entity-id={id}
       data-projections-unit=""
       {...place?.slot}
+      hidden={folded}
       data-status={mark === undefined && change && emphasis > 0 ? (change.renamed ? 'renamed' : change.status) : undefined}
       {...(mark !== undefined ? changeMark(mark) : {})}
       style={style as CSSProperties}
@@ -294,11 +295,11 @@ export function EntityCard({
   return (
     <>
       {fold.type === 'mass' ? (
-        <GridFoldCard fold={fold} onToggle={place.toggle} emphasis={emphasis} mark={mark} presence={presence} />
+        <GridFoldCard fold={fold} onToggle={place.toggle} mark={mark} />
       ) : (
         <GridBand fold={fold} onToggle={place.toggle} />
       )}
-      {fold.open ? card : hidden}
+      {card}
     </>
   )
 }

@@ -129,3 +129,63 @@ test("a fold counts in the definition's noun, else the renderer's, else the host
   assert.deepEqual(kindNoun('table', undefined, {table: {singular: 'model', plural: 'models'}}), {singular: 'model', plural: 'models'})
   assert.deepEqual(kindNoun('table'), {singular: 'table', plural: 'tables'})
 })
+
+// A graph: 14 removed packages, each depended on by a different app, and 14 removed reports one service ran.
+const graph = (entities, relationships) => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships})
+const numbered = prefix => Array.from({length: 14}, (_, index) => `${prefix}${index}`)
+const edge = (from, to, kind = 'uses') => ({id: `${from}->${to}`, kind, from, to})
+const removedAll = (from, to) =>
+  comparisonModel(from, to, {
+    protocolVersion: 0,
+    changes: [
+      ...from.entities.filter(row => !to.entities.some(other => other.id === row.id)).map(row => removed(row.id, 'entities')),
+      ...from.relationships
+        .filter(row => !to.relationships.some(other => other.id === row.id))
+        .map(row => removed(row.id, 'relationships')),
+    ],
+    steps: [],
+  })
+
+test("items with no container fold only when they share their neighbours, so scattered removals don't", () => {
+  const apps = numbered('app').map(id => item(id, 'app'))
+  const packages = numbered('pkg').map(id => item(id, 'package'))
+  const scattered = graph(
+    [...apps, ...packages],
+    packages.map((pkg, index) => edge(apps[index].id, pkg.id)),
+  )
+  assert.equal(foldMassChanges(removedAll(scattered, graph(apps, []))).folds.size, 0)
+  // The same packages, all used by one app, fold.
+  const shared = graph(
+    [...apps, ...packages],
+    packages.map(pkg => edge('app0', pkg.id)),
+  )
+  const {folds} = foldMassChanges(removedAll(shared, graph(apps, [])))
+  assert.deepEqual(
+    [...folds.values()].map(each => each.label),
+    ['14 packages removed'],
+  )
+})
+
+test('a relationship rewired from a folded item to one that stays keeps its new end, drawn on its own', () => {
+  const reports = numbered('report').map(id => item(id, 'report'))
+  const ends = [item('web', 'service'), item('db', 'database')]
+  const from = graph(
+    [...ends, ...reports],
+    [...reports.map(report => edge(report.id, 'db', 'reads')), {id: 'feed', kind: 'reads', from: 'report0', to: 'db'}],
+  )
+  const to = graph(ends, [{id: 'feed', kind: 'reads', from: 'web', to: 'db'}])
+  const rewired = comparisonModel(from, to, {
+    protocolVersion: 0,
+    changes: [
+      ...reports.map(report => removed(report.id, 'entities')),
+      ...reports.map(report => removed(`${report.id}->db`, 'relationships')),
+      {id: 'feed', collection: 'relationships', before: ['feed'], after: ['feed'], status: 'modified', correspondence: 'exact'},
+    ],
+    steps: [],
+  })
+  const {model: folded, folded: hidden} = foldMassChanges(rewired)
+  const feed = folded.relationships.find(row => row.id === 'feed')
+  assert.equal(feed.before, undefined)
+  assert.deepEqual([feed.after.from, feed.after.to, feed.status], ['web', 'db', 'added'])
+  assert.equal(hidden.has('feed'), false)
+})

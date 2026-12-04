@@ -53,7 +53,7 @@ test('the starter renderer folds a run of unchanged cards into a band in All, wh
   const band = stage.frame.locator('.pk-grid-band')
   await expect(band).toHaveCount(1)
   await expect(band).toHaveText(/14 unchanged services/u)
-  await expect(stage.frame.locator('[data-entity-id="service:search"]')).toHaveCount(0)
+  await expect(stage.frame.locator('[data-entity-id="service:search"]')).toBeHidden()
   await expect(stage.frame.locator('[data-entity-id="service:wallet"]')).toBeVisible()
   // The host's selection of a folded service finds the band.
   await stage.select('service:search')

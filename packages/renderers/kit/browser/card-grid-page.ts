@@ -3,7 +3,7 @@
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
-import {CardGrid, ContentView, EntityCard, Group} from '../src/react/layout-components.js'
+import {CardGrid, ContentView, EntityCard, Group, RelationshipItem, RelationshipList} from '../src/react/layout-components.js'
 import '../react.css'
 
 export interface GridMode {
@@ -13,6 +13,10 @@ export interface GridMode {
   rows: 'removed' | 'unchanged'
   /** Under the Changes scope (`data-scope="changes"` on the kit's root). */
   scoped?: boolean
+  /** The first removed job has already gone (presence 0) while the others are halfway (0.5). */
+  staggered?: boolean
+  /** The seventh unchanged step draws a changed relationship (marked in the diff). */
+  touched?: boolean
 }
 
 declare global {
@@ -32,7 +36,7 @@ const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
 globalThis.selected = []
-globalThis.showGrid = ({diff, emphasis, rows, scoped = false}) => {
+globalThis.showGrid = ({diff, emphasis, rows, scoped = false, staggered = false, touched = false}) => {
   const cards = sets[rows].map(row =>
     h(EntityCard, {
       key: row.id,
@@ -46,6 +50,19 @@ globalThis.showGrid = ({diff, emphasis, rows, scoped = false}) => {
       change: row,
       emphasis: row.status === 'unchanged' ? 0 : emphasis,
       ...(diff && row.status !== 'unchanged' ? {mark: row} : {}),
+      ...(staggered && row.status === 'removed' ? {presence: row.id === 'legacy-01' ? 0 : 0.5} : {}),
+      // Each job draws what it needs, a relationship of its own.
+      children: h(
+        RelationshipList,
+        null,
+        h(RelationshipItem, {
+          id: `${row.id}:needs`,
+          selected: false,
+          onSelect: () => undefined,
+          ...(touched && row.id === 'step-07' ? {mark: {status: 'added' as const}} : {}),
+          children: 'needs → setup',
+        }),
+      ),
     }),
   )
   flushSync(() => {

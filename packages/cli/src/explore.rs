@@ -17,6 +17,7 @@ mod evidence;
 mod named;
 mod rust;
 mod spring;
+mod terraform;
 mod tetragon;
 mod typescript;
 mod vendored;

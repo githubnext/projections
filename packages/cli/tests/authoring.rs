@@ -580,6 +580,7 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     assert!(ids.contains(&"prisma-schema"), "{ids:?}");
     // Fixtures describe other systems.
     assert!(!ids.contains(&"terraform-infrastructure"), "{ids:?}");
+    assert!(!ids.contains(&"terraform-modules"), "{ids:?}");
     // Demonstrations that apply to every repository are never proposed.
     assert!(!ids.contains(&"repository-map") && !ids.contains(&"code-statistics"), "{ids:?}");
     let prisma = candidates.iter().find(|item| item["id"] == "prisma-schema").unwrap();

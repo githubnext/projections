@@ -45,6 +45,7 @@ registry!(
     projections_extractor_xcode_modules,
     projections_extractor_nuget_dependencies,
     projections_extractor_terraform_infrastructure,
+    projections_extractor_terraform_modules,
     projections_extractor_azure_what_if,
     projections_extractor_github_actions_jobs,
     projections_extractor_github_agentic_workflows,
@@ -169,6 +170,14 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
         "github-actions-jobs" => Some("workflowPath"),
         _ => None,
     }
+}
+
+/// Whether a Terraform file configures a root module a plan runs in (a backend,
+/// HCP Terraform or a provider), read as `terraform-modules` reads it: explore
+/// proposes `terraform-infrastructure` where one exists and `terraform-modules`
+/// where none does.
+pub fn configures_terraform_root(source: &str) -> bool {
+    projections_extractor_terraform_modules::configures_root(source)
 }
 
 /// Runs the built-in extractor `id` and returns its extraction before Engine

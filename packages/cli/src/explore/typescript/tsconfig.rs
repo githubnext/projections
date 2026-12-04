@@ -140,13 +140,14 @@ impl Tsconfig {
         Some(config)
     }
 
+    /// Takes what a later base sets over what earlier ones set, as the compiler merges `extends` in order.
     fn inherit(&mut self, base: Self) {
-        self.include = base.include;
-        self.files = base.files;
-        self.exclude = base.exclude;
-        self.out_dir = base.out_dir;
-        self.declaration_dir = base.declaration_dir;
-        self.root_dir = base.root_dir;
+        self.include = base.include.or(self.include.take());
+        self.files = base.files.or(self.files.take());
+        self.exclude = base.exclude.or(self.exclude.take());
+        self.out_dir = base.out_dir.or(self.out_dir.take());
+        self.declaration_dir = base.declaration_dir.or(self.declaration_dir.take());
+        self.root_dir = base.root_dir.or(self.root_dir.take());
     }
 
     /// A solution tsconfig: no files of its own, only the projects it references.
@@ -199,18 +200,31 @@ pub(super) fn source(file: &str) -> bool {
     [".ts", ".tsx", ".mts", ".cts"].iter().any(|extension| file.ends_with(extension))
 }
 
-/// `path` with its output extension (`.d.mts`, `.js`) replaced by each a source may have.
+/// `path` with its output extension (`.d.mts`, `.js`) replaced by each a source may have, the one whose output it is
+/// first: `.mts` for `.d.mts` and `.mjs`, `.cts` for `.d.cts` and `.cjs`.
 pub(super) fn with_source_extensions(path: &str) -> Vec<String> {
-    let stem = [
-        ".d.mts", ".d.cts", ".d.ts", ".mjs", ".cjs", ".jsx", ".js", ".mts", ".cts", ".tsx", ".ts",
+    let (stem, flavor) = [
+        (".d.mts", "m"),
+        (".d.cts", "c"),
+        (".d.ts", ""),
+        (".mjs", "m"),
+        (".cjs", "c"),
+        (".jsx", ""),
+        (".js", ""),
+        (".mts", "m"),
+        (".cts", "c"),
+        (".tsx", ""),
+        (".ts", ""),
     ]
     .iter()
-    .find_map(|extension| path.strip_suffix(extension))
-    .unwrap_or(path);
-    [".ts", ".tsx", ".mts", ".cts"]
-        .iter()
-        .map(|extension| format!("{stem}{extension}"))
-        .collect()
+    .find_map(|(extension, flavor)| path.strip_suffix(extension).map(|stem| (stem, *flavor)))
+    .unwrap_or((path, ""));
+    let order: [&str; 4] = match flavor {
+        "m" => [".mts", ".ts", ".tsx", ".cts"],
+        "c" => [".cts", ".ts", ".tsx", ".mts"],
+        _ => [".ts", ".tsx", ".mts", ".cts"],
+    };
+    order.iter().map(|extension| format!("{stem}{extension}")).collect()
 }
 
 /// The deepest directory holding every file: where the compiler roots its output when `rootDir` isn't set.
@@ -258,6 +272,28 @@ mod tests {
             jsonc(text),
             Some(json!({"include": ["src/**/*", "a//b"], "compilerOptions": {"outDir": "dist"}}))
         );
+    }
+
+    #[test]
+    fn output_names_try_their_own_flavor_first() {
+        assert_eq!(with_source_extensions("dist/a.d.mts")[0], "dist/a.mts");
+        assert_eq!(with_source_extensions("dist/a.cjs")[0], "dist/a.cts");
+        assert_eq!(with_source_extensions("dist/a.js")[0], "dist/a.ts");
+    }
+
+    #[test]
+    fn later_bases_override_only_what_they_set() {
+        let root = tempfile::tempdir().unwrap();
+        for (path, text) in [
+            ("sources.json", r#"{"include": ["src"], "compilerOptions": {"outDir": "dist"}}"#),
+            ("strict.json", r#"{"compilerOptions": {"strict": true}}"#),
+            ("tsconfig.json", r#"{"extends": ["./sources.json", "./strict.json"]}"#),
+        ] {
+            std::fs::write(root.path().join(path), text).unwrap();
+        }
+        let config = Tsconfig::read(root.path(), "tsconfig.json").unwrap();
+        assert_eq!(config.include, Some(vec!["src".to_owned()]));
+        assert_eq!(config.out_dir.as_deref(), Some("dist"));
     }
 
     #[test]

@@ -79,12 +79,17 @@ pub(super) fn exports(manifest: &Value, directory: &str) -> Vec<Export> {
         .collect()
 }
 
-/// The committed file `target` names: itself, its same-stem source or declarations, or, without an extension, a
-/// module's.
-pub(super) fn committed(files: &BTreeSet<&str>, target: &str) -> Option<String> {
+/// The committed files `target` may name, in the order the extractor tries them: itself, its same-stem source (the
+/// output's own flavor first) or declarations, or, without an extension, a module's.
+pub(super) fn committed(files: &BTreeSet<&str>, target: &str) -> Vec<String> {
     let name = target.rsplit('/').next().unwrap_or(target);
     let mut candidates = vec![target.to_owned()];
     candidates.extend(with_source_extensions(target));
+    for (output, declaration) in [(".mjs", ".d.mts"), (".cjs", ".d.cts"), (".js", ".d.ts")] {
+        if let Some(stem) = target.strip_suffix(output) {
+            candidates.push(format!("{stem}{declaration}"));
+        }
+    }
     if !name.contains('.') {
         candidates.extend(with_source_extensions(&format!("{target}/index.ts")));
         candidates.extend(
@@ -93,7 +98,24 @@ pub(super) fn committed(files: &BTreeSet<&str>, target: &str) -> Option<String> 
                 .flat_map(|extension| [format!("{target}{extension}"), format!("{target}/index{extension}")]),
         );
     }
-    candidates.into_iter().find(|candidate| files.contains(candidate.as_str()))
+    let mut seen = BTreeSet::new();
+    candidates
+        .into_iter()
+        .filter(|candidate| files.contains(candidate.as_str()) && seen.insert(candidate.clone()))
+        .collect()
+}
+
+/// Whether a wildcard target (`dist/*.js`) matches a committed file: itself, its same-stem sources, or `sources`,
+/// the patterns a tsconfig builds it from.
+pub(super) fn wildcard_matches(files: &BTreeSet<&str>, target: &str, sources: &[String]) -> bool {
+    let patterns: Vec<String> = std::iter::once(target.to_owned())
+        .chain(with_source_extensions(target))
+        .chain(sources.iter().cloned())
+        .collect();
+    patterns.iter().any(|pattern| {
+        let expression = format!("^{}$", regex::escape(pattern).replace(r"\*", "[^/]+(?:/[^/]+)*"));
+        regex::Regex::new(&expression).is_ok_and(|matcher| files.iter().any(|file| matcher.is_match(file)))
+    })
 }
 
 /// For build output that isn't committed (`dist/types/index.d.ts`), the source at the same path under `src/`
@@ -148,9 +170,22 @@ mod tests {
 
     #[test]
     fn output_names_find_committed_and_conventional_sources() {
-        let files: BTreeSet<&str> = ["a/src/index.ts", "a/src/client.ts", "b/index.ts"].into_iter().collect();
-        assert_eq!(committed(&files, "b/index.js").as_deref(), Some("b/index.ts"));
-        assert_eq!(committed(&files, "a/dist/index.d.ts"), None);
+        let files: BTreeSet<&str> = [
+            "a/src/index.ts",
+            "a/src/client.ts",
+            "b/index.ts",
+            "c/index.js",
+            "c/index.d.ts",
+            "d/x.ts",
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(committed(&files, "c/index.js"), ["c/index.js", "c/index.d.ts"]);
+        assert!(wildcard_matches(&files, "a/src/*.js", &[]));
+        assert!(!wildcard_matches(&files, "a/dist/*.js", &[]));
+        assert!(wildcard_matches(&files, "a/dist/*.js", &["a/src/*.ts".to_owned()]));
+        assert_eq!(committed(&files, "b/index.js"), ["b/index.ts"]);
+        assert!(committed(&files, "a/dist/index.d.ts").is_empty());
         assert_eq!(conventional(&files, "a", "a/dist/index.d.mts").as_deref(), Some("a/src/index.ts"));
         assert_eq!(
             conventional(&files, "a", "a/dist/types/client.d.ts").as_deref(),

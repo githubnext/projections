@@ -12,7 +12,7 @@ consumers might break.
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: No (`none`)
-- Suggested when the repository has: `tsconfig.json`, `**/tsconfig.json`
+- Suggested when the repository has: `tsconfig*.json`, `**/tsconfig*.json`
 
 <!-- end generated: facts -->
 

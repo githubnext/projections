@@ -6,17 +6,18 @@
 //! extractor's one proposal, marked as needing configuration. Each says when the repository's own TypeScript, which
 //! the extractor uses, isn't installed or is TypeScript 7's native compiler without the compiler API.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{EXAMPLES, candidate, slug};
 
 mod entries;
+mod plan;
 mod tsconfig;
+mod versions;
 
-use entries::Export;
-use tsconfig::Tsconfig;
+use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
@@ -38,12 +39,20 @@ pub(super) fn candidates(
         .filter(|file| file.rsplit('/').next() == Some("package.json"))
         .filter_map(|manifest| {
             let directory = manifest.strip_suffix("package.json").unwrap_or_default().trim_end_matches('/');
-            let value: Value = serde_json::from_slice(&std::fs::read(project.join(manifest)).ok()?).ok()?;
+            let text = std::fs::read(project.join(manifest)).ok()?;
+            let value: Value = serde_json::from_slice(&text).ok()?;
             if ["exports", "types", "typings"].iter().all(|field| value.get(*field).is_none()) {
                 return None;
             }
             let exports = entries::exports(&value, directory);
-            let plan = plan(&project, files, &listed, directory, &value, &exports)?;
+            let package = Package {
+                directory,
+                manifest: &value,
+                exports: &exports,
+                tables: versions::Tables::of(&text),
+                version: version(&project, directory),
+            };
+            let plan = plan(&project, files, &listed, &package)?;
             let name = value["name"]
                 .as_str()
                 .unwrap_or(if directory.is_empty() { "root" } else { directory });
@@ -70,7 +79,11 @@ pub(super) fn candidates(
         let basis = json!({
             "pattern": pattern,
             "count": count,
-            "examples": files.iter().filter(|file| file.ends_with("tsconfig.json")).take(EXAMPLES).collect::<Vec<_>>(),
+            "examples": files
+                .iter()
+                .filter(|file| file.rsplit('/').next().is_some_and(|name| name.starts_with("tsconfig") && name.ends_with(".json")))
+                .take(EXAMPLES)
+                .collect::<Vec<_>>(),
         });
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
         let mut needs = vec![json!({"kind": "configuration", "message":
@@ -80,126 +93,6 @@ pub(super) fn candidates(
         found.push(proposal);
     }
     found
-}
-
-/// What a package's proposal reads (`inputs`), what it still needs, and how many sources its tsconfig includes.
-struct Plan {
-    inputs: Value,
-    needs: Vec<Value>,
-    sources: usize,
-}
-
-/// The time a proposal gets: two minutes, for a cold module cache, and a tenth of a second more for each source its
-/// tsconfig includes, in whole seconds up to the most a definition may set.
-fn timeout(sources: usize) -> u64 {
-    let milliseconds = 120_000 + 100 * u64::try_from(sources).unwrap_or(u64::MAX / 200);
-    milliseconds.div_ceil(1000).saturating_mul(1000).min(300_000)
-}
-
-/// The tsconfig files a package in `directory` may be read with: those beside its manifest, and those they reference
-/// within the package.
-fn tsconfigs(project: &Path, files: &[String], directory: &str) -> Vec<Tsconfig> {
-    let beside: Vec<Tsconfig> = files
-        .iter()
-        .filter(|file| tsconfig::parent(file) == directory)
-        .filter(|file| {
-            let name = file.rsplit('/').next().unwrap_or(file);
-            name.starts_with("tsconfig") && name.ends_with(".json")
-        })
-        .filter_map(|file| Tsconfig::read(project, file))
-        .collect();
-    let within = |path: &String| directory.is_empty() || path.starts_with(&format!("{directory}/"));
-    let referenced: BTreeSet<&String> = beside
-        .iter()
-        .flat_map(|config| &config.references)
-        .filter(|path| within(path) && !beside.iter().any(|config| &config.path == *path))
-        .collect();
-    let referenced: Vec<Tsconfig> = referenced.into_iter().filter_map(|path| Tsconfig::read(project, path)).collect();
-    beside.into_iter().chain(referenced).collect()
-}
-
-/// Whether a file is a test, which a tsconfig for the package's API needn't include.
-fn test(file: &str) -> bool {
-    let name = file.rsplit('/').next().unwrap_or(file);
-    name.contains(".test.") || name.contains(".spec.")
-}
-
-/// The source of each export a tsconfig's program has: committed, or built from a source it covers.
-fn sources(config: &Tsconfig, listed: &BTreeSet<&str>, covered: &[&String], exports: &[Export]) -> Vec<Option<String>> {
-    exports
-        .iter()
-        .map(|export| {
-            export.targets.iter().find_map(|target| {
-                entries::committed(listed, target).or_else(|| {
-                    config
-                        .sources_of(target, covered)
-                        .into_iter()
-                        .find(|source| listed.contains(source.as_str()))
-                })
-            })
-        })
-        .collect()
-}
-
-/// The tsconfig a package's proposal reads, and its entry points when the tsconfig alone doesn't lead the extractor
-/// to them: the one covering the most entry points, then including the fewest tests, then `tsconfig.json`.
-fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, directory: &str, manifest: &Value, exports: &[Export]) -> Option<Plan> {
-    let fixed: Vec<Export> = exports.iter().filter(|export| !export.wildcard()).cloned().collect();
-    let (_, config, sources, covered) = tsconfigs(project, files, directory)
-        .into_iter()
-        .filter(|config| !config.solution())
-        .map(|config| {
-            let covered = config.covers(files);
-            let sources = sources(&config, listed, &covered, &fixed);
-            let reached = sources.iter().flatten().filter(|source| covered.contains(source)).count();
-            let tests = covered.iter().filter(|file| test(file)).count();
-            let named = config.path.rsplit('/').next() == Some("tsconfig.json");
-            ((reached, std::cmp::Reverse(tests), named), config, sources, covered)
-        })
-        .max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.path.cmp(&a.1.path)))?;
-    let mut inputs = json!({"tsconfig": config.path});
-    let typed = manifest.get("typesVersions").is_some();
-    // An entry point the tsconfig neither has nor maps is named by its source, when one is where convention puts it.
-    let mut entrypoints = Map::new();
-    let mut missing = Vec::new();
-    let mut explicit = false;
-    for (export, source) in fixed.iter().zip(sources) {
-        let source = match source {
-            Some(source) => {
-                explicit |= !covered.contains(&&source);
-                Some(source)
-            }
-            None if typed => None,
-            None => {
-                let conventional = export
-                    .targets
-                    .iter()
-                    .find_map(|target| entries::conventional(listed, directory, target));
-                explicit |= conventional.is_some();
-                if conventional.is_none() {
-                    missing.extend(export.targets.first().cloned());
-                }
-                conventional
-            }
-        };
-        if let Some(source) = source {
-            entrypoints.insert(export.subpath.clone(), json!(source));
-        }
-    }
-    let mut needs = Vec::new();
-    if !missing.is_empty() || (explicit && fixed.len() < exports.len()) {
-        needs.push(json!({"kind": "configuration", "message": format!(
-            "its entry point {} isn't committed, and {} doesn't build it from a source file it includes: set inputs.entrypoints to its source files",
-            missing.first().or_else(|| fixed.first().and_then(|export| export.targets.first())).map_or("", String::as_str),
-            config.path)}));
-    } else if explicit {
-        inputs["entrypoints"] = Value::Object(entrypoints);
-    }
-    Some(Plan {
-        inputs,
-        needs,
-        sources: covered.len(),
-    })
 }
 
 /// The first of `<extractor>-<name>`, `<extractor>-<directory>`, `<extractor>-<directory>-2`, … not yet `seen`.
@@ -221,6 +114,19 @@ fn adopted<'a>(authored: &[&'a Value]) -> Option<&'a str> {
         .iter()
         .find(|item| item["extractor"] == EXTRACTOR || item["id"] == EXTRACTOR)
         .and_then(|item| item["id"].as_str())
+}
+
+/// The version of the TypeScript compiler API the extractor would load for `directory`, else the oldest it supports.
+fn version(project: &Path, directory: &str) -> [u32; 3] {
+    let installed = |name: &str| {
+        let manifest = package(project, directory, name)?;
+        let mut parts = manifest["version"].as_str()?.split(['.', '-']).map(|part| part.parse::<u32>().ok());
+        let major = parts.next()??;
+        (major < 7).then(|| [major, parts.next().flatten().unwrap_or(0), parts.next().flatten().unwrap_or(0)])
+    };
+    installed("typescript")
+        .or_else(|| installed("@typescript/typescript6"))
+        .unwrap_or([5, 0, 0])
 }
 
 /// The manifest of `package` installed for `directory` (project-relative), found as Node resolves it.
@@ -481,7 +387,7 @@ mod tests {
         let by = |id: &str| found.iter().find(|proposal| proposal["id"] == id).unwrap();
         assert_eq!(
             by("typescript-public-api-mapped")["definition"]["inputs"],
-            json!({"tsconfig": "packages/mapped/tsconfig.json"})
+            json!({"tsconfig": "packages/mapped/tsconfig.json", "entrypoints": {".": "packages/mapped/src/index.ts"}})
         );
         assert_eq!(
             by("typescript-public-api-bundled")["definition"]["inputs"],
@@ -498,6 +404,88 @@ mod tests {
                 .contains("packages/lost/dist/index.d.ts"),
             "{lost:?}"
         );
+    }
+
+    #[test]
+    fn entry_points_are_named_only_when_one_file_stands_for_each() {
+        let (root, files) = repository(&[
+            // A committed script and its typed source: the source the tsconfig includes is the entry point.
+            (
+                "packages/both/package.json",
+                r#"{"name": "both", "exports": {".": "./index.js", "./extra": "./dist/extra.d.ts"}}"#,
+            ),
+            ("packages/both/tsconfig.json", r#"{"include": ["*.ts", "src"]}"#),
+            ("packages/both/index.js", ""),
+            ("packages/both/index.ts", ""),
+            ("packages/both/src/extra.ts", ""),
+            // Two conditions with their own sources can't be one entry point.
+            (
+                "packages/dual/package.json",
+                r#"{"name": "dual", "exports": {".": {"import": "./dist/esm.mjs", "require": "./dist/cjs.cjs"}}}"#,
+            ),
+            ("packages/dual/tsconfig.json", r#"{"include": ["src"]}"#),
+            ("packages/dual/src/esm.mts", ""),
+            ("packages/dual/src/cjs.cts", ""),
+            // A `typesVersions` table for other compilers maps nothing.
+            (
+                "packages/versioned/package.json",
+                r#"{"name": "versioned", "types": "./dist/index.d.ts", "typesVersions": {"<4.0": {"*": ["lib/*"]}}}"#,
+            ),
+            ("packages/versioned/tsconfig.json", r#"{"include": ["lib"]}"#),
+            ("packages/versioned/lib/index.ts", ""),
+            // A pattern of output that no committed file matches.
+            (
+                "packages/pattern/package.json",
+                r#"{"name": "pattern", "exports": {"./*": "./dist/*.js"}}"#,
+            ),
+            ("packages/pattern/tsconfig.json", r#"{"include": ["lib"]}"#),
+            ("packages/pattern/lib/one.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let by = |id: &str| found.iter().find(|proposal| proposal["id"] == id).unwrap();
+        assert_eq!(
+            by("typescript-public-api-both")["definition"]["inputs"]["entrypoints"],
+            json!({".": "packages/both/index.ts", "./extra": "packages/both/src/extra.ts"})
+        );
+        for (id, words) in [
+            ("dual", "has several sources"),
+            ("versioned", "isn't committed"),
+            ("pattern", "matches no committed source"),
+        ] {
+            let proposal = by(&format!("typescript-public-api-{id}"));
+            assert!(proposal["definition"]["inputs"].get("entrypoints").is_none(), "{proposal}");
+            assert!(proposal["needs"][0]["message"].as_str().unwrap().contains(words), "{proposal}");
+        }
+    }
+
+    #[test]
+    fn a_tsconfig_is_chosen_by_the_sources_of_unbuilt_entry_points() {
+        let (root, files) = repository(&[
+            ("package.json", r#"{"name": "app", "types": "./dist/index.d.ts"}"#),
+            ("tsconfig.json", r#"{"include": ["scripts"]}"#),
+            ("tsconfig.build.json", r#"{"include": ["src"]}"#),
+            ("scripts/release.ts", ""),
+            ("src/index.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"tsconfig": "tsconfig.build.json", "entrypoints": {".": "src/index.ts"}})
+        );
+    }
+
+    #[test]
+    fn any_tsconfig_file_suggests_the_extractor() {
+        let descriptor = crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone();
+        let detects: Vec<&str> = descriptor["detects"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        let matched = |file: &str| detects.iter().any(|pattern| super::super::glob(pattern).unwrap().is_match(file));
+        assert!(matched("packages/a/tsconfig.build.json") && matched("tsconfig.lib.json") && matched("tsconfig.json"));
     }
 
     #[test]

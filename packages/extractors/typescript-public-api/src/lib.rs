@@ -23,7 +23,7 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         // Checking a mid-size package with a cold cache outlasts the 30-second default; explore sizes each proposal's own.
         template_execution: Some(json!({"timeoutMs": 120000})),
-        detects: &["tsconfig.json", "**/tsconfig.json"],
+        detects: &["tsconfig*.json", "**/tsconfig*.json"],
     }
 }
 

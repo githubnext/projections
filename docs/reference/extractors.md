@@ -175,7 +175,8 @@ A definition to start from:
       "USERPROFILE",
       "APPDATA",
       "LOCALAPPDATA"
-    ]
+    ],
+    "timeoutMs": 120000
   },
   "extractor": "go-public-api",
   "id": "go-public-api",

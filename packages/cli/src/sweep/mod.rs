@@ -131,6 +131,50 @@ fn merges_dominate(recent: &[Change]) -> bool {
     merges > 0 && merges * 2 >= recent.len()
 }
 
+/// Why fewer than `last` changes were found, when it is because the clone is
+/// shallow: its history stops before them.
+pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> Option<String> {
+    let last = last.clamp(1, MAX_LAST);
+    if found >= last {
+        return None;
+    }
+    let shallow = runner.git_text(root, &["rev-parse", "--is-shallow-repository"]).ok()?;
+    (shallow == "true").then(|| {
+        if found == 0 {
+            "This is a shallow clone (--depth), so it has no history to sweep. \
+             Fetch the history with `git fetch --unshallow`, then sweep again"
+                .to_owned()
+        } else {
+            format!(
+                "This is a shallow clone (--depth), so only {found} of the last {last} changes could be swept. \
+                 Fetch the full history with `git fetch --unshallow` to sweep them all"
+            )
+        }
+    })
+}
+
+/// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
+fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
+    let name = crate::extraction_cache::repository_name(&runner.common_directory().ok()?);
+    Some(crate::cache::base().ok()?.join("sweeps").join(format!("{name}.json")))
+}
+
+/// Remembers how many changes this repository's latest sweep covered, so
+/// `adopt` looks for bookmarks across the same range. Best effort.
+pub fn record(runner: &Runner, last: usize) {
+    if let Some(path) = recorded_path(runner) {
+        let _ =
+            std::fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| std::fs::write(&path, json!({"last": last}).to_string()));
+    }
+}
+
+/// How many changes this repository's latest sweep covered, if one was recorded.
+pub fn recorded(runner: &Runner) -> Option<usize> {
+    let text = std::fs::read_to_string(recorded_path(runner)?).ok()?;
+    let last = serde_json::from_str::<Value>(&text).ok()?["last"].as_u64()?;
+    usize::try_from(last).ok().filter(|last| (1..=MAX_LAST).contains(last))
+}
+
 /// The projections a sweep tries by default: in a repository that defines its
 /// own, those plus the candidates; otherwise just the candidates.
 pub fn projections(runner: &Runner, candidates: &[Value]) -> Result<Vec<String>> {
@@ -264,7 +308,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         .iter()
         .filter_map(|change| {
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
-            (cell["status"] == "changed").then(|| {
+            (cell["status"] == "changed" && cell["versionOnly"] != true).then(|| {
                 format!(
                     "{} ({} change{}, {} step{})",
                     change.label(),
@@ -276,14 +320,27 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             })
         })
         .collect();
+    let bumped: Vec<String> = changes
+        .iter()
+        .filter(|change| {
+            mine.iter()
+                .any(|cell| cell["after"] == change.after.as_str() && cell["versionOnly"] == true)
+        })
+        .map(Change::label)
+        .collect();
     text.push_str(&format!(
-        "  {id}: changed in {} of {}{}{}\n",
+        "  {id}: changed in {} of {}{}{}{}\n",
         changed.len(),
         changes.len(),
         if changed.is_empty() {
             String::new()
         } else {
             format!(": {}", changed.join(", "))
+        },
+        if bumped.is_empty() {
+            String::new()
+        } else {
+            format!("; only versions on {}", bumped.join(", "))
         },
         match mine.iter().find(|cell| cell["status"] == "failed") {
             Some(cell) if tally.failed > 0 => format!("; failed on {}: {}", tally.failed, failure_reason(cell)),

@@ -60,18 +60,24 @@ projections validate /tmp/services.extraction.json
   a quarter of changes (likely structural) appear ahead of those that changed
   more often, those that changed on four in five or more (likely noise), and
   those that never changed, followed by a summary of which are worth a look.
-  Fewer than four changes aren't judged. Use `-p ID` to narrow the sweep, and
-  `--json` to print the `projections.sweep` document with each ready
-  projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or `quiet`),
-  `changed` and `failed` counts. The sweep ends by counting the extractions that
-  failed and giving the first reason, and exits nonzero when every one failed.
+  Fewer than four changes aren't judged. A change that only updates version
+  strings, such as a dependency or action bump, is marked `versionOnly` and
+  doesn't count, so a projection with only bumps is `quiet`. Use `-p ID` to
+  narrow the sweep, and `--json` to print the `projections.sweep` document with
+  each ready projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or
+  `quiet`), `changed`, `versionOnly` and `failed` counts. While running, the
+  sweep writes progress to standard error (one line per change when stderr isn't
+  a terminal). In a shallow clone, it notes how many changes are missing from
+  history and suggests `git fetch --unshallow`. At the end, it prints how many
+  extractions failed and the first reason, exiting nonzero if all failed.
   Projections that run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
-  changes where each moved the most—from a sweep of the last `--last N`
-  changes—to `.projections-bookmarks.json`. Pass `--dry-run` to preview the
-  files without writing them.
+  changes where each moved the most—from a sweep of the last `--last N` changes,
+  by default as many as the latest `explore --sweep` covered (else 20)—to
+  `.projections-bookmarks.json`. Pass `--dry-run` to preview the files without
+  writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,

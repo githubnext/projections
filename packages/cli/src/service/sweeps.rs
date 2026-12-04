@@ -176,6 +176,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             let mut changes = if last == 0 {
                 Vec::new()
             } else {
+                crate::sweep::record(&runner, last);
                 crate::sweep::changes(&runner, &root, last)?
             };
             // Each pair at its commits; one that doesn't name commits here is left out.

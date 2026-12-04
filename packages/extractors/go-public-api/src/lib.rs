@@ -24,8 +24,9 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"patterns":"Go package patterns; default [\"./...\"]","goHelperPath":"Optional compatible helper executable","goPath":"Go executable"}),
         template_inputs: None,
-        // Go finds the user's module cache through HOME, or on Windows these.
-        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]})),
+        // Go finds the user's module cache through HOME, or on Windows these. Type-checking a mid-size module with a
+        // cold build cache takes longer than the default 30 s.
+        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"], "timeoutMs": 120000})),
         detects: &["go.mod", "**/go.mod"],
     }
 }

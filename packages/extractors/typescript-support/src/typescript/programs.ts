@@ -131,7 +131,12 @@ function configurations(files: SourceFiles, hosts: Hosts, configs: string[], ent
  * from the loaded texts and loads what the compiler asked for; the passes repeat
  * until resolution settles.
  */
-export async function buildPrograms(files: SourceFiles, hosts: Hosts, configs: string[], entryFiles: string[]): Promise<ts.Program[]> {
+export async function buildPrograms(
+  files: SourceFiles,
+  hosts: Hosts,
+  configs: string[],
+  entryFiles: string[],
+): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]}> {
   // Loaded texts never change, so each configuration parses (and binds) a file once
   // across resolution passes, as the language service's document registry does.
   // Programs themselves are rebuilt: reusing one would keep its failed resolutions.
@@ -160,7 +165,6 @@ export async function buildPrograms(files: SourceFiles, hosts: Hosts, configs: s
     // Should it ever consult a file resolution missed, the pass simply repeats.
     for (const program of programs) {
       diagnostics.push(...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics())
-      // Unresolved dependencies must never be published as success-shaped `any` signatures.
       diagnostics.push(...program.getSemanticDiagnostics())
     }
     if (!(await files.loadRequested())) {
@@ -171,15 +175,22 @@ export async function buildPrograms(files: SourceFiles, hosts: Hosts, configs: s
   if (!settled) {
     throw new Error('TypeScript module/config resolution exceeded 64 passes; simplify `inputs.tsconfigs` or check dependency cycles')
   }
-  const errors = diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)
-  if (errors.length) {
-    const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
-    const guidance = unresolved
-      ? "Public API collection requires resolved dependencies and valid types. Some modules didn't resolve: install the repository's dependencies, or set `inputs.entrypoints` so the program holds only what the public API reaches."
-      : 'Public API collection requires resolved dependencies and valid types.'
-    throw new Error(
-      `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(files.root, errors)}`,
-    )
-  }
-  return programs
+  // Errors are judged once the public API is known: those in its declarations fail it (`analysisFailure`).
+  return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)}
+}
+
+/** Why analysis failed: `errors`, with what to do about them. */
+export function analysisFailure(root: string, errors: readonly ts.Diagnostic[]): Error {
+  const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
+  const guidance = unresolved
+    ? "Public API collection requires resolved dependencies and valid types. Some modules didn't resolve: install the repository's dependencies, or set `inputs.entrypoints` so the program holds only what the public API reaches."
+    : 'Public API collection requires resolved dependencies and valid types.'
+  return new Error(
+    `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(root, errors)}`,
+  )
+}
+
+/** Errors outside the public API's declarations, as a limitation of the extraction: how many, and the first few. */
+export function toleratedErrors(root: string, errors: readonly ts.Diagnostic[]): string {
+  return `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types:\n${diagnosticText(root, errors.slice(0, 5))}`
 }

@@ -18,6 +18,7 @@ export const EXPANSION_BUDGET = 320
  * `local` says whether a source file belongs to the package whose API this is.
  */
 export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local: (file: string) => boolean = () => true) {
+  let unresolved = 0
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
   const typeParameters = (parameters: readonly ts.TypeParameterDeclaration[] | undefined, seen: Trail): string =>
     parameters?.length !== undefined && parameters.length > 0
@@ -135,6 +136,8 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
    * and so is any type more than {@link MAX_DEPTH} types deep.
    */
   function type(value: ts.Type, seen: Trail = new Set(), expand?: ts.Symbol): string {
+    // What the checker gives an unresolved name or module: never published as if it were `any`.
+    if (value.flags & ts.TypeFlags.Any && Reflect.get(value, 'intrinsicName') === 'error') unresolved++
     const next = new Set(seen).add(value)
     if (seen.has(value) || seen.size > MAX_DEPTH) return cut(value, next)
     const unique = value.flags & ts.TypeFlags.UniqueESSymbol ? symbolOf(value) : undefined
@@ -172,7 +175,7 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     if (own && seen.has(own)) return printed(value)
     return structure(value, own ? new Set(next).add(own) : next)
   }
-  return {type, signature, member, typeParameters, returns}
+  return {type, signature, member, typeParameters, returns, unresolved: () => unresolved}
 }
 
 export type TypeText = ReturnType<typeof typeText>

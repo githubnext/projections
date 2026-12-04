@@ -909,6 +909,54 @@ test('missing dependencies cannot be downgraded to success-shaped any public API
   context.input.projection.definition.inputs = {diagnostics: 'syntax'}
   await assert.rejects(collectTypeScript(context), /TS2307/u)
 })
+test("errors outside the public API's declarations are recorded; ones in it, or reaching its types, fail", async t => {
+  const files = {
+    'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'},
+      include: ['src'],
+    }),
+    'src/index.ts': 'import {make} from "./factory.js"; export function greet(name: string): string { return make(name) }',
+    'src/factory.ts': 'export const make = (name: string): string => name;',
+    // A dependency the installed packages lack, used only inside an implementation, and a type error in a test.
+    'src/commands.ts': 'import * as z from "zod/v4"; export const schema = z.object({});',
+    'src/index.test.ts': 'const count: number = "one";',
+  }
+  const state = await collectTypeScript(await fixture(t, files, 'typescript-public-api'))
+  assert.equal(stringData(state.entities[0], 'signature'), 'greet(name: string): string')
+  const recorded = state.metadata?.limitations
+  assert.ok(Array.isArray(recorded))
+  const limitations = recorded.filter(item => typeof item === 'string').join('\n')
+  assert.match(limitations, /2 errors outside the public API's declarations/u)
+  assert.match(limitations, /src\/commands\.ts:1: TS2307/u)
+  assert.match(limitations, /src\/index\.test\.ts:1: TS2322/u)
+  // An unresolved type that reaches a signature fails, wherever its error is.
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          ...files,
+          'src/factory.ts': 'import {make as built} from "not-installed"; export const make = built;',
+          'src/index.ts': 'export {make} from "./factory.js";',
+        },
+        'typescript-public-api',
+      ),
+    ),
+    /TypeScript analysis failed[\s\S]*src\/factory\.ts:1: TS2307/u,
+  )
+  // So does an error in a file that declares it, even when the declared type looks right.
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {...files, 'src/index.ts': 'export function greet(name: string): string { return name.length }'},
+        'typescript-public-api',
+      ),
+    ),
+    /src\/index\.ts:1: TS2322/u,
+  )
+})
 test('contract facts record checker-resolved types for API compatibility', async t => {
   const root = path.resolve('test/fixtures/compatibility/before')
   const state = await collectTypeScript({

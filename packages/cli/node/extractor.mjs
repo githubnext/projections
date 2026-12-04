@@ -219,16 +219,13 @@ var Request = class {
    * with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
    */
   files() {
-    const root = this.root
+    const root = this.repositoryRoot
     const names = this.repository.mode === 'materialized' ? walk(root) : listed(root)
     const scope = this.repository.scope
-    const project = this.project
-    const inScope = name => {
-      if (!scope) return true
-      const path = project ? `${project}/${name}` : name
-      return scope.some(entry => path === entry || path.startsWith(`${entry}/`))
-    }
-    return [...new Set(names.filter(inScope))].toSorted(byBytes)
+    const prefix = this.project ? `${this.project}/` : ''
+    const inScope = path => !scope || scope.some(entry => path === entry || path.startsWith(`${entry}/`))
+    const files = names.filter(path => path.startsWith(prefix) && inScope(path)).map(path => path.slice(prefix.length))
+    return [...new Set(files)].toSorted(byBytes)
   }
   /** The project's directory where its dependencies (`node_modules`, a virtualenv) are installed, if anywhere. */
   get checkout() {

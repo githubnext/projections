@@ -96,6 +96,9 @@ test('files lists a checkout the way Git does and a copy whole', {skip: python ?
   const listings = [
     [{mode: 'in-place', root: checkout}, ['.gitignore', 'a.txt', 'c.txt', 'packages/app/package.json', 'src/b.js']],
     [{mode: 'workspace', root: checkout, project: 'packages/app'}, ['package.json']],
+    // A revision from before the project existed has none of its files.
+    [{mode: 'in-place', root: checkout, project: 'packages/later'}, []],
+    [{mode: 'materialized', root: copy, project: 'packages/app'}, ['package.json']],
     [{mode: 'in-place', root: checkout, scope: ['src', 'a.txt']}, ['a.txt', 'src/b.js']],
     [{mode: 'materialized', root: copy}, ['.gitignore', 'a.txt', 'c.txt', 'packages/app/package.json', 'src/b.js']],
   ]

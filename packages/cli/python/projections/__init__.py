@@ -80,16 +80,17 @@ class Request(dict):
         file under `root`. List the revision's files with this rather than walking `root` or running `git ls-files`
         yourself, which fails in a copy.
         """
-        root = self.root
+        # Listed from the repository's root, so a revision from before a nested project existed has no files in it.
+        root = self.repository_root
         names = _walk(root) if self.repository.get("mode") == "materialized" else _listed(root)
         scope = self.repository.get("scope")
-        project = self.project
+        prefix = f"{self.project}/" if self.project else ""
 
-        def in_scope(name):
-            path = f"{project}/{name}" if project else name
+        def in_scope(path):
             return scope is None or any(path == entry or path.startswith(entry + "/") for entry in scope)
 
-        return sorted({name for name in names if in_scope(name)}, key=lambda name: name.encode("utf-8", "surrogateescape"))
+        files = {path[len(prefix) :] for path in names if path.startswith(prefix) and in_scope(path)}
+        return sorted(files, key=lambda name: name.encode("utf-8", "surrogateescape"))
 
     @property
     def checkout(self):

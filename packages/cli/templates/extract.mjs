@@ -22,14 +22,14 @@ import {request, result} from '@githubnext/projections/extractor'
 
 // request.files() lists the revision's files, in place as Git does (leaving out
 // ignored files such as installed dependencies) and in a copy of another commit.
-const counts = {}
+const counts = new Map()
 for (const file of request.files()) {
   const [directory, ...rest] = file.split('/')
-  if (rest.length > 0 && !directory.startsWith('.')) counts[directory] = (counts[directory] ?? 0) + 1
+  if (rest.length > 0 && !directory.startsWith('.')) counts.set(directory, (counts.get(directory) ?? 0) + 1)
 }
 
 const entities = {}
-for (const [name, files] of Object.entries(counts)) {
+for (const [name, files] of counts) {
   entities[`directory:${name}`] = {
     kind: 'directory',
     label: name,

@@ -92,9 +92,12 @@ func files(mode, root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A conflicted file is listed once per stage.
+	seen := map[string]bool{}
 	for _, name := range strings.Split(string(output), "\x00") {
 		// A tracked file deleted from the working tree is listed too, and a nested repository as name/.
-		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(name))); name != "" && !strings.HasSuffix(name, "/") && err == nil {
+		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(name))); name != "" && !strings.HasSuffix(name, "/") && !seen[name] && err == nil {
+			seen[name] = true
 			names = append(names, name)
 		}
 	}
@@ -106,13 +109,21 @@ func main() {
 	if err := json.NewDecoder(os.Stdin).Decode(&req); err != nil {
 		fail(err)
 	}
-	root := filepath.Join(req.Repository.Root, filepath.FromSlash(req.Repository.Project))
-	listed, err := files(req.Repository.Mode, root)
+	// Listed from the repository's root, so a revision from before a nested project existed has no files in it.
+	listed, err := files(req.Repository.Mode, req.Repository.Root)
 	if err != nil {
 		fail(err)
 	}
+	prefix := ""
+	if req.Repository.Project != "" {
+		prefix = req.Repository.Project + "/"
+	}
 	counts := map[string]int{}
-	for _, file := range listed {
+	for _, path := range listed {
+		file, inProject := strings.CutPrefix(path, prefix)
+		if !inProject {
+			continue
+		}
 		if directory, _, nested := strings.Cut(file, "/"); nested && !strings.HasPrefix(directory, ".") {
 			counts[directory]++
 		}

@@ -199,7 +199,9 @@ pub(super) fn exports(text: &[u8], directory: &str) -> (Vec<Export>, bool) {
         types: Option<Value>,
         typings: Option<Value>,
     }
-    let manifest: Manifest = serde_json::from_slice(text).unwrap_or_default();
+    let Ok(manifest) = serde_json::from_slice::<Manifest>(text) else {
+        return (Vec::new(), false);
+    };
     let mappings: Vec<(String, Ordered)> = match manifest.exports {
         Ordered::Object(map) if map.iter().any(|(key, _)| key.starts_with('.')) => map,
         Ordered::Missing => manifest

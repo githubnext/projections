@@ -1,15 +1,16 @@
-// On a pull request, downloads the merge base's own projections artifact (from the newest successful run of this
-// workflow file for that commit, for a push or a pull request from this repository, never a fork's), so the CLI
-// reuses CI's extractions of the base instead of extracting it again. This step holds the token and runs nothing
-// from the repository; the CLI verifies every reused extraction and labels it imported, since it can't
-// authenticate the artifact itself. Anything that goes wrong is a warning: the base is then extracted (and
-// prepared) as usual.
+// With `compare: true`, on a pull request, downloads the merge base's own projections artifact (from the newest
+// successful run of this workflow file for that commit, for a push or a pull request from this repository, never a
+// fork's), so the CLI reuses CI's extractions of the base instead of extracting it again. This step holds the token
+// and runs nothing from the repository; the CLI verifies every reused extraction and labels it imported, since it
+// can't authenticate the artifact itself. Anything that goes wrong is a warning: the base is then extracted (and
+// prepared) as usual. Without `compare`, it does nothing: no Git command and no API request.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync} from 'node:fs'
 import path from 'node:path'
 import {artifactManifest, artifactRuns, eventSubject, workflowPath} from './lib.mjs'
 
 const environment = process.env
+if (environment.INPUT_COMPARE !== 'true') process.exit(0)
 const output = (name, value) => {
   if (environment.GITHUB_OUTPUT) appendFileSync(environment.GITHUB_OUTPUT, `${name}=${value}\n`)
 }
@@ -33,6 +34,7 @@ try {
     test ? environment.PROJECTIONS_TEST_EVENT_NAME : environment.GITHUB_EVENT_NAME,
     event,
     test ? environment.PROJECTIONS_TEST_REF : environment.GITHUB_REF,
+    {compare: true},
   )
   if (subject.kind !== 'pull-request') process.exit(0)
   if (!/^[A-Za-z0-9-]+\/[\w.-]+$/u.test(repository)) throw new Error(`Unexpected repository ${repository}`)

@@ -184,12 +184,20 @@ export function parseFormatCheck(output: string, root: string): Problem[] {
   return problems
 }
 
-/** Considered's `check --json` report: one problem per violation (variances and warnings don't fail). */
+/** A Considered standard's or variance's bounds. */
+interface Bounds {
+  max?: number
+  min?: number
+}
+
+/**
+ * Considered's `check --json` report: one problem per violation and per variance above its file's actual value
+ * (warnings don't fail).
+ */
 export function parseConsidered(output: string): Problem[] {
   const start = output.indexOf('{')
   const end = output.lastIndexOf('}')
   if (start < 0 || end < start) return []
-  type Bounds = {max?: number; min?: number}
   let report: {
     violations?: {subject: string; metric: string; actual: number; standard: Bounds}[]
     // Added by tools/scripts/considered.mjs: variances above their file's actual value, or that no longer apply.

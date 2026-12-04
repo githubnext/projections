@@ -111,8 +111,8 @@ impl Runner {
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
     /// the cache key: the prepare steps' keys at a commit when they run
-    /// (trusted), else the working tree's lockfiles it borrows. The steps are
-    /// those of the definition revision `program`'s environment file.
+    /// (trusted), else the working tree's lockfiles it borrows. The steps come
+    /// from the environment file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, files_only: bool) -> Result<Value> {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);

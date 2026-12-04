@@ -15,6 +15,7 @@ mod extract;
 mod identity;
 mod own_files;
 mod placement;
+mod portable;
 mod process;
 mod revision;
 mod upstream;

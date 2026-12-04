@@ -40,8 +40,11 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         width: request.width,
         height: request.height,
         scale: 1.0,
+        zoom: 1.0,
+        projection: String::new(),
         hug: false,
         grow: false,
+        fit_width: false,
         timeout: request.timeout,
         cancel: Arc::new(AtomicBool::new(false)),
     };
@@ -61,6 +64,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
     Ok(Snapshot {
         png,
         notices: if settled { Vec::new() } else { vec![UNSETTLED.to_owned()] },
+        warnings: Vec::new(),
     })
 }
 

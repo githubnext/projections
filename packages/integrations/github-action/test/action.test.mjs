@@ -25,6 +25,7 @@ import {
   snapshotIds,
   snapshotIndex,
   snapshotName,
+  snapshotNotes,
   snapshotPlan,
   snapshotTarget,
   splitBatch,
@@ -734,6 +735,16 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.throws(() => snapshotIds(Array.from({length: 21}, (_, index) => `p${index}`).join(',')), /at most 20/u)
   assert.equal(snapshotName('files', undefined, 'dark'), 'files.dark.png')
   assert.equal(snapshotName('files', 'before', 'light'), 'files.before.light.png')
+  assert.deepEqual(
+    snapshotNotes(
+      'projections: note: The custom renderer is withheld\r\nprojections: warning: The image draws the files projection at 40% of its size\nWrote files.png\n',
+    ),
+    [
+      {severity: 'note', message: 'The custom renderer is withheld'},
+      {severity: 'warning', message: 'The image draws the files projection at 40% of its size'},
+    ],
+  )
+  assert.deepEqual(snapshotNotes(''), [])
   const manifest = {
     projections: [
       {id: 'files', status: 'changed', path: 'projections/files.json'},

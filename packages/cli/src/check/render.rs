@@ -150,6 +150,7 @@ impl Checker<'_> {
                 width: 1280,
                 height: 800,
                 scale: 1.0,
+                fit_width: false,
                 grow: false,
                 browser: executable.to_path_buf(),
                 transport: browser::Transport::default(),

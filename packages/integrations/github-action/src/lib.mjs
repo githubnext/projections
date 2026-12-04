@@ -386,6 +386,19 @@ export function snapshotName(id, side, theme) {
 }
 
 /**
+ * The notes and warnings the CLI printed while drawing a snapshot (`projections: note: …` and `projections: warning: …`
+ * on stderr), such as that the image draws the content too small to read: `{severity, message}` in the order printed.
+ */
+export function snapshotNotes(stderr) {
+  return String(stderr ?? '')
+    .split(/\r?\n/u)
+    .flatMap(line => {
+      const match = /^projections: (note|warning): (.+)$/u.exec(line)
+      return match ? [{severity: match[1], message: truncate(match[2].trim(), 4096)}] : []
+    })
+}
+
+/**
  * What to render for each listed projection: both sides of a pull request's
  * comparison (or the one side a projection exists on), or a push's extraction.
  * Projections that weren't collected, or failed, are skipped with a reason.

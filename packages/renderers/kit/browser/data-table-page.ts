@@ -7,6 +7,7 @@ import {createRoot} from 'react-dom/client'
 import type {TableRow} from '../src/table.js'
 import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
 import {ContentView, Group} from '../src/react/layout-components.js'
+import {Tag} from '../src/react/type.js'
 import '../react.css'
 
 interface Package {
@@ -70,6 +71,18 @@ globalThis.showTable = ({diff, progress, emphasis}) => {
     onSelect: () => undefined,
   })
   flushSync(() => {
-    root.render(h('div', {className: 'pk'}, h(ContentView, {children: h(Group, {title: 'Packages', children: table})})))
+    root.render(
+      h(
+        'div',
+        {className: 'pk'},
+        h(ContentView, {
+          children: [
+            h(Group, {key: 'group', title: 'Packages', children: table}),
+            // Tags beside it, in words and as code.
+            h('p', {key: 'tags'}, h(Tag, {code: true, children: 'net/http'}), ' ', h(Tag, {children: 'Singleton'})),
+          ],
+        }),
+      ),
+    )
   })
 }

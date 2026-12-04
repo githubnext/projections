@@ -79,8 +79,11 @@ export function Slot({children, title}: {children: ReactNode; title?: string}) {
  */
 export function Tag({children, code = false, title}: {children: ReactNode; code?: boolean; title?: string}) {
   return (
-    <span className="pk-tag pk-label" {...(code ? identifierAttributes : {})} title={title}>
-      {children}
+    <span className="pk-tag" title={title}>
+      {/* A flex item, so its text is trimmed to its capitals in the font it is drawn in. */}
+      <span className="pk-label" {...(code ? identifierAttributes : {})}>
+        {children}
+      </span>
     </span>
   )
 }

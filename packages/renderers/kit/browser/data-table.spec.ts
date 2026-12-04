@@ -49,7 +49,9 @@ const modes: TableMode[] = [
   {diff: false, progress: 1, emphasis: 0},
 ]
 
-test('a DataTable in a Group centres its labels on their capitals and draws its edges over its corners', async ({page: target}) => {
+test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({
+  page: target,
+}) => {
   test.setTimeout(120_000)
   await target.setContent(await tablePage())
   await target.addScriptTag({path: probeScript})

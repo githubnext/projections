@@ -14,7 +14,12 @@ use std::{collections::BTreeMap, path::Path};
 /// The comparator files with a test file beside them, and the projections using
 /// each: every comparator file in the working tree, and every one a definition names.
 fn test_files(runner: &Runner, root: &Path) -> Result<Vec<(String, String, Vec<Value>)>> {
-    let definitions = runner.discover("working-tree")?;
+    // A repository without commits has no definitions to read yet; failing to read them otherwise is reported.
+    let definitions = if runner.resolve(root, "HEAD").is_err() {
+        Vec::new()
+    } else {
+        runner.discover("working-tree")?
+    };
     let mut rules: BTreeMap<String, Vec<Value>> = runner
         .rules_files("working-tree")?
         .into_iter()

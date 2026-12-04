@@ -21,7 +21,7 @@ function field(entity: Entity | undefined, name: string): string | undefined {
  * so they keep the plain words (Added, Removed, Modified) and the summary bar states no plan.
  */
 export function presentsPlan(model: Pick<ComparisonModel, 'before' | 'after'>): boolean {
-  return ![model.before, model.after].some(extraction => extraction.metadata?.['planned'] === false)
+  return ![model.before, model.after].some(extraction => extraction.metadata?.planned === false)
 }
 
 export function plannedAction(entity: Entity | undefined): string | undefined {

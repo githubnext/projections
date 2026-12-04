@@ -82,7 +82,7 @@ resource "aws_route_table" "private" {
   vpc_id = aws_vpc.this.id
 
   dynamic "route" {
-    for_each = var.enable_nat_gateway ? [aws_nat_gateway.nat[0].id] : []
+    for_each = aws_nat_gateway.nat[*].id
 
     content {
       cidr_block     = "0.0.0.0/0"

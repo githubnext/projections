@@ -94,7 +94,7 @@
           "count": "local.create_private ? max(local.nat_gateway_count, 1) : 0",
           "dynamic.route.content.cidr_block": "\"0.0.0.0/0\"",
           "dynamic.route.content.nat_gateway_id": "route.value",
-          "dynamic.route.for_each": "local.nat_gateway_count > 0 ? [aws_nat_gateway.this[count.index].id] : []",
+          "dynamic.route.for_each": "try([aws_nat_gateway.this[count.index].id], [])",
           "tags": "local.tags",
           "vpc_id": "aws_vpc.this.id"
         }
@@ -1592,8 +1592,7 @@
       "confidence": "derived",
       "data": {
         "attributes": [
-          "count",
-          "dynamic.route"
+          "count"
         ]
       },
       "from": "aws_route_table.private",

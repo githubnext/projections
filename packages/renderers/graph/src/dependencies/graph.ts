@@ -26,6 +26,17 @@ export function dependencyGraph(model: ComparisonModel) {
     }
   }
   const children = (id: string) => [...(out.get(id) ?? [])].toSorted(compareIds)
+  // Each revision's own edges, for what only one revision's graph decides.
+  const sides = {before: new Map<string, Set<string>>(), after: new Map<string, Set<string>>()}
+  for (const row of edges) {
+    for (const side of ['before', 'after'] as const) {
+      const edge = row[side]
+      const from = edge && model.entityRow[side].get(edge.from),
+        to = edge && model.entityRow[side].get(edge.to)
+      if (from !== undefined && to !== undefined) sides[side].set(from, (sides[side].get(from) ?? new Set()).add(to))
+    }
+  }
+  const childrenIn = (side: 'before' | 'after', id: string) => [...(sides[side].get(id) ?? [])].toSorted(compareIds)
 
   let roots = ids.filter(id => {
     const row = rows.get(id)!
@@ -49,7 +60,7 @@ export function dependencyGraph(model: ComparisonModel) {
       }
     }
   }
-  return {rows, ids, edges, endpoints, children, roots, rootSet, direct, depth, parent}
+  return {rows, ids, edges, endpoints, children, childrenIn, roots, rootSet, direct, depth, parent}
 }
 
 export type DependencyGraph = ReturnType<typeof dependencyGraph>

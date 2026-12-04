@@ -20,9 +20,20 @@ export function entitySamples(root: Element = document.body): EntitySample[] {
       opacity: Math.round(effectiveOpacity(element) * 100) / 100,
       ...paintOf(element),
       parts: [...new Set([...element.querySelectorAll('[data-entity-id]')].map(part => part.getAttribute('data-entity-id')!))],
+      aliases: aliasesOf(element),
     })
   }
   return samples
+}
+
+/** An element's `data-entity-aliases`, the SDK's JSON array of IDs; none when absent or unreadable. */
+function aliasesOf(element: Element): string[] {
+  try {
+    const aliases: unknown = JSON.parse(element.getAttribute('data-entity-aliases') ?? '[]')
+    return Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 /** IDs of visible entities: nested ones (parts) first, then units. */

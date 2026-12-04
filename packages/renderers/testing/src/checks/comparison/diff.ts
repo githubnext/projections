@@ -38,11 +38,12 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
     const failures: string[] = []
     for (const change of changes) {
       const ids = new Set([change.id, ...change.before, ...change.after])
-      const drawn = shown.filter(sample => ids.has(sample.id))
+      // Drawn by its own element, or by a card that presents it (`data-entity-aliases`).
+      const drawn = shown.filter(sample => ids.has(sample.id) || (sample.aliases ?? []).some(alias => ids.has(alias)))
       const describe = `${change.status}${change.before.join(',') !== change.after.join(',') && change.before.length && change.after.length ? ' (renamed)' : ''} "${change.id}"`
       if (!drawn.length) {
         failures.push(
-          `The ${describe} change isn't drawn: no visible element has data-entity-id ${[...ids].map(id => `"${id}"`).join(' or ')}.`,
+          `The ${describe} change isn't drawn: no visible element has data-entity-id ${[...ids].map(id => `"${id}"`).join(' or ')}, or presents it in data-entity-aliases.`,
         )
       } else {
         const side = change.after.length ? references.after : references.before

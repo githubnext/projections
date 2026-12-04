@@ -77,7 +77,10 @@ a single modified package rather than a removal and an addition.
   `dependencies` or widening a range from `^1.2.0` to `^1.3.0`.
 
 Unchanged transitive dependencies collapse into summary cards ("12 more
-packages") to keep the diff focused; toggle **All packages** to expand them.
+packages") to keep the diff focused; toggle **All packages** to expand them. So
+do the transitive packages that arrive or leave only with a direct dependency
+that arrives or leaves, so a bundler migration or a removed workspace member
+leads with its direct dependency changes.
 
 ## Start from this definition
 

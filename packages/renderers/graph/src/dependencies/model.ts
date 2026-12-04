@@ -22,7 +22,11 @@ export interface DependencyView {
   schedule: ScheduledStep[]
   /** Workspace members, projects and target frameworks: a project folded into its framework's card is that card. */
   roots: ReadonlySet<string>
-  /** Each project folded into its one target framework's card, and that card (see `foldTargetFrameworks`). */
+  /**
+   * Each row drawn on another row's card, and that card: a project on its one target framework's card (see
+   * `foldTargetFrameworks`), and a package that arrived or left only with a direct dependency on the card of the
+   * package that pulls it in (see `churn`). The card presents it: the host's selection, hover and filter of it find it.
+   */
   folded: ReadonlyMap<string, string>
   /** Packages a root depends on directly. */
   direct: ReadonlySet<string>
@@ -40,7 +44,9 @@ export interface DependencyView {
  * shortest path that pulls each changed package in, plus the children of
  * expanded rows. Unchanged packages beyond that collapse into one summary card
  * per visible package that pulls them in first, so a large lockfile stays
- * readable and every change stays visible. An expanded package keeps a card
+ * readable. So do packages that arrive or leave only with a direct dependency
+ * that arrives or leaves (`churn`): the direct change is the headline, and its
+ * summary card counts what came or went with it. An expanded package keeps a card
  * with the same ID as its summary, to collapse it again. Everything is ordered
  * by ID, so the same documents always present the same graph.
  */
@@ -54,7 +60,7 @@ export function dependencyView(
   const {model} = folded
   const steps = withoutFolded(schedule, folded)
   const graph = dependencyGraph(model)
-  const {visible, owner, owned, opened} = collapse(graph, expansion)
+  const {visible, owner, owned, opened, presented} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, owned, opened)
   const entityRow = {before: new Map(model.entityRow.before), after: new Map(model.entityRow.after)}
   for (const row of summaries) {
@@ -62,16 +68,22 @@ export function dependencyView(
     entityRow.after.set(row.id, row.id)
   }
   const {shown, neighbors, otherDependents} = shownEdges(graph, visible, paths)
-  // Summary cards arrive and leave with the package that owns them.
+  // Summary cards arrive and leave with the package that owns them, and change with the churn folded into them: a
+  // step's hidden packages are their owners' cards.
   const withSummaries = <S extends ModelStep>(step: S): S => {
     const owners = step.entities.filter(id => summaryOf.has(id))
-    return owners.length
-      ? {
-          ...step,
-          entities: [...step.entities, ...owners.map(id => summaryOf.get(id)!)],
-          relationships: [...step.relationships, ...owners.map(id => `${transitiveEdgePrefix}${id}`)],
-        }
-      : step
+    const hidden = step.entities.filter(id => !visible.has(id) && graph.rows.has(id))
+    if (!owners.length && !hidden.length) return step
+    const cards = new Set(owners.map(id => summaryOf.get(id)!))
+    for (const id of hidden) {
+      const card = summaryOf.get(owner.get(id) ?? '')
+      if (card !== undefined) cards.add(card)
+    }
+    return {
+      ...step,
+      entities: [...step.entities.filter(id => !hidden.includes(id)), ...[...cards].filter(id => !step.entities.includes(id))],
+      relationships: [...step.relationships, ...owners.map(id => `${transitiveEdgePrefix}${id}`)],
+    }
   }
   return {
     model: {
@@ -84,7 +96,7 @@ export function dependencyView(
     },
     schedule: steps.map(withSummaries),
     roots: graph.rootSet,
-    folded: folded.projects,
+    folded: new Map([...folded.projects, ...presented]),
     direct: graph.direct,
     collapsed: owner.size,
     otherDependents,

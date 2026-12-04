@@ -4,18 +4,30 @@ import {compareIds, isChanged} from '@githubnext/projections-renderer-kit'
 import type {DependencyGraph} from './graph.js'
 import {transitiveEdgePrefix, transitivePrefix} from './kinds.js'
 import type {Expansion} from './model.js'
+import {churn} from './churn.js'
 
 /**
  * Which rows show, and which hidden rows each shown one owns: every root and direct dependency, every changed row and
  * the endpoints of every changed edge with the path that pulls each in, plus the children of expanded rows. Each
  * hidden row belongs to the first shown row that pulls it in, nearest the roots first.
+ *
+ * Packages that arrive or leave only with a direct dependency that arrives or leaves (see `churn`) are the exception:
+ * they fold into summary cards like unchanged ones, so a change that swaps one tool for another reads as that swap
+ * rather than as the hundreds of packages each tool pulls in.
  */
 export function collapse(graph: DependencyGraph, expansion: Expansion) {
   const {rows, ids, edges, endpoints, children, roots, direct, depth, parent} = graph
   // Rows no root reaches have nothing to collapse into, so they stay visible.
   const base = new Set<string>(expansion === 'all' ? ids : [...roots, ...direct, ...ids.filter(id => !depth.has(id))])
-  const anchors = new Set(ids.filter(id => isChanged(rows.get(id)!)))
-  for (const row of edges) if (isChanged(row)) for (const {from, to} of endpoints(row)) anchors.add(from).add(to)
+  const {folded, replaced} = churn(graph)
+  const anchors = new Set(ids.filter(id => isChanged(rows.get(id)!) && !folded.has(id)))
+  for (const row of edges) {
+    if (!isChanged(row)) continue
+    const pairs = endpoints(row)
+    // An edge that leaves or arrives with a replaced package or its churn is part of that change.
+    if (pairs.some(({from, to}) => replaced.has(from) || folded.has(from) || folded.has(to))) continue
+    for (const {from, to} of pairs) anchors.add(from).add(to)
+  }
   for (const anchor of [...anchors].toSorted(compareIds)) {
     for (let id: string | undefined = anchor; id !== undefined && !base.has(id); id = parent.get(id)) base.add(id)
   }
@@ -74,7 +86,14 @@ export function collapse(graph: DependencyGraph, expansion: Expansion) {
       if (members?.length !== undefined && members.length > 0) opened.set(by, members)
     }
   }
-  return {visible, owner, owned, opened}
+  // Each package of churn that stays hidden is drawn on the card of the package that pulls it in.
+  const presented = new Map(
+    [...folded].flatMap(id => {
+      const by = owner.get(id)
+      return visible.has(id) || by === undefined ? [] : [[id, by] as const]
+    }),
+  )
+  return {visible, owner, owned, opened, presented}
 }
 
 /** One summary card (and its edge from its owner) per shown row that owns hidden rows, or that was expanded. */
@@ -103,7 +122,8 @@ export function summaryCards(
     const before = entity('before')
     const after = entity('after')
     if (!before && !after) continue
-    const status = before && after ? 'unchanged' : after ? 'added' : 'removed'
+    // A card whose packages differ between the revisions (churn folded into it) is modified.
+    const status = before && after ? (before.data?.count === after.data?.count ? 'unchanged' : 'modified') : after ? 'added' : 'removed'
     summaries.push({id, ...(before ? {before} : {}), ...(after ? {after} : {}), status, correspondence: 'exact'})
     const edgeId = `${transitiveEdgePrefix}${by}`
     const edge = (side: 'before' | 'after', present: Entity | undefined): Relationship | undefined =>

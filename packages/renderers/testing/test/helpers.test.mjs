@@ -163,6 +163,23 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('diff-changes counts a change drawn on a card that presents it in data-entity-aliases', async () => {
+  // A package folded into the card of the package that brought it: no element of its own.
+  const shown = aliases => [
+    {key: 'b', id: 'b', box: [0, 0, 10, 10], opacity: 1, paint: 'tinted', text: 'b', parts: [], categories: {}, aliases},
+  ]
+  const check = async aliases => {
+    const {driver} = fakeDriver(['diff'])
+    driver.measure = async call => (call === 'samples' ? shown(aliases) : [])
+    const [result] = await runChecks(driver, subject, {checks: ['diff-changes']})
+    return result
+  }
+  assert.equal((await check(['a'])).status, 'pass')
+  const missing = await check([])
+  assert.equal(missing.status, 'fail')
+  assert.match(missing.details[0], /presents it in data-entity-aliases/u)
+})
+
 test('checks run per declared comparison mode', async () => {
   const status = results => Object.fromEntries(results.map(result => [result.id, result.status]))
   const diffOnly = fakeDriver(['diff'])

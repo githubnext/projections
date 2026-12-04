@@ -112,6 +112,50 @@ test('every change and the path that pulls it in stays visible; summaries change
   assert.ok(ids(small).includes('transitive:package:express'), 'unchanged subgraphs stay collapsed')
 })
 
+test('packages that come and go only with a direct dependency that comes or goes fold into its summary card', async () => {
+  // A bundler migration: webpack and its plugins leave the web app and Rspack arrives, with about 150 packages between them.
+  const model = await compare(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
+  const view = dependencyView(model, scheduleSteps(model), new Set())
+  const shown = new Set(ids(view))
+  const direct = [
+    '@rspack/cli',
+    '@rspack/core',
+    '@rspack/plugin-react-refresh',
+    'babel-loader',
+    'css-loader',
+    'html-webpack-plugin',
+    'webpack',
+    'webpack-cli',
+  ]
+  for (const name of direct) assert.ok(shown.has(`package:${name}`), name)
+  assert.equal(viewRow(view, 'workspace:@shop/web').status, 'modified')
+  // What each brought or took is counted on its card, not drawn.
+  for (const name of ['acorn', 'terser', 'enhanced-resolve', '@rspack/binding', 'yargs']) assert.ok(!shown.has(`package:${name}`), name)
+  assert.equal(viewRow(view, 'transitive:package:webpack').status, 'removed')
+  assert.equal(viewRow(view, 'transitive:package:@rspack/core').status, 'added')
+  // The card of the package that brought it presents it, so the host finds it there.
+  assert.equal(view.folded.get('package:enhanced-resolve'), 'package:webpack')
+  assert.equal(view.folded.get('package:@rspack/binding'), 'package:@rspack/core')
+  // browserslist leaves with webpack but stays for autoprefixer: unchanged, so it stays folded too.
+  assert.ok(!shown.has('package:browserslist'))
+  assert.ok(view.model.entities.length < 50, `${view.model.entities.length} cards`)
+  const changed = model.entities.filter(isChanged).length
+  assert.ok(changed > 140, `${changed} changed packages`)
+  // Every step names only cards that are drawn: a folded package is its owner's card.
+  for (const step of view.schedule) for (const id of step.entities) assert.ok(shown.has(id), `step names ${id}`)
+  assert.ok(view.schedule.some(step => step.entities.includes('transitive:package:webpack')))
+
+  // A workspace member leaving takes the packages only it used, which fold into the cards of its direct dependencies.
+  const cleanup = dependencyView(await compare(fixture('npm-bundler-rspack'), fixture('npm-bundler-cleanup')), [], new Set())
+  for (const id of ['workspace:@shop/admin', 'package:react-admin', 'package:chart.js', 'package:lodash']) {
+    assert.equal(viewRow(cleanup, id)?.status, 'removed', id)
+  }
+  for (const id of ['package:@mui/material', 'package:ra-core', 'package:@kurkle/color']) assert.ok(!ids(cleanup).includes(id), id)
+  assert.equal(viewRow(cleanup, 'transitive:package:react-admin').status, 'removed')
+  // react stays for the web app: a shared package of a removed member is unchanged.
+  assert.equal(viewRow(cleanup, 'package:react').status, 'unchanged')
+})
+
 test('summary cards arrive and leave in the step of the package that owns them', async () => {
   const model = await compare(fixture('npm-workspace-v1'), fixture('npm-workspace-v2'))
   const view = dependencyView(model, [], new Set())

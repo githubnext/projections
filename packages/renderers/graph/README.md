@@ -161,7 +161,14 @@ the structure that explains a change and summarizes the rest:
 - **Always shown:** the roots, every package they depend on directly, every
   changed package, both ends of every changed relationship, and the shortest
   path from a root that pulls each of them in (breadth-first in ID order, so the
-  same documents always present the same graph).
+  same documents always present the same graph). The exception is transitive
+  churn: a package that arrives or leaves only with a direct dependency that
+  arrives or leaves. In the revision it's in, the graph reaches it only through
+  such dependencies, so it is summarized like an unchanged package, and the
+  summary card arrives or leaves with its owner. A migration from one tool to
+  another (webpack to Rspack) then reads as its direct changes. A summary card
+  whose packages differ between the revisions is modified, and a step's folded
+  packages are their owners' summary cards.
 - **Summarized:** every other package belongs to the first shown package that
   pulls it in, nearest the roots first, and that package gets one summary card
   ("12 more packages"). Selecting a summary expands its owner by one level, and
@@ -171,8 +178,8 @@ the structure that explains a change and summarizes the rest:
   open again with it. The host-drawn **All packages** toggle shows everything
   (up to the canvas's entity limit) and no collapse cards. Summaries are
   presentation only: they carry `data-graph-synthetic`, never a selection ID,
-  and arrive and leave in the step of the package that owns them, so they never
-  look changed at either endpoint.
+  and arrive and leave in the step of the package that owns them, so they look
+  changed at either endpoint only when churn folded into them changed them.
 - **Edges:** a shared package (`debug`, required by five others) would pull an
   edge from each of its dependents across the graph, so each shown package keeps
   the edge from the package that first pulls it in (its primary path,

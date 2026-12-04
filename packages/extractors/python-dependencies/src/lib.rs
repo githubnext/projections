@@ -7,6 +7,7 @@ mod lockfile;
 mod model;
 mod pyproject;
 mod requirement;
+mod version;
 
 use anyhow::{Result, bail};
 use graph::Project;

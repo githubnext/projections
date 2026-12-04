@@ -5,8 +5,9 @@
 use crate::model::{DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
-use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
+
+mod identity;
 
 /// A project: the root, or a uv workspace member.
 pub(crate) struct Project {
@@ -138,7 +139,7 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
         by_name,
     };
     let reached = builder.reached();
-    let package_ids = identities(&builder, &reached);
+    let package_ids = identity::identities(&builder, &reached);
     let target_id = |target: Target| match target {
         Target::Project(i) => project_ids[i].clone(),
         Target::Package(i) => package_ids[&i].clone(),
@@ -341,163 +342,4 @@ fn project_identities(projects: &[Project]) -> Result<(Vec<String>, Vec<String>)
         owners.push(owner);
     }
     Ok((ids, owners))
-}
-
-/// Stable IDs for the reached packages that leave the version out, so an
-/// upgrade is one modified package: `package:<name>`. When a name is locked at
-/// several versions at once (uv forks the resolution by Python version or
-/// platform), the copy most packages depend on keeps `package:<name>` (the
-/// lowest version of those tied), so the copy already there keeps its ID when
-/// another version appears beside it, and each other copy is
-/// `package:<name>@<line>` by compatible line, or by full version if two share one.
-fn identities(builder: &Builder, reached: &BTreeMap<usize, BTreeSet<String>>) -> BTreeMap<usize, String> {
-    let mut dependents: BTreeMap<usize, usize> = BTreeMap::new();
-    let declared = builder
-        .projects
-        .iter()
-        .flat_map(|p| &p.declarations)
-        .flat_map(|d| builder.resolve(&d.dependency, d.pinned));
-    let transitive = reached
-        .iter()
-        .flat_map(|(index, extras)| builder.active(*index, extras).map(|(_, d)| d).collect::<Vec<_>>())
-        .flat_map(|d| builder.resolve(d, None));
-    for target in declared.chain(transitive) {
-        if let Target::Package(index) = target {
-            *dependents.entry(index).or_default() += 1;
-        }
-    }
-    let packages = builder.packages;
-    let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for index in reached.keys() {
-        by_name.entry(&packages[*index].name).or_default().push(*index);
-    }
-    let mut ids = BTreeMap::new();
-    for (name, indexes) in by_name {
-        let count = |index: &usize| dependents.get(index).copied().unwrap_or(0);
-        let primary = indexes
-            .iter()
-            .copied()
-            .min_by(|a, b| {
-                count(b)
-                    .cmp(&count(a))
-                    .then_with(|| compare_versions(&packages[*a].version, &packages[*b].version))
-            })
-            .expect("a name has a package");
-        ids.insert(primary, format!("package:{name}"));
-        let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&packages[*i].version)).collect();
-        for index in indexes.iter().copied().filter(|index| *index != primary) {
-            let version = &packages[index].version;
-            let suffix = if lines.len() == indexes.len() {
-                compatible_line(version)
-            } else {
-                version.clone()
-            };
-            ids.insert(index, format!("package:{name}@{suffix}"));
-        }
-    }
-    ids
-}
-
-/// The release line versions are told apart by: the major version, or `0.<minor>` before 1.0.
-fn compatible_line(version: &str) -> String {
-    let release = version.split(['+', '!']).next_back().unwrap_or(version);
-    let parts: Vec<&str> = release
-        .split('.')
-        .map(|part| part.trim_end_matches(|c: char| !c.is_ascii_digit()))
-        .collect();
-    match parts.as_slice() {
-        ["0", minor, ..] => format!("0.{minor}"),
-        [major, ..] if !major.is_empty() => (*major).to_owned(),
-        _ => version.to_owned(),
-    }
-}
-
-/// A PEP 440 version's ordering key: epoch, release, then development releases
-/// before pre-releases (`a`, `b`, `rc`) before the release before its post-releases.
-fn version_key(version: &str) -> Option<(u64, Vec<u64>, (u8, u8, u64), Option<u64>, (bool, u64))> {
-    let version = version.trim().to_ascii_lowercase();
-    let version = version.split('+').next().unwrap_or_default();
-    let (epoch, version) = match version.split_once('!') {
-        Some((epoch, rest)) => (epoch.parse().ok()?, rest),
-        None => (0, version),
-    };
-    let end = version.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(version.len());
-    let mut release: Vec<u64> = version[..end]
-        .trim_end_matches('.')
-        .split('.')
-        .map(|part| part.parse().ok())
-        .collect::<Option<_>>()?;
-    while release.len() > 1 && release.last() == Some(&0) {
-        release.pop();
-    }
-    let rest = version[end..].trim_start_matches(['.', '-', '_']);
-    let number = |text: &str| text.trim_start_matches(['.', '-', '_']).parse::<u64>().unwrap_or(0);
-    let (mut pre, mut post, mut dev) = (None, None, None);
-    let mut remaining = rest;
-    while !remaining.is_empty() {
-        let letters = remaining
-            .find(|c: char| c.is_ascii_digit() || matches!(c, '.' | '-' | '_'))
-            .unwrap_or(remaining.len());
-        let (word, tail) = remaining.split_at(letters);
-        let digits_end = tail
-            .trim_start_matches(['.', '-', '_'])
-            .find(|c: char| !c.is_ascii_digit())
-            .map_or(tail.len(), |i| i + tail.len() - tail.trim_start_matches(['.', '-', '_']).len());
-        let value = number(&tail[..digits_end]);
-        match word {
-            "a" | "alpha" => pre = Some((0, value)),
-            "b" | "beta" => pre = Some((1, value)),
-            "rc" | "c" | "pre" | "preview" => pre = Some((2, value)),
-            "post" | "rev" | "r" | "" => post = Some(value),
-            "dev" => dev = Some(value),
-            _ => return None,
-        }
-        remaining = tail[digits_end..].trim_start_matches(['.', '-', '_']);
-    }
-    let phase = match (pre, post, dev) {
-        (None, None, Some(_)) => (0, 0, 0),
-        (Some((rank, n)), _, _) => (1, rank, n),
-        _ => (2, 0, 0),
-    };
-    Some((epoch, release, phase, post, (dev.is_none(), dev.unwrap_or(0))))
-}
-
-/// Two versions in PEP 440 order; versions that aren't PEP 440, and ties, by text.
-fn compare_versions(a: &str, b: &str) -> Ordering {
-    match (version_key(a), version_key(b)) {
-        (Some(left), Some(right)) => left.cmp(&right),
-        _ => Ordering::Equal,
-    }
-    .then_with(|| a.cmp(b))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn versions_follow_pep_440() {
-        for (lower, higher) in [
-            ("1.0.dev1", "1.0a1"),
-            ("1.0a1", "1.0b2"),
-            ("1.0b2", "1.0rc1"),
-            ("1.0rc1", "1.0"),
-            ("1.0", "1.0.post1"),
-            ("1.0", "1.0.1"),
-            ("2.0", "10.0"),
-            ("1.0.post1.dev0", "1.0.post1"),
-            ("2024.10", "1!0.1"),
-        ] {
-            assert_eq!(compare_versions(lower, higher), Ordering::Less, "{lower} < {higher}");
-        }
-        assert_eq!(version_key("1.0"), version_key("1.0.0"));
-    }
-
-    #[test]
-    fn copies_are_told_apart_by_their_line() {
-        assert_eq!(compatible_line("2.1.3"), "2");
-        assert_eq!(compatible_line("0.27.2"), "0.27");
-        assert_eq!(compatible_line("2024.10.1"), "2024");
-        assert_eq!(compatible_line("1!3.0"), "3");
-    }
 }

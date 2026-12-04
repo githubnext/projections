@@ -121,7 +121,7 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
             if items.starts_with("-r") || items.starts_with("--requirement") || items.contains('(') {
                 pin.required = true;
             } else if !items.starts_with('-') {
-                pin.via.extend(items.split(',').map(|item| requirement::normalize(item)));
+                pin.via.extend(items.split(',').map(requirement::normalize));
             }
             continue;
         }

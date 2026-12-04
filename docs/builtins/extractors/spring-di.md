@@ -23,7 +23,10 @@ removed, or rewired, and whether any scope or `@Primary` selection changed.
 `projections explore` proposes it only when one of those application classes is
 annotated `@SpringBootApplication`, or a Maven or Gradle build file (or a Gradle
 version catalog) names `org.springframework.boot`: an `*Application` class alone
-may be any JVM application, such as an Android `Application`.
+may be any JVM application, such as an Android `Application`. When every Spring
+Boot application class belongs to one Maven or Gradle project below the
+repository root, such as `samples/api/pom.xml`, the proposal sets
+`inputs.project` to that project's directory.
 
 ## When to use it
 

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import {glob, record} from '../shared.js'
 import {code, inputs, native, slash, strings, type Package, type Project} from './model.js'
+import {alternatives, codeTarget, isBuildOutput, layouts, sourcesOf, typesVersionTargets} from './outputs.js'
 
 function owner(project: Project, file: string): Package {
   const relative = slash(path.relative(project.root, file))
@@ -12,7 +13,8 @@ export interface Entry {
   subpath: string
   file: string
 }
-type Add = (pkg: Package, subpath: string, relative: string) => void
+/** Adds a subpath's entry point: the first of `relative` and then `fallbacks` (repository-relative) the program has. */
+type Add = (pkg: Package, subpath: string, relative: string, fallbacks?: string[]) => void
 
 /** The conditions' targets, preferring `types` where a condition object names it. */
 function targets(value: unknown): string[] {
@@ -66,15 +68,18 @@ function addPackage(project: Project, add: Add, pkg: Package): void {
   const exports = pkg.manifest.exports
   for (const [subpath, value] of mappings(pkg.manifest)) {
     if (value === null) continue
-    const paths = [...new Set(targets(value))].toSorted()
-    if (!paths.length) throw new Error(`Unsupported package exports for ${code(pkg.name)} ${code(subpath)}; set \`inputs.entrypoints\``)
+    const all = [...new Set(targets(value))].toSorted()
+    if (!all.length) throw new Error(`Unsupported package exports for ${code(pkg.name)} ${code(subpath)}; set \`inputs.entrypoints\``)
+    // A subpath that exports only data or styles (`./package.json`, `./styles.css`) has no API.
+    const paths = all.filter(codeTarget)
+    const fallbacks = typesVersionTargets(pkg.manifest, subpath).map(target => slash(path.join(pkg.directory, target)))
     for (const target of paths) {
       if (!target.startsWith('./') && exports !== undefined) {
         throw new Error(`Package export ${code(pkg.name)} ${code(subpath)} must be repository-local; set \`inputs.entrypoints\``)
       }
       const relative = slash(path.join(pkg.directory, target))
       if (target.includes('*')) addWildcard(project, add, pkg, subpath, target, relative)
-      else add(pkg, subpath, relative)
+      else add(pkg, subpath, relative, fallbacks)
     }
   }
 }
@@ -82,23 +87,27 @@ function addPackage(project: Project, add: Add, pkg: Package): void {
 export function apiEntries(project: Project): Entry[] {
   const explicit = inputs(project.context).entrypoints
   const entries: Entry[] = []
-  const add: Add = (pkg, subpath, relative) => {
+  const layout = layouts(project)
+  const inProgram = (candidate: string): boolean => project.sources.some(item => native(item.source.fileName) === candidate)
+  const add: Add = (pkg, subpath, relative, fallbacks = []) => {
     const absolute = path.resolve(project.root, relative)
-    const alternatives = [
-      absolute,
-      absolute
-        .replace(/\.mjs$/u, '.mts')
-        .replace(/\.cjs$/u, '.cts')
-        .replace(/\.jsx?$/u, '.ts'),
-      absolute
-        .replace(/\.mjs$/u, '.d.mts')
-        .replace(/\.cjs$/u, '.d.cts')
-        .replace(/\.js$/u, '.d.ts'),
+    // An output file that isn't there (an unbuilt `dist/index.d.mts`) is found by the source the tsconfig builds it from.
+    const candidates = [
+      ...alternatives(absolute),
+      ...sourcesOf(layout, absolute),
+      ...fallbacks.flatMap(fallback => {
+        const resolved = path.resolve(project.root, fallback)
+        return [...alternatives(resolved), ...sourcesOf(layout, resolved)]
+      }),
     ]
-    const file = alternatives.find(candidate => project.sources.some(item => native(item.source.fileName) === candidate))
+    const file = candidates.find(inProgram)
     if (!file) {
       throw new Error(
-        `Public API entrypoint ${code(relative)} for ${code(pkg.name)} (${code(subpath)}) is missing or outside the selected tsconfig program. Set \`inputs.entrypoints\` to source entrypoints or include its declarations.`,
+        isBuildOutput(layout, path.resolve(project.root, pkg.directory), absolute)
+          ? `Public API entrypoint ${code(relative)} for ${code(pkg.name)} (${code(subpath)}) is build output, which isn't in the examined revision unless it is committed, ` +
+              `and no tsconfig \`outDir\` and \`rootDir\` or \`typesVersions\` map it back to a source file. ` +
+              `Set \`inputs.entrypoints\` to the package's source entry points (for example \`{".": "${slash(path.join(pkg.directory, 'src/index.ts'))}"}\`).`
+          : `Public API entrypoint ${code(relative)} for ${code(pkg.name)} (${code(subpath)}) is missing or outside the selected tsconfig program. Set \`inputs.entrypoints\` to source entrypoints or include its declarations.`,
       )
     }
     entries.push({pkg, subpath, file})

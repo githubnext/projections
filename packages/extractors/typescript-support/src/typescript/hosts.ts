@@ -68,6 +68,26 @@ export function createHosts(files: SourceFiles, libraries: Libraries) {
       )
     },
   }
+  /**
+   * A path's real path: a file read through a link is known by its real file, and a path under the directory of one
+   * is under that file's real directory, so the compiler sees a workspace link (`node_modules/@acme/core`) as the
+   * package it links to even for a file that isn't there, such as a referenced project's unbuilt output.
+   */
+  let linked = {size: -1, links: new Map<string, string>()}
+  const realpath = (name: string): string => {
+    const file = path.resolve(name)
+    const known = aliases.get(file)
+    if (known !== undefined) return known
+    if (linked.size !== aliases.size) {
+      linked = {size: aliases.size, links: new Map([...aliases].map(([alias, real]) => [path.dirname(alias), path.dirname(real)]))}
+    }
+    for (let directory = file; within(directory); directory = path.dirname(directory)) {
+      const real = linked.links.get(directory)
+      if (real !== undefined) return path.join(real, path.relative(directory, file))
+      if (directory === root) break
+    }
+    return file
+  }
   const getDirectories = (name: string): string[] => {
     const directory = path.resolve(name)
     if (!within(directory)) return []
@@ -83,14 +103,17 @@ export function createHosts(files: SourceFiles, libraries: Libraries) {
     ]
   }
   /** A host for one configuration; `cache` holds the source files parsed under its options. */
-  const compilerHost = (options: ts.CompilerOptions, cache: Map<string, ts.SourceFile>): ts.CompilerHost => ({
+  const compilerHost = (
+    options: ts.CompilerOptions,
+    cache: Map<string, ts.SourceFile>,
+  ): ts.CompilerHost & Pick<ts.WatchCompilerHost<ts.BuilderProgram>, 'useSourceOfProjectReferenceRedirect'> => ({
     ...ts.createCompilerHost(options),
     fileExists: file => lookup(file) !== undefined,
     readFile: lookup,
     directoryExists: directory => within(directory) || directory === libraries.directory,
     getDirectories,
     readDirectory: (...args) => [...configHost.readDirectory(...args)],
-    realpath: file => aliases.get(path.resolve(file)) ?? path.resolve(file),
+    realpath,
     getCurrentDirectory: () => root,
     getSourceFile(file, languageVersion) {
       const text = lookup(file)
@@ -104,6 +127,8 @@ export function createHosts(files: SourceFiles, libraries: Libraries) {
       if (!source) cache.set(id, (source = ts.createSourceFile(file, text, languageVersion, true)))
       return source
     },
+    // A referenced project's sources stand in for its declarations, which nothing builds, as in an editor.
+    useSourceOfProjectReferenceRedirect: () => true,
     writeFile() {
       throw new Error('TypeScript extractors never emit files')
     },

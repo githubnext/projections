@@ -90,8 +90,9 @@ export function signalCounts(sweep: Pick<Sweep, 'cells' | 'projections'>): Map<s
   )
   const counts = new Map<string, number>()
   for (const cell of sweep.cells) {
-    if (cell.status === 'changed' && !cell.versionOnly && !noisy.has(cell.projection))
+    if (cell.status === 'changed' && !cell.versionOnly && !noisy.has(cell.projection)) {
       counts.set(cell.after, (counts.get(cell.after) ?? 0) + 1)
+    }
   }
   return counts
 }

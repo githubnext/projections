@@ -2,7 +2,7 @@ package projections.spring;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Names the files on the runtime classpath without where the build or the user's caches put them, because that
@@ -22,9 +24,9 @@ import java.util.TreeMap;
  */
 final class ClasspathNames {
     /** Each way a message can spell a classpath entry, longest first so a nested entry is replaced whole, and its replacement. */
-    private final Map<String, String> replacements;
+    private final List<Map.Entry<Pattern, String>> replacements;
 
-    private ClasspathNames(Map<String, String> replacements) {
+    private ClasspathNames(List<Map.Entry<Pattern, String>> replacements) {
         this.replacements = replacements;
     }
 
@@ -43,7 +45,9 @@ final class ClasspathNames {
 
     /**
      * Each directory and file is spelled as given and as resolved, with native and URL separators, and as a URL path
-     * (percent-encoded, as the class loader's resource URLs are); a jar also inside a {@code jar:file:} URL.
+     * ({@code /C:/…} on Windows); a jar also inside a {@code jar:file:} URL. A spelling also matches with any of its
+     * characters percent-encoded, in either case, because encoders differ: the class loader's resource URLs spell
+     * {@code a=b[1]} as {@code a%3db%5b1%5d}, and {@link File#toURI()} and {@link Path#toUri()} as {@code a=b%5B1%5D}.
      */
     static ClasspathNames of(List<Path> entries) {
         Map<String, String> replacements = new TreeMap<>(Comparator.comparingInt(String::length).reversed().thenComparing(Comparator.naturalOrder()));
@@ -55,14 +59,15 @@ final class ClasspathNames {
                 // The filesystem root is a prefix of every path, not where the build put anything.
                 if (spelling.getParent() == null) continue;
                 String text = spelling.toString();
+                String url = urlPath(spelling);
                 if (directory) {
                     replacements.put(text + File.separator, "");
                     replacements.put(text.replace(File.separatorChar, '/') + "/", "");
-                    for (String url : urlPaths(spelling)) replacements.put(url.endsWith("/") ? url : url + "/", "");
+                    if (url != null) replacements.put(url.endsWith("/") ? url : url + "/", "");
                 } else {
                     replacements.put(text, name);
                     replacements.put(text.replace(File.separatorChar, '/'), name);
-                    for (String url : urlPaths(spelling)) {
+                    if (url != null) {
                         replacements.put(url, name);
                         replacements.put("jar:file:" + url + "!/", "jar:" + name + "!/");
                         replacements.put("jar:file://" + url + "!/", "jar:" + name + "!/");
@@ -70,13 +75,19 @@ final class ClasspathNames {
                 }
             }
         }
-        return new ClasspathNames(replacements);
+        List<Map.Entry<Pattern, String>> patterns = new ArrayList<>();
+        for (Map.Entry<String, String> replacement : replacements.entrySet()) {
+            patterns.add(Map.entry(anyEncoding(replacement.getKey()), Matcher.quoteReplacement(replacement.getValue())));
+        }
+        return new ClasspathNames(List.copyOf(patterns));
     }
 
     String apply(String message) {
+        // A message without a separator names no path, and most condition messages name only classes and properties.
+        if (message.indexOf('/') < 0 && message.indexOf(File.separatorChar) < 0) return message;
         String result = message;
-        for (Map.Entry<String, String> replacement : replacements.entrySet()) {
-            result = result.replace(replacement.getKey(), replacement.getValue());
+        for (Map.Entry<Pattern, String> replacement : replacements) {
+            result = replacement.getKey().matcher(result).replaceAll(replacement.getValue());
         }
         return result;
     }
@@ -92,22 +103,38 @@ final class ClasspathNames {
         return List.copyOf(spellings);
     }
 
-    /**
-     * The path as a {@code file:} URL spells it: as {@link File#toURI()} encodes it (the class loader's resource URLs
-     * do), also with non-ASCII characters encoded, and as {@link Path#toUri()} does. Each starts with {@code /}, also
-     * on Windows ({@code /C:/…}).
-     */
-    private static Set<String> urlPaths(Path path) {
-        Set<String> paths = new LinkedHashSet<>();
+    /** The path as a {@code file:} URL names it, decoded; it starts with {@code /}, also on Windows. */
+    private static String urlPath(Path path) {
         try {
-            URI file = path.toFile().toURI();
-            paths.add(file.getRawPath());
-            paths.add(URI.create(file.toASCIIString()).getRawPath());
-            paths.add(path.toUri().getRawPath());
+            String url = path.toFile().toURI().getPath();
+            return url == null || url.isEmpty() || "/".equals(url) ? null : url;
         } catch (RuntimeException ignored) {
             // A path without a URL spelling is only spelled natively.
+            return null;
         }
-        paths.removeIf(spelling -> spelling == null || spelling.isEmpty() || "/".equals(spelling));
-        return paths;
+    }
+
+    /** Matches {@code text} with any character but a letter, digit or {@code /} also percent-encoded as UTF-8, in either case. */
+    static Pattern anyEncoding(String text) {
+        StringBuilder pattern = new StringBuilder();
+        text.codePoints().forEach(codePoint -> {
+            String character = Character.toString(codePoint);
+            if (codePoint < 0x80 && (Character.isLetterOrDigit(codePoint) || codePoint == '/')) {
+                pattern.append(character);
+                return;
+            }
+            pattern.append("(?:").append(Pattern.quote(character));
+            pattern.append('|');
+            for (byte value : character.getBytes(StandardCharsets.UTF_8)) {
+                pattern.append('%').append(hexDigit((value >> 4) & 0xF)).append(hexDigit(value & 0xF));
+            }
+            pattern.append(')');
+        });
+        return Pattern.compile(pattern.toString());
+    }
+
+    private static String hexDigit(int value) {
+        char digit = Character.forDigit(value, 16);
+        return Character.isLetter(digit) ? "[" + digit + Character.toUpperCase(digit) + "]" : String.valueOf(digit);
     }
 }

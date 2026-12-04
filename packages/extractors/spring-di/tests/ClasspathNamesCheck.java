@@ -9,7 +9,8 @@ import java.util.Collections;
 /**
  * Prints, through {@link ClasspathNames}, each spelling a message can give a messages.properties on this JVM's classpath:
  * the class loader's own resource URLs, a directory's file as a native path, and a jar as a native path and as the
- * {@code jar:} URL {@link Path#toUri()} gives. src/tests.rs runs it with a directory and a jar whose paths contain spaces.
+ * {@code jar:} URL {@link Path#toUri()} gives. src/tests.rs runs it with a directory and a jar whose paths contain spaces
+ * and characters the class loader encodes differently from {@link Path#toUri()}.
  */
 final class ClasspathNamesCheck {
     public static void main(String[] args) throws Exception {

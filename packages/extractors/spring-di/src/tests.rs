@@ -160,8 +160,8 @@ fn maven_compiles_and_reports_runtime_dependencies() {
 }
 
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's
-/// own URLs for a jar and a directory whose paths contain spaces, given through a symbolic link where there is one,
-/// name neither where it is.
+/// own URLs for a jar and a directory whose paths contain spaces and characters URLs encode, given through a symbolic
+/// link where there is one, name neither where it is.
 #[test]
 fn classpath_files_are_named_without_where_the_build_or_caches_put_them() {
     use std::process::Command;
@@ -176,7 +176,13 @@ fn classpath_files_are_named_without_where_the_build_or_caches_put_them() {
     };
     let root = std::env::temp_dir().join(format!("projections spring-di {}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
-    let (classes, library, output) = (root.join("build dir/classes"), root.join("lib dir"), root.join("helper"));
+    // Characters the class loader encodes as no other URL does (`%3d`, `%5b`, `%c3%bc`); `;` separates Windows classpaths.
+    let odd = if cfg!(windows) { "=[1]" } else { "=;[1] ü" };
+    let (classes, library, output) = (
+        root.join(format!("build dir{odd}/classes")),
+        root.join(format!("lib dir{odd}")),
+        root.join("helper"),
+    );
     for directory in [&classes, &library, &output] {
         fs::create_dir_all(directory).unwrap();
     }

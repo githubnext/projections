@@ -168,11 +168,13 @@ fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BT
     found
 }
 
+/// A line that imports or exports something.
+static MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^\s*(?:import|export)\b").ok());
+
 /// Whether a source is a module: it imports or exports something.
 fn module(project: &Path, file: &str) -> bool {
-    std::fs::read_to_string(project.join(file)).map_or(true, |text| {
-        regex::Regex::new(r"(?m)^\s*(?:import|export)\b").is_ok_and(|pattern| pattern.is_match(&text))
-    })
+    std::fs::read_to_string(project.join(file)).map_or(true, |text| MODULE_SYNTAX.as_ref().is_none_or(|pattern| pattern.is_match(&text)))
 }
 
 fn expanded(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {

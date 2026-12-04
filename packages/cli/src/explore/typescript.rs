@@ -38,7 +38,7 @@ pub(super) fn candidates(
         .iter()
         .filter(|file| file.rsplit('/').next() == Some("package.json"))
         .collect();
-    let dependents = dependents(&project, &manifests);
+    let depended = workspace_dependencies(&project, &manifests);
     let mut found: Vec<Value> = manifests
         .into_iter()
         .filter_map(|manifest| {
@@ -49,7 +49,7 @@ pub(super) fn candidates(
                 return None;
             }
             // A private package nothing in the repository depends on (an app, a test suite) has no API anyone imports.
-            if value["private"] == true && !value["name"].as_str().is_some_and(|name| dependents.contains(name)) {
+            if value["private"] == true && !value["name"].as_str().is_some_and(|name| depended.contains(name)) {
                 return None;
             }
             let (exports, skipped) = entries::exports(&value, directory);
@@ -104,16 +104,23 @@ pub(super) fn candidates(
     found
 }
 
-/// The names of the packages the repository's manifests depend on, in any kind of dependency.
-fn dependents(project: &Path, manifests: &[&String]) -> BTreeSet<String> {
-    manifests
+/// The repository's packages that another of its packages depends on, in any kind of dependency: names a workspace
+/// manifest declares and a different one depends on, never an installed package that happens to share a name.
+fn workspace_dependencies(project: &Path, manifests: &[&String]) -> BTreeSet<String> {
+    let read: Vec<Value> = manifests
         .iter()
         .filter_map(|manifest| serde_json::from_slice::<Value>(&std::fs::read(project.join(manifest)).ok()?).ok())
+        .collect();
+    let names: BTreeSet<&str> = read.iter().filter_map(|value| value["name"].as_str()).collect();
+    read.iter()
         .flat_map(|value| {
+            let own = value["name"].as_str();
             ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
                 .iter()
-                .filter_map(|field| value[*field].as_object().map(|names| names.keys().cloned().collect::<Vec<_>>()))
-                .flatten()
+                .filter_map(|field| value[*field].as_object())
+                .flat_map(|dependencies| dependencies.keys())
+                .filter(|name| names.contains(name.as_str()) && Some(name.as_str()) != own)
+                .cloned()
                 .collect::<Vec<_>>()
         })
         .collect()

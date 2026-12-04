@@ -10,8 +10,12 @@
 // Without a path the debug CLI is built with Cargo. `--lock` first relocks both revisions with uv against the index
 // (default https://pypi.org/simple), naming https://pypi.org/simple as their registry and dropping the sdist and wheel
 // entries, which the extractor doesn't read.
+//
+// Each lockfile is kept as `uv.lock.fixture` and copied in as `uv.lock`: GitHub's dependency graph reads every `uv.lock`,
+// and v1 deliberately locks year-old releases with since-published advisories, which would fail dependency review and
+// raise Dependabot alerts for packages nothing installs.
 import {execFileSync} from 'node:child_process'
-import {cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -32,7 +36,8 @@ if (lock >= 0) {
       .replaceAll(`registry = "${index}"`, 'registry = "https://pypi.org/simple"')
       .replace(/^sdist = .*\n/gmu, '')
       .replace(/^wheels = \[\n(?: {4}.*\n)*\]\n/gmu, '')
-    writeFileSync(file, text)
+    writeFileSync(`${file}.fixture`, text)
+    rmSync(file)
   }
 }
 let cli = args[0] && path.resolve(args[0])
@@ -54,6 +59,7 @@ try {
     cpSync(path.join(here, 'python-workspace', revision), repository, {
       recursive: true,
     })
+    renameSync(path.join(repository, 'uv.lock.fixture'), path.join(repository, 'uv.lock'))
     git('add', '-A')
     git('commit', '-qm', revision)
   }

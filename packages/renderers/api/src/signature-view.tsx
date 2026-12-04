@@ -1,6 +1,8 @@
 import {useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {Fact, Facts, Text, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {dataChanges} from './model.js'
 import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Segment, type Side, type Token} from './signature.js'
 
 type Tone = 'added' | 'removed'
@@ -92,4 +94,52 @@ export function RevisionSignature({row, side, emphasized}: {row: EntityChange<En
   const tone: Tone = side === 'before' ? 'removed' : 'added'
   if (!emphasized || otherSignature === own) return <Line>{own}</Line>
   return <Line tone={tone}>{tokens ? <Marked tokens={tokens} /> : own}</Line>
+}
+
+/** Above this many changed fields, a row lists these and counts the rest. */
+const dataChangeLimit = 6
+
+/** A changed value as text: a list of strings joined, a string or number as itself, anything else as JSON; nothing for an empty one. */
+function valueText(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  const text =
+    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+      ? String(value)
+      : Array.isArray(value) && value.every(item => typeof item === 'string')
+        ? value.join(', ')
+        : JSON.stringify(value)
+  return text === '' ? undefined : text
+}
+
+/**
+ * What else changed in a modified declaration, under its signature: each changed `data` field (`dataChanges`) as its
+ * path and its old value struck through before the new one, so a change the signature doesn't show (a description, an
+ * attribute) is still visible.
+ */
+export function DataChanges({row}: {row: EntityChange<Entity>}) {
+  const changes = useMemo(() => (row.before && row.after ? dataChanges(row.before, row.after) : []), [row.before, row.after])
+  if (!changes.length) return null
+  const more = changes.length - dataChangeLimit
+  return (
+    <>
+      <Facts labelFont="code" label="Other changes" className="api-data-changes">
+        {changes.slice(0, more > 1 ? dataChangeLimit : changes.length).map(change => (
+          <Fact key={change.path} label={change.path}>
+            {/* Contract facts are code (types, attributes); other fields, such as a description, are prose. */}
+            <ValueChange
+              variant="text"
+              code={change.path.startsWith('contract.')}
+              before={valueText(change.before)}
+              after={valueText(change.after)}
+            />
+          </Fact>
+        ))}
+      </Facts>
+      {more > 1 && (
+        <Text variant="meta" as="p">
+          and {more} more changed fields
+        </Text>
+      )}
+    </>
+  )
 }

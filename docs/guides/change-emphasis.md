@@ -53,9 +53,8 @@ The recipe:
    borders, padding and sizes the same at every emphasis.
 
 ```tsx
-import type {Entity} from '@githubnext/projections/schemas'
 import type {EntityChange} from '@githubnext/projections/renderer'
-import {describeChange, isChanged, presentedEmphasis} from '@githubnext/projections/kit'
+import {describeChange, isChanged, presentedEmphasis, type Entity} from '@githubnext/projections/kit'
 import {StatusTab, type RendererProps} from '@githubnext/projections/kit/react'
 
 type Row = EntityChange<Entity> & {label: string}

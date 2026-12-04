@@ -8,7 +8,10 @@ import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projec
 import {compatibilityOf} from '../node_modules/.cache/test/compatibility.js'
 import {
   changesFirst,
+  comparisonNames,
   comparisonRows,
+  dataChanges,
+  declarationNoun,
   limitEntries,
   limitScope,
   qualifiedNames,
@@ -459,4 +462,47 @@ test('the declaration limit counts what is drawn: declarations outside folds and
   assert.equal(limited.drawn, 3)
   assert.equal(limited.total, 5)
   assert.equal(limitEntries(entries, 10).entries.length, entries.length)
+})
+
+test('a name shared in one revision is the readable ID in both, so it does not read as a rename', async () => {
+  const use = (id, signature) => ({...declaration(id, signature), label: 'use'})
+  const a = api([use('ts-api:(root):.:use', 'use(): void'), use('ts-api:(root):.%2Fvanilla:use', 'use(): void')])
+  const b = api([use('ts-api:(root):.:use', 'use(force: boolean): void')])
+  const names = comparisonNames({before: a, after: b})
+  assert.equal(names.before.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  assert.equal(names.after.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  const row = rowsOf(render(props(await comparison(a, b), {diff: true})))['ts-api:(root):.:use']
+  assert.match(row, /class="semantic-id"/u)
+  assert.doesNotMatch(row, /<del>ts-api/u, 'no struck-through name')
+})
+
+test('a modified declaration shows what changed besides its signature', async () => {
+  const tool = (description, attributes, signature = 'search(query: string)') => ({
+    ...declaration('search', signature),
+    data: {signature, description, contract: {declaration: 'function', term: 'function', visibility: 'public', attributes}},
+  })
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds code and issues', ['Obsolete'])), [
+    {path: 'contract.attributes', before: [], after: ['Obsolete']},
+    {path: 'description', before: 'Finds code', after: 'Finds code and issues'},
+  ])
+  // The signature diff shows a changed signature's contract; other fields still list.
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds all code', ['Obsolete'], 'search(query: string, limit: number)')), [
+    {path: 'description', before: 'Finds code', after: 'Finds all code'},
+  ])
+  const row = rowsOf(
+    render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])])), {diff: true})),
+  ).search
+  assert.match(plain(row), /description.*Finds code.*Finds code and issues/u)
+  const same = rowsOf(render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code', [])])), {diff: true}))).search
+  assert.doesNotMatch(same, /api-data-changes/u, 'an unchanged row lists nothing more')
+})
+
+test("folds and notices name declarations with the definition's noun for their kind", () => {
+  const kinds = {function: {noun: {singular: 'tool', plural: 'tools'}}}
+  const fn = declaration('a', 'a()'),
+    type = declaration('T', 'type T', 'type')
+  assert.equal(declarationNoun([fn, fn], kinds, 2), 'tools')
+  assert.equal(declarationNoun([fn], kinds, 1), 'tool')
+  assert.equal(declarationNoun([fn, type], kinds, 2), 'declarations', 'kinds with different nouns')
+  assert.equal(declarationNoun([fn, fn], undefined, 2), 'declarations')
 })

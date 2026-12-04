@@ -20,6 +20,11 @@ removed, or rewired, and whether any scope or `@Primary` selection changed.
 
 <!-- end generated: facts -->
 
+`projections explore` proposes it only when one of those application classes is
+annotated `@SpringBootApplication`, or a Maven or Gradle build file (or a Gradle
+version catalog) names `org.springframework.boot`: an `*Application` class alone
+may be any JVM application, such as an Android `Application`.
+
 ## When to use it
 
 Use this extractor in Spring Boot applications where component scanning,

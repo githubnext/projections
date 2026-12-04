@@ -23,6 +23,14 @@ struct Manifest {
     library: bool,
     /// Keys of its dependency tables (`[dependencies]`, `[dev-dependencies]`, `[target.….dependencies]`).
     dependencies: Vec<String>,
+    /// `[workspace] members` and `exclude`: paths and globs relative to its directory.
+    members: Vec<String>,
+    exclude: Vec<String>,
+}
+
+/// A TOML string or key without its quotes, either kind.
+fn unquoted(text: &str) -> String {
+    text.trim().trim_matches(['"', '\'']).to_owned()
 }
 
 fn read(path: &str, text: &str, files: &[String]) -> Manifest {
@@ -31,8 +39,23 @@ fn read(path: &str, text: &str, files: &[String]) -> Manifest {
         ..Manifest::default()
     };
     let mut section = String::new();
+    // The workspace array a line continues (`members = [` over several lines).
+    let mut array: Option<&str> = None;
     for line in text.lines() {
         let line = line.split('#').next().unwrap_or_default().trim();
+        if let Some(name) = array {
+            let (items, closed) = line.split_once(']').map_or((line, false), |(items, _)| (items, true));
+            let list = if name == "members" {
+                &mut manifest.members
+            } else {
+                &mut manifest.exclude
+            };
+            list.extend(items.split(',').map(unquoted).filter(|item| !item.is_empty()));
+            if closed {
+                array = None;
+            }
+            continue;
+        }
         if let Some(header) = line.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
             section = header.trim_matches(['[', ']']).trim().to_owned();
             manifest.workspace |= section == "workspace";
@@ -41,21 +64,34 @@ fn read(path: &str, text: &str, files: &[String]) -> Manifest {
             if let Some((table, name)) = section.rsplit_once('.')
                 && table.ends_with("dependencies")
             {
-                manifest.dependencies.push(name.trim_matches('"').to_owned());
+                manifest.dependencies.push(unquoted(name));
             }
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {
             continue;
         };
-        let key = key.trim().trim_matches('"');
+        let key = unquoted(key);
+        let key = key.as_str();
         if section == "package" && key == "name" {
-            manifest.package = Some(value.trim().trim_matches('"').to_owned());
+            manifest.package = Some(unquoted(value));
+        } else if section == "workspace"
+            && (key == "members" || key == "exclude")
+            && let Some(items) = value.trim().strip_prefix('[')
+        {
+            let (items, closed) = items.split_once(']').map_or((items, false), |(items, _)| (items, true));
+            let list = if key == "members" {
+                &mut manifest.members
+            } else {
+                &mut manifest.exclude
+            };
+            list.extend(items.split(',').map(unquoted).filter(|item| !item.is_empty()));
+            if !closed {
+                array = Some(if key == "members" { "members" } else { "exclude" });
+            }
         } else if section.ends_with("dependencies") && !section.starts_with("workspace") {
             // `serde = "1"`, `serde = {…}`, `serde.workspace = true`
-            manifest
-                .dependencies
-                .push(key.split('.').next().unwrap_or(key).trim_matches('"').to_owned());
+            manifest.dependencies.push(unquoted(key.split('.').next().unwrap_or(key)));
         }
     }
     let directory = path.strip_suffix("Cargo.toml").unwrap_or_default();
@@ -103,11 +139,10 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
             .take(MOST)
             .map(|(_, manifest)| {
                 let name = manifest.package.as_deref().unwrap_or_default();
-                // The nearest workspace manifest at or above the crate, else the crate's own.
+                // The workspace whose members include the crate, else the crate's own manifest.
                 let workspace = manifests
                     .iter()
-                    .filter(|other| other.workspace)
-                    .filter(|other| manifest.path.starts_with(other.path.strip_suffix("Cargo.toml").unwrap_or_default()))
+                    .filter(|other| member(other, manifest))
                     .max_by_key(|other| other.path.len())
                     .map_or(manifest.path.as_str(), |other| other.path.as_str());
                 let id = [slug(name)]
@@ -134,6 +169,31 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
     )
 }
 
+/// Whether `workspace` is a workspace whose `members` include `manifest`'s crate, which its `exclude` doesn't leave out.
+fn member(workspace: &Manifest, manifest: &Manifest) -> bool {
+    let (Some(root), Some(directory)) = (workspace.path.strip_suffix("Cargo.toml"), manifest.path.strip_suffix("/Cargo.toml")) else {
+        return false;
+    };
+    if !workspace.workspace {
+        return false;
+    }
+    if workspace.path == manifest.path {
+        return true;
+    }
+    let Some(relative) = directory.strip_prefix(root) else {
+        return false;
+    };
+    let excluded = workspace
+        .exclude
+        .iter()
+        .any(|path| relative == path.trim_end_matches('/') || relative.starts_with(&format!("{}/", path.trim_end_matches('/'))));
+    !excluded
+        && workspace
+            .members
+            .iter()
+            .any(|pattern| super::glob(pattern.trim_end_matches('/')).is_ok_and(|glob| glob.is_match(relative)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,9 +208,11 @@ mod tests {
         };
         write(
             "Cargo.toml",
-            "[workspace]\nmembers = [\"crates/*\", \"app\"]\n[workspace.dependencies]\nserde = \"1\"\n",
+            "[workspace]\nmembers = [\n  \"crates/*\",\n  \"app\",\n]\nexclude = [\"crates/standalone\"]\n[workspace.dependencies]\nserde = \"1\"\n",
         );
-        write("crates/core/Cargo.toml", "[package]\nname = \"acme-core\"\n");
+        write("crates/core/Cargo.toml", "[package]\nname = 'acme-core'\n");
+        write("crates/standalone/Cargo.toml", "[package]\nname = \"acme-standalone\"\n");
+        write("crates/standalone/src/lib.rs", "");
         write("crates/core/src/lib.rs", "");
         write(
             "crates/ipc/Cargo.toml",
@@ -166,6 +228,8 @@ mod tests {
             "crates/core/Cargo.toml",
             "crates/core/src/lib.rs",
             "crates/ipc/Cargo.toml",
+            "crates/standalone/Cargo.toml",
+            "crates/standalone/src/lib.rs",
             "app/Cargo.toml",
             "app/src/main.rs",
         ]
@@ -181,13 +245,26 @@ mod tests {
         let found = candidates(root.path(), &descriptor, &files, &[]).unwrap();
         let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
         // The binary isn't proposed; the crate two others depend on comes first.
-        assert_eq!(ids, ["rust-public-api-acme-core", "rust-public-api-acme-ipc"]);
+        assert_eq!(
+            ids,
+            [
+                "rust-public-api-acme-core",
+                "rust-public-api-acme-ipc",
+                "rust-public-api-acme-standalone"
+            ]
+        );
+        // A single-quoted name loses its quotes, and a member is documented through its workspace.
         assert_eq!(
             found[0]["definition"]["inputs"],
             json!({"toolchain": "nightly", "package": "acme-core"})
         );
         assert_eq!(found[0]["basis"]["file"], "crates/core/Cargo.toml");
-        assert_eq!(found[0]["basis"]["crates"], 2);
+        assert_eq!(found[0]["basis"]["crates"], 3);
+        // A crate the workspace excludes is documented through its own manifest.
+        assert_eq!(
+            found[2]["definition"]["inputs"],
+            json!({"toolchain": "nightly", "package": "acme-standalone", "manifestPath": "crates/standalone/Cargo.toml"})
+        );
         // A root package keeps the extractor's own proposal.
         write("Cargo.toml", "[package]\nname = \"acme\"\n[workspace]\n");
         assert!(candidates(root.path(), &descriptor, &files, &[]).is_none());

@@ -5,7 +5,7 @@ use crate::crd::Crds;
 use crate::policy;
 use crate::sources::Source;
 use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::parse_yaml_documents;
+use projections_extractor_sdk::{Context, parse_yaml_documents};
 use serde_json::Value;
 
 /// Each YAML document's text and first line, found by its `---` separators.
@@ -46,12 +46,37 @@ fn policies(value: &Value) -> Vec<&Value> {
     }
 }
 
+/// Whether a YAML text that doesn't parse declares a policy: a top-level
+/// `kind` of one. A CRD names the kinds indented, and prose only mentions them.
+fn declares_policy(text: &str) -> bool {
+    text.lines().any(|line| {
+        line.strip_prefix("kind:")
+            .map(|kind| kind.split('#').next().unwrap_or_default().trim().trim_matches(['"', '\'']))
+            .is_some_and(|kind| kind == "TracingPolicy" || kind == "TracingPolicyNamespaced")
+    })
+}
+
 /// Adds every policy in `sources` to the model; the labels of the sources that had any.
-pub(crate) fn read(model: &mut policy::Model, sources: &[Source], crds: Option<&Crds>, namespace: Option<&str>) -> Result<Vec<String>> {
+/// A file a glob selected that isn't valid YAML and declares no policy (documentation
+/// that mentions one, say) is skipped with a diagnostic, not a failure.
+pub(crate) fn read(
+    cx: &Context,
+    model: &mut policy::Model,
+    sources: &[Source],
+    crds: Option<&Crds>,
+    namespace: Option<&str>,
+) -> Result<Vec<String>> {
     let mut read = vec![];
     for source in sources {
         let documents = match parse_yaml_documents(&source.text, &source.label) {
             Ok(documents) => documents,
+            Err(error) if source.globbed && !declares_policy(&source.text) => {
+                cx.diagnose(&format!(
+                    "Skipped {}: it mentions TracingPolicy but declares no policy, and isn't valid YAML ({error:#})",
+                    source.label
+                ));
+                continue;
+            }
             Err(error) if source.text.contains("{{") => {
                 bail!(
                     "{:#}. {} looks like a template; render it with helm template or kustomize build in CI and set inputs.renderedManifestsPath",
@@ -90,4 +115,18 @@ pub(crate) fn read(model: &mut policy::Model, sources: &[Source], crds: Option<&
         }
     }
     Ok(read)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::declares_policy;
+
+    #[test]
+    fn a_policy_is_declared_by_a_top_level_kind() {
+        assert!(declares_policy("apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\nspec: [\n"));
+        assert!(declares_policy("kind: 'TracingPolicyNamespaced' # scoped\n"));
+        assert!(!declares_policy("spec:\n  names:\n    kind: TracingPolicy\n"));
+        assert!(!declares_policy("title: Write a TracingPolicy\nbody: [\n"));
+        assert!(!declares_policy("kind: TracingPolicyList\n"));
+    }
 }

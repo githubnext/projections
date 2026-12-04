@@ -1,0 +1,76 @@
+//! `tetragon-policies` proposals need policies: its detection patterns match
+//! every YAML file, so a candidate keeps only the files with a
+//! `TracingPolicy` or `TracingPolicyNamespaced` document, wherever they live.
+
+use std::path::Path;
+
+const EXTRACTOR: &str = "tetragon-policies";
+
+/// Bytes of each YAML file read at most, for a policy's `kind` and `apiVersion`.
+const MAX_READ: u64 = 256 * 1024;
+
+/// The files of `matched` that hold a policy when `extractor` is
+/// `tetragon-policies`, else `matched` unchanged.
+pub(super) fn policies<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &'a String)>) -> Vec<(&'a str, &'a String)> {
+    if extractor != EXTRACTOR {
+        return matched;
+    }
+    let project = crate::project::directory(root);
+    matched
+        .into_iter()
+        .filter(|(_, file)| read(&project.join(file)).is_some_and(|text| holds_policy(&text)))
+        .collect()
+}
+
+/// Whether a YAML text has a top-level `kind` of a Tetragon policy and a
+/// `cilium.io` `apiVersion`. A CRD names the kinds indented, so it doesn't count.
+pub(super) fn holds_policy(text: &str) -> bool {
+    let kind = regex::Regex::new(r#"(?m)^kind:[ \t]*["']?TracingPolicy(Namespaced)?["']?[ \t]*(#.*)?\r?$"#).expect("valid pattern");
+    let api = regex::Regex::new(r#"(?m)^apiVersion:[ \t]*["']?cilium\.io/"#).expect("valid pattern");
+    kind.is_match(text) && api.is_match(text)
+}
+
+fn read(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path).ok()?.take(MAX_READ).read_to_end(&mut bytes).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{holds_policy, policies};
+    use std::fs;
+
+    #[test]
+    fn policies_are_found_by_kind_and_api_version_wherever_they_live() {
+        assert!(holds_policy(
+            "apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\nmetadata:\n  name: p\n"
+        ));
+        assert!(holds_policy(
+            "# audit\n---\napiVersion: \"cilium.io/v1alpha1\"\nkind: TracingPolicyNamespaced # scoped\n"
+        ));
+        // The CRD that defines the kind, a policy of another project and prose are not policies.
+        assert!(!holds_policy(
+            "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nspec:\n  group: cilium.io\n  names:\n    kind: TracingPolicy\n"
+        ));
+        assert!(!holds_policy("apiVersion: example.com/v1\nkind: TracingPolicy\n"));
+        assert!(!holds_policy(
+            "description: write a TracingPolicy with apiVersion cilium.io/v1alpha1\n"
+        ));
+
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("security/policies")).unwrap();
+        fs::write(
+            root.path().join("security/policies/exec.yaml"),
+            "apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\n",
+        )
+        .unwrap();
+        fs::write(root.path().join("values.yaml"), "replicas: 1\n").unwrap();
+        let files = ["security/policies/exec.yaml".to_owned(), "values.yaml".to_owned()];
+        let matched = files.iter().map(|file| ("**/*.yaml", file)).collect::<Vec<_>>();
+        let kept = policies("tetragon-policies", root.path(), matched.clone());
+        assert_eq!(kept, vec![("**/*.yaml", &files[0])]);
+        assert_eq!(policies("code-statistics", root.path(), matched.clone()), matched);
+    }
+}

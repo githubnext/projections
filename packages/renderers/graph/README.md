@@ -216,4 +216,6 @@ Fixtures: `fixtures/npm-workspace-v{1,2,3}.json` are real extractions of the npm
 workspace revisions in `fixtures/npm-workspace/`, regenerated with
 `node packages/renderers/graph/fixtures/make-dependencies.mjs`;
 `fixtures/nuget-*.json` are synthetic NuGet-shaped extractions written by
-`fixtures/make-nuget.mjs`.
+`fixtures/make-nuget.mjs`; `fixtures/python-workspace-{2025,2026}.json` are real
+extractions of the uv workspace revisions in `fixtures/python-workspace/`,
+regenerated with `node packages/renderers/graph/fixtures/make-python.mjs`.

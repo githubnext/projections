@@ -1467,14 +1467,29 @@ fn npm_workspace(root: &Path, version: &str, transitive: &str, extra: &[&str]) {
 fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projections() {
     let repo = repository(None);
     let root = repo.path();
-    // The same graph twice: as dependencies, and as a custom projection that draws it as a graph, whose versions are
-    // what it shows (as a projection of releases would be).
+    // The same graph twice: as the dependencies explore proposes, which name their version attributes, and as a custom
+    // projection that doesn't, whose versions are what it shows (as a projection of releases would be).
+    npm_workspace(root, "1.0.0", "2.0.0", &[]);
+    let candidates: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let proposed = candidates["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["id"] == "workspace-dependencies")
+        .unwrap();
+    assert_eq!(
+        proposed["definition"]["presentation"]["versionAttributes"],
+        json!(["version", "resolved"]),
+        "{proposed}"
+    );
+    let mut deps = proposed["definition"].clone();
+    deps["id"] = json!("deps");
+    let releases = json!({"id": "releases", "title": "releases", "extractor": "workspace-dependencies", "renderer": "graph"});
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    for (id, renderer) in [("deps", "dependencies"), ("releases", "graph")] {
-        let definition = json!({"id": id, "title": id, "extractor": "workspace-dependencies", "renderer": renderer});
+    for definition in [deps, releases] {
+        let id = definition["id"].as_str().unwrap();
         fs::write(root.join(format!(".github/projections/{id}.json")), format!("{definition:#}\n")).unwrap();
     }
-    npm_workspace(root, "1.0.0", "2.0.0", &[]);
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     // Renovate updates the lockfile alone: a transitive package moves and pulls in another.

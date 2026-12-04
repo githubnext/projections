@@ -222,7 +222,7 @@
                       "stderr": {"type": "string", "description": "The end of a failed extractor's stderr."},
                       "versionOnly": {
                         "type": "boolean",
-                        "description": "Changed, but only versions moved (a dependency or action bump), in a projection whose renderer is `dependencies` or `github-actions`."
+                        "description": "Changed, but only the versions in the definition’s `presentation.versionAttributes` moved (a dependency or action bump)."
                       },
                       "bot": {
                         "type": "boolean",

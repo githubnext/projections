@@ -246,9 +246,13 @@ fn compared(changes: &[(&str, &str, &str)]) -> serde_json::Value {
     }).collect::<Vec<_>>()}})
 }
 
+/// The version attributes `projections explore` writes into the built-in GitHub Actions and dependency projections.
+const ACTIONS: &[&str] = &["ref", "uses", "image"];
+const DEPENDENCIES: &[&str] = &["version", "resolved", "revision"];
+
 #[test]
 fn an_action_bump_only_moves_versions() {
-    use super::versions::{Versioning, version_only};
+    use super::versions::version_only;
     let document = |reference: &str, image: &str| {
         json!({"extraction": {"entities": [
             {"id": "job:build", "kind": "job", "label": "build",
@@ -258,7 +262,7 @@ fn an_action_bump_only_moves_versions() {
         ], "relationships": []}})
     };
     let job = compared(&[("entities", "job:build", "modified")]);
-    let actions = |before: &serde_json::Value, after: &serde_json::Value| version_only(Versioning::Actions, &job, before, after);
+    let actions = |before: &serde_json::Value, after: &serde_json::Value| version_only(ACTIONS, &job, before, after);
     let before = document("v4", "node:20.1.0");
     assert!(actions(&before, &document("v5", "node:20.2.0")));
     assert!(actions(
@@ -273,8 +277,8 @@ fn an_action_bump_only_moves_versions() {
     renamed["extraction"]["entities"][0]["label"] = json!("compile");
     assert!(!actions(&before, &renamed));
     let added = compared(&[("entities", "job:test", "added")]);
-    assert!(!version_only(Versioning::Actions, &added, &before, &before));
-    assert!(!version_only(Versioning::Actions, &compared(&[]), &before, &before));
+    assert!(!version_only(ACTIONS, &added, &before, &before));
+    assert!(!version_only(ACTIONS, &compared(&[]), &before, &before));
 }
 
 /// A Node workspace's dependency graph, as workspace-dependencies extracts it: the workspace `web` (at
@@ -303,9 +307,9 @@ fn graph(version: &str, transitive: &str, extra: &[&str]) -> serde_json::Value {
 
 #[test]
 fn lockfile_only_transitive_churn_only_moves_versions() {
-    use super::versions::{Versioning, version_only};
+    use super::versions::version_only;
     let dependencies = |changes: &[(&str, &str, &str)], before: &serde_json::Value, after: &serde_json::Value| {
-        version_only(Versioning::Dependencies, &compared(changes), before, after)
+        version_only(DEPENDENCIES, &compared(changes), before, after)
     };
     let b_edge = "dependency:[\"package:a\",\"dependencies\",\"b\"]";
     let c_edge = "dependency:[\"package:b\",\"dependencies\",\"c\"]";
@@ -356,19 +360,30 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
     let mut sourced = before.clone();
     sourced["extraction"]["entities"][2]["data"]["source"] = json!("git+https://example.invalid/b.git");
     assert!(!dependencies(&[("entities", "package:b", "modified")], &before, &sourced));
-    // Only dependency graphs add and drop transitive packages as churn.
-    assert!(!version_only(Versioning::Actions, &compared(&churn), &before, &churned));
+    // Only dependency graphs, with roots, add and drop transitive packages as churn.
+    let mut rootless = churned.clone();
+    rootless["extraction"]["entities"][0]["data"]["workspaceMember"] = json!(false);
+    assert!(!dependencies(&churn, &before, &rootless));
 }
 
 #[test]
-fn only_dependency_like_projections_are_version_only() {
-    use super::versions::Versioning;
-    assert_eq!(Versioning::of(&json!({"renderer": "dependencies"})), Some(Versioning::Dependencies));
-    assert_eq!(Versioning::of(&json!({"renderer": "github-actions"})), Some(Versioning::Actions));
-    // A custom projection whose items carry versions (each release's, say) shows them: they are never only versions.
-    for renderer in [json!("graph"), json!("architecture"), json!({"bundle": "renderer.js"})] {
-        assert_eq!(Versioning::of(&json!({"renderer": renderer})), None, "{renderer}");
+fn only_projections_that_name_their_version_attributes_are_version_only() {
+    use super::versions::{attributes, version_only};
+    let declared = json!({"renderer": "dependencies", "presentation": {"versionAttributes": ["version", "resolved"]}});
+    assert_eq!(attributes(&declared), ["version", "resolved"]);
+    // A custom projection whose items carry versions (each release's, say) shows them: without the field, even a change
+    // to nothing but a version is a change, whatever its renderer.
+    for definition in [
+        json!({"renderer": "graph"}),
+        json!({"renderer": "dependencies"}),
+        json!({"renderer": "graph", "presentation": {}}),
+    ] {
+        assert!(attributes(&definition).is_empty(), "{definition}");
     }
+    let bumped = graph("1.0.0", "2.1.0", &[]);
+    let bump = compared(&[("entities", "package:b", "modified")]);
+    assert!(!version_only(&[], &bump, &graph("1.0.0", "2.0.0", &[]), &bumped));
+    assert!(version_only(&["version"], &bump, &graph("1.0.0", "2.0.0", &[]), &bumped));
 }
 
 #[test]

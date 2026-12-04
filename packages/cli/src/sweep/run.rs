@@ -5,7 +5,7 @@
 
 use super::{
     Cache, Cell, Change, Request,
-    versions::{Versioning, version_only},
+    versions::{attributes, version_only},
 };
 use crate::{
     artifact,
@@ -226,8 +226,7 @@ impl Sweep<'_> {
         };
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()) {
             Ok(comparison) => {
-                let versions =
-                    Versioning::of(&definition.definition).is_some_and(|versioning| version_only(versioning, &comparison, &before, &after));
+                let versions = version_only(&attributes(&definition.definition), &comparison, &before, &after);
                 let mut cell = compared(base, comparison);
                 if versions {
                     cell.value["versionOnly"] = json!(true);

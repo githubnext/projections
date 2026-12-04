@@ -53,7 +53,7 @@ export const SweepCellSchema = Type.Object({
   versionOnly: Type.Optional(
     Type.Boolean({
       description:
-        'Changed, but only versions moved (a dependency or action bump), in a projection whose renderer is `dependencies` or `github-actions`.',
+        'Changed, but only the versions in the definition’s `presentation.versionAttributes` moved (a dependency or action bump).',
     }),
   ),
   bot: Type.Optional(Type.Boolean({description: "The change is a bot's: it counts a quarter as much when ranking."})),

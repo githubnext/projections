@@ -1,9 +1,9 @@
 import type {DependencyGraph} from './graph.js'
 
 /**
- * Transitive churn: the packages that arrive or leave only with a direct dependency that arrives or leaves. An added
- * package is churn when the after revision's graph reaches it only through added direct dependencies, and a removed
- * one when the before revision's reaches it only through removed ones. `replaced` holds those direct dependencies.
+ * Finds transitive churn: packages that only come or go with an added or removed direct dependency. An added package
+ * is churn when the after graph reaches it only through added direct dependencies; a removed one is churn when the
+ * before graph reaches it only through removed ones. `replaced` holds those direct dependencies.
  */
 export function churn({rows, roots, rootSet, direct, childrenIn}: DependencyGraph) {
   const oneSided = (id: string) => {

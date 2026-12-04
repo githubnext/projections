@@ -26,7 +26,7 @@ export function dependencyGraph(model: ComparisonModel) {
     }
   }
   const children = (id: string) => [...(out.get(id) ?? [])].toSorted(compareIds)
-  // Each revision's own edges, for what only one revision's graph decides.
+  // Per-revision outgoing edges, used when reachability depends on a single revision's graph.
   const sides = {before: new Map<string, Set<string>>(), after: new Map<string, Set<string>>()}
   for (const row of edges) {
     for (const side of ['before', 'after'] as const) {

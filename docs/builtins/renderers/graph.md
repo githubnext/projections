@@ -165,12 +165,11 @@ what explains a change and summarizes the rest:
 - **Always visible.** Roots, their direct dependencies, every changed package,
   both ends of every changed dependency, and the shortest path from a root to
   each of them stay expanded.
-- **Churn folded.** Packages that arrive or leave only with a direct dependency
-  that arrives or leaves fold into that dependency's summary card, which arrives
-  or leaves with it. Replacing webpack with Rspack then reads as the eight
-  direct dependencies that changed, not the 150 packages that came and went with
-  them. A package that changes for any other reason, such as a version bump
-  under an unchanged dependency, stays visible.
+- **Churn folded.** Transitive packages that only come or go with an added or
+  removed direct dependency fold into that dependency's summary card, which
+  arrives or leaves with it. Replacing webpack with Rspack then reads as eight
+  direct dependency changes rather than 150 transitive packages. Any other
+  change, such as a version bump under an unchanged dependency, stays visible.
 - **Collapsed subtrees.** Remaining packages group under the first visible
   package that pulls them in as a single summary card ("12 more packages").
   Selecting it expands that package by one level and turns the card into

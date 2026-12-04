@@ -11,9 +11,9 @@ import {churn} from './churn.js'
  * the endpoints of every changed edge with the path that pulls each in, plus the children of expanded rows. Each
  * hidden row belongs to the first shown row that pulls it in, nearest the roots first.
  *
- * Packages that arrive or leave only with a direct dependency that arrives or leaves (see `churn`) are the exception:
- * they fold into summary cards like unchanged ones, so a change that swaps one tool for another reads as that swap
- * rather than as the hundreds of packages each tool pulls in.
+ * Transitive churn (see `churn`) is the exception: packages that only come or go with an added or removed direct
+ * dependency fold into summary cards like unchanged ones, so swapping one tool for another reads as that swap rather
+ * than the hundreds of packages each tool pulls in.
  */
 export function collapse(graph: DependencyGraph, expansion: Expansion) {
   const {rows, ids, edges, endpoints, children, roots, direct, depth, parent} = graph
@@ -86,7 +86,7 @@ export function collapse(graph: DependencyGraph, expansion: Expansion) {
       if (members?.length !== undefined && members.length > 0) opened.set(by, members)
     }
   }
-  // Each package of churn that stays hidden is drawn on the card of the package that pulls it in.
+  // Map each hidden churn package to the visible owner card that presents it.
   const presented = new Map(
     [...folded].flatMap(id => {
       const by = owner.get(id)
@@ -122,7 +122,7 @@ export function summaryCards(
     const before = entity('before')
     const after = entity('after')
     if (!before && !after) continue
-    // A card whose packages differ between the revisions (churn folded into it) is modified.
+    // Mark a summary card modified when folded churn changes its count between revisions.
     const status = before && after ? (before.data?.count === after.data?.count ? 'unchanged' : 'modified') : after ? 'added' : 'removed'
     summaries.push({id, ...(before ? {before} : {}), ...(after ? {after} : {}), status, correspondence: 'exact'})
     const edgeId = `${transitiveEdgePrefix}${by}`

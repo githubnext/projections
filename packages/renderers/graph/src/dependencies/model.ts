@@ -23,9 +23,9 @@ export interface DependencyView {
   /** Workspace members, projects and target frameworks: a project folded into its framework's card is that card. */
   roots: ReadonlySet<string>
   /**
-   * Each row drawn on another row's card, and that card: a project on its one target framework's card (see
-   * `foldTargetFrameworks`), and a package that arrived or left only with a direct dependency on the card of the
-   * package that pulls it in (see `churn`). The card presents it: the host's selection, hover and filter of it find it.
+   * Maps each folded row to the card that presents it: a project on its sole target framework's card (see
+   * `foldTargetFrameworks`), or a churn package on the card of the visible package pulling it in (see `churn`). Host
+   * selection, hover and filter for a folded row resolve to that card.
    */
   folded: ReadonlyMap<string, string>
   /** Packages a root depends on directly. */
@@ -44,9 +44,9 @@ export interface DependencyView {
  * shortest path that pulls each changed package in, plus the children of
  * expanded rows. Unchanged packages beyond that collapse into one summary card
  * per visible package that pulls them in first, so a large lockfile stays
- * readable. So do packages that arrive or leave only with a direct dependency
- * that arrives or leaves (`churn`): the direct change is the headline, and its
- * summary card counts what came or went with it. An expanded package keeps a card
+ * readable. Transitive churn (`churn`) folds the same way, so direct
+ * dependency changes stand out and each summary card counts what came or went
+ * with it. An expanded package keeps a card
  * with the same ID as its summary, to collapse it again. Everything is ordered
  * by ID, so the same documents always present the same graph.
  */
@@ -68,8 +68,8 @@ export function dependencyView(
     entityRow.after.set(row.id, row.id)
   }
   const {shown, neighbors, otherDependents} = shownEdges(graph, visible, paths)
-  // Summary cards arrive and leave with the package that owns them, and change with the churn folded into them: a
-  // step's hidden packages are their owners' cards.
+  // Summary cards arrive and leave with their owner and update when folded churn changes, so hidden step entities map
+  // to their owners' summary cards.
   const withSummaries = <S extends ModelStep>(step: S): S => {
     const owners = step.entities.filter(id => summaryOf.has(id))
     const hidden = step.entities.filter(id => !visible.has(id) && graph.rows.has(id))

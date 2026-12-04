@@ -1,5 +1,6 @@
-use crate::configuration::{configures_root, sensitive_name};
+use crate::configuration::configures_root;
 use crate::expressions::{references, text};
+use crate::values::sensitive_name;
 
 fn paths(source: &str) -> Vec<String> {
     let expression = hcl::edit::parser::parse_expr(source).unwrap();

@@ -11,6 +11,8 @@
 mod configuration;
 mod expressions;
 mod graph;
+mod references;
+mod values;
 
 use anyhow::Result;
 use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, globs};

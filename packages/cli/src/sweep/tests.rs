@@ -1,4 +1,4 @@
-use super::{Cache, Change, number, since, spread};
+use super::{Cache, Change, since, spread, titles::number};
 use serde_json::json;
 use std::sync::Arc;
 
@@ -45,27 +45,27 @@ fn pull_request_numbers_come_from_messages() {
 fn merged_pull_requests_are_titled_by_their_own_title() {
     let none = || None;
     assert_eq!(
-        super::title("Merge pull request #4 from a/b", "Add posts\n\nMore", true, none),
+        super::titles::title("Merge pull request #4 from a/b", "Add posts\n\nMore", true, none),
         "Add posts"
     );
     assert_eq!(
-        super::title("Merge pull request #4 from a/b", "", true, none),
+        super::titles::title("Merge pull request #4 from a/b", "", true, none),
         "Merge pull request #4 from a/b"
     );
-    assert_eq!(super::title("Add posts (#4)", "Body", false, none), "Add posts (#4)");
+    assert_eq!(super::titles::title("Add posts (#4)", "Body", false, none), "Add posts (#4)");
     // A merge that says only what it merged is titled by the commit it merged in.
     let merged = || Some("Fix the layer switcher\n".to_owned());
     assert_eq!(
-        super::title("Merge remote-tracking branch 'upstream/pull/7156'", "", true, merged),
+        super::titles::title("Merge remote-tracking branch 'upstream/pull/7156'", "", true, merged),
         "Fix the layer switcher"
     );
     assert_eq!(
-        super::title("Merge pull request #4 from a/b", "Add posts", true, merged),
+        super::titles::title("Merge pull request #4 from a/b", "Add posts", true, merged),
         "Add posts"
     );
     // A merge titled in words keeps its title.
     assert_eq!(
-        super::title("Merge authentication and billing fixes", "", true, merged),
+        super::titles::title("Merge authentication and billing fixes", "", true, merged),
         "Merge authentication and billing fixes"
     );
 }
@@ -248,7 +248,7 @@ fn compared(changes: &[(&str, &str, &str)]) -> serde_json::Value {
 
 #[test]
 fn an_action_bump_only_moves_versions() {
-    use super::run::{Versioning, version_only};
+    use super::versions::{Versioning, version_only};
     let document = |reference: &str, image: &str| {
         json!({"extraction": {"entities": [
             {"id": "job:build", "kind": "job", "label": "build",
@@ -303,7 +303,7 @@ fn graph(version: &str, transitive: &str, extra: &[&str]) -> serde_json::Value {
 
 #[test]
 fn lockfile_only_transitive_churn_only_moves_versions() {
-    use super::run::{Versioning, version_only};
+    use super::versions::{Versioning, version_only};
     let dependencies = |changes: &[(&str, &str, &str)], before: &serde_json::Value, after: &serde_json::Value| {
         version_only(Versioning::Dependencies, &compared(changes), before, after)
     };
@@ -362,7 +362,7 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
 
 #[test]
 fn only_dependency_like_projections_are_version_only() {
-    use super::run::Versioning;
+    use super::versions::Versioning;
     assert_eq!(Versioning::of(&json!({"renderer": "dependencies"})), Some(Versioning::Dependencies));
     assert_eq!(Versioning::of(&json!({"renderer": "github-actions"})), Some(Versioning::Actions));
     // A custom projection whose items carry versions (each release's, say) shows them: they are never only versions.
@@ -469,12 +469,12 @@ fn bot_changes_count_a_quarter_in_a_ranking() {
 
 #[test]
 fn a_sweep_says_how_many_changes_bots_made() {
-    assert_eq!(super::bot_note(0, 20), None);
+    assert_eq!(super::bots::note(0, 20), None);
     assert_eq!(
-        super::bot_note(7, 20).unwrap(),
+        super::bots::note(7, 20).unwrap(),
         "7 of 20 changes were bot updates (Renovate, Dependabot, release bots), which count a quarter as much as other changes when ranking"
     );
-    assert!(super::bot_note(1, 20).unwrap().starts_with("1 of 20 changes was a bot update "));
+    assert!(super::bots::note(1, 20).unwrap().starts_with("1 of 20 changes was a bot update "));
 }
 
 #[test]

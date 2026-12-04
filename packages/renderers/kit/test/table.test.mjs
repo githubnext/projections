@@ -167,7 +167,10 @@ test('the progress modes show the version reached and nothing changed at the end
   assert.doesNotMatch(before, /data-entity-id="b"[^>]*inert/u)
   const moving = table({progress: 0.7, emphasis: row => (row.status === 'unchanged' ? 0 : 0.5)})
   const modified = moving.slice(moving.indexOf('data-entity-id="m"'), moving.indexOf('data-entity-id="n"'))
-  assert.match(modified, /class="pk-change-pill pk-table-value" data-change="added"><span class="sr-only">now <\/span>40/u)
+  assert.match(
+    modified,
+    /class="pk-change-pill pk-table-value" data-change="added"><span class="sr-only">now <\/span><span class="pk-label">40<\/span>/u,
+  )
   const settled = table({progress: 1, emphasis: () => 0})
   assert.doesNotMatch(settled, /pk-change-pill/u)
 })

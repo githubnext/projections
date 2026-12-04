@@ -6,6 +6,9 @@ import {Row} from './data-table-row.js'
 import {Fold, useFolds} from './fold.js'
 import {useSelectable} from './shell/frame.js'
 import type {ChangesScope} from '../scope.js'
+import type {ComparisonModel} from '../model.js'
+import {createStagedTimeline} from '../stages.js'
+import type {ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
@@ -220,11 +223,15 @@ export interface TablePropsSource {
   setControl: (id: string, value: ControlValue) => void
   /** The Changes scope, which the table folds by (`RendererProps.scope`). */
   scope?: ChangesScope | undefined
+  /** The comparison (`RendererProps.model`): with `schedule`, each row changes in its own step. */
+  model?: ComparisonModel | undefined
+  /** The comparison's steps (`RendererProps.schedule`). */
+  schedule?: readonly ScheduledStep[] | undefined
 }
 
 /**
- * A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress, emphasis, selection,
- * locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
+ * A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress (each row's through its
+ * own step, from the comparison's schedule), emphasis, selection, locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
  * heading's activation sets through the host, so the host remembers it, shows it in its settings and lets agents read
  * and set it. Spread them: `<DataTable {...useTableProps(props)} label columns rows />`.
  */
@@ -235,9 +242,19 @@ export function useTableProps(props: TablePropsSource, id = 'sort') {
     () => tableSortOf({[id]: sortValue, [`${id}ChangesFirst`]: firstValue} as Record<string, ControlValue>, id),
     [id, sortValue, firstValue],
   )
-  const {setControl, emphasis, onSelect} = props
+  const {setControl, emphasis, onSelect, model, schedule, progress} = props
   const onSortChange = useCallback((next: Exclude<TableSort, null>) => setControl(id, tableSortValue(next)), [setControl, id])
+  // Each row switches versions in its own step, so nothing changes while the host holds between steps.
+  const timeline = useMemo(
+    () => (model && schedule && schedule.length > 0 ? createStagedTimeline(model, schedule) : undefined),
+    [model, schedule],
+  )
+  const rowProgress = useMemo(
+    () => (timeline ? (row: TableRow<unknown>) => timeline.local(row.id, progress) : undefined),
+    [timeline, progress],
+  )
   return {
+    ...(rowProgress ? {rowProgress} : {}),
     comparing: props.comparing,
     diff: props.diff,
     progress: props.progress,

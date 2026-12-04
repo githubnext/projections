@@ -315,7 +315,13 @@ accept token scale steps rather than raw lengths or colors—this is how
   inset, so it lines up with the title. Tables stay unpadded, so their rows run
   edge to edge.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
-  on phones.
+  on phones. In a comparison, a dozen or more of its `EntityCard`s
+  (`massFoldMinimum`) removed together, of one kind, fold into one card in the
+  removed style that counts them with the definition's noun ("14 jobs removed");
+  additions fold the same way. The card takes the place of the first, opens them
+  in place ("Hide 14 removed jobs") and, while closed, lists them in
+  `data-entity-aliases`, so the host's selection, hover and filter of one find
+  it. A card reports its status and kind from its `change` row.
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a
   select button, `label`, `identifier`, `children`, and worded change status. In
   progress modes, its leading edge picks up the change hue as `emphasis` rises

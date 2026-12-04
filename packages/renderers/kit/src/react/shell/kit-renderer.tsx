@@ -3,6 +3,8 @@ import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/inte
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
+import {KindNouns} from '../kind-nouns.js'
+import {kindNoun} from '../../summary.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
@@ -94,6 +96,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     controls,
   })
   const pane = renderer.environment ? renderer.environment.pane : init?.pane
+  // A kind's words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its count.
+  const definitionKinds = init?.projection.kinds
+  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, options.nouns), [definitionKinds, options.nouns])
   const environment = useMemo(() => {
     const source = renderer.environment ?? init
     if (!source) return undefined
@@ -151,41 +156,43 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                     <PaintGate value={hold}>
                       <RendererBoundary resetKey={init} onError={onError}>
                         <LegendContext value={reportLegend}>
-                          <Renderer
-                            init={init}
-                            model={document!.model as ComparisonModel}
-                            comparing={comparing}
-                            diff={diff}
-                            comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                            pane={pane}
-                            focusRequest={focus}
-                            scope={scope}
-                            filtered={filter !== undefined}
-                            progress={position.progress}
-                            highlighting={highlighting}
-                            emphasis={emphasis}
-                            direction={position.direction}
-                            schedule={schedule}
-                            rendererName={init.projection.renderer}
-                            selectedId={selected}
-                            hoveredId={renderer.hovered}
-                            onSelect={onSelect}
-                            onOpen={onOpen}
-                            reportSteps={reportSteps}
-                            controls={controls}
-                            declareControls={declareControls}
-                            setControl={setControl}
-                            onAction={onAction}
-                            reportLegend={reportLegend}
-                            declareNouns={declareNouns}
-                            options={renderer.options}
-                            viewport={renderer.viewport}
-                            reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                            locale={renderer.environment?.locale ?? init.locale}
-                            colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                            environment={environment!}
-                            requestDocument={requestDocument}
-                          />
+                          <KindNouns value={nouns}>
+                            <Renderer
+                              init={init}
+                              model={document!.model as ComparisonModel}
+                              comparing={comparing}
+                              diff={diff}
+                              comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                              pane={pane}
+                              focusRequest={focus}
+                              scope={scope}
+                              filtered={filter !== undefined}
+                              progress={position.progress}
+                              highlighting={highlighting}
+                              emphasis={emphasis}
+                              direction={position.direction}
+                              schedule={schedule}
+                              rendererName={init.projection.renderer}
+                              selectedId={selected}
+                              hoveredId={renderer.hovered}
+                              onSelect={onSelect}
+                              onOpen={onOpen}
+                              reportSteps={reportSteps}
+                              controls={controls}
+                              declareControls={declareControls}
+                              setControl={setControl}
+                              onAction={onAction}
+                              reportLegend={reportLegend}
+                              declareNouns={declareNouns}
+                              options={renderer.options}
+                              viewport={renderer.viewport}
+                              reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                              locale={renderer.environment?.locale ?? init.locale}
+                              colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                              environment={environment!}
+                              requestDocument={requestDocument}
+                            />
+                          </KindNouns>
                         </LegendContext>
                       </RendererBoundary>
                     </PaintGate>

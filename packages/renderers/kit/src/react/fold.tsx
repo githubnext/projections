@@ -78,7 +78,7 @@ export function Fold({
  * The fold's glyph: chevrons pointing apart (Lucide's `chevrons-up-down`), the run opens both ways; open, chevrons
  * pointing together (`chevrons-down-up`).
  */
-function FoldGlyph({open}: {open: boolean}) {
+export function FoldGlyph({open}: {open: boolean}) {
   return (
     <svg
       className="pk-fold-icon"

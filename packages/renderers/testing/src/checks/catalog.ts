@@ -107,7 +107,7 @@ export const checkDescriptions: Record<CheckId, string> = {
   'highlight-scope':
     'After each step, only entities that step or an earlier one changed are emphasized; no step pre-tints later changes, and items that varied only within tolerance are never emphasized.',
   'diff-changes':
-    'In diff mode every changed entity is drawn, and drawn differently from how an unchanged comparison of its revision draws it.',
+    'In diff mode every changed entity is drawn, by its own element or by a card that presents it in data-entity-aliases, and drawn differently from how an unchanged comparison of its revision draws it.',
   'diff-neutral':
     'In diff mode, entities no change touches, including those that varied only within tolerance, are painted exactly as in an unchanged comparison of the after revision.',
   'diff-clipping':

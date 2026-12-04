@@ -171,6 +171,8 @@ export interface EntitySample {
   text: string
   /** IDs of entity elements nested inside it (a unit's parts), whose emphasis it may show. */
   parts: string[]
+  /** The other items it presents (`data-entity-aliases`), such as a project drawn on its target framework's card. */
+  aliases?: string[]
   /**
    * Categorical colours it paints, by category key: parts marked
    * `data-projections-category`. Their fill and background read as

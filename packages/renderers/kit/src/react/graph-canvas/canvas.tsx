@@ -20,13 +20,17 @@ import {badgeCardWidth, badgeGrowth} from '../../graph-canvas/badges.js'
 import {fanInWidths} from '../../graph-canvas/fan-in.js'
 import {subtitleGrowth} from './subtitle.js'
 import {labelGrowth, totalGrowth} from './card-growth.js'
+import {useMassFolds} from './mass-folds.js'
+import {isMassFold} from '../../mass-fold.js'
 
 /**
  * The room a row's card keeps at the right of its kind line for its expander, when it has one (see `EntityCard`): on
  * top of what its text needs, even at the widest text width (`cardWidthRange`).
  */
 function expanderRoom(props: GraphCanvasProps, row: EntityChange<Entity>): number {
-  const expands = props.synthetic?.(row.id) && props.syntheticAction?.((row.after ?? row.before)!)?.expanded !== undefined
+  const expands =
+    ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id)) &&
+    props.syntheticAction?.((row.after ?? row.before)!)?.expanded !== undefined
   return expands ? expanderMetrics.size + 4 : 0
 }
 
@@ -61,9 +65,15 @@ interface Laid {
  * ELK layouts per comparison step (laid out off the main thread before the
  * first paint), identity-stable cards, spline relationships that morph on the
  * same clock as their cards, stable framing across the whole transition, and
- * host-driven change emphasis.
+ * host-driven change emphasis. A dozen or more sibling cards removed (or added)
+ * together fold into one card that counts them and opens in place
+ * (`foldMassChanges`).
  */
 export function GraphCanvas(props: GraphCanvasProps) {
+  return <Canvas {...useMassFolds(props)} />
+}
+
+function Canvas(props: GraphCanvasProps) {
   const {model, schedule, comparing, visibleIds} = props
   // Under the Changes scope the model is a view of the whole one, which a renderer's own `source` (its input model) is
   // in All: Changes and All are views of one document, so the drawing stays while the other is laid out, and moves to it.

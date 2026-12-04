@@ -14,6 +14,7 @@ import {Icon} from './icons.js'
 import {useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
+import {GridFoldCard, GridFoldsProvider, useGridFold, useGridFolds} from './grid-folds.js'
 
 interface StatusChange {
   status: Status
@@ -157,12 +158,18 @@ export function Group({
   )
 }
 
-/** Cards in a responsive grid: as many columns as fit, one on a phone. */
+/**
+ * Cards in a responsive grid: as many columns as fit, one on a phone. A dozen or more of its `EntityCard`s removed
+ * (or added) together, of one kind, fold into one card that counts them and opens in place (`GridFoldCard`).
+ */
 export function CardGrid({children, label}: {children: ReactNode; label?: string}) {
+  const folds = useGridFolds()
   return (
-    <ul className="pk-card-grid" aria-label={label}>
-      {children}
-    </ul>
+    <GridFoldsProvider value={folds}>
+      <ul className="pk-card-grid" aria-label={label}>
+        {children}
+      </ul>
+    </GridFoldsProvider>
   )
 }
 
@@ -227,6 +234,7 @@ export function EntityCard({
   children,
 }: EntityCardProps) {
   const selectControl = useSelectControl()
+  const folding = useGridFold(id, change ?? (typeof mark === 'object' ? mark : undefined))
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
@@ -238,7 +246,10 @@ export function EntityCard({
       </span>
     </NameLine>
   )
-  return (
+  // A card a closed fold takes is drawn by the fold, in the place of its first card.
+  if (folding && !folding.fold.open && folding.fold.members[0] !== id) return null
+  const leads = folding?.fold.members[0] === id ? folding : undefined
+  const card = (
     <li
       className={join(
         'pk-entity-card',
@@ -273,6 +284,15 @@ export function EntityCard({
         </div>
       )}
     </li>
+  )
+  // The fold keeps its place whether open or closed, so its button stays the same element.
+  return leads ? (
+    <>
+      <GridFoldCard fold={leads.fold} onToggle={leads.toggle} emphasis={emphasis} mark={mark} presence={presence} />
+      {leads.fold.open && card}
+    </>
+  ) : (
+    card
   )
 }
 

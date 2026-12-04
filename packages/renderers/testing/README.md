@@ -52,8 +52,9 @@ Build the bundle before the tests. The checks:
   fades or repaints.
 - `highlight-scope`: After each step, only entities that step or an earlier one
   changed (or a unit's changed parts) are emphasized.
-- `diff-changes`: In diff mode every changed entity is drawn, and drawn
-  differently from how an unchanged comparison of its revision draws it.
+- `diff-changes`: In diff mode every changed entity is drawn (as its own element
+  or on a card that lists it in `data-entity-aliases`), and drawn differently
+  from how an unchanged comparison of its revision draws it.
 - `diff-neutral`: In diff mode, entities no change touches are painted exactly
   as in an unchanged comparison.
 - `diff-clipping`: In diff mode, at full and phone width, no element cuts off

@@ -94,6 +94,24 @@ subgraphs share layers, and cards within a layer align along the edge where
 their incoming relationships arrive (top or left) so each layer forms a clean
 baseline.
 
+**Mass changes.** In a comparison, a dozen or more sibling cards
+(`massFoldMinimum`, twice `blockMinimum`) removed together fold into one card
+(`foldMassChanges`): cards of one kind with the same status in the same
+container, or at the top level, whose container stays. The card takes their kind
+and status, so it is drawn in the removed style, and counts them with the
+definition's noun (`presentation.kinds.<kind>.noun`, else the renderer's
+`nouns`, else the host's words): "48 tables removed". It stands for the cards,
+the parts they contain and their relationships: a relationship to a card that
+stays is drawn once from the fold for each other end, kind and direction, and
+the fold and its links join the first step that changes any of them. Additions
+fold the same way. The card keeps a `data-entity-id` of its own (`pk-mass:…`)
+and lists everything it stands for in `data-entity-aliases`, so the host's
+selection, hover, filter and annotations of a folded item find it; the canvas
+moves a selection, focus request (`--entity`) or `focus` of a folded item onto
+the card. Activating the card, or one of its links, opens its cards in place;
+the card stays, labeled "Hide 48 removed tables", as the way to fold them again,
+until the document changes.
+
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one
 long row. Sharing every relationship means having the same sources and targets,

@@ -61,7 +61,7 @@ export function dependencyView(
   const {model} = folded
   const steps = withoutFolded(schedule, folded)
   const graph = dependencyGraph(model)
-  const {visible, hidden, ownerOf, ownedIn, opened, presented} = collapse(graph, expansion)
+  const {visible, hidden, ownedIn, opened, presented} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, ownedIn, opened)
   const entityRow = {before: new Map(model.entityRow.before), after: new Map(model.entityRow.after)}
   for (const row of summaries) {
@@ -71,7 +71,6 @@ export function dependencyView(
   const {shown, neighbors, otherDependents} = shownEdges(graph, visible, paths)
   const collapsed = {
     visible,
-    ownerOf,
     summaryOf,
     summaries,
     membersOf: (card: string) => {

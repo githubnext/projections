@@ -162,10 +162,14 @@ the structure that explains a change and summarizes the rest:
   changed package, both ends of every changed relationship, and the shortest
   path from a root that pulls each of them in (breadth-first in ID order, so the
   same documents always present the same graph). The exception is transitive
-  churn: a package present in only one revision and reachable there only through
-  added or removed direct dependencies. It is summarized like an unchanged
-  package, and the summary card arrives or leaves with its owner, so a migration
-  such as webpack to Rspack reads as its direct changes. A summary card whose
+  churn (`churn.ts`): a changed package that, in each revision it's in, is
+  reachable only through changed direct dependencies, or that only moved to
+  another version (a version bump, or npm installing it under another key while
+  a package of its name is in the other revision). It is summarized like an
+  unchanged package, counted per revision on the card of the shown package that
+  pulls it in there, and that card presents it (`data-entity-aliases`). A
+  migration such as webpack to Rspack, even across a pull request that also
+  refreshes the lockfile, reads as its direct changes. A summary card whose
   count differs between revisions is marked modified, and steps referencing
   folded packages map to their owners' summary cards.
 - **Summarized:** every other package belongs to the first shown package that

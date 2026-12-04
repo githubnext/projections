@@ -5,8 +5,8 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 import type {GridMode} from './card-grid-page.js'
 
 /**
- * A `CardGrid` folds a dozen or more of its cards removed together into one card in their removed style, which presents
- * them to the host and opens them in place.
+ * A `CardGrid` folds a dozen or more of its cards removed together into one card in their removed style, and a run of a
+ * dozen or more unchanged ones into a band across it; each presents its cards to the host and opens them in place.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 
@@ -42,8 +42,8 @@ function gridPage() {
 const legacy = Array.from({length: 14}, (_, index) => `legacy-${String(index + 1).padStart(2, '0')}`)
 
 for (const mode of [
-  {diff: true, emphasis: 1},
-  {diff: false, emphasis: 1},
+  {diff: true, emphasis: 1, rows: 'removed'},
+  {diff: false, emphasis: 1, rows: 'removed'},
 ] satisfies GridMode[]) {
   test(`a card grid folds 14 removed jobs into one card that opens in place (${mode.diff ? 'diff' : 'transition'})`, async ({
     page: target,
@@ -72,3 +72,25 @@ for (const mode of [
     await expect(target.locator('[data-entity-id^="legacy-"]')).toHaveCount(0)
   })
 }
+
+test('a card grid folds a run of 14 unchanged jobs into a band across it, but not under the Changes scope', async ({page: target}) => {
+  await target.setContent(await gridPage())
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: true, emphasis: 1, rows: 'unchanged'} satisfies GridMode)
+  const band = target.locator('.pk-grid-band')
+  await expect(band).toHaveCount(1)
+  await expect(band).toHaveText(/14 unchanged jobs/u)
+  await expect(band).toHaveAttribute('data-fold', 'closed')
+  expect(JSON.parse((await band.getAttribute('data-entity-aliases')) ?? '[]')).toHaveLength(14)
+  await expect(target.locator('[data-entity-id^="step-"]')).toHaveCount(0)
+  await expect(target.locator('[data-entity-id="deploy"]')).toBeVisible()
+  // The band spans the grid.
+  const [grid, drawn] = await Promise.all([target.locator('.pk-card-grid').boundingBox(), band.boundingBox()])
+  expect(Math.abs((drawn?.width ?? 0) - (grid?.width ?? 0))).toBeLessThan(1)
+  await band.getByRole('button').click()
+  await expect(target.locator('[data-entity-id^="step-"]')).toHaveCount(14)
+  await expect(band).toHaveText(/Hide 14 unchanged jobs/u)
+  // The Changes scope shows its unchanged cards as context: no band.
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: true, emphasis: 1, rows: 'unchanged', scoped: true} satisfies GridMode)
+  await expect(target.locator('.pk-grid-band')).toHaveCount(0)
+  await expect(target.locator('[data-entity-id^="step-"]')).toHaveCount(14)
+})

@@ -1,5 +1,5 @@
 // The card grid page's script (card-grid.spec.ts bundles it): a `CardGrid` of job cards in a `Group`, a workflow that
-// drops 14 jobs and keeps 2, in the mode asked for.
+// drops 14 jobs and keeps 2, or keeps 14 and adds 1, in the mode asked for, under the Changes scope or not.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -9,6 +9,10 @@ import '../react.css'
 export interface GridMode {
   diff: boolean
   emphasis: number
+  /** `removed`: 14 jobs dropped, 2 kept; `unchanged`: 14 kept, then 1 added. */
+  rows: 'removed' | 'unchanged'
+  /** Under the Changes scope (`data-scope="changes"` on the kit's root). */
+  scoped?: boolean
 }
 
 declare global {
@@ -17,21 +21,19 @@ declare global {
 }
 
 const job = (id: string) => ({id, kind: 'job', label: id})
-const rows = [
-  ...['build', 'test'].map(id => ({id, before: job(id), after: job(id), status: 'unchanged' as const})),
-  ...Array.from({length: 14}, (_, index) => `legacy-${String(index + 1).padStart(2, '0')}`).map(id => ({
-    id,
-    before: job(id),
-    status: 'removed' as const,
-  })),
-]
+const numbered = (prefix: string) => Array.from({length: 14}, (_, index) => `${prefix}-${String(index + 1).padStart(2, '0')}`)
+const kept = (id: string) => ({id, before: job(id), after: job(id), status: 'unchanged' as const})
+const sets = {
+  removed: [...['build', 'test'].map(kept), ...numbered('legacy').map(id => ({id, before: job(id), status: 'removed' as const}))],
+  unchanged: [...numbered('step').map(kept), {id: 'deploy', after: job('deploy'), status: 'added' as const}],
+}
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
 globalThis.selected = []
-globalThis.showGrid = ({diff, emphasis}) => {
-  const cards = rows.map(row =>
+globalThis.showGrid = ({diff, emphasis, rows, scoped = false}) => {
+  const cards = sets[rows].map(row =>
     h(EntityCard, {
       key: row.id,
       id: row.id,
@@ -50,7 +52,7 @@ globalThis.showGrid = ({diff, emphasis}) => {
     root.render(
       h(
         'div',
-        {className: 'pk'},
+        {className: 'pk', 'data-mode': 'comparison', ...(scoped ? {'data-scope': 'changes'} : {})},
         h(ContentView, {children: h(Group, {title: 'Jobs', children: h(CardGrid, {label: 'Jobs', children: cards})})}),
       ),
     )

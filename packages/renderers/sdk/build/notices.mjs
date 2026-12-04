@@ -152,9 +152,27 @@ const bundledFonts = [
  * @returns {string[]}
  */
 export function bundledFontFiles(css) {
-  const faces = [...css.matchAll(/@font-face\s*\{[^}]*\}/gu)].map(([face]) => face)
+  // The families of the stylesheet's faces, read in one pass: each `@font-face` block runs to the first `}` after it.
+  const families = new Set()
+  for (let start = css.indexOf('@font-face'); start >= 0; start = css.indexOf('@font-face', start + 1)) {
+    const open = css.indexOf('{', start)
+    const close = open < 0 ? -1 : css.indexOf('}', open)
+    if (close < 0) break
+    for (const declaration of css.slice(open + 1, close).split(';')) {
+      const colon = declaration.indexOf(':')
+      if (colon >= 0 && declaration.slice(0, colon).trim() === 'font-family') {
+        families.add(
+          declaration
+            .slice(colon + 1)
+            .trim()
+            .replace(/^["']|["']$/gu, ''),
+        )
+      }
+    }
+    start = close
+  }
   return bundledFonts
-    .filter(([family]) => faces.some(face => new RegExp(`font-family:\\s*["']?${family}["']?\\s*[;}]`, 'u').test(face)))
+    .filter(([family]) => families.has(family))
     .map(([, file]) => fileURLToPath(new URL(`../vendor/fonts/${file}`, import.meta.url)))
 }
 

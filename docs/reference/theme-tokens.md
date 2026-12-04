@@ -149,8 +149,8 @@ them as `--projections-<name>` after `applyEnvironment`.
 
 | Token | Light | Dark |
 |---|---|---|
-| `--projections-font-family` | `-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif` | `-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif` |
-| `--projections-font-family-mono` | `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` | `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` |
+| `--projections-font-family` | `"Projections Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif` | `"Projections Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif` |
+| `--projections-font-family-mono` | `"Projections Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` | `"Projections Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` |
 | `--projections-font-size-xs` | `12px` | `12px` |
 | `--projections-font-size-sm` | `13px` | `13px` |
 | `--projections-font-size` | `14px` | `14px` |

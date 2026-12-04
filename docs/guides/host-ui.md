@@ -358,6 +358,13 @@ Projector theme (see `packages/host/core/src/ui/components/README.md`) and
 forwards those tokens into renderer frames. `./styles.css` remains available as
 an alias for `./ui.css`.
 
+**Fonts.** The UI's type stacks start with Projections Sans and Projections
+Mono, the fonts renderers draw with, then fall back to system families.
+`ui.css` doesn't load them; import the renderer SDK's `fonts.css`
+(`@githubnext/projections/renderer/fonts.css`) beside it to draw the chrome in
+them too. It points at the font files beside it; the Inspector inlines them as
+data URLs, so its policy allows `font-src data:`.
+
 **Surfaces and edges.** The default UI stacks the exact same elevation surfaces
 as renderers, backed by `defaultThemeTokens` in both light and dark modes
 (`test/theme.test.mjs` asserts parity with `theme.css`, and `sharedSurfaceNames`

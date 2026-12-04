@@ -1,5 +1,6 @@
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
 import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 
 /*
  * Third-party license notices for browser bundles, derived from the modules a
@@ -134,6 +135,27 @@ export function packageNotice(entry) {
   if (!licenses.length) lines.push(`Licensed under ${entry.license} (declared in its package.json; the package ships no license file).`)
   for (const name of licenses) lines.push(`--- ${name} ---`, readFileSync(join(entry.directory, name), 'utf8').trimEnd())
   return `${lines.join('\n')}\n`
+}
+
+/** The SDK's own fonts (`fonts.css`), by family. */
+const bundledFonts = [
+  ['Projections Sans', 'projections-sans.woff2'],
+  ['Projections Mono', 'projections-mono.woff2'],
+]
+
+/**
+ * The SDK's font files a bundle's `css` declares a face of, as paths under `vendor/fonts/`: module IDs for
+ * `bundleNotices`, which attributes them to the fonts' licenses. A stylesheet's assets aren't modules of the bundle's
+ * script, so its fonts are found in its text.
+ *
+ * @param {string} css
+ * @returns {string[]}
+ */
+export function bundledFontFiles(css) {
+  const faces = [...css.matchAll(/@font-face\s*\{[^}]*\}/gu)].map(([face]) => face)
+  return bundledFonts
+    .filter(([family]) => faces.some(face => new RegExp(`font-family:\\s*["']?${family}["']?\\s*[;}]`, 'u').test(face)))
+    .map(([, file]) => fileURLToPath(new URL(`../vendor/fonts/${file}`, import.meta.url)))
 }
 
 /**

@@ -8,8 +8,9 @@ The renderer SDK is everything a renderer needs, and the protocol definitions
 the host shares. Renderer authors import it from
 [`@githubnext/projections`](../../sdk/README.md): `/renderer` exports every
 module below except `/react`, `/vite` and `/notices`, and imports no React;
-`/renderer/react` is the React hooks, `/vite` the build, and
-`/renderer/icons.css` the icon stylesheet. This directory is the internal
+`/renderer/react` is the React hooks, `/vite` the build,
+`/renderer/icons.css` the icon stylesheet and `/renderer/fonts.css` the token
+set's fonts (see [Fonts](#fonts)). This directory is the internal
 workspace it is bundled from, `@githubnext/projections-renderer-sdk`, by module.
 It has no dependency on the host, a design system, GitHub or a bundler at run
 time. React and Vite are optional peers.
@@ -36,6 +37,19 @@ with [develop a renderer](../../../docs/guides/develop-a-renderer.md). The
 and the theme, this README each module; the
 [renderer SDK API](../../../docs/reference/renderer-sdk.md) lists every export
 with its signature.
+
+## Fonts
+
+The token set's `font-family` and `font-family-mono` start with **Projections
+Sans** and **Projections Mono**, and `fonts.css` (`/renderer/fonts.css` in
+`@githubnext/projections`) declares them, so text is drawn the same on every
+machine, including one with no fonts installed. The kit's `base.css` imports it;
+a renderer bundle inlines the fonts as data URLs, about 95 kB together, and
+`/notices` adds their licenses to its notices. `connectRenderer` posts `ready`
+once they have loaded, so a renderer lays out its first text in them. They are
+modified versions of Mona Sans and Monaspace Neon under the SIL Open Font
+License 1.1, vendored in `vendor/fonts/` with their licenses and a note of how
+they were made; `scripts/fonts.py` writes them from pinned upstream files.
 
 ## Languages
 

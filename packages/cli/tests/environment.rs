@@ -263,13 +263,15 @@ fn stopping_git_in_a_workspace_clears_the_lock_it_held() {
     git(repository.path(), &["config", "filter.slow.smudge", &smudge]);
     let cancel = runner.cancel.clone();
     let watcher = std::thread::spawn(move || {
-        while !started.exists() {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !started.exists() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
         }
         cancel.store(true, Ordering::SeqCst);
+        started.exists()
     });
     let error = runner.show("probe", &second, None).unwrap_err();
-    watcher.join().unwrap();
+    assert!(watcher.join().unwrap(), "the checkout never reached the smudge filter: {error:#}");
     assert!(format!("{error:#}").contains("index lock is cleared"), "{error:#}");
     let lock = git(&root, &["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]);
     assert!(!Path::new(&lock).exists());

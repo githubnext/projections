@@ -150,7 +150,10 @@ full rule list.
       "HOME",
       "USERPROFILE",
       "APPDATA",
-      "LOCALAPPDATA"
+      "LOCALAPPDATA",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
     ],
     "timeoutMs": 120000
   },

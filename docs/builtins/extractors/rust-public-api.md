@@ -159,6 +159,14 @@ for the complete rule list.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "RUSTUP_HOME",
+      "CARGO_HOME"
+    ]
+  },
   "extractor": "rust-public-api",
   "id": "rust-public-api",
   "inputs": {

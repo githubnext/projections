@@ -104,6 +104,14 @@ each crate.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "RUSTUP_HOME",
+      "CARGO_HOME"
+    ]
+  },
   "extractor": "cargo-dependencies",
   "id": "cargo-dependencies",
   "renderer": "dependencies",

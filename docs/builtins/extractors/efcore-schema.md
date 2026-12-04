@@ -123,6 +123,14 @@ or `HasColumnName` appears as a removal and an addition. Declare the old ID in
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "efcore-schema",
   "id": "efcore-schema",
   "inputs": {

@@ -141,6 +141,14 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "RUSTUP_HOME",
+      "CARGO_HOME"
+    ]
+  },
   "extractor": "rust-public-api",
   "id": "rust-public-api",
   "inputs": {
@@ -174,7 +182,10 @@ A definition to start from:
       "HOME",
       "USERPROFILE",
       "APPDATA",
-      "LOCALAPPDATA"
+      "LOCALAPPDATA",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
     ],
     "timeoutMs": 120000
   },
@@ -230,6 +241,14 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "RUSTUP_HOME",
+      "CARGO_HOME"
+    ]
+  },
   "extractor": "cargo-dependencies",
   "id": "cargo-dependencies",
   "renderer": "dependencies",
@@ -306,6 +325,14 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
   "renderer": "dependencies",
@@ -489,6 +516,14 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "dotnet-public-api",
   "id": "dotnet-public-api",
   "inputs": {
@@ -521,6 +556,14 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "dotnet-di",
   "id": "dotnet-di",
   "inputs": {
@@ -580,6 +623,14 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "JAVA_HOME",
+      "GRADLE_USER_HOME"
+    ]
+  },
   "extractor": "spring-di",
   "id": "spring-di",
   "renderer": "dependency-injection",
@@ -637,6 +688,14 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "efcore-schema",
   "id": "efcore-schema",
   "inputs": {

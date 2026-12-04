@@ -163,6 +163,14 @@ for the complete rule list.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "dotnet-public-api",
   "id": "dotnet-public-api",
   "inputs": {

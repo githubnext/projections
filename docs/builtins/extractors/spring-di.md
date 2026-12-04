@@ -126,6 +126,14 @@ and zoom controls.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "JAVA_HOME",
+      "GRADLE_USER_HOME"
+    ]
+  },
   "extractor": "spring-di",
   "id": "spring-di",
   "renderer": "dependency-injection",

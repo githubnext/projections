@@ -55,10 +55,14 @@ SDK, through the context (`files`, `entry`, `read_source`), which handles every
 mode transparently. **An extractor must behave correctly in place.** In
 `in-place` mode, `root` is the user's live checkout and may contain ignored
 files (installed dependencies, build artifacts, editor files) that are not part
-of the revision. List the revision's files through the SDK or the helpers'
-`request.files()`, which handle every mode. Otherwise, list them the way Git
-does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
-`workspace` mode, and walk `root` only in `materialized` mode, whose copy has no
+of the revision. In a workspace or temporary copy, the environment's
+[prepare steps](../runner/environments.md) may also have installed dependencies
+and generated files under `root` before the extractor ran. List the revision's
+files through the SDK or the helpers' `request.files()`, which read
+`repository.files` (below) and handle every mode. Otherwise, read the list that
+`repository.files.file` names; only for a request without one, list them the way
+Git does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
+`workspace` mode, and walk `root` in `materialized` mode, whose copy has no
 `.git`. Never write into `root` except to ignored scratch or build directories.
 
 The process working directory is always the definition's project in the revision
@@ -99,6 +103,22 @@ the definition declares some, and never in `git-objects` mode. Treat these files
 as part of the revision: the SDKs' file listings (`Context::files`,
 `request.files()`) include them. An extractor that lists files with
 `git ls-files` itself should add them.
+
+`repository.files.file` names a read-only JSON file holding the examined
+revision's own files: an array of repository-relative, `/`-separated paths in
+byte order. They're what Git lists for the revision (a commit's tree; in the
+working tree, tracked files and untracked ones Git doesn't ignore), and the
+runner lists them before any prepare step runs, so installed dependencies and
+generated files are never among them, and the list is the same whether the
+revision is read in place, in a workspace or in a temporary copy. The SDKs'
+`Context::files` and `request.files()` list these, with
+`repository.buildOutputs`, within `repository.scope`. Files a prepare step left
+under `root` stay there to read by path (a TypeScript program resolving
+`node_modules`, for example), but they're not part of the revision; generated
+files an extractor should treat as input reach it only as
+[build outputs](../runner/execution.md#build-outputs). The runner gives
+`repository.files` whenever the revision is on disk; it's absent in
+`git-objects` mode, where the Git tree is the list.
 
 `repository.checkout` points to where the repository's dependencies
 (`node_modules`, a virtual environment) and toolchain configuration are

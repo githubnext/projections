@@ -166,6 +166,42 @@ fn a_materialization_is_every_file_under_its_root() {
 }
 
 #[test]
+fn the_runners_list_taken_before_prepare_is_the_revisions_files_in_every_mode() {
+    let (root, _) = repository();
+    // Prepare steps installed dependencies and generated a file Git doesn't ignore.
+    fs::create_dir_all(root.path().join("node_modules/x")).unwrap();
+    fs::write(root.path().join("node_modules/x/index.js"), "installed").unwrap();
+    fs::write(root.path().join("generated.txt"), "generated").unwrap();
+    let listing = tempfile::NamedTempFile::new().unwrap();
+    fs::write(listing.path(), r#"[".gitignore", "src/b.json", "a.txt"]"#).unwrap();
+    for mode in ["in-place", "workspace", "materialized"] {
+        let cx = Context::new(
+            "t",
+            request(json!({"mode": mode, "root": root.path(), "files": {"file": listing.path()}})),
+        )
+        .unwrap();
+        assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "src/b.json"], "{mode}");
+        // Prepare output stays on disk, to read by path.
+        assert_eq!(fs::read_to_string(cx.root().join("node_modules/x/index.js")).unwrap(), "installed");
+    }
+    // Generated files join it only as declared build outputs.
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "workspace", "root": root.path(), "files": {"file": listing.path()}, "buildOutputs": ["generated.txt"]})),
+    )
+    .unwrap();
+    assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "generated.txt", "src/b.json"]);
+    assert_eq!(cx.read_source("generated.txt").unwrap(), "generated");
+    fs::write(listing.path(), r#"["../outside"]"#).unwrap();
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "in-place", "root": root.path(), "files": {"file": listing.path()}})),
+    )
+    .unwrap();
+    assert!(cx.files().is_err());
+}
+
+#[test]
 fn a_declared_input_the_revision_lacks_is_recorded_as_missing_however_it_is_read() {
     let (root, tree) = repository();
     let from_objects = objects(root.path(), &tree, None);

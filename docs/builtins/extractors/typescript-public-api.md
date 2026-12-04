@@ -39,15 +39,16 @@ have much to show. For other languages, see
 ## How `explore` proposes it
 
 `projections explore` proposes one definition per package that declares its API
-(`exports`, `types`, or `typings`) beside a tsconfig. It checks the package's
-tsconfig files and any referenced by a solution tsconfig, preferring the one
-whose `include` covers the entry points and breaking ties by fewest tests. When
-an entry point isn't committed or isn't in that tsconfig's program, or the
-tsconfig also includes tests or scripts that may not compile on their own, the
-proposal sets `inputs.entrypoints` to each subpath's source: the file the
-tsconfig builds the entry point from, the one `typesVersions` maps it to, or the
-same path under `src/`. If a subpath has several sources or a pattern export
-matches nothing, it reports that entry points are needed instead.
+(`exports`, `types`, or `typings`) beside a tsconfig, except a `private` package
+nothing in the repository depends on, such as an app or a test suite. It checks
+the package's tsconfig files and any referenced by a solution tsconfig,
+preferring the one whose `include` covers the entry points and breaking ties by
+fewest tests. When an entry point isn't committed or isn't in that tsconfig's
+program, or the tsconfig also includes tests or scripts that may not compile on
+their own, the proposal sets `inputs.entrypoints` to each subpath's source: the
+file the tsconfig builds the entry point from, the one `typesVersions` maps it
+to, or the same path under `src/`. If a subpath has several sources or a pattern
+export matches nothing, it reports that entry points are needed instead.
 `execution.timeoutMs` is two minutes plus a tenth of a second per included
 source, up to five minutes. Proposals also note when TypeScript isn't installed
 or when the repository uses TypeScript 7's native compiler without

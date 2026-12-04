@@ -55,10 +55,11 @@ SDK, through the context (`files`, `entry`, `read_source`), which handles every
 mode transparently. **An extractor must behave correctly in place.** In
 `in-place` mode, `root` is the user's live checkout and may contain ignored
 files (installed dependencies, build artifacts, editor files) that are not part
-of the revision. List files the way Git does
-(`git ls-files --cached --others --exclude-standard`) or through the SDK instead
-of walking the directory, and never write into `root` except to ignored scratch
-or build directories.
+of the revision. List the revision's files through the SDK or the helpers'
+`request.files()`, which handle every mode. Otherwise, list them the way Git
+does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
+`workspace` mode, and walk `root` only in `materialized` mode, whose copy has no
+`.git`. Never write into `root` except to ignored scratch or build directories.
 
 The process working directory is always the definition's project in the revision
 that supplied the projection definition, so relative command paths in

@@ -248,8 +248,9 @@ fn starter_code_passes_strict_linters() {
         for (number, line) in template.lines().enumerate() {
             let code = line.split("//").next().unwrap_or_default();
             assert!(!asserted.is_match(code), "{name}:{}: a non-null assertion: {line}", number + 1);
+            // A suppression directive is a comment, so the whole line is checked for it.
             assert!(
-                !code.contains("as any") && !code.contains("@ts-ignore"),
+                !code.contains("as any") && !line.contains("@ts-ignore"),
                 "{name}:{}: {line}",
                 number + 1
             );

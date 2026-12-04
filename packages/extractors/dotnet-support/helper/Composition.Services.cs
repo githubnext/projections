@@ -1,6 +1,9 @@
 using System.Collections;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using static Projections.Dotnet.Program;
 
 namespace Projections.Dotnet;
@@ -20,11 +23,15 @@ internal static partial class Composition
     /// <summary>`KeyedService.AnyKey` of the application's DI version, when it has keyed services.</summary>
     private static object? anyKey;
 
+    private static readonly JsonSerializerOptions KeyJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     /**
      * A key's identity, or null when it has none that is stable across runs. Beyond
-     * scalars, a composite key (such as a record) is identified by its public instance
-     * properties when each of them has a stable identity itself; a key without one
-     * is never rendered with its hash code or reference.
+     * scalars, a composite key is identified by every instance field, as a JSON
+     * object so no value can be mistaken for a delimiter, but only when its type
+     * compares by exactly those fields: a struct with the default equality, or a
+     * record. A key compared by reference (or by custom equality) has no identity
+     * that tells its instances apart the way the container does.
      */
     private static string? KeyId(object? key, int depth = 0)
     {
@@ -33,22 +40,31 @@ internal static partial class Composition
         if (key is Type type) return "type:" + TypeId(type);
         if (key is string or bool or char or byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal or Guid || key.GetType().IsEnum)
             return TypeId(key.GetType()) + ":" + Convert.ToString(key, CultureInfo.InvariantCulture);
-        if (depth >= 4 || key is Delegate or IEnumerable) return null;
-        var properties = key.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(property => property.CanRead && property.GetIndexParameters().Length == 0)
-            .OrderBy(property => property.Name, StringComparer.Ordinal).ToArray();
-        if (properties.Length == 0) return null;
-        var parts = new List<string>(properties.Length);
-        foreach (var property in properties)
-        {
-            object? value;
-            try { value = property.GetValue(key); }
-            catch (TargetInvocationException) { return null; }
-            if (KeyId(value, depth + 1) is not { } part) return null;
-            parts.Add(property.Name + "=" + part);
-        }
-        return TypeId(key.GetType()) + "{" + string.Join(",", parts) + "}";
+        if (depth >= 4 || !ComparedByFields(key.GetType())) return null;
+        var fields = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        for (var declaring = key.GetType(); declaring is not null && declaring != typeof(object) && declaring != typeof(ValueType); declaring = declaring.BaseType)
+            foreach (var field in declaring.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+                if (KeyId(field.GetValue(key), depth + 1) is not { } part || !fields.TryAdd(FieldName(field), part)) return null;
+        return TypeId(key.GetType()) + JsonSerializer.Serialize(fields, KeyJson);
     }
+
+    /// <summary>
+    /// Whether equal instances of `type` are exactly those with equal fields: a struct
+    /// that keeps `ValueType.Equals`, or a record, whose compiler-generated equality
+    /// compares every field.
+    /// </summary>
+    private static bool ComparedByFields(Type type)
+    {
+        var equals = type.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance, [typeof(object)]);
+        if (equals is null) return false;
+        if (type.IsValueType && equals.DeclaringType == typeof(ValueType)) return true;
+        return equals.DeclaringType == type && equals.IsDefined(typeof(CompilerGeneratedAttribute), false);
+    }
+
+    /// <summary>A field's name, or its property's for an auto-property's backing field.</summary>
+    private static string FieldName(FieldInfo field) =>
+        field.Name.StartsWith('<') && field.Name.EndsWith(">k__BackingField", StringComparison.Ordinal)
+            ? field.Name[1..^">k__BackingField".Length] : field.Name;
 
     /**
      * The container picks a constructor by resolvability, so inference has to use the

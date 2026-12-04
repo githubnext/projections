@@ -379,7 +379,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         .iter()
         .filter(|node| node["kind"] == "registration")
         .collect();
-    assert_eq!(registrations.len(), 10);
+    assert_eq!(registrations.len(), 12);
     assert_eq!(
         registrations
             .iter()
@@ -392,14 +392,21 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .iter()
             .filter(|node| node["data"]["keyed"].as_bool().unwrap_or(false) || node["data"]["keyed"].is_string())
             .count(),
-        3
+        5
     );
+    let routes: Vec<_> = items(&di, "entities")
+        .iter()
+        .filter(|node| node["kind"] == "service")
+        .filter_map(|node| node["data"]["key"].as_str())
+        .filter(|key| key.starts_with("Fixture:Fixture.Route"))
+        .collect();
     assert!(
-        items(&di, "entities").iter().any(|node| node["kind"] == "service"
-            && node["data"]["key"]
-                == "Fixture:Fixture.Route{Instance=System.Private.CoreLib:System.String:primary,Name=System.Private.CoreLib:System.String:orders}"),
-        "a composite key is identified by its properties"
+        routes.contains(
+            &r#"Fixture:Fixture.Route{"Instance":"System.Private.CoreLib:System.String:primary","Name":"System.Private.CoreLib:System.String:orders"}"#
+        ),
+        "a record key is identified by its fields: {routes:?}"
     );
+    assert_eq!(routes.len(), 3, "unequal keys never share an identity: {routes:?}");
     assert_eq!(
         di["metadata"]["unidentifiedKeyedRegistrations"],
         json!(["Fixture:Fixture.IMessage keyed by Fixture:Fixture.OpaqueKey"]),

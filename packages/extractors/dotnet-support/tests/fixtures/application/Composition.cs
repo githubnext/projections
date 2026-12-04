@@ -22,10 +22,11 @@ public sealed class Greeter : IGreeter
 }
 public enum Status : byte { Ready = 1, Done = 2 }
 public readonly record struct Identifier(int Value);
-// Service keys like Microsoft.Extensions.Http.Resilience's HttpKey: identified by their properties.
+// Service keys like Microsoft.Extensions.Http.Resilience's HttpKey: identified by their fields.
 public readonly record struct Route(string Name, string Instance);
-// A key with no stable identity: its registration is skipped rather than failing extraction.
-public sealed class OpaqueKey { }
+// A key compared by reference has no stable identity, whatever its properties: its registrations
+// are skipped rather than failing extraction or merging two distinct keys.
+public sealed class OpaqueKey { public string Name => "same"; }
 public delegate TResult Transform<in T, out TResult>(T value);
 
 public class PublicApi<T> where T : class, new()
@@ -65,6 +66,10 @@ public static class Composition
         services.AddKeyedSingleton<IMessage, Message>("blue");
         services.AddKeyedTransient<IMessage>("factory", (_, _) => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddKeyedSingleton<IMessage, Message>(new Route("orders", "primary"));
+        // Unequal keys whose values hold the delimiters a naive rendering would use.
+        services.AddKeyedSingleton<IMessage, Message>(new Route("z", "x,Name=System.Private.CoreLib:System.String:y"));
+        services.AddKeyedSingleton<IMessage, Message>(new Route("y,Name=System.Private.CoreLib:System.String:z", "x"));
+        services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddSingleton(new Message());

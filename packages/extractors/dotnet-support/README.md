@@ -324,10 +324,10 @@ assemblies, including its dependency injection, from the installed framework.
   `metadata.unconstructableImplementations`. Keyed services require the
   application's Microsoft.Extensions.DependencyInjection 8 or newer; earlier
   versions report every registration as unkeyed. Supported stable keys are
-  primitives, enums, Guid, Type and `KeyedService.AnyKey`, and composite keys
-  such as records whose public instance properties are all stable keys
-  themselves, identified by those properties. A registration whose key has no
-  stable identity is skipped and listed in
+  primitives, enums, Guid, Type and `KeyedService.AnyKey`, and records and
+  structs with default equality whose fields are all stable keys themselves,
+  identified by those fields. A key compared by reference or by custom equality
+  has no stable identity: its registration is skipped and listed in
   `metadata.unidentifiedKeyedRegistrations`. A service resolved manually through
   `IServiceProvider` will not appear as a constructor dependency; an offline
   pre-exported extraction can explicitly declare an implementation-to-service

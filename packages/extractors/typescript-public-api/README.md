@@ -74,15 +74,17 @@ in another package; an alias names a union or intersection too. An unexported
 type alias, interface, class or enum declared in the same package is expanded up
 to 320 characters so changes to a function's internal return interface remain
 observable; longer expansions are written by name. Anonymous object types are
-expanded. Members keyed by a unique symbol use the symbol
-(`[ Symbol . iterator ]`) rather than the compiler's internal symbol ID, which
-changes after unrelated edits. Private fields, private methods, `#private`
-members and all implementation bodies are excluded. Class export entities retain
-`data.contract.native.nominalBrand` and `staticNominalBrand` markers for private
-instance/static members, including `#private`, so adding nominal branding
-changes the API without revealing private names, types or bodies. Protected
-members remain because they affect subclass consumers. Source evidence can
-change without semantic equality changing.
+expanded. A value's own type is written `typeof` it for a module, class or enum
+(`typeof globalThis`, a class's constructor) and expanded for a function or
+member, never written as the value's name. Members keyed by a unique symbol use
+the symbol (`[ Symbol . iterator ]`) rather than the compiler's internal symbol
+ID, which changes after unrelated edits. Private fields, private methods,
+`#private` members and all implementation bodies are excluded. Class export
+entities retain `data.contract.native.nominalBrand` and `staticNominalBrand`
+markers for private instance/static members, including `#private`, so adding
+nominal branding changes the API without revealing private names, types or
+bodies. Protected members remain because they affect subclass consumers. Source
+evidence can change without semantic equality changing.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

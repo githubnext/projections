@@ -2759,7 +2759,7 @@ fills any a host omits with these defaults).
 ### `token`
 
 ```ts
-token: { "chart": { (index: number): string }; "color": { (name: ColorTokenName): string }; "fontSize": { (step: FontSizeStep): string }; "fontWeight": { (step: FontWeightStep): string }; "radius": { (step: RadiusStep): string }; "space": { (step: SpaceStep): string }; "var": tokenVar }
+token: { "chart": { (index: number): string }; "color": { (name: ColorTokenName): string }; "fontSize": { (step: FontSizeStep): string }; "fontWeight": { (step: FontWeightStep): string }; "radius": { (step: RadiusStep): string }; "space": { (step: SpaceStep): string }; "var": { (name: ThemeTokenName): string } }
 ```
 
 Theme tokens as CSS values, typed so a name that isn't a token doesn't compile. Prefer the kit's components and

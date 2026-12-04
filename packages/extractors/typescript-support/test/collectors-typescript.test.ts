@@ -293,6 +293,39 @@ test("members keyed by unique symbols are named by the symbol, never by the comp
   assert.deepEqual(labels('Keys'), ['[ key ]', '[ key ]'])
   assert.equal((await compareExtractions(before, after)).changed, false)
 })
+test("a member's own type is its signature, and a value's type is spelled typeof it", async t => {
+  const files = (extra: string): Record<string, string> => ({
+    'index.ts': `${extra}
+      import {Emitter} from "emitter";
+      export class Stream extends Emitter { read(): void {} }
+      export function target(): typeof globalThis { return globalThis }
+      export const Constructor: typeof Stream = Stream;`,
+    // As a declaration file declares a method keyed by a class's unique symbol (Node's \`captureRejectionSymbol\`).
+    'node_modules/emitter/package.json': JSON.stringify({name: 'emitter', types: './index.d.ts'}),
+    'node_modules/emitter/index.d.ts': `export declare class Emitter {
+      static readonly captureRejection: unique symbol;
+      [Emitter.captureRejection]?(error: Error): void;
+    }`,
+  })
+  const collect = async (extra: string) => {
+    const context = await fixture(t, files(extra), 'typescript-public-api')
+    context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+    return collectTypeScript(context)
+  }
+  const state = await collect('')
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.doesNotMatch(await canonicalize(state), /__@/u)
+  assert.equal(signature('[ Emitter . captureRejection ]'), '"[ Emitter . captureRejection ]"?: undefined | { (error: Error): void }')
+  assert.equal(signature('target'), 'target(): typeof globalThis')
+  assert.equal(signature('Constructor'), 'Constructor: typeof Stream')
+  // More symbols declared first shift the compiler's ids, which must not change the API.
+  const shifted = await collect('declare const a: unique symbol; declare const b: unique symbol;')
+  assert.equal((await compareExtractions(state, shifted)).changed, false)
+})
 test('recursive generic instantiations are spelled by reference instead of expanded without end', async t => {
   const context = await fixture(
     t,
@@ -525,6 +558,21 @@ test('unbuilt output entry points map back to source through the tsconfig layout
       ),
     ),
     /\x60dist\/index\.d\.mts\x60 for \x60library\x60 \(\x60\.\x60\) is build output.*\{"\.": "src\/index\.ts"\}/u,
+  )
+})
+test('a wildcard export skips files that are not modules, such as an ambient global.d.ts', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'library', exports: {'./*': './src/*.ts'}}),
+      'src/global.d.ts': 'interface Window { custom: string }',
+      'src/one.ts': 'export const one: number = 1;',
+    },
+    'typescript-public-api',
+  )
+  assert.deepEqual(
+    (await collectTypeScript(context)).entities.map(node => [node.label, node.data?.subpath]),
+    [['one', './one']],
   )
 })
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {

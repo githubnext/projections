@@ -1564,7 +1564,7 @@
   },
   "packages/renderers/api/src/model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/api/src/signature-view.tsx": {

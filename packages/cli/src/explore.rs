@@ -12,6 +12,7 @@ use std::path::Path;
 
 mod django;
 mod dotnet;
+mod evidence;
 mod named;
 mod spring;
 mod typescript;
@@ -144,7 +145,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         };
         let id = descriptor["id"].as_str().unwrap_or_default();
-        if django::excluded(id, root, &files) || spring::excluded(id, root, &files, &matched) {
+        if evidence::lacking(id, root, &files, &matched) {
             continue;
         }
         if id == typescript::EXTRACTOR {

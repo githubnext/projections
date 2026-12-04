@@ -13,6 +13,7 @@ use std::path::Path;
 mod django;
 mod dotnet;
 mod named;
+mod rust;
 mod typescript;
 mod vendored;
 
@@ -154,7 +155,9 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(per_file(descriptor, input, &matched, &authored));
             continue;
         }
-        if let Some(found) = dotnet::candidates(descriptor, &matched, &files, &authored) {
+        if let Some(found) =
+            dotnet::candidates(descriptor, &matched, &files, &authored).or_else(|| rust::candidates(root, descriptor, &files, &authored))
+        {
             specific.extend(found);
             continue;
         }

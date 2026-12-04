@@ -265,7 +265,7 @@ impl Runner {
                     node: node.as_deref(),
                 },
             )
-            .map_err(timeout_advice)?
+            .map_err(|error| self.timeout_advice(definition, error))?
         } else {
             if let Some(directory) = python.as_deref().and_then(Path::to_str) {
                 crate::python::prepend(&mut environment, directory, crate::python::SEPARATOR);
@@ -283,7 +283,7 @@ impl Runner {
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
             self.run_argv(argv, &directory, Some(&serde_json::to_string(&request)?), timeout, &environment)
-                .map_err(timeout_advice)
+                .map_err(|error| self.timeout_advice(definition, error))
                 .map_err(|error| start_advice(definition, error))
                 .map_err(|error| super::temporary::disk_advice(error, &parent))?
         };
@@ -382,20 +382,6 @@ impl Runner {
     }
 }
 
-/// An extractor that ran past its timeout says which setting gives it longer.
-fn timeout_advice(error: anyhow::Error) -> anyhow::Error {
-    match error.downcast::<super::ProcessFailure>() {
-        Ok(mut failure) if failure.timed_out => {
-            failure.message.push_str(&format!(
-                ". Give it longer with the definition's execution.timeoutMs (at most {MAX_TIMEOUT_MS}), or read less with execution.scope"
-            ));
-            failure.into()
-        }
-        Ok(failure) => failure.into(),
-        Err(error) => error,
-    }
-}
-
 /// A relative extractor command that couldn't start says where it runs from:
 /// the definition's project in the revision that supplied the definition,
 /// which holds no file Git ignores, such as a virtual environment.
@@ -413,7 +399,7 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
 }
 
 /// The longest `execution.timeoutMs` a definition may set.
-const MAX_TIMEOUT_MS: u64 = 300_000;
+pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
 
 /// The determinism class that applies to a definition: a custom extractor's
 /// declared class (default `environmental`); a built-in's declared class, or a

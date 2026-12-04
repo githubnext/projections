@@ -126,6 +126,9 @@ table, where the details panel shows the comparator's summary.
 
 ```json
 {
+  "execution": {
+    "timeoutMs": 120000
+  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",

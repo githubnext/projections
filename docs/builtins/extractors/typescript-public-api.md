@@ -36,6 +36,24 @@ have much to show. For other languages, see
 [`rust-public-api`](rust-public-api.md), [`go-public-api`](go-public-api.md), or
 [`dotnet-public-api`](dotnet-public-api.md).
 
+## How `explore` proposes it
+
+`projections explore` proposes one definition per package that declares its API
+(`exports`, `types`, or `typings`) beside a tsconfig. It checks the package's
+tsconfig files and any referenced by a solution tsconfig, preferring the one
+whose `include` covers the entry points, breaking ties by fewest tests. If an
+entry point is uncommitted build output not built from an included source, it
+sets `inputs.entrypoints` to the matching source under `src/` or says entry
+points are needed. `execution.timeoutMs` is two minutes plus a tenth of a second
+per included source, up to five minutes. Proposals also note when TypeScript
+isn't installed, or when the repository uses TypeScript 7's native compiler
+without `@typescript/typescript6` beside it.
+
+If Node runs out of memory checking the program, the error reports it. Narrow
+the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
+set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
+`execution.environment`.
+
 ## What it reads
 
 - **Entry points.** If `inputs.entrypoints` is set, it reads either an array of
@@ -165,6 +183,9 @@ for the complete rule list.
 
 ```json
 {
+  "execution": {
+    "timeoutMs": 120000
+  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",

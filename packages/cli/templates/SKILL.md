@@ -659,6 +659,67 @@ animated from the same view if time allows. The starter does this:
   `diff-changes`, `diff-neutral`, `diff-clipping`, `stable-layout` and
   `status-text` checks hold the diff to these rules.
 
+**Fold what didn't change, from the first version.** Most of a real
+comparison is unchanged: drawn whole, a small change is lost in thousands of
+pixels of the rest of the system, and `--focus changes` only moves the view
+to it, leaving everything drawn. The host's Changes scope shows a comparison's
+changes and the items around them, and comparisons open on it, but only in a
+renderer that declares it honors the scope (`changesScope`); any other opens
+on All, everything. Pick one way in the first version:
+
+- Cards or a canvas: `scope: {layout: 'subset'}` in `src/view.tsx`'s
+  `options`. In every mode, diff included, the kit gives `View` a `model` of
+  only what the scope shows, so the layout shrinks to the change, and declares
+  `changesScope` for you. The starter does this. `parts: 'whole'` keeps a
+  shown item's contained parts, for a card that draws them inside it.
+- A list: fold each run of items the scope leaves out into one row that opens
+  in place, with `useFolds` and `Fold` from `/kit/react`, and declare
+  `capabilities: {changesScope: true}` in `rendererConfig`. Fold the union
+  (`diffModel`), so both revisions fold alike, and fold the same way in every
+  mode the scope reaches. Without a scope (All, or one extraction) `useFolds`
+  lists every item:
+
+  ```tsx
+  const diff = useMemo(() => diffModel(props.model), [props.model])
+  const {entries, expand, collapse} = useFolds(diff.entities, item => item.id, props.scope)
+  return (
+    <ContentView>
+      <Stack>
+        {entries.map(entry =>
+          entry.type === 'fold' ? (
+            // "12 unchanged services": `Fold` adds "unchanged" to the noun itself.
+            <Fold
+              key={`fold:${entry.key}`}
+              count={entry.items.length}
+              noun="services"
+              open={entry.open}
+              onToggle={() => (entry.open ? collapse : expand)(entry.key)}
+            />
+          ) : (
+            <EntityCard
+              key={entry.item.id}
+              id={entry.item.id}
+              label={entry.item.entity.label}
+              selected={props.selectedId === entry.item.id}
+              onSelect={props.onSelect}
+              change={entry.item.row}
+              mark={entry.item.change}
+              emphasis={props.emphasis(entry.item.row)}
+            />
+          ),
+        )}
+      </Stack>
+    </ContentView>
+  )
+  ```
+
+- A table: `DataTable` with `useTableProps(props)` folds its rows already;
+  declare `capabilities: {changesScope: true}`.
+
+The drawn comparison (`projections compare … --png`) opens on the Changes
+scope; check that the change is easy to find in it, and that the viewer's All
+still draws everything.
+
 The renderer has no entry of its own: `vite.config.ts`
 (`rendererConfig({view: 'src/view.tsx', …})`) declares its capabilities once
 (above), and the build generates the entry that mounts `src/view.tsx`'s `View` with

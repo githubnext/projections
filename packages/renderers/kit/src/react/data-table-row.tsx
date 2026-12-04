@@ -74,16 +74,11 @@ export function Row<T>({
       style={style}
     >
       {columns.map((column, index) => {
-        const read = (version: T) => {
-          const content = column.render ? column.render(version) : formatted(column.value?.(version), locale)
-          return column.font === 'code' && shown(content) ? (
-            <span className="pk-table-code" {...identifierAttributes}>
-              {content}
-            </span>
-          ) : (
-            content
-          )
-        }
+        // A code column's font is the font of the element its text is trimmed to the capitals of (the cell's text, a
+        // pill's label), so the capitals it centres are the ones drawn.
+        const code = column.font === 'code'
+        const identifier = code ? identifierAttributes : {}
+        const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
         // Each version in its own tone, so a cell's reserved width holds when the tone changes with the version.
         const toned = (version: T) => {
           const content = read(version)
@@ -99,7 +94,7 @@ export function Row<T>({
             ? column.changed(row.before, row.after)
             : column.value !== undefined && !Object.is(column.value(row.before), column.value(row.after)))
         let content: ReactNode
-        if (differs && diff) content = <ValueChange layout="inline" before={toned(row.before!)} after={toned(row.after!)} />
+        if (differs && diff) content = <ValueChange layout="inline" code={code} before={toned(row.before!)} after={toned(row.after!)} />
         else if (differs && emphasis > 0)
         // The version shown, as a pill in its side's hue while the change is emphasized; at the endpoints, plain text
         // exactly as an unchanged cell draws it.
@@ -107,10 +102,18 @@ export function Row<T>({
           content = (
             <span className="pk-change-pill pk-table-value" data-change={side === 'before' ? 'removed' : 'added'}>
               <span className="sr-only">{side === 'before' ? 'was ' : 'now '}</span>
+              <span className="pk-label" {...identifier}>
+                {toned(item)}
+              </span>
+            </span>
+          )
+        } else {
+          content = (
+            <span className={join('pk-table-text', struck && 'pk-diff-text')} {...identifier}>
               {toned(item)}
             </span>
           )
-        } else content = <span className={join('pk-table-text', struck && 'pk-diff-text')}>{toned(item)}</span>
+        }
         // Outside the diff a cell shows one version at a time; the other is laid out under it, unseen, so the column
         // keeps one width for the whole transition and nothing moves when the value switches. Every cell has the same
         // structure, changed or not.
@@ -118,7 +121,7 @@ export function Row<T>({
           content = (
             <span className="pk-table-reserve">
               {content}
-              <span className="pk-table-reserve-other" aria-hidden="true">
+              <span className="pk-table-reserve-other" aria-hidden="true" {...identifier}>
                 {toned((side === 'before' ? row.after : row.before) ?? item)}
               </span>
             </span>

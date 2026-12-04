@@ -256,7 +256,7 @@ fn extract(cx: &Context) -> Result<Value> {
             helper.join(source).display()
         );
     }
-    let scratch = Scratch::new(root, "spring")?;
+    let scratch = Scratch::temporary("spring")?;
     let (classpath, classes) = match build {
         Build::Gradle => gradle(root, &project, cx, &scratch.0, &env)?,
         Build::Maven => maven(root, &project, cx, &scratch.0, &env)?,

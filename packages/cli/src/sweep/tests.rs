@@ -299,6 +299,61 @@ fn a_change_that_only_moves_versions_is_told_apart() {
     assert!(!advice.contains("Worth a look"), "{advice}");
 }
 
+#[cfg(unix)]
+#[test]
+fn recording_a_sweep_keeps_the_cache_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let base = home.path().join("projections");
+    super::record_at(&base.join("sweeps").join("repository.json"), 20).unwrap();
+    for directory in [&base, &base.join("sweeps")] {
+        let mode = std::fs::metadata(directory).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700, "{}", directory.display());
+    }
+    // The helpers that unpack later accept the base the record created.
+    crate::cache::private_directory(&base).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let sweeps = home.path().join("projections").join("sweeps");
+    let record = sweeps.join("repository.json");
+    super::record_at(&record, 20).unwrap();
+    // As a sweep under umask 002 left it before records were private.
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o775)).unwrap();
+    let error = format!("{:#}", super::record_at(&record, 50).unwrap_err());
+    assert!(error.contains("Cannot record this sweep's range for `adopt`"), "{error}");
+    assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
+    super::record_at(&record, 50).unwrap();
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50}"#);
+}
+
+#[test]
+fn a_history_without_pull_request_numbers_says_it_looks_rebase_merged() {
+    let change = |number: Option<u64>, kind: &'static str| super::Change {
+        before: "a".repeat(40),
+        after: "b".repeat(40),
+        title: "Fix the parser".into(),
+        number,
+        kind,
+        date: "2026-12-01T00:00:00Z".into(),
+    };
+    let rebased = vec![change(None, "commit"); 3];
+    let note = super::history_note(&rebased).unwrap();
+    assert!(
+        note.starts_with("None of these 3 commits ends with the pull request that merged it (`(#N)`), so this branch looks rebase-merged"),
+        "{note}"
+    );
+    // Squash merges and merge commits name theirs; one change is too few to tell.
+    assert_eq!(super::history_note(&[change(Some(12), "commit"), change(None, "commit")]), None);
+    assert_eq!(super::history_note(&[change(None, "merge"), change(None, "merge")]), None);
+    assert_eq!(super::history_note(&[change(None, "commit")]), None);
+}
+
 #[test]
 fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
     let repository = tempfile::tempdir().unwrap();

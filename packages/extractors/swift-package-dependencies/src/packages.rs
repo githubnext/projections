@@ -87,7 +87,7 @@ fn dumped(cx: &Context, dir: &str, swift: &str) -> Result<Manifest> {
     cx.require_trust()?;
     let root = cx.root();
     let package = path(root, if dir.is_empty() { "." } else { dir }, false, false)?;
-    let scratch = Scratch::new(root, "swiftpm")?;
+    let scratch = Scratch::temporary("swiftpm")?;
     let argv = [swift, "package", "--package-path"]
         .map(str::to_owned)
         .into_iter()

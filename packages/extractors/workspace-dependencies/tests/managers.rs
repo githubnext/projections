@@ -434,3 +434,16 @@ fn two_members_with_one_name_name_both_manifests() {
         "{error}"
     );
 }
+
+#[test]
+fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
+    let scratch = Scratch::new(
+        "bom",
+        &[
+            ("package.json", r#"{"name":"x","workspaces":["packages/*"]}"#),
+            ("packages/a/package.json", "\u{feff}{\"name\":\"a\"}"),
+        ],
+    );
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    assert_eq!(entity(&extraction, "workspace:a")["label"], "a");
+}

@@ -178,8 +178,16 @@ pub fn read_source(root: &Path, relative: &str) -> Result<String> {
     String::from_utf8(content).with_context(|| format!("Cannot read UTF-8 extractor input {relative}"))
 }
 
+/// A JSON file under `root`, parsed by the Engine, ignoring a leading byte
+/// order mark as Node, npm and .NET do.
 pub fn read_json(root: &Path, relative: &str) -> Result<Value> {
-    parse_json(&read_source(root, relative)?).with_context(|| format!("Cannot read JSON input {relative}"))
+    parse_json(without_bom(&read_source(root, relative)?)).with_context(|| format!("Cannot read JSON input {relative}"))
+}
+
+/// `text` without a leading UTF-8 byte order mark, which RFC 8259 lets a JSON
+/// parser ignore and some editors write.
+pub(crate) fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
 // These globs intentionally match the original extractor grammar, not shell braces/classes.

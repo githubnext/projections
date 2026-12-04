@@ -19,10 +19,9 @@ use files::{read_static, static_response};
 /// Renderer bundles run sandboxed with an opaque origin and no network access.
 /// The policy of a page that mounts the Inspector, and of its assets (the
 /// engine and comparator Workers): its own scripts, styles and Workers;
-/// fonts from its styles' data URLs (the renderer SDK's fonts, inlined);
 /// renderer frames from its origin (sandboxed, with their own policy) or a
 /// renderer development server on loopback.
-pub const INSPECTOR_CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'";
+pub const INSPECTOR_CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'";
 pub const RENDERER_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts";
 pub(super) const CUSTOM_RENDERERS: &str = "custom-renderers/";
 

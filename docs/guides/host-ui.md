@@ -359,11 +359,12 @@ forwards those tokens into renderer frames. `./styles.css` remains available as
 an alias for `./ui.css`.
 
 **Fonts.** The UI's type stacks start with Projections Sans and Projections
-Mono, the fonts renderers draw with, then fall back to system families.
-`ui.css` doesn't load them; import the renderer SDK's `fonts.css`
-(`@githubnext/projections/renderer/fonts.css`) beside it to draw the chrome in
-them too. It points at the font files beside it; the Inspector inlines them as
-data URLs, so its policy allows `font-src data:`.
+Mono, the fonts renderers draw with, then fall back to system families. `ui.css`
+doesn't load them. To draw the chrome in them too, import the renderer SDK's
+`fonts.css` (`@githubnext/projections/renderer/fonts.css`) beside it, or add
+them with the `FontFace` API from their bytes, as the Inspector does: Chrome on
+a machine with no fonts installed fails a data-URL face declared in a linked
+stylesheet.
 
 **Surfaces and edges.** The default UI stacks the exact same elevation surfaces
 as renderers, backed by `defaultThemeTokens` in both light and dark modes

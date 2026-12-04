@@ -358,7 +358,9 @@ function bundledFontsLoading(view: Window): Promise<unknown> | undefined {
   if (!faces.length) return undefined
   return Promise.race([
     Promise.allSettled(faces.map(face => face.load())),
-    new Promise(resolve => view.setTimeout(resolve, bundledFontsTimeoutMs)),
+    new Promise(resolve => {
+      view.setTimeout(resolve, bundledFontsTimeoutMs)
+    }),
   ])
 }
 

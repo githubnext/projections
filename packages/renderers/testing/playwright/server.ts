@@ -46,7 +46,7 @@ interface RequestResult {
 
 /** The page's policy: its own scripts, styles and Workers, and renderer frames from itself or a development server. */
 const pageCsp =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'"
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'"
 const page =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Projections renderer workbench</title><link rel="stylesheet" href="/inspector/mount.css"></head><body><div id="root"></div><script type="module" src="/__projections/workbench.js"></script></body></html>'
 // Mounts the Inspector with a same-origin fetch transport (this server relays it) and the CLI's assets.

@@ -12,6 +12,8 @@ License 1.1. Both are fetched at a pinned commit and checked against a pinned SH
   by modified versions;
 - written as WOFF2, with the upstream licence texts beside them.
 
+vendor/fonts/README.md, kept by hand, says the same for the fonts' users: keep it in step with FONTS below.
+
 Same inputs and the pinned fontTools and Brotli (scripts/fonts-requirements.txt), same bytes:
 
     python3 -m venv /tmp/fonts && /tmp/fonts/bin/pip install -r packages/renderers/sdk/scripts/fonts-requirements.txt
@@ -189,41 +191,6 @@ def build(font, source):
     return {font['file']: output.getvalue(), font['license']: license_text}
 
 
-def readme(fonts):
-    lines = [
-        '# Projections Sans and Projections Mono',
-        '',
-        "The fonts the renderer SDK's `fonts.css` declares, so pictures look the same on every machine, including one",
-        'with no fonts installed. Both are Modified Versions, under the SIL Open Font License 1.1, of fonts by GitHub:',
-        '',
-    ]
-    for font in fonts:
-        axes = ', '.join(
-            f'{tag} {value[0]}-{value[2]}' if isinstance(value, tuple) else f'{tag} pinned at {value}'
-            for tag, value in font['axes'].items()
-        )
-        lines += [
-            f"- `{font['file']}`, **{font['name']}**, is {font['upstream']} from",
-            f"  https://github.com/{font['repository']} at `{font['commit']}`",
-            f"  (`{font['path']}`, SHA-256 `{font['sha256']}`). Licence: `{font['license']}`, the upstream",
-            f"  `{font['license_path']}`.",
-            f'  Axes: {axes}.',
-        ]
-    lines += [
-        '',
-        'Each was instanced (every axis but weight pinned, weight limited to the 400-700 the product uses), subset to',
-        "the Latin, punctuation and symbols the product draws (box drawing too in the monospace face) and to the OpenType",
-        'features it uses, stripped of hinting, renamed and written as WOFF2. They are renamed because the licence',
-        "reserves the upstream names (\"Mona Sans\"; \"Monaspace\" and its subfamilies) for the original versions: these",
-        'are not Mona Sans or Monaspace, and are not endorsed by their authors.',
-        '',
-        '`scripts/fonts.py` writes this directory from the pinned upstream files; with the fontTools and Brotli versions',
-        '`scripts/fonts-requirements.txt` pins, it writes the same bytes. See its docstring for how to run it.',
-        '',
-    ]
-    return '\n'.join(lines).encode()
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     parser.add_argument('--check', action='store_true', help='fail if vendor/fonts differs from what the script writes')
@@ -238,7 +205,6 @@ def main():
     files = {}
     for font in FONTS:
         files.update(build(font, source))
-    files['README.md'] = readme(FONTS)
     files['vendor.json'] = (
         json.dumps(
             {

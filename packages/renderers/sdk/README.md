@@ -8,12 +8,12 @@ The renderer SDK is everything a renderer needs, and the protocol definitions
 the host shares. Renderer authors import it from
 [`@githubnext/projections`](../../sdk/README.md): `/renderer` exports every
 module below except `/react`, `/vite` and `/notices`, and imports no React;
-`/renderer/react` is the React hooks, `/vite` the build,
-`/renderer/icons.css` the icon stylesheet and `/renderer/fonts.css` the token
-set's fonts (see [Fonts](#fonts)). This directory is the internal
-workspace it is bundled from, `@githubnext/projections-renderer-sdk`, by module.
-It has no dependency on the host, a design system, GitHub or a bundler at run
-time. React and Vite are optional peers.
+`/renderer/react` is the React hooks, `/vite` the build, `/renderer/icons.css`
+the icon stylesheet and `/renderer/fonts.css` the token set's fonts (see
+[Fonts](#fonts)). This directory is the internal workspace it is bundled from,
+`@githubnext/projections-renderer-sdk`, by module. It has no dependency on the
+host, a design system, GitHub or a bundler at run time. React and Vite are
+optional peers.
 
 <!-- prettier-ignore -->
 | Entry | Contents |

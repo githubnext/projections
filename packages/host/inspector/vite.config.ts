@@ -48,9 +48,6 @@ export default defineConfig({
   build: {
     outDir,
     emptyOutDir: true,
-    // The renderer SDK's fonts as data URLs: `mount.css` gathers the bundle's stylesheets at another path than theirs,
-    // where a relative URL to an emitted file would no longer resolve.
-    assetsInlineLimit: file => (file.endsWith('.woff2') ? true : undefined),
     rollupOptions: {
       // The mountable bundle hosts embed: `mount.js` keeps its exports, with its styles in `mount.css`. There is no page.
       input: {mount: fileURLToPath(new URL('./src/bundle.ts', import.meta.url))},

@@ -37,6 +37,9 @@ const DESIGN_TIME: [&str; 5] = [
 /// project directory, used by the host and design-time conventions.
 const COMPOSITION: [&str; 3] = ["-t:Build", "-getProperty:TargetPath", "-getProperty:MSBuildProjectDirectory"];
 
+/// Turns off NuGet's vulnerability audit for extraction builds and restores.
+pub const NO_AUDIT: &str = "-p:NuGetAudit=false";
+
 /// The largest MSBuild results file the helper reads.
 const MAX_BUILD_RESULTS: u64 = 256 * 1024 * 1024;
 
@@ -126,11 +129,14 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
         }
     }
     let helper = helper(cx)?;
-    let scratch = Scratch::new(root, "dotnet")?;
+    let scratch = Scratch::temporary("dotnet")?;
     let artifacts = scratch.0.join("application");
     fs::create_dir(&artifacts)?;
     let mut dotnet = Dotnet::new(cx, &scratch.0)?;
     let flags = [
+        // An audit warning about a vulnerable package fails an older revision under
+        // TreatWarningsAsErrors, and says nothing about its structure.
+        NO_AUDIT,
         "-p:UseSharedCompilation=false",
         "-nodeReuse:false",
         "--disable-build-servers",

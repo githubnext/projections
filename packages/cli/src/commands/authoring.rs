@@ -389,7 +389,10 @@ pub fn extractor(command: Extractor) -> Result<()> {
                 .with_context(|| format!("No built-in extractor {id}; projections extractor list shows them"))?;
             if json {
                 let mut document = json!({"format": "projections.extractor", "version": 0});
-                document.as_object_mut().unwrap().extend(descriptor.as_object().cloned().unwrap_or_default());
+                document
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(descriptor.as_object().cloned().unwrap_or_default());
                 return output(&document, None, 1024 * 1024);
             }
             let mut text = format!(

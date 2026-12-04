@@ -113,6 +113,9 @@ export const CliListSchema = define(
         }),
       ),
       invalid: Type.Array(InvalidDefinitionSchema),
+      defaults: Type.Boolean({
+        description: 'Whether the projections are the built-in defaults, because the working tree defines none of its own.',
+      }),
     },
     {description: 'The projections a revision defines, read without running anything (`projections list --json`).'},
   ),
@@ -230,7 +233,9 @@ export const SweepCellSchema = define(
       changes: Type.Optional(Count),
       steps: Type.Optional(Count),
       counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
-      versionOnly: Type.Optional(Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'})),
+      versionOnly: Type.Optional(
+        Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
+      ),
       error: Type.Optional(Type.String()),
       stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
     },
@@ -493,7 +498,9 @@ export const BatchResultSchema = define(
         description:
           '`extracted` (show), `changed` or `unchanged` (compared), `head-only` or `base-only` (one revision defines it, shown alone), or `error`.',
       }),
-      projectionId: Type.Optional(annotated(Identifier, {description: "A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's."})),
+      projectionId: Type.Optional(
+        annotated(Identifier, {description: "A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's."}),
+      ),
       extraction: Type.Optional(ExtractionDocumentSchema),
       comparison: Type.Optional(ComparisonDocumentSchema),
       notices: Type.Optional(Type.Array(Type.String())),
@@ -740,32 +747,61 @@ export const cliSchemaDocuments = [
   {name: 'cli/workspaces', title: 'CLI workspace list', schema: CliWorkspacesSchema},
 ]
 
+/** A `projections.error` document: what a command run with `--json` or `--output` prints when it fails. */
 export type CliError = Static<typeof CliErrorSchema>
+/** A failure report: a stable code, the message, diagnostics, and optionally a hint and an extractor's stderr. */
 export type CliErrorReport = Static<typeof CliErrorReportSchema>
+/** One problem the engine or runner found, in a failure report or a batch result. */
 export type CliDiagnostic = Static<typeof CliDiagnosticSchema>
+/** The `projections.list` document `projections list --json` prints. */
 export type CliList = Static<typeof CliListSchema>
+/** A definition file that doesn't load, as `projections list --json` lists it. */
 export type InvalidDefinition = Static<typeof InvalidDefinitionSchema>
+/** A built-in projection `projections explore` proposes, as a trial definition. */
 export type Candidate = Static<typeof CandidateSchema>
+/** The `projections.explore` document `projections explore --list --json` prints. */
 export type CliExplore = Static<typeof CliExploreSchema>
+/** A change a sweep tries: a revision compared with the one before it. */
 export type SweepChange = Static<typeof SweepChangeSchema>
+/** One swept projection: its status and, once ready, its tally over the swept changes. */
 export type SweepProjection = Static<typeof SweepProjectionSchema>
+/** One projection on one swept change: its comparison counts, or why it failed. */
 export type SweepCell = Static<typeof SweepCellSchema>
+/** The `projections.sweep` document `projections explore --sweep --json` prints. */
 export type CliSweep = Static<typeof CliSweepSchema>
+/** The `projections.adopt` document `projections adopt --json` prints. */
 export type CliAdopt = Static<typeof CliAdoptSchema>
+/** One step of a projection's check: its status and message, and any error, details or renderer checks. */
 export type CheckStep = Static<typeof CheckStepSchema>
+/** The `projections.check` document `projections check --json` prints. */
 export type CliCheck = Static<typeof CliCheckSchema>
+/** A workspace Projections keeps for the repository, as `projections workspace list --json` lists it. */
 export type Workspace = Static<typeof WorkspaceSchema>
+/** The `projections.workspaces` document `projections workspace list --json` prints. */
 export type CliWorkspaces = Static<typeof CliWorkspacesSchema>
+/** The `projections.workspace-clean` document `projections workspace clean --json` prints. */
 export type CliWorkspaceClean = Static<typeof CliWorkspaceCleanSchema>
+/** The environment a `projections.doctor` document reports: declared, prepared and missing, and the workspace strategy. */
 export type EnvironmentReport = Static<typeof EnvironmentReportSchema>
+/** The `projections.doctor` document `projections doctor --json` prints. */
 export type CliDoctor = Static<typeof CliDoctorSchema>
+/** The `projections.prepare` document `projections prepare --json` prints. */
 export type CliPrepare = Static<typeof CliPrepareSchema>
+/** One projection's (or bookmark's) result in a `projections.batch` document. */
 export type BatchResult = Static<typeof BatchResultSchema>
+/** The `projections.batch` document `show --all`, `compare --all` and `bookmark run` print with `--json` or write with `--output`. */
 export type CliBatch = Static<typeof CliBatchSchema>
+/** The `projections.pull-request` document `projections pr --json` prints. */
 export type CliPullRequest = Static<typeof CliPullRequestSchema>
+/** A built-in extractor, as `projections extractor list --json` lists it. */
 export type ExtractorDescriptor = Static<typeof ExtractorDescriptorSchema>
+/** The `projections.extractors` document `projections extractor list --json` prints. */
 export type CliExtractors = Static<typeof CliExtractorsSchema>
+/** The `projections.extractor` document `projections extractor view --json` prints. */
 export type CliExtractor = Static<typeof CliExtractorSchema>
+/** What `projections validate --json` prints for a valid document. */
 export type CliValidation = Static<typeof CliValidationSchema>
+/** The `projections.view` document `projections view show`, `current` and `refresh` print with `--json`, or the viewer's refusal. */
 export type CliView = Static<typeof CliViewSchema>
+/** The `projections.screenshot` document `projections view screenshot --json` prints, or the viewer's refusal. */
 export type CliScreenshot = Static<typeof CliScreenshotSchema>

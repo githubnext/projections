@@ -5,7 +5,7 @@
   "description": "The projections a revision defines, read without running anything (`projections list --json`).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "revision", "projections", "invalid"],
+  "required": ["format", "version", "revision", "projections", "invalid", "defaults"],
   "properties": {
     "format": {"type": "string", "const": "projections.list"},
     "version": {"type": "number", "const": 0},
@@ -29,7 +29,11 @@
         }
       }
     },
-    "invalid": {"type": "array", "items": {"$ref": "#/$defs/invalidDefinition"}}
+    "invalid": {"type": "array", "items": {"$ref": "#/$defs/invalidDefinition"}},
+    "defaults": {
+      "description": "Whether the projections are the built-in defaults, because the working tree defines none of its own.",
+      "type": "boolean"
+    }
   },
   "$defs": {
     "definitionDiagnostic": {

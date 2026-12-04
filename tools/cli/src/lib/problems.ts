@@ -189,20 +189,36 @@ export function parseConsidered(output: string): Problem[] {
   const start = output.indexOf('{')
   const end = output.lastIndexOf('}')
   if (start < 0 || end < start) return []
-  let report: {violations?: {subject: string; metric: string; actual: number; standard: {max?: number; min?: number}}[]}
+  type Bounds = {max?: number; min?: number}
+  let report: {
+    violations?: {subject: string; metric: string; actual: number; standard: Bounds}[]
+    // Added by tools/scripts/considered.mjs: variances above their file's actual value, or that no longer apply.
+    stale?: {subject: string; metric: string; actual?: number; approved: Bounds}[]
+  }
   try {
     report = JSON.parse(output.slice(start, end + 1)) as typeof report
   } catch {
     return []
   }
-  return (report.violations ?? []).map(violation => ({
-    file: violation.subject,
-    line: undefined,
-    message:
-      violation.standard.max === undefined
-        ? `${violation.metric} is ${violation.actual}, under the minimum of ${violation.standard.min}`
-        : `${violation.metric} is ${violation.actual}, over the maximum of ${violation.standard.max}`,
-  }))
+  const lower = 'node tools/scripts/considered.mjs lower'
+  return [
+    ...(report.violations ?? []).map(violation => ({
+      file: violation.subject,
+      line: undefined,
+      message:
+        violation.standard.max === undefined
+          ? `${violation.metric} is ${violation.actual}, under the minimum of ${violation.standard.min}`
+          : `${violation.metric} is ${violation.actual}, over the maximum of ${violation.standard.max}`,
+    })),
+    ...(report.stale ?? []).map(variance => ({
+      file: variance.subject,
+      line: undefined,
+      message:
+        variance.actual === undefined
+          ? `its ${variance.metric} variance no longer applies; remove it with ${lower}`
+          : `${variance.metric} is ${variance.actual}, but its variance allows ${variance.approved.max ?? variance.approved.min}; step it down with ${lower}`,
+    })),
+  ]
 }
 
 /** The reference docs check lists stale pages indented under a heading. */

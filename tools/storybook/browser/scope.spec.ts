@@ -56,20 +56,21 @@ async function sampleMove(frame: Frame, act: () => Promise<void>): Promise<Sampl
       })
       const moving = view.hasAttribute('data-moving')
       samples.push({moving, links})
-      // Frames painted at rest since the move, for sampleMove to wait on.
+      // Frames painted at rest since the layout last changed, for sampleMove to wait on: unset until it first changes.
+      const key = JSON.stringify(samples.at(-1))
       const rest = document.documentElement.dataset
-      if (moving) rest.sampledRest = '0'
-      else if (rest.sampledRest !== undefined) rest.sampledRest = String(Number(rest.sampledRest) + 1)
+      if (samples.length > 1 && key !== JSON.stringify(samples.at(-2))) rest.sampledRest = '0'
+      else if (rest.sampledRest !== undefined && !moving) rest.sampledRest = String(Number(rest.sampledRest) + 1)
       if (window_.sampling) requestAnimationFrame(read)
     }
     delete document.documentElement.dataset.sampledRest
     requestAnimationFrame(read)
   })
   await act()
-  // Past the move: it started, ended, and a few frames more were painted at rest.
+  // Past the change, moved or jumped to, and a few frames more painted at rest.
   await expect
     .poll(async () => Number((await frame.locator('html').getAttribute('data-sampled-rest')) ?? -1), {
-      message: 'the schema moves, then rests',
+      message: 'the schema changes, then rests',
     })
     .toBeGreaterThanOrEqual(3)
   return frame.evaluate(() => {

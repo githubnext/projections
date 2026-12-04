@@ -475,26 +475,31 @@ test('the hints keep each layer on one centre line and the layers apart, whateve
 })
 
 test('a matrix value that is an object reads as its keys and values, not JSON', () => {
-  assert.equal(asText({os: 'ubuntu', otp: '27'}), 'os ubuntu · otp 27')
-  assert.equal(asText({elixir: '1.17', pair: {otp: 27}}), 'elixir 1.17 · pair otp 27')
+  assert.equal(asText({os: 'ubuntu', otp: '27'}), '{os ubuntu · otp 27}')
+  assert.equal(asText({elixir: '1.17', pair: {otp: 27}}), '{elixir 1.17 · pair {otp 27}}')
+  // The text is the value's identity in the grid, so values that differ read differently.
+  assert.notEqual(asText({node: {version: '20'}}), asText({node: 'version 20'}))
+  assert.notEqual(asText({os: 'ubuntu'}), asText('os ubuntu'))
+  assert.notEqual(asText({a: 'b · c d'}), asText({a: 'b', c: 'd'}))
+  assert.notEqual(asText({'a b': 'c'}), asText({a: 'b c'}))
   assert.equal(asText('22'), '22')
   assert.equal(asText(22), '22')
 })
 
 test('a service reads as the image it runs, each port and each variable, so a new image is a change', () => {
-  const service = (image, password) =>
+  const service = (image, variable) =>
     jobData({
       id: 'job:e2e',
       kind: 'job',
       label: 'e2e',
-      data: {services: ['postgres'], serviceContainers: {postgres: {image, ports: ['5432:5432'], env: {POSTGRES_PASSWORD: password}}}},
+      data: {services: ['postgres'], serviceContainers: {postgres: {image, ports: ['5432:5432'], env: [variable]}}},
     })
   const services = data =>
     data.services.flatMap(name => {
       const container = data.serviceContainers[name]
-      return [`${name} ${container.image}`, ...container.ports, ...container.env.map(([key, value]) => `${key}=${value}`)]
+      return [`${name} ${container.image}`, ...container.ports, ...container.env]
     })
-  assert.deepEqual(services(service('postgres:15', 'postgres')), ['postgres postgres:15', '5432:5432', 'POSTGRES_PASSWORD=postgres'])
+  assert.deepEqual(services(service('postgres:15', 'POSTGRES_PASSWORD')), ['postgres postgres:15', '5432:5432', 'POSTGRES_PASSWORD'])
   const card = changed =>
     renderToStaticMarkup(
       createElement(JobCard, {

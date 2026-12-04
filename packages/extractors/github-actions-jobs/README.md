@@ -33,9 +33,11 @@ name contains expressions.
   `{key, values}` (`branches`, `paths-ignore`, `types`, a schedule's `cron`, a
   dispatch's `inputs`…).
 - **Jobs** store what each job declares: `name`, `runsOn` and `runnerGroup`,
-  `timeoutMinutes`, `if`, `environment`, `container`, `services`, `uses` (for a
-  reusable workflow call), `steps` (`actions`, each `{action, ref, count}`, plus
-  `run` for how many steps run a command and `total`), and `matrix`.
+  `timeoutMinutes`, `if`, `environment`, `container`, `services`,
+  `serviceContainers` (each service's `image`, `ports` and the names of the
+  variables in its `env`), `uses` (for a reusable workflow call), `steps`
+  (`actions`, each `{action, ref, count}`, plus `run` for how many steps run a
+  command and `total`), and `matrix`.
 - **`matrix`** stores the strategy's `dimensions` (`{key, values}` or
   `{key, expression}`), `include`, `exclude`, `failFast`, `maxParallel`, `named`
   (the matrix keys used in the job's name, in order), and `runs` expanded

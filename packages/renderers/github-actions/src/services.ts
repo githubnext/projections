@@ -1,10 +1,10 @@
 // A job's service containers, as the extractor records them (`data.serviceContainers`).
 
-/** What one service container runs: its image, the ports it maps and the variables it sets, as written. */
+/** What one service container runs: its image and the ports it maps, as written, and the names of the variables it sets. */
 export interface ServiceContainer {
   image?: string
   ports: string[]
-  env: [string, string][]
+  env: string[]
 }
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -18,10 +18,7 @@ export function serviceContainers(value: unknown): Record<string, ServiceContain
       const container = record(item)
       const image = text(container.image)
       const ports = Array.isArray(container.ports) ? container.ports.flatMap(port => text(port) ?? []) : []
-      const env = Object.entries(record(container.env)).flatMap(([key, shown]) => {
-        const written = text(shown)
-        return written !== undefined ? [[key, written] as [string, string]] : []
-      })
+      const env = Array.isArray(container.env) ? container.env.flatMap(variable => text(variable) ?? []) : []
       return [name, {...(image !== undefined ? {image} : {}), ports, env}]
     }),
   )

@@ -58,8 +58,8 @@ function action(text: string) {
 }
 
 /**
- * Each service with the image it runs, then each port it maps and variable it sets, one item each, so a changed image,
- * port or value reads as that item changing.
+ * Each service with the image it runs, then each port it maps and variable it sets, one item each, so a changed image or
+ * port, or a variable set or no longer set, reads as that item changing.
  */
 function serviceItems(job: JobData): Item[] {
   return job.services.flatMap(name => {
@@ -67,7 +67,7 @@ function serviceItems(job: JobData): Item[] {
     return [
       {key: name, text: container?.image !== undefined ? `${name} ${container.image}` : name},
       ...(container?.ports ?? []).map(port => ({key: `${name}\u0000port ${port}`, text: `${name} port ${port}`})),
-      ...(container?.env ?? []).map(([key, value]) => ({key: `${name}\u0000env ${key}`, text: `${name} ${key}=${value}`})),
+      ...(container?.env ?? []).map(key => ({key: `${name}\u0000env ${key}`, text: `${name} sets ${key}`})),
     ]
   })
 }

@@ -138,7 +138,8 @@ pub fn details(job: &Map<String, Value>) -> Map<String, Value> {
     }
     if let Some(Value::Object(services)) = job.get("services") {
         data.insert("services".into(), json!(services.keys().collect::<Vec<_>>()));
-        // What each service container runs, so a changed image, port or variable is a change of the job.
+        // What each service container runs, so a changed image or port, or a variable set or no longer set, is a change
+        // of the job. Only a variable's name: its value may be a password.
         let containers: Map<String, Value> = services
             .iter()
             .map(|(name, service)| {
@@ -150,8 +151,7 @@ pub fn details(job: &Map<String, Value>) -> Map<String, Value> {
                     container.insert("ports".into(), json!(ports.iter().map(scalar).collect::<Vec<_>>()));
                 }
                 if let Some(Value::Object(env)) = service.get("env") {
-                    let env: Map<String, Value> = env.iter().map(|(key, value)| (key.clone(), json!(scalar(value)))).collect();
-                    container.insert("env".into(), Value::Object(env));
+                    container.insert("env".into(), json!(env.keys().collect::<Vec<_>>()));
                 }
                 (name.clone(), Value::Object(container))
             })
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(data["services"], json!(["postgres", "redis"]));
         assert_eq!(
             data["serviceContainers"],
-            json!({"postgres": {"image": "postgres:15", "ports": ["5432"], "env": {"POSTGRES_PASSWORD": "postgres"}}, "redis": {"image": "redis"}})
+            json!({"postgres": {"image": "postgres:15", "ports": ["5432"], "env": ["POSTGRES_PASSWORD"]}, "redis": {"image": "redis"}})
         );
         assert_eq!(data["timeoutMinutes"], 30);
     }

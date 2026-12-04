@@ -76,14 +76,22 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const strings = (value: unknown): string[] => list(value).filter((item): item is string => typeof item === 'string')
 const string = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
-/** A JSON value as text: a string as it is, anything else as JSON. */
+// Inside an object, a key with a space, or a string that could be read as part of the object around it, is quoted, so
+// no two values read alike: the text is the value's identity in the grid.
+const word = (text: string, spaced: boolean) =>
+  text === '' || /[{}"·]/u.test(text) || (!spaced && /\s/u.test(text)) ? JSON.stringify(text) : text
+
+/**
+ * A JSON value as text: a string as it is, an object (such as a matrix value that pairs versions) as its keys and values
+ * in braces (`{os ubuntu · otp 27}`), anything else as JSON.
+ */
 export function asText(value: unknown): string {
   if (typeof value === 'string') return value
-  // An object, such as a matrix value that pairs versions (`{os: ubuntu, otp: 27}`), as its keys and values.
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return Object.entries(value)
-      .map(([key, item]) => `${key} ${asText(item)}`)
-      .join(' · ')
+    const pairs = Object.entries(value).map(
+      ([key, item]) => `${word(key, false)} ${typeof item === 'string' ? word(item, true) : asText(item)}`,
+    )
+    return `{${pairs.join(' · ')}}`
   }
   // `JSON.stringify` gives nothing for undefined, which reads as nothing.
   return value === undefined ? '' : JSON.stringify(value)

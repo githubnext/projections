@@ -280,10 +280,9 @@ service tests validate these responses against it
   `{"files": [{"path", "before", "after", "created", "changed"}], "digest", "written", "adopted", "bookmarked", "skipped"}`,
   where `skipped` lists the changes passed over as too large to read, each
   `{"projection", "change", "changes", "reason", "message"}` (see
-  [`adopt`](commands.md)).
-  Use `dryRun` to preview; writing requires the preview's `digest` (`409` if
-  files changed since) and either an explore session or `--trust` (`403`
-  otherwise).
+  [`adopt`](commands.md)). Use `dryRun` to preview; writing requires the
+  preview's `digest` (`409` if files changed since) and either an explore
+  session or `--trust` (`403` otherwise).
 
 Viewers normally compare at viewing time: they extract each revision with jobs
 using a shared definition revision, then run the comparator fetched from

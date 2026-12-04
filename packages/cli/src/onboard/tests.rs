@@ -111,21 +111,35 @@ fn highlights_pass_over_changes_too_large_to_read() {
     let found = highlights("p", &changes, &cells, 2);
     // The most-changed readable changes, the oversized ones above them passed over.
     assert_eq!(
-        found.found.iter().map(|highlight| highlight.change.after.as_str()).collect::<Vec<_>>(),
+        found
+            .found
+            .iter()
+            .map(|highlight| highlight.change.after.as_str())
+            .collect::<Vec<_>>(),
         ["e", "a"]
     );
     let skipped: Vec<Value> = found.skipped.iter().map(bookmarks::Skipped::json).collect();
     assert_eq!(
-        skipped.iter().map(|skipped| (skipped["change"]["after"].as_str().unwrap(), skipped["reason"].as_str().unwrap())).collect::<Vec<_>>(),
+        skipped
+            .iter()
+            .map(|skipped| (skipped["change"]["after"].as_str().unwrap(), skipped["reason"].as_str().unwrap()))
+            .collect::<Vec<_>>(),
         [("b", "changes"), ("c", "steps"), ("d", "items")]
     );
     assert_eq!(skipped[0]["projection"], "p");
     assert_eq!(skipped[0]["changes"], MAX_CHANGED_ITEMS + 1);
     assert_eq!(
         skipped[0]["message"],
-        format!("it changed {} items, more than the {MAX_CHANGED_ITEMS} a readable picture shows", MAX_CHANGED_ITEMS + 1)
+        format!(
+            "it changed {} items, more than the {MAX_CHANGED_ITEMS} a readable picture shows",
+            MAX_CHANGED_ITEMS + 1
+        )
     );
-    assert!(found.skipped[1].line().starts_with("skipped c for p: its picture has 1001 steps"), "{}", found.skipped[1].line());
+    assert!(
+        found.skipped[1].line().starts_with("skipped c for p: its picture has 1001 steps"),
+        "{}",
+        found.skipped[1].line()
+    );
 
     // Only the changes ranked above the last bookmark are reported; one bookmark needs only the first readable change.
     let found = highlights("p", &changes, &cells[..2], 1);
@@ -145,7 +159,14 @@ fn bookmark_limits_are_the_renderer_sdks() {
             .lines()
             .find(|line| line.trim_start().starts_with(&format!("{name}: ")))
             .unwrap_or_else(|| panic!("rendererLimits.{name} is in frame.ts"));
-        line.split(':').nth(1).unwrap().trim().trim_end_matches(',').replace('_', "").parse::<u64>().unwrap()
+        line.split(':')
+            .nth(1)
+            .unwrap()
+            .trim()
+            .trim_end_matches(',')
+            .replace('_', "")
+            .parse::<u64>()
+            .unwrap()
     };
     assert_eq!(limit("steps"), RENDERER_STEPS);
     assert_eq!(limit("filterIds"), RENDERER_FILTER_IDS);

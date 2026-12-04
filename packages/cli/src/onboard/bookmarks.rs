@@ -48,12 +48,7 @@ impl Skipped {
 
     /// One line for standard error.
     pub fn line(&self) -> String {
-        format!(
-            "skipped {} for {}: {}",
-            self.change.label(),
-            self.projection,
-            self.message
-        )
+        format!("skipped {} for {}: {}", self.change.label(), self.projection, self.message)
     }
 }
 

@@ -84,14 +84,14 @@ projections validate /tmp/services.extraction.json
   them by sweeping `--last N` changes (spread across `--since` when given),
   defaulting to the latest `explore --sweep` range or the last 20, and writes
   the sweep's progress to standard error as `explore --sweep` does. It skips a
-  change too large to read and bookmarks the next most changed instead: one
-  that changed more than 200 items, or whose picture would have more steps
-  than a renderer may declare (`rendererLimits.steps`, 1,000) or draw more
-  items than a host can filter (`rendererLimits.filterIds`, 20,000). Each
-  skipped change is reported on standard error and, with `--json`, in
-  `skipped` as `{projection, change, changes, reason, message}`, where
-  `reason` is `changes`, `steps` or `items`. Pass `--dry-run` to preview the
-  files without writing them.
+  change too large to read and bookmarks the next most changed instead: one that
+  changed more than 200 items, or whose picture would have more steps than a
+  renderer may declare (`rendererLimits.steps`, 1,000) or draw more items than a
+  host can filter (`rendererLimits.filterIds`, 20,000). Each skipped change is
+  reported on standard error and, with `--json`, in `skipped` as
+  `{projection, change, changes, reason, message}`, where `reason` is `changes`,
+  `steps` or `items`. Pass `--dry-run` to preview the files without writing
+  them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,

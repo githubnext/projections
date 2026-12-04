@@ -168,9 +168,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
                 if found.found.is_empty() && !found.skipped.is_empty() {
-                    notes.push(format!(
-                        "{id} has no bookmarks: every change it showed was too large to read"
-                    ));
+                    notes.push(format!("{id} has no bookmarks: every change it showed was too large to read"));
                 } else if found.found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
                     notes.push(format!(
                         "{id} has no bookmarks: it failed on every one of the last {} changes: {}",

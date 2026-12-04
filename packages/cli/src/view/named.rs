@@ -87,6 +87,13 @@ impl NamedView {
         self.state.borrow().projection.clone()
     }
 
+    /// The repository projection it shows: none for a saved document, whose renderer is built already and which no
+    /// renderer build, rebuild on save or build status concerns.
+    pub fn live_projection(&self) -> Option<String> {
+        let state = self.state.borrow();
+        state.document.is_none().then(|| state.projection.clone()).flatten()
+    }
+
     pub fn is_default(&self) -> bool {
         self.name == DEFAULT_VIEWER
     }
@@ -148,7 +155,7 @@ impl NamedViews {
     pub fn shown_elsewhere(&self, projection: &str, except: &str) -> bool {
         self.all()
             .iter()
-            .any(|view| view.name != except && view.projection().as_deref() == Some(projection))
+            .any(|view| view.name != except && view.live_projection().as_deref() == Some(projection))
     }
 }
 

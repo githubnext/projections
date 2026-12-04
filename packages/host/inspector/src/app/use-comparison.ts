@@ -4,6 +4,7 @@ import {
   customRenderer,
   useComparisonPair,
   type ComparatorSource,
+  type ComputedComparison,
   type ExtractionChoice,
   type RendererEntry,
   type RendererManifest,
@@ -42,6 +43,7 @@ export function useComparison({
   choices,
   before,
   after,
+  saved,
 }: {
   api: InspectorApi | undefined
   engine: ProjectionEngine
@@ -55,6 +57,8 @@ export function useComparison({
   authorized: boolean
   trusted: boolean
   choices: ExtractionChoice[]
+  /** The presented artifact's saved comparison (see `artifactChoices`). */
+  saved?: ((before: ExtractionDocument, after: ExtractionDocument) => ComputedComparison | undefined) | undefined
   before: string
   after: string | undefined
 }) {
@@ -147,6 +151,7 @@ export function useComparison({
     customRenderer: custom,
     loadComparator,
     ...(rules ? {rules} : {}),
+    ...(saved ? {saved} : {}),
     before,
     after,
     onComparison,

@@ -322,7 +322,7 @@ fn view_url(shared: &Shared, view: &NamedView) -> String {
 
 /// The projections the viewers show, each once.
 fn shown_projections(shared: &Shared) -> Vec<String> {
-    let mut projections: Vec<String> = shared.views.all().iter().filter_map(|view| view.projection()).collect();
+    let mut projections: Vec<String> = shared.views.all().iter().filter_map(|view| view.live_projection()).collect();
     projections.sort();
     projections.dedup();
     projections

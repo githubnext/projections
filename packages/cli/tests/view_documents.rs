@@ -214,6 +214,13 @@ fn saved_documents_show_without_a_repository() {
     );
     assert_eq!(other.status, 404);
 
+    // A canvas reopening its viewer names only the viewer: it keeps showing the document.
+    shown(&["view", "show", "--viewer", "custom", "--json"]);
+    assert_eq!(
+        get(&url, "view/state?viewer=custom").json().unwrap()["document"].as_str(),
+        Some(key.as_str())
+    );
+
     // current_view says it is a document, and where its renderer came from.
     let current = projections(&["view", "current", "--viewer", "custom", "--json"]);
     let current: Value = serde_json::from_slice(&current.stdout).unwrap();

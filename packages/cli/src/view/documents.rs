@@ -151,7 +151,7 @@ fn present(shared: &Shared, view: &NamedView, opened: Opened, input: &Value, cho
     shared.touch();
     let shown = opened.shown(input, chooser);
     let key = opened.key.clone();
-    let previous = view.state.borrow().projection.clone();
+    let previous = view.live_projection();
     view.replace_document(Some(Arc::new(opened)));
     view.state.send_modify(|state| state.show_document(shown, key));
     shared.shown.send_modify(|version| *version += 1);
@@ -161,6 +161,29 @@ fn present(shared: &Shared, view: &NamedView, opened: Opened, input: &Value, cho
     {
         builds.stop(&previous);
     }
+}
+
+/// `open_projection` that names nothing to show, for a viewer that shows a document (a canvas reopening its viewer):
+/// it keeps showing it, in the mode and with the selection the input names, if any.
+pub(super) fn keep(view: &NamedView, input: &Value) -> Option<ViewState> {
+    let what = ["projection", "choice", "before", "after", "scenario", "document", "projections"];
+    if view.document().is_none() || what.iter().any(|key| !input[*key].is_null()) {
+        return None;
+    }
+    let (mode, entity) = (input["mode"].as_str(), input["entity"].as_str());
+    if mode.is_some() || entity.is_some() {
+        view.state.send_modify(|state| {
+            state.generation += 1;
+            state.reported_by = None;
+            if let Some(mode) = mode {
+                state.mode = Some(mode.to_owned());
+            }
+            if let Some(entity) = entity {
+                state.selection = Some(entity.to_owned());
+            }
+        });
+    }
+    Some(view.state.borrow().clone())
 }
 
 /// `refresh` of a viewer that shows a document: reads it (and its renderer) again, keeping its mode and selection.

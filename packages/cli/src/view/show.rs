@@ -16,6 +16,10 @@ pub(super) async fn show(shared: &Shared, view: &NamedView, input: &Value, choos
     if input["document"].is_string() {
         return super::documents::show(shared, view, input, chooser).await;
     }
+    if let Some(kept) = super::documents::keep(view, input) {
+        shared.touch();
+        return Ok(kept);
+    }
     if input["projections"].is_string() {
         return Err("projections names the folder that holds a saved document's renderer: give it with document".to_owned());
     }

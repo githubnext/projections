@@ -31,6 +31,12 @@ export interface ComparisonPairOptions {
   loadComparator?: (document: ExtractionDocument, signal: AbortSignal) => Promise<ComparatorSource>
   /** Checks and runs custom comparators (comparator files) in a sandbox. */
   rules?: RulesRuntime
+  /**
+   * A comparison already made of exactly these two extractions and checked against them (a saved artifact's, as
+   * `loadArtifact` verifies it), presented as it is rather than computed again: the comparator that made it may be
+   * another build's, or a comparator file the host doesn't have.
+   */
+  saved?: (before: ExtractionDocument, after: ExtractionDocument) => ComputedComparison | undefined
   /** Built-in renderer bundles. */
   renderers: readonly RendererEntry[]
   /**
@@ -162,6 +168,12 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     }
     const abort = new AbortController()
     const run = async () => {
+      const kept = callbacks.current.saved?.(beforeDocument, afterDocument)
+      if (kept) {
+        setComputed({inputs, outcome: {status: 'compared', before: beforeDocument, after: afterDocument, result: kept}})
+        callbacks.current.onComparison?.({...kept, before: beforeDocument, after: afterDocument})
+        return
+      }
       const declared = afterDocument.provenance.definition.comparator
       let comparator: ComparatorSource = {kind: 'default'}
       const custom = customComparator(declared)?.file

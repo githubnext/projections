@@ -108,7 +108,12 @@ pub fn renderer_revision(repo: &Path, definition: &Value, revision: &str) -> Res
     let id = definition["id"]
         .as_str()
         .context("The document's definition has no projection ID")?;
-    let at = |revision: &str| runner.renderer_file(id, revision, "renderer.json").map(|_| ());
+    // Both files: a bundle missing either never loads in the renderer frame.
+    let at = |revision: &str| {
+        RENDERER_FILES
+            .iter()
+            .try_for_each(|name| runner.renderer_file(id, revision, name).map(|_| ()))
+    };
     let error = match at(revision) {
         Ok(()) => return Ok(revision.to_owned()),
         Err(error) => error,

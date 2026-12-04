@@ -215,8 +215,11 @@ test('a comparison made by a custom comparator verifies only with its comparator
   }
   assert.deepEqual(await loadArtifact(encode(saved), {engine, rules: {bytes: rules, runtime}}), saved)
   assert.deepEqual(calls[0].options, {first: 'new'})
-  // Without the comparator file it can't be verified; another file, or a forged result, is rejected.
-  await rejects(saved, 'ARTIFACT_COMPARATOR')
+  // Without the comparator file it can't be rerun: it is kept as saved, its changes checked against its extractions.
+  assert.deepEqual((await loadArtifact(encode(saved), {engine})).comparison, saved.comparison)
+  await rejects({...saved, comparison: {...saved.comparison, changes: [], steps: []}}, 'ARTIFACT_COMPARISON')
+  await rejects({...saved, comparator: {...saved.comparator, id: 'other.comparator.yaml'}}, 'ARTIFACT_COMPARATOR')
+  // Another file, or a forged result, is rejected.
   const code = async (value, supplied) => {
     try {
       await loadArtifact(encode(value), {engine, rules: supplied})

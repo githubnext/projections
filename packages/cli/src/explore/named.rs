@@ -48,6 +48,11 @@ pub(super) fn recount(candidates: &mut [Value], authored: &[Value]) {
 
 /// The ID of the definition among `authored` that adopts candidate `id` of `extractor` with `inputs`, or null.
 fn adopted(authored: &[Value], id: &str, extractor: &str, inputs: &Value) -> Value {
+    adopted_among(&authored.iter().collect::<Vec<_>>(), id, extractor, inputs)
+}
+
+/// [`adopted`], among references to the authored definitions.
+pub(super) fn adopted_among(authored: &[&Value], id: &str, extractor: &str, inputs: &Value) -> Value {
     let wanted = target(extractor, inputs);
     authored
         .iter()
@@ -78,7 +83,34 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
             inputs.get("package")
         ]));
     }
+    if id == "spring-di" {
+        // Its project directory, which the extractor reads as the root when unset.
+        let project = inputs["project"]
+            .as_str()
+            .unwrap_or(".")
+            .trim_start_matches("./")
+            .trim_end_matches('/');
+        return Some(json!(if project.is_empty() { "." } else { project }));
+    }
     let input = extractors::per_file_input(id)
-        .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema" | "spring-di").then_some("project"))?;
+        .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;
     Some(inputs.get(input).cloned().unwrap_or(Value::Null))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_root_spring_application_is_one_target_however_its_project_is_written() {
+        let root = target("spring-di", &json!({}));
+        for inputs in [json!({"project": "."}), json!({"project": "./"}), json!({"project": ""})] {
+            assert_eq!(target("spring-di", &inputs), root, "{inputs}");
+        }
+        assert_ne!(target("spring-di", &json!({"project": "vets/"})), root);
+        assert_eq!(
+            target("spring-di", &json!({"project": "./vets/"})),
+            target("spring-di", &json!({"project": "vets"}))
+        );
+    }
 }

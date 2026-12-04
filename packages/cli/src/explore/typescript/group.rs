@@ -168,17 +168,25 @@ mod tests {
         );
 
         // An adopted package keeps its own proposal, leaving one package, which isn't a group.
-        let adopted = json!({"id": "plain", "extractor": EXTRACTOR, "inputs": {"tsconfig": "packages/plain/tsconfig.json"}});
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &[&adopted], "**/tsconfig.json", 3);
-        let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
-        assert_eq!(
-            ids,
-            [
-                "typescript-public-api-lost",
-                "typescript-public-api-other",
-                "typescript-public-api-plain"
-            ]
-        );
+        // However its definition names the tsconfig (`tsconfigs` too).
+        for inputs in [
+            json!({"tsconfig": "packages/plain/tsconfig.json"}),
+            json!({"tsconfigs": ["packages/plain/tsconfig.json"]}),
+        ] {
+            let adopted = json!({"id": "plain", "extractor": EXTRACTOR, "inputs": inputs});
+            let found = super::super::candidates(root.path(), &descriptor(), &listed, &[&adopted], "**/tsconfig.json", 3);
+            let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
+            assert_eq!(
+                ids,
+                [
+                    "typescript-public-api-lost",
+                    "typescript-public-api-other",
+                    "typescript-public-api-plain"
+                ],
+                "{inputs}"
+            );
+            assert_eq!(found[2]["adopted"], "plain");
+        }
     }
 
     #[test]

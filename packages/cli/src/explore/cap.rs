@@ -121,14 +121,13 @@ pub fn select(candidates: &[Value], changed: &[Vec<String>]) -> Capped {
         for files in changed {
             let mut hit = vec![false; group.len()];
             for file in files {
-                // A file is its innermost project's: a nested project's change isn't the one around it's.
-                if let Some((index, _)) = scopes
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, scope)| within(file, scope))
-                    .max_by_key(|(_, scope)| scope.len())
-                {
-                    hit[index] = true;
+                // A file is its innermost project's (every candidate's that reads that project): a nested project's
+                // change isn't the one around it's.
+                let innermost = scopes.iter().filter(|scope| within(file, scope)).map(|scope| scope.len()).max();
+                for (index, scope) in scopes.iter().enumerate() {
+                    if innermost == Some(scope.len()) && within(file, scope) {
+                        hit[index] = true;
+                    }
                 }
             }
             for (count, hit) in counts.iter_mut().zip(hit) {
@@ -244,5 +243,14 @@ mod tests {
         assert_eq!(capped.touched["ts-2"], 1);
         assert_eq!(capped.touched["ts-root"], 1);
         assert_eq!(capped.ids(), ["ts-4"]);
+        // Candidates reading the same project (two in one directory) are each credited with its changes.
+        let mut same: Vec<Value> = (0..5)
+            .map(|index| candidate(&format!("d-{index}"), "dotnet-public-api", &format!("src/P{index}")))
+            .collect();
+        same.insert(0, candidate("d-shared-a", "dotnet-public-api", "src/Shared"));
+        same.insert(1, candidate("d-shared-b", "dotnet-public-api", "src/Shared"));
+        let capped = select(&same, &[files(&["src/Shared/A.cs"]), files(&["src/Shared/B.cs"])]);
+        assert_eq!((capped.touched["d-shared-a"], capped.touched["d-shared-b"]), (2, 2));
+        assert_eq!(capped.ids(), ["d-3", "d-4"]);
     }
 }

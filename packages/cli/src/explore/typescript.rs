@@ -97,11 +97,9 @@ fn packages(root: &Path, descriptor: &Value, files: &[String], authored: &[&Valu
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
             definition["inputs"] = plan.inputs;
             definition["execution"]["timeoutMs"] = json!(timeout(plan.sources));
-            let tsconfig = definition["inputs"]["tsconfig"].clone();
-            let adopted = authored
-                .iter()
-                .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && item["inputs"]["tsconfig"] == tsconfig))
-                .and_then(|item| item["id"].as_str());
+            // As `named::recount` counts it, before grouping, so an adopted package keeps its own proposal.
+            let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
+            let adopted = adopted.as_str();
             let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest, "project": directory});
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;

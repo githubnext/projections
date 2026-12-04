@@ -33,12 +33,26 @@ fn uses_spring_boot(root: &Path, files: &[String], matched: &[(&str, &String)]) 
     })
 }
 
+/// Sets a `spring-di` proposal's `inputs.project` to the [`project`] its
+/// application belongs to, when there is one.
+pub(super) fn name_project(
+    definition: &mut serde_json::Value,
+    extractor: &str,
+    root: &Path,
+    files: &[String],
+    matched: &[(&str, &String)],
+) {
+    if let Some(project) = project(extractor, root, files, matched) {
+        definition["inputs"]["project"] = serde_json::json!(project);
+    }
+}
+
 /// The directory of the one Maven or Gradle project, below the root, that holds
 /// the `matched` Spring Boot application classes (every matched class when none
 /// is annotated) of the project at `root`, whose files are `files`. `None` for
 /// any other extractor, an application at the root, one outside any build, or
 /// applications in several projects.
-pub(super) fn project(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> Option<String> {
+fn project(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> Option<String> {
     if extractor != EXTRACTOR {
         return None;
     }

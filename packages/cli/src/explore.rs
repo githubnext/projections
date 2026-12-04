@@ -165,9 +165,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             "examples": matched.iter().take(EXAMPLES).map(|(_, file)| file).collect::<Vec<_>>(),
         });
         let mut definition = descriptor["template"].clone();
-        if let Some(project) = spring::project(id, root, &files, &matched) {
-            definition["inputs"]["project"] = json!(project);
-        }
+        spring::name_project(&mut definition, id, root, &files, &matched);
         if generic(&patterns) && !marked.is_empty() {
             basis["skipped"] = json!(marked.len());
             if descriptor["inputs"].get("exclude").is_some() && !exclusions.is_empty() {

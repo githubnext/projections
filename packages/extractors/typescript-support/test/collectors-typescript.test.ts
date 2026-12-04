@@ -249,6 +249,129 @@ test('callable interfaces, predicates and computed members have stable, observab
   )
   assert.equal((await compareExtractions(state, await collectTypeScript(changed))).changed, true)
 })
+test("members keyed by unique symbols are named by the symbol, never by the compiler's id for it", async t => {
+  const source = (extra: string): string => `${extra}
+    declare const captureRejection: unique symbol;
+    export interface Emitter { [captureRejection]?(error: Error): void }
+    export const keyed: Record<typeof captureRejection | typeof Symbol.asyncIterator, number> = null!;
+    export const spread = {...keyed, plain: 1};
+    export interface Extended extends Record<typeof captureRejection, number> { own: string }
+    export interface Written { "__@foo@1": number; "__@foo@2": string }
+    export interface Keys extends Record<typeof First.key | typeof Second.key, number> {}
+    declare namespace First { const key: unique symbol }
+    declare namespace Second { const key: unique symbol }`
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source('')}, 'typescript-public-api'))
+  // More symbols declared first shift the compiler's ids, which must not change the API.
+  const after = await collectTypeScript(
+    await fixture(t, {'index.ts': source('declare const a: unique symbol; declare const b: unique symbol;')}, 'typescript-public-api'),
+  )
+  const text = await canonicalize(before)
+  assert.doesNotMatch(text, /__@(?:captureRejection|asyncIterator|key)@/u)
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.label === 'spread'),
+      'signature',
+    ),
+    'spread: { "[ Symbol . asyncIterator ]": number; "[ captureRejection ]": number; "plain": number }',
+  )
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.label === 'keyed'),
+      'signature',
+    ),
+    'keyed: Record<typeof Symbol.asyncIterator | typeof captureRejection, number>',
+  )
+  assert.ok(before.entities.some(node => node.label === '[ captureRejection ]' && node.id.includes('Extended')))
+  // A written key that looks like the compiler's is kept, and distinct symbols with one name keep distinct members.
+  const labels = (parent: string): string[] =>
+    before.entities
+      .filter(node => node.kind === 'member' && node.id.includes(`${parent}:`))
+      .map(node => node.label)
+      .toSorted()
+  assert.deepEqual(labels('Written'), ['__@foo@1', '__@foo@2'])
+  assert.deepEqual(labels('Keys'), ['[ key ]', '[ key ]'])
+  assert.equal((await compareExtractions(before, after)).changed, false)
+})
+test('recursive generic instantiations are spelled by reference instead of expanded without end', async t => {
+  const context = await fixture(
+    t,
+    {
+      'index.ts': `interface Observable<T> {
+        pipe<A>(operator: (source: Observable<T>) => Observable<A>): Observable<A>;
+        window(): Observable<Observable<T>>;
+      }
+      type Json = string | number | Array<Json> | { [key: string]: Json };
+      type Nested = Array<Nested>;
+      type Growing<T> = Array<Growing<Growing<T>>>;
+      export function grow(): Growing<string> { return [] }
+      export function watch(): Observable<string> { return null! }
+      export function parse(text: string): Json { return text }
+      export const nested: Nested = [];
+      export type Names = Array<string>;
+      export function names(): Names { return [] }`,
+    },
+    'typescript-public-api',
+  )
+  const state = await collectTypeScript(context)
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(
+    signature('watch'),
+    'watch(): { "pipe"<A>(operator: { (source: Observable<string>): Observable<A> }): Observable<A>; "window"(): Observable<Observable<string>> }',
+  )
+  assert.equal(signature('parse'), 'parse(text: string): Array<Json> | number | string | { [key: string]: Json }')
+  assert.equal(signature('nested'), 'nested: Array<Nested>')
+  assert.equal(signature('grow'), 'grow(): Array<Growing<Growing<string>>>')
+  // An alias of a generic type is spelled with its own arguments (none), not the aliased type's.
+  assert.equal(signature('names'), 'names(): Names')
+})
+test("another package's declared types are named, and unexported ones expand only while short", async t => {
+  const options = '"GET" | "POST"; headers: Record<string, string>; timeout: number; retries: number; credentials: "omit" | "include"'
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          types: [],
+          module: 'ESNext',
+          moduleResolution: 'Bundler',
+          paths: {'@acme/core': ['./core/index.ts']},
+        },
+        include: ['client', 'core'],
+      }),
+      'core/package.json': JSON.stringify({name: '@acme/core', types: './index.ts'}),
+      'core/index.ts': `export interface RequestOptions { method: ${options} }
+        export type Handler = (options: RequestOptions) => Promise<string>;`,
+      'client/package.json': JSON.stringify({name: '@acme/client', types: './index.ts'}),
+      'client/index.ts': `import type {RequestOptions, Handler} from '@acme/core'
+        interface Small { id: number }
+        interface Settings { base: string; options: RequestOptions; onError(error: Error, attempt: number, options: RequestOptions): boolean;
+          hooks: { before: Array<(options: RequestOptions) => void>; after: Array<(options: RequestOptions, body: string) => void> };
+          labels: Record<string, string>; level: "debug" | "info" | "warn" | "error"; retry: { limit: number; delay: number; backoff: "linear" | "exponential" } }
+        type Level = ${Array.from({length: 40}, (_, index) => `"level-${index}"`).join(' | ')};
+        export function create(settings: Settings, handler: Handler): Small { return {id: 1} }
+        export function log(level: Level): void {}`,
+    },
+    'typescript-public-api',
+    {entrypoints: {'.': 'client/index.ts'}},
+  )
+  const state = await collectTypeScript(context)
+  const create = state.entities.find(node => node.label === 'create')
+  assert.equal(stringData(create, 'signature'), 'create(settings: Settings, handler: Handler): { "id": number }')
+  // The budget holds for an alias of a union too.
+  assert.equal(
+    stringData(
+      state.entities.find(node => node.label === 'log'),
+      'signature',
+    ),
+    'log(level: Level): void',
+  )
+})
 test('conditional package exports, wildcard subpaths and types are explicit stable entrypoints', async t => {
   const context = await fixture(
     t,
@@ -407,7 +530,7 @@ test('a materialized revision reads installed dependencies from the checkout, an
         include: ['src/**/*.ts'],
       }),
       'packages/client/src/index.ts':
-        'import type {Shape} from "@acme/shapes"; import type {Money} from "money"; export function price(shape: Shape, rate: Money): Money { return {...rate, amount: rate.amount * shape.width * shape.height} }',
+        'import type {Shape} from "@acme/shapes"; import type {Money} from "money"; export function price(shape: Shape, rate: Money, side: keyof Shape): Money { return {...rate, amount: rate.amount * shape[side]} }',
       'packages/shapes/src/index.ts': 'export interface Shape { width: number; height: number }',
     },
     'typescript-public-api',
@@ -430,8 +553,8 @@ test('a materialized revision reads installed dependencies from the checkout, an
   await symlink(path.join(checkout, 'packages/shapes'), path.join(checkout, 'node_modules/@acme/shapes'), 'dir')
   const state = await collectTypeScript({...context, checkout})
   const price = state.entities.find(node => node.label === 'price')
-  // `Shape` is the revision's (with `height`), `Money` the installed package's declaration.
-  assert.equal(price?.data?.signature, 'price(shape: { "height": number; "width": number }, rate: Money): Money')
+  // `Shape` is the revision's (with `height`), `Money` the installed package's declaration; each is spelled by name.
+  assert.equal(price?.data?.signature, 'price(shape: Shape, rate: Money, side: "height" | "width"): Money')
   assert.ok(state.entities.every(node => !node.evidence?.some(item => item.source.includes('node_modules'))))
   // Links in the checkout may not leave it.
   const outside = path.join(fixtureDirectory, `.outside-${randomUUID()}`)
@@ -501,8 +624,8 @@ test('a monorepo: workspace symlinks are followed and only the selected packages
   const state = await collectTypeScript(context)
   const area = state.entities.find(node => node.label === 'area')
   assert.equal(area?.data?.package, '@acme/client')
-  // `Shape` resolved through the link (not `any`); a dependency's source type is expanded structurally.
-  assert.equal(area.data.signature, 'area(shape: { "height": number; "width": number }): number')
+  // `Shape` resolved through the link (not `any`); another package's declared type is spelled by name.
+  assert.equal(area.data.signature, 'area(shape: Shape): number')
   // The dependency isn't exported itself, and nothing is attributed to node_modules.
   assert.ok(!state.entities.some(node => node.data?.package === '@acme/shapes' || node.data?.package === 'example'))
   assert.ok(state.entities.every(node => !node.evidence?.some(item => item.source.includes('node_modules'))))

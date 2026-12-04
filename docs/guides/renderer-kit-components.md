@@ -485,10 +485,9 @@ hand-rolling table markup—it handles sorting, diffing, folding, and theme chec
 out of the box:
 
 ```tsx
-import {tableSortControls} from '@githubnext/projections-sdk/kit'
+import {tableSortControls, type Entity} from '@githubnext/projections-sdk/kit'
 import {DataTable, useTableProps} from '@githubnext/projections-sdk/kit/react'
 import type {DataTableColumn, RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
-import type {Entity} from '@githubnext/projections-sdk/schemas'
 
 const columns: DataTableColumn<Entity>[] = [
   {id: 'name', label: 'Service', value: entity => entity.label ?? entity.id, font: 'code'},

@@ -1403,6 +1403,26 @@ until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
 shows the host's highlighting unscaled.
 
+### `Entity`
+
+```ts
+interface Entity extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }
+```
+
+A thing an extraction describes: a unique nonblank `id`, its `kind`, a `label` (required, may be empty) and optional
+`data`, `previousIds` (identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique
+across entities and relationships.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
+| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `id` | `"id": string` |  |
+| `kind` | `"kind": string` |  |
+| `label` | `"label": string` |  |
+| `previousIds` | `"previousIds"?: Array<string>` |  |
+
 ### `entityKindLine`
 
 ```ts
@@ -1421,6 +1441,25 @@ entityPresence(change: EntityChange<unknown>, progress: number): number
 ```
 
 Linear presence for renderers without staged timing: arrivals fade in, departures out.
+
+### `Extraction`
+
+```ts
+interface Extraction extends Omit<{ vocabularies?: ("dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0")[]; volatile?: { collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }[]; missingInputs?: string[]; metadata?: Record<string, Json>; protocolVersion: 0; schema: "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; entities: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }[]; relationships: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }[]; }, "entities" | "relationships">
+```
+
+One aspect of the code at one revision, as an extractor writes it to stdout.
+
+| Member | Signature | Description |
+|---|---|---|
+| `entities` | `"entities": Array<Entity>` |  |
+| `metadata` | `"metadata"?: Record<string, Json>` |  |
+| `missingInputs` | `"missingInputs"?: Array<string>` |  |
+| `protocolVersion` | `"protocolVersion": 0` |  |
+| `relationships` | `"relationships": Array<Relationship>` |  |
+| `schema` | `"schema": "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
+| `vocabularies` | `"vocabularies"?: Array<"agentic-workflows/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
+| `volatile` | `"volatile"?: Array<{ collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }>` |  |
 
 ### `extractionModel`
 
@@ -2609,6 +2648,28 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `Relationship`
+
+```ts
+interface Relationship extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }
+```
+
+A directed connection `from` one entity `to` another, both of which must exist in the extraction, with a unique
+`id`, its `kind`, an optional `label` and the same optional `data`, `previousIds`, `evidence` and `confidence` as an
+entity.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
+| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `from` | `"from": string` |  |
+| `id` | `"id": string` |  |
+| `kind` | `"kind": string` |  |
+| `label` | `"label"?: string` |  |
+| `previousIds` | `"previousIds"?: Array<string>` |  |
+| `to` | `"to": string` |  |
 
 ### `RendererLegend`
 

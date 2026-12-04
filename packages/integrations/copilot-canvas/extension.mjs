@@ -136,7 +136,7 @@ function options(input, keys) {
   }
   return flags
 }
-const showKeys = ['projection', 'choice', 'before', 'after', 'mode', 'entity', 'scenario', 'viewer']
+const showKeys = ['projection', 'choice', 'before', 'after', 'mode', 'entity', 'scenario', 'viewer', 'document', 'projections']
 
 /** Calls one of the tools on the project's viewer, as the tool returns it: its text, and a screenshot's image. */
 async function call({cwd, root}, name, input) {
@@ -287,6 +287,7 @@ session = await joinSession({
       additionalContext:
         'Projections can show the person a projection of this repository (its systems, and how a change reshapes them) in the "projections" canvas: open it with open_canvas, whose input is open_projection\'s (projection, and before and after or a choice such as branch, uncommitted or last-commit). ' +
         'Its actions are the Projections tools of the same names: open_projection, current_view (what they see and selected, and why an extraction failed), screenshot (an image of it) and refresh. ' +
+        "To review a saved comparison or extraction (a JSON file from projections compare or show with --json) without running anything, give document (its path) instead of a projection and revisions, and projections (a folder laid out as .github/projections with the renderer's built bundle) when it has a custom renderer and no projections folder sits beside its documents/ folder. " +
         "To show several projections side by side, open more canvases, each with its own viewer name (viewer). They watch, play and select there, and can switch a canvas to another projection from its title; they don't edit.",
     }),
   },

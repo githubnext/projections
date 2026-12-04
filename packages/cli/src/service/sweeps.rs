@@ -303,6 +303,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         trust,
         definition: DefinitionSource::Base,
         definition_revision: Some(WORKING_TREE.to_owned()),
+        renderer_bundle: None,
         assets: assets.clone(),
         mode,
         progress: None,

@@ -1,6 +1,7 @@
 import {useMemo} from 'react'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {CardGrid, EmptyDomain, Group, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {CardGrid, EmptyDomain, Fold, Group, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {useWorkflowFolds} from './folds.js'
 import {buildModel, type GroupView, type Side} from './model.js'
 import type {accepts} from './accepts.js'
 import type {Frame} from './frame.js'
@@ -10,6 +11,8 @@ import {Matrix} from './matrix.js'
 function WorkflowGroup({group, frame}: {group: GroupView; frame: Frame}) {
   const row = group.row
   const changed = row !== undefined && frame.comparing && isChanged(row)
+  // The Changes scope folds the workflows it doesn't show, as other renderers fold unchanged rows.
+  const {entries, toggle} = useWorkflowFolds(group.workflows, frame.props.scope)
   return (
     <Group
       title={group.title}
@@ -22,9 +25,20 @@ function WorkflowGroup({group, frame}: {group: GroupView; frame: Frame}) {
       {...(changed && frame.side === 'diff' ? {mark: classifyChange(row)} : {})}
     >
       <CardGrid label={group.title}>
-        {group.workflows.map(item => (
-          <WorkflowCard key={item.row.id} item={item} frame={frame} />
-        ))}
+        {entries.map(entry =>
+          entry.type === 'fold' ? (
+            <Fold
+              key={`fold:${entry.key}`}
+              className="aw-fold"
+              count={entry.count}
+              noun={entry.count === 1 ? 'workflow' : 'workflows'}
+              open={entry.open}
+              onToggle={() => toggle(entry.key)}
+            />
+          ) : (
+            <WorkflowCard key={entry.item.row.id} item={entry.item} frame={frame} />
+          ),
+        )}
       </CardGrid>
     </Group>
   )

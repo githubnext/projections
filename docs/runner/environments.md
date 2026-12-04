@@ -48,8 +48,11 @@ log.
 
 Because prepare steps run repository code, they execute only with `--trust` and
 are allowed to access the network. On timeout or cancellation, the runner stops
-the entire process tree. Just as CI uses each commit's own workflow, Projections
-reads the environment file from the commit being examined, and records the steps
+the entire process tree. Projections reads the environment file from the
+definition's revision. By default that is the commit being examined, just as CI
+uses each commit's own workflow. When `--definition-revision` is set,
+Projections reads it from that revision instead (for example `working-tree`, to
+try an uncommitted environment on past commits). The runner records the steps
 and keys that ran in `provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to
@@ -111,6 +114,11 @@ file locks so concurrent runs never step on each other. Use
 and lock status) and `projections workspace clean` to remove unused slots along
 with their Git worktree registrations. Deleting the cache directory is also
 safe—run `git worktree prune` afterward to clean up the Git registrations.
+
+Only one run holds a slot's lock at a time, so no other run uses Git in that
+workspace. If Git stops mid-switch because of a timeout or cancellation,
+Projections clears any `index.lock` left behind. If a later run still finds a
+stale lock, it deletes it and adds a note to the comparison's limitations.
 
 ### A Python virtual environment
 

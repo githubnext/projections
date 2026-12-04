@@ -95,6 +95,16 @@ separate inspector to start.
   show -p <id> --choice branch` (`--before`, `--after`, `--mode`, `--entity`;
   `--trust` when its extractor or custom renderer is repository code). Either starts the viewer
   when none runs and gives its URL.
+- **Show a saved document** instead of repository revisions: pass `document`
+  (the path to a comparison or extraction from `projections compare` or `show`
+  with `--json`) to `open_projection` without a projection or revisions, or run
+  `projections view show --document FILE`. Nothing is extracted or compared,
+  and it works outside any repository. For a custom renderer, pass
+  `projections` (`--projections DIR`), a folder laid out like
+  `.github/projections` containing its built bundle. If you omit it, the viewer
+  looks for a `projections` folder beside the document's `documents/` folder
+  and reports which renderer is missing if it can't find the bundle. `refresh`
+  reloads the file, and `screenshot` renders the document.
 - **Open the page for them** yourself the first time (the result says when no
   page is open yet): in your own browser if you have one (Codex's built-in
   browser, for example, with `--theme chatgpt` on `projections view show` so it

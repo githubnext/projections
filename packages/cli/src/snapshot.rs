@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 
 use crate::browser::{self, Browser, LaunchOptions, Page, Transport};
 use crate::headless::{self, Host};
-use crate::runtime::{DefinitionSource, Runner};
+use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
 mod hugging;
@@ -55,6 +55,9 @@ pub struct Request {
     /// The revision whose definition supplies the custom renderer, when it is not the document's own: one side of a
     /// comparison keeps the comparison's definition revision (see `side`).
     pub definition_revision: Option<String>,
+    /// A saved document's custom renderer as a built bundle directory (see [`crate::document_renderer`]), served
+    /// instead of the repository's.
+    pub renderer_bundle: Option<PathBuf>,
     /// The Inspector's browser assets.
     pub assets: PathBuf,
     /// The comparison mode; omitted, animated when the renderer supports it, else its default.
@@ -171,14 +174,7 @@ pub fn side(comparison: &Value, after: bool, source: DefinitionSource) -> Result
     Ok((part, definition_revision(comparison, source)))
 }
 
-/// The definition a document records (both sides of a comparison share it).
-fn definition(document: &Value) -> &Value {
-    if document["format"] == "projections.comparison" {
-        &document["after"]["provenance"]["definition"]
-    } else {
-        &document["provenance"]["definition"]
-    }
-}
+use crate::document_renderer::definition;
 
 fn query(name: &str, value: &str) -> String {
     let encoded: String = value
@@ -263,23 +259,25 @@ async fn prepare(request: Request) -> Result<Prepared> {
         parameters += "&fit=1";
     }
     let bundle = definition(&request.document)["renderer"]["bundle"].as_str().map(str::to_owned);
-    if let Some(bundle) = &bundle {
+    // A bundle directory serves the document's own renderer, whatever revision the page names.
+    if bundle.is_some() && request.renderer_bundle.is_some() {
+        parameters += &query("definition", "working-tree");
+    } else if let Some(bundle) = &bundle {
         let revision = request
             .definition_revision
             .clone()
             .or_else(|| definition_revision(&request.document, request.definition))
             .context("The document does not name the revision of its custom renderer")?;
-        parameters += &query("definition", &revision);
         let (repo, trust, recorded) = (request.repo.clone(), request.trust, definition(&request.document).clone());
-        let withheld = tokio::task::spawn_blocking(move || {
-            Ok::<_, anyhow::Error>(!trust && Runner::new(repo, false).renderer_requires_trust(&recorded, &revision)?)
-        })
-        .await?
-        .with_context(|| format!("Cannot check the custom renderer {bundle}"))?;
-        if withheld {
+        // Found before the page waits for a renderer frame that would never load.
+        let found = tokio::task::spawn_blocking(move || crate::document_renderer::from_repository(&repo, trust, &recorded, &revision))
+            .await?
+            .with_context(|| format!("Cannot draw with the custom renderer {bundle}"))?;
+        parameters += &query("definition", &found.revision);
+        if let Some(withheld) = found.withheld {
             parameters += "&withheld=1";
             notices.push(format!(
-                "The custom renderer {bundle} is repository code that differs from the default branch's, so it needs --trust; the snapshot uses the built-in renderer for its schema instead"
+                "{withheld}; the snapshot uses the built-in renderer for its schema instead"
             ));
         }
     }
@@ -288,7 +286,8 @@ async fn prepare(request: Request) -> Result<Prepared> {
             repo: request.repo.clone(),
             trust: request.trust,
             document: Some(request.document.clone()),
-            custom_renderers: bundle.is_some(),
+            custom_renderers: bundle.is_some() && request.renderer_bundle.is_none(),
+            renderer_bundle: request.renderer_bundle.clone(),
             assets: request.assets.clone(),
             fixtures: None,
             executable: None,

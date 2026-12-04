@@ -272,3 +272,8 @@
 :where(:root:not([data-selectable='false'])) .aw-matrix-workflow:hover {
   background-image: linear-gradient(var(--hover), var(--hover));
 }
+
+/* A fold of unchanged workflows spans the grid's row. */
+.aw-fold {
+  grid-column: 1 / -1;
+}

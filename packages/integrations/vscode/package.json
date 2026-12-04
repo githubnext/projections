@@ -1171,7 +1171,7 @@
           "projections"
         ],
         "userDescription": "Show a projection to the person: in VS Code, in a projection tab; with projections mcp, in the viewer, a page on this machine that you drive and the person watches.",
-        "modelDescription": "Show a projection to the person: in VS Code, in a projection tab; with projections mcp, in the viewer, a page on this machine that you drive and the person watches. The viewer's URL is in the result: open it for them, in your own browser if you have one, else in the system browser (projections view show --open); give them the link only when you can't. Use it when they ask to see or open a projection (\"in the inspector\" too), and to show them what you set up or changed. Shows a pair of revisions (by default the folder's current pair in VS Code, or the pair the viewer shows, else the one Projections suggests), or a choice such as branch, uncommitted or last-commit, or a renderer scenario; optionally in a comparison mode and selecting an entity (an entity ID from compare). In VS Code, without pin it sets the folder's pair, so every projection tab follows; with pin only this tab shows the pair. An omitted projection defaults to the one the current view shows (current_view).",
+        "modelDescription": "Show a projection to the person: in VS Code, in a projection tab; with projections mcp, in the viewer, a page on this machine that you drive and the person watches. The viewer's URL is in the result: open it for them, in your own browser if you have one, else in the system browser (projections view show --open); give them the link only when you can't. Use it when they ask to see or open a projection (\"in the inspector\" too), and to show them what you set up or changed. Shows a pair of revisions (by default the folder's current pair in VS Code, or the pair the viewer shows, else the one Projections suggests), or a choice such as branch, uncommitted or last-commit, or a renderer scenario; optionally in a comparison mode and selecting an entity (an entity ID from compare). Or shows a saved document instead (document), running nothing. In VS Code, without pin it sets the folder's pair, so every projection tab follows; with pin only this tab shows the pair. An omitted projection defaults to the one the current view shows (current_view).",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1190,6 +1190,12 @@
             "choice": {
               "description": "What to compare instead of before and after: branch (this branch's changes), uncommitted, last-commit, now (the working tree alone), release (since the last tag) or bookmark:<id>",
               "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "document": {
+              "description": "A saved comparison or extraction document (a JSON file from compare or show with --json) to show instead of projection, before, after, choice and scenario; a relative path is the repository's",
+              "maxLength": 4096,
               "minLength": 1,
               "type": "string"
             },
@@ -1216,6 +1222,12 @@
             "projection": {
               "description": "The projection ID; default the current view's (current_view)",
               "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "projections": {
+              "description": "With document, a folder laid out as .github/projections that holds the document's custom renderer as a built bundle (index.html and renderer.json); default a projections folder beside the document's documents/ folder",
+              "maxLength": 4096,
               "minLength": 1,
               "type": "string"
             },

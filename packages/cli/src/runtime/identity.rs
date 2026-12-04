@@ -81,7 +81,10 @@ impl Runner {
         // also of the environment it ran in.
         let environment = match determinism(definition) {
             projections_extractor_sdk::Determinism::Pure => None,
-            _ => Some(json!([self.fingerprint(definition)?, self.dependencies(examined, files_only)?])),
+            _ => Some(json!([
+                self.fingerprint(definition)?,
+                self.dependencies(examined, program, files_only)?
+            ])),
         };
         // A custom program from another revision may read files it doesn't declare.
         let program_tree = if program.repository == examined.repository || definition["extractor"].is_string() {
@@ -108,16 +111,24 @@ impl Runner {
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
     /// the cache key: the prepare steps' keys at a commit when they run
-    /// (trusted), else the working tree's lockfiles it borrows.
-    pub(super) fn dependencies(&self, examined: &Revision, files_only: bool) -> Result<Value> {
+    /// (trusted), else the working tree's lockfiles it borrows. The steps come
+    /// from the environment file in `program` (the definition revision).
+    pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, files_only: bool) -> Result<Value> {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);
         }
-        if let Some(environment) = self.environment_of(examined)?
+        if let Some(environment) = self.environment_of(program)?
             && !environment.prepare.is_empty()
             && self.trust
         {
-            return Ok(json!({"prepared": self.prepare_keys(examined, &environment)?}));
+            // In the order the steps run: a later step can overwrite what an earlier one wrote.
+            let keys = self.prepare_keys(examined, &environment)?;
+            let prepared: Vec<Value> = environment
+                .prepare
+                .iter()
+                .map(|step| json!([step.id, keys.get(&step.id)]))
+                .collect();
+            return Ok(json!({"prepared": prepared}));
         }
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;

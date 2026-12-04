@@ -1,9 +1,18 @@
 import {useRef, type CSSProperties} from 'react'
-import {ChangeStatus, Group, Prose, SlantedHeading, useSlantedHeadings, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {
+  ChangeStatus,
+  Fold,
+  Group,
+  Prose,
+  SlantedHeading,
+  useSlantedHeadings,
+  useSelectControl,
+} from '@githubnext/projections-renderer-kit/react'
 import {changeMark, isChanged} from '@githubnext/projections-renderer-kit'
 import {dataOf, sectionSpecs} from './sections.js'
 import type {AgenticModel, Column, GroupView, MatrixCategory, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
+import {useWorkflowFolds} from './folds.js'
 
 type Cell = 'present' | 'added' | 'removed' | 'absent'
 
@@ -98,6 +107,31 @@ function GroupRow({group, span, frame}: {group: GroupView; span: number; frame: 
  * workflow under its group, a column per capability any workflow has in the revisions drawn, gates (classified
  * imports and skills) first, and in a comparison each workflow's change in words.
  */
+/** A group's rows: its heading, then its workflows, those the Changes scope doesn't show folded into one row. */
+function GroupRows({group, view, frame, span}: {group: GroupView; view: AgenticModel; frame: Frame; span: number}) {
+  const {entries, toggle} = useWorkflowFolds(group.workflows, frame.props.scope)
+  return (
+    <tbody>
+      {(view.groups.length > 1 || group.row) && <GroupRow group={group} span={span} frame={frame} />}
+      {entries.map(entry =>
+        entry.type === 'fold' ? (
+          <Fold
+            key={`fold:${entry.key}`}
+            as="tr"
+            columns={span + (frame.comparing ? 1 : 0)}
+            count={entry.count}
+            noun={entry.count === 1 ? 'workflow' : 'workflows'}
+            open={entry.open}
+            onToggle={() => toggle(entry.key)}
+          />
+        ) : (
+          <Row key={entry.item.row.id} item={entry.item} view={view} frame={frame} />
+        ),
+      )}
+    </tbody>
+  )
+}
+
 export function Matrix({view, frame}: {view: AgenticModel; frame: Frame}) {
   const span = 1 + view.categories.reduce((sum, category) => sum + category.columns.length, 0)
   const table = useRef<HTMLTableElement>(null)
@@ -142,12 +176,7 @@ export function Matrix({view, frame}: {view: AgenticModel; frame: Frame}) {
           {view.groups
             .filter(group => group.workflows.length > 0 || !!group.row)
             .map(group => (
-              <tbody key={group.row?.id ?? group.title}>
-                {(view.groups.length > 1 || group.row) && <GroupRow group={group} span={span} frame={frame} />}
-                {group.workflows.map(item => (
-                  <Row key={item.row.id} item={item} view={view} frame={frame} />
-                ))}
-              </tbody>
+              <GroupRows key={group.row?.id ?? group.title} group={group} view={view} frame={frame} span={span} />
             ))}
         </table>
       </div>

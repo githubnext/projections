@@ -703,6 +703,116 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
     );
 }
 
+/// A saved document's custom renderer draws where the document's commit (or its definition there) is missing, as when
+/// a trial's documents are replayed: from the working tree's definition, from a projections folder beside the
+/// documents, or from one --projections names. It never waits out the renderer frame's timeout.
+#[test]
+fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
+    let Some(browser) = prerequisites("saved document custom renderer") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    let html = fs::read_to_string(assets().join("renderers/file-packing/index.html")).unwrap();
+    let html = html.replacen(
+        "</head>",
+        "<style>* { color: #d00000 !important; fill: #d00000 !important; }</style></head>",
+        1,
+    );
+    let bundle = |directory: &Path| {
+        fs::create_dir_all(directory).unwrap();
+        fs::write(directory.join("index.html"), &html).unwrap();
+        fs::copy(
+            assets().join("renderers/file-packing/renderer.json"),
+            directory.join("renderer.json"),
+        )
+        .unwrap();
+    };
+    bundle(&path.join(".projections/files/ui"));
+    let definition = json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": ".projections/files/ui"}});
+    fs::write(path.join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "custom renderer"]);
+    let output = tempfile::tempdir().unwrap();
+    let saved = output.path().join("saved.json");
+    let extraction = cli(path, &browser, &["show", "-p", "files", "--json"]);
+    succeeded(&extraction);
+    fs::write(&saved, &extraction.stdout).unwrap();
+    let saved = saved.to_string_lossy().into_owned();
+    let size = ["--width", "400", "--height", "300", "--timeout", "30"];
+    let draw = |directory: &Path, name: &str, extra: &[&str]| {
+        let file = output.path().join(name).to_string_lossy().into_owned();
+        let result = cli(
+            directory,
+            &browser,
+            &[&["show", "--from", &saved][..], extra, &size[..], &["--png", &file]].concat(),
+        );
+        (result, fs::read(&file).ok())
+    };
+    let (result, own) = draw(path, "own.png", &["--trust"]);
+    succeeded(&result);
+    let own = own.unwrap();
+
+    // Another repository without that commit, whose working tree has the projections (the trial's replay).
+    let replay = tempfile::tempdir().unwrap();
+    git(replay.path(), &["init", "--quiet", "--template="]);
+    git(replay.path(), &["commit", "--quiet", "--allow-empty", "-m", "start"]);
+    bundle(&replay.path().join(".projections/files/ui"));
+    fs::write(
+        replay.path().join(".projections/files.json"),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
+    let (result, replayed) = draw(replay.path(), "replayed.png", &["--trust"]);
+    succeeded(&result);
+    assert!(
+        !String::from_utf8_lossy(&result.stderr).contains("note:"),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    if let Err(difference) = same_image(&own, &replayed.unwrap()) {
+        panic!("the replay didn't draw with the custom renderer: {difference}");
+    }
+
+    // No repository at all: the bundle in a projections folder, named or beside the documents.
+    let run = tempfile::tempdir().unwrap();
+    bundle(&run.path().join("projections/files/ui"));
+    let (result, named) = draw(
+        run.path(),
+        "named.png",
+        &["--projections", &run.path().join("projections").to_string_lossy()],
+    );
+    succeeded(&result);
+    if let Err(difference) = same_image(&own, &named.unwrap()) {
+        panic!("--projections didn't draw with the custom renderer: {difference}");
+    }
+    fs::create_dir_all(run.path().join("documents")).unwrap();
+    fs::copy(&saved, run.path().join("documents/files.json")).unwrap();
+    let beside = run.path().join("documents/files.json").to_string_lossy().into_owned();
+    let file = output.path().join("beside.png").to_string_lossy().into_owned();
+    let result = cli(
+        run.path(),
+        &browser,
+        &[&["show", "--from", &beside][..], &size[..], &["--png", &file]].concat(),
+    );
+    succeeded(&result);
+    if let Err(difference) = same_image(&own, &fs::read(&file).unwrap()) {
+        panic!("the projections folder beside the documents didn't draw: {difference}");
+    }
+
+    // Nowhere to be found: with --trust it says so at once; without, the built-in renderer draws and says why.
+    let empty = tempfile::tempdir().unwrap();
+    let started = std::time::Instant::now();
+    let (result, _) = draw(empty.path(), "missing.png", &["--trust"]);
+    assert!(!result.status.success());
+    let error = String::from_utf8_lossy(&result.stderr);
+    assert!(error.contains("--projections DIR"), "{error}");
+    assert!(started.elapsed() < Duration::from_secs(10), "it waited for the renderer frame");
+    let (result, _) = draw(empty.path(), "withheld.png", &[]);
+    succeeded(&result);
+    assert!(String::from_utf8_lossy(&result.stderr).contains("built-in renderer"));
+}
+
 /// The WebSocket transport Windows uses also works on Unix, and both give the same image.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_port_and_pipe_transports_render_the_same_image() {
@@ -718,6 +828,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         trust: false,
         definition: DefinitionSource::Base,
         definition_revision: None,
+        renderer_bundle: None,
         assets: assets(),
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
@@ -759,6 +870,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         trust: false,
         definition: DefinitionSource::Base,
         definition_revision: None,
+        renderer_bundle: None,
         assets: assets(),
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,

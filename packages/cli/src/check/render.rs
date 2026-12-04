@@ -136,6 +136,7 @@ impl Checker<'_> {
             snapshot::Request {
                 document: document.clone(),
                 definition_revision: Some("working-tree".into()),
+                renderer_bundle: None,
                 repo: self.root.clone(),
                 trust: self.runner.trust,
                 definition: DefinitionSource::Base,

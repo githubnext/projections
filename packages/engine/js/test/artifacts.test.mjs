@@ -120,7 +120,10 @@ test('comparison documents rerun the default comparator and reject tampered clai
     {...saved, comparison: {...saved.comparison, changes: [{...saved.comparison.changes[0], status: 'removed'}]}},
     'ARTIFACT_SCHEMA',
   )
-  await rejects({...saved, comparator: {...saved.comparator, digest: `sha256:${'0'.repeat(64)}`}}, 'ARTIFACT_COMPARATOR')
+  // Another build of the default comparator (another CLI version's document) is shown as saved, its changes checked.
+  const older = {...saved, comparator: {...saved.comparator, digest: `sha256:${'0'.repeat(64)}`}}
+  assert.deepEqual((await loadArtifact(encode(older), {engine})).comparison, saved.comparison)
+  await rejects({...older, comparison: {...saved.comparison, changes: [], steps: []}}, 'ARTIFACT_COMPARISON')
   await rejects({...saved, comparator: {...saved.comparator, id: 'tools/compare.wasm'}}, 'ARTIFACT_COMPARATOR')
   const other = structuredClone(after)
   other.projection.id = 'other'
@@ -212,8 +215,11 @@ test('a comparison made by a custom comparator verifies only with its comparator
   }
   assert.deepEqual(await loadArtifact(encode(saved), {engine, rules: {bytes: rules, runtime}}), saved)
   assert.deepEqual(calls[0].options, {first: 'new'})
-  // Without the comparator file it can't be verified; another file, or a forged result, is rejected.
-  await rejects(saved, 'ARTIFACT_COMPARATOR')
+  // Without the comparator file it can't be rerun: it is kept as saved, its changes checked against its extractions.
+  assert.deepEqual((await loadArtifact(encode(saved), {engine})).comparison, saved.comparison)
+  await rejects({...saved, comparison: {...saved.comparison, changes: [], steps: []}}, 'ARTIFACT_COMPARISON')
+  await rejects({...saved, comparator: {...saved.comparator, id: 'other.comparator.yaml'}}, 'ARTIFACT_COMPARATOR')
+  // Another file, or a forged result, is rejected.
   const code = async (value, supplied) => {
     try {
       await loadArtifact(encode(value), {engine, rules: supplied})

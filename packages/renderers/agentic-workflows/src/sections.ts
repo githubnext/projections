@@ -1,5 +1,6 @@
 import {codeSpan, escapeProse, type Entity} from '@githubnext/projections-schemas'
 import type {IconName} from '@githubnext/projections-renderer-kit'
+import {otherChanges} from './also-changed.js'
 
 /**
  * What a workflow card shows, section by section, as entries of text with inline code (kit `Prose` draws them). An
@@ -11,7 +12,19 @@ export interface Value {
   text: string
 }
 
-export type SectionId = 'triggers' | 'tools' | 'repos' | 'bash' | 'network' | 'permissions' | 'outputs' | 'budgets' | 'loads' | 'secrets'
+export type SectionId =
+  | 'triggers'
+  | 'tools'
+  | 'repos'
+  | 'bash'
+  | 'network'
+  | 'permissions'
+  | 'outputs'
+  | 'budgets'
+  | 'custom'
+  | 'loads'
+  | 'secrets'
+  | 'other'
 
 export interface SectionSpec {
   id: SectionId
@@ -30,7 +43,8 @@ const record = (value: unknown): Data => (typeof value === 'object' && value !==
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : value === undefined || value === null ? '' : JSON.stringify(value)
 const code = (value: unknown) => codeSpan(text(value))
-const strings = (value: unknown) => list(value).map(text)
+/** A list's items as text; a single value is a list of one, as gh-aw reads a scalar `workflows` or `allowed`. */
+const strings = (value: unknown) => (value === undefined || value === null ? [] : Array.isArray(value) ? value : [value]).map(text)
 
 /** Where an item came from when an import added it: ` via `shared/otlp.md``. */
 function via(data: Data, key: string): string {
@@ -108,7 +122,59 @@ function permissions(data: Data): Value[] {
     .map(([scope, level]) => ({key: `permission:${scope}`, text: codeSpan(`${scope}: ${text(level)}`)}))
 }
 
-/** A safe output handler's limits in words: `max 3`, `to `o/r``, `staged`. */
+/** A setting's values as inline code: a list's items, or the one value. */
+const values = (value: unknown) => (Array.isArray(value) ? value : [value]).map(code).join(', ')
+const on = (value: unknown, words: string, setting: string) => (value === true ? words : `${setting} ${code(value)}`)
+
+/**
+ * The words for a safe output handler's settings beyond `max`, its target and allowed repositories, `allowed` and
+ * `workflows`, in the order the extractor lists them (`blocked: ['pilot:*']` reads ``never `pilot:*` ``). A setting
+ * without words of its own reads as its name and value, so no setting the extraction records goes unseen.
+ */
+const settingWords: Record<string, (value: unknown) => string> = {
+  maxLabels: value => `at most ${code(value)} labels`,
+  maxPatchSize: value => `patches up to ${code(value)} KB`,
+  maxPatchFiles: value => `at most ${code(value)} files a patch`,
+  maxSize: value => `up to ${code(value)} KB`,
+  maxUploads: value => `at most ${code(value)} uploads`,
+  maxLinks: value => `at most ${code(value)} links`,
+  target: value => `on ${code(value)}`,
+  targetRef: value => `at ${code(value)}`,
+  headRepo: value => `from ${code(value)}`,
+  baseBranch: value => `onto ${code(value)}`,
+  allowedPullRequestRepos: value => `pull requests also to ${values(value)}`,
+  autoMerge: value => on(value, 'auto-merges', 'auto-merge'),
+  blocked: value => `never ${values(value)}`,
+  allowedLabels: value => `labels only ${values(value)}`,
+  allowedAdd: value => `adds only ${values(value)}`,
+  allowedRemove: value => `removes only ${values(value)}`,
+  allowedTransitions: value => `transitions only ${values(value)}`,
+  allowedFiles: value => `files only ${values(value)}`,
+  excludedFiles: value => `never files ${values(value)}`,
+  protectedFiles: value => `protected files ${values(value)}`,
+  allowWorkflows: value => on(value, 'may change workflows', 'allow-workflows'),
+  allowedBranches: value => `branches only ${values(value)}`,
+  allowedBaseBranches: value => `base branches only ${values(value)}`,
+  allowedRefs: value => `refs only ${values(value)}`,
+  allowedEvents: value => `reviews only ${values(value)}`,
+  allowedReviewers: value => `reviewers only ${values(value)}`,
+  allowedTeamReviewers: value => `team reviewers only ${values(value)}`,
+  allowedFields: value => `fields only ${values(value)}`,
+  allowedReasons: value => `reasons only ${values(value)}`,
+  allowedWorkflows: value => `workflows only ${values(value)}`,
+  allowedPullRequests: value => `pull requests only ${values(value)}`,
+  allowedExts: value => `extensions only ${values(value)}`,
+  allowedPaths: value => `paths only ${values(value)}`,
+  requiredLabels: value => `only on items labeled ${values(value)}`,
+  requiredTitlePrefix: value => `only on items titled ${code(value)}…`,
+  requiredChecks: value => `after checks ${values(value)}`,
+  requiredApprovers: value => `after approval by ${values(value)}`,
+  createIfMissing: value => on(value, 'creates missing labels', 'create-if-missing'),
+}
+/** Handler fields read on their own (`handlerLimits`), or that are no setting. */
+const handlerFields = new Set(['kind', 'max', 'maxDeclared', 'targetRepo', 'allowedRepos', 'allowed', 'workflows', 'draft', 'staged'])
+
+/** A safe output handler's limits in words: `max 3`, `to `o/r``, `never `pilot:*``, `staged`. */
 function handlerLimits(handler: Data): string {
   const parts: string[] = []
   if (handler.max !== undefined) parts.push(`max ${code(handler.max)}${handler.maxDeclared === false ? ' (default)' : ''}`)
@@ -116,6 +182,18 @@ function handlerLimits(handler: Data): string {
   if (strings(handler.allowedRepos).length) parts.push(`also to ${strings(handler.allowedRepos).map(codeSpan).join(', ')}`)
   if (strings(handler.allowed).length) parts.push(`only ${strings(handler.allowed).map(codeSpan).join(', ')}`)
   if (strings(handler.workflows).length) parts.push(`starts ${strings(handler.workflows).map(codeSpan).join(', ')}`)
+  // Settings with words in their order, then any other the extraction records, by name.
+  const keys = [
+    ...Object.keys(settingWords).filter(key => key in handler),
+    ...Object.keys(handler)
+      .filter(key => !(key in settingWords) && !handlerFields.has(key))
+      .toSorted(),
+  ]
+  for (const key of keys) {
+    const value = handler[key]
+    if (value === undefined || value === null) continue
+    parts.push(settingWords[key]?.(value) ?? `${codeSpan(key)} ${values(value)}`)
+  }
   if (handler.draft === true) parts.push('as drafts')
   if (handler.staged === true) parts.push('staged')
   return parts.join(', ')
@@ -184,6 +262,29 @@ function loads(data: Data): Value[] {
   ]
 }
 
+/** gh-aw's custom step lists, by the name the extraction gives each. */
+const stepFields: readonly [string, string][] = [
+  ['steps', 'steps'],
+  ['preSteps', 'pre-steps'],
+  ['preAgentSteps', 'pre-agent-steps'],
+  ['postSteps', 'post-steps'],
+]
+
+/** Custom jobs, and how many custom steps run where: a step added before the agent is one more `pre-agent-steps`. */
+function custom(data: Data): Value[] {
+  const declared = record(data.custom)
+  const steps = record(declared.steps)
+  return [
+    ...strings(declared.jobs).map(job => ({key: `custom-job:${job}`, text: `job ${codeSpan(job)}`})),
+    ...stepFields.flatMap(([name, field]) => {
+      const count = steps[name]
+      return typeof count === 'number'
+        ? [{key: `steps:${name}`, text: `${codeSpan(field)}: ${count} ${count === 1 ? 'step' : 'steps'}`}]
+        : []
+    }),
+  ]
+}
+
 function secrets(data: Data): Value[] {
   return strings(data.secrets).map(secret => ({key: `secret:${secret}`, text: codeSpan(secret)}))
 }
@@ -198,8 +299,10 @@ export const sectionSpecs: readonly SectionSpec[] = [
   {id: 'permissions', title: 'Permissions', icon: 'policy', empty: 'GitHub’s defaults', read: permissions},
   {id: 'outputs', title: 'Writes', icon: 'file', empty: 'nothing', read: outputs},
   {id: 'budgets', title: 'Budgets', icon: 'agent', empty: 'gh-aw’s defaults', read: budgets},
+  {id: 'custom', title: 'Custom steps', icon: 'process', empty: 'none', read: custom},
   {id: 'loads', title: 'Loads', icon: 'module', empty: 'nothing', read: loads},
   {id: 'secrets', title: 'Secrets', icon: 'credential', empty: 'none', read: secrets},
+  {id: 'other', title: 'Also changed', icon: 'changed', empty: 'nothing', read: otherChanges},
 ]
 
 /** The entity's `data`, or none. */

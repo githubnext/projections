@@ -44,6 +44,9 @@ pub struct InspectorOptions {
     /// With a document, also serve its definition's custom renderer bundle from
     /// `repo`, under the same trust policy as live inspection (`--png` on `projections show` and `compare`).
     pub custom_renderers: bool,
+    /// With a document, serve its custom renderer from this built bundle directory (its `index.html` and
+    /// `renderer.json`, see [`crate::document_renderer`]) instead of from the repository.
+    pub renderer_bundle: Option<PathBuf>,
     pub assets: PathBuf,
     /// Fixtures mode: scenario documents and renderer bundles instead of a repository.
     pub fixtures: Option<FixturesOptions>,
@@ -60,6 +63,26 @@ pub struct InspectorOptions {
     pub candidates: Vec<Value>,
     /// Where extractions come from: the cache, CI artifacts, `--in-place`.
     pub execution: crate::runtime::ExecutionPolicy,
+}
+
+impl InspectorOptions {
+    /// A service that presents `document` (a saved extraction or comparison, or none at all, for a viewer outside any
+    /// repository) and runs nothing; a custom renderer comes from its built `renderer_bundle` only.
+    pub fn offline(directory: PathBuf, document: Value, renderer_bundle: Option<PathBuf>, assets: PathBuf) -> Self {
+        Self {
+            repo: directory,
+            trust: false,
+            document: Some(document),
+            custom_renderers: false,
+            renderer_bundle,
+            assets,
+            fixtures: None,
+            executable: None,
+            explore: None,
+            candidates: Vec::new(),
+            execution: Default::default(),
+        }
+    }
 }
 
 pub struct FixturesOptions {
@@ -88,6 +111,16 @@ impl Service {
     /// The repository it serves.
     pub fn repository(&self) -> &Path {
         &self.state.repo
+    }
+
+    /// The Inspector's assets it serves.
+    pub fn assets(&self) -> &Path {
+        &self.state.assets
+    }
+
+    /// Whether it serves no repository: a saved document, or nothing (a viewer outside any repository).
+    pub fn offline(&self) -> bool {
+        self.state.document.is_some()
     }
 
     /// Whether it may run repository code (`--trust`).

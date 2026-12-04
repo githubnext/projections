@@ -304,6 +304,7 @@ async fn fixtures_mode_requires_a_safe_probe_and_existing_paths() {
             trust: false,
             document: None,
             custom_renderers: false,
+            renderer_bundle: None,
             assets: viewer.clone(),
             fixtures: Some(service::FixturesOptions {
                 sources,
@@ -374,6 +375,7 @@ impl Fixture {
             trust: false,
             document: None,
             custom_renderers: false,
+            renderer_bundle: None,
             assets: viewer,
             fixtures: Some(service::FixturesOptions {
                 renderers: if named { vec![graph.join("dist")] } else { Vec::new() },

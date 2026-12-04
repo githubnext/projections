@@ -178,6 +178,14 @@ pub struct ViewShow {
     /// A scenario from the projection's renderer scenarios, shown instead of revisions
     #[arg(long, value_name = "ID")]
     pub scenario: Option<String>,
+    /// A saved comparison or extraction to show instead of the repository's revisions (`projections compare --json`,
+    /// `projections show --json`): nothing is extracted or compared, and no repository is needed
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["projection", "choice", "before", "after", "scenario"])]
+    pub document: Option<PathBuf>,
+    /// With --document, a folder laid out as .github/projections that holds the document's custom renderer as a built
+    /// bundle (index.html and renderer.json) [default: a projections folder beside the document's documents/ folder]
+    #[arg(long, value_name = "DIR", requires = "document")]
+    pub projections: Option<PathBuf>,
     /// Show it in a named viewer, its own page and URL beside the others, to show several projections side by side
     /// [default: the default viewer]
     #[arg(long, value_name = "NAME")]
@@ -204,6 +212,13 @@ impl ViewShow {
         self.theme.as_deref().map(crate::view::theme::read).transpose()
     }
 
+    /// Its paths as the -C directory has them: the viewer may run elsewhere.
+    fn resolve(&mut self, directory: &Path) {
+        for path in [&mut self.document, &mut self.projections].into_iter().flatten() {
+            *path = std::path::absolute(directory.join(&path)).unwrap_or_else(|_| directory.join(&path));
+        }
+    }
+
     /// `open_projection`'s input.
     pub fn input(&self) -> Value {
         let mut input = json!({});
@@ -218,6 +233,11 @@ impl ViewShow {
         ] {
             if let Some(value) = value {
                 input[key] = json!(value);
+            }
+        }
+        for (key, path) in [("document", &self.document), ("projections", &self.projections)] {
+            if let Some(path) = path {
+                input[key] = json!(path.display().to_string());
             }
         }
         if let Some(mode) = self.mode {
@@ -386,8 +406,17 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
 }
 
 /// `view`: serves the viewer page until interrupted, or reuses the one running for this repository.
-pub async fn view(directory: &Path, args: View) -> Result<()> {
-    let root = Runner::at_checkout(directory.to_path_buf(), false).repository_root()?;
+pub async fn view(directory: &Path, mut args: View) -> Result<()> {
+    args.show.resolve(directory);
+    if let Some(ViewCommand::Show { show, .. }) = &mut args.command {
+        show.resolve(directory);
+    }
+    // Outside any repository, a viewer shows saved documents only: it is this directory's.
+    let repository = Runner::at_checkout(directory.to_path_buf(), false).repository_root();
+    let root = match &repository {
+        Ok(root) => root.clone(),
+        Err(_) => projections_extractor_sdk::canonical(directory).context("The viewer's directory is unavailable")?,
+    };
     if let Some(command) = args.command {
         return view_tool(&root, command).await;
     }
@@ -436,7 +465,17 @@ pub async fn view(directory: &Path, args: View) -> Result<()> {
     }
     let signals = crate::signals::Shutdown::new().context("Failed to register shutdown signals")?;
     let client_assets = assets::inspector_assets()?;
-    let service = Arc::new(service::Service::new(repository_options(directory, args.trust, &client_assets.path, &args.sources)?).await?);
+    let options = match repository {
+        Ok(_) => repository_options(directory, args.trust, &client_assets.path, &args.sources)?,
+        Err(error) => {
+            ensure!(
+                !args.trust && args.definition_revision.is_none(),
+                "{error:#}: --trust and --definition-revision apply to a repository's projections"
+            );
+            service::InspectorOptions::offline(root.clone(), Value::Null, None, client_assets.path.clone())
+        }
+    };
+    let service = Arc::new(service::Service::new(options).await?);
     // At the project's kept address, so a restarted viewer has the URL the last one had.
     let mut viewer = crate::view::start_kept(
         service.clone(),

@@ -36,22 +36,17 @@ export function measureFrame(root: Element): FrameMeasurement {
   }
   // A view opened above its fit scrolls; positions are taken from the diagram's corner so scrolling never moves them.
   const origin = svg?.getBoundingClientRect() ?? {left: 0, top: 0}
-  // An element's `data-entity-aliases`: the other items it presents (defined here, as the page runs this alone).
-  const aliasesOf = (element: Element): string[] => {
-    try {
-      const parsed: unknown = JSON.parse(element.getAttribute('data-entity-aliases') ?? '[]')
-      return Array.isArray(parsed) ? parsed.filter((alias): alias is string => typeof alias === 'string') : []
-    } catch {
-      return []
-    }
-  }
   const cards = [...root.querySelectorAll<HTMLElement | SVGGElement>('.graph-node:not(.graph-group), .hierarchy-row, .fp-node')]
     .map(node => {
       const surface = node.querySelector('.node-surface, .fp-surface') ?? node
       const rect = surface.getBoundingClientRect()
       return {
         id: node.dataset.entityId ?? '',
-        presents: aliasesOf(node),
+        // The other items it presents: the IDs in `data-entity-aliases`, a JSON array of strings without quotes ("null"
+        // when absent, which holds none).
+        presents: String(node.getAttribute('data-entity-aliases'))
+          .split(/"(?:,")?/u)
+          .slice(1, -1),
         opacity: opacityOf(node),
         box: {left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top},
       }

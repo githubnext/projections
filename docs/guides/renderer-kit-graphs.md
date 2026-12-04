@@ -110,7 +110,13 @@ selection, hover, filter and annotations of a folded item find it; the canvas
 moves a selection, focus request (`--entity`) or `focus` of a folded item onto
 the card. Activating the card, or one of its links, opens its cards in place;
 the card stays, labeled "Hide 48 removed tables", as the way to fold them again,
-until the document changes.
+until the document changes. `CardGrid` folds its `EntityCard`s the same way, and
+folds a run of a dozen or more unchanged cards with nothing between them into a
+`Fold` band across the grid ("14 unchanged services"), except under the Changes
+scope, which shows its unchanged cards as context. A grid reads each card's
+status and kind from its `change` row, and a card a fold takes keeps its place,
+hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
+`presents` for a fold the host can find its items on.
 
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one

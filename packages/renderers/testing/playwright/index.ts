@@ -219,12 +219,15 @@ export async function openWorkbench(page: Page, inspector: FixturesInspector, {s
   await expect(page.locator('[data-fixtures-workbench]')).toBeVisible()
 }
 
-/** Runs the built-in checks against a scenario in the real host frame and returns every result. */
+/**
+ * Runs the built-in checks against a scenario in the real host frame and returns every result. Its frames share their
+ * layouts, so each picture is laid out once, unless `shareLayouts` is `false` (see `StageApi.runChecks`).
+ */
 export async function checkScenario(
   page: Page,
   inspector: FixturesInspector,
   scenario: string,
-  options: {checks?: CheckId[]} = {},
+  options: {checks?: CheckId[]; shareLayouts?: boolean} = {},
 ): Promise<CheckResult[]> {
   // The checks start their frames in the page, out of `stagePage`'s reach: in WebKit they run a few at a time, and
   // the page starts over between them (one suite for a large graph would otherwise keep over a gigabyte of frames).

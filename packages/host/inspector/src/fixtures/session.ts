@@ -7,6 +7,7 @@ import type {InspectorApi} from '../client/api.js'
 import type {FixtureCatalog, FixtureScenario} from '../types.js'
 import {compareScenario, findScenario, fixtureEntries, scenarioRenderer} from './model.js'
 import type {Stage} from './stage.js'
+import {LayoutStore} from './layout-store.js'
 
 export interface FixturesContext {
   api: InspectorApi
@@ -126,7 +127,13 @@ export async function checkScenario(
   store: FixturesStore,
   context: FixturesContext,
   scenario: FixtureScenario,
-  options: {checks?: readonly CheckId[]; colorMode?: 'light' | 'dark'; onResult?: (result: CheckResult) => void} = {},
+  options: {
+    checks?: readonly CheckId[]
+    colorMode?: 'light' | 'dark'
+    onResult?: (result: CheckResult) => void
+    /** The store the frames the checks load share their layouts through; without one, each frame lays out its own. */
+    layouts?: LayoutStore
+  } = {},
 ): Promise<CheckResult[]> {
   const subject = await store.subject(scenario)
   const bundle = store.bundle(scenario)
@@ -162,6 +169,7 @@ export async function checkScenario(
     compare: (before, after) => context.engine.compare(before, after),
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
   }
+  stage.shareLayouts(options.layouts)
   try {
     return await runChecks(driver, subject, {
       ...(options.checks ? {checks: options.checks} : {}),
@@ -169,6 +177,7 @@ export async function checkScenario(
       ...(scenario.presentation?.rendererOptions ? {rendererOptions: scenario.presentation.rendererOptions} : {}),
     })
   } finally {
+    stage.shareLayouts(undefined)
     await stage.setWidth(null).catch(() => {})
   }
 }
@@ -181,6 +190,8 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
     if (!found) throw new Error(`No renderer bundle is named or handles ${renderer}; served: ${entries.map(item => item.name).join(', ')}`)
     return found
   }
+  // Every check run in this stage shares one store, so a picture two scenarios show is laid out once too.
+  const layouts = new LayoutStore()
   return {
     load: request => stage.load(request, resolve(request.renderer)),
     async loadScenario(name, overrides = {}) {
@@ -211,6 +222,8 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
     compare: (before, after, options) => context.engine.compare(before, after, options ?? {}),
     scenarios: () =>
       store.catalog.scenarios.map(item => ({key: item.key, id: item.id, title: item.title, ...(item.error ? {error: item.error} : {})})),
-    runChecks: (name, options = {}) => checkScenario(stage, store, context, store.scenario(name), options),
+    runChecks: (name, {shareLayouts = true, ...options} = {}) =>
+      checkScenario(stage, store, context, store.scenario(name), {...options, ...(shareLayouts ? {layouts} : {})}),
+    sharedLayouts: () => ({...layouts.counts}),
   }
 }

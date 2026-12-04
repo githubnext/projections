@@ -111,6 +111,9 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "timeoutMs": 120000
+  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",

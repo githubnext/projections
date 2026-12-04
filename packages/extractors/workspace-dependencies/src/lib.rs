@@ -93,7 +93,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let declarations = declarations::declare(&workspace, lockfile.as_ref(), &mut graph.unresolved)?;
     let installed: &[lockfile::Installed] = lockfile.as_ref().map_or(&[], |l| &l.packages);
     let reached = installed::reached(installed, &declarations);
-    let installed_ids = installed::identities(installed, &reached);
+    let installed_ids = installed::identities(installed, &reached, &declarations::installed_targets(&declarations));
     declarations::relate(declarations, &workspace, &installed_ids, &mut graph);
     installed::Transitive {
         installed,

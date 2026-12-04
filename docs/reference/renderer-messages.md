@@ -259,7 +259,7 @@ Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
 ### `HostEnvelope`
 
 ```ts
-type HostEnvelope = Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | Envelope & { "height": number; "type": "viewport"; "width": number } | Envelope & { "id": null | string; "path"?: string; "type": "select" } | Envelope & { "id": null | string; "type": "hover" } | Envelope & { "id": string; "type": "action" } | Envelope & { "items": Array<AnnotationMark>; "type": "annotations" } | Envelope & { "options": RendererOptions; "type": "options" } | Envelope & { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | Envelope & { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | Envelope & { "type": "environment" } & RendererEnvironment | Envelope & { "type": "filter" } & FilterPayload | Envelope & { "type": "progress" } & ProgressPayload | Envelope & { "type": "scroll" } & ScrollPosition
+type HostEnvelope = Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | Envelope & { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | Envelope & { "height": number; "type": "viewport"; "width": number } | Envelope & { "id": null | string; "path"?: string; "type": "select" } | Envelope & { "id": null | string; "type": "hover" } | Envelope & { "id": string; "type": "action" } | Envelope & { "items": Array<AnnotationMark>; "type": "annotations" } | Envelope & { "options": RendererOptions; "type": "options" } | Envelope & { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | Envelope & { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | Envelope & { "type": "environment" } & RendererEnvironment | Envelope & { "type": "filter" } & FilterPayload | Envelope & { "type": "progress" } & ProgressPayload | Envelope & { "type": "scroll" } & ScrollPosition
 ```
 
 A host message as posted to the frame: the message with the protocol version and channel.
@@ -267,7 +267,7 @@ A host message as posted to the frame: the message with the protocol version and
 ### `HostMessage`
 
 ```ts
-type HostMessage = { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
+type HostMessage = { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
 ```
 
 Every message a host sends a renderer, without its envelope (`HostEnvelope`), as `parseHostMessage` accepts it.
@@ -357,12 +357,21 @@ The theme token that holds an icon's image, `icon-<name>` (`iconToken`).
 ### `InitPayload`
 
 ```ts
-type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": X; "before": X; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": X; "mode": "extraction" }
+type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": X; "before": X; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": X; "mode": "extraction" }
 ```
 
 What the host sends a renderer to present. `X` is the extraction type: a renderer that declares what it
 accepts (`RendererManifest.accepts`) can narrow it, with `AcceptedExtraction`, to the typed extractions
 the engine guarantees. Every entity and relationship carries `data`, `{}` when the extraction omits it.
+
+### `isComparisonReview`
+
+```ts
+isComparisonReview(value: unknown): value is ComparisonReview
+```
+
+Whether a value is a comparison's review as the engine makes it (`ComparisonReview`, a comparison `init`'s
+`review`): its four counts, and a `status` that agrees with them (`changed` exactly when a change is reviewable).
 
 ### `isControlValue`
 
@@ -497,7 +506,7 @@ known types and icons, defaults that are valid values.
 ### `parseHostMessage`
 
 ```ts
-parseHostMessage(value: unknown, channel: string): undefined | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison" } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
+parseHostMessage(value: unknown, channel: string): undefined | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" | "diff" | "side-by-side" | "swipe"; "mode": "comparison"; "review"?: ComparisonReview } | { "generation"?: number; "type": "init" } & RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" } | { "height": number; "type": "viewport"; "width": number } | { "id": null | string; "path"?: string; "type": "select" } | { "id": null | string; "type": "hover" } | { "id": string; "type": "action" } | { "items": Array<AnnotationMark>; "type": "annotations" } | { "options": RendererOptions; "type": "options" } | { "type": "document" } & { "renderer": string } & { "error": string; "html"?: never } | { "type": "document" } & { "renderer": string } & { "error"?: never; "html": string } | { "type": "environment" } & RendererEnvironment | { "type": "filter" } & FilterPayload | { "type": "progress" } & ProgressPayload | { "type": "scroll" } & ScrollPosition
 ```
 
 Validates the shape of a host-to-renderer message. Documents inside `init`

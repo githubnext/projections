@@ -13,8 +13,10 @@ use std::path::Path;
 mod authored;
 mod django;
 mod dotnet;
+mod evidence;
 mod named;
 mod rust;
+mod spring;
 mod tetragon;
 mod typescript;
 mod vendored;
@@ -149,7 +151,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         };
         let id = descriptor["id"].as_str().unwrap_or_default();
-        if django::excluded(id, root, &files) {
+        if evidence::lacking(id, root, &files, &matched) {
             continue;
         }
         if id == typescript::EXTRACTOR {
@@ -172,6 +174,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             "examples": matched.iter().take(EXAMPLES).map(|(_, file)| file).collect::<Vec<_>>(),
         });
         let mut definition = descriptor["template"].clone();
+        spring::name_project(&mut definition, id, root, &files, &matched);
         if generic(&patterns) && !marked.is_empty() {
             basis["skipped"] = json!(marked.len());
             if descriptor["inputs"].get("exclude").is_some() && !exclusions.is_empty() {

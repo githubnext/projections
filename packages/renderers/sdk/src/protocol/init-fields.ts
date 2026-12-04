@@ -1,5 +1,5 @@
-// Validating the optional presentation fields of a host's `init`: the definition's kinds and the opening focus.
-import {kindColors, type KindColor} from '@githubnext/projections-schemas'
+// Validating the optional fields of a host's `init`: the definition's kinds, the opening focus and the review.
+import {kindColors, type ComparisonReview, type KindColor} from '@githubnext/projections-schemas'
 import {rendererLimits, type RendererKind} from './frame.js'
 import {label, record} from './validation.js'
 
@@ -31,4 +31,16 @@ export function focus(value: unknown): boolean {
     (id === undefined || (typeof id === 'string' && id.length <= rendererLimits.textLength)) &&
     (fit === undefined || typeof fit === 'boolean')
   )
+}
+
+const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+
+/**
+ * Whether a value is a comparison's review as the engine makes it (`ComparisonReview`, a comparison `init`'s
+ * `review`): its four counts, and a `status` that agrees with them (`changed` exactly when a change is reviewable).
+ */
+export function isComparisonReview(value: unknown): value is ComparisonReview {
+  if (!record(value)) return false
+  const {status, reviewable, content, identity, variation} = value
+  return count(reviewable) && count(content) && count(identity) && count(variation) && status === (reviewable > 0 ? 'changed' : 'unchanged')
 }

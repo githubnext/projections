@@ -25,7 +25,7 @@ time. React and Vite are optional peers.
 | `/vite` | `rendererConfig`, `rendererBundlePlugin`, `rendererStyleLintPlugin`, `lintRendererStyles` (Node, build time) |
 | `/notices` | Third-party notices from a bundle's module graph, including data vendored under `vendor/<name>/` (Node, build time) |
 | `/languages` | GitHub Linguist languages and colors: `languageOfPath`, `languageNamed`, `languageColor`, `linguistRelease` |
-| `/presentation` | Deterministic presentation helpers: `presentComparison`, `createFrame`, `filterFrame`, `presence`, `diffEmphasis`, quantities, `viewerReducer`, the summary bar's counts and words (`summaryItems`, `summaryCounts`, `humanizeKind`, `summarySentence`) |
+| `/presentation` | Deterministic presentation helpers: `presentComparison`, `createFrame`, `filterFrame`, `presence`, `diffEmphasis`, quantities, `viewerReducer`, the summary bar's counts and words (`summaryItems`, `summaryCounts`, `humanizeKind`, `summarySentence`), and a comparison's review in words (`reviewSentence`) |
 | `.` | `/protocol`, `/client`, `/interactions`, `/rings` and `/presentation` together |
 
 See [packages/renderers/README.md](../README.md) for the package layout and a

@@ -146,6 +146,7 @@ export {RendererPane} from './pane.js'
 export type {PaneState, RendererPaneProps} from './pane.js'
 export {describeChange, rowItems, rowStatusCounts, statusLabel, subjectRows, subjectVariation} from './model.js'
 export type {Row, Variation, ViewSubject} from './model.js'
+export {comparisonLead} from './review.js'
 export {RendererFrame} from './frame.js'
 export {fetchedRendererDocuments, rendererBlobDocument, rendererDocumentHtml, setRendererDocuments} from './frame/documents.js'
 export type {RendererDocumentOpener} from './frame/documents.js'
@@ -240,6 +241,7 @@ export {
   summaryDeltaWords,
   summaryCountText,
   summarySentence,
+  reviewSentence,
   variedBeyond,
   variedBeyondLabel,
   variedName,

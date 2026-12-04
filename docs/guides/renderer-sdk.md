@@ -33,11 +33,15 @@ scrolling synchronized between them.
 
 - `init` delivers either `mode: 'extraction'` with `extraction`, or
   `mode: 'comparison'` with `before`, `after`, `comparison`, and an optional
-  `comparisonMode` (see [Comparison modes](#comparison-modes)). It also carries
-  `projection {id, title, renderer}` (where `renderer` is the definition's
-  renderer name or a custom bundle path, letting multi-purpose bundles pick a
-  variant), `theme {colorMode, tokens}`, `reducedMotion`, `locale`, and optional
-  `pane`, `sizing` and `selectable`.
+  `comparisonMode` (see [Comparison modes](#comparison-modes)) and `review`, the
+  engine's review of the comparison. To say how many changes there are, word the
+  review with `reviewSentence(init.review)` (`3 changes`, `No changes`), as
+  hosts do, rather than count `comparison.changes`, which also lists changes
+  that only varied within tolerance; a host may send no review, so show no count
+  then. It also carries `projection {id, title, renderer}` (where `renderer` is
+  the definition's renderer name or a custom bundle path, letting multi-purpose
+  bundles pick a variant), `theme {colorMode, tokens}`, `reducedMotion`,
+  `locale`, and optional `pane`, `sizing` and `selectable`.
 - `progress` carries `progress` (0..1), `highlighting` (0..1, always 0 at both
   endpoints), and `direction` (1 or -1).
 - `select` carries `id` (or `null`) and an optional `path` pointing to a

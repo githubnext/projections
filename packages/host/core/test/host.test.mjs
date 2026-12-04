@@ -185,6 +185,10 @@ const engine = {
   async defaultComparator() {
     return {id: 'default', digest: 'sha256:default'}
   },
+  /** The engine's review of whichever comparison it is given. */
+  async review(value) {
+    return {status: value.changes.length ? 'changed' : 'unchanged', reviewable: value.changes.length, content: 0, identity: 0, variation: 0}
+  },
   async validateComparison(b, a, value) {
     this.calls.push(['validate'])
     if (value.invalid) throw Object.assign(new Error('bad'), {diagnostics: [{path: '/steps', message: 'missing change'}]})
@@ -228,6 +232,7 @@ test('the default comparator runs with the definition options; a module runs on 
     comparator: {kind: 'default'},
   })
   assert.deepEqual(defaultComparison.comparator, {id: 'default', digest: 'sha256:default'})
+  assert.deepEqual(defaultComparison.review, await engine.review(comparison), "with the engine's review of it")
   assert.deepEqual(engine.calls, [['compare', options]])
 
   const rulesDefinition = {...definition, comparator: {file: 'tools/compare.comparator.yaml', options: {priority: ['c']}}}
@@ -249,6 +254,7 @@ test('the default comparator runs with the definition options; a module runs on 
     }),
   })
   assert.deepEqual(custom.comparator, {id: 'tools/compare.comparator.yaml', digest})
+  assert.deepEqual(custom.review, await engine.review(comparison))
   assert.deepEqual(input.options, {priority: ['c']})
   // The rules interpreter computes the default baseline itself.
   assert.deepEqual(input.baseline, {})

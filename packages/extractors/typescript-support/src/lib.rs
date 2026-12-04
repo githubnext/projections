@@ -1,8 +1,8 @@
 //! Runs the Node extractor helper this package builds, for the built-in
 //! TypeScript compiler extractors (`typescript-public-api` and `nestjs-di`).
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, MAX_REQUEST_BYTES, execute_reporting, parse_json};
+use anyhow::{Result, anyhow, ensure};
+use projections_extractor_sdk::{Context, Failure, MAX_REQUEST_BYTES, execute_reporting, parse_json};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -45,8 +45,26 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
         id,
         checkout.to_string_lossy().into_owned(),
     ];
-    let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false)?;
+    let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false).map_err(out_of_memory)?;
     parse_json(&output)
+}
+
+/// Node stops a helper that runs out of heap with an abort and a garbage collector trace, which reads like a crash: the
+/// error says it ran out of memory instead, and what makes the program smaller or gives Node more.
+fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
+    let heap = error.chain().filter_map(|cause| cause.downcast_ref::<Failure>()).any(|failure| {
+        let stderr = String::from_utf8_lossy(&failure.stderr);
+        stderr.contains("JavaScript heap out of memory") || stderr.contains("Reached heap limit")
+    });
+    if !heap {
+        return error;
+    }
+    anyhow!(
+        "The TypeScript program ran out of memory: Node.js reached its heap limit loading and checking it. \
+         Select a tsconfig that includes only this package's sources (inputs.tsconfig), or name its entry points \
+         (inputs.entrypoints) so the program holds only what they import. Or give Node more memory: set NODE_OPTIONS \
+         to --max-old-space-size=<MiB> and list NODE_OPTIONS in the definition's execution.environment"
+    )
 }
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
@@ -112,6 +130,26 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_helper_out_of_heap_says_it_ran_out_of_memory() {
+        let failure = |stderr: &str| {
+            anyhow::Error::from(Failure {
+                message: "node exited with signal: 6 (SIGABRT)".into(),
+                stdout: Vec::new(),
+                stderr: stderr.as_bytes().to_vec(),
+            })
+        };
+        let trace = "<--- Last few GCs --->\n[1:0x1]    25000 ms: Mark-Compact 4000.1 (4100.0) -> 3990.2 (4101.0) MB\n\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n";
+        let message = format!("{:#}", out_of_memory(failure(trace)));
+        assert!(message.starts_with("The TypeScript program ran out of memory"), "{message}");
+        assert!(
+            message.contains("--max-old-space-size") && !message.contains("Mark-Compact"),
+            "{message}"
+        );
+        let other = format!("{:#}", out_of_memory(failure("TypeScript analysis failed")));
+        assert!(other.contains("TypeScript analysis failed"), "{other}");
+    }
 
     #[test]
     fn a_definition_without_inputs_keeps_none() {

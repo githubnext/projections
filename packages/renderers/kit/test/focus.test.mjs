@@ -23,7 +23,7 @@ const frame = {
 const transition = Object.assign(() => frame, {diff: frame})
 const model = {mode: 'comparison', entities: path.map(id => ({id, status: id === 'new' ? 'added' : 'unchanged'}))}
 const shown = new Set([...path, ...frame.edges.map(edge => edge.id)])
-const framed = area => area && area.cards.map(card => path[card.x / 200]).toSorted()
+const framed = area => area && area.cards.map(card => path[(card.x + card.width / 2) / 200]).toSorted()
 
 test('--focus changes under a wide Changes scope frames the changes and one neighbour, not the whole path', () => {
   const area = focusArea(transition, true, model, {on: 'changes'}, shown)

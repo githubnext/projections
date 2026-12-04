@@ -48,8 +48,11 @@ log.
 
 Because prepare steps run repository code, they execute only with `--trust` and
 are allowed to access the network. On timeout or cancellation, the runner stops
-the entire process tree. Just as CI uses each commit's own workflow, Projections
-reads the environment file from the commit being examined, and records the steps
+the entire process tree. Projections reads the environment file from the
+definition's revision. By default that is the commit being examined, just as CI
+uses each commit's own workflow. When `--definition-revision` is set,
+Projections reads it from that revision instead (for example `working-tree`, to
+try an uncommitted environment on past commits). The runner records the steps
 and keys that ran in `provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to

@@ -56,9 +56,9 @@ multi-targeted project and a `configuration` (default `Release`):
   repository code.
 - **NuGet packages** restore just as they do in your normal build. Your
   `nuget.config` selects the feeds, and your global packages cache is reused if
-  the definition grants `HOME` (or `NUGET_PACKAGES`) in `execution.environment`;
-  without either (and with no project-level packages folder), restore starts
-  from an empty cache.
+  the definition grants `HOME` (or `NUGET_PACKAGES`) in `execution.environment`,
+  as the starter definition does with `DOTNET_ROOT`; without either (and with no
+  project-level packages folder), restore starts from an empty cache.
 - **Or a file.** Pass `snapshot` to import a previously exported
   extraction—nothing runs, and neither `--trust` nor the SDK is needed.
 
@@ -163,6 +163,14 @@ for the complete rule list.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "dotnet-public-api",
   "id": "dotnet-public-api",
   "inputs": {

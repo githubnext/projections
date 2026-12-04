@@ -305,6 +305,66 @@ fn a_git_lock_an_interrupted_run_left_in_a_workspace_is_cleared() {
 }
 
 #[test]
+fn a_past_commit_uses_the_environment_of_the_revision_its_definition_comes_from() {
+    // The commit has no environment file; the working tree's, not yet committed, has one.
+    let repository = Repository::new(INSTALL, false);
+    let first = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    fs::write(
+        repository.path().join(".projections/environment.json"),
+        serde_json::to_vec(
+            &json!({"format":"projections.environment","version":0,"workspace":{"strategy":"worktree"},
+            "prepare":[{"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock"]}]}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let runner = repository.runner(true);
+    let document = runner.show("probe", &first, Some("working-tree")).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["strategy"], "worktree", "{execution}");
+    assert_eq!(execution["prepared"][0]["id"], "install", "{execution}");
+    let root = PathBuf::from(repository.request()["repository"]["root"].as_str().unwrap());
+    assert_eq!(runs(&root), 1);
+    // The commit's own definition has no environment: a fresh copy, nothing prepared.
+    let own = runner.show("probe", &first, Some(&first)).unwrap();
+    assert_eq!(own["provenance"]["execution"]["strategy"], "fresh");
+    assert!(own["provenance"]["execution"]["prepared"].as_array().is_none_or(Vec::is_empty));
+}
+
+#[test]
+fn the_order_of_prepare_steps_is_part_of_an_extractions_cache_key() {
+    let repository = Repository::new(INSTALL, false);
+    fs::write(
+        repository.path().join(".projections/generated.json"),
+        serde_json::to_vec(&json!({"id":"generated","renderer":"graph","extractor":"command-output",
+            "inputs":{"commands":[{"id":"generated","label":"Generated","command":["cat","generated.txt"]}]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let steps = |order: [&str; 2]| {
+        let step = |id: &str| json!({"id": id, "run": ["/bin/sh", "-c", format!("printf {id} > generated.txt")], "key": ["deps.lock"]});
+        fs::write(
+            repository.path().join(".projections/environment.json"),
+            serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":order.map(step)})).unwrap(),
+        )
+        .unwrap();
+    };
+    steps(["first-step", "last-step"]);
+    let first = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    let cached = || repository.runner(true).with_cache_in(repository.cache.path()).unwrap();
+    let text = |document: Value| serde_json::to_string(&document["extraction"]).unwrap();
+    assert!(text(cached().show("generated", &first, Some("working-tree")).unwrap()).contains("last-step"));
+    // The same steps the other way round, not yet committed: the last one wins, so it's another extraction.
+    steps(["last-step", "first-step"]);
+    let reordered = text(cached().show("generated", &first, Some("working-tree")).unwrap());
+    assert!(reordered.contains("first-step") && !reordered.contains("last-step"), "{reordered}");
+}
+
+#[test]
 fn concurrent_runs_never_share_a_workspace() {
     let repository = Repository::new(INSTALL, true);
     let head = git(repository.path(), &["rev-parse", "HEAD"]);

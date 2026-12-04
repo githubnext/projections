@@ -135,6 +135,13 @@
                 "orders->billing"
               ],
               "collection": "relationships",
+              "context": {
+                "after": [],
+                "before": [
+                  "billing",
+                  "orders"
+                ]
+              },
               "correspondence": "none",
               "id": "orders->billing",
               "status": "removed"
@@ -145,6 +152,13 @@
               ],
               "before": [],
               "collection": "relationships",
+              "context": {
+                "after": [
+                  "orders",
+                  "payments"
+                ],
+                "before": []
+              },
               "correspondence": "none",
               "id": "orders->payments",
               "status": "added"
@@ -155,6 +169,13 @@
               ],
               "before": [],
               "collection": "relationships",
+              "context": {
+                "after": [
+                  "fraud",
+                  "payments"
+                ],
+                "before": []
+              },
               "correspondence": "none",
               "id": "payments->fraud",
               "status": "added"
@@ -186,7 +207,14 @@
         "description": "Billing gives way to payments and fraud checks.",
         "group": "Graph",
         "mode": "comparison",
-        "renderer": "graph"
+        "renderer": "graph",
+        "review": {
+          "content": 6,
+          "identity": 0,
+          "reviewable": 6,
+          "status": "changed",
+          "variation": 0
+        }
       },
       "evidence": [
         {
@@ -320,6 +348,13 @@
               ],
               "before": [],
               "collection": "relationships",
+              "context": {
+                "after": [
+                  "job:build",
+                  "job:lint"
+                ],
+                "before": []
+              },
               "correspondence": "none",
               "id": "job:build->job:lint",
               "status": "added"
@@ -330,6 +365,13 @@
               ],
               "before": [],
               "collection": "relationships",
+              "context": {
+                "after": [
+                  "job:deploy",
+                  "job:lint"
+                ],
+                "before": []
+              },
               "correspondence": "none",
               "id": "job:lint->job:deploy",
               "status": "added"
@@ -352,7 +394,14 @@
         },
         "group": "Pipelines",
         "mode": "comparison",
-        "renderer": "dag"
+        "renderer": "dag",
+        "review": {
+          "content": 3,
+          "identity": 0,
+          "reviewable": 3,
+          "status": "changed",
+          "variation": 0
+        }
       },
       "evidence": [
         {
@@ -519,7 +568,14 @@
         "description": "A release adds a warning line.",
         "group": "Text diff",
         "mode": "comparison",
-        "renderer": "text-diff"
+        "renderer": "text-diff",
+        "review": {
+          "content": 1,
+          "identity": 0,
+          "reviewable": 1,
+          "status": "changed",
+          "variation": 0
+        }
       },
       "evidence": [
         {

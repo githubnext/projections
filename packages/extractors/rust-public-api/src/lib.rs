@@ -23,6 +23,8 @@ pub const ID: &str = "rust-public-api";
 /// The largest rustdoc JSON document read, which includes paths into std.
 const MAX_RUSTDOC_BYTES: usize = 32 * 1024 * 1024;
 
+const MISSING: &str = "`rust-public-api` uses an installed rustup toolchain and never installs one: install `inputs.toolchain` \
+    with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory";
 const NIGHTLY: &str = "`rust-public-api` reads rustdoc's JSON output, which requires a nightly toolchain: \
     set `inputs.toolchain` to an installed nightly (for example `nightly-2026-09-17`), or import a generated file with `inputs.rustdocJson`";
 
@@ -47,7 +49,7 @@ pub fn descriptor() -> Descriptor {
             "rustdocJson": "Pre-generated rustdoc JSON file; otherwise runs cargo rustdoc"
         }),
         template_inputs: Some(json!({"toolchain": "nightly"})),
-        template_execution: None,
+        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"]})),
         detects: &["Cargo.toml", "**/Cargo.toml"],
     }
 }
@@ -163,7 +165,9 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<(Value, String)> {
         "--output-format".into(),
         "json".into(),
     ]);
-    let mut overrides = BTreeMap::new();
+    // rustup never installs a toolchain mid-extraction: concurrent extractions would each download it into
+    // whatever rustup home they find, and could leave it half installed.
+    let mut overrides = BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]);
     if d["inputs"].get("toolchain").is_some() {
         let toolchain = input(d, "toolchain", None)?;
         ensure!(
@@ -174,7 +178,9 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<(Value, String)> {
     }
     execute(cx, root, argv, None, overrides, true).map_err(|error| {
         let detail = format!("{error:#}");
-        if detail.contains("only accepted on the nightly") || detail.contains("unstable-options") {
+        if detail.contains("is not installed") && detail.contains("toolchain") {
+            error.context(MISSING)
+        } else if detail.contains("only accepted on the nightly") || detail.contains("unstable-options") {
             error.context(NIGHTLY)
         } else {
             error
@@ -255,6 +261,7 @@ mod tests {
         assert!(argv.contains(&"--no-default-features".to_owned()));
         assert_eq!(argv[argv.len() - 5..], ["--", "-Z", "unstable-options", "--output-format", "json"]);
         assert_eq!(environment["RUSTUP_TOOLCHAIN"], "nightly-2026-09-17");
+        assert_eq!(environment["RUSTUP_AUTO_INSTALL"], "0");
         fs::remove_dir_all(root).unwrap();
     }
 

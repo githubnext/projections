@@ -25,6 +25,7 @@ The engine checks every typed field, and reports a violation at its path. Other 
 | `scenario` | `data.before` | object |  | The before extraction, normalized (`comparison` mode). |
 | `scenario` | `data.after` | object |  | The after extraction, normalized (`comparison` mode). |
 | `scenario` | `data.comparison` | object |  | Their comparison, as its comparator computed it (`comparison` mode). |
+| `scenario` | `data.review` | object |  | The Engine's review of the comparison (`ComparisonReview`): whether it changed and how many changes are reviewable (`comparison` mode). |
 | `scenario` | `data.comparator` | string |  | `default`, or the comparator file that compared it, repository-relative. |
 | `scenario` | `data.group` | string |  | The group it is shown under. |
 | `scenario` | `data.description` | string |  | What it shows. |

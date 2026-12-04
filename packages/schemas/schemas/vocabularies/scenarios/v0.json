@@ -89,6 +89,10 @@
                           "description": "Their comparison, as its comparator computed it (`comparison` mode).",
                           "type": "object"
                         },
+                        "review": {
+                          "description": "The Engine's review of the comparison (`ComparisonReview`): whether it changed and how many changes are reviewable (`comparison` mode).",
+                          "type": "object"
+                        },
                         "comparator": {
                           "description": "`default`, or the comparator file that compared it, repository-relative.",
                           "type": "string"

@@ -107,6 +107,36 @@ test('every change is shown with the path that pulls it in, and version bumps re
   await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('aria-label', /Modified, Upgraded/u)
 })
 
+test("the Changes scope draws an added dependency with the path to its workspace, not the target's other dependents", async ({page}) => {
+  // A monorepo whose renderer starts using linkedom, which an integration forty fixtures use already uses.
+  const workspace = (id: string) => ({id, kind: 'workspace-package', label: id, data: {workspaceMember: true}})
+  const uses = (from: string, to: string) => ({id: `${from}>${to}`, kind: 'dependencies', label: '^1.0.0', from, to})
+  const fixtures = Array.from({length: 40}, (_, index) => `workspace:fixture-${index}`)
+  const entities = [
+    ...['workspace:root', 'workspace:renderer', 'workspace:mdx', ...fixtures].map(workspace),
+    {id: 'package:linkedom', kind: 'external-package', label: 'linkedom'},
+  ]
+  const relationships = [
+    uses('workspace:root', 'workspace:renderer'),
+    uses('workspace:root', 'workspace:mdx'),
+    uses('workspace:mdx', 'package:linkedom'),
+    ...fixtures.map(id => uses(id, 'workspace:mdx')),
+  ]
+  const graph = (edges: typeof relationships): Extraction => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships: edges})
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: graph(relationships),
+    after: graph([...relationships, uses('workspace:renderer', 'package:linkedom')]),
+    filter: {query: '', changesOnly: true, ids: null},
+  })
+  const cards = renderer.frame.locator('svg.graph .graph-node[data-entity-id]')
+  await expect(renderer.frame.locator('svg.graph')).toHaveAttribute('aria-label', 'Graph, 3 entities')
+  await expect(cards).toHaveCount(3)
+  expect(
+    (await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-entity-id') ?? ''))).toSorted((a, b) => a.localeCompare(b)),
+  ).toEqual(['package:linkedom', 'workspace:renderer', 'workspace:root'])
+})
+
 test('a version a lockfile drops, then pins again, reads as a change on the diff card', async ({page}) => {
   // Package.resolved loses a package's pin, then a later change pins it again.
   const lockfile = (version?: string): Extraction => ({
@@ -126,6 +156,31 @@ test('a version a lockfile drops, then pins again, reads as a change on the diff
   const pinned = await openRenderer(page, {renderer: 'dependencies', before: lockfile(), after: lockfile('2.1.2'), comparisonMode: 'diff'})
   await expect(detail(pinned).locator('.pk-svg-now')).toHaveText('2.1.2')
   await expect(detail(pinned).locator('.pk-svg-was')).toHaveCount(0)
+})
+
+test("a Cargo workspace's summary counts its crates as packages while the Changes scope shows only workspace crates", async ({page}) => {
+  // cargo-dependencies: every crate is a `package`, its workspace's flagged `workspaceMember`.
+  const crate = (name: string, member: boolean) => ({
+    id: `cargo:${name}:${member ? 'local' : '1.0.0'}`,
+    kind: 'package',
+    label: name,
+    data: {version: member ? '0.1.0' : '1.0.0', workspaceMember: member},
+  })
+  const entities = [crate('app', true), crate('core', true), crate('errors', true), crate('serde', false), crate('anyhow', false)]
+  const uses = (from: string, to: string) => ({id: `${from}>${to}`, kind: 'depends-on', from: `cargo:${from}`, to: `cargo:${to}`})
+  const relationships = [uses('app:local', 'core:local'), uses('core:local', 'serde:1.0.0'), uses('errors:local', 'anyhow:1.0.0')]
+  const graph = (edges: typeof relationships): Extraction => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships: edges})
+  // core starts using errors: the scope shows only workspace crates.
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: graph(relationships),
+    after: graph([...relationships, uses('core:local', 'errors:local')]),
+    filter: {query: '', changesOnly: true, ids: null},
+  })
+  await expect(renderer.frame.locator('[data-entity-id="cargo:serde:1.0.0"]')).toHaveCount(0)
+  await expect
+    .poll(async () => (await renderer.state()).summary?.find(item => item.type !== 'fact' && item.kind === 'package')?.noun)
+    .toEqual({singular: 'package', plural: 'packages'})
 })
 
 test('a shared package keeps the edge that pulls it in and counts its other dependents; selecting it brings them forward', async ({

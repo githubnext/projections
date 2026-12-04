@@ -34,14 +34,22 @@ pub(super) fn candidates(
     let project = crate::project::directory(root);
     let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
-    let mut found: Vec<Value> = files
+    let manifests: Vec<&String> = files
         .iter()
         .filter(|file| file.rsplit('/').next() == Some("package.json"))
+        .collect();
+    let depended = workspace_dependencies(&project, &manifests);
+    let mut found: Vec<Value> = manifests
+        .into_iter()
         .filter_map(|manifest| {
             let directory = manifest.strip_suffix("package.json").unwrap_or_default().trim_end_matches('/');
             let text = std::fs::read(project.join(manifest)).ok()?;
             let value: Value = serde_json::from_slice(&text).ok()?;
             if ["exports", "types", "typings"].iter().all(|field| value.get(*field).is_none()) {
+                return None;
+            }
+            // A private package nothing in the repository depends on (an app, a test suite) has no API anyone imports.
+            if value["private"] == true && !value["name"].as_str().is_some_and(|name| depended.contains(name)) {
                 return None;
             }
             let (exports, skipped) = entries::exports(&value, directory);
@@ -94,6 +102,28 @@ pub(super) fn candidates(
         found.push(proposal);
     }
     found
+}
+
+/// The repository's packages that another of its packages depends on, in any kind of dependency: names a workspace
+/// manifest declares and a different one depends on, never an installed package that happens to share a name.
+fn workspace_dependencies(project: &Path, manifests: &[&String]) -> BTreeSet<String> {
+    let read: Vec<Value> = manifests
+        .iter()
+        .filter_map(|manifest| serde_json::from_slice::<Value>(&std::fs::read(project.join(manifest)).ok()?).ok())
+        .collect();
+    let names: BTreeSet<&str> = read.iter().filter_map(|value| value["name"].as_str()).collect();
+    read.iter()
+        .flat_map(|value| {
+            let own = value["name"].as_str();
+            ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
+                .iter()
+                .filter_map(|field| value[*field].as_object())
+                .flat_map(|dependencies| dependencies.keys())
+                .filter(|name| names.contains(name.as_str()) && Some(name.as_str()) != own)
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 /// The first of `<extractor>-<name>`, `<extractor>-<directory>`, `<extractor>-<directory>-2`, … not yet `seen`.
@@ -491,11 +521,12 @@ mod tests {
             ("pattern/package.json", r#"{"name": "pattern", "exports": {"./*": "./src/*.ts"}}"#),
             ("pattern/tsconfig.json", r#"{"include": ["scripts"]}"#),
             ("pattern/tsconfig.build.json", src),
-            ("pattern/src/one.ts", ""),
+            ("pattern/src/one.ts", "export const one = 1;"),
             ("pattern/scripts/release.ts", ""),
             ("output/package.json", r#"{"name": "output", "exports": {"./*": "./src/*.js"}}"#),
             ("output/tsconfig.json", src),
-            ("output/src/one.ts", ""),
+            ("output/src/one.ts", "export const one = 1;"),
+            ("output/src/global.d.ts", "interface Window { custom: string }"),
             // A composite project's output mirrors its own directory.
             (
                 "composite/package.json",
@@ -569,6 +600,29 @@ mod tests {
         assert_eq!(inputs("tested")["entrypoints"], json!({".": "tested/src/index.ts"}));
         assert_eq!(inputs("scripted")["entrypoints"], json!({".": "scripted/src/index.ts"}));
         assert_eq!(inputs("exact"), json!({"tsconfig": "exact/tsconfig.json"}));
+    }
+
+    #[test]
+    fn private_packages_are_proposed_only_when_the_repository_depends_on_them() {
+        let (root, files) = repository(&[
+            (
+                "apps/web/package.json",
+                r#"{"name": "web", "private": true, "types": "./index.ts", "dependencies": {"internal": "*"}}"#,
+            ),
+            ("apps/web/tsconfig.json", "{}"),
+            ("apps/web/index.ts", ""),
+            (
+                "packages/internal/package.json",
+                r#"{"name": "internal", "private": true, "types": "./index.ts"}"#,
+            ),
+            ("packages/internal/tsconfig.json", "{}"),
+            ("packages/internal/index.ts", ""),
+        ]);
+        let ids: Vec<Value> = proposals(root.path(), &files)
+            .iter()
+            .map(|proposal| proposal["id"].clone())
+            .collect();
+        assert_eq!(ids, [json!("typescript-public-api-internal")]);
     }
 
     #[test]

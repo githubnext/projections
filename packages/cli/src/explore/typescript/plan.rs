@@ -161,7 +161,23 @@ fn sources(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, pack
 
 /// A pattern export's subpaths in the tsconfig's program, through the pattern itself, else through its same-stem source
 /// patterns or those the tsconfig builds it from, among committed files.
-fn expansion(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {
+fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {
+    let mut found = expanded(config, covered, listed, export);
+    // A file that isn't a module (an ambient `global.d.ts`) exports nothing, so it is no subpath.
+    found.subpaths.retain(|(_, file)| module(project, file));
+    found
+}
+
+/// A line that imports or exports something.
+static MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^\s*(?:import|export)\b").ok());
+
+/// Whether a source is a module: it imports or exports something.
+fn module(project: &Path, file: &str) -> bool {
+    std::fs::read_to_string(project.join(file)).map_or(true, |text| MODULE_SYNTAX.as_ref().is_none_or(|pattern| pattern.is_match(&text)))
+}
+
+fn expanded(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {
     for target in &export.targets {
         let subpaths = entries::expand(&export.subpath, target, covered.iter().map(|file| file.as_str()));
         if !subpaths.is_empty() {
@@ -235,7 +251,10 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
                 .iter()
                 .map(|export| sources(&config, &covered, listed, package, export))
                 .collect();
-            let expanded: Vec<Expansion> = patterns.iter().map(|export| expansion(&config, &covered, listed, export)).collect();
+            let expanded: Vec<Expansion> = patterns
+                .iter()
+                .map(|export| expansion(project, &config, &covered, listed, export))
+                .collect();
             let reached = found
                 .iter()
                 .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))

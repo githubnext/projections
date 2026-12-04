@@ -1,5 +1,6 @@
 // A workflow's data as the extractor writes it (`github-actions-jobs`), read defensively: extraction data is untrusted.
 import type {Entity} from '@githubnext/projections-schemas'
+import {serviceContainers, type ServiceContainer} from './services.js'
 
 /** Which revision a frame shows: `diff` draws both at once; a side-by-side pane or a single extraction shows one. */
 export type Side = 'diff' | 'before' | 'after'
@@ -61,6 +62,8 @@ export interface JobData {
   environment?: string
   container?: string
   services: string[]
+  /** What each service container runs, by service name: its image, ports and variables, as written. */
+  serviceContainers: Record<string, ServiceContainer>
   uses?: string
   actions: ActionUse[]
   commands: number
@@ -73,9 +76,23 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const strings = (value: unknown): string[] => list(value).filter((item): item is string => typeof item === 'string')
 const string = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
-/** A JSON value as text: a string as it is, anything else as JSON. */
+// Inside an object, a key with a space, or a string that could be read as part of the object around it, is quoted, so
+// no two values read alike: the text is the value's identity in the grid.
+const word = (text: string, spaced: boolean) =>
+  text === '' || /[{}"·]/u.test(text) || (!spaced && /\s/u.test(text)) ? JSON.stringify(text) : text
+
+/**
+ * A JSON value as text: a string as it is, an object (such as a matrix value that pairs versions) as its keys and values
+ * in braces (`{os ubuntu · otp 27}`), anything else as JSON.
+ */
 export function asText(value: unknown): string {
   if (typeof value === 'string') return value
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const pairs = Object.entries(value).map(
+      ([key, item]) => `${word(key, false)} ${typeof item === 'string' ? word(item, true) : asText(item)}`,
+    )
+    return `{${pairs.join(' · ')}}`
+  }
   // `JSON.stringify` gives nothing for undefined, which reads as nothing.
   return value === undefined ? '' : JSON.stringify(value)
 }
@@ -153,6 +170,7 @@ export function jobData(entity: Entity | undefined): JobData {
     ...optional('environment', string(data.environment)),
     ...optional('container', string(data.container)),
     services: strings(data.services),
+    serviceContainers: serviceContainers(data.serviceContainers),
     ...optional('uses', string(data.uses)),
     actions: list(steps.actions).flatMap(item => {
       const action = string(record(item).action)

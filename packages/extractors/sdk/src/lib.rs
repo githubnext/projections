@@ -26,6 +26,6 @@ pub use process::{Failure, MAX_STDERR, MAX_STDOUT, Output, spawn};
 pub use source::{FileEntry, within};
 pub use values::{
     array, database_extraction, exported, extraction, input, key, normalize_extraction, object, parse_json, percent, pre_exported_schema,
-    relationship, stable, strings, text, unique_relationships,
+    relationship, review, stable, strings, text, unique_relationships,
 };
 pub use yaml::{parse_yaml, parse_yaml_documents};

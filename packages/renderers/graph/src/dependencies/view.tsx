@@ -48,9 +48,11 @@ export const packageLabelLines = 3
 export function DependencyGraph(props: RendererProps) {
   const {declareControls, model, schedule, progress, highlighting, onSelect} = props
   useEffect(() => declareControls(dependencyControls), [declareControls])
+  // The summary bar counts every item, so its words come from the whole model, not the Changes scope's part of it.
+  const whole = props.scope?.all ?? model
   useSummaryNouns(
     props.declareNouns,
-    useMemo(() => dependencyNouns(model), [model]),
+    useMemo(() => dependencyNouns(whole), [whole]),
   )
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const all = props.controls.transitive === true

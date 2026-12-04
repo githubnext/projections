@@ -56,8 +56,10 @@ impl Runner {
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
-        // first, then this machine's cache.
+        // first, then this machine's cache. CI ran it with the commit's own
+        // environment file, so it doesn't stand for a run with another one.
         if examined.is_commit()
+            && self.same_environment(examined, program)?
             && let Some(mut document) = self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),

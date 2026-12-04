@@ -25,6 +25,24 @@ pub fn normalize_extraction(value: &Value) -> Result<Value> {
     })
 }
 
+/// The Engine's review of a comparison (`comparison/v0`): `{status, reviewable,
+/// content, identity, variation}`, whether it changed and how many of its
+/// changes are reviewable, the count every view shows. For an extractor whose
+/// data holds comparisons, such as fixtures: record it beside the comparison
+/// rather than counting `changes`, which also lists changes that only varied
+/// within tolerance. Fails with the Engine's diagnostics when a change has no
+/// valid `status`, `correspondence` or `varied`.
+pub fn review(comparison: &Value) -> Result<Value> {
+    projections_engine::review::review(comparison)
+        .map(|review| review.to_json())
+        .map_err(|failure| {
+            anyhow::anyhow!(
+                "Invalid comparison: {}",
+                failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
+            )
+        })
+}
+
 pub fn text<'a>(value: &'a Value, label: &str) -> Result<&'a str> {
     let s = value.as_str().with_context(|| format!("{label} must be a nonempty string"))?;
     ensure!(

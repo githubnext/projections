@@ -55,17 +55,20 @@ rustdoc emits:
   `toolchain` specifies a rustup nightly passed via `RUSTUP_TOOLCHAIN`. The
   starter definition uses `nightly`, though pinning a date like
   `nightly-2026-09-17` ensures every revision is parsed consistently.
-  Projections never installs toolchains for you—pointing it at a stable
-  toolchain fails with instructions for picking a nightly.
+  Projections never installs toolchains for you: rustup's automatic install is
+  turned off for the extraction, so a toolchain that isn't installed fails with
+  the command that installs it, and `projections doctor` names it first.
+  Pointing it at a stable toolchain fails with instructions for picking a
+  nightly.
 - **Format 61 only.** It reads rustdoc JSON format 61 (from nightly-2026-09-17)
   and fails with the supported range on other versions rather than misreading
   them.
 - **`--trust` and environment setup.** Generating docs compiles build scripts
   and proc macros, so `--trust` is required. Because extractors only see
-  environment variables explicitly allowed by the definition, pass `HOME` (or
-  `RUSTUP_HOME` and `CARGO_HOME`) in `execution.environment` so rustup and Cargo
-  can find toolchains and caches, and bump `execution.timeoutMs` if cold builds
-  need more time.
+  environment variables explicitly allowed by the definition, the starter
+  definition grants `HOME`, `USERPROFILE`, `RUSTUP_HOME` and `CARGO_HOME` in
+  `execution.environment` so rustup and Cargo can find toolchains and caches.
+  Bump `execution.timeoutMs` if cold builds need more time.
 - **Pre-generated JSON.** If you set `rustdocJson`, the extractor reads that
   file from each revision instead—nothing executes and no trust is required.
 
@@ -165,6 +168,14 @@ for the complete rule list.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "RUSTUP_HOME",
+      "CARGO_HOME"
+    ]
+  },
   "extractor": "rust-public-api",
   "id": "rust-public-api",
   "inputs": {

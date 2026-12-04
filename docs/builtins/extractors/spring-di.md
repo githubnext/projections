@@ -56,10 +56,11 @@ extractor uses:
   `execution.network` and give `execution.timeoutMs` plenty of headroom.
 - **Your JDK** (17 or newer, including `javac` via `JAVA_HOME` or `java` and
   `javac` on `PATH`) and Spring Boot 3.0+. Because extractors only see
-  environment variables explicitly allowed by the definition, add `JAVA_HOME`
-  (and `GRADLE_USER_HOME` if needed) to `execution.environment`. Projections
-  ships a small helper as source and compiles it against your classpath so it
-  runs directly against your app's version of Spring.
+  environment variables explicitly allowed by the definition, the starter
+  definition grants `HOME`, `USERPROFILE`, `JAVA_HOME` and `GRADLE_USER_HOME` in
+  `execution.environment`, so Gradle and Maven find your JDKs and caches.
+  Projections ships a small helper as source and compiles it against your
+  classpath so it runs directly against your app's version of Spring.
 - **Your application's main method**, identified by `mainClass` (defaulting to
   the sole `@SpringBootApplication` class with a `main` method), launched with
   web serving disabled, `profiles` active, and `properties` applied. Once the
@@ -133,6 +134,14 @@ and zoom controls.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "JAVA_HOME",
+      "GRADLE_USER_HOME"
+    ]
+  },
   "extractor": "spring-di",
   "id": "spring-di",
   "renderer": "dependency-injection",

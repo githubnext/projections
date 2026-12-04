@@ -1,7 +1,7 @@
 // What a modified card lists of its data changes in the diff.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {fieldLines, type FieldLine} from '@githubnext/projections-renderer-kit'
+import {fieldLines, formatValue, leafChanges, type FieldLine} from '@githubnext/projections-renderer-kit'
 
 const isRecord = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -23,16 +23,28 @@ export function fieldWords(field: string): string {
  * (its size, `40K → 48K`, and its badges, labels, highlights and tags, gained and lost). Each field is named in plain
  * words (`test tokens`), and numbers of a thousand or more read compactly in `locale` (`12K → 14K`). Fields holding
  * objects are too bulky for a card: the first two are named (`capability modules changed`), any more counted in one
- * line after them (`2 more fields changed`), and the host's details show them.
+ * line after them (`2 more fields changed`), and the host's details show them. A list that changed in one or two
+ * places shows each place by its path (`payload[5].type: string → number`).
  */
 export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] = [], locale?: string): FieldLine[] {
   const lines = fieldLines(row, {exclude: shown})
   const bulky = (line: FieldLine) => [row.before, row.after].some(side => isRecord(side?.data?.[line.key]))
   const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1})
   const number = (text: string) => (/^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000 ? compact.format(Number(text)) : text)
+  const places = (line: FieldLine) => {
+    const [before, after] = [row.before?.data?.[line.key], row.after?.data?.[line.key]]
+    const found = Array.isArray(before) && Array.isArray(after) ? leafChanges(before, after, line.key) : []
+    // A place whose two values read the same (`"1"` and `1`) would hide its change, so the whole list shows instead.
+    const legible = found.every(change => change.key !== line.key && formatValue(change.before) !== formatValue(change.after))
+    return found.length && found.length <= namedBulky && legible ? found : undefined
+  }
   const plain = lines
     .filter(line => !bulky(line))
-    .map(line => ({...line, key: fieldWords(line.key), before: number(line.before), after: number(line.after), prose: true as const}))
+    .flatMap((line): FieldLine[] => {
+      const changed = places(line)
+      if (changed) return changed.map(change => ({key: change.key, before: formatValue(change.before), after: formatValue(change.after)}))
+      return [{...line, key: fieldWords(line.key), before: number(line.before), after: number(line.after), prose: true}]
+    })
   const objects = lines.filter(bulky)
   const named = objects.slice(0, objects.length > namedBulky ? namedBulky - 1 : namedBulky)
   const rest = objects.length - named.length

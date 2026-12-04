@@ -9,6 +9,7 @@ import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
 import {EntityCard} from './entity-card.js'
+import {StatusNotice} from '../components.js'
 import {GraphFooter} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
@@ -96,9 +97,9 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   return (
     <div className="graph-container" data-diff={diff ? '' : undefined}>
       {count > graphEntityLimit && (
-        <p className="graph-notice" role="status">
+        <StatusNotice>
           Showing {graphEntityLimit} of {count} entities. Use a narrower projection or the host's table to see every entity.
-        </p>
+        </StatusNotice>
       )}
       <div
         className="graph-scroll pk-dot-grid"

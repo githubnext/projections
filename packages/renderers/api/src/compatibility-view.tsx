@@ -35,9 +35,15 @@ export function CompatibilityFooter({
   diff: boolean
 }) {
   const hidden = emphasis < 0.05
+  const stated = emphasis > 0.01 && statusParts(row).length > 0
+  // While it states a status, the status takes a cell of one width, so compatibility lines up in a column.
   return (
-    <ChangeFooter className="api-declaration-footer" change={row} emphasis={emphasis}>
-      {emphasis > 0.01 && statusParts(row).length > 0 && classified && (
+    <ChangeFooter
+      className={stated ? 'api-declaration-footer api-classified-footer' : 'api-declaration-footer'}
+      change={row}
+      emphasis={emphasis}
+    >
+      {stated && classified && (
         <span
           className={`api-compatibility ${classified.level}`}
           data-compatibility={classified.level}

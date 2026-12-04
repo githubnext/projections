@@ -9,7 +9,7 @@ import type {TransitionBlock, TransitionEdge, TransitionNode} from '../../graph-
 import {changeMark} from '../../diff/model.js'
 import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
-import {crossedCards, surfaceMark, type RouteObstacle} from '../../surfaces.js'
+import {crossedCards, routeMark, surfaceMark, type RouteObstacle} from '../../surfaces.js'
 import {edgeDescription, type Drawing} from './drawing.js'
 
 /** The defaults for optional list and set props: one each, so a default never changes between renders. */
@@ -28,13 +28,6 @@ export interface DrawnLink {
   blocks: {from: string | undefined; to: string | undefined}
   /** The cards its route passes through, when no route around them was found (`data-projections-route="crossing"`). */
   crosses: string[]
-}
-
-/** Its route's marker for the renderer checks: around the cards, or across those it crosses (see `crossedCards`). */
-export function routeMark({crosses}: Pick<DrawnLink, 'crosses'>) {
-  return crosses.length
-    ? {'data-projections-route': 'crossing', 'data-projections-route-crosses': crosses.join(' ')}
-    : {'data-projections-route': 'around'}
 }
 
 /** Each relationship's route, name, change and paint as drawn now. */
@@ -157,7 +150,7 @@ export function GraphLink({
       {...(synthetic ? {'data-graph-synthetic': edge.id} : {'data-entity-id': edge.id})}
       data-edge-key={edge.key}
       {...surfaceMark('route')}
-      {...routeMark(link)}
+      {...routeMark(link.crosses)}
       {...(diff ? changeMark(change) : {})}
       data-projections-annotation-anchor="bottom-right"
       data-from={edge.fromId}

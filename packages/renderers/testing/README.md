@@ -224,6 +224,7 @@ Build the bundle before the tests. The checks:
   `MountOptions.uncheckedSurfaces`: CSS selectors, each with the reason. Without
   the kit, put the same map as JSON in `data-projections-unchecked-surfaces` on
   the renderer's root. What they match passes and is listed with its reason.
+  Checked at full width in the diff (or the extraction).
 
 ### Craft notes
 

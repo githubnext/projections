@@ -802,10 +802,10 @@ test('morphs that would meet are redrawn alike whichever way the move runs', asy
 })
 
 test('a route crosses the cards its course passes through, not those it leaves, reaches or only grazes', async () => {
-  const {crossedCards, lineSpline} = await import('../dist/index.js')
+  const kit = await import('../dist/index.js')
   const card = (id, x, y) => ({id, x, y, width: 100, height: 40})
   const cards = [card('from', 0, 0), card('middle', 0, 100), card('aside', 200, 100), card('to', 0, 200)]
-  assert.deepEqual(crossedCards(lineSpline({x: 0, y: 20}, {x: 0, y: 180}), cards, ['from', 'to']), ['middle'])
+  assert.deepEqual(kit.crossedCards(lineSpline({x: 0, y: 20}, {x: 0, y: 180}), cards, ['from', 'to']), ['middle'])
   // Along a card's face, inside the margin a route may touch, it crosses nothing.
-  assert.deepEqual(crossedCards(lineSpline({x: 149, y: 20}, {x: 149, y: 180}), cards, ['from', 'to']), [])
+  assert.deepEqual(kit.crossedCards(lineSpline({x: 151, y: 20}, {x: 151, y: 180}), cards, ['from', 'to']), [])
 })

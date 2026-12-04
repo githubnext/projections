@@ -11,30 +11,21 @@ const what = {
 
 export const surfaceChecks: Pick<Checks, 'unchecked-surfaces'> = {
   async 'unchecked-surfaces'(driver, subject, {modes}) {
-    const views =
-      subject.mode === 'comparison' && modes.includes('diff')
-        ? [
-            {where: 'In the diff', options: {progress: 1, comparisonMode: 'diff' as const}},
-            {where: 'At the end', options: {progress: 1, ...primaryMode(subject, modes)}},
-          ]
-        : [{where: 'At the end', options: {progress: 1, ...primaryMode(subject, modes)}}]
-    const failures = new Map<string, string>()
-    const exempt = new Set<string>()
-    for (const {where, options} of views) {
-      await driver.load(subject, options)
-      await driver.measure('settle')
-      const report = await driver.measure<SurfaceReport>('surfaces')
-      for (const line of report.invalid) failures.set(line, line)
-      for (const {kind, element, unit} of report.unchecked) {
-        const key = `${kind}|${element}|${unit ?? ''}`
-        if (failures.has(key)) continue
-        const place = unit ? ` in ${unit}` : ''
-        failures.set(key, `${where}, ${element}${place} draws ${what[kind]}, or declare it in \`uncheckedSurfaces\` with the reason`)
-      }
-      for (const {element, selector, reason} of report.exempt) exempt.add(`Exempt (${selector}): ${element}: ${reason}`)
+    // In the view a host opens (the diff, if any), as the craft checks measure it.
+    const where = subject.mode === 'comparison' && primaryMode(subject, modes).comparisonMode === 'diff' ? 'In the diff' : 'At progress 1'
+    await driver.load(subject, {progress: 1, reuse: true, ...primaryMode(subject, modes)})
+    await driver.measure('settle')
+    const report = await driver.measure<SurfaceReport>('surfaces')
+    const failures = new Map<string, string>(report.invalid.map(line => [line, line]))
+    for (const {kind, element, unit} of report.unchecked) {
+      const key = `${kind}|${element}|${unit ?? ''}`
+      if (failures.has(key)) continue
+      const place = unit ? ` in ${unit}` : ''
+      failures.set(key, `${where}, ${element}${place} draws ${what[kind]}, or declare it in \`uncheckedSurfaces\` with the reason`)
     }
+    const exempt = [...new Set(report.exempt.map(({element, selector, reason}) => `Exempt (${selector}): ${element}: ${reason}`))]
     const lines = [...failures.values()]
-    if (!lines.length && exempt.size) throw new Passed([...exempt].slice(0, limit))
+    if (!lines.length && exempt.length) throw new Passed(exempt.slice(0, limit))
     return lines.length > limit ? [...lines.slice(0, limit), `… and ${lines.length - limit} more.`] : lines
   },
 }

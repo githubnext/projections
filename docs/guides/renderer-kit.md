@@ -168,32 +168,6 @@ capitals; with the SDK's even icons (`round(1em, 2px)`), a band sized by them
 centres an icon on whole pixels (`centred-pixels`). Extra room goes in
 `--pk-label-inset`; `label-centring` holds every chip, bar and button to it.
 
-**Checkable surfaces.** The renderer checks find what a renderer draws by the
-markers the kit's primitives carry, so a renderer built on them is checked
-without doing anything. Each primitive's outermost element names what it draws
-in `data-projections-surface` (`surfaceMark`): `card` (`EntityCard`, a graph
-card), `group` (`Group`, a graph boundary or block), `band` (`ChangeFooter`, a
-`Group` header, a graph card's or boundary's status band), `status`
-(`ChangeStatus`, `ChangeGlyph`, a chip's status tab), `chip` (`Chip`) and
-`route` (the graph canvas's relationships, arrowheads and origin dots). Each
-relationship the graph canvas draws also carries `data-projections-route`
-(`around`, or `crossing` with the cards it crosses in
-`data-projections-route-crosses`), which `link-routes` reads; `status-bands`
-reads the bands and status cells; labels are `pk-label`. The
-`unchecked-surfaces` check fails for a line, band or label a renderer draws
-outside them. Draw with the kit's primitives; where a renderer has reviewed
-reason to draw its own, declare it once in `mountRenderer`'s
-`uncheckedSurfaces`, a CSS selector for each with the reason, which the check
-lists as exempt:
-
-```tsx
-mountRenderer(View, {
-  name: 'my-renderer',
-  capabilities,
-  uncheckedSurfaces: {'.my-axis': 'A chart axis, not a relationship: no route to check'},
-})
-```
-
 Protocol text that already marks code spans in backticks—reasons, summaries,
 notices, diagnostics, and details (see
 [text with inline code](../contracts.md#text-with-inline-code))—should be

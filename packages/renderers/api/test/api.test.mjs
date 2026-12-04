@@ -74,7 +74,7 @@ const footer = '<div class="pk-change-footer api-declaration-footer" data-change
 /** A row's footer status text: the word per part (icons carry no text), empty for an unchanged row. */
 const statusOf = body =>
   plain(
-    /<div class="pk-change-footer api-declaration-footer" data-change-footer="" data-projections-surface="band">(.*?)<\/div>/u.exec(
+    /<div class="pk-change-footer api-declaration-footer(?: api-classified-footer)?" data-change-footer="" data-projections-surface="band">(.*?)<\/div>/u.exec(
       body,
     )?.[1] ?? '',
   )
@@ -378,7 +378,7 @@ test('a classified diff keeps its notices, lists breaking changes first and stat
   // Change status keeps its own fixed cell before the compatibility.
   assert.match(
     rows.legacy,
-    /<div class="pk-change-footer api-declaration-footer" data-change-footer="" data-projections-surface="band"><span class="pk-status-text"/u,
+    /<div class="pk-change-footer api-declaration-footer api-classified-footer" data-change-footer="" data-projections-surface="band"><span class="pk-status-text"/u,
   )
   assert.ok(!rows.stable.includes('api-compatibility'))
   // An unchanged row's footer is exactly the kit's empty footer.

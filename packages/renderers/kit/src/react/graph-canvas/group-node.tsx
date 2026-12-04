@@ -66,15 +66,14 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         <tspan {...identifier}>{entity.label}</tspan>
       </text>
       {/* The boundary's bottom padding is its status footer. */}
-      <g className="graph-group-footer" {...surfaceMark('band')}>
-        <SvgChangeStatus
-          change={node}
-          emphasis={emphasis}
-          parts={statusOf(node)}
-          x={node.x - node.width / 2 + 16}
-          y={node.y + node.height / 2 - 8}
-        />
-      </g>
+      <SvgChangeStatus
+        change={node}
+        emphasis={emphasis}
+        parts={statusOf(node)}
+        x={node.x - node.width / 2 + 16}
+        y={node.y + node.height / 2 - 8}
+        band
+      />
     </g>
   )
 }

@@ -1,5 +1,14 @@
 // An arrow per start and per need, under the cards, its head on the card it reaches.
-import {arrowEnding, classifyChange, isChanged, splinePath, type GraphLayout} from '@githubnext/projections-renderer-kit'
+import {
+  arrowEnding,
+  classifyChange,
+  crossedCards,
+  isChanged,
+  routeMark,
+  splinePath,
+  type GraphLayout,
+  type RouteObstacle,
+} from '@githubnext/projections-renderer-kit'
 import type {Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {revision, type Side} from './model.js'
@@ -36,6 +45,11 @@ export function Arrows({
   side: Side
   strength: (row: EntityChange<Relationship>) => number
 }) {
+  // The cards an arrow could cross, for its route's marker (`routeMark`).
+  const cards: RouteObstacle[] = [...sizes].flatMap(([id, size]) => {
+    const point = layout.points.get(id)
+    return point && !layout.groups.has(id) ? [{id, x: point.x, y: point.y, width: size.width, height: size.height}] : []
+  })
   return (
     <svg className="gha-arrows" width={layout.width} height={layout.height} aria-hidden="true">
       {links.map(link => {
@@ -60,6 +74,7 @@ export function Arrows({
             className="gha-arrow"
             data-entity-id={row.id}
             data-kind={revision(row, link.part ?? side).kind}
+            {...routeMark(crossedCards(route, cards, [link.from, link.to]))}
             {...(change !== 'unchanged' ? {'data-change': change} : {})}
             style={style}
           >

@@ -15,7 +15,7 @@ export const cardCornerRadius = 6
  * A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
  * edge of the same hue (inset by `inset`, see `emphasisInset`, with its radius less the inset, so it is concentric with
  * the card's border), and a footer band `footer` tall across its bottom, ruled off from the body, holding the status
- * words centred (see `SvgChangeStatus`), both marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
+ * words centred (see `SvgChangeStatus`), each marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
  * card's surface is), so its corners follow the card's, and the edge is drawn again over it, so the band never covers
  * the border or pokes outside its corners. Draw it over the card's surface and under its text;
  * everything fades with `emphasis`, and nothing is drawn at zero. `fill: false` leaves the body's fill to the
@@ -65,18 +65,25 @@ export function CardChangeMarks({
       <clipPath id={shape}>
         <rect className="node-card-shape" x={x} y={y} width={width} height={height} rx={cardCornerRadius} />
       </clipPath>
-      <g className="node-footer" {...surfaceMark('band')}>
-        <rect
-          className={`node-footer-band ${classification}`}
-          x={x}
-          y={rule}
-          width={width}
-          height={footer}
-          clipPath={`url(#${shape})`}
-          opacity={emphasis}
-        />
-        <line className={`node-footer-rule ${classification}`} x1={x} x2={x + width} y1={rule} y2={rule} opacity={emphasis} />
-      </g>
+      <rect
+        className={`node-footer-band ${classification}`}
+        {...surfaceMark('band')}
+        x={x}
+        y={rule}
+        width={width}
+        height={footer}
+        clipPath={`url(#${shape})`}
+        opacity={emphasis}
+      />
+      <line
+        className={`node-footer-rule ${classification}`}
+        {...surfaceMark('band')}
+        x1={x}
+        x2={x + width}
+        y1={rule}
+        y2={rule}
+        opacity={emphasis}
+      />
       <rect
         className={`node-emphasis node-emphasis-edge ${classification}`}
         data-projections-edge=""

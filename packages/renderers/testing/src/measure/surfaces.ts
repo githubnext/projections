@@ -1,13 +1,13 @@
 // What a renderer draws outside the kit's marked primitives (probe call `surfaces`): lines that aren't a marked route,
 // and text on a band or label surface that no kit primitive draws, so the checks that read those markers can't see it.
 import type {SurfaceReport, UncheckedSurface} from '../types.js'
-import {colorAlpha, describe, effectiveOpacity, px, visuallyHidden} from './paint.js'
+import {colorAlpha, describe, px, visuallyHidden} from './paint.js'
 import {shown} from './craft/shared.js'
+import {exceptions} from './surfaces/exceptions.js'
+import {strokedLine} from './surfaces/strokes.js'
 
 /** What the kit's primitives carry (`data-projections-surface`, and a route's `data-projections-route`). */
 const marked = '[data-projections-surface], [data-projections-route]'
-/** The element a renderer declares its reviewed exceptions on, as JSON from CSS selectors to reasons. */
-const declared = '[data-projections-unchecked-surfaces]'
 const unitSelector = '[data-entity-id], [data-projections-unit]'
 /** Lines shorter than this in both directions, in CSS px, are an icon's or a swatch's, not an edge. */
 const shortest = 24
@@ -17,56 +17,6 @@ const tallest = 48
 const reach = 1.5
 /** Where nothing a renderer draws is: host chrome, and SVG definitions drawn only where something uses them. */
 const elsewhere = '[data-projections-host-overlay], defs, clipPath, marker, mask, pattern, symbol'
-
-interface Exception {
-  selector: string
-  reason: string
-}
-
-/** The renderer's declared exceptions, and the declarations that aren't a map of valid selectors to reasons. */
-function exceptions(root: Element): {list: Exception[]; invalid: string[]} {
-  const list: Exception[] = []
-  const invalid: string[] = []
-  for (const element of [root, ...root.querySelectorAll(declared)]) {
-    const text = element.getAttribute('data-projections-unchecked-surfaces')
-    if (text === null) continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(text)
-    } catch {
-      invalid.push(`${describe(element)}'s data-projections-unchecked-surfaces isn't JSON`)
-      continue
-    }
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      invalid.push(`${describe(element)}'s data-projections-unchecked-surfaces isn't a map of selectors to reasons`)
-      continue
-    }
-    for (const [selector, reason] of Object.entries(parsed)) {
-      if (typeof reason !== 'string' || !reason.trim()) {
-        invalid.push(`The exception ${selector} gives no reason`)
-        continue
-      }
-      try {
-        document.createDocumentFragment().querySelector(selector)
-      } catch {
-        invalid.push(`The exception ${selector} isn't a CSS selector`)
-        continue
-      }
-      list.push({selector, reason})
-    }
-  }
-  return {list, invalid}
-}
-
-/** Whether an SVG shape draws a visible open stroke: a line, not a filled or closed shape's outline. */
-function strokedLine(element: SVGGeometryElement): boolean {
-  const style = getComputedStyle(element)
-  if (style.stroke === 'none' || colorAlpha(style.stroke) <= 0.05 || Number(style.strokeOpacity) <= 0.01) return false
-  if (px(style.strokeWidth) <= 0 || style.visibility === 'hidden' || effectiveOpacity(element) <= 0.01) return false
-  if (element.tagName.toLowerCase() === 'line') return true
-  if (style.fill !== 'none' && colorAlpha(style.fill) > 0.05) return false
-  return !/z/iu.test(element.getAttribute('d') ?? '')
-}
 
 /** Whether an HTML element paints a surface its text sits on: a background, or an edge above or below it. */
 function paintsSurface(element: HTMLElement): boolean {

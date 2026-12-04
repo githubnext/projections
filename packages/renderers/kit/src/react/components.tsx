@@ -255,6 +255,7 @@ export function SvgChangeStatus({
   anchor = 'start',
   room,
   parts: worded,
+  band = false,
 }: {
   change: StatusChange
   emphasis: number
@@ -265,6 +266,8 @@ export function SvgChangeStatus({
   room?: number | undefined
   /** The domain's own wording of this change (see `StatusPart`); the generic wording otherwise. */
   parts?: readonly StatusPart[] | undefined
+  /** The line is a footer band of its own (a boundary's bottom padding), marked so for the renderer checks (`surfaceMark`). */
+  band?: boolean
 }) {
   const parts = emphasis > 0.01 ? (worded ?? statusParts(change)) : []
   const word = useRef<SVGTextElement | null>(null)
@@ -303,7 +306,7 @@ export function SvgChangeStatus({
   }
   const cut = words.some((text, index) => text !== parts[index]!.label)
   return (
-    <g className="pk-svg-status" opacity={Math.min(1, emphasis)} aria-hidden={emphasis < 0.05}>
+    <g className="pk-svg-status" opacity={Math.min(1, emphasis)} aria-hidden={emphasis < 0.05} {...(band ? surfaceMark('band') : {})}>
       {cut && <title>{parts.map(part => part.label).join(', ')}</title>}
       {words.map((text, index) => {
         const part = parts[index]!
@@ -410,9 +413,21 @@ export function EmptyDomain({title = 'No visible entities', children}: {title?: 
 export function Notice({shown, total, noun}: {shown: number; total: number; noun: string}) {
   if (total <= shown) return null
   return (
-    <p className="graph-notice" role="status">
+    <StatusNotice>
       Showing {shown.toLocaleString()} of {total.toLocaleString()} {noun}. Search to narrow this view, or use the host's table for the
       complete model.
+    </StatusNotice>
+  )
+}
+
+/**
+ * A status line across the top of a view, such as how much of it is drawn or why it is drawn differently: a band the
+ * renderer checks see (`surfaceMark`).
+ */
+export function StatusNotice({children, className}: {children: ReactNode; className?: string}) {
+  return (
+    <p className={`graph-notice${className ? ` ${className}` : ''}`} role="status" {...surfaceMark('band')}>
+      {children}
     </p>
   )
 }

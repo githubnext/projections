@@ -5,11 +5,12 @@ import {sampleSpline, type Spline} from './splines.js'
 
 /**
  * What a kit primitive draws, as its `data-projections-surface` marker: a `card` (an entity's card), a `group` (a
- * group's panel or a graph's boundary), a `band` (a header or status footer across a card or group), a `status` cell
- * (a row's change status), a `chip`, or a `route` (a relationship's line and its arrowhead). The renderer checks read
+ * group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, or a notice across a
+ * view), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
+ * relationship's line and its arrowhead). The renderer checks read
  * these; the `unchecked-surfaces` check reports edges, bands and status a renderer draws outside them.
  */
-export type SurfaceKind = 'card' | 'group' | 'band' | 'status' | 'chip' | 'route'
+export type SurfaceKind = 'card' | 'group' | 'band' | 'status' | 'chip' | 'table' | 'route'
 
 /** The attribute a kit primitive's outermost element carries, naming what it draws (`SurfaceKind`). */
 export const surfaceAttribute = 'data-projections-surface'
@@ -25,13 +26,28 @@ export function surfaceMark(kind: SurfaceKind): {'data-projections-surface': Sur
  */
 export const uncheckedSurfacesAttribute = 'data-projections-unchecked-surfaces'
 
+/**
+ * A route's marker for the `link-routes` check: `around` the cards, or `crossing` those it passes through, named in
+ * `data-projections-route-crosses` (see `crossedCards`). The kit's graph canvas marks every relationship it draws; a
+ * renderer that routes its own links spreads it onto each link's element, with `surfaceMark('route')` on copies drawn
+ * again over the others.
+ */
+export function routeMark(crosses: readonly string[]): Record<string, string> {
+  return crosses.length
+    ? {'data-projections-route': 'crossing', 'data-projections-route-crosses': crosses.join(' ')}
+    : {'data-projections-route': 'around'}
+}
+
 /** How far inside a card's edge, in layout units, a route may run before it counts as crossing it: a face it ends on. */
 const crossingMargin = 2
 
 /** A card a route may cross: its ID and its centre and size, in layout units. */
 export interface RouteObstacle extends Point {
+  /** The card's ID, as `crossedCards` names it and `ends` leaves it out. */
   id: string
+  /** The card's width, in layout units. */
   width: number
+  /** The card's height, in layout units. */
   height: number
 }
 
@@ -41,7 +57,9 @@ export interface RouteObstacle extends Point {
  */
 export function crossedCards(route: Spline, cards: Iterable<RouteObstacle>, ends: readonly string[]): string[] {
   if (route.length < 2) return []
-  const samples = sampleSpline(route, 4)
+  // Every 8 layout units, well under a card's height: a route through a card has samples inside it (a corner it only
+  // clips may fall between two).
+  const samples = sampleSpline(route, 8)
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity]
   for (const {x, y} of samples) {
     left = Math.min(left, x)

@@ -13,7 +13,8 @@ are added or removed, and which types, defaults, or nullability rules changed.
 - Drawn by default with: [`database`](../renderers/database.md)
 - Needs `--trust`: No (`none`)
 - Suggested when the repository has: `db/schema.rb`, `**/db/schema.rb`,
-  `db/*_schema.rb`, `**/db/*_schema.rb`
+  `db/*_schema.rb`, `**/db/*_schema.rb`, `db/structure.sql`,
+  `**/db/structure.sql`, `db/*_structure.sql`, `**/db/*_structure.sql`
 
 <!-- end generated: facts -->
 
@@ -114,13 +115,13 @@ compare needs its own snapshot).
 ## Options
 
 <!-- generated: inputs -->
-
-| Input         | Meaning                                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `inflections` | Inflections initializer; default config/initializers/inflections.rb beside db/.                            |
-| `schema`      | Schema file (db/schema.rb or db/<database>_schema.rb); otherwise discovers the application's schema files. |
-| `schemas`     | Multiple schema files.                                                                                     |
-| `snapshot`    | Pre-exported effective schema.                                                                             |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `inflections` | Inflections initializer; default config/initializers/inflections.rb beside db/. |
+| `schema` | Schema file (db/schema.rb, db/structure.sql or a database's db/<database>_schema.rb or db/<database>_structure.sql); otherwise discovers the application's schema files. |
+| `schemas` | Multiple schema files. |
+| `snapshot` | Pre-exported effective schema. |
 
 <!-- end generated: inputs -->
 

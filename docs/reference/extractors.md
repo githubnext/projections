@@ -792,7 +792,7 @@ A definition to start from:
 
 ## `rails-schema`
 
-**Rails schema.** Rails db/schema.rb: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
+**Rails schema.** Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
 
 - Schema: `database/v0`
 - Default renderer: `database`
@@ -801,7 +801,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `inflections` | Inflections initializer; default config/initializers/inflections.rb beside db/. |
-| `schema` | Schema file (db/schema.rb or db/<database>_schema.rb); otherwise discovers the application's schema files. |
+| `schema` | Schema file (db/schema.rb, db/structure.sql or a database's db/<database>_schema.rb or db/<database>_structure.sql); otherwise discovers the application's schema files. |
 | `schemas` | Multiple schema files. |
 | `snapshot` | Pre-exported effective schema. |
 

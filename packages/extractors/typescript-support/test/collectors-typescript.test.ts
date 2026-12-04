@@ -931,6 +931,45 @@ test('entry points without a tsconfig use the nearest one, with its `paths`', as
   )
   assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'config(name: string): string')
 })
+test('each entry point is checked under its own nearest tsconfig only, or the defaults without one', async t => {
+  const cli = {
+    'packages/cli/package.json': JSON.stringify({name: 'cli', types: './dist/index.d.ts'}),
+    'packages/cli/tsconfig.json': JSON.stringify({
+      compilerOptions: {strict: true, types: [], lib: ['es5'], moduleResolution: 'node', baseUrl: '.', paths: {'@/*': ['./src/*']}},
+      include: ['src/**/*.ts'],
+    }),
+    'packages/cli/src/index.ts': 'export {config} from "@/config";',
+    'packages/cli/src/config.ts': 'export const config = (name: string): string => name;',
+  }
+  const labels = async (files: Record<string, string>, entrypoints: Record<string, string>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', {entrypoints}))).entities.map(node => node.label).toSorted()
+  // A root tsconfig that includes the package too, without its aliases, doesn't check the package's entry point.
+  assert.deepEqual(
+    await labels(
+      {
+        ...cli,
+        'package.json': JSON.stringify({name: 'workspace', types: './src/index.ts'}),
+        'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}}),
+        'src/index.ts': 'export const root = 1;',
+      },
+      {'.': 'src/index.ts', './cli': 'packages/cli/src/index.ts'},
+    ),
+    ['config', 'root'],
+  )
+  // An entry point without a tsconfig above it gets the defaults, not the package's (whose `lib` lacks `includes`).
+  assert.deepEqual(
+    await labels(
+      {
+        ...cli,
+        'package.json': JSON.stringify({name: 'workspace', private: true}),
+        'lib/package.json': JSON.stringify({name: 'lib', types: './index.ts'}),
+        'lib/index.ts': 'export const has = (items: string[], item: string): boolean => items.includes(item);',
+      },
+      {'.': 'lib/index.ts', './cli': 'packages/cli/src/index.ts'},
+    ),
+    ['config', 'has'],
+  )
+})
 test('typesVersions ranges read as the compiler reads them', () => {
   assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))
   assert.ok(inRange('^5.0', '5.9.3') && !inRange('^5.0', '6.0.0') && !inRange('^5.4', '5.3.0'))

@@ -349,7 +349,8 @@ const bundledFontsTimeoutMs = 3000
  * load at once; a face that fails to load or takes too long leaves its family's fallbacks.
  */
 function bundledFontsLoading(view: Window): Promise<unknown> | undefined {
-  const fonts = (view.document as Document | undefined)?.fonts as FontFaceSet | undefined
+  // A test's window may have no document, and an engine without the CSS Font Loading API no `fonts`.
+  const fonts = (view.document as Document | undefined)?.fonts
   if (!fonts) return undefined
   const faces: FontFace[] = []
   fonts.forEach(face => {

@@ -95,7 +95,7 @@ test("the graph renderer bundle inlines the SDK's fonts and carries their OFL li
   const section = [...noticeSections(text)].find(([heading]) => heading.startsWith('===== Projections Sans and Projections Mono '))?.[1]
   assert.ok(section, 'the fonts are listed')
   assert.match(section, /--- LICENSE-Projections-Sans\.txt ---\nCopyright \d{4} The Mona Sans Project Authors/u)
-  assert.match(section, /--- LICENSE-Projections-Mono\.txt ---\n[^]*Monaspace/u)
+  assert.match(section, /--- LICENSE-Projections-Mono\.txt ---\n[\s\S]*Monaspace/u)
   assert.match(section, /SIL OPEN FONT LICENSE Version 1\.1/u)
 })
 

@@ -238,6 +238,29 @@ fn only_timeouts_on_consecutive_revisions_run_together() {
 }
 
 #[test]
+fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
+    let timeout = json!({"error": "sh timed out after 300 ms"});
+    let skipped = json!({"error": "Skipped", "skipped": true});
+    // Its before revision timed out while its after revision, finished later, was skipped.
+    let failure = super::run::either(Some(timeout.clone()), Some(skipped.clone()));
+    assert_eq!(
+        (failure["error"].as_str(), failure["skipped"].as_bool()),
+        (Some("sh timed out after 300 ms"), Some(true))
+    );
+    assert_eq!(super::run::either(None, Some(skipped))["skipped"], true);
+    assert!(super::run::either(Some(timeout), None).get("skipped").is_none());
+}
+
+#[test]
+fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
+    let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
+    assert!(super::run::extractor_timed_out(&timeout("/bin/sh")));
+    // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
+    assert!(!super::run::extractor_timed_out(&timeout("git")));
+    assert!(!super::run::extractor_timed_out(&anyhow::anyhow!("sh exited with exit status: 1")));
+}
+
+#[test]
 fn a_change_that_only_moves_versions_is_told_apart() {
     let document = |reference: &str, version: &str| {
         json!({"extraction": {"entities": [

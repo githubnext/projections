@@ -186,7 +186,7 @@ impl Sweep<'_> {
                 Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
                 Err(error) => {
                     let failure = failure(&error);
-                    if self.stop_on_timeouts && timed_out(&error) {
+                    if self.stop_on_timeouts && extractor_timed_out(&error) {
                         self.timed_out(id, index, &failure);
                     }
                     self.fail(id, commit, failure);
@@ -288,7 +288,7 @@ impl Sweep<'_> {
             self.extraction(id, definition, &change.after),
         ) {
             (Ok(before), Ok(after)) => (before, after),
-            (Err(error), _) | (_, Err(error)) => return failed(base, error),
+            (before, after) => return failed(base, either(before.err(), after.err())),
         };
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()) {
             Ok(comparison) => {
@@ -392,12 +392,28 @@ struct Timeouts {
     skipped: usize,
 }
 
-/// Whether an extraction failed because its extractor ran past its timeout.
-fn timed_out(error: &anyhow::Error) -> bool {
+/// Whether an extraction failed because its extractor ran past its
+/// `execution.timeoutMs`, not because Git, which has its own deadline, did
+/// while materializing the revision.
+pub(super) fn extractor_timed_out(error: &anyhow::Error) -> bool {
     error
         .chain()
         .filter_map(|cause| cause.downcast_ref::<crate::runtime::ProcessFailure>())
-        .any(crate::runtime::ProcessFailure::timed_out)
+        .any(|failure| failure.timed_out() && !failure.is_git())
+}
+
+/// Why a change failed when either of its revisions did: the first failure,
+/// marked `skipped` when either revision was skipped (workers finish
+/// revisions out of order, so one side can time out and the other be skipped).
+pub(super) fn either(before: Option<Value>, after: Option<Value>) -> Value {
+    let skipped = [&before, &after]
+        .into_iter()
+        .any(|failure| failure.as_ref().is_some_and(|failure| failure["skipped"] == true));
+    let mut failure = before.or(after).unwrap_or_else(|| json!({"error": "Not extracted"}));
+    if skipped {
+        failure["skipped"] = json!(true);
+    }
+    failure
 }
 
 /// How many consecutive revisions in `revisions` run through `index`.

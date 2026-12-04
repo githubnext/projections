@@ -325,6 +325,17 @@ pub struct ProcessFailure {
 }
 
 impl ProcessFailure {
+    /// A process `program` stopped at its timeout, for tests.
+    #[cfg(test)]
+    pub(crate) fn timeout(program: &str) -> Self {
+        Self {
+            program: program.to_owned(),
+            message: format!("{program} timed out"),
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+            timed_out: true,
+        }
+    }
     /// Whether the process was Git, which the runner runs itself, rather
     /// than an extractor or tool a definition named.
     pub fn is_git(&self) -> bool {

@@ -10,11 +10,14 @@ pub use named::adoptable;
 use serde_json::{Value, json};
 use std::path::Path;
 
+mod authored;
 mod django;
 mod dotnet;
 mod named;
 mod typescript;
 mod vendored;
+
+use authored::authored;
 
 /// Files listed at most, so discovery stays bounded in very large checkouts.
 const MAX_FILES: usize = 200_000;
@@ -185,20 +188,6 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     Ok(specific)
-}
-
-/// The definitions the repository authors, never a session's trials: none
-/// when it authors none. When they can't be read (a definition directory
-/// that is a symlink, a file that can't be read), which candidates are
-/// adopted is unknown, so this fails rather than proposing them all as new.
-fn authored(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
-    if !crate::workspace::authored(root) {
-        return Ok(Vec::new());
-    }
-    runner
-        .without_trials()
-        .discover("working-tree")
-        .context("Explore can't tell which candidates are adopted: the repository's definitions couldn't be read")
 }
 
 fn candidate(descriptor: &Value, id: &str, basis: Value, adopted: Option<&str>, definition: Value) -> Value {

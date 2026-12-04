@@ -158,6 +158,18 @@ fn explore_fails_with_why_when_the_definitions_cant_be_read() {
     let message = format!("{error:#}");
     assert!(message.contains("can't tell which candidates are adopted"), "{message}");
     assert!(message.contains("regular directory"), "{message}");
+
+    // Definitions none of which can be read aren't no definitions either: here the only one is a looping symlink.
+    fs::remove_file(root.join(".projections")).unwrap();
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    std::os::unix::fs::symlink("schema.json", root.join(".projections/schema.json")).unwrap();
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "--quiet", "-m", "Loop"]);
+    let error = explore::candidates(&Runner::new(root.clone(), false), &root).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("can't tell which candidates are adopted"),
+        "{error:#}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

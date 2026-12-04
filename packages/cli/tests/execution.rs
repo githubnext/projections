@@ -454,18 +454,20 @@ fn a_downloaded_ci_artifact_without_its_manifest_fails_with_why() {
         ],
     );
     let cache = tempfile::tempdir().unwrap();
-    let error = with_gh(&repository, &gh)
+    let runner = with_gh(&repository, &gh)
         .with_cache_in(cache.path())
         .unwrap()
-        .with_artifacts(Vec::new(), true)
-        .show("probe", &first, None)
-        .unwrap_err();
-    let message = format!("{error:#}");
-    assert!(
-        message.contains("Run 4242's projections artifact has no projections.artifact.json"),
-        "{message}"
-    );
-    assert!(!repository.probe_ran());
+        .with_artifacts(Vec::new(), true);
+    // A later read of the commit with the same runner fails the same way, rather than extracting locally.
+    for _ in 0..2 {
+        let error = runner.show("probe", &first, None).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("Run 4242's projections artifact has no projections.artifact.json"),
+            "{message}"
+        );
+        assert!(!repository.probe_ran());
+    }
 }
 
 #[test]

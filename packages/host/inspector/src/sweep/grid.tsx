@@ -60,8 +60,8 @@ export function SweepGrid({
   const [poll, sendPoll] = useMachine(sweepPollMachine, {
     state: {kind: 'loading', sweep: undefined, error: undefined, autoStart: start ? last : null},
     effects: {
-      start: ({count}, {send}) =>
-        api.startSweep({last: count}).then(
+      start: ({count}, {send, signal}) =>
+        api.startSweep({last: count}, signal).then(
           () => send({type: 'started'}),
           (failure: unknown) => send({type: 'failed', message: message(failure)}),
         ),

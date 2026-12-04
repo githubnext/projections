@@ -128,6 +128,31 @@ test('a version a lockfile drops, then pins again, reads as a change on the diff
   await expect(detail(pinned).locator('.pk-svg-was')).toHaveCount(0)
 })
 
+test("a Cargo workspace's summary counts its crates as packages while the Changes scope shows only workspace crates", async ({page}) => {
+  // cargo-dependencies: every crate is a `package`, its workspace's flagged `workspaceMember`.
+  const crate = (name: string, member: boolean) => ({
+    id: `cargo:${name}:${member ? 'local' : '1.0.0'}`,
+    kind: 'package',
+    label: name,
+    data: {version: member ? '0.1.0' : '1.0.0', workspaceMember: member},
+  })
+  const entities = [crate('app', true), crate('core', true), crate('errors', true), crate('serde', false), crate('anyhow', false)]
+  const uses = (from: string, to: string) => ({id: `${from}>${to}`, kind: 'depends-on', from: `cargo:${from}`, to: `cargo:${to}`})
+  const relationships = [uses('app:local', 'core:local'), uses('core:local', 'serde:1.0.0'), uses('errors:local', 'anyhow:1.0.0')]
+  const graph = (edges: typeof relationships): Extraction => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships: edges})
+  // core starts using errors: the scope shows only workspace crates.
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: graph(relationships),
+    after: graph([...relationships, uses('core:local', 'errors:local')]),
+    filter: {query: '', changesOnly: true, ids: null},
+  })
+  await expect(renderer.frame.locator('[data-entity-id="cargo:serde:1.0.0"]')).toHaveCount(0)
+  await expect
+    .poll(async () => (await renderer.state()).summary?.find(item => item.type !== 'fact' && item.kind === 'package')?.noun)
+    .toEqual({singular: 'package', plural: 'packages'})
+})
+
 test('a shared package keeps the edge that pulls it in and counts its other dependents; selecting it brings them forward', async ({
   page,
 }) => {

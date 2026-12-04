@@ -75,7 +75,10 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let mut entities = array(&model["entities"], "entities")?.clone();
     // The helper names source files relative to the module it loaded.
     if module.is_some() {
-        for evidence in entities.iter_mut().filter_map(|entity| entity["evidence"].as_array_mut()) {
+        for evidence in entities
+            .iter_mut()
+            .filter_map(|entity| entity.get_mut("evidence").and_then(Value::as_array_mut))
+        {
             for item in evidence {
                 if let Some(source) = item["source"].as_str() {
                     item["source"] = json!(in_repository(source));
@@ -134,7 +137,9 @@ mod tests {
             let entity = json!({"id": "go:example.com/ledger.New", "kind": "function", "label": "New",
                 "data": {"signature": "func New() *Ledger", "contract": {}}, "confidence": "authoritative",
                 "evidence": [{"kind": "source", "source": "ledger.go", "location": {"line": 3}}]});
-            let model = json!({"protocolVersion": 0, "schema": "api/v0", "entities": [entity], "relationships": [],
+            let package = json!({"id": "go:example.com/ledger", "kind": "package", "label": "ledger",
+                "data": {"signature": "package ledger", "contract": {}}, "confidence": "authoritative"});
+            let model = json!({"protocolVersion": 0, "schema": "api/v0", "entities": [entity, package], "relationships": [],
                 "metadata": {"ecosystem": "go"}});
             Ok(Output {
                 stdout: model.to_string(),
@@ -155,6 +160,8 @@ mod tests {
         let extraction = extraction.unwrap();
         assert_eq!(directory.as_deref(), root.join("samples").join("golang-api").to_str());
         assert_eq!(extraction["entities"][0]["evidence"][0]["source"], "samples/golang-api/ledger.go");
+        // A declaration without evidence gains none.
+        assert!(extraction["entities"][1].get("evidence").is_none());
 
         // Patterns are relative to the module; one naming a directory it lacks matches nothing.
         let (extraction, directory) = collect_with(&root, json!({"module": "samples/golang-api", "patterns": ["./api/..."]}));

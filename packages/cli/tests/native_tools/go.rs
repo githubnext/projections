@@ -152,7 +152,7 @@ fn native_go_public_api_reads_a_module_below_the_root() {
     // Apart from where its sources are, it is the module's API as read at the root.
     let mut rerooted = extraction.clone();
     for entity in rerooted["entities"].as_array_mut().unwrap() {
-        for evidence in entity["evidence"].as_array_mut().into_iter().flatten() {
+        for evidence in entity.get_mut("evidence").and_then(Value::as_array_mut).into_iter().flatten() {
             let source = evidence["source"]
                 .as_str()
                 .unwrap()

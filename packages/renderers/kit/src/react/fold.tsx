@@ -80,7 +80,7 @@ export function Fold({
     <Element
       className={`pk-fold${className ? ` ${className}` : ''}`}
       data-fold={open ? 'open' : 'closed'}
-      {...(id === undefined ? {} : {'data-entity-id': id})}
+      {...(id === undefined ? {} : {'data-entity-id': id, 'data-projections-action': ''})}
       {...(id === undefined || open || presents === undefined || presents.length === 0
         ? {}
         : {[entityAliasesAttribute]: JSON.stringify(presents)})}

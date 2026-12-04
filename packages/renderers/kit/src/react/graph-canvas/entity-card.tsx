@@ -39,7 +39,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
     <g
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}
       {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
-      {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed'} : {})}
+      {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed', 'data-projections-action': ''} : {})}
       transform={`translate(${node.x} ${node.y}) scale(${0.9 + node.opacity * 0.1})`}
       {...mark(node, emphasis)}
       opacity={node.opacity}

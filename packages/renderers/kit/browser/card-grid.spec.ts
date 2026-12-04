@@ -83,9 +83,14 @@ test('a card grid folds a run of 14 unchanged jobs into a band across it, but no
   expect(JSON.parse((await band.getAttribute('data-entity-aliases')) ?? '[]')).toHaveLength(14)
   await expect(target.locator('[data-entity-id^="step-"]')).toHaveCount(0)
   await expect(target.locator('[data-entity-id="deploy"]')).toBeVisible()
-  // The band spans the grid.
-  const [grid, drawn] = await Promise.all([target.locator('.pk-card-grid').boundingBox(), band.boundingBox()])
-  expect(Math.abs((drawn?.width ?? 0) - (grid?.width ?? 0))).toBeLessThan(1)
+  // The band spans the grid's columns.
+  const spans = await band.evaluate(element => {
+    const grid = element.parentElement ?? element
+    const style = getComputedStyle(grid)
+    const content = grid.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+    return Math.abs(element.getBoundingClientRect().width - content)
+  })
+  expect(spans).toBeLessThan(1)
   await band.getByRole('button').click()
   await expect(target.locator('[data-entity-id^="step-"]')).toHaveCount(14)
   await expect(band).toHaveText(/Hide 14 unchanged jobs/u)

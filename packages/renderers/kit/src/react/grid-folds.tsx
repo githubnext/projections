@@ -225,6 +225,7 @@ export function GridFoldCard({
       {...(fold.open ? {} : {[entityAliasesAttribute]: JSON.stringify(fold.members)})}
       data-projections-unit=""
       data-fold={fold.open ? 'open' : 'closed'}
+      data-projections-action=""
       data-status={mark === undefined && emphasis > 0 ? fold.status : undefined}
       {...(mark !== undefined ? changeMark(mark) : {})}
       style={style}

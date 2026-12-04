@@ -9,7 +9,13 @@ export interface FrameMeasurement {
   /** The diagram's `viewBox`, or undefined for HTML layouts. */
   viewBox: string | undefined
   /** Visible cards (opacity above 0.01) in CSS pixels from the diagram's corner (so scrolling never moves them), and their opacity. */
-  cards: {id: string; opacity: number; box: {left: number; top: number; right: number; bottom: number}}[]
+  cards: {
+    id: string
+    opacity: number
+    box: {left: number; top: number; right: number; bottom: number}
+    /** The other items it presents (`data-entity-aliases`), such as the cards a fold stands for. */
+    presents: string[]
+  }[]
   /** Fully visible compound boundaries (architecture modules). */
   groups: string[]
   /** Change decoration still drawn: emphasis overlays, status marks and badges, change marks and was/now text colors. */
@@ -30,12 +36,22 @@ export function measureFrame(root: Element): FrameMeasurement {
   }
   // A view opened above its fit scrolls; positions are taken from the diagram's corner so scrolling never moves them.
   const origin = svg?.getBoundingClientRect() ?? {left: 0, top: 0}
+  // An element's `data-entity-aliases`: the other items it presents (defined here, as the page runs this alone).
+  const aliasesOf = (element: Element): string[] => {
+    try {
+      const parsed: unknown = JSON.parse(element.getAttribute('data-entity-aliases') ?? '[]')
+      return Array.isArray(parsed) ? parsed.filter((alias): alias is string => typeof alias === 'string') : []
+    } catch {
+      return []
+    }
+  }
   const cards = [...root.querySelectorAll<HTMLElement | SVGGElement>('.graph-node:not(.graph-group), .hierarchy-row, .fp-node')]
     .map(node => {
       const surface = node.querySelector('.node-surface, .fp-surface') ?? node
       const rect = surface.getBoundingClientRect()
       return {
         id: node.dataset.entityId ?? '',
+        presents: aliasesOf(node),
         opacity: opacityOf(node),
         box: {left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top},
       }

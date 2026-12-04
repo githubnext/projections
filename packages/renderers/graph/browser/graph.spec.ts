@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
-import {featureFlags, fileReflow, layeredWaves, wideFanOut} from '../../kit/browser/fixtures.js'
+import {featureFlags, fileReflow, layeredWaves, massRemoval, wideFanOut} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
 
@@ -12,6 +12,7 @@ scrubSuite([
   featureFlags(),
   wideFanOut(),
   wideFanOut('graph-horizontal'),
+  massRemoval(),
 ])
 selectionSuite(fileReflow('graph'), 'file:src/api.ts')
 statusSuite(fileReflow('graph'))

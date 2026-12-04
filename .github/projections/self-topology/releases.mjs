@@ -14,7 +14,7 @@
 //   no npm release. Turning publishing on in the workflow (an unconditional step, a dist `publish-jobs` entry) shows it.
 
 const registries = [
-  {pattern: /\bnpm\s+(?:-[\w-]+(?:=\S*)?\s+)*publish\b(.*)$/u, registry: 'npm', option: /(?:--workspace|-w)[ =](\S+)/u},
+  {pattern: /\bnpm\s+((?:-[\w-]+(?:=\S*)?\s+)*publish\b.*)$/u, registry: 'npm', option: /(?:--workspace|-w)[ =](\S+)/u},
   {pattern: /\b(?:@vscode\/)?vsce\s+publish\b(.*)$/u, registry: 'Marketplace', option: /(?:--packagePath|-i)[ =](\S+)/u, vscode: true},
   {pattern: /\bovsx\s+publish\b(.*)$/u, registry: 'Open VSX', option: /(?:--packagePath|-i)[ =](\S+)/u, vscode: true},
   {pattern: /\bcargo\s+publish\b(.*)$/u, registry: 'crates.io', option: /(?:--package|-p)[ =](\S+)/u, crate: true},

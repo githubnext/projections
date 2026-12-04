@@ -52,13 +52,15 @@ ${condition}    steps:
   assert.deepEqual(channels({'.github/workflows/publish.yml': publish()}), {'npm:sdk': ['npm'], 'npm:ext': ['Marketplace']})
 })
 
-test('npm options before publish still publish the workspace', () => {
+test('npm options before publish, the workspace among them, still publish the workspace', () => {
   const publish = `jobs:
   publish:
     steps:
       - run: npm --ignore-scripts --registry=https://registry.npmjs.org/ publish --workspace sdk
 `
   assert.deepEqual(channels({'.github/workflows/publish.yml': publish}), {'npm:sdk': ['npm']})
+  const before = 'jobs:\n  publish:\n    steps:\n      - run: npm --ignore-scripts --workspace=sdk publish\n'
+  assert.deepEqual(channels({'.github/workflows/publish.yml': before}), {'npm:sdk': ['npm']})
 })
 
 test('a TOML list is found by its literal key', () => {

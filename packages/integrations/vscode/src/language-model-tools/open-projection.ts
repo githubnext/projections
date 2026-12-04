@@ -80,10 +80,9 @@ function openedText(
  * `open_projection` with `document`: a saved comparison or extraction in its own Inspector, as **Projections: Open
  * Artifact…** opens it. Nothing runs; VS Code draws it with the built-in renderer for its schema.
  */
-async function openDocument(folder: vscode.WorkspaceFolder, input: ToolInput): Promise<string> {
+async function openDocument(folder: vscode.WorkspaceFolder, input: ToolInput, path: string): Promise<string> {
   const replaced = ['projection', 'before', 'after', 'choice', 'scenario'].find(key => input[key] !== undefined)
   if (replaced) throw new Error(`A document is its own projection and revisions: give document or ${replaced}, not both`)
-  const path = input.document as string
   const file = /^(?:[a-z]:)?[\\/]/iu.test(path) ? vscode.Uri.file(path) : vscode.Uri.joinPath(folder.uri, path)
   await vscode.commands.executeCommand('projections.openArtifact', file)
   return `Opened the saved document ${vscode.workspace.asRelativePath(file)} in its own Inspector. Nothing is extracted or compared. VS Code draws saved documents with the built-in renderer for their schema${
@@ -101,7 +100,7 @@ export function openProjectionTool(
 ) {
   return async (input: ToolInput): Promise<string> => {
     const folder = toolFolder(input.folder)
-    if (typeof input.document === 'string') return openDocument(folder, input)
+    if (typeof input.document === 'string') return openDocument(folder, input, input.document)
     if (typeof input.projection !== 'string') {
       throw new TypeError('Name a projection: no projection tab is open to take it from (list_projections lists them)')
     }

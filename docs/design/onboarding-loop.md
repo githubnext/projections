@@ -101,13 +101,17 @@ adopted instead.
   graph, so it counts for something. A quarter keeps a run of bumps (7 of 20
   changes on a busy repository) from deciding the signal. A change that only
   moved versions (`versionOnly`) doesn't count at all, but only in projections
-  drawn with the `dependencies` or `github-actions` renderer, and only in their
-  version attributes. In a dependency graph, a lockfile update that only added,
-  removed or moved transitive packages is version-only, while a direct
-  dependency or workspace member added or removed is not. In any other
-  projection, such as a custom one whose items carry release versions, versions
-  are what it shows and always count. Neither rule changes an extraction, a
-  comparison or a picture, only the ranking.
+  whose definitions name their version attributes
+  (`presentation.versionAttributes`), and only in those attributes. Explore
+  writes the field into the built-in dependency and GitHub Actions templates,
+  and a custom projection can opt in. The definition says it, not the renderer,
+  because only the extractor's author knows which attributes are just versions.
+  In a dependency graph, a lockfile update that only added, removed or moved
+  transitive packages is version-only, while a direct dependency or workspace
+  member added or removed is not. In a projection without the field, such as a
+  custom one whose items carry release versions, versions are what it shows and
+  always count. Neither rule changes an extraction, a comparison or a picture,
+  only the ranking.
 - **One definition.** Every revision is extracted with the working tree's
   definition (matching `compare --definition-revision working-tree`), so a sweep
   evaluates the projection you are tuning rather than whatever older definition

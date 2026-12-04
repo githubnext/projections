@@ -108,6 +108,11 @@ each package.
   },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "NuGet dependencies"
 }

@@ -114,6 +114,11 @@ each crate.
   },
   "extractor": "cargo-dependencies",
   "id": "cargo-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Cargo dependencies"
 }

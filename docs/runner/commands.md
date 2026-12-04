@@ -64,38 +64,39 @@ projections validate /tmp/services.extraction.json
   (likely noise), and those that never changed, followed by a summary of which
   are worth a look. Fewer than four changes aren't judged. A change that only
   updates versions is marked `versionOnly` and doesn't count, so a projection
-  with only bumps is `quiet`. Only dependency-like projections, those drawn with
-  the `dependencies` or `github-actions` renderer, can be version-only: an item
-  must differ only in its version attributes (a package's `version`, a
-  dependency's range and `resolved` version, or an action's `ref`, a reusable
-  workflow's `@ref` and an image's tag), and in a dependency graph a lockfile
-  update may also add or drop transitive packages, as long as no direct
+  with only bumps is `quiet`. Only a projection whose definition names its
+  version attributes in `presentation.versionAttributes` can be version-only: an
+  item must differ only in the versions in those attributes (such as a package's
+  `version`, a dependency's range and `resolved` version, or an action's `ref`,
+  a reusable workflow's `@ref` and an image's tag). In a dependency graph, a
+  lockfile update may also add or drop transitive packages, as long as no direct
   dependency is added or removed and no workspace member changes other than in
-  its own version. A custom projection whose items carry versions (each
-  release's, say) always counts them. A change a bot made is marked `bot` and
-  counts a quarter as much: by its author for a squash or rebase merge (or its
-  committer), and by the pull request's author (the merged branch's head) for a
-  merge commit. Bots are `[bot]` accounts, Renovate, Dependabot and the common
-  release-notes and changeset bots, listed in one place, `BOT_AUTHORS` in
-  `packages/cli/src/sweep/bots.rs`. A quarter keeps a run of bumps from deciding
-  a projection's signal, which then rests on the changes people made; and once
-  four changes people made were judged, a projection that changed only on bot
-  changes is `quiet`. The summary says how many changes were bot updates
-  (`7 of 20 changes were bot updates`). Neither rule changes an extraction, a
-  comparison or a picture, only the ranking. Use `-p ID` to narrow the sweep,
-  and `--json` to print the `projections.sweep` document with `botChanges`, each
-  change's `author` and `bot`, and each ready projection's `signal` (`rare`,
-  `steady`, `unknown`, `noisy`, or `quiet`), `changed`, `bots`, `versionOnly`
-  and `failed` counts. While running, the sweep writes progress to standard
-  error (one line per change when stderr isn't a terminal). In a shallow clone,
-  it notes how many changes are missing from history and suggests
-  `git fetch --unshallow`. On a busy repository, where the last 100 merges may
-  span only a few hours, pass `--since` with a date (`2026-11-01`) or duration
-  (`30d`, `2w`, `3m`) to sweep `--last N` changes spaced evenly across all
-  changes since then. The sweep notes how many changes the window held. At the
-  end, it prints how many extractions failed and the first reason, exiting
-  nonzero if all failed. Projections that run repository code are skipped unless
-  `--trust` is passed.
+  its versions. Explore writes the field into the built-in dependency and GitHub
+  Actions projections it proposes. A projection without it, such as a custom one
+  whose items carry release versions, always counts them. A change a bot made is
+  marked `bot` and counts a quarter as much: by its author for a squash or
+  rebase merge (or its committer), and by the pull request's author (the merged
+  branch's head) for a merge commit. Bots are `[bot]` accounts, Renovate,
+  Dependabot and the common release-notes and changeset bots, listed in one
+  place, `BOT_AUTHORS` in `packages/cli/src/sweep/bots.rs`. A quarter keeps a
+  run of bumps from deciding a projection's signal, which then rests on the
+  changes people made; and once four changes people made were judged, a
+  projection that changed only on bot changes is `quiet`. The summary says how
+  many changes were bot updates (`7 of 20 changes were bot updates`). Neither
+  rule changes an extraction, a comparison or a picture, only the ranking. Use
+  `-p ID` to narrow the sweep, and `--json` to print the `projections.sweep`
+  document with `botChanges`, each change's `author` and `bot`, and each ready
+  projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or `quiet`),
+  `changed`, `bots`, `versionOnly` and `failed` counts. While running, the sweep
+  writes progress to standard error (one line per change when stderr isn't a
+  terminal). In a shallow clone, it notes how many changes are missing from
+  history and suggests `git fetch --unshallow`. On a busy repository, where the
+  last 100 merges may span only a few hours, pass `--since` with a date
+  (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep `--last N` changes
+  spaced evenly across all changes since then. The sweep notes how many changes
+  the window held. At the end, it prints how many extractions failed and the
+  first reason, exiting nonzero if all failed. Projections that run repository
+  code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)

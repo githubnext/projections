@@ -211,9 +211,11 @@ adopt.
    more), `quiet` (never, or only on bot changes) or `unknown` (fewer than
    four changes swept). A cell marked `versionOnly` changed only versions (a
    dependency or action bump, or a lockfile update that only moved transitive
-   packages) and doesn't count as a change; only projections drawn with the
-   `dependencies` or `github-actions` renderer can be version-only, so a
-   custom projection whose versions are what it shows always counts them. A
+   packages) and doesn't count as a change. Only a projection whose definition
+   lists its version attributes in `presentation.versionAttributes` can be
+   version-only; explore fills it in for the built-in dependency and GitHub
+   Actions projections. A custom projection whose versions are what it shows
+   leaves it out and always counts them. A
    change marked `bot` (Renovate, Dependabot, a release bot; `botChanges`
    counts them) counts a quarter as much. Both affect only the ranking, never
    extractions, comparisons or pictures. On a busy repository, the last 20 merges may span only hours, leaving every

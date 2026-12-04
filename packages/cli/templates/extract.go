@@ -96,7 +96,9 @@ func files(mode, root string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, name := range strings.Split(string(output), "\x00") {
 		// A tracked file deleted from the working tree is listed too, and a nested repository as name/.
-		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(name))); name != "" && !strings.HasSuffix(name, "/") && !seen[name] && err == nil {
+		// Only regular files and symlinks: not a tracked file replaced by a directory, nor a submodule.
+		info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(name)))
+		if name != "" && !strings.HasSuffix(name, "/") && !seen[name] && err == nil && (info.Mode().IsRegular() || info.Mode()&fs.ModeSymlink != 0) {
 			seen[name] = true
 			names = append(names, name)
 		}

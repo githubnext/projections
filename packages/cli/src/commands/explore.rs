@@ -211,7 +211,9 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
-    sweep::record(&runner, last);
+    if let Err(error) = sweep::record(&runner, last) {
+        eprintln!("projections: warning: {error:#}");
+    }
     let cache = sweep::Cache::default();
     let progress = SweepProgress::new(changes.len());
     let rows = std::sync::Mutex::new(Vec::new());

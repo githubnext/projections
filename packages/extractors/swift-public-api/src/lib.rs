@@ -11,9 +11,9 @@ mod model;
 
 pub use model::{Sources, api};
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result, anyhow, bail};
 use projections_extractor_sdk::{
-    Context, Descriptor, Scratch, Trust, canonical, execute, input, parse_json, path, read_file, run, slashed, strings,
+    Context, Descriptor, Failure, Scratch, Trust, canonical, execute, input, parse_json, path, read_file, run, slashed, strings,
 };
 use projections_extractor_swift_support::manifest::dump;
 use serde_json::{Value, json};
@@ -91,7 +91,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         (graphs, modules, None)
     } else {
         let directory = canonical(&path(root, package, false, false)?)?;
-        let (graphs, libraries) = dumped(cx, definition, &directory)?;
+        let (graphs, libraries) = dumped(cx, definition, &directory, requested.as_ref())?;
         (graphs, requested.unwrap_or(libraries), Some(slashed(&directory)))
     };
     let base = if imported { "." } else { package };
@@ -100,17 +100,22 @@ pub fn collect(cx: &Context) -> Result<Value> {
 
 /// Runs `swift package dump-symbol-graph` for the package in `directory` and
 /// reads every graph it wrote, with the targets of the package's library
-/// products (from `swift package dump-package`).
-fn dumped(cx: &Context, definition: &Value, directory: &Path) -> Result<(Vec<Value>, BTreeSet<String>)> {
+/// products (from `swift package dump-package`). A run that fails after writing
+/// the graphs of every module the extraction reads (`requested`, else the library
+/// targets) still counts, with the failure as a warning: on Linux SwiftPM can't
+/// emit graphs for the test modules it synthesizes, and exits 1 for that alone.
+fn dumped(
+    cx: &Context,
+    definition: &Value,
+    directory: &Path,
+    requested: Option<&BTreeSet<String>>,
+) -> Result<(Vec<Value>, BTreeSet<String>)> {
     cx.require_trust()?;
     let swift = input(definition, "swiftPath", Some("swift"))?.to_owned();
-    let _scratch;
+    let mut private = None;
     let scratch = match definition["inputs"].get("scratchPath") {
         Some(_) => path(directory, input(definition, "scratchPath", None)?, false, true)?,
-        None => {
-            _scratch = Scratch::new(directory, "symbolgraph")?;
-            _scratch.0.clone()
-        }
+        None => private.insert(Scratch::temporary("symbolgraph")?).0.clone(),
     };
     let package = |command: &[&str]| -> Vec<String> {
         let mut argv = vec![
@@ -127,13 +132,13 @@ fn dumped(cx: &Context, definition: &Value, directory: &Path) -> Result<(Vec<Val
         argv
     };
     let manifest = dump::read(&run(cx, directory, package(&["dump-package"]), None, BTreeMap::new())?)?;
-    let libraries = manifest
+    let libraries: BTreeSet<String> = manifest
         .products
         .iter()
         .filter(|product| product.kind == "library")
         .flat_map(|product| product.targets.iter().cloned())
         .collect();
-    let output = execute(
+    let dumped = execute(
         cx,
         directory,
         package(&[
@@ -146,16 +151,40 @@ fn dumped(cx: &Context, definition: &Value, directory: &Path) -> Result<(Vec<Val
         None,
         BTreeMap::new(),
         true,
-    )?;
+    );
+    // Only a private build directory is fresh, so only its graphs are this run's.
+    let (output, failure) = match dumped {
+        Ok(output) => (output, None),
+        Err(error) if private.is_some() => match error.chain().find_map(|cause| cause.downcast_ref::<Failure>()) {
+            Some(failure) => (String::from_utf8_lossy(&failure.stdout).into_owned(), Some(error)),
+            None => return Err(error),
+        },
+        Err(error) => return Err(error),
+    };
     let written = output
         .lines()
         .find_map(|line| line.trim().strip_prefix("Files written to "))
         .map(PathBuf::from);
-    let folder = match written {
-        Some(folder) => folder,
-        None => find(&scratch).context("`swift package dump-symbol-graph` wrote no symbol graphs")?,
+    let read = written
+        .or_else(|| find(&scratch))
+        .ok_or_else(|| anyhow!("`swift package dump-symbol-graph` wrote no symbol graphs"))
+        .and_then(|folder| graphs(&folder));
+    let Some(failure) = failure else {
+        return Ok((read?, libraries));
     };
-    Ok((graphs(&folder)?, libraries))
+    let Ok(graphs) = read else {
+        return Err(failure);
+    };
+    let written: BTreeSet<&str> = graphs.iter().filter_map(|graph| graph["module"]["name"].as_str()).collect();
+    let wanted = requested.unwrap_or(&libraries);
+    if wanted.is_empty() || !wanted.iter().all(|module| written.contains(module.as_str())) {
+        return Err(failure);
+    }
+    cx.diagnose(&format!(
+        "warning: `swift package dump-symbol-graph` failed but wrote the symbol graphs of {}: {failure:#}",
+        wanted.iter().cloned().collect::<Vec<_>>().join(", ")
+    ));
+    Ok((graphs, libraries))
 }
 
 /// The `symbolgraph` folder under a build directory.

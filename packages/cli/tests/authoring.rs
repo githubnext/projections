@@ -658,6 +658,36 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
 }
 
 #[test]
+fn explore_proposes_go_public_api_for_a_module_below_the_root() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("samples/golang-api")).unwrap();
+    fs::write(root.join("samples/golang-api/go.mod"), "module example.com/api\n\ngo 1.24\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let go = |root: &Path| -> Vec<Value> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["extractor"] == "go-public-api")
+            .cloned()
+            .collect()
+    };
+    let found = go(root);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["id"], "go-public-api-golang-api");
+    assert_eq!(found[0]["definition"]["inputs"], json!({"module": "samples/golang-api"}));
+    assert!(found[0]["adopted"].is_null());
+    succeed(cli(root, &["adopt", "go-public-api-golang-api", "--bookmarks", "0"]));
+    let written: Value =
+        serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api-golang-api.json")).unwrap()).unwrap();
+    assert_eq!(written["inputs"]["module"], "samples/golang-api");
+    assert_eq!(go(root)[0]["adopted"], "go-public-api-golang-api");
+}
+
+#[test]
 fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_trees() {
     let repo = repository(None);
     let root = repo.path();

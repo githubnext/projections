@@ -319,6 +319,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         grow: false,
         browser: browser.clone(),
         transport: crate::browser::Transport::default(),
+        sandbox: crate::browser::Sandbox::from_environment(),
         timeout: Duration::from_secs(25),
         cancel: cancel.clone(),
     };

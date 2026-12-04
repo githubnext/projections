@@ -214,7 +214,7 @@
       "count": 3
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/files.ts": {
@@ -1564,7 +1564,7 @@
   },
   "packages/renderers/api/src/model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/api/src/signature-view.tsx": {

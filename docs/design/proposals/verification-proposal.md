@@ -226,9 +226,15 @@ two readers, and saving keystrokes is not a goal:
    immediate, specific feedback:
    - a strict schema: every key is known, every reference to a selector, table
      or column must resolve, and anything else is an error, not a silent no-op;
-   - type-checked expressions: each CEL expression is checked against the
-     extraction's schema family when the file loads, so a misspelled field or a
-     comparison of a list with a string fails before any extraction runs;
+   - type-checked expressions: each CEL expression is checked when the file
+     loads against the fields the extraction's schema family declares, so a
+     misspelled declared field or a comparison of a list with a string fails
+     before any extraction runs. Extractor-specific `data` fields (such as
+     self-topology's `capabilities` or Cargo's `kinds`) are not declared by any
+     schema family today, so they are typed only where the extractor publishes a
+     schema for its `data`; until then they are dynamic, and only rule tests
+     catch a mistake in them. Publishing those schemas is a prerequisite for the
+     full guarantee;
    - [rule tests](#rule-tests), in the same shape as comparator tests, so an
      agent can show that a rule fires on a counterexample and stays silent on a
      conforming extraction;
@@ -464,6 +470,11 @@ Each entry has:
   rule, the sorted list the table above gives). It is never a file or a line.
 - `detail`: the violation's detail, when the rule reports one. An entry with a
   `detail` excepts exactly that violation.
+- `via`: for a relationship rule, a relationship selector the excepted
+  violation's relationships must all match. Because a violation is keyed by its
+  endpoints, it collects every relationship between them; `via` keeps an
+  exception granted for one kind of use (a build-time bundle) from also covering
+  another (a run-time load) between the same pair.
 - `max`: instead of `detail`, a cap on how many of the rule's violations on
   `item` are excepted, whatever their details. It suits debt that is counted
   rather than named, such as a package's twenty dependencies on a library it is
@@ -478,14 +489,19 @@ without a detail, such as a `must` rule's or a cycle's.
 
 After evaluation, each violation is matched against its rule's exceptions:
 
-- A violation an entry matches is **excepted**: it is reported, with the entry's
-  reason, and does not fail the step.
+- A violation an entry matches (its rule, `item` and `detail`, and, if the entry
+  gives `via`, every one of its relationships) is **excepted**: it is reported,
+  with the entry's reason, and does not fail the step.
 - A violation no entry matches is **unexcepted**: it fails the step for a
   `required` rule and is reported as a warning for an `advisory` rule.
 - An entry is **stale** when it matches no violation, or when its `max` exceeds
   the number of violations it covers. A stale entry fails the step at either
   enforcement level, because it is a defect in the rules file rather than in the
   system: the debt it recorded was paid, and the file must say so.
+- An entry can be stale only when the rule's outcome is conclusive. If the
+  extraction does not declare complete the data the rule reads, a missing
+  violation may be a gap in the model rather than paid debt, so the rule is
+  `inconclusive`, its entries are kept as they are, and none is reported stale.
 - When an item has more violations than its entry's `max`, none of them is
   excepted. Deciding which one is new would need a second revision to compare
   with, which is exactly what a rule must not depend on.
@@ -494,14 +510,15 @@ After evaluation, each violation is matched against its rule's exceptions:
 
 Agents record and pay down exceptions through the CLI rather than by editing
 YAML: a command such as `projections enforce --record` rewrites the rules file
-from the current verdict. It removes stale entries and lowers each `max` to the
-current count; with `--add`, it also appends an entry for each unexcepted
-violation, with an empty `reason` that the schema rejects until someone writes
-one. Paying down debt is therefore a diff that only deletes or lowers, and
-accepting new debt is a diff that adds a reasoned entry, both of which a
-reviewer can judge at a glance. The command preserves the file's comments and
-order; `considered variance add`, which strips comments from `.considered.yaml`,
-shows why that matters for a file people review.
+from the current verdict. For rules with a conclusive outcome, it removes stale
+entries and lowers each `max` to the current count; it leaves the entries of an
+inconclusive rule untouched; with `--add`, it also appends an entry for each
+unexcepted violation, with an empty `reason` that the schema rejects until
+someone writes one. Paying down debt is therefore a diff that only deletes or
+lowers, and accepting new debt is a diff that adds a reasoned entry, both of
+which a reviewer can judge at a glance. The command preserves the file's
+comments and order; `considered variance add`, which strips comments from
+`.considered.yaml`, shows why that matters for a file people review.
 
 ### Compared with this repository's allowlists
 
@@ -636,7 +653,8 @@ means, and its exceptions say what one revision of one repository accepts. Two
 checks keep agents honest: every rule must have at least one case in which it
 reports a violation, so a rule that can never fire is caught, and every case
 must state the extraction's schema, so its expressions are type-checked against
-the same schema family as the real extraction.
+the same schema family as the real extraction. For extractor-specific `data`
+fields that no schema declares, the cases are the only check.
 
 ## Worked examples
 
@@ -680,10 +698,16 @@ selectors:
       id:
         - 'package:@radix-ui/*'
         - 'package:@vscode-elements/*'
+        # A package installed at several versions also appears as
+        # `package:<name>@<line>`; the scoped globs already match those.
         - package:@vscode/codicons
+        - 'package:@vscode/codicons@*'
         - package:lucide-react
+        - 'package:lucide-react@*'
         - package:cmdk
+        - 'package:cmdk@*'
         - package:class-variance-authority
+        - 'package:class-variance-authority@*'
   relationships:
     production:
       description: Dependencies a workspace needs at run time.
@@ -764,11 +788,14 @@ rules:
 
 `workspaces-depend-downward` and `every-workspace-has-a-layer` pass today; the
 root workspace is outside both, as `checkLayers` excludes it today.
-`skins-depend-only-on-primitives` is the rule the
-[host UI architecture proposal](https://github.com/githubnext/projections/pull/379)
-chose; it passes because no skin exists yet. A skin's dependencies on its own
-component library are external packages, so `to: workspaces` leaves them alone,
-and development dependencies are outside `via`, so a skin's tests can use test
+`skins-depend-only-on-primitives` is the structural safeguard of the
+[host UI architecture proposal](host-ui-architecture.md), and the first rule we
+intend to enforce on Projections itself; it passes because no skin exists yet.
+Until enforcement ships, `npm run check:boundaries` holds the line for this
+repository's workspaces, and it keeps checking imports against declarations,
+which no rule over manifests can see. A skin's dependencies on its own component
+library are external packages, so `to: workspaces` leaves them alone, and
+development dependencies are outside `via`, so a skin's tests can use test
 tooling. `component-libraries-only-in-skins` enforces an invariant CONTRIBUTING
 states but this repository does not check ("nothing depends on a design
 system"); plain `lucide`, the renderers' SVG icon data, is not a host component
@@ -881,6 +908,7 @@ rules:
     exceptions:
       - item: npm:@githubnext/projections-renderer-gallery
         detail: npm:@githubnext/projections-cli
+        via: {kind: bundles}
         reason: >-
           Build time only: the gallery's fixtures script runs the built CLI to
           generate fixtures. Nothing the gallery ships reaches the CLI.
@@ -906,7 +934,9 @@ rules:
 - `presentation-never-reaches-collection` has one violation: the gallery's
   fixtures script reaches `packages/cli/dist` by path, which the extractor
   records as a bundle. Neither the layer table nor the boundary script records
-  this edge today.
+  this edge today. The exception's `via` accepts only that bundle: a run-time
+  `loads`, `spawns` or `messages` relationship between the same pair would make
+  the violation unexcepted.
 - `no-dependency-cycles` passes. Its violation, if one appeared, would be a
   strongly connected component, keyed by its sorted member IDs.
 
@@ -1099,9 +1129,13 @@ only on the revision it projected.
    write the verification document, report violations from the Action as a
    failed check, and add the command that records and pays down exceptions.
 4. **First rules.** Adopt the worked examples above on this repository, and
-   retire what they replace: `layers.mjs` and the manifest half of
-   `check-boundaries.mjs`, and the violation bookkeeping in the self-topology
-   comparator.
+   retire only what they replace: the layer and crate tables in `layers.mjs`
+   with the checks that read them (`checkLayers` and `checkCrate`), and the
+   violation bookkeeping in the self-topology comparator. The rest of
+   `check-boundaries.mjs` stays, including the manifest checks no example
+   covers: local `file:` and `link:` dependencies and workspace paths that
+   escape the repository, forbidden package scopes, `repository.directory`, the
+   renderer and browser manifest rules, and every import check.
 5. **Presentation.** Add violations to the renderer annotations, the summary
    bar, the detail card and a whole-document list in the Inspector and hosted
    view.

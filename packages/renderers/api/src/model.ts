@@ -1,6 +1,7 @@
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
-import {compareIds, type ChangesScope, type ComparisonModel, type Folded} from '@githubnext/projections-renderer-kit'
+import {compareIds, sameValue, type ChangesScope, type ComparisonModel, type Folded} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {RendererKind} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Side} from './signature.js'
 
 export const declarationLimit = 500
@@ -58,6 +59,40 @@ export function readableId(id: string): string {
  * points), each is named by its readable ID instead.
  */
 export function qualifiedNames(extraction: Extraction): Map<string, string> {
+  return distinct(spelledNames(extraction), new Set())
+}
+
+/**
+ * Both revisions' qualified names (see `qualifiedNames`), a declaration whose name is shared in either revision named
+ * by its readable ID in both, so a name that becomes unique (one of two same-named declarations removed) doesn't read
+ * as a rename.
+ */
+export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'>): {
+  before: Map<string, string>
+  after: Map<string, string>
+} {
+  const before = spelledNames(model.before),
+    after = spelledNames(model.after)
+  const shared = new Set([...sharedNames(before), ...sharedNames(after)])
+  const ids = new Set([...before, ...after].filter(([, name]) => shared.has(name)).map(([id]) => id))
+  return {before: distinct(before, ids), after: distinct(after, ids)}
+}
+
+/** The names more than one declaration has. */
+function sharedNames(names: ReadonlyMap<string, string>): Set<string> {
+  const counts = new Map<string, number>()
+  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name))
+}
+
+/** `names` with each shared name, and each of `ids`, replaced by the declaration's readable ID. */
+function distinct(names: ReadonlyMap<string, string>, ids: ReadonlySet<string>): Map<string, string> {
+  const shared = sharedNames(names)
+  return new Map([...names].map(([id, name]) => [id, shared.has(name) || ids.has(id) ? readableId(id) : name]))
+}
+
+/** Each declaration's name spelled from its containers' labels and its own, before shared names are told apart. */
+function spelledNames(extraction: Extraction): Map<string, string> {
   const labels = new Map(extraction.entities.map(entity => [entity.id, entity.label]))
   const parent = new Map<string, string>()
   for (const relationship of extraction.relationships) {
@@ -79,10 +114,53 @@ export function qualifiedNames(extraction: Extraction): Map<string, string> {
     }
     names.set(id, name)
   }
-  const counts = new Map<string, number>()
-  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
-  for (const [id, name] of names) if (counts.get(name)! > 1) names.set(id, readableId(id))
   return names
+}
+
+/**
+ * What declarations are called in a fold or notice: the definition's noun for their kind
+ * (`presentation.kinds.<kind>.noun`) when they all have the same one, as the summary bar counts them; otherwise
+ * "declaration". Singular for one.
+ */
+export function declarationNoun(entities: readonly Entity[], kinds: Record<string, RendererKind> | undefined, count: number): string {
+  const nounOf = (entity: Entity) => (kinds && Object.hasOwn(kinds, entity.kind) ? kinds[entity.kind]?.noun : undefined)
+  // Kinds can name the same noun separately, so nouns compare by their words.
+  const words = new Set(entities.map(entity => JSON.stringify(nounOf(entity) ?? null)))
+  const noun = entities[0] && nounOf(entities[0])
+  const named = words.size === 1 && noun ? noun : {singular: 'declaration', plural: 'declarations'}
+  return count === 1 ? named.singular : named.plural
+}
+
+/** One `data` value that differs between two versions of a declaration, nested objects named by dotted path. */
+export interface DataChange {
+  path: string
+  before: unknown
+  after: unknown
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * What changed in a modified declaration's `data` besides its signature, which the row draws itself: every other field
+ * (a `description`), and the `contract` facts too when the signature is the same, since then nothing else shows the
+ * change (an attribute added, `contract.attributes`). Nested objects are compared field by field, in path order.
+ */
+export function dataChanges(before: Entity, after: Entity): DataChange[] {
+  const signatureChanged = !sameValue(before.data?.signature, after.data?.signature)
+  const changes: DataChange[] = []
+  const walk = (path: string, a: unknown, b: unknown) => {
+    if (sameValue(a, b)) return
+    if (isRecord(a) && isRecord(b)) {
+      for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].toSorted()) walk(`${path}.${key}`, a[key], b[key])
+    } else changes.push({path, before: a, after: b})
+  }
+  const a = before.data ?? {},
+    b = after.data ?? {}
+  for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].toSorted()) {
+    if (key === 'signature' || (key === 'contract' && signatureChanged)) continue
+    walk(key, a[key], b[key])
+  }
+  return changes
 }
 
 /**

@@ -403,10 +403,21 @@ match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `msedge.exe` on Windows), and finally standard install paths
 (`/Applications/*.app` on macOS, Program Files and local AppData on Windows,
 `/opt/google/chrome` on Linux). If none is found, the command fails and mentions
-`--browser`. GitHub-hosted runners include Chrome out of the box. Because the
-CLI never disables the browser's sandbox, Chrome will refuse to launch as root
-(such as inside a container)—run the command as a regular user.
-`projections doctor` warns if run as root.
+`--browser`. GitHub-hosted runners include Chrome out of the box.
+
+**Running as root.** The browser keeps its sandbox unless you turn it off, and
+Chrome refuses to launch as root (such as inside a container) with its sandbox
+on. Run the command as a regular user where you can. Where you can't, opt in
+with `--browser-no-sandbox` (on `check` and on `--png`) or by setting
+`PROJECTIONS_BROWSER_NO_SANDBOX=1`, which every command that starts a browser
+reads, including `serve` and the MCP server. The CLI never turns the sandbox off
+on its own, and prints a warning when it does. The trade-off: with the sandbox
+off, a custom renderer from the repository still runs in its sandboxed frame,
+but without the browser's process isolation, so a renderer that exploits a
+browser bug reaches the machine with the rights of the user running projections
+(root, here). Turn it off only where the container or virtual machine is itself
+the isolation, and pair it with `--trust` only for code you have reviewed.
+`projections doctor` warns if run as root, or when the variable is set.
 
 The browser launches with a clean temporary profile, no extensions, sync,
 first-run UI, or background networking, and blocks DNS resolution for every host

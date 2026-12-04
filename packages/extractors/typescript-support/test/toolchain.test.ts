@@ -122,7 +122,11 @@ test('entry points limit the program to what they reach, leaving out tests whose
   )
   assert.equal(whole.status, 1)
   assert.match(whole.stderr, /src\/index\.test\.ts:1: TS2307/u)
-  assert.match(whole.stderr, /Some modules didn't resolve: install the repository's dependencies, or set \x60inputs\.entrypoints\x60/u)
+  assert.match(whole.stderr, /Some modules didn't resolve: install the repository's dependencies\./u)
+  assert.match(
+    whole.stderr,
+    /If the errors are in files the public API doesn't import, such as tests or scripts, set \x60inputs\.entrypoints\x60/u,
+  )
 })
 
 test('typescript resolves from the configured tsconfig directory, as the package that owns it would', async t => {

@@ -1,0 +1,100 @@
+import ts from 'typescript'
+
+// What `package.json` `typesVersions` maps a public subpath to, as the compiler reads it.
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The `[major, minor, patch]` a version or partial version (`5`, `5.4`) names, missing parts `undefined`. */
+const versionParts = (text: string): (number | undefined)[] | undefined =>
+  /^v?(\d+)(?:\.(\d+|[x*]))?(?:\.(\d+|[x*]))?$/u
+    .exec(text)
+    ?.slice(1, 4)
+    .map(part => (part && /\d/u.test(part) ? Number(part) : undefined))
+
+type Parts = (number | undefined)[]
+
+/** A range's token as comparisons: `^` and `~` as the pair of bounds each stands for. */
+function comparisons(token: string): [string, Parts][] | undefined {
+  if (token === '' || token === '*' || token === 'x') return []
+  const [, prefix = '', text = ''] = /^([=^~]|[<>]=?)?(.*)$/u.exec(token) ?? []
+  const parts = versionParts(text)
+  if (!parts) return undefined
+  const [major = 0, minor = 0, patch = 0] = parts.map(part => part ?? 0)
+  const lower: Parts = [major, minor, patch]
+  if (prefix === '^') {
+    const upper =
+      major > 0 || parts[1] === undefined ? [major + 1, 0, 0] : minor > 0 || parts[2] === undefined ? [0, minor + 1, 0] : [0, 0, patch + 1]
+    return [
+      ['>=', lower],
+      ['<', upper],
+    ]
+  }
+  if (prefix === '~') {
+    return [
+      ['>=', lower],
+      ['<', parts[1] === undefined ? [major + 1, 0, 0] : [major, minor + 1, 0]],
+    ]
+  }
+  return [[prefix || '=', parts]]
+}
+
+/**
+ * Whether the compiler's version satisfies a `typesVersions` range as the compiler reads one: `*`, comparators
+ * (`>=5.0 <6`), caret and tilde ranges (`^5.4`, `~5.9`), hyphen ranges (`5.0 - 5.9`) and alternatives (`<4.8 || >=5`).
+ */
+export function inRange(range: string, version: string): boolean {
+  const current = versionParts(version)?.map(part => part ?? 0) ?? [0, 0, 0]
+  return range.split('||').some(alternative => {
+    const hyphen = /^\s*(\S+)\s+-\s+(\S+)\s*$/u.exec(alternative)
+    const tokens = hyphen ? [`>=${hyphen[1]}`, `<=${hyphen[2]}`] : alternative.trim().split(/\s+/u)
+    return tokens.every(
+      token =>
+        comparisons(token)?.every(([operator, parts]) => {
+          const order = parts.reduce<number>(
+            (found, part, index) => found || (part === undefined ? 0 : Math.sign((current[index] ?? 0) - part)),
+            0,
+          )
+          return operator === '>='
+            ? order >= 0
+            : operator === '>'
+              ? order > 0
+              : operator === '<='
+                ? order <= 0
+                : operator === '<'
+                  ? order < 0
+                  : order === 0
+        }) === true,
+    )
+  })
+}
+
+/**
+ * What `typesVersions` maps a subpath to (`"*": ["src/*"]`), relative to the package, as the compiler maps it: the
+ * first table whose range the compiler's version satisfies, an exact key before a pattern, and of patterns the one
+ * with the longest prefix. The root subpath is the package's `types` (or `typings`) file.
+ */
+export function typesVersionTargets(manifest: Record<string, unknown>, subpath: string): string[] {
+  const versions = manifest.typesVersions
+  if (!isRecord(versions)) return []
+  const paths = Object.entries(versions).find(([range]) => inRange(range, ts.version))?.[1]
+  if (!isRecord(paths)) return []
+  const declared = manifest.types ?? manifest.typings
+  const request = subpath === '.' ? (typeof declared === 'string' ? declared : 'index.d.ts').replace(/^\.\//u, '') : subpath.slice(2)
+  let best: {targets: unknown[]; star: string; prefix: number} | undefined
+  for (const [pattern, mapped] of Object.entries(paths)) {
+    if (!Array.isArray(mapped)) continue
+    const [head = '', tail, ...more] = pattern.split('*')
+    if (tail === undefined) {
+      if (pattern === request) {
+        best = {targets: mapped, star: '', prefix: Infinity}
+        break
+      }
+    } else if (!more.length && request.length >= head.length + tail.length && request.startsWith(head) && request.endsWith(tail)) {
+      if (!best || head.length > best.prefix) {
+        best = {targets: mapped, star: request.slice(head.length, request.length - tail.length), prefix: head.length}
+      }
+    }
+  }
+  const star = best?.star ?? ''
+  return (best?.targets ?? []).filter(target => typeof target === 'string').map(target => target.replaceAll('*', star))
+}

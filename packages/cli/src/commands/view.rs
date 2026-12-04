@@ -212,6 +212,13 @@ impl ViewShow {
         self.theme.as_deref().map(crate::view::theme::read).transpose()
     }
 
+    /// Its paths as the -C directory has them: the viewer may run elsewhere.
+    fn resolve(&mut self, directory: &Path) {
+        for path in [&mut self.document, &mut self.projections].into_iter().flatten() {
+            *path = std::path::absolute(directory.join(&path)).unwrap_or_else(|_| directory.join(&path));
+        }
+    }
+
     /// `open_projection`'s input.
     pub fn input(&self) -> Value {
         let mut input = json!({});
@@ -228,10 +235,9 @@ impl ViewShow {
                 input[key] = json!(value);
             }
         }
-        // Paths are this command's, wherever the viewer runs.
         for (key, path) in [("document", &self.document), ("projections", &self.projections)] {
             if let Some(path) = path {
-                input[key] = json!(std::path::absolute(path).unwrap_or_else(|_| path.clone()).display().to_string());
+                input[key] = json!(path.display().to_string());
             }
         }
         if let Some(mode) = self.mode {
@@ -400,7 +406,11 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
 }
 
 /// `view`: serves the viewer page until interrupted, or reuses the one running for this repository.
-pub async fn view(directory: &Path, args: View) -> Result<()> {
+pub async fn view(directory: &Path, mut args: View) -> Result<()> {
+    args.show.resolve(directory);
+    if let Some(ViewCommand::Show { show, .. }) = &mut args.command {
+        show.resolve(directory);
+    }
     // Outside any repository, a viewer shows saved documents only: it is this directory's.
     let repository = Runner::at_checkout(directory.to_path_buf(), false).repository_root();
     let root = match &repository {

@@ -336,10 +336,10 @@ fn comparison_is_recomputed_and_rejects_supplied_claim_tampering() {
     extra["comparator"]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
     // Another version of the default comparator (an older CLI's document) is shown as saved, and said so, but its
     // changes are still checked against its extractions: it can't hide or invent any.
-    let saved = validate_comparison(&extra).unwrap();
+    let shown = validate_comparison(&extra).unwrap();
     assert!(
-        saved["notices"].as_array().unwrap().iter().any(|notice| notice.as_str().unwrap().contains("Another version of the default comparator")),
-        "{saved}"
+        shown["notices"].as_array().unwrap().iter().any(|notice| notice.as_str().unwrap().contains("Another version of the default comparator")),
+        "{shown}"
     );
     extra["comparison"]["changes"] = json!([]);
     error_contains(validate_comparison(&extra), "inconsistent with its extractions");

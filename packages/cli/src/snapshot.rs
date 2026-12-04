@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 
 use crate::browser::{self, Browser, LaunchOptions, Page, Transport};
 use crate::headless::{self, Host};
-use crate::runtime::{DefinitionSource, Runner};
+use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
 mod hugging;

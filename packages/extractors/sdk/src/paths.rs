@@ -34,6 +34,20 @@ pub fn relative_path(relative: &str) -> Result<PathBuf> {
     Ok(p.components().filter(|c| !matches!(c, Component::CurDir)).collect())
 }
 
+/// Converts `relative` to a `/`-separated repository path (empty for the root,
+/// with `.` segments dropped). Fails if `relative` does not stay within the
+/// repository. Like [`relative_path`], it treats `\` as a separator only on
+/// Windows and keeps it as part of the file name elsewhere.
+pub fn repository_path(relative: &str) -> Result<String> {
+    Ok(slashed(&relative_path(relative)?))
+}
+
+/// Returns `path` with native path separators replaced by `/`. On Windows, `\`
+/// becomes `/`; elsewhere it is a file-name character and stays unchanged.
+pub fn slashed(path: &Path) -> String {
+    path.to_string_lossy().replace(SEPARATORS, "/")
+}
+
 /// `relative`, a path in the project `project` (repository-relative, empty for
 /// the repository's root), as a repository-relative `/`-separated path, joined
 /// lexically: `.` and empty segments drop, and each `..` climbs one directory,
@@ -310,14 +324,19 @@ mod separator_tests {
         let scope = crate::source::scope_path("back\\slash/inner").unwrap();
         if cfg!(windows) {
             assert_eq!(project_path("", "back\\slash.txt").unwrap(), "back/slash.txt");
+            assert_eq!(repository_path("./back\\slash.txt").unwrap(), "back/slash.txt");
             assert_eq!(scope, "back/slash/inner");
             assert!(relative_path("c:outside").is_err());
         } else {
             assert_eq!(project_path("back\\slash", "a:b.txt").unwrap(), "back\\slash/a:b.txt");
+            assert_eq!(repository_path("./back\\slash/a.txt").unwrap(), "back\\slash/a.txt");
+            assert_eq!(slashed(Path::new("back\\slash/a.txt")), "back\\slash/a.txt");
             assert_eq!(scope, "back\\slash/inner");
             assert_eq!(relative_path("c:inside").unwrap(), PathBuf::from("c:inside"));
         }
         assert!(project_path("", "../outside").is_err());
         assert!(relative_path("/absolute").is_err());
+        assert!(repository_path("../outside").is_err());
+        assert_eq!(repository_path(".").unwrap(), "");
     }
 }

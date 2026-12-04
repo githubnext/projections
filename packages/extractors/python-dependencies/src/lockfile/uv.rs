@@ -46,14 +46,12 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
                 });
             };
             for dependency in &dependencies {
-                let declared = requirement(&metadata["requires-dist"], &dependency.name, |marker| {
-                    marker_extra(marker).is_none()
-                });
+                let declared = requirement(&metadata["requires-dist"], dependency, |marker| marker_extra(marker).is_none());
                 declare(DEPENDENCIES, None, dependency.clone(), declared);
             }
             for (extra, list) in &extras {
                 for dependency in list {
-                    let declared = requirement(&metadata["requires-dist"], &dependency.name, |marker| {
+                    let declared = requirement(&metadata["requires-dist"], dependency, |marker| {
                         marker_extra(marker).as_ref() == Some(extra)
                     });
                     declare(OPTIONAL, Some(extra), dependency.clone(), declared);
@@ -61,7 +59,7 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
             }
             for (group, list) in groups(&package["dev-dependencies"], path)? {
                 for dependency in list {
-                    let declared = requirement(&metadata["requires-dev"][&group], &dependency.name, |_| true);
+                    let declared = requirement(&metadata["requires-dev"][&group], &dependency, |_| true);
                     declare(DEV, Some(&group), dependency, declared);
                 }
             }
@@ -135,6 +133,7 @@ fn dependency(item: &Value, path: &str) -> Result<Dependency> {
             .map(|extra| normalize(extra))
             .collect(),
         marker: item["marker"].as_str().map(str::to_owned),
+        source: source(&item["source"]).0,
     })
 }
 
@@ -148,18 +147,30 @@ fn groups(table: &Value, path: &str) -> Result<std::collections::BTreeMap<String
         .collect()
 }
 
-/// The declared requirement for `name` in a member's `requires-dist` or a
-/// `requires-dev` group whose marker `selects`, else any for `name`.
-fn requirement<'a>(list: &'a Value, name: &str, selects: impl Fn(&str) -> bool) -> Option<&'a Value> {
+/// The declared requirement a locked dependency comes from, in a member's
+/// `requires-dist` or a `requires-dev` group: of those for its name whose
+/// marker `selects`, the one with its marker (a project can require one name
+/// under several markers, each with its own specifier, and uv locks each as
+/// its own dependency), else one whose marker includes it (`extra == 'cli'
+/// and …`), else the first; else any for its name.
+fn requirement<'a>(list: &'a Value, dependency: &Dependency, selects: impl Fn(&str) -> bool) -> Option<&'a Value> {
+    let marker = |item: &Value| item["marker"].as_str().unwrap_or_default().to_owned();
     let named: Vec<&Value> = list
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|item| item["name"].as_str().is_some_and(|n| normalize(n) == name))
+        .filter(|item| item["name"].as_str().is_some_and(|n| normalize(n) == dependency.name))
         .collect();
-    named
-        .iter()
-        .find(|item| selects(item["marker"].as_str().unwrap_or_default()))
+    let selected: Vec<&Value> = named.iter().copied().filter(|item| selects(&marker(item))).collect();
+    let locked = dependency.marker.as_deref();
+    locked
+        .and_then(|locked| {
+            selected
+                .iter()
+                .find(|item| marker(item) == locked)
+                .or_else(|| selected.iter().find(|item| marker(item).contains(locked)))
+        })
+        .or(selected.first())
         .or(named.first())
         .copied()
 }

@@ -46,7 +46,7 @@ struct Builder<'a> {
 
 impl Builder<'_> {
     /// What a dependency points at: the pinned package, a project of that name,
-    /// the locked copy of the version it names, else every locked copy of the name.
+    /// the locked copy of the version (and source) it names, else every locked copy of the name.
     fn resolve(&self, dependency: &Dependency, pinned: Option<usize>) -> Vec<Target> {
         if let Some(index) = pinned {
             return vec![Target::Package(index)];
@@ -60,6 +60,7 @@ impl Builder<'_> {
         let exact: Vec<Target> = copies
             .iter()
             .filter(|i| Some(&self.packages[**i].version) == dependency.version.as_ref())
+            .filter(|i| dependency.source.is_none() || self.packages[**i].source == dependency.source)
             .map(|i| Target::Package(*i))
             .collect();
         if exact.is_empty() {
@@ -272,21 +273,9 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
             }
         }
     }
-    // Of relationships sharing an ID, the one to the copy with the plain ID keeps it and the others add their target, so
-    // IDs don't depend on the order the lockfile lists copies in.
     let mut relationships = BTreeMap::new();
-    for (id, mut group) in grouped {
-        group.sort_by(|(_, a), (_, b)| {
-            let to = |r: &Value| r["to"].as_str().unwrap_or_default().to_owned();
-            (to(a).len(), to(a)).cmp(&(to(b).len(), to(b)))
-        });
-        for (position, (mut parts, mut relationship)) in group.into_iter().enumerate() {
-            let id = if position == 0 {
-                id.clone()
-            } else {
-                parts.push(relationship["to"].as_str().unwrap_or_default().to_owned());
-                format!("dependency:{}", json!(parts))
-            };
+    for (id, group) in grouped {
+        for (id, mut relationship) in distinct(id, group) {
             relationship["id"] = json!(id);
             relationships.insert(id, relationship);
         }
@@ -296,6 +285,39 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
         relationships: relationships.into_values().collect(),
         unresolved,
     })
+}
+
+/// IDs for relationships whose declarations give them one `id`: one to several copies of a package, or one declared
+/// several times for different environments. Identical ones are one. The one to the copy with the plain ID keeps `id`;
+/// the others add their target, and those to one target under different conditions add their marker (else their data),
+/// so IDs depend neither on the order the lockfile lists copies in nor on one condition overwriting another.
+fn distinct(id: String, mut group: Vec<(Vec<String>, Value)>) -> Vec<(String, Value)> {
+    let to = |r: &Value| r["to"].as_str().unwrap_or_default().to_owned();
+    let variant = |r: &Value| r["data"]["marker"].as_str().map_or_else(|| r["data"].to_string(), str::to_owned);
+    let key = |r: &Value| (to(r).len(), to(r), variant(r), r.to_string());
+    group.sort_by_key(|(_, r)| key(r));
+    group.dedup_by(|(_, a), (_, b)| a == b);
+    let mut used = BTreeSet::new();
+    let mut ids = vec![];
+    for (position, (mut parts, relationship)) in group.into_iter().enumerate() {
+        let mut id = id.clone();
+        if position > 0 {
+            parts.push(to(&relationship));
+            id = format!("dependency:{}", json!(parts));
+        }
+        if used.contains(&id) {
+            parts.push(variant(&relationship));
+            id = format!("dependency:{}", json!(parts));
+        }
+        let mut copy = 2;
+        while used.contains(&id) {
+            id = format!("dependency:{}", json!([&parts[..], &[copy.to_string()]].concat()));
+            copy += 1;
+        }
+        used.insert(id.clone());
+        ids.push((id, relationship));
+    }
+    ids
 }
 
 /// A relationship's data: its kind, the requested specifier, the extras it requests and its marker.

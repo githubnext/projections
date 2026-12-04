@@ -146,12 +146,14 @@ impl Manifest {
 
     /// A PEP 735 group's requirements, with the groups it includes.
     fn group(&self, table: &serde_json::Map<String, Value>, group: &str, seen: &mut BTreeSet<String>) -> Result<Vec<Dependency>> {
-        if !seen.insert(group.to_owned()) {
+        // Group names compare normalized, as package names do (PEP 735): `Test.Tools` includes `test_tools`.
+        if !seen.insert(normalize(group)) {
             bail!("{}: dependency group {group} includes itself", self.path);
         }
         let mut dependencies = vec![];
-        let list = table
-            .get(group)
+        let (group, list) = table
+            .get_key_value(group)
+            .or_else(|| table.iter().find(|(name, _)| normalize(name) == normalize(group)))
             .with_context(|| format!("{}: no dependency group is named {group}", self.path))?;
         for item in list
             .as_array()
@@ -169,7 +171,7 @@ impl Manifest {
                 _ => bail!("{}: dependency-groups.{group} items must be strings or tables", self.path),
             }
         }
-        seen.remove(group);
+        seen.remove(&normalize(group));
         Ok(dependencies)
     }
 
@@ -213,6 +215,7 @@ fn dependency(text: &str) -> Option<Dependency> {
         specifier: requirement.specifier.or(requirement.url),
         extras: requirement.extras,
         marker: requirement.marker,
+        source: None,
     })
 }
 
@@ -286,6 +289,7 @@ pub(crate) fn poetry_dependency(name: &str, value: &Value) -> (Dependency, bool)
         specifier: Some(specifiers.join(" || ")).filter(|s| !s.is_empty()),
         extras: extras.into_iter().collect(),
         marker,
+        source: None,
     };
     (dependency, optional)
 }
@@ -386,6 +390,18 @@ black = "*"
             declarations[2].dependency.marker.as_deref(),
             Some("(python_version < '3.11') or (python_version < '3.8')")
         );
+    }
+
+    #[test]
+    fn groups_are_included_by_normalized_name() {
+        let m = manifest("[dependency-groups]\ntest_tools = [\"pytest\"]\ndev = [{include-group = \"Test.Tools\"}]\n");
+        let declarations = m.declarations().unwrap();
+        let dev: Vec<&str> = declarations
+            .iter()
+            .filter(|d| d.group.as_deref() == Some("dev"))
+            .map(|d| d.dependency.name.as_str())
+            .collect();
+        assert_eq!(dev, ["pytest"]);
     }
 
     #[test]

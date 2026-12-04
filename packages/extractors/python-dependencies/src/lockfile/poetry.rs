@@ -51,6 +51,7 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
                     specifier: named.specifier,
                     extras: named.extras,
                     marker: named.marker,
+                    source: None,
                 }));
             }
             extras.insert(normalize(extra), list);
@@ -67,14 +68,16 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
     Ok(lockfile)
 }
 
-/// `[package.source]`: `git+<url>` for Git, `<type> <url>` for a local
+/// `[package.source]`: `git+<url>@<commit>` for Git, with the commit Poetry
+/// locked so moving to another is a change, `<type> <url>` for a local
 /// directory or file, else the URL of a legacy repository or archive.
 fn source(source: &Value) -> Option<String> {
     let kind = source["type"].as_str()?;
     let url = source["url"].as_str().unwrap_or_default();
-    Some(match kind {
-        "git" => format!("git+{url}"),
-        "directory" | "file" => format!("{kind} {url}"),
+    Some(match (kind, source["resolved_reference"].as_str()) {
+        ("git", Some(commit)) => format!("git+{url}@{commit}"),
+        ("git", None) => format!("git+{url}"),
+        ("directory" | "file", _) => format!("{kind} {url}"),
         _ => url.to_owned(),
     })
 }

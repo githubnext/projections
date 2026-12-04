@@ -17,6 +17,9 @@ pub(crate) struct Dependency {
     pub extras: Vec<String>,
     /// The environment marker, recorded but not evaluated.
     pub marker: Option<String>,
+    /// The source of the locked copy it means, when the lockfile names one (uv, where one name and version can be
+    /// locked from several sources), in the form [`Locked::source`] takes.
+    pub source: Option<String>,
 }
 
 /// One locked (or, for requirements files, pinned) package.

@@ -39,6 +39,7 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
                 specifier: r.specifier.or(r.url),
                 extras: r.extras,
                 marker: r.marker,
+                source: None,
             })
             .collect();
         let extras = super::strings(&package["extras"]);
@@ -75,11 +76,15 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
     Ok(lockfile)
 }
 
-/// Where a package comes from, when not a registry: `git+<url>`, a URL, or `path <path>`.
+/// Where a package comes from, when not a registry: `git+<url>@<commit>`, a URL, or `path <path>`. The locked commit is
+/// part of it, so moving a Git dependency to another commit is a change.
 fn source(package: &Value) -> Option<String> {
     let text = |key: &str| package[key].as_str();
     text("git")
-        .map(|url| format!("git+{url}"))
+        .map(|url| match text("revision") {
+            Some(revision) => format!("git+{url}@{revision}"),
+            None => format!("git+{url}"),
+        })
         .or_else(|| text("url").map(str::to_owned))
         .or_else(|| text("path").map(|path| format!("path {path}")))
 }

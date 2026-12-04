@@ -331,3 +331,155 @@ dependencies = [{ name = "numpy", version = "2.1.0", source = { registry = "http
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_git_dependency_s_source_names_its_locked_commit() {
+    let poetry = scratch(
+        "poetry-git",
+        &[
+            (
+                "pyproject.toml",
+                "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = \"^3.10\"\nlib = { git = \"https://example.com/lib.git\", branch = \"main\" }\n",
+            ),
+            (
+                "poetry.lock",
+                "[[package]]\nname = \"lib\"\nversion = \"1.0.0\"\n\n[package.source]\ntype = \"git\"\nurl = \"https://example.com/lib.git\"\nreference = \"main\"\nresolved_reference = \"0123abc\"\n\n[metadata]\nlock-version = \"2.1\"\n",
+            ),
+        ],
+    );
+    let pdm = scratch(
+        "pdm-git",
+        &[
+            (
+                "pyproject.toml",
+                "[project]\nname = \"app\"\nversion = \"1.0.0\"\ndependencies = [\"lib @ git+https://example.com/lib.git@main\"]\n",
+            ),
+            (
+                "pdm.lock",
+                "[metadata]\nlock_version = \"4.5.1\"\n\n[[package]]\nname = \"lib\"\nversion = \"1.0.0\"\ngit = \"https://example.com/lib.git\"\nref = \"main\"\nrevision = \"0123abc\"\n",
+            ),
+        ],
+    );
+    for root in [poetry, pdm] {
+        let extraction = extract(&root, json!({})).unwrap();
+        assert_eq!(
+            entity(&extraction, "package:lib")["data"]["source"],
+            "git+https://example.com/lib.git@0123abc",
+            "{}",
+            root.display()
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+/// The relationships from `from` of `kind`, as `(id, to, data)`.
+fn edges<'a>(extraction: &'a Value, from: &str, kind: &str) -> Vec<(&'a str, &'a str, &'a Value)> {
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["from"] == from && e["kind"] == kind)
+        .map(|e| (e["id"].as_str().unwrap(), e["to"].as_str().unwrap(), &e["data"]))
+        .collect()
+}
+
+#[test]
+fn one_dependency_declared_for_several_environments_keeps_each_condition() {
+    let root = scratch(
+        "markers",
+        &[(
+            "pyproject.toml",
+            "[project]\nname = \"app\"\nversion = \"1.0.0\"\ndependencies = [\n  \"lib>=1; sys_platform == 'linux'\",\n  \"lib>=2; sys_platform == 'win32'\",\n  \"lib>=3; sys_platform == 'darwin'\",\n  \"lib>=3; sys_platform == 'darwin'\",\n]\n",
+        )],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    let mut markers: Vec<&str> = edges(&extraction, "project:app", "dependencies")
+        .iter()
+        .map(|(_, _, data)| data["marker"].as_str().unwrap())
+        .collect();
+    markers.sort_unstable();
+    assert_eq!(
+        markers,
+        ["sys_platform == 'darwin'", "sys_platform == 'linux'", "sys_platform == 'win32'"]
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn uv_dependencies_name_the_source_and_marker_of_the_copy_they_mean() {
+    let lock = r#"version = 1
+requires-python = ">=3.9"
+
+[[package]]
+name = "app"
+version = "1.0.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "lib", version = "1.0.0", source = { registry = "https://a.example/simple" }, marker = "sys_platform == 'linux'" },
+    { name = "lib", version = "1.0.0", source = { registry = "https://b.example/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "numpy", version = "1.26.4", source = { registry = "https://a.example/simple" }, marker = "python_full_version < '3.10'" },
+    { name = "numpy", version = "2.1.0", source = { registry = "https://a.example/simple" }, marker = "python_full_version >= '3.10'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lib" },
+    { name = "numpy", marker = "python_full_version < '3.10'", specifier = ">=1.24,<2" },
+    { name = "numpy", marker = "python_full_version >= '3.10'", specifier = ">=2" },
+]
+
+[[package]]
+name = "lib"
+version = "1.0.0"
+source = { registry = "https://a.example/simple" }
+dependencies = [{ name = "only-a" }]
+
+[[package]]
+name = "lib"
+version = "1.0.0"
+source = { registry = "https://b.example/simple" }
+
+[[package]]
+name = "only-a"
+version = "1.0.0"
+source = { registry = "https://a.example/simple" }
+
+[[package]]
+name = "numpy"
+version = "1.26.4"
+source = { registry = "https://a.example/simple" }
+
+[[package]]
+name = "numpy"
+version = "2.1.0"
+source = { registry = "https://a.example/simple" }
+"#;
+    let root = scratch(
+        "sources",
+        &[
+            ("pyproject.toml", "[project]\nname = \"app\"\nversion = \"1.0.0\"\n"),
+            ("uv.lock", lock),
+        ],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    let edges = edges(&extraction, "project:app", "dependencies");
+    // Each platform's declaration points at the one copy from its source.
+    let lib: Vec<(&str, &str)> = edges
+        .iter()
+        .filter(|(_, to, _)| to.starts_with("package:lib"))
+        .map(|(_, to, data)| (*to, data["marker"].as_str().unwrap()))
+        .collect();
+    assert_eq!(lib.len(), 2, "{lib:?}");
+    assert_ne!(lib[0].0, lib[1].0);
+    // Each numpy copy keeps the specifier declared under its marker.
+    let numpy = |version: &str| {
+        edges
+            .iter()
+            .find(|(_, _, data)| data["resolved"] == version)
+            .map(|(_, _, data)| data["version"].as_str().unwrap())
+            .unwrap()
+    };
+    assert_eq!(numpy("1.26.4"), ">=1.24,<2");
+    assert_eq!(numpy("2.1.0"), ">=2");
+    let _ = fs::remove_dir_all(&root);
+}

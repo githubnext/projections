@@ -48,9 +48,12 @@ pub(crate) fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<Strin
         queue.extend(includes);
         lockfile.skipped.extend(skipped.into_iter().map(|line| json!([file, line])));
         let annotated = pins.iter().any(|pin| !pin.via.is_empty() || pin.required);
-        let mut here: BTreeMap<String, usize> = BTreeMap::new();
+        // Each pin's package, and every copy of a name this file pins: one name can be pinned at several versions under
+        // markers that exclude each other, and a `# via` annotation names only the name.
+        let mut at = Vec::with_capacity(pins.len());
+        let mut here: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for pin in &pins {
-            let at = *index.entry((pin.name.clone(), pin.version.clone())).or_insert_with(|| {
+            let package = *index.entry((pin.name.clone(), pin.version.clone())).or_insert_with(|| {
                 lockfile.packages.push(Locked {
                     name: pin.name.clone(),
                     label: pin.label.clone(),
@@ -59,20 +62,25 @@ pub(crate) fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<Strin
                 });
                 lockfile.packages.len() - 1
             });
-            here.insert(pin.name.clone(), at);
+            at.push(package);
+            let copies = here.entry(&pin.name).or_default();
+            if !copies.contains(&package) {
+                copies.push(package);
+            }
         }
-        for pin in &pins {
-            let pulled_by: Vec<usize> = pin.via.iter().filter_map(|name| here.get(name).copied()).collect();
+        for (pin, package) in pins.iter().zip(at) {
+            let pulled_by: Vec<usize> = pin.via.iter().flat_map(|name| here.get(name.as_str())).flatten().copied().collect();
             let dependency = Dependency {
                 name: pin.name.clone(),
                 version: Some(pin.version.clone()),
                 specifier: Some(format!("=={}", pin.version)),
                 extras: pin.extras.clone(),
                 marker: pin.marker.clone(),
+                ..Dependency::default()
             };
             for from in &pulled_by {
                 let dependencies = &mut lockfile.packages[*from].dependencies;
-                if !dependencies.iter().any(|d| d.name == pin.name) {
+                if !dependencies.iter().any(|d| d.name == pin.name && d.version == dependency.version) {
                     dependencies.push(dependency.clone());
                 }
             }
@@ -82,7 +90,7 @@ pub(crate) fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<Strin
                     group: None,
                     file: Some(file.clone()),
                     dependency,
-                    pinned: Some(here[&pin.name]),
+                    pinned: Some(package),
                     evidence: json!([{"kind":"requirements","source":file,"location":{"line":pin.line}}]),
                 });
             }
@@ -107,22 +115,15 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
         if let Some(comment) = trimmed.strip_prefix('#') {
             let comment = comment.trim();
             let Some(pin) = pins.last_mut() else { continue };
-            let items = match comment.strip_prefix("via") {
-                Some(rest) if rest.is_empty() || rest.starts_with(' ') => {
+            let items = match via_items(comment) {
+                Some(items) => {
                     via = true;
-                    rest.trim()
+                    items
                 }
-                _ if via => comment,
-                _ => continue,
+                None if via => comment,
+                None => continue,
             };
-            if items.is_empty() {
-                continue;
-            }
-            if items.starts_with("-r") || items.starts_with("--requirement") || items.contains('(') {
-                pin.required = true;
-            } else if !items.starts_with('-') {
-                pin.via.extend(items.split(',').map(requirement::normalize));
-            }
+            annotate(pin, items);
             continue;
         }
         via = false;
@@ -133,8 +134,11 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
         }
         logical.push_str(trimmed);
         let line = std::mem::take(&mut logical);
-        // An inline comment starts with whitespace and `#`.
-        let line = line.split(" #").next().unwrap_or_default().trim();
+        // An inline comment starts with whitespace and `#`; `pip-compile --annotation-style=line` writes `# via` there.
+        let (line, inline) = match line.split_once(" #") {
+            Some((line, comment)) => (line.trim(), Some(comment.trim())),
+            None => (line.trim(), None),
+        };
         if line.is_empty() {
             continue;
         }
@@ -170,7 +174,7 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
                     .next()
                     .unwrap_or_default()
                     .to_owned();
-                pins.push(Pin {
+                let mut pin = Pin {
                     name: r.name,
                     label,
                     version,
@@ -179,12 +183,36 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
                     line: start,
                     via: vec![],
                     required: false,
-                });
+                };
+                if let Some(items) = inline.and_then(via_items) {
+                    annotate(&mut pin, items);
+                }
+                pins.push(pin);
             }
             None => skipped.push(requirement_text.to_owned()),
         }
     }
     (pins, includes, skipped)
+}
+
+/// What a `# via` comment names (`via httpx`, or `via` alone before one item per line), else `None`.
+fn via_items(comment: &str) -> Option<&str> {
+    comment
+        .strip_prefix("via")
+        .filter(|rest| rest.is_empty() || rest.starts_with(' '))
+        .map(str::trim)
+}
+
+/// Adds what a `# via` annotation names to `pin`: the input files that require it, or the pins that pull it in.
+fn annotate(pin: &mut Pin, items: &str) {
+    if items.is_empty() {
+        return;
+    }
+    if items.starts_with("-r") || items.starts_with("--requirement") || items.contains('(') {
+        pin.required = true;
+    } else if !items.starts_with('-') {
+        pin.via.extend(items.split(',').map(requirement::normalize));
+    }
 }
 
 /// `include`, named relative to the file including it, as a repository path.
@@ -266,6 +294,44 @@ mod tests {
         assert_eq!(dependencies("starlette"), ["anyio"]);
         assert_eq!(dependencies("anyio"), ["idna"]);
         assert_eq!(dependencies("fastapi"), ["starlette"]);
+    }
+
+    #[test]
+    fn inline_via_annotations_count_as_annotations() {
+        let lockfile = parse(
+            &["requirements.txt".into()],
+            &read(&[(
+                "requirements.txt",
+                "anyio==4.4.0             # via httpx\nhttpx==0.27.0             # via -r requirements.in\n",
+            )]),
+        )
+        .unwrap();
+        assert_eq!(direct(&lockfile), ["httpx 0.27.0"]);
+        let httpx = lockfile.packages.iter().find(|p| p.name == "httpx").unwrap();
+        assert_eq!(httpx.dependencies.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["anyio"]);
+    }
+
+    #[test]
+    fn a_name_pinned_twice_under_exclusive_markers_keeps_both_copies() {
+        let lockfile = parse(
+            &["requirements.txt".into()],
+            &read(&[(
+                "requirements.txt",
+                "numpy==1.26.4 ; python_version < \"3.10\"\n    # via -r requirements.in\nnumpy==2.1.0 ; python_version >= \"3.10\"\n    # via -r requirements.in\nscipy==1.13.1\n    # via numpy\n",
+            )]),
+        )
+        .unwrap();
+        assert_eq!(direct(&lockfile), ["numpy 1.26.4", "numpy 2.1.0"]);
+        let pinned: Vec<&str> = lockfile
+            .root
+            .iter()
+            .map(|d| lockfile.packages[d.pinned.unwrap()].version.as_str())
+            .collect();
+        assert_eq!(pinned, ["1.26.4", "2.1.0"]);
+        // A `# via` naming only the name means every copy pulls it in.
+        for numpy in lockfile.packages.iter().filter(|p| p.name == "numpy") {
+            assert_eq!(numpy.dependencies.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["scipy"]);
+        }
     }
 
     #[test]

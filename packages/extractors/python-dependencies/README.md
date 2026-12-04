@@ -91,7 +91,8 @@ Each lockfile is parsed, not resolved by running the manager:
   package and a direct dependency of the root project, with its extras and
   marker; `-r` includes are read too, each file once. Requirements files record
   no graph, except where `pip-compile` or `uv pip compile` annotated each pin
-  with what pulls it in (`# via httpx`): there a pin the annotation says another
+  with what pulls it in (`# via httpx`, below the pin or, with
+  `--annotation-style=line`, after it): there a pin the annotation says another
   pin pulls in is that pin's dependency, and only pins an input requires
   (`# via -r requirements.in`, `# via app (pyproject.toml)`) or nothing
   annotates are direct. Lines that don't pin one version (ranges, URLs, VCS
@@ -120,7 +121,7 @@ or unsupported lockfile is an error.
 | Project | `project:<normalized name>` | `project` | `path`, `version` from its manifest |
 | Project without a name (the root) | `project-root` | `project` | as above; labelled `(project root)` |
 | Workspace member without a name | `project:./<path>` | `project` | as above; labelled with its path |
-| Package | `package:<normalized name>`; when several versions are locked at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>` (major version, or `0.<minor>`), or the full version if two share a line | `package` | `version`, and `source` (the registry URL, `git+<url>`, or a local path) |
+| Package | `package:<normalized name>`; when several versions are locked at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>` (major version, or `0.<minor>`), or the full version if two share a line | `package` | `version`, and `source` (the registry URL, `git+<url>` with the locked commit, or a local path) |
 
 Names are normalized as installers compare them (PEP 503: lowercase, runs of
 `-`, `_` and `.` as one `-`), so `Typing_Extensions` and `typing-extensions` are
@@ -134,8 +135,10 @@ dependencies are `dependencies` relationships, and those its activated extras
 add are `optionalDependencies`, with ID
 `dependency:["<package ID>","<kind>",("<extra>",)"<name>"]` and the lockfile as
 evidence. Where one ID would name several relationships (a dependency on every
-copy of a name, or one name listed twice for different environments), the one to
-the copy with the plain ID keeps it and the others add their target's ID.
+copy of a name, or one name listed twice for different environments), identical
+ones are one, the one to the copy with the plain ID keeps it, the others add
+their target's ID, and those to one target under different conditions add their
+marker too.
 
 <!-- prettier-ignore -->
 | `data` field | Meaning |

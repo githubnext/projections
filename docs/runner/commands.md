@@ -83,8 +83,16 @@ projections validate /tmp/services.extraction.json
   changes where each moved the most to `.projections-bookmarks.json`. It finds
   them by sweeping `--last N` changes (spread across `--since` when given),
   defaulting to the latest `explore --sweep` range or the last 20, and writes
-  the sweep's progress to standard error as `explore --sweep` does. Pass
-  `--dry-run` to preview the files without writing them.
+  the sweep's progress to standard error as `explore --sweep` does. It reuses
+  the latest `explore --sweep` results for each projection whose definition
+  digest, change (the commits before and after) and CLI version still match,
+  sweeping only the rest, and notes what it reused on standard error and in
+  `--json` output's `notes`. Each `explore --sweep` keeps its results (each
+  cell's status and counts, never the extractions; failed cells aren't kept, so
+  they are retried) in the per-user cache as `sweeps/<repository>.results.json`,
+  replacing the last sweep's: at most 100 changes per projection swept, and none
+  over 16 MiB. Deleting it is always safe. Pass `--dry-run` to preview the files
+  without writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,

@@ -72,8 +72,8 @@ test('the generated entry mounts the view with the capabilities the config decla
     capabilities: {drawsRelationships: false},
     accepts: [{schema: 'graph'}],
   })
-  assert.match(source, /^import "@githubnext\/projections\/kit\/react\.css"$/mu)
-  assert.match(source, /^import \{mountRenderer\} from "@githubnext\/projections\/kit\/react"$/mu)
+  assert.match(source, /^import "@githubnext\/projections-sdk\/kit\/react\.css"$/mu)
+  assert.match(source, /^import \{mountRenderer\} from "@githubnext\/projections-sdk\/kit\/react"$/mu)
   assert.match(source, /^import \* as view from "\/repo\/src\/view\.tsx"$/mu)
   assert.match(source, /= \{\.\.\.view\}\nconst component = View \?\? fallback$/mu)
   assert.match(source, /accepts: \[\{"schema":"graph"\}\]/u)

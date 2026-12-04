@@ -245,8 +245,6 @@ export default defineConfig(
       'packages/host/core/**',
       // Re-exports `loadRendererCatalog` alongside `rendererCatalog` for hosts wrapping a custom request.
       'packages/host/inspector/src/mount.tsx',
-      // Wraps its own request (Blob documents with the webview's nonce) in `rendererCatalog`.
-      'packages/integrations/vscode/src/webview/assets.ts',
       '**/test/**',
       '**/browser/**',
       '**/*.{test,spec}.*',
@@ -256,11 +254,13 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': [
         'error',
-        ...['@githubnext/projections-host', '@githubnext/projections-inspector/mount'].map(name => ({
-          name,
+        {
+          // Only from host core: the Inspector's mount re-exports it for hosts that wrap it in `rendererCatalog`, and
+          // they import that module whole.
+          name: '@githubnext/projections-host',
           importNames: ['loadRendererCatalog'],
           message: 'Use rendererCatalog(...).load() instead of loadRendererCatalog so load failures are reported and retried.',
-        })),
+        },
       ],
     },
   },

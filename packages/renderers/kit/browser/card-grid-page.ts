@@ -44,7 +44,7 @@ globalThis.showGrid = ({diff, emphasis, rows, scoped = false}) => {
         globalThis.selected.push(id)
       },
       change: row,
-      emphasis,
+      emphasis: row.status === 'unchanged' ? 0 : emphasis,
       ...(diff && row.status !== 'unchanged' ? {mark: row} : {}),
     }),
   )

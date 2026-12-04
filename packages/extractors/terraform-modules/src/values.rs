@@ -1,6 +1,7 @@
 //! A declaration's arguments as written, with the values Projections never copies replaced.
 
 use crate::expressions::{literal_string, text};
+use hcl::edit::expr::Expression;
 use hcl::edit::structure::{Block, Body, Structure};
 use std::collections::BTreeMap;
 
@@ -29,12 +30,7 @@ pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, Strin
         match structure {
             Structure::Attribute(attribute) => {
                 let name = attribute.key.as_str();
-                let value = if literal_string(&attribute.value) && sensitive_name(name) {
-                    SENSITIVE.to_owned()
-                } else {
-                    text(&attribute.value)
-                };
-                out.insert(format!("{prefix}{name}"), value);
+                out.insert(format!("{prefix}{name}"), written(name, &attribute.value));
             }
             Structure::Block(block) => {
                 let base = key(block);
@@ -52,6 +48,16 @@ pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, Strin
                 }
             }
         }
+    }
+}
+
+/// An argument's expression as written, or `(sensitive value)` for a string
+/// written out in full under a secret-sounding `name`.
+pub(crate) fn written(name: &str, value: &Expression) -> String {
+    if literal_string(value) && sensitive_name(name) {
+        SENSITIVE.to_owned()
+    } else {
+        text(value)
     }
 }
 

@@ -22,3 +22,8 @@ resource "aws_db_instance" "this" {
     value = "fixture"
   }
 }
+
+locals {
+  db_password = "fixture-local-never-persist"
+  db_username = var.admin_password
+}

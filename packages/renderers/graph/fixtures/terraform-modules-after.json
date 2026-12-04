@@ -1966,9 +1966,7 @@
     },
     {
       "confidence": "derived",
-      "data": {
-        "dependsOn": true
-      },
+      "data": {},
       "from": "examples/complete:module.vpc",
       "id": "references:examples%2Fcomplete%3Amodule.vpc:output.vpc_id",
       "kind": "references",

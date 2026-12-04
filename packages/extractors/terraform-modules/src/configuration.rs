@@ -1,7 +1,7 @@
 //! A repository's Terraform modules: each directory's declarations, read from its `.tf` files.
 
 use crate::expressions::{references, text};
-use crate::values::{SENSITIVE, sensitive_name, values};
+use crate::values::{SENSITIVE, sensitive_name, values, written};
 use anyhow::{Context as _, Result, bail};
 use hcl::edit::Span;
 use hcl::edit::expr::Expression;
@@ -142,7 +142,8 @@ impl Module {
                             let at = attribute.span().map_or(at, |span| source[..span.start].matches('\n').count() + 1);
                             let name = attribute.key.as_str();
                             let mut declaration = Declaration::new(Kind::Local, format!("local.{name}"), name, file, at);
-                            declaration.values.insert("value".into(), text(&attribute.value));
+                            // A local is redacted as an argument of its name would be.
+                            declaration.values.insert("value".into(), written(name, &attribute.value));
                             declaration.uses_of("value", &attribute.value, &[]);
                             self.insert(declaration)?;
                         }

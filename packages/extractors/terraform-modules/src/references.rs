@@ -21,12 +21,10 @@ impl<'a> Linker<'a> {
         for reference in &declaration.uses {
             match self.resolve(module, &reference.path) {
                 Some(Some(to)) => {
-                    self.link(&from, &to, reference.attribute.as_deref());
-                    // A module call's output, followed into a local module: the call depends on it.
-                    if reference.path[0] == "module"
-                        && let Some(output) = reference.path.get(2)
-                    {
-                        self.output(module, &reference.path[1], output);
+                    self.link(&from, &to, reference.attribute.as_deref(), reference.attribute.is_none());
+                    // A module call's output (or its whole result), followed into a local module: the call depends on it.
+                    if reference.path[0] == "module" {
+                        self.output(module, &reference.path[1], reference.path.get(2).map(String::as_str));
                     }
                 }
                 Some(None) => {}
@@ -43,7 +41,7 @@ impl<'a> Linker<'a> {
             for argument in &declaration.arguments {
                 let variable = format!("var.{argument}");
                 if target.declarations.contains_key(&variable) {
-                    self.link(&from, &entity_id(&target.directory, &variable), Some(argument));
+                    self.link(&from, &entity_id(&target.directory, &variable), Some(argument), false);
                 } else {
                     self.unresolved += 1;
                 }
@@ -57,19 +55,27 @@ impl<'a> Linker<'a> {
         configuration.modules.get(&local_module(module, call)?)
     }
 
-    /// Links `module.<call>` to the called local module's `<output>`.
-    fn output(&mut self, module: &Module, call: &str, output: &str) {
+    /// Links `module.<call>` to the called local module's `<output>`, or to every
+    /// output it declares when the reference reads the call's whole result.
+    fn output(&mut self, module: &Module, call: &str, output: Option<&str>) {
         let Some(declaration) = module.declarations.get(&format!("module.{call}")) else {
             return;
         };
         let from = entity_id(&module.directory, &declaration.address);
-        if let Some(target) = self.local(module, declaration) {
-            let address = format!("output.{output}");
-            if target.declarations.contains_key(&address) {
-                self.link(&from, &entity_id(&target.directory, &address), None);
-            } else {
-                self.unresolved += 1;
+        let Some(target) = self.local(module, declaration) else {
+            return;
+        };
+        let Some(output) = output else {
+            for output in target.declarations.values().filter(|declaration| declaration.kind == Kind::Output) {
+                self.link(&from, &entity_id(&target.directory, &output.address), None, false);
             }
+            return;
+        };
+        let address = format!("output.{output}");
+        if target.declarations.contains_key(&address) {
+            self.link(&from, &entity_id(&target.directory, &address), None, false);
+        } else {
+            self.unresolved += 1;
         }
     }
 
@@ -101,17 +107,16 @@ impl<'a> Linker<'a> {
             .then(|| Some(entity_id(&module.directory, &address)))
     }
 
-    fn link(&mut self, from: &str, to: &str, attribute: Option<&str>) {
+    /// Records a reference from `from` to `to`: through `attribute`, and `explicit` for `depends_on`.
+    fn link(&mut self, from: &str, to: &str, attribute: Option<&str>, explicit: bool) {
         if from == to {
             return;
         }
         let entry = self.links.entry((from.to_owned(), to.to_owned())).or_default();
-        match attribute {
-            Some(attribute) => {
-                entry.0.insert(attribute.to_owned());
-            }
-            None => entry.1 = true,
+        if let Some(attribute) = attribute {
+            entry.0.insert(attribute.to_owned());
         }
+        entry.1 |= explicit;
     }
 }
 

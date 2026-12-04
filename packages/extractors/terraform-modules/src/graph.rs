@@ -150,39 +150,63 @@ pub(crate) fn local_module(module: &Module, declaration: &Declaration) -> Option
     Some(if parts.is_empty() { ".".to_owned() } else { parts.join("/") })
 }
 
-/// A `moved` block gives the declaration it moves to its former address, when nothing declares that address still.
+/// `moved` blocks give the declaration they move to its former addresses, when
+/// nothing declares them still: every address of a chain (`a` to `b`, `b` to
+/// `c`), nearest first.
 fn moves(module: &Module, entities: &mut BTreeMap<String, Value>) {
-    for (to, from) in &module.moved {
-        // Instance keys (`aws_x.y[0]`) name instances, which have no entities of their own.
-        if to.contains('[') || from.contains('[') || to == from || module.declarations.contains_key(from) {
-            continue;
+    // Instance keys (`aws_x.y[0]`) name instances, which have no entities of their own.
+    let former: BTreeMap<&str, &str> = module
+        .moved
+        .iter()
+        .filter(|(to, from)| !to.contains('[') && !from.contains('[') && to != from)
+        .map(|(to, from)| (to.as_str(), from.as_str()))
+        .collect();
+    for to in former.keys().filter(|to| module.declarations.contains_key(**to)) {
+        let mut previous: Vec<String> = vec![];
+        let mut at = *to;
+        while let Some(&from) = former.get(at) {
+            let id = entity_id(&module.directory, from);
+            if from == *to || module.declarations.contains_key(from) || previous.contains(&id) {
+                break;
+            }
+            previous.push(id);
+            at = from;
         }
-        if module.declarations.contains_key(to) {
-            let id = entity_id(&module.directory, to);
-            let previous = entity_id(&module.directory, from);
-            entities.get_mut(&id).unwrap()["previousIds"] = json!([previous]);
+        if !previous.is_empty() {
+            entities.get_mut(&entity_id(&module.directory, to)).unwrap()["previousIds"] = json!(previous);
         }
     }
 }
 
 /// The relationships by ID; a moved declaration's relationships move with it:
-/// the same relationship under its endpoints' former IDs.
+/// the same relationship under each pairing of its endpoints' current and former IDs.
 fn relationships(entities: &BTreeMap<String, Value>, edges: Vec<Value>) -> BTreeMap<String, Value> {
-    let previous: BTreeMap<&str, &str> = entities
+    let previous: BTreeMap<&str, Vec<&str>> = entities
         .values()
-        .filter_map(|entity| Some((entity["id"].as_str()?, entity["previousIds"][0].as_str()?)))
+        .filter_map(|entity| {
+            let ids = entity["previousIds"].as_array()?.iter().filter_map(Value::as_str).collect();
+            Some((entity["id"].as_str()?, ids))
+        })
         .collect();
     let mut relationships: BTreeMap<String, Value> = BTreeMap::new();
     for mut edge in edges {
         let (from, to) = (edge["from"].as_str().unwrap(), edge["to"].as_str().unwrap());
         if previous.contains_key(from) || previous.contains_key(to) {
             let kind = edge["kind"].as_str().unwrap();
-            let former = relationship(
-                kind,
-                previous.get(from).copied().unwrap_or(from),
-                previous.get(to).copied().unwrap_or(to),
-            );
-            edge["previousIds"] = json!([former["id"]]);
+            let ends = |id: &str| -> Vec<String> {
+                std::iter::once(id.to_owned())
+                    .chain(previous.get(id).into_iter().flatten().map(|former| (*former).to_owned()))
+                    .collect()
+            };
+            let mut formers = vec![];
+            for former_from in ends(from) {
+                for former_to in ends(to) {
+                    if former_from != from || former_to != to {
+                        formers.push(relationship(kind, &former_from, &former_to)["id"].clone());
+                    }
+                }
+            }
+            edge["previousIds"] = json!(formers);
         }
         let id = edge["id"].as_str().unwrap().to_owned();
         relationships.entry(id).or_insert(edge);

@@ -219,6 +219,44 @@ fn secrets_written_out_are_replaced_and_references_are_kept() {
     assert_eq!(password["default"], "(sensitive value)");
     assert_eq!(password["type"], "string");
     assert_eq!(entity(&extraction, "var.api")["data"]["values"]["default"], "(sensitive value)");
+    // A local is redacted as an argument of its name is, and keeps its references.
+    assert_eq!(
+        entity(&extraction, "local.db_password")["data"]["values"]["value"],
+        "(sensitive value)"
+    );
+    assert_eq!(
+        entity(&extraction, "local.db_username")["data"]["values"]["value"],
+        "var.admin_password"
+    );
+    assert!(reference(&extraction, "local.db_username", "var.admin_password").is_some());
+}
+
+#[test]
+fn move_chains_keep_every_former_address_and_whole_module_reads_follow_every_output() {
+    let extraction = extract("moves");
+    // `a` moved to `b`, then `b` to `c`: `c` was both, nearest first, and so were its relationships.
+    assert_eq!(
+        entity(&extraction, "aws_instance.c")["previousIds"],
+        json!(["aws_instance.b", "aws_instance.a"])
+    );
+    let previous = reference(&extraction, "aws_eip.this", "aws_instance.c").unwrap()["previousIds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(previous.len(), 2, "{previous:?}");
+    assert!(
+        previous[0].contains("aws_instance.b") && previous[1].contains("aws_instance.a"),
+        "{previous:?}"
+    );
+    // `module.network`, read whole, is every output the called module declares; an inferred reference isn't `depends_on`.
+    assert!(reference(&extraction, "output.network", "module.network").is_some());
+    for output in ["modules/network:output.vpc_id", "modules/network:output.subnet_ids"] {
+        let edge = reference(&extraction, "module.network", output).unwrap_or_else(|| panic!("no reference to {output}"));
+        assert!(edge["data"].get("dependsOn").is_none(), "{edge}");
+    }
+    assert_eq!(extraction["metadata"]["unresolvedReferences"], 0);
 }
 
 #[test]

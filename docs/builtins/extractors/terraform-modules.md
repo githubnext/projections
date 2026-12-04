@@ -62,7 +62,7 @@ other.
   locals, module calls, data sources and resource attributes, and `depends_on`.
   A call to a module in another directory of the repository (a local `source`
   such as `../../`) is followed into it, to the variables it sets and the
-  outputs it reads.
+  outputs it reads (all of them, when the call's whole result is read).
 
 ## Options
 
@@ -108,9 +108,9 @@ is planned. Select a resource to bring forward everything that refers to it.
 - `count`, `for_each` and conditions aren't evaluated: each block is one entity,
   however many instances (or none) it would make.
 - Values are expressions, not the values Terraform would compute. A string
-  written out in full under a secret-sounding name (`password`, `token`, …), and
-  a sensitive variable's default, read `(sensitive value)`; other literals are
-  shown as written.
+  written out in full under a secret-sounding argument or local name
+  (`password`, `token`, …), and a sensitive variable's default, read
+  `(sensitive value)`; other literals are shown as written.
 - References into a module called from the registry or Git stop at the module
   call, since its code isn't in the repository.
 - JSON configuration (`.tf.json`) and override files aren't read; override files

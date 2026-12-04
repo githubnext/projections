@@ -67,13 +67,17 @@ No input needs `--trust`.
   `each`, `self`, `path` and `terraform`, are not references. A module call
   whose source is a local directory the extraction reads is followed into it:
   the call references the called module's variables it sets and the outputs its
-  module references read. `metadata.unresolvedReferences` counts references to
-  variables, locals, module calls, data sources, called modules' variables and
-  outputs that nothing declares.
+  module references read (every output, for a reference to the whole call, such
+  as `value = module.vpc`). These inferred references never set `dependsOn`.
+  `metadata.unresolvedReferences` counts references to variables, locals, module
+  calls, data sources, called modules' variables and outputs that nothing
+  declares.
 - **Renames:** a `moved` block gives the declaration it moves to its former ID
-  in `previousIds`, with its relationships, so a comparison shows a rename.
+  in `previousIds`, with its relationships, so a comparison shows a rename. A
+  chain of moves (`a` to `b`, then `b` to `c`) gives every former ID, nearest
+  first.
 - **Secrets:** values are code, not state, but a string written out in full
-  under a secret-sounding argument name (`password`, `client_secret`,
+  under a secret-sounding argument or local name (`password`, `client_secret`,
   `auth_token`, …) and the default of a `sensitive` (or secret-named) variable
   read `(sensitive value)`.
 

@@ -84,7 +84,7 @@ application output never reaches stdout.
 | A scoped proxy and its `scopedTarget.` bean | One registration with the target's scope and `data.proxied: true` |
 | Aliases | `data.aliases` on the service; dependencies resolve to the bean's canonical name |
 | `@Primary`, `@Fallback`, qualifiers, `@Lazy`, `@DependsOn`, role | `primary`, `fallback`, `qualifiers`, `lazy`, `initializedAfter`, `role` on the registration |
-| Conditions that matched | `data.conditions`, from Spring Boot's condition evaluation report |
+| Conditions that matched | `data.conditions`, from Spring Boot's condition evaluation report; a file in a directory on the application's classpath is named relative to it (`file [messages.properties]`) |
 | Constructor, `@Bean` method, field and method injection | `dependsOn` from the implementation to each resolved bean's service, with `injection`, `parameter`, `position`, the `requestedType`, `qualifier`, `optional`, `collection` (one edge per element bean) and `lazy` (`ObjectProvider`, `Provider`, `@Lazy`) |
 
 A bean's identity is its name, the bean factory's own key: two beans of one type

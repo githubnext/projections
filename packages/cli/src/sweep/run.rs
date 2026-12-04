@@ -5,7 +5,7 @@
 
 use super::{
     Cache, Cell, Change, Request,
-    results::{Reuse, Results},
+    results::{Results, Reuse},
 };
 use crate::{
     artifact,
@@ -26,15 +26,13 @@ use std::{
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?}`,
 /// `stderr` being the end of a failed extractor's stderr. A cell `request.reuse` still holds is reported first, and
 /// its revisions are extracted only for the projections and changes that need them.
-pub fn run(
-    runner: &Runner,
-    request: Request<'_>,
-    on_row: &(dyn Fn(Value) + Sync),
-    on_cell: &(dyn Fn(Cell) + Sync),
-) -> Result<Swept> {
+pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
-    let digests = prepared.iter().map(|(id, definition)| (id.clone(), definition.digest.clone())).collect();
+    let digests = prepared
+        .iter()
+        .map(|(id, definition)| (id.clone(), definition.digest.clone()))
+        .collect();
     let (needed, reuse) = reused(&prepared, &request.changes, request.reuse, on_cell);
     let swept = Swept { digests, reuse };
     let changes: Vec<Change> = request

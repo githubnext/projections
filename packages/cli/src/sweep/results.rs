@@ -94,8 +94,7 @@ impl Results {
             })
             .collect();
         for cell in cells.iter().filter(|cell| cell["status"] != "failed") {
-            let (Some(id), Some(before), Some(after)) =
-                (cell["projection"].as_str(), cell["before"].as_str(), cell["after"].as_str())
+            let (Some(id), Some(before), Some(after)) = (cell["projection"].as_str(), cell["before"].as_str(), cell["after"].as_str())
             else {
                 continue;
             };
@@ -230,9 +229,12 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
         .collect();
     if !whole.is_empty() {
         notes.push(format!(
-            "Reused the latest `explore --sweep` results for {} on all {} changes, extracting nothing again",
+            "Reused the latest `explore --sweep` results for {} on {}, extracting nothing again",
             whole.join(", "),
-            reuse[0].changes
+            match reuse[0].changes {
+                1 => "the 1 change".to_owned(),
+                changes => format!("all {changes} changes"),
+            }
         ));
     }
     for reuse in reuse.iter().filter(|reuse| !whole.contains(&reuse.projection.as_str())) {

@@ -170,6 +170,18 @@ fn native_go_public_api_reads_a_module_below_the_root() {
         json!({"timeoutMs":300000,"environment":["HOME"],"network":false}),
     );
     assert!(collect(&nested, &root, true).is_err());
+    // A module of only `package main`, as a service's is, exports no API.
+    fs::create_dir_all(nested.join("services/api")).unwrap();
+    fs::write(nested.join("services/api/go.mod"), "module example.com/service\n\ngo 1.24\n").unwrap();
+    fs::write(nested.join("services/api/main.go"), "package main\n\nfunc Serve() {}\n\nfunc main() { Serve() }\n").unwrap();
+    let service = definition(
+        "go-public-api",
+        json!({"goPath": go, "module": "services/api"}),
+        json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
+    );
+    let extraction = collect(&nested, &service, true).unwrap();
+    assert_eq!(extraction["entities"], json!([]));
+    assert_eq!(extraction["relationships"], json!([]));
 }
 
 /// apidiff, pinned: the Go team's compatibility checker, run with `go run` only

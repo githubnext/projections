@@ -241,7 +241,15 @@ workspace. To stay accurate in both cases:
 - List the revision's files the way Git does
   (`git ls-files --cached --others --exclude-standard`), or through the Rust
   SDK's context, rather than recursively walking `root`.
-- Don't write to `root` except ignored scratch or build files.
+- Don't write to `root` except ignored scratch or build files. In a Go
+  repository, you can still compile a probe program against the revision's own
+  packages: keep the probe in a temporary directory and map it into the module
+  with an overlay, then run `go run -overlay overlay.json ./projectionsprobe` in
+  `root`. In `overlay.json`, the `Replace` field maps the probe's path inside
+  the module to the actual file, using absolute paths:
+  `{"Replace": {"<root>/projectionsprobe/main.go": "/tmp/probe/main.go"}}`. Go
+  compiles the probe as part of that revision's module, and nothing is written
+  to `root`.
 - Never include the `root` path itself in your extraction.
 - Never read repository files relative to the current working directory or the
   extractor script's own path. During a comparison, those point to the

@@ -660,6 +660,41 @@ fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_tree
     assert!(adopted("github-actions-jobs-release").is_null());
 }
 
+#[test]
+fn a_candidate_is_shown_and_compared_before_it_is_adopted() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let workflow = "on: push\njobs:\n  build:\n    runs-on: x\n";
+    fs::write(root.join(".github/workflows/ci.yml"), workflow).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        format!("{workflow}  test:\n    runs-on: x\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Test"]);
+
+    let adopt = "github-actions-jobs-ci isn't adopted here; this uses the built-in definition that projections explore proposes";
+    let compared = succeed(cli(root, &["compare", "HEAD~1..HEAD", "-p", "github-actions-jobs-ci"]));
+    assert!(compared.contains(adopt), "{compared}");
+    assert!(compared.contains("Added entity"), "{compared}");
+    let json: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["compare", "HEAD~1..HEAD", "-p", "github-actions-jobs-ci", "--json"],
+    )))
+    .unwrap();
+    assert!(json.to_string().contains(adopt), "{json}");
+    let shown = succeed(cli(root, &["show", "-p", "github-actions-jobs-ci"]));
+    assert!(shown.contains(adopt), "{shown}");
+    // Nothing was written, and an ID that is neither defined nor proposed still fails.
+    assert!(!root.join(".github/projections").exists());
+    let output = cli(root, &["compare", "HEAD~1..HEAD", "-p", "github-actions-jobs-release"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("not defined"));
+}
+
 fn merge(root: &Path, branch: &str, number: u32, title: &str, change: impl FnOnce()) {
     git(root, &["checkout", "--quiet", "-b", branch]);
     change();

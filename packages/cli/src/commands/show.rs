@@ -125,6 +125,34 @@ pub(super) fn projection(runner: &Runner, named: Option<String>, reference: &str
     }
 }
 
+/// The runner, trying the built-in definition `projections explore` proposes for `named` when the working tree doesn't
+/// define it, as a sweep and the viewer do, so a candidate can be shown before it is adopted; and a notice saying so.
+fn with_candidate(runner: Runner, named: Option<&str>) -> Result<(Runner, Option<String>)> {
+    let Some(id) = named else {
+        return Ok((runner, None));
+    };
+    let defined = |runner: &Runner| {
+        runner
+            .discover("working-tree")
+            .is_ok_and(|definitions| definitions.iter().any(|definition| definition["id"] == id))
+    };
+    if defined(&runner) {
+        return Ok((runner, None));
+    }
+    let root = runner.repository_root()?;
+    let trials: Vec<_> = crate::explore::trials(&crate::explore::candidates(&runner, &root)?)
+        .into_iter()
+        .filter(|trial| trial["id"] == id)
+        .collect();
+    if trials.is_empty() {
+        return Ok((runner, None));
+    }
+    let notice = format!(
+        "{id} isn't adopted here; this uses the built-in definition that projections explore proposes. Run projections adopt {id} to keep it."
+    );
+    Ok((runner.with_trials(trials)?, Some(notice)))
+}
+
 pub async fn show(directory: &Path, args: Show) -> Result<()> {
     ready_to_draw(&args.png, args.from.is_none().then_some(false))?;
     if let Some(file) = &args.from {
@@ -146,7 +174,7 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         install_cancellation_for(cancel.clone())?;
         return draw(&args.png, document, &runner, DefinitionSource::Base, cancel).await;
     }
-    let runner = args.execution.runner(directory)?;
+    let (runner, candidate) = with_candidate(args.execution.runner(directory)?, args.projection.as_deref())?;
     install_cancellation(&runner)?;
     let reference = args.revision.as_deref().unwrap_or("working-tree");
     if args.all {
@@ -156,8 +184,15 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
     }
     let id = projection(&runner, args.projection, args.definition_revision.as_deref().unwrap_or(reference))?;
     let value = runner.show(&id, reference, args.definition_revision.as_deref())?;
-    let notices: Vec<String> = artifact::missing_input_notice(&value).into_iter().collect();
-    present(&value, &args.format, || render::extraction(&value), &notices)?;
+    let notices: Vec<String> = candidate.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
+    let text = || {
+        let mut text = render::extraction(&value);
+        if let Some(notice) = &candidate {
+            text.push_str(&format!("\nNote: {notice}\n"));
+        }
+        text
+    };
+    present(&value, &args.format, text, &notices)?;
     draw(&args.png, value, &runner, DefinitionSource::Base, runner.cancel.clone()).await
 }
 
@@ -169,7 +204,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
     let range = args
         .range
         .context("Name the revisions to compare: projections compare <BASE>[..<HEAD>]; one revision compares with the working tree")?;
-    let runner = args.execution.runner(directory)?;
+    let (runner, candidate) = with_candidate(args.execution.runner(directory)?, args.projection.as_deref())?;
     install_cancellation(&runner)?;
     let source = DefinitionSource::from(args.definition);
     let (before, after) = runner.resolve_range(&range)?;
@@ -187,10 +222,14 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
             None => &after,
         },
     )?;
-    let compared = match &args.definition_revision {
+    let mut compared = match &args.definition_revision {
         Some(revision) => runner.compare_using(&id, &before, &after, revision)?,
         None => runner.compare_with(&id, &before, &after, source)?,
     };
+    if let Some(notice) = candidate {
+        compared.notices.insert(0, notice);
+        artifact::set_notices(&mut compared.document, &compared.notices);
+    }
     present(
         &compared.document,
         &args.format,

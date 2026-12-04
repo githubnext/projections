@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/main/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.2/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too.
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -393,6 +393,13 @@ which then shows no change. Declare the extractor's own files in
 `extractor.sources`; `projections check` warns when it reads anything else
 there.
 
+In a Go repository, if you compile a probe against the examined revision's
+packages to query its registry instead of parsing source, keep the probe outside
+`root` and map it into the module with an overlay so nothing is written there.
+Run `go run -overlay overlay.json ./projectionsprobe` in `root`, with
+`overlay.json` containing absolute paths:
+`{"Replace": {"<root>/projectionsprobe/main.go": "<temp>/main.go"}}`.
+
 **If the extractor needs installed dependencies** (it runs `tsc`, a build, the
 project's own code), add `.github/projections/environment.json` so a workspace
 for another commit installs that commit's own, as CI would:
@@ -483,6 +490,12 @@ In other languages, write the JSON above.
 - **IDs must be stable**: the comparator matches items across revisions by
   ID. Use names (`route:GET /orders`), never positions or hashes of content;
   keep changing values in `data`. Declare a rename with `previousIds`.
+- **IDs must be unique** in an extraction; duplicates fail with `duplicate-id`.
+  Registries often have multiple entries with the same name (variants behind
+  feature flags, per-platform or per-version entries), so check for repeats
+  before using a name as an ID. Merge them into one entity with the variants in
+  `data`, or add what distinguishes them to the ID
+  (`tool:search@experimental`).
 - **Keep only facts about the item in `data`.** The comparator marks an item
   modified whenever its `data` changes, so data that changes when something
   else does makes it modified on changes that never touched it. Counts and
@@ -616,6 +629,10 @@ npm test             # builds, then runs the renderer checks on every scenario; 
 npm run workbench    # for the person: the scenarios and checks in a browser
 npm run dev          # beside it: hot updates in the workbench while it runs
 ```
+
+`npm test` and the workbench run the `projections` CLI. If it isn't on `PATH`,
+set `PROJECTIONS_CLI` to its path; otherwise both fail with
+`spawn projections ENOENT`.
 
 `scenarios.json` is renderer-only data: extractions (or before/after pairs)
 for developing and checking the renderer, including cases the repository's

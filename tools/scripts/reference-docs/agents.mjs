@@ -13,6 +13,17 @@ export const agentsDir = 'docs/agents'
  * The CLI's `DOCS_BASE` (packages/cli/src/docs.rs) and the VS Code extension's are the same; repoint all three together.
  */
 const DOCS_BASE = 'https://github.com/githubnext/projections/blob/main/'
+/**
+ * The release this checkout is (the Cargo workspace's version, which `tools version` sets). The prompts link the
+ * install prompt at its tag, so a prompt read at a release installs with that release's instructions; `tools version`
+ * moves the links with the version.
+ */
+async function releaseTag() {
+  const cargo = await readFile(join(root, 'Cargo.toml'), 'utf8')
+  const version = /^\[workspace\.package\][^[]*?\nversion\s*=\s*"([^"]+)"/mu.exec(cargo)?.[1]
+  if (!version) fail('Cargo.toml has no [workspace.package] version')
+  return `v${version}`
+}
 
 /** A markdown file's body for an agent: without its title and prompt blocks, links absolute (GitHub source). */
 async function agentBody(file) {
@@ -46,7 +57,7 @@ ${steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}
 `
 
 export async function agents() {
-  const install = `${DOCS_BASE}${agentsDir}/install.md`
+  const install = `https://github.com/githubnext/projections/blob/${await releaseTag()}/${agentsDir}/install.md`
   const authoring = run(projections(), ['help', 'authoring'])
   return {
     [`${agentsDir}/install.md`]: `${brief(
@@ -55,7 +66,7 @@ export async function agents() {
       'This file guides you, a coding agent, to install the Projections CLI on this machine for the person you are helping.',
       [
         'Check whether it is already installed: `projections --version`. If it prints a version, you are done.',
-        'Download the release asset for this platform and verify it, as below. Never skip the verification.',
+        'Download and verify the release asset for this platform as described below. Never skip verification. If `gh` fails with HTTP 403, follow “When `gh` gets a 403” to download and verify without a token.',
         'Put it on the PATH as `projections`, in a directory in the person’s home directory unless they ask otherwise.',
         'Verify: `projections --version` prints a version.',
       ],

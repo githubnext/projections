@@ -1,5 +1,5 @@
 // Sets the release version (release.ts) in every shipped manifest, the dependencies between them and both lockfiles.
-import {writeFileSync} from 'node:fs'
+import {existsSync, readdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import {dependencyFields, isVersion, lockedCrates, pathDependencies, readRelease, tableVersion} from './release.ts'
@@ -41,6 +41,15 @@ export function setReleaseVersion(root: string, next: string): string[] {
   if (typeof found !== 'object') throw new TypeError('Cargo.toml has no [workspace.package] version')
   const versionAt = (text: string, index: number) => text.slice(0, index) + text.slice(index).replace(/"[^"]*"/u, `"${next}"`)
   update(root, 'Cargo.toml', cargo, versionAt(cargo, found.index), changed)
+
+  // The agent prompts link the install prompt at the release's tag (tools/scripts/reference-docs/agents.mjs).
+  const pinned = new RegExp(`(/githubnext/projections/blob/)v${found.value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/`, 'gu')
+  const prompts = existsSync(join(root, 'docs/agents')) ? readdirSync(join(root, 'docs/agents')) : []
+  for (const name of prompts.filter(entry => entry.endsWith('.md'))) {
+    const file = `docs/agents/${name}`
+    const text = readText(root, file) ?? ''
+    update(root, file, text, text.replace(pinned, `$1v${next}/`), changed)
+  }
 
   const releasedCrates = new Set(crates.filter(crate => crate.released).map(crate => crate.name))
   for (const crate of crates) {

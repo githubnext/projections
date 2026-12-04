@@ -129,9 +129,9 @@ that match nothing, a `helm` chart or `kustomize` path outside the repository,
 `helm` or `kustomize` without trust, and a policy file that doesn't parse
 because it is a template. Render templates in CI and set
 `renderedManifestsPath`. A file selected by `paths` that isn't valid YAML and
-has no top-level `kind: TracingPolicy` or `kind: TracingPolicyNamespaced` (for
-example documentation mentioning one) is skipped with a diagnostic naming the
-file.
+has no `kind: TracingPolicy` or `kind: TracingPolicyNamespaced` beside a
+`cilium.io` `apiVersion`, at any depth (for example documentation mentioning
+one), is skipped with a diagnostic naming the file.
 
 ## What it can't show
 

@@ -46,14 +46,17 @@ fn policies(value: &Value) -> Vec<&Value> {
     }
 }
 
-/// Whether a YAML text that doesn't parse declares a policy: a top-level
-/// `kind` of one. A CRD names the kinds indented, and prose only mentions them.
+/// Whether a YAML text that doesn't parse may declare a policy: it has a
+/// policy `kind` (at any depth, so a `List`'s items count, with the key quoted
+/// or not) and a `cilium.io` `apiVersion`. Prose that only mentions a policy
+/// doesn't, so documentation can be skipped without hiding a policy.
 fn declares_policy(text: &str) -> bool {
-    text.lines().any(|line| {
-        line.strip_prefix("kind:")
-            .map(|kind| kind.split('#').next().unwrap_or_default().trim().trim_matches(['"', '\'']))
-            .is_some_and(|kind| kind == "TracingPolicy" || kind == "TracingPolicyNamespaced")
-    })
+    let kind =
+        regex::Regex::new(r#"(?m)^[ \t]*(-[ \t]+)?["']?kind["']?[ \t]*:[ \t]*["']?TracingPolicy(Namespaced)?\b(["']|[ \t]*([,#]|\r?$))"#)
+            .expect("valid pattern");
+    let api =
+        regex::Regex::new(r#"(?m)^[ \t]*(-[ \t]+)?[{]?[ \t]*["']?apiVersion["']?[ \t]*:[ \t]*["']?cilium\.io/"#).expect("valid pattern");
+    kind.is_match(text) && api.is_match(text)
 }
 
 /// Adds every policy in `sources` to the model; the labels of the sources that had any.
@@ -122,11 +125,26 @@ mod tests {
     use super::declares_policy;
 
     #[test]
-    fn a_policy_is_declared_by_a_top_level_kind() {
+    fn a_policy_is_declared_by_its_kind_and_api_version_at_any_depth() {
         assert!(declares_policy("apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\nspec: [\n"));
-        assert!(declares_policy("kind: 'TracingPolicyNamespaced' # scoped\n"));
-        assert!(!declares_policy("spec:\n  names:\n    kind: TracingPolicy\n"));
+        assert!(declares_policy(
+            "apiVersion: 'cilium.io/v1alpha1'\nkind: 'TracingPolicyNamespaced' # scoped\n"
+        ));
+        // A List's items, and quoted keys.
+        assert!(declares_policy(
+            "kind: List\nitems:\n  - apiVersion: cilium.io/v1alpha1\n    kind: TracingPolicy\n    spec: [\n"
+        ));
+        assert!(declares_policy(
+            "items:\n- \"apiVersion\": \"cilium.io/v1alpha1\"\n  \"kind\": \"TracingPolicy\"\n  spec: [\n"
+        ));
+        assert!(declares_policy(
+            "{\"apiVersion\": \"cilium.io/v1alpha1\",\n \"kind\": \"TracingPolicy\", \"spec\": [\n"
+        ));
+        // Prose, other groups' kinds and other kinds don't.
         assert!(!declares_policy("title: Write a TracingPolicy\nbody: [\n"));
-        assert!(!declares_policy("kind: TracingPolicyList\n"));
+        assert!(!declares_policy("apiVersion: example.com/v1\nkind: TracingPolicy\nspec: [\n"));
+        assert!(!declares_policy(
+            "apiVersion: cilium.io/v1alpha1\nkind: TracingPolicyList\nspec: [\n"
+        ));
     }
 }

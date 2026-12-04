@@ -192,12 +192,13 @@ classifications and summary facts are omitted.
 ## Limitations
 
 - Unrendered templates fail rather than being guessed at: a file declaring a
-  policy (top-level `kind: TracingPolicy` or `kind: TracingPolicyNamespaced`)
-  that isn't valid YAML, such as a raw Helm template, fails extraction. A file
-  that only mentions `TracingPolicy` and isn't valid YAML, such as
-  documentation, is skipped with a diagnostic naming it. Render manifests in CI
-  and pass `renderedManifestsPath`, or use `helm` with `--trust`. `${…}`
-  placeholders are kept as literal text and the policy is tagged `templated`.
+  policy (`kind: TracingPolicy` or `kind: TracingPolicyNamespaced` with a
+  `cilium.io` `apiVersion`, at any depth, so a `List`'s items count) that isn't
+  valid YAML, such as a raw Helm template, fails extraction. A file that only
+  mentions `TracingPolicy` and isn't valid YAML, such as documentation, is
+  skipped with a diagnostic naming it. Render manifests in CI and pass
+  `renderedManifestsPath`, or use `helm` with `--trust`. `${…}` placeholders are
+  kept as literal text and the policy is tagged `templated`.
 - Unlabeled selectors are matched by position, so inserting one shifts the
   remaining selectors and marks them modified—add a `label` to selectors to
   avoid noisy diffs. Renaming a policy shows up as a removal and addition unless

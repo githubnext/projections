@@ -22,16 +22,25 @@ pub(super) fn policies<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, 
         .collect()
 }
 
-/// Whether a YAML text has a top-level `kind` of a Tetragon policy and a
-/// `cilium.io` `apiVersion`. A CRD names the kinds indented, so it doesn't count.
+/// Whether a YAML document of the text has a top-level `kind` of a Tetragon
+/// policy and a `cilium.io` `apiVersion`. A CRD names the kinds indented, so it
+/// doesn't count.
 pub(super) fn holds_policy(text: &str) -> bool {
     let kind = regex::Regex::new(r#"(?m)^kind:[ \t]*["']?TracingPolicy(Namespaced)?["']?[ \t]*(#.*)?\r?$"#).expect("valid pattern");
     let api = regex::Regex::new(r#"(?m)^apiVersion:[ \t]*["']?cilium\.io/"#).expect("valid pattern");
-    kind.is_match(text) && api.is_match(text)
+    let separator = regex::Regex::new(r"(?m)^---.*$").expect("valid pattern");
+    separator
+        .split(text)
+        .any(|document| kind.is_match(document) && api.is_match(document))
 }
 
+/// The start of a regular file, never following a symbolic link: a FIFO or
+/// device in the checkout would block discovery.
 fn read(path: &Path) -> Option<String> {
     use std::io::Read;
+    if !std::fs::symlink_metadata(path).ok()?.file_type().is_file() {
+        return None;
+    }
     let mut bytes = Vec::new();
     std::fs::File::open(path).ok()?.take(MAX_READ).read_to_end(&mut bytes).ok()?;
     Some(String::from_utf8_lossy(&bytes).into_owned())
@@ -58,6 +67,13 @@ mod tests {
         assert!(!holds_policy(
             "description: write a TracingPolicy with apiVersion cilium.io/v1alpha1\n"
         ));
+        // Both in one document, not one in each.
+        assert!(!holds_policy(
+            "apiVersion: example.com/v1\nkind: TracingPolicy\n---\napiVersion: cilium.io/v2\nkind: CiliumNetworkPolicy\n"
+        ));
+        assert!(holds_policy(
+            "apiVersion: v1\nkind: ConfigMap\n--- # policies\napiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\n"
+        ));
 
         let root = tempfile::tempdir().unwrap();
         fs::create_dir_all(root.path().join("security/policies")).unwrap();
@@ -72,5 +88,15 @@ mod tests {
         let kept = policies("tetragon-policies", root.path(), matched.clone());
         assert_eq!(kept, vec![("**/*.yaml", &files[0])]);
         assert_eq!(policies("code-statistics", root.path(), matched.clone()), matched);
+        #[cfg(unix)]
+        {
+            // A FIFO (or a link to one) is skipped rather than opened, which would block.
+            let fifo = root.path().join("pipe.yaml");
+            assert!(std::process::Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+            std::os::unix::fs::symlink(&fifo, root.path().join("link.yaml")).unwrap();
+            let files = ["pipe.yaml".to_owned(), "link.yaml".to_owned()];
+            let matched = files.iter().map(|file| ("**/*.yaml", file)).collect::<Vec<_>>();
+            assert_eq!(policies("tetragon-policies", root.path(), matched), vec![]);
+        }
     }
 }

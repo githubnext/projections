@@ -245,7 +245,7 @@ export function useTableProps(props: TablePropsSource, id = 'sort') {
   // changes shows Before until the end and After there, as the revisions are.
   const stepOf = useMemo(() => {
     const steps = new Map<string, ScheduledStep>()
-    for (const step of schedule ?? []) for (const entity of step.entities) steps.set(entity, step)
+    for (const step of schedule ?? []) for (const changed of [...step.entities, ...step.relationships]) steps.set(changed, step)
     return steps
   }, [schedule])
   const rowProgress = useMemo(() => {

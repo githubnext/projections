@@ -194,7 +194,8 @@ test('useTableProps changes each row in its own step: nothing while the host hol
   ]
   const step = (index, entities, extra) => ({index, kind: 'modify', entities, relationships: [], ...extra})
   const schedule = scheduleSteps({
-    steps: [step(0, ['m']), step(1, ['a'], {adds: true}), step(2, ['r'], {removes: true})],
+    // The removal is a relationship's step: a table may list relationships too.
+    steps: [step(0, ['m']), step(1, ['a'], {adds: true}), {index: 2, kind: 'remove', entities: [], relationships: ['r'], removes: true}],
     reverse: 'mirror',
   })
   const View = ({progress}) =>
@@ -235,5 +236,8 @@ test('useTableProps changes each row in its own step: nothing while the host hol
   assert.equal(shown(at(0), 'u'), '1')
   assert.equal(shown(at(1), 'u'), '2', 'a change no step names shows After at the end')
   assert.match(at(1), /data-entity-id="r"[^>]*inert/u)
+  // Gone from the hold after its own step, not only at the end.
+  const last = stepHolds(schedule).at(-1)
+  assert.match(at((last.start + last.end) / 2), /data-entity-id="r"[^>]*inert/u)
   assert.doesNotMatch(at(1), /data-entity-id="a"[^>]*inert/u)
 })

@@ -47,8 +47,20 @@ plan. Remove both the flag and the entry once the fix lands.
   command injection on Windows when `cross-spawn` (7.0.0 up to 7.1.0) spawns a
   batch file with untrusted arguments. Only `eslint`, our lint tooling, depends
   on it; it never receives user input there, and no published package depends on
-  it. 7.0.6 is the latest release, so no version bump fixes it yet. **Exit
-  plan:** update once cross-spawn 7.1.0 ships, using `npm update cross-spawn`.
+  it. The fix is in cross-spawn 7.1.0 and later, but the npm feed we install
+  from (packagefeedproxy; see
+  [Package sources](../../CONTRIBUTING.md#package-sources)) offers only up to
+  7.0.6 so far. **Exit plan:** once the feed offers 7.1.x, run
+  `npm update cross-spawn` and remove the allows for both cross-spawn
+  advisories.
+- [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) is
+  argument injection on Windows when `cross-spawn` passes untrusted arguments
+  ending in backslashes before a double quote. As with GHSA-ghv9-86vm-4v8m, only
+  `eslint` depends on it, it never receives user input there, and no published
+  package depends on it. The fix is in cross-spawn 7.1.0 and later, but the npm
+  feed we install from (packagefeedproxy) offers only up to 7.0.6 so far. **Exit
+  plan:** once the feed offers 7.1.x, run `npm update cross-spawn` and remove
+  the allows for both cross-spawn advisories.
 
 ## Overrides
 

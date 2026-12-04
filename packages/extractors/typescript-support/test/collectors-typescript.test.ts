@@ -1066,11 +1066,11 @@ test("a tsconfig broader than the entry points records its tests' errors, which 
     'typescript-public-api',
   )
   const broad = await collectTypeScript(context)
-  assert.match(String(broad.metadata?.limitations), /test\/index\.test\.ts:1: TS2550/u)
+  assert.match(JSON.stringify(broad.metadata?.limitations), /test\/index\.test\.ts:1: TS2550/u)
   context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}}
   const scoped = await collectTypeScript(context)
   assert.equal(stringData(scoped.entities[0], 'signature'), 'greet(name: string): string')
-  assert.doesNotMatch(String(scoped.metadata?.limitations), /TS2550/u)
+  assert.doesNotMatch(JSON.stringify(scoped.metadata?.limitations), /TS2550/u)
 })
 test('typesVersions ranges read as the compiler reads them', () => {
   assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))

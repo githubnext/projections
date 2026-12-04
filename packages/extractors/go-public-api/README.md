@@ -19,9 +19,12 @@ changes from them; see
 {
   "extractor": "go-public-api",
   "renderer": "api",
-  "inputs": {"patterns": ["./..."]},
+  "inputs": { "patterns": ["./..."] },
   "comparator": ".github/projections/api-compatibility.comparator.yaml",
-  "execution": {"timeoutMs": 300000, "environment": ["HOME", "GOCACHE", "GOMODCACHE"]}
+  "execution": {
+    "timeoutMs": 300000,
+    "environment": ["HOME", "GOCACHE", "GOMODCACHE"]
+  }
 }
 ```
 

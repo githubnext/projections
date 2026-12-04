@@ -17,12 +17,12 @@ let output = projections_extractor_go_support::run_helper(cx, "<mode>", patterns
 
 ## Inputs
 
-| Key            | Meaning                                                                                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Key            | Meaning                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `module`       | The module's directory (holding `go.mod`), relative to the repository root; default the root. It must stay inside the repository, without `..` or symlinks; the helper loads it. |
-| `patterns`     | Go package pattern array, default `["./..."]`, interpreted from the module directory. Flags are rejected.                                                                         |
-| `goPath`       | Go executable, default `go`. An absolute override also adds its directory to the helper's PATH for the `go list` it runs.                                                              |
-| `goHelperPath` | Optional already-built helper executable, bypassing `go run`.                                                                                                                          |
+| `patterns`     | Go package pattern array, default `["./..."]`, interpreted from the module directory. Flags are rejected.                                                                        |
+| `goPath`       | Go executable, default `go`. An absolute override also adds its directory to the helper's PATH for the `go list` it runs.                                                        |
+| `goHelperPath` | Optional already-built helper executable, bypassing `go run`.                                                                                                                    |
 
 Running the helper requires `--trust`.
 

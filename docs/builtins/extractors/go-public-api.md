@@ -119,7 +119,7 @@ into your repository and reference it in your definition:
   "extractor": "go-public-api",
   "renderer": "api",
   "comparator": ".github/projections/api-compatibility.comparator.yaml",
-  "execution": {"timeoutMs": 300000, "environment": ["HOME"]}
+  "execution": { "timeoutMs": 300000, "environment": ["HOME"] }
 }
 ```
 

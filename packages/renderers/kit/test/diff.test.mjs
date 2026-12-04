@@ -354,4 +354,11 @@ test('a field change too long for a card shows the part that differs', () => {
   })
   const text = replaced.lines.map(line => line.spans.map(span => span.text).join('')).join('')
   assert.ok(text.includes('aaaa') && text.includes('bbbb') && !text.includes('too long'), text)
+  // Text that wraps early at its separators still keeps to the card's value lines.
+  const separated = diffCardText({
+    before: {id: 'h', kind: 'handler', label: 'h'},
+    after: {id: 'h', kind: 'handler', label: 'h'},
+    fields: [{key: 'path', before: 'aaaaaaaaa/'.repeat(90), after: 'bbbbbbbbb/'.repeat(90)}],
+  })
+  assert.ok(separated.lines.filter(line => line.className === 'node-field-value').length <= 6)
 })

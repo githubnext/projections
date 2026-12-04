@@ -241,6 +241,11 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
     {key: 'args', before: '["a","b"]', after: '["c","d","e"]', prose: true},
     {key: 'payload[1].type', before: 'string', after: 'number'},
   ])
+  // A place whose values read alike, a string and a number, shows the whole list.
+  const typedBefore = extraction([unit({payload: ['1']})], [])
+  const typedAfter = extraction([unit({payload: [1]})], [])
+  const typed = comparisonModel(typedBefore, typedAfter, await engine.compare(typedBefore, typedAfter)).entities[0]
+  assert.deepEqual(cardChanges(typed, [], 'en'), [{key: 'payload', before: '["1"]', after: '[1]', prose: true}])
   assert.equal(fieldWords('provedFunctions'), 'proved functions')
   assert.equal(fieldWords('max_retry-count'), 'max retry count')
   assert.equal(fieldWords('HTTPStatus'), 'http status')

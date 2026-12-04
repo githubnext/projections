@@ -34,7 +34,9 @@ export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] 
   const places = (line: FieldLine) => {
     const [before, after] = [row.before?.data?.[line.key], row.after?.data?.[line.key]]
     const found = Array.isArray(before) && Array.isArray(after) ? leafChanges(before, after, line.key) : []
-    return found.length && found.length <= namedBulky && found.every(change => change.key !== line.key) ? found : undefined
+    // A place whose two values read the same (`"1"` and `1`) would hide its change, so the whole list shows instead.
+    const legible = found.every(change => change.key !== line.key && formatValue(change.before) !== formatValue(change.after))
+    return found.length && found.length <= namedBulky && legible ? found : undefined
   }
   const plain = lines
     .filter(line => !bulky(line))

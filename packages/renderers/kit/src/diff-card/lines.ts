@@ -169,12 +169,19 @@ function changedExcerpt(before: string, after: string, budget: number): [string,
 function writeFieldValue(card: CardLines, field: FieldLine): void {
   const value = (spans: DiffCardSpan[]) =>
     card.lines.push({x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
-  const limit = card.room * diffCardMetrics.valueLineLimit
-  const [before, after] =
-    Math.max(field.before.length, field.after.length) > limit
-      ? // Each side gets half the lines, less the arrow before the new value.
-        changedExcerpt(field.before, field.after, card.room * Math.floor(diffCardMetrics.valueLineLimit / 2) - 2)
-      : [field.before, field.after]
+  const limit = diffCardMetrics.valueLineLimit
+  let [before, after] = [field.before, field.after]
+  if (before.length + after.length + 3 <= card.room) {
+    value(inlineChange(before, after))
+    return
+  }
+  let lines = changeLines(before, after, card.room)
+  // Each side gets half the lines, less the arrow before the new value; text that wraps early at its separators gets a
+  // smaller excerpt until it fits.
+  for (let budget = card.room * Math.floor(limit / 2) - 2; lines.length > limit && budget > 4; budget = Math.floor(budget * 0.75)) {
+    ;[before, after] = changedExcerpt(field.before, field.after, budget)
+    lines = changeLines(before, after, card.room)
+  }
   if (before.length + after.length + 3 <= card.room) value(inlineChange(before, after))
-  else for (const spans of changeLines(before, after, card.room)) value(spans)
+  else for (const spans of lines) value(spans)
 }

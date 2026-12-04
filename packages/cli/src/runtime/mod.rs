@@ -473,3 +473,52 @@ pub fn utc_now() -> String {
         time % 60
     )
 }
+
+/// The variables that name a process's temporary directory.
+#[cfg(windows)]
+const TEMPORARY: &[&str] = &["TMP", "TEMP"];
+#[cfg(not(windows))]
+const TEMPORARY: &[&str] = &["TMPDIR"];
+
+/// `environment` with this process's temporary directory, unless it already
+/// names one. A child's environment is cleared, and on Windows a process without
+/// `TMP`, `TEMP` or `USERPROFILE` takes the Windows directory for its temporary
+/// directory, which ordinary users can't write to.
+pub(super) fn with_temporary_directory(environment: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut environment = environment.clone();
+    let named = TEMPORARY.iter().any(|name| environment.contains_key(*name));
+    if let (false, Some(directory)) = (named, std::env::temp_dir().to_str()) {
+        environment.extend(TEMPORARY.iter().map(|name| ((*name).to_owned(), directory.to_owned())));
+    }
+    environment
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TEMPORARY;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn a_child_finds_this_process_temporary_directory_unless_it_names_one() {
+        let directory = std::env::temp_dir().to_str().unwrap().to_owned();
+        let given = super::with_temporary_directory(&BTreeMap::new());
+        assert_eq!(
+            given,
+            TEMPORARY.iter().map(|name| ((*name).to_owned(), directory.clone())).collect()
+        );
+        let named = BTreeMap::from([(TEMPORARY[TEMPORARY.len() - 1].to_owned(), "elsewhere".to_owned())]);
+        assert_eq!(super::with_temporary_directory(&named), named);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_extractor_runs_with_a_temporary_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let runner = super::Runner::new(root.path().into(), true);
+        let argv = ["/bin/sh", "-c", "printf %s \"$TMPDIR\""].map(str::to_owned);
+        let output = runner
+            .run_argv(&argv, root.path(), None, 10_000, &runner.environment(&[]).unwrap())
+            .unwrap();
+        assert_eq!(output.stdout, std::env::temp_dir().to_str().unwrap());
+    }
+}

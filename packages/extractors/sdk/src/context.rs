@@ -469,15 +469,17 @@ impl Context {
         }
     }
 
-    /// The base tool environment (a UTF-8 locale, UTC, `PATH` and `SystemRoot`)
-    /// plus each of `names` this process received.
+    /// The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot` and
+    /// the temporary directory the runner gave this process) plus each of `names`
+    /// this process received.
     pub fn environment(&self, names: &[String]) -> BTreeMap<String, String> {
         let mut environment = BTreeMap::from([
             ("LANG".into(), "C.UTF-8".into()),
             ("LC_ALL".into(), "C.UTF-8".into()),
             ("TZ".into(), "UTC".into()),
         ]);
-        for name in ["PATH", "SystemRoot"].into_iter().chain(names.iter().map(String::as_str)) {
+        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP"];
+        for name in base.into_iter().chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());
             }
@@ -530,17 +532,19 @@ impl Context {
             return;
         }
         let mut diagnostics = self.diagnostics.lock().expect("diagnostics lock");
-        if diagnostics.len() <= MAX_DIAGNOSTIC_BYTES {
-            diagnostics.push_str(text);
-            if !text.ends_with('\n') {
-                diagnostics.push('\n');
-            }
+        diagnostics.push_str(text);
+        if !text.ends_with('\n') {
+            diagnostics.push('\n');
+        }
+        // The latest are kept: a tool's error comes after its warnings.
+        if diagnostics.len() > MAX_DIAGNOSTIC_BYTES {
+            *diagnostics = crate::process::end(&diagnostics, MAX_DIAGNOSTIC_BYTES);
         }
     }
 
-    /// The diagnostics recorded so far, bounded.
+    /// The diagnostics recorded so far: their last 32 KiB.
     pub fn diagnostics(&self) -> String {
-        bounded(&self.diagnostics.lock().expect("diagnostics lock"), MAX_DIAGNOSTIC_BYTES)
+        self.diagnostics.lock().expect("diagnostics lock").clone()
     }
 }
 

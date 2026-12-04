@@ -203,7 +203,9 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     if let Some(note) = &shallow {
         eprintln!("projections: note: {note}");
     }
-    sweep::record(&runner, last);
+    if let Err(error) = sweep::record(&runner, last) {
+        eprintln!("projections: warning: {error:#}");
+    }
     let cache = sweep::Cache::default();
     // A terminal sees a counter; anything else (an agent reading --json) a line per change swept.
     let terminal = io::stderr().is_terminal();

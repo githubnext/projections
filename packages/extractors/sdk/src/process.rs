@@ -35,13 +35,15 @@ pub struct Failure {
     pub stderr: Vec<u8>,
 }
 
-/// How much of a failed tool's output its message keeps.
-const SHOWN: usize = 4096;
+/// How much of a failed tool's output its message keeps, in bytes: with the
+/// extractor's context around it, it stays inside the 4,096 characters of an
+/// extractor's stderr that the runner shows.
+const SHOWN: usize = 3 * 1024;
 
 impl Failure {
-    /// What the tool said about its failure: the start of its stderr or, for
-    /// a tool that reports errors on stdout as Maven and `dotnet restore` do,
-    /// of its stdout.
+    /// What the tool said about its failure: the end of its stderr or, for a
+    /// tool that reports errors on stdout as Maven and `dotnet restore` do, of
+    /// its stdout. A tool says why it failed last, after its warnings.
     pub fn said(&self) -> String {
         let stderr = String::from_utf8_lossy(&self.stderr);
         let said = if stderr.trim().is_empty() {
@@ -49,8 +51,27 @@ impl Failure {
         } else {
             stderr
         };
-        said.trim_start_matches(['\n', '\r']).chars().take(SHOWN).collect()
+        end(said.trim_start_matches(['\n', '\r']), SHOWN)
     }
+}
+
+/// The last `maximum` bytes of `text`, from the start of a line where one
+/// begins within them, after a marker when anything was left out.
+pub(crate) fn end(text: &str, maximum: usize) -> String {
+    if text.len() <= maximum {
+        return text.to_owned();
+    }
+    let mut start = text.len() - maximum;
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    let mut kept = &text[start..];
+    if !text[..start].ends_with('\n')
+        && let Some(newline) = kept.find('\n').filter(|newline| newline + 1 < kept.len())
+    {
+        kept = &kept[newline + 1..];
+    }
+    format!("{OMITTED}{kept}")
 }
 
 impl std::fmt::Display for Failure {
@@ -203,14 +224,65 @@ mod tests {
             "mvnw exited with exit status: 1: [ERROR] Failed to execute goal\n"
         );
         let long = format!(
-            "App.csproj : error NU1301: Unable to load the service index\n{}",
-            "x".repeat(10_000)
+            "{}App.csproj : error NU1301: Unable to load the service index\n",
+            "  Determining projects to restore...\n".repeat(1_000)
         );
         let said = failure(&long, "");
         assert!(
-            said.starts_with("mvnw exited with exit status: 1: App.csproj : error NU1301"),
+            said.starts_with("mvnw exited with exit status: 1: [earlier output omitted]\n  Determining"),
             "{said}"
         );
-        assert!(said.len() < 4200, "{said}");
+        assert!(said.ends_with("App.csproj : error NU1301: Unable to load the service index\n"));
+        assert!(said.len() < 3200, "{said}");
+    }
+
+    #[test]
+    fn the_end_of_a_long_text_starts_at_a_line() {
+        assert_eq!(super::end("short", 10), "short");
+        assert_eq!(super::end("one\ntwo\nthree\n", 8), "[earlier output omitted]\nthree\n");
+        assert_eq!(super::end("one\ntwo\n", 4), "[earlier output omitted]\ntwo\n");
+        // A last line longer than the limit is cut; a character never is.
+        assert_eq!(super::end("ééé", 3), "[earlier output omitted]\né");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failure_after_a_long_stderr_shows_its_error() {
+        let script = "i=0; while [ $i -lt 4000 ]; do echo 'warning: a long line of build output'; i=$((i+1)); done >&2; echo 'error: the last line' >&2; exit 1";
+        let argv = ["/bin/sh", "-c", script].map(str::to_owned);
+        let error = super::spawn(&argv, std::path::Path::new("/"), None, &Default::default()).unwrap_err();
+        let error = error.context("Extractor tool /bin/sh failed");
+        let shown = format!("{error:#}");
+        assert!(
+            shown.ends_with("warning: a long line of build output\nerror: the last line\n"),
+            "{shown}"
+        );
+        // The runner shows the first 4,096 characters of an extractor's stderr, its error first.
+        assert!(shown.chars().count() < 4096 - 512, "{}", shown.len());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn diagnostics_keep_the_latest() {
+        let request = serde_json::json!({
+            "protocolVersion": 0,
+            "projection": {"id": "t", "definition": {"id": "t", "extractor": "t"}},
+            "repository": {"root": "/", "revision": {"kind": "working-tree", "ref": "working-tree", "commit": "0".repeat(40), "dirty": false}},
+            "capabilities": {"trusted": true, "network": false}
+        });
+        let cx = crate::Context::new("t", request).unwrap();
+        cx.diagnose("an early note");
+        let argv = [
+            "/bin/sh",
+            "-c",
+            "i=0; while [ $i -lt 2000 ]; do echo 'warning: a long line of build output' >&2; i=$((i+1)); done",
+        ]
+        .map(str::to_owned);
+        cx.run(std::path::Path::new("/"), &argv, None, &Default::default()).unwrap();
+        cx.diagnose("error: the last line");
+        let diagnostics = cx.diagnostics();
+        assert!(diagnostics.starts_with(super::OMITTED), "{}", &diagnostics[..80]);
+        assert!(diagnostics.ends_with("warning: a long line of build output\nerror: the last line\n"));
+        assert!(diagnostics.len() <= 32 * 1024 + super::OMITTED.len());
     }
 }

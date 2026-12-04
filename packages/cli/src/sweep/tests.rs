@@ -248,3 +248,21 @@ fn recording_a_sweep_keeps_the_cache_private() {
     // The helpers that unpack later accept the base the record created.
     crate::cache::private_directory(&base).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let sweeps = home.path().join("projections").join("sweeps");
+    let record = sweeps.join("repository.json");
+    super::record_at(&record, 20).unwrap();
+    // As a sweep under umask 002 left it before records were private.
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o775)).unwrap();
+    let error = format!("{:#}", super::record_at(&record, 50).unwrap_err());
+    assert!(error.contains("Cannot record this sweep's range for `adopt`"), "{error}");
+    assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
+    super::record_at(&record, 50).unwrap();
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50}"#);
+}

@@ -13,7 +13,7 @@
 //! run at once.
 
 use crate::runtime::Runner;
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -160,18 +160,20 @@ fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
 }
 
 /// Remembers how many changes this repository's latest sweep covered, so
-/// `adopt` looks for bookmarks across the same range. Best effort.
-pub fn record(runner: &Runner, last: usize) {
-    if let Some(path) = recorded_path(runner) {
-        let _ = record_at(&path, last);
-    }
+/// `adopt` looks for bookmarks across the same range. A sweep goes on without
+/// it, but should say why: `adopt` would otherwise use an older range.
+pub fn record(runner: &Runner, last: usize) -> anyhow::Result<()> {
+    recorded_path(runner).map_or(Ok(()), |path| record_at(&path, last))
 }
 
 /// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
 fn record_at(path: &std::path::Path, last: usize) -> anyhow::Result<()> {
-    crate::cache::private_directory(path.parent().unwrap_or(path))?;
-    std::fs::write(path, json!({"last": last}).to_string())?;
-    Ok(())
+    (|| {
+        crate::cache::private_directory(path.parent().unwrap_or(path))?;
+        std::fs::write(path, json!({"last": last}).to_string())?;
+        anyhow::Ok(())
+    })()
+    .context("Cannot record this sweep's range for `adopt`, which will look for bookmarks across an older one")
 }
 
 /// How many changes this repository's latest sweep covered, if one was recorded.

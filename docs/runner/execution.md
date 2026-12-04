@@ -273,7 +273,8 @@ self-navigation threat it mitigates. Declarations like `network: false` or
 
 The runner copies environment variables from the invocation environment rather
 than mutating `process.env`. Both built-in and custom extractors receive only
-`PATH`, Windows `SystemRoot`, deterministic locale and timezone settings, and
+`PATH`, Windows `SystemRoot`, deterministic locale and timezone settings, the
+runner's temporary directory (`TMPDIR`, or `TMP` and `TEMP` on Windows), and
 variables explicitly listed in `execution.environment` (see
 [process](../contracts/extractors.md#process)). `HOME`, tokens, proxies, loader
 hooks, and other ambient variables are never forwarded automatically. If a

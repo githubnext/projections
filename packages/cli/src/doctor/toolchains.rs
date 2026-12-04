@@ -62,17 +62,19 @@ pub(super) fn environment(definition: &Value, variable: impl Fn(&str) -> Option<
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    // Go keeps its build cache under the home directory unless told where, and
-    // fails without one (the go-public-api built-in gives it a private one).
-    if program == "go"
-        && !["HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CACHE_HOME", "GOCACHE"]
-            .iter()
-            .any(|name| granted.contains(name))
-    {
+    // Go keeps its build cache where GOCACHE says, else in the user cache directory (LOCALAPPDATA on Windows,
+    // XDG_CACHE_HOME or under HOME elsewhere), and fails without one. Only a granted variable set here reaches it.
+    // The go-public-api built-in gives it a private cache.
+    let locators: &[&str] = if cfg!(windows) {
+        &["GOCACHE", "LOCALAPPDATA"]
+    } else {
+        &["GOCACHE", "XDG_CACHE_HOME", "HOME"]
+    };
+    if program == "go" && !locators.iter().any(|name| granted.contains(name) && variable(name).is_some()) {
         return Some(item(
             "fail",
             "Extractor environment",
-            "Go needs a build cache, which it keeps under the home directory unless GOCACHE says where, and the extractor receives neither: add \"HOME\", \"USERPROFILE\", \"LOCALAPPDATA\" and \"GOCACHE\" to execution.environment",
+            "Go needs a build cache, which it keeps where GOCACHE says or under the home directory, and the extractor gets no such variable with a value here: add \"HOME\", \"USERPROFILE\", \"LOCALAPPDATA\" and \"GOCACHE\" to execution.environment",
         ));
     }
     let missing: Vec<&str> = toolchain
@@ -173,10 +175,20 @@ mod tests {
 
     #[test]
     fn go_without_a_build_cache_fails() {
-        let bare = json!({"extractor": {"command": ["go", "run", "extract.go"]}});
-        assert_eq!(toolchain_environment(&bare, |_| None).unwrap()["status"], "fail");
-        let home = json!({"extractor": {"command": ["go", "run", "extract.go"]}, "execution": {"environment": ["HOME"]}});
-        assert_eq!(toolchain_environment(&home, |_| None), None);
+        let go = |granted: &[&str]| json!({"extractor": {"command": ["go", "run", "extract.go"]}, "execution": {"environment": granted}});
+        let home = if cfg!(windows) { "LOCALAPPDATA" } else { "HOME" };
+        let set = |name: &str| (name == home || name == "USERPROFILE").then(|| "/home/me".to_owned());
+        assert_eq!(toolchain_environment(&go(&[]), set).unwrap()["status"], "fail");
+        assert_eq!(toolchain_environment(&go(&[home]), set), None);
+        // A grant that isn't set here reaches Go as nothing.
+        assert_eq!(toolchain_environment(&go(&["GOCACHE"]), set).unwrap()["status"], "fail");
+        // Nor does a variable Go doesn't read on this platform.
+        let other = if cfg!(windows) { "HOME" } else { "LOCALAPPDATA" };
+        let everything = |_: &str| Some("/home/me".to_owned());
+        assert_eq!(
+            toolchain_environment(&go(&[other, "USERPROFILE"]), everything).unwrap()["status"],
+            "fail"
+        );
         // The built-in gives Go a private cache.
         assert_eq!(toolchain_environment(&json!({"extractor": "go-public-api"}), |_| None), None);
     }

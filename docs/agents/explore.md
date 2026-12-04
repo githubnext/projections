@@ -108,7 +108,9 @@ projections adopt prisma-schema workspace-dependencies
 
 Adopting writes each projection's definition into `.github/projections/` and
 bookmarks the pull requests where it showed the most change, so your team can
-revisit them later with `projections bookmark run`. It never overwrites existing
+revisit them later with `projections bookmark run`. It skips any change too
+large to read, such as one that changed more than 200 items, bookmarks the next
+one instead, and says which it skipped and why. It never overwrites existing
 files, and you can commit the definitions whenever you're ready.
 
 To inspect an adopted projection interactively in the Projections viewer, run:

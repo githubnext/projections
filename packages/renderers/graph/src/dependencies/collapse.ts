@@ -74,6 +74,11 @@ export function collapse(graph: DependencyGraph, expansion: Expansion) {
   const visible = expansion === 'all' ? base : reveal(expansion)
   const owner = ownership(visible)
   const owned = membersBy(owner)
+  // Each revision counts its hidden packages on the cards of the shown packages that pull them in there, so a package
+  // a removed package pulled in Before and an added one pulls in After is counted on each in its revision.
+  const sideOwner = {before: sideOwnership(graph, visible, 'before'), after: sideOwnership(graph, visible, 'after')}
+  const ownedIn = {before: membersBy(sideOwner.before), after: membersBy(sideOwner.after)}
+  const ownerOf = (id: string) => (rows.get(id)?.after ? sideOwner.after : sideOwner.before).get(id)
   // An expanded package that shows keeps a card where its summary was, to collapse it again: it counts what its
   // summary would, so the same card opens and closes the same packages.
   const opened = new Map<string, string[]>()
@@ -89,29 +94,54 @@ export function collapse(graph: DependencyGraph, expansion: Expansion) {
   // Map each hidden churn package to the visible owner card that presents it.
   const presented = new Map(
     [...folded].flatMap(id => {
-      const by = owner.get(id)
+      const by = ownerOf(id)
       return visible.has(id) || by === undefined ? [] : [[id, by] as const]
     }),
   )
-  return {visible, owner, owned, opened, presented}
+  return {visible, owner, ownerOf, ownedIn, opened, presented}
 }
 
-/** One summary card (and its edge from its owner) per shown row that owns hidden rows, or that was expanded. */
+/**
+ * Each hidden row of one revision and the shown row that first pulls it in there, nearest the roots first, over that
+ * revision's edges.
+ */
+function sideOwnership({rows, depth, childrenIn}: DependencyGraph, shown: ReadonlySet<string>, side: 'before' | 'after') {
+  const owner = new Map<string, string>()
+  const present = (id: string) => rows.get(id)?.[side] !== undefined
+  const queue = [...shown].filter(present).toSorted((a, b) => (depth.get(a) ?? Infinity) - (depth.get(b) ?? Infinity) || compareIds(a, b))
+  // The queue grows as it is read: an array's iterator reaches the items pushed during the loop.
+  for (const id of queue) {
+    const by = shown.has(id) ? id : owner.get(id)
+    if (by === undefined) continue
+    for (const child of childrenIn(side, id)) {
+      if (!shown.has(child) && !owner.has(child) && present(child)) {
+        owner.set(child, by)
+        queue.push(child)
+      }
+    }
+  }
+  return owner
+}
+
+/**
+ * One summary card (and its edge from its owner) per shown row that owns hidden rows in either revision, or that was
+ * expanded. A card counts, in each revision, the hidden rows its owner pulls in there.
+ */
 export function summaryCards(
   rows: ReadonlyMap<string, EntityChange<Entity>>,
-  owned: ReadonlyMap<string, string[]>,
+  ownedIn: Record<'before' | 'after', ReadonlyMap<string, string[]>>,
   opened: ReadonlyMap<string, string[]>,
 ) {
   const summaries: EntityChange<Entity>[] = []
   const summaryEdges: EntityChange<Relationship>[] = []
   const summaryOf = new Map<string, string>()
-  for (const by of [...new Set([...owned.keys(), ...opened.keys()])].toSorted(compareIds)) {
+  for (const by of [...new Set([...ownedIn.before.keys(), ...ownedIn.after.keys(), ...opened.keys()])].toSorted(compareIds)) {
     const open = opened.has(by)
-    const members = (open ? opened : owned).get(by)!
     const ownerRow = rows.get(by)!
     const id = `${transitivePrefix}${by}`
     const entity = (side: 'before' | 'after'): Entity | undefined => {
-      const count = members.filter(member => rows.get(member)![side]).length
+      const members = (open ? opened : ownedIn[side]).get(by) ?? []
+      const count = members.filter(member => rows.get(member)?.[side]).length
       const packages = count === 1 ? 'package' : 'packages'
       return ownerRow[side] && count
         ? open
@@ -122,7 +152,7 @@ export function summaryCards(
     const before = entity('before')
     const after = entity('after')
     if (!before && !after) continue
-    // Mark a summary card modified when folded churn changes its count between revisions.
+    // Mark a summary card modified when its count differs between revisions.
     const status = before && after ? (before.data?.count === after.data?.count ? 'unchanged' : 'modified') : after ? 'added' : 'removed'
     summaries.push({id, ...(before ? {before} : {}), ...(after ? {after} : {}), status, correspondence: 'exact'})
     const edgeId = `${transitiveEdgePrefix}${by}`

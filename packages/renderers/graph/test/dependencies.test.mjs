@@ -156,6 +156,55 @@ test('packages that come and go only with a direct dependency that comes or goes
   assert.equal(viewRow(cleanup, 'package:react').status, 'unchanged')
 })
 
+test('a folded package always has a card to count it in every revision it is in, and each card one step', async () => {
+  const workspace = {id: 'workspace:w', kind: 'package', label: 'w', data: {workspaceMember: true}}
+  const pkg = id => ({id: `package:${id}`, kind: 'external-package', label: id, data: {version: '1.0.0'}})
+  const edge = (from, to) => ({id: `${from}>${to}`, kind: 'dependencies', from, to})
+  // Before: w → a → shared. After: w → b → shared → fresh. a leaves, b arrives; shared stays.
+  const before = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [workspace, pkg('a'), pkg('shared')],
+    relationships: [edge('workspace:w', 'package:a'), edge('package:a', 'package:shared')],
+  }
+  const after = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [workspace, pkg('b'), pkg('shared'), pkg('fresh')],
+    relationships: [edge('workspace:w', 'package:b'), edge('package:b', 'package:shared'), edge('package:shared', 'package:fresh')],
+  }
+  // Every hidden package is counted once in each revision it's in, on a card that revision has.
+  const counted = (from, to) =>
+    compare(from, to).then(model => {
+      const view = dependencyView(model, scheduleSteps(model), new Set())
+      const shown = new Set(ids(view))
+      for (const side of ['before', 'after']) {
+        const hidden = model.entities.filter(row => row[side] && !shown.has(row.id)).length
+        const total = summaries(view).reduce((sum, card) => sum + (card[side]?.data?.count ?? 0), 0)
+        assert.equal(total, hidden, `${side}: ${total} counted, ${hidden} hidden`)
+      }
+      return view
+    })
+  const view = await counted(before, after)
+  // shared stays folded: in a's card Before and b's After, where fresh joins it.
+  assert.ok(!ids(view).includes('package:shared'))
+  assert.equal(viewRow(view, 'transitive:package:a').before.data.count, 1)
+  assert.equal(viewRow(view, 'transitive:package:b').after.data.count, 2)
+  assert.equal(view.folded.get('package:fresh'), 'package:b')
+  await counted(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
+  await counted(fixture('npm-bundler-rspack'), fixture('npm-bundler-cleanup'))
+  for (const summary of summaries(view)) {
+    const steps = view.schedule.filter(step => step.entities.includes(summary.id))
+    assert.ok(steps.length <= 1, `${summary.id} is in ${steps.length} steps`)
+  }
+  // The bundler migration's cards too.
+  const migration = await compare(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
+  const big = dependencyView(migration, scheduleSteps(migration), new Set())
+  for (const summary of summaries(big)) {
+    assert.ok(big.schedule.filter(step => step.entities.includes(summary.id)).length <= 1, summary.id)
+  }
+})
+
 test('summary cards arrive and leave in the step of the package that owns them', async () => {
   const model = await compare(fixture('npm-workspace-v1'), fixture('npm-workspace-v2'))
   const view = dependencyView(model, [], new Set())

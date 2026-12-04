@@ -165,12 +165,25 @@ test('stable-layout compares two diffs once each frame has the height its render
 
 test('diff-changes counts a change drawn on a card that presents it in data-entity-aliases', async () => {
   // A package folded into the card of the package that brought it: no element of its own.
-  const shown = aliases => [
-    {key: 'b', id: 'b', box: [0, 0, 10, 10], opacity: 1, paint: 'tinted', text: 'b', parts: [], categories: {}, aliases},
-  ]
-  const check = async aliases => {
-    const {driver} = fakeDriver(['diff'])
-    driver.measure = async call => (call === 'samples' ? shown(aliases) : [])
+  const card = (paint, aliases) => ({
+    key: 'b',
+    id: 'b',
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: 'b',
+    parts: [],
+    categories: {},
+    aliases,
+  })
+  const check = async (aliases, marked = true) => {
+    const {driver, loads} = fakeDriver(['diff'])
+    // The comparison marks the card; an unchanged comparison of either revision draws it plain.
+    driver.measure = async call => {
+      if (call !== 'samples') return []
+      const unchanged = loads.at(-1).subject.comparison?.changes.length === 0
+      return [card(unchanged || !marked ? 'plain' : 'tinted', aliases)]
+    }
     const [result] = await runChecks(driver, subject, {checks: ['diff-changes']})
     return result
   }
@@ -178,6 +191,10 @@ test('diff-changes counts a change drawn on a card that presents it in data-enti
   const missing = await check([])
   assert.equal(missing.status, 'fail')
   assert.match(missing.details[0], /presents it in data-entity-aliases/u)
+  // Presented, but drawn as an unchanged comparison draws the same card: nothing marks the change.
+  const unmarked = await check(['a'], false)
+  assert.equal(unmarked.status, 'fail')
+  assert.match(unmarked.details[0], /drawn exactly as an unchanged comparison draws it/u)
 })
 
 test('checks run per declared comparison mode', async () => {

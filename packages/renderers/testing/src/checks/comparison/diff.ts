@@ -47,7 +47,11 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
         )
       } else {
         const side = change.after.length ? references.after : references.before
-        const reference = [...side.values()].find(sample => (change.after.length ? change.after : change.before).includes(sample.id))
+        const own = change.after.length ? change.after : change.before
+        // The card that draws it in an unchanged comparison, its own or one that presents it.
+        const reference = [...side.values()].find(
+          sample => own.includes(sample.id) || (sample.aliases ?? []).some(alias => own.includes(alias)),
+        )
         if (reference && drawn.every(sample => looks(sample) === looks(reference))) {
           failures.push(`The ${describe} change is drawn exactly as an unchanged comparison draws it, so nothing marks it as changed.`)
         }

@@ -126,9 +126,12 @@ duplicate selector labels, an invalid `policy-mode`, an invalid label selector,
 a non-null `hostSelector` in a `TracingPolicyNamespaced`, a deployment input
 that names no CRD, a malformed values flag or kernel version, workload paths
 that match nothing, a `helm` chart or `kustomize` path outside the repository,
-`helm` or `kustomize` without trust, and a file that mentions `TracingPolicy`
-but doesn't parse because it is a template. Render templates in CI and set
-`renderedManifestsPath`.
+`helm` or `kustomize` without trust, and a policy file that doesn't parse
+because it is a template. Render templates in CI and set
+`renderedManifestsPath`. A file selected by `paths` that isn't valid YAML and
+has no `kind: TracingPolicy` or `kind: TracingPolicyNamespaced` beside a
+`cilium.io` `apiVersion`, at any depth (for example documentation mentioning
+one), is skipped with a diagnostic naming the file.
 
 ## What it can't show
 

@@ -11,33 +11,61 @@ const versionParts = (text: string): (number | undefined)[] | undefined =>
     ?.slice(1, 4)
     .map(part => (part && /\d/u.test(part) ? Number(part) : undefined))
 
-/** Whether the compiler's version satisfies a `typesVersions` range (`>=5.0`, `<4.8 || >=5`, `*`), as the compiler reads one. */
+type Parts = (number | undefined)[]
+
+/** A range's token as comparisons: `^` and `~` as the pair of bounds each stands for. */
+function comparisons(token: string): [string, Parts][] | undefined {
+  if (token === '' || token === '*' || token === 'x') return []
+  const [, prefix = '', text = ''] = /^([=^~]|[<>]=?)?(.*)$/u.exec(token) ?? []
+  const parts = versionParts(text)
+  if (!parts) return undefined
+  const [major = 0, minor = 0, patch = 0] = parts.map(part => part ?? 0)
+  const lower: Parts = [major, minor, patch]
+  if (prefix === '^') {
+    const upper =
+      major > 0 || parts[1] === undefined ? [major + 1, 0, 0] : minor > 0 || parts[2] === undefined ? [0, minor + 1, 0] : [0, 0, patch + 1]
+    return [
+      ['>=', lower],
+      ['<', upper],
+    ]
+  }
+  if (prefix === '~') {
+    return [
+      ['>=', lower],
+      ['<', parts[1] === undefined ? [major + 1, 0, 0] : [major, minor + 1, 0]],
+    ]
+  }
+  return [[prefix || '=', parts]]
+}
+
+/**
+ * Whether the compiler's version satisfies a `typesVersions` range as the compiler reads one: `*`, comparators
+ * (`>=5.0 <6`), caret and tilde ranges (`^5.4`, `~5.9`), hyphen ranges (`5.0 - 5.9`) and alternatives (`<4.8 || >=5`).
+ */
 export function inRange(range: string, version: string): boolean {
   const current = versionParts(version)?.map(part => part ?? 0) ?? [0, 0, 0]
-  return range.split('||').some(alternative =>
-    alternative
-      .trim()
-      .split(/\s+/u)
-      .every(comparator => {
-        if (comparator === '' || comparator === '*' || comparator === 'x') return true
-        const [, operator = '', text = ''] = /^([<>]=?|=)?(.*)$/u.exec(comparator) ?? []
-        const parts = versionParts(text)
-        if (!parts) return false
-        const order = parts.reduce<number>(
-          (found, part, index) => found || (part === undefined ? 0 : Math.sign((current[index] ?? 0) - part)),
-          0,
-        )
-        return operator === '>='
-          ? order >= 0
-          : operator === '>'
-            ? order > 0
-            : operator === '<='
-              ? order <= 0
-              : operator === '<'
-                ? order < 0
-                : order === 0
-      }),
-  )
+  return range.split('||').some(alternative => {
+    const hyphen = /^\s*(\S+)\s+-\s+(\S+)\s*$/u.exec(alternative)
+    const tokens = hyphen ? [`>=${hyphen[1]}`, `<=${hyphen[2]}`] : alternative.trim().split(/\s+/u)
+    return tokens.every(
+      token =>
+        comparisons(token)?.every(([operator, parts]) => {
+          const order = parts.reduce<number>(
+            (found, part, index) => found || (part === undefined ? 0 : Math.sign((current[index] ?? 0) - part)),
+            0,
+          )
+          return operator === '>='
+            ? order >= 0
+            : operator === '>'
+              ? order > 0
+              : operator === '<='
+                ? order <= 0
+                : operator === '<'
+                  ? order < 0
+                  : order === 0
+        }) === true,
+    )
+  })
 }
 
 /**

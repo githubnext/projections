@@ -243,15 +243,30 @@ pub fn basename(file: &str) -> &str {
     file.rsplit('/').next().unwrap_or(file)
 }
 
-/// A private build directory inside the examined revision, removed on drop.
+/// A private build directory, removed on drop.
 pub struct Scratch(pub PathBuf);
 
 impl Scratch {
-    pub fn new(root: &Path, kind: &str) -> Result<Self> {
+    /// A new directory in the system's temporary directory, outside the examined
+    /// revision: build output there never shows in the user's checkout, even when
+    /// a stopped extraction can't remove it.
+    pub fn temporary(kind: &str) -> Result<Self> {
+        Self::new(&canonical(&std::env::temp_dir())?, kind)
+    }
+
+    /// A new directory in `base`. On Unix only its owner can enter it.
+    pub fn new(base: &Path, kind: &str) -> Result<Self> {
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         for attempt in 0..100 {
-            let directory = root.join(format!(".projections-{kind}-{}-{stamp}-{attempt}", std::process::id()));
-            match fs::create_dir(&directory) {
+            let directory = base.join(format!(".projections-{kind}-{}-{stamp}-{attempt}", std::process::id()));
+            #[cfg_attr(not(unix), allow(unused_mut))]
+            let mut builder = fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            match builder.create(&directory) {
                 Ok(()) => return Ok(Self(directory)),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(e.into()),

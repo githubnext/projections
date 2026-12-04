@@ -120,6 +120,13 @@ pub fn reported(stderr: &str) -> Option<String> {
     }
     let first = candidates.first()?;
     if first.starts_with("Extractor ") {
+        // A tool's long output keeps only its end, where the tool says why it failed (the SDK's `Failure`).
+        if let Some(context) = first.strip_suffix("[earlier output omitted]") {
+            let tail = &candidates[1..];
+            if let Some(last) = tail.iter().rev().find(|line| is_error(line)).or(tail.last()) {
+                return Some(format!("{context}{last}"));
+            }
+        }
         return Some((*first).to_owned());
     }
     Some((*candidates.iter().find(|line| is_error(line)).unwrap_or(first)).to_owned())
@@ -301,6 +308,18 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
         assert_eq!(reported(stderr).unwrap(), "called `Option::unwrap()` on a `None` value");
         let older = "thread 'main' panicked at 'no flags file', src/main.rs:12:5\nnote: run with `RUST_BACKTRACE=1`\n";
         assert_eq!(reported(older).unwrap(), "no flags file");
+    }
+
+    #[test]
+    fn a_tool_output_cut_to_its_end_reports_the_tools_last_error() {
+        let warnings: String = (0..40).map(|index| format!("warning: unused variable `v{index}`\n")).collect();
+        let stderr = format!(
+            "Extractor swift-public-api: Extractor tool swift failed: swift exited with exit status: 1: [earlier output omitted]\n{warnings}error: the last line\n"
+        );
+        assert_eq!(
+            reported(&stderr).unwrap(),
+            "Extractor swift-public-api: Extractor tool swift failed: swift exited with exit status: 1: error: the last line"
+        );
     }
 
     #[test]

@@ -89,7 +89,7 @@ fn index(root: &Path, files: &[String], prefix: &str, definition: &Value, cx: &C
     ensure!(directory.is_dir(), "inputs.root must be a directory in the revision: {prefix}");
     let scratch;
     let (argv, output): (Vec<String>, PathBuf) = if argv.iter().any(|a| a.contains(OUTPUT)) {
-        scratch = Scratch::new(&std::env::temp_dir(), "scip")?;
+        scratch = Scratch::temporary("scip")?;
         let output = scratch.0.join(DEFAULT_INDEX);
         let text = output.to_str().context("Temporary index path is not UTF-8")?;
         (argv.iter().map(|a| a.replace(OUTPUT, text)).collect(), output)

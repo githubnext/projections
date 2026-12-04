@@ -57,7 +57,7 @@ fn adopted(authored: &[Value], id: &str, extractor: &str, inputs: &Value) -> Val
 }
 
 /// What a definition of the built-in extractor `id` with `inputs` reads, when it reads one file or project: its
-/// workflow, its .NET project, its Rust crate, or its TypeScript program (its configurations, the root `tsconfig.json` when unset,
+/// workflow, its .NET or Spring Boot project, its Rust crate, or its TypeScript program (its configurations, the root `tsconfig.json` when unset,
 /// and entrypoints). `None` for an
 /// extractor that reads the whole project.
 fn target(id: &str, inputs: &Value) -> Option<Value> {
@@ -79,6 +79,6 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
         ]));
     }
     let input = extractors::per_file_input(id)
-        .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;
+        .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema" | "spring-di").then_some("project"))?;
     Some(inputs.get(input).cloned().unwrap_or(Value::Null))
 }

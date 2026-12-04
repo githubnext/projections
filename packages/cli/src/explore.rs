@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 mod authored;
+pub mod cap;
 mod django;
 mod dotnet;
 mod evidence;
@@ -162,8 +163,9 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(per_file(descriptor, input, &matched, &authored));
             continue;
         }
-        if let Some(found) =
-            dotnet::candidates(descriptor, &matched, &files, &authored).or_else(|| rust::candidates(root, descriptor, &files, &authored))
+        if let Some(found) = dotnet::candidates(descriptor, &matched, &files, &authored)
+            .or_else(|| rust::candidates(root, descriptor, &files, &authored))
+            .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
         {
             specific.extend(found);
             continue;
@@ -311,6 +313,9 @@ pub fn text(candidates: &[Value]) -> String {
         if let Some(adopted) = candidate["adopted"].as_str() {
             notes.push(format!("adopted as {adopted}"));
         }
+        if let Some(packages) = candidate["basis"]["packages"].as_array() {
+            notes.push(format!("{} packages in one picture", packages.len()));
+        }
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }
@@ -335,11 +340,28 @@ pub fn text(candidates: &[Value]) -> String {
     }
     for (extractor, count) in hidden {
         text.push_str(&format!(
-            "  …and {count} more {extractor} candidates, one per file: projections explore --list --json lists them\n"
+            "  …and {count} more {extractor} candidates, one per project or file: projections explore --list --json lists them\n"
+        ));
+    }
+    if candidates_capped(candidates) {
+        text.push_str(&format!(
+            "\nA sweep tries {} candidates per extractor, those whose files recent changes touched most; --all tries every one.",
+            cap::PER_EXTRACTOR
         ));
     }
     text.push_str("\nTry them on recent changes: projections explore --sweep. Keep the useful ones: projections adopt <id>...\n");
     text
+}
+
+/// Whether a sweep would leave some of `candidates` out: an extractor has more per-project candidates than it sweeps.
+fn candidates_capped(candidates: &[Value]) -> bool {
+    let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+    for candidate in candidates.iter().filter(|candidate| candidate["adopted"].is_null()) {
+        if candidate["basis"]["project"].is_string() || candidate["basis"]["file"].is_string() {
+            *counts.entry(candidate["extractor"].as_str().unwrap_or_default()).or_default() += 1;
+        }
+    }
+    counts.values().any(|count| *count > cap::PER_EXTRACTOR)
 }
 
 /// The trial definitions for `candidates` that aren't adopted yet.

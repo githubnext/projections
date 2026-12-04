@@ -19,7 +19,13 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], files:
         }
         _ => return None,
     };
-    Some(super::per_file(descriptor, "project", &projects, authored))
+    let mut found = super::per_file(descriptor, "project", &projects, authored);
+    // Each reads its project's directory, which a sweep's pre-signal counts the changes to.
+    for candidate in &mut found {
+        let file = candidate["basis"]["file"].as_str().unwrap_or_default();
+        candidate["basis"]["project"] = serde_json::json!(file.rsplit_once('/').map_or("", |(directory, _)| directory));
+    }
+    Some(found)
 }
 
 /// The one `.csproj` in `file`'s directory, if there is exactly one.
@@ -59,6 +65,7 @@ mod tests {
             .map(|candidate| candidate["definition"]["inputs"]["project"].clone())
             .collect();
         assert_eq!(projects, [json!("src/Api/Api.csproj"), json!("src/Lib/Lib.csproj")]);
+        assert_eq!(api[0]["basis"]["project"], "src/Api");
         // An application without a project beside it (a stub, or an F# one) proposes nothing.
         let di = candidates(&descriptor("dotnet-di"), &matched(&[1, 2, 4]), &files, &[]).unwrap();
         assert_eq!(di.len(), 1);

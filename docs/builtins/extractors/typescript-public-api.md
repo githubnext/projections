@@ -117,11 +117,11 @@ listing them in its limitations.
 
 <!-- generated: inputs -->
 
-| Input         | Meaning                                           |
-| ------------- | ------------------------------------------------- |
-| `entrypoints` | Source paths or export subpath-to-source map.     |
-| `tsconfig`    | tsconfig.json path.                               |
-| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig. |
+| Input         | Meaning                                                                               |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
+| `tsconfig`    | tsconfig.json path.                                                                   |
+| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig.                                     |
 
 <!-- end generated: inputs -->
 

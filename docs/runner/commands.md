@@ -4,6 +4,7 @@
 projections explore                          # propose projections (VS Code's Explore view sweeps them)
 projections explore --list --json            # the candidates, running nothing
 projections explore --sweep --last 30        # each candidate on the last 30 merges, in the terminal
+projections explore --sweep --all            # every candidate, not 5 per extractor
 projections adopt prisma-schema --dry-run    # the definition and bookmarks it would write
 projections help agents ci                   # how your coding agent adds the GitHub Action to your CI
 
@@ -65,18 +66,27 @@ projections validate /tmp/services.extraction.json
   are worth a look. Fewer than four changes aren't judged. A change that only
   updates version strings, such as a dependency or action bump, is marked
   `versionOnly` and doesn't count, so a projection with only bumps is `quiet`.
-  Use `-p ID` to narrow the sweep, and `--json` to print the `projections.sweep`
-  document with each ready projection's `signal` (`rare`, `steady`, `unknown`,
-  `noisy`, or `quiet`), `changed`, `versionOnly` and `failed` counts. While
-  running, the sweep writes progress to standard error (one line per change when
-  stderr isn't a terminal). In a shallow clone, it notes how many changes are
-  missing from history and suggests `git fetch --unshallow`. On a busy
-  repository, where the last 100 merges may span only a few hours, pass
-  `--since` with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep
-  `--last N` changes spaced evenly across all changes since then. The sweep
-  notes how many changes the window held. At the end, it prints how many
-  extractions failed and the first reason, exiting nonzero if all failed.
-  Projections that run repository code are skipped unless `--trust` is passed.
+  An extractor that can show several projects in one picture is proposed once
+  for all of them (a monorepo's TypeScript packages are one
+  `typescript-public-api` candidate, listing them in `basis.packages`). One that
+  reads one project or file at a time is proposed once per project, and the
+  sweep tries only the 5 of an extractor's candidates whose files the most of
+  the swept changes touched, a count from `git diff` alone; it lists the rest as
+  not swept with their counts. `--all` sweeps every candidate. Use `-p ID` to
+  narrow the sweep, and `--json` to print the `projections.sweep` document with
+  each ready projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or
+  `quiet`), `changed`, `versionOnly` and `failed` counts, `touched` for a capped
+  extractor's candidates, and `notSwept` (each left-out candidate's
+  `projection`, `extractor` and `touched` count). While running, the sweep
+  writes progress to standard error (one line per change when stderr isn't a
+  terminal). In a shallow clone, it notes how many changes are missing from
+  history and suggests `git fetch --unshallow`. On a busy repository, where the
+  last 100 merges may span only a few hours, pass `--since` with a date
+  (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep `--last N` changes
+  spaced evenly across all changes since then. The sweep notes how many changes
+  the window held. At the end, it prints how many extractions failed and the
+  first reason, exiting nonzero if all failed. Projections that run repository
+  code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)

@@ -1,6 +1,6 @@
 import path from 'node:path'
-import {glob, record} from '../shared.js'
-import {code, inputs, native, slash, strings, type Package, type Project} from './model.js'
+import {glob} from '../shared.js'
+import {code, entryMappings, inputs, native, slash, type Package, type Project} from './model.js'
 import {alternatives, codeTarget, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
 import {typesVersionTargets} from './versions.js'
 
@@ -122,10 +122,7 @@ export function apiEntries(project: Project): Entry[] {
     entries.push({pkg, subpath, file})
   }
   if (explicit !== undefined) {
-    const mapping = Array.isArray(explicit)
-      ? strings(explicit, 'inputs.entrypoints').map(file => ['.', file] as const)
-      : (Object.entries(record(explicit, 'inputs.entrypoints')) as [string, string][])
-    for (const [subpath, relative] of mapping) add(owner(project, path.resolve(project.root, relative)), subpath, relative)
+    for (const [subpath, relative] of entryMappings(explicit)) add(owner(project, path.resolve(project.root, relative)), subpath, relative)
     return entries
   }
   for (const pkg of project.packages) addPackage(project, add, pkg, layout)

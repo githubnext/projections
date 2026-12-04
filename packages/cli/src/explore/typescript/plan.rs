@@ -10,11 +10,13 @@ use super::entries::{self, Export};
 use super::tsconfig::{self, Tsconfig};
 use super::versions;
 
-/// What a package's proposal reads (`inputs`), what it still needs, and how many sources its tsconfig includes.
+/// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, and, when
+/// it needs nothing, each subpath's sources (`entries`), which name it among several packages' entry points.
 pub(super) struct Plan {
     pub inputs: Value,
     pub needs: Vec<Value>,
     pub sources: usize,
+    pub entries: Vec<(String, String)>,
 }
 
 /// The package a plan is for.
@@ -305,6 +307,13 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             )));
         }
     }
+    let mut entries = Vec::new();
+    if needs.is_empty() {
+        for (export, sources) in fixed.iter().zip(&found) {
+            entries.extend(sources.files.iter().map(|file| (export.subpath.clone(), file.clone())));
+        }
+        entries.extend(expanded.iter().flat_map(|expansion| expansion.subpaths.iter().cloned()));
+    }
     if explicit && needs.is_empty() {
         let mut entrypoints = Map::new();
         for (export, sources) in fixed.iter().zip(&found) {
@@ -319,6 +328,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         inputs,
         needs,
         sources: covered.len(),
+        entries,
     })
 }
 

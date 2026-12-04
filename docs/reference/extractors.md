@@ -103,7 +103,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `entrypoints` | Source paths or export subpath-to-source map. |
+| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
 | `tsconfig` | tsconfig.json path. |
 | `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 

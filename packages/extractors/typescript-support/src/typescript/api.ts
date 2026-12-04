@@ -54,9 +54,9 @@ function packages(project: Project): (file: string) => string {
 }
 
 /**
- * The public API, judged against the programs' errors: one in a file that declares the API (or is an entry point),
- * or an unresolved type in it, fails the extraction, since its types may be wrong; any other error is recorded as a
- * limitation, as it doesn't reach them.
+ * The public API, judged against the programs' errors: one in a file that declares the API, a type it names or an
+ * entry point, a configuration or global error, or an unresolved type in it, fails the extraction, since its types may
+ * be wrong; any other error is recorded as a limitation, as it doesn't reach them.
  */
 export function publicApi(project: Project): Extraction {
   let built: ReturnType<typeof collect>
@@ -67,13 +67,16 @@ export function publicApi(project: Project): Extraction {
     if (!project.errors.length || !(error instanceof Error)) throw error
     throw new Error(`${error.message}\n${analysisFailure(project.root, project.errors).message}`, {cause: error})
   }
-  const {entities, relationships, unresolved, entries} = built
+  const {entities, relationships, unresolved, entries, named} = built
+  const relative = (file: string): string => slash(path.relative(project.root, native(file)))
   const declaring = new Set([
-    ...entries.map(entry => slash(path.relative(project.root, entry.file))),
+    ...entries.map(entry => relative(entry.file)),
     ...entities.flatMap(entity => (entity.evidence ?? []).map(item => item.source)),
+    ...[...named].map(relative),
   ])
+  // A configuration, options or global error can change every type, so it is the API's too.
   const inApi = (diagnostic: ts.Diagnostic): boolean =>
-    diagnostic.file !== undefined && declaring.has(slash(path.relative(project.root, native(diagnostic.file.fileName))))
+    diagnostic.file === undefined || diagnostic.file.fileName.endsWith('.json') || declaring.has(relative(diagnostic.file.fileName))
   const fatal = project.errors.filter(inApi)
   if (unresolved || fatal.length) throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))])
   const limitations = [
@@ -92,7 +95,13 @@ export function publicApi(project: Project): Extraction {
   })
 }
 
-function collect(project: Project): {entities: Entity[]; relationships: Relationship[]; unresolved: number; entries: Entry[]} {
+function collect(project: Project): {
+  entities: Entity[]
+  relationships: Relationship[]
+  unresolved: number
+  entries: Entry[]
+  named: Set<string>
+} {
   const entries = apiEntries(project)
   const nodes = new Map<string, Entity>()
   const edges: Relationship[] = []
@@ -100,6 +109,7 @@ function collect(project: Project): {entities: Entity[]; relationships: Relation
   const exported = exportedSymbols(project, entries)
   const packageOf = packages(project)
   let unresolved = 0
+  const named = new Set<string>()
   for (const entry of entries) {
     const {source, checker} = entrySource(project, entry)
     const home = packageOf(entry.file)
@@ -134,6 +144,7 @@ function collect(project: Project): {entities: Entity[]; relationships: Relation
       if (described.structured) members.add(exportId, symbol, declaration, described.declared)
     }
     unresolved += render.unresolved()
+    for (const file of render.named()) named.add(file)
   }
-  return {entities: sort([...nodes.values()]), relationships: sort(edges), unresolved, entries}
+  return {entities: sort([...nodes.values()]), relationships: sort(edges), unresolved, entries, named}
 }

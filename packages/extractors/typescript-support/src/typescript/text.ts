@@ -19,6 +19,7 @@ export const EXPANSION_BUDGET = 320
  */
 export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local: (file: string) => boolean = () => true) {
   let unresolved = 0
+  const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
   const typeParameters = (parameters: readonly ts.TypeParameterDeclaration[] | undefined, seen: Trail): string =>
     parameters?.length !== undefined && parameters.length > 0
@@ -77,6 +78,8 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
   /** Whether a symbol is a type alias, interface, class or enum this package declares without exporting. */
   const hidden = (named: ts.Symbol): boolean => !spelled(named) && Boolean(named.flags & DECLARED)
   const reference = (value: ts.Type, named: ts.Symbol, next: Trail, recurring = false): string => {
+    // A type spelled by name is still the API's: the files declaring it are judged as the API's own.
+    for (const declaration of named.declarations ?? []) namedFiles.add(declaration.getSourceFile().fileName)
     // An alias takes its own arguments, never those of the type it stands for (`type Names = Array<string>`).
     const arguments_ =
       named === value.aliasSymbol
@@ -175,7 +178,7 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     if (own && seen.has(own)) return printed(value)
     return structure(value, own ? new Set(next).add(own) : next)
   }
-  return {type, signature, member, typeParameters, returns, unresolved: () => unresolved}
+  return {type, signature, member, typeParameters, returns, unresolved: () => unresolved, named: () => namedFiles}
 }
 
 export type TypeText = ReturnType<typeof typeText>

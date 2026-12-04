@@ -930,20 +930,55 @@ test("errors outside the public API's declarations are recorded; ones in it, or 
   assert.match(limitations, /2 errors outside the public API's declarations/u)
   assert.match(limitations, /src\/commands\.ts:1: TS2307/u)
   assert.match(limitations, /src\/index\.test\.ts:1: TS2322/u)
-  // An unresolved type that reaches a signature fails, wherever its error is.
+  // An unresolved type that reaches a signature fails, wherever its error is: here only the expanded return shape
+  // of a helper in another file carries it.
   await assert.rejects(
     collectTypeScript(
       await fixture(
         t,
         {
           ...files,
-          'src/factory.ts': 'import {make as built} from "not-installed"; export const make = built;',
-          'src/index.ts': 'export {make} from "./factory.js";',
+          'src/factory.ts': 'import type {Thing} from "not-installed"; export const make = (): {value: Thing} => null!;',
+          'src/index.ts': 'import {make} from "./factory.js"; export const value = make();',
         },
         'typescript-public-api',
       ),
     ),
     /TypeScript analysis failed[\s\S]*src\/factory\.ts:1: TS2307/u,
+  )
+  // A type the API names, from a file it doesn't otherwise declare, is judged as the API's.
+  const checked = JSON.stringify({
+    compilerOptions: {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'},
+    include: ['src'],
+  })
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          ...files,
+          'tsconfig.json': checked,
+          'src/types.d.ts': 'export interface Options { value: Missing }',
+          'src/index.ts': 'import type {Options} from "./types.js"; export function read(options: Options): void {}',
+        },
+        'typescript-public-api',
+      ),
+    ),
+    /src\/types\.d\.ts:1: TS2304/u,
+  )
+  // So is an error in the configuration, which can change every type.
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          ...files,
+          'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, strictNullChecks: 'yes', types: []}, include: ['src']}),
+        },
+        'typescript-public-api',
+      ),
+    ),
+    /TS5024: Compiler option .strictNullChecks./u,
   )
   // So does an error in a file that declares it, even when the declared type looks right.
   await assert.rejects(

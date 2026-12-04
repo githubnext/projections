@@ -38,6 +38,14 @@ test('a variance above its file’s actual value, or one that no longer applies,
   )
 })
 
+test('a file past its variance (reported as a violation) keeps the variance', () => {
+  const report = {
+    ...measured(['a.rs', 'scc.code_lines', 600], ['a.rs', 'scc.complexity', 80]),
+    violations: [{subject: 'b.ts', metric: 'filesystem.longest_line', actual: 510}],
+  }
+  assert.deepEqual(staleVariances(parse(text), report), [])
+})
+
 test('lowering steps a ceiling down to the actual value and removes a variance that no longer applies, keeping comments', () => {
   const report = measured(['a.rs', 'scc.code_lines', 590], ['a.rs', 'scc.complexity', 80])
   const lowered = lower(text, staleVariances(parse(text), report))

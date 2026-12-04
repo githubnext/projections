@@ -17,8 +17,6 @@ import {homedir} from 'node:os'
 import {delimiter, dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawnSync} from 'node:child_process'
-import {parse} from 'yaml'
-import {describe, lower, staleVariances} from './considered-variances.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const version = 'v0.1.6'
@@ -75,7 +73,22 @@ function considered(args, options = {stdio: 'inherit'}) {
 const run = args => process.exit(considered(args).status ?? 1)
 
 /** The JSON report of `considered check` and the variances in .considered.yaml it shows to be stale. */
-function measure() {
+/**
+ * The variance checks (tools/scripts/considered-variances.mjs), which read YAML: undefined before `npm ci`, as when CI
+ * checks the standards first, before installing anything (npm run check:considered checks them after).
+ */
+async function variances() {
+  try {
+    return await import('./considered-variances.mjs')
+  } catch (error) {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
+    console.error('Variances not checked: they need the dependencies installed (npm ci); npm run check:considered checks them.')
+    return undefined
+  }
+}
+
+/** The JSON report of `considered check` and, with `checks`, the variances in .considered.yaml it shows to be stale. */
+function measure(checks) {
   const result = considered(['check', '--json'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']})
   let report
   try {
@@ -85,30 +98,34 @@ function measure() {
     process.exit(result.status || 2)
   }
   const config = readFileSync(join(root, '.considered.yaml'), 'utf8')
-  return {result, report, config, stale: staleVariances(parse(config), report)}
+  return {result, report, config, stale: checks ? checks.staleVariances(checks.configuration(config), report) : []}
 }
 
 // The repository's standards, then its variances: each only steps down (tools/scripts/considered-variances.mjs).
-function check(args) {
+async function check(args) {
   if (args.includes('--sarif')) run(['check', ...args])
   const json = args.includes('--json')
   if (!json) {
     const status = considered(['check', ...args]).status
     if (status !== 0) process.exit(status ?? 1)
   }
-  const {result, report, stale} = measure()
+  const checks = await variances()
+  if (!json && !checks) return
+  const {result, report, stale} = measure(checks)
   if (json) {
     process.stderr.write(result.stderr)
     console.log(JSON.stringify({...report, stale}, null, 2))
-  } else for (const variance of stale) console.log(describe(variance))
+  } else for (const variance of stale) console.log(checks.describe(variance))
   // Not process.exit, which would cut a long report off before a pipe takes it all.
   process.exitCode = result.status || (stale.length ? 1 : 0)
 }
 
-function stepDown() {
-  const {config, stale} = measure()
+async function stepDown() {
+  const checks = await variances()
+  if (!checks) process.exit(2)
+  const {config, stale} = measure(checks)
   if (!stale.length) return console.log('Every variance in .considered.yaml is at its file’s actual value')
-  writeFileSync(join(root, '.considered.yaml'), lower(config, stale))
+  writeFileSync(join(root, '.considered.yaml'), checks.lower(config, stale))
   for (const {subject, metric, approved, actual} of stale) {
     console.log(`${subject}: ${metric} ${actual === undefined ? 'variance removed' : `${approved.max ?? approved.min} → ${actual}`}`)
   }
@@ -144,7 +161,7 @@ async function install() {
 
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'install') await install()
-else if (command === 'lower') stepDown()
+else if (command === 'lower') await stepDown()
 else if (command === '--version') console.log(version)
 else if (command === '--where') {
   const found = resolve()
@@ -153,6 +170,6 @@ else if (command === '--where') {
     process.exit(1)
   }
   console.log(found.binary)
-} else if (command === undefined || command.startsWith('-')) check(process.argv.slice(2))
-else if (command === 'check') check(rest)
+} else if (command === undefined || command.startsWith('-')) await check(process.argv.slice(2))
+else if (command === 'check') await check(rest)
 else run([command, ...rest])

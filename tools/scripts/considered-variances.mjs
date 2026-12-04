@@ -2,16 +2,21 @@
 // reports every variance it applied with the file's actual value, and a variance whose ceiling is above that value, or
 // that no longer applies (the file is back within the standard, excluded or gone), is stale. tools/scripts/considered.mjs
 // fails on a stale variance, and `node tools/scripts/considered.mjs lower` lowers or removes it.
-import {parseDocument} from 'yaml'
+import {parse, parseDocument} from 'yaml'
 
 export const lowerCommand = 'node tools/scripts/considered.mjs lower'
+
+/** .considered.yaml's text, parsed. */
+export const configuration = text => parse(text)
 
 /**
  * The variances in `config` (.considered.yaml, parsed) whose ceiling isn't what `report` (`considered check --json`)
  * measured: `actual` is undefined for one that no longer applies.
  */
 export function staleVariances(config, report) {
-  const applied = new Map((report.variances ?? []).map(variance => [`${variance.subject}\0${variance.metric}`, variance.actual]))
+  // Considered reports a file within its variance under `variances`, and one past it under `violations`.
+  const measured = [...(report.variances ?? []), ...(report.violations ?? [])]
+  const applied = new Map(measured.map(variance => [`${variance.subject}\0${variance.metric}`, variance.actual]))
   const stale = []
   for (const [subject, variance] of Object.entries(config?.variances ?? {})) {
     for (const [metric, approved] of Object.entries(variance?.metrics ?? {})) {

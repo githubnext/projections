@@ -68,8 +68,8 @@ extractor uses:
   web serving disabled, `profiles` active, and `properties` applied. It starts
   without the services it would start or connect to: Docker Compose support,
   Hibernate schema management, database migrations and SQL scripts, Kafka topic
-  creation, message listeners and the Quartz scheduler are off, while every bean
-  is still created (the
+  creation, message listeners, Kafka Streams and the Quartz scheduler are off,
+  while every bean is still created (the
   [extractor README](../../../packages/extractors/spring-di/README.md#without-services)
   lists each setting). Once the context refreshes and every resolved dependency
   is recorded, the process exits—no web server starts and no `CommandLineRunner`
@@ -177,6 +177,10 @@ and zoom controls.
   embedded database, `spring.jpa.database-platform`, or properties that reach a
   running service. So does one that reads its database while starting, since
   migrations and SQL scripts don't run.
+- Turning services off doesn't make extraction read-only: every bean is still
+  initialized, so one that reaches a configured database or broker can write to
+  it (Quartz with a JDBC job store stores its jobs, for example). Extract
+  against no services, or ones you can discard.
 - Each projection reflects a single set of profiles and properties; beans
   excluded by conditions simply don't appear. AOP aspects and interception
   aren't modeled.

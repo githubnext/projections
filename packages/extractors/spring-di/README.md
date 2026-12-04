@@ -74,9 +74,9 @@ Spring and no third-party Java code:
 ### Without services
 
 The application starts without the services it would start or connect to, so
-extraction needs no Docker, database or broker, and changes none. Only settings
-that keep every bean are changed, and a definition's `inputs.properties`
-overrides any of the properties:
+extraction needs no Docker, database or broker. Only settings that keep every
+bean are changed, and a definition's `inputs.properties` overrides any of the
+properties (the extraction's `metadata.limitations` lists the ones it overrode):
 
 <!-- prettier-ignore -->
 | Turned off | How | The beans |
@@ -85,7 +85,7 @@ overrides any of the properties:
 | Hibernate's schema management (create, update, validate or drop) | `spring.jpa.properties.hibernate.hbm2ddl.auto=none` and `spring.jpa.properties.jakarta.persistence.schema-generation.database.action=none` | Unchanged |
 | Flyway migrations, Liquibase changelogs and Spring Boot's SQL scripts (`schema.sql`, `data.sql`, and Spring Batch's, Session's, Quartz's and Integration's) | The recording bean factory creates each initializer with its dependencies but skips its initialization; `metadata.limitations` names the beans | Unchanged |
 | Kafka topic creation | `spring.kafka.admin.auto-create=false` | Unchanged |
-| Kafka, RabbitMQ and JMS message listeners, and the Quartz scheduler | `spring.kafka.listener.auto-startup`, `spring.rabbitmq.listener.{simple,direct,stream}.auto-startup`, `spring.jms.listener.auto-startup` and `spring.quartz.auto-startup` set to `false` | Unchanged; they are created but not started |
+| Kafka, RabbitMQ and JMS message listeners, Kafka Streams, and the Quartz scheduler | `spring.kafka.listener.auto-startup`, `spring.kafka.streams.auto-startup`, `spring.rabbitmq.listener.{simple,direct,stream}.auto-startup`, `spring.jms.listener.auto-startup` and `spring.quartz.auto-startup` set to `false` | Unchanged; they are created but not started |
 
 Auto-configuration is never excluded: excluding the datasource, JPA, Flyway or
 Liquibase auto-configuration removes beans, and an application whose
@@ -95,6 +95,14 @@ excluding the datasource and JPA auto-configuration fails with
 `No qualifying bean of type 'OwnerRepository'`, while with the settings above
 its 1,011 entities and 820 relationships (`include: all`) are exactly those it
 has without them.
+
+This doesn't make extraction read-only. Every bean is still created and
+initialized, apart from the database initializers above, so an application that
+can reach a database or broker (through its configuration, a profile or
+`inputs.properties`) can still write to it while it starts. For example, Quartz
+with a JDBC job store (`spring.quartz.job-store-type=jdbc`) stores its jobs and
+triggers when its scheduler is created, even though the scheduler doesn't start.
+Extract against no services, or ones you can discard.
 
 When the application context can't start without a service anyway (a JPA
 application whose database Hibernate must reach to choose a dialect, or a bean
@@ -147,7 +155,8 @@ package by default).
 - The application starts without its services (see
   [Without services](#without-services)); an application context that can't
   start without one fails, as does one that reads its database while it starts,
-  since migrations and SQL scripts don't run.
+  since migrations and SQL scripts don't run. Initialization that reaches a
+  configured service can still write to it.
 - Web-only auto-configuration is absent (the context is not a web application
   context), so the composition shows the application's beans, not an embedded
   server's.
@@ -164,7 +173,9 @@ package by default).
 `tests/fixtures/app` is one sample application with a Gradle build on Spring
 Boot 4 and a Maven build on Spring Boot 3; the `after` overlay adds a service,
 makes a prototype bean a singleton and swaps the implementation a `@Bean` method
-returns. The opt-in native suite builds and runs both:
+returns. Its embedded H2 database has a `schema.sql` that fails if it runs, so
+the suite fails unless the script initializer is skipped. The opt-in native
+suite builds and runs both:
 
 ```sh
 PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-cli --test native_tools native_spring

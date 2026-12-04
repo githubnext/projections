@@ -29,7 +29,7 @@ pub const DEFAULT_TIMEOUT_MS: u64 = 180_000;
 /// starts without the services it would otherwise start or connect to. Each is
 /// a value Spring binds, not a condition, so the same beans are created;
 /// `inputs.properties` overrides them.
-const WITHOUT_SERVICES: [(&str, &str); 10] = [
+const WITHOUT_SERVICES: [(&str, &str); 11] = [
     // Spring Boot's Docker Compose support would start the compose file's services.
     ("spring.docker.compose.enabled", "false"),
     // Hibernate creates, updates or drops no tables.
@@ -38,9 +38,10 @@ const WITHOUT_SERVICES: [(&str, &str); 10] = [
         "spring.jpa.properties.jakarta.persistence.schema-generation.database.action",
         "none",
     ),
-    // Kafka creates no topics, and no message listener or scheduler starts.
+    // Kafka creates no topics, and no message listener, stream or scheduler starts.
     ("spring.kafka.admin.auto-create", "false"),
     ("spring.kafka.listener.auto-startup", "false"),
+    ("spring.kafka.streams.auto-startup", "false"),
     ("spring.rabbitmq.listener.simple.auto-startup", "false"),
     ("spring.rabbitmq.listener.direct.auto-startup", "false"),
     ("spring.rabbitmq.listener.stream.auto-startup", "false"),
@@ -353,15 +354,18 @@ fn extract(cx: &Context) -> Result<Value> {
     if d["inputs"].get("mainClass").is_some() {
         arguments.extend(["--main-class".into(), input(d, "mainClass", None)?.into()]);
     }
+    let lines =
+        |pairs: &mut dyn Iterator<Item = (&str, &str)>| -> String { pairs.map(|(name, value)| format!("{name}={value}\n")).collect() };
     let file = scratch.0.join("properties.txt");
     fs::write(
         &file,
-        properties
-            .iter()
-            .map(|(name, value)| format!("{name}={value}\n"))
-            .collect::<String>(),
+        lines(&mut properties.iter().map(|(name, value)| (name.as_str(), value.as_str()))),
     )?;
     arguments.extend(["--properties".into(), file.to_string_lossy().into_owned()]);
+    // The defaults, so the helper's limitations say which ones the definition overrode.
+    let defaults = scratch.0.join("without-services.txt");
+    fs::write(&defaults, lines(&mut WITHOUT_SERVICES.iter().copied()))?;
+    arguments.extend(["--without-services".into(), defaults.to_string_lossy().into_owned()]);
     let launch = scratch.0.join("java.args");
     fs::write(&launch, argument_file(&arguments))?;
     let state = execute(cx, &project, vec![java.clone(), format!("@{}", launch.display())], None, env, true)

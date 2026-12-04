@@ -3,7 +3,10 @@
 //! the shared cache, and each change's cells reported as soon as both of its
 //! revisions are done.
 
-use super::{Cache, Cell, Change, Request};
+use super::{
+    Cache, Cell, Change, Request,
+    results::{Reuse, Results},
+};
 use crate::{
     artifact,
     runtime::{Prepared, Runner, TrustRequired},
@@ -21,14 +24,30 @@ use std::{
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?}`,
-/// `stderr` being the end of a failed extractor's stderr.
-pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<()> {
+/// `stderr` being the end of a failed extractor's stderr. A cell `request.reuse` still holds is reported first, and
+/// its revisions are extracted only for the projections and changes that need them.
+pub fn run(
+    runner: &Runner,
+    request: Request<'_>,
+    on_row: &(dyn Fn(Value) + Sync),
+    on_cell: &(dyn Fn(Cell) + Sync),
+) -> Result<Swept> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
-    if prepared.is_empty() {
-        return Ok(());
+    let digests = prepared.iter().map(|(id, definition)| (id.clone(), definition.digest.clone())).collect();
+    let (needed, reuse) = reused(&prepared, &request.changes, request.reuse, on_cell);
+    let swept = Swept { digests, reuse };
+    let changes: Vec<Change> = request
+        .changes
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| needed.iter().any(|mine| mine[*index]))
+        .map(|(_, change)| change.clone())
+        .collect();
+    if prepared.is_empty() || changes.is_empty() {
+        return Ok(swept);
     }
-    let commits = revisions(&request.changes);
+    let commits = revisions(&changes);
     let trees: HashMap<String, String> = commits
         .iter()
         .map(|commit| Ok((commit.clone(), runner.tree(&root, commit)?)))
@@ -38,6 +57,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         changes: &request.changes,
         cache: request.cache,
         prepared,
+        needed,
         commits,
         trees,
         failures: Mutex::new(HashMap::new()),
@@ -53,7 +73,54 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         }
         Ok(())
     })
-    .context("The sweep failed")
+    .context("The sweep failed")?;
+    Ok(swept)
+}
+
+/// What a sweep found besides its rows and cells.
+pub struct Swept {
+    /// Each ready projection's definition digest, by ID, to keep its results by.
+    pub digests: Vec<(String, String)>,
+    /// What each ready projection reused, when there were results to reuse.
+    pub reuse: Vec<Reuse>,
+}
+
+/// Which changes each prepared projection still needs to sweep, reporting each cell `results` still holds instead,
+/// change by change; and what each projection reused.
+fn reused(
+    prepared: &[(String, Prepared)],
+    changes: &[Change],
+    results: Option<&Results>,
+    on_cell: &(dyn Fn(Cell) + Sync),
+) -> (Vec<Vec<bool>>, Vec<Reuse>) {
+    let kept = |id: &str, definition: &Prepared, change: &Change| results?.cell(id, &definition.digest, change);
+    for change in changes {
+        for (id, definition) in prepared {
+            if let Some(cell) = kept(id, definition, change) {
+                on_cell(Cell {
+                    value: cell.clone(),
+                    comparison: None,
+                });
+            }
+        }
+    }
+    let needed = prepared
+        .iter()
+        .map(|(id, definition)| changes.iter().map(|change| kept(id, definition, change).is_none()).collect())
+        .collect::<Vec<Vec<bool>>>();
+    let reuse = results.map_or_else(Vec::new, |results| {
+        prepared
+            .iter()
+            .zip(&needed)
+            .map(|((id, definition), mine)| Reuse {
+                projection: id.clone(),
+                why: results.why(id, &definition.digest),
+                reused: mine.iter().filter(|needed| !**needed).count(),
+                changes: changes.len(),
+            })
+            .collect()
+    });
+    (needed, reuse)
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
@@ -97,6 +164,8 @@ struct Sweep<'a> {
     changes: &'a [Change],
     cache: &'a Cache,
     prepared: Vec<(String, Prepared)>,
+    /// Per prepared projection, whether it needs each change swept (its cell wasn't reused).
+    needed: Vec<Vec<bool>>,
     /// The revisions to extract, in order.
     commits: Vec<String>,
     /// Each revision's Git tree.
@@ -139,13 +208,23 @@ impl Sweep<'_> {
         }
     }
 
-    /// Extracts `commit` for every projection the cache lacks it for,
+    /// Whether the projection at `index` needs `commit`: a change it needs sweeping compares it.
+    fn needs(&self, index: usize, commit: &str) -> bool {
+        self.changes
+            .iter()
+            .zip(&self.needed[index])
+            .any(|(change, needed)| *needed && (change.before == commit || change.after == commit))
+    }
+
+    /// Extracts `commit` for every projection that needs it and the cache lacks it for,
     /// recording failures. False when the sweep was cancelled meanwhile.
     fn extract(&self, commit: &str) -> bool {
         let missing: Vec<&(String, Prepared)> = self
             .prepared
             .iter()
-            .filter(|(_, definition)| self.cache.get(&self.key(definition, commit)).is_none())
+            .enumerate()
+            .filter(|(index, (_, definition))| self.needs(*index, commit) && self.cache.get(&self.key(definition, commit)).is_none())
+            .map(|(_, prepared)| prepared)
             .collect();
         if missing.is_empty() {
             return true;
@@ -201,8 +280,10 @@ impl Sweep<'_> {
             if !self.emitted.lock().unwrap().insert(index) {
                 continue;
             }
-            for (id, definition) in &self.prepared {
-                (self.on_cell)(self.cell(id, definition, change));
+            for ((id, definition), needed) in self.prepared.iter().zip(&self.needed) {
+                if needed[index] {
+                    (self.on_cell)(self.cell(id, definition, change));
+                }
             }
         }
     }

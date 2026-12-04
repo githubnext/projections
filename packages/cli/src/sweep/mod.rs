@@ -21,6 +21,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub mod results;
 mod run;
 pub mod signal;
 mod titles;
@@ -29,7 +30,8 @@ mod window;
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
-pub use run::run;
+pub use results::Results;
+pub use run::{Swept, run};
 pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
@@ -244,6 +246,8 @@ pub struct Request<'a> {
     pub changes: Vec<Change>,
     pub cache: &'a Cache,
     pub concurrency: usize,
+    /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
+    pub reuse: Option<&'a Results>,
 }
 
 /// A finished cell: one projection on one change.

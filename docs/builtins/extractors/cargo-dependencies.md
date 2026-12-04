@@ -41,8 +41,11 @@ Cargo reads the manifests and `Cargo.lock`, and it may update the lockfile or
 fetch the registry index while resolving. Cargo needs the variables that locate
 rustup and its caches, so the definition `projections adopt` writes grants
 `HOME`, `USERPROFILE`, `RUSTUP_HOME` and `CARGO_HOME` in
-`execution.environment`; keep them in a definition you write yourself, and bump
-`execution.timeoutMs` (30 seconds by default) if resolution takes longer:
+`execution.environment`; keep them in a definition you write yourself. Cargo
+uses a toolchain rustup already has (one your `rust-toolchain.toml` pins, too)
+and never installs one mid-extraction, so `projections doctor` names one that is
+missing. Bump `execution.timeoutMs` (30 seconds by default) if resolution takes
+longer:
 
 ```json
 "execution": {"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"], "timeoutMs": 120000}

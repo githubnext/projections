@@ -54,7 +54,11 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
     }
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     items.extend(toolchains::environment(definition, variable));
-    items.extend(toolchains::rustup_toolchain(definition, variable));
+    items.extend(toolchains::rustup_toolchain(
+        definition,
+        toolchains::pinned_toolchain(&project),
+        variable,
+    ));
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));
         if let Some(message) = renderer_package(root, definition) {

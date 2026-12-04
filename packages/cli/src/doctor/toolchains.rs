@@ -100,15 +100,35 @@ pub(super) fn environment(definition: &Value, variable: impl Fn(&str) -> Option<
     })
 }
 
-/// Whether the rustup toolchain `rust-public-api`'s `inputs.toolchain` names is installed in
-/// the rustup home `variable` locates (`RUSTUP_HOME`, else `.rustup` in the home directory),
-/// read from its toolchains directory: extractions never install one. Nothing to say without
-/// a rustup home, or for a definition that names no toolchain.
-pub(super) fn rustup_toolchain(definition: &Value, variable: impl Fn(&str) -> Option<String>) -> Option<Value> {
-    if definition["extractor"] != "rust-public-api" {
+/// The toolchain a project's `rust-toolchain.toml` (or legacy `rust-toolchain`) file pins, if any.
+pub(super) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
+    let text = ["rust-toolchain.toml", "rust-toolchain"]
+        .iter()
+        .find_map(|name| std::fs::read_to_string(project.join(name)).ok())?;
+    let channel = text.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "channel").then(|| value.trim().trim_matches(['"', '\'']).to_owned())
+    });
+    // A legacy file may hold only the channel's name.
+    channel
+        .or_else(|| (!text.contains('=') && !text.contains('[')).then(|| text.trim().to_owned()))
+        .filter(|channel| !channel.is_empty())
+}
+
+/// Whether the rustup toolchain a Cargo built-in runs is installed in the rustup home
+/// `variable` locates (`RUSTUP_HOME`, else `.rustup` in the home directory), read from its
+/// toolchains directory: extractions never install one. The toolchain is `rust-public-api`'s
+/// `inputs.toolchain`, else the one the project `pinned`. Nothing to say without a rustup
+/// home, or without a toolchain named.
+pub(super) fn rustup_toolchain(definition: &Value, pinned: Option<String>, variable: impl Fn(&str) -> Option<String>) -> Option<Value> {
+    if !["rust-public-api", "cargo-dependencies"].contains(&definition["extractor"].as_str().unwrap_or_default()) {
         return None;
     }
-    let toolchain = definition["inputs"]["toolchain"].as_str()?;
+    let (toolchain, named) = match definition["inputs"]["toolchain"].as_str() {
+        Some(toolchain) => (toolchain.to_owned(), "inputs.toolchain"),
+        None => (pinned?, "the project's rust-toolchain.toml"),
+    };
+    let toolchain = toolchain.as_str();
     let home = variable("RUSTUP_HOME")
         .map(std::path::PathBuf::from)
         .or_else(|| variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(|home| std::path::Path::new(&home).join(".rustup")))?;
@@ -129,7 +149,7 @@ pub(super) fn rustup_toolchain(definition: &Value, variable: impl Fn(&str) -> Op
             "fail",
             "Rust toolchain",
             format!(
-                "inputs.toolchain is {toolchain}, which rustup in {} doesn't have, and extractions never install it: run rustup toolchain install {toolchain}",
+                "{named} names {toolchain}, which rustup in {} doesn't have, and extractions never install it: run rustup toolchain install {toolchain}",
                 home.display()
             ),
         )
@@ -195,7 +215,7 @@ mod tests {
 
     #[test]
     fn the_definitions_adopt_writes_grant_what_their_toolchain_needs() {
-        let catalog = crate::collectors::catalog();
+        let catalog = crate::extractors::catalog();
         for builtin in TOOLCHAINS.iter().flat_map(|toolchain| toolchain.builtins) {
             let descriptor = catalog["extractors"]
                 .as_array()
@@ -217,17 +237,45 @@ mod tests {
         }
         let rustup = |name: &str| (name == "RUSTUP_HOME").then(|| home.path().to_string_lossy().into_owned());
         let named = |toolchain: &str| json!({"extractor": "rust-public-api", "inputs": {"toolchain": toolchain}});
-        assert_eq!(super::rustup_toolchain(&named("nightly-2026-09-17"), rustup), None);
-        assert_eq!(super::rustup_toolchain(&named("stable"), rustup), None);
+        assert_eq!(super::rustup_toolchain(&named("nightly-2026-09-17"), None, rustup), None);
+        assert_eq!(super::rustup_toolchain(&named("stable"), None, rustup), None);
         // A dated nightly isn't `nightly`.
-        let missing = super::rustup_toolchain(&named("nightly"), rustup).unwrap();
+        let missing = super::rustup_toolchain(&named("nightly"), None, rustup).unwrap();
         assert_eq!(missing["status"], "fail");
         assert!(
             missing["message"].as_str().unwrap().contains("rustup toolchain install nightly"),
             "{missing}"
         );
         // Without rustup, or a toolchain named, there is nothing to say.
-        assert_eq!(super::rustup_toolchain(&named("nightly"), |_| None), None);
-        assert_eq!(super::rustup_toolchain(&json!({"extractor": "rust-public-api"}), rustup), None);
+        assert_eq!(super::rustup_toolchain(&named("nightly"), None, |_| None), None);
+        assert_eq!(
+            super::rustup_toolchain(&json!({"extractor": "rust-public-api"}), None, rustup),
+            None
+        );
+    }
+
+    #[test]
+    fn a_toolchain_the_project_pins_must_be_installed() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join("toolchains/1.90.0-x86_64-unknown-linux-gnu")).unwrap();
+        let rustup = |name: &str| (name == "RUSTUP_HOME").then(|| home.path().to_string_lossy().into_owned());
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(project.path().join("rust-toolchain.toml"), "[toolchain]\nchannel = \"1.91.0\"\n").unwrap();
+        let pinned = super::pinned_toolchain(project.path());
+        assert_eq!(pinned.as_deref(), Some("1.91.0"));
+        let deps = json!({"extractor": "cargo-dependencies"});
+        let missing = super::rustup_toolchain(&deps, pinned, rustup).unwrap();
+        assert!(
+            missing["message"]
+                .as_str()
+                .unwrap()
+                .starts_with("the project's rust-toolchain.toml names 1.91.0"),
+            "{missing}"
+        );
+        assert_eq!(super::rustup_toolchain(&deps, Some("1.90.0".into()), rustup), None);
+        // A legacy file holds only the channel.
+        std::fs::remove_file(project.path().join("rust-toolchain.toml")).unwrap();
+        std::fs::write(project.path().join("rust-toolchain"), "1.90.0\n").unwrap();
+        assert_eq!(super::pinned_toolchain(project.path()).as_deref(), Some("1.90.0"));
     }
 }

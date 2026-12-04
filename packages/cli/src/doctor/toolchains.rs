@@ -62,11 +62,13 @@ pub(super) fn environment(definition: &Value, variable: impl Fn(&str) -> Option<
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    // Go keeps its build cache where GOCACHE says, else in the user cache directory (LOCALAPPDATA on Windows,
-    // XDG_CACHE_HOME or under HOME elsewhere), and fails without one. Only a granted variable set here reaches it.
-    // The go-public-api built-in gives it a private cache.
+    // Go keeps its build cache where GOCACHE says, else in the user cache directory (LOCALAPPDATA on Windows, under
+    // HOME on macOS, XDG_CACHE_HOME or under HOME elsewhere), and fails without one. Only a granted variable set here
+    // reaches it. The go-public-api built-in gives it a private cache.
     let locators: &[&str] = if cfg!(windows) {
         &["GOCACHE", "LOCALAPPDATA"]
+    } else if cfg!(target_os = "macos") {
+        &["GOCACHE", "HOME"]
     } else {
         &["GOCACHE", "XDG_CACHE_HOME", "HOME"]
     };
@@ -111,11 +113,14 @@ pub(super) fn granted<'a>(definition: &'a Value, variable: impl Fn(&str) -> Opti
     }
 }
 
-/// The toolchain a project's `rust-toolchain.toml` (or legacy `rust-toolchain`) file pins, if any.
+/// The toolchain a project's `rust-toolchain.toml` (or legacy `rust-toolchain`) file pins, if any: the nearest one in
+/// the project's directory or above it, as rustup finds it.
 pub(super) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
-    let text = ["rust-toolchain.toml", "rust-toolchain"]
-        .iter()
-        .find_map(|name| std::fs::read_to_string(project.join(name)).ok())?;
+    let text = project.ancestors().find_map(|directory| {
+        ["rust-toolchain", "rust-toolchain.toml"]
+            .iter()
+            .find_map(|name| std::fs::read_to_string(directory.join(name)).ok())
+    })?;
     let channel = text.lines().find_map(|line| {
         let (key, value) = line.split_once('=')?;
         if key.trim() != "channel" {
@@ -245,6 +250,9 @@ mod tests {
             toolchain_environment(&go(&[other, "USERPROFILE"]), everything).unwrap()["status"],
             "fail"
         );
+        // macOS keeps the cache under HOME, whatever XDG_CACHE_HOME says.
+        let xdg = toolchain_environment(&go(&["XDG_CACHE_HOME"]), everything).unwrap();
+        assert_eq!(xdg["status"] == "fail", !cfg!(all(unix, not(target_os = "macos"))), "{xdg}");
         // The built-in gives Go a private cache.
         assert_eq!(toolchain_environment(&json!({"extractor": "go-public-api"}), |_| None), None);
     }
@@ -322,6 +330,14 @@ mod tests {
         let empty = tempfile::tempdir().unwrap();
         let unset = |name: &str| (name == "RUSTUP_HOME").then(|| empty.path().to_string_lossy().into_owned());
         assert!(super::rustup_toolchain(&deps, Some("1.90.0".into()), unset).is_some());
+        std::fs::remove_file(project.path().join("rust-toolchain.toml")).unwrap();
+        // A pin above the project is the project's, unless one nearer replaces it.
+        let nested = project.path().join("crates/service");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(project.path().join("rust-toolchain.toml"), "[toolchain]\nchannel = \"1.89.0\"\n").unwrap();
+        assert_eq!(super::pinned_toolchain(&nested).as_deref(), Some("1.89.0"));
+        std::fs::write(nested.join("rust-toolchain.toml"), "[toolchain]\nchannel = \"1.88.0\"\n").unwrap();
+        assert_eq!(super::pinned_toolchain(&nested).as_deref(), Some("1.88.0"));
         std::fs::remove_file(project.path().join("rust-toolchain.toml")).unwrap();
         // A legacy file holds only the channel.
         std::fs::write(project.path().join("rust-toolchain"), "1.90.0\n").unwrap();

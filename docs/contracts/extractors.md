@@ -123,14 +123,22 @@ which was the only option before nested projects).
 
 The runner gives the extractor process a minimal, explicit environment:
 
-| Variable                             | Value                                                        |
-| ------------------------------------ | ------------------------------------------------------------ |
-| `LANG`, `LC_ALL`                     | `C.UTF-8`                                                    |
-| `TZ`                                 | `UTC`                                                        |
-| `PATH`, `SystemRoot` (Windows)       | The runner's own                                             |
-| Each name in `execution.environment` | The runner's own, when set                                   |
-| `PYTHONPATH` (custom extractors)     | See below                                                    |
-| `GIT_EXEC_PATH`, `GIT_TEMPLATE_DIR`  | The runner's own, only for a built-in that reads Git objects |
+| Variable                             | Value                                                          |
+| ------------------------------------ | -------------------------------------------------------------- |
+| `LANG`, `LC_ALL`                     | `C.UTF-8`                                                      |
+| `TZ`                                 | `UTC`                                                          |
+| `PATH`, `SystemRoot` (Windows)       | The runner's own                                               |
+| Each name in `execution.environment` | The runner's own, when set                                     |
+| `PYTHONPATH` (custom extractors)     | See below                                                      |
+| `GIT_EXEC_PATH`, `GIT_TEMPLATE_DIR`  | The runner's own, only for a built-in that reads Git objects   |
+| `TMPDIR`, `TMP`, `TEMP`              | A private directory the runner removes when the extractor ends |
+
+The temporary directory is new for each run of an extractor, inside the
+temporary directory that `execution.environment` grants or else the system's.
+The runner removes it however the extractor ends, including a timeout or
+cancellation that stops the extractor before it can clean up after itself, so a
+killed build tool leaves nothing behind. If the runner itself is killed, the
+next run removes the directory. Containerized runs keep the container's `/tmp`.
 
 Nothing else is inherited—no `HOME`, tokens, proxies, or loader hooks unless the
 definition explicitly lists them (aside from the runner's own preload for

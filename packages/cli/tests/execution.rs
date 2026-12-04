@@ -1256,6 +1256,49 @@ fn an_extractor_out_of_time_is_told_about_execution_timeout_ms() {
 }
 
 #[test]
+fn an_extractor_stopped_on_timeout_leaves_no_temporary_files() {
+    let repository = Repository::new("");
+    let marker = tempfile::tempdir().unwrap();
+    let said = marker.path().join("tmpdir");
+    // What a killed `go run` leaves: a build directory in the temporary directory.
+    let script = format!(
+        "mkdir \"$TMPDIR/go-build1\" && touch \"$TMPDIR/go-build1/main\" && printf %s \"$TMPDIR\" > '{}' && /bin/sleep 5",
+        said.display()
+    );
+    fs::write(
+        repository.path().join(".projections/slow.json"),
+        serde_json::to_vec(&json!({"id":"slow","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",script]},"execution":{"timeoutMs":2000}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let error = repository.runner().show("slow", "working-tree", None).unwrap_err();
+    assert!(format!("{error:#}").contains("timed out"), "{error:#}");
+    let temporary = fs::read_to_string(&said).unwrap();
+    assert!(
+        Path::new(&temporary).starts_with(std::env::temp_dir()) && temporary.contains("projections-extraction-"),
+        "{temporary}"
+    );
+    assert!(!Path::new(&temporary).exists(), "{temporary} is left behind");
+}
+
+#[test]
+fn an_extractor_out_of_disk_space_says_the_disk_is_full() {
+    let repository = Repository::new("");
+    fs::write(
+        repository.path().join(".projections/full.json"),
+        serde_json::to_vec(&json!({"id":"full","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c","echo 'write /tmp/go-build1/a: no space left on device' >&2; exit 1"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let error = repository.runner().show("full", "working-tree", None).unwrap_err();
+    let message = format!("{error:#}");
+    assert!(message.contains("The disk is full: "), "{message}");
+    assert!(message.contains("where the extractor's temporary files go"), "{message}");
+}
+
+#[test]
 fn built_in_defaults_stay_addressable_by_id_beside_authored_definitions() {
     let repository = Repository::new("");
     fs::write(repository.path().join("package.json"), r#"{"name":"fixture"}"#).unwrap();

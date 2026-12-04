@@ -31,7 +31,7 @@ const themes = {
     file: 'brand/social-preview.png',
     body: '#f6f5f2',
     glass: '#3dbfe2',
-    slogan: '#b0b2b6',
+    slogan: '#d0d2d6',
     backdrop: ['#0b0c0d', '#030404'],
     beam: '#d8f6ff',
     beamOpacity: 0.42,
@@ -42,7 +42,7 @@ const themes = {
     file: 'brand/social-preview-light.png',
     body: '#1a1b1c',
     glass: '#007798',
-    slogan: '#545559',
+    slogan: '#3a3b3e',
     backdrop: ['#c6c4bf', '#a9a7a1'],
     beam: '#f4fdff',
     beamOpacity: 0.8,
@@ -60,7 +60,7 @@ const type = {
   markScale: 7,
   gap: 46,
   wordmark: {weight: 700, size: 124, tracking: -0.025},
-  slogan: {weight: 400, size: 38, firstBaseline: 116, leading: 56},
+  slogan: {weight: 500, size: 60, firstBaseline: 112, leading: 72},
   lift: 12,
 }
 

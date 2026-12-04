@@ -1,5 +1,6 @@
 import path from 'node:path'
 import {glob, record} from '../shared.js'
+import {branches, labelled} from './conditions.js'
 import {code, inputs, native, slash, strings, type Package, type Project} from './model.js'
 import {alternatives, codeTarget, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
 import {typesVersionTargets} from './versions.js'
@@ -16,43 +17,6 @@ export interface Entry {
 }
 /** A subpath's entry point: the first of `relative` and then `fallbacks` (repository-relative) the program has. */
 type Resolve = (pkg: Package, subpath: string, relative: string, fallbacks?: string[]) => string
-
-/**
- * Whether a condition chooses a module format or its types rather than an environment: these don't label an entry.
- * The rest (`react-server`, `node`, `browser`, `development`) name environments that can see a different module.
- */
-const format = (condition: string): boolean =>
-  ['import', 'require', 'module', 'module-sync', 'default', 'types'].includes(condition) || condition.startsWith('types@')
-
-/** Targets a subpath reaches under some environment conditions (none for its default). */
-interface Branch {
-  conditions: string[]
-  targets: string[]
-}
-
-/**
- * The targets each set of environment conditions reaches, preferring `types` among the format conditions where a
- * condition object names it. TypeScript stops at the first matching key, so an environment condition after `types`
- * or `default` is never reached and adds nothing.
- */
-function branches(value: unknown, conditions: string[] = []): Branch[] {
-  if (typeof value === 'string') return [{conditions, targets: [value]}]
-  if (Array.isArray(value)) return value.flatMap(item => branches(item, conditions))
-  if (typeof value !== 'object' || value === null) return []
-  const object = value as Record<string, unknown>
-  const keys = Object.entries(object)
-  const types = object.types
-  const formats =
-    types !== undefined
-      ? branches(types, conditions)
-      : keys.filter(([key]) => format(key)).flatMap(([, item]) => branches(item, conditions))
-  const last = keys.findIndex(([key]) => key === 'types' || key === 'default')
-  const environments = keys
-    .slice(0, last === -1 ? undefined : last)
-    .filter(([key]) => !format(key))
-    .flatMap(([key, item]) => branches(item, [...conditions, key]))
-  return [...formats, ...environments]
-}
 
 /** A package's public subpaths and their targets, from `exports`, or `types`/`typings`. */
 function mappings(manifest: Record<string, unknown>): [string, unknown][] {
@@ -108,13 +72,9 @@ function addWildcard(
   throw new Error(`Package export wildcard ${code(target)} matched no program sources; set \`inputs.entrypoints\``)
 }
 
-const same = (one: Set<string>, other: Set<string>): boolean => one.size === other.size && [...one].every(file => other.has(file))
-
 /**
  * A package's entries. Format conditions (`import`, `require`) reaching different sources are combined under the
- * subpath, as are environment conditions when every condition reaches the same sources. Otherwise an environment
- * condition (`react-server`) whose sources differ from those of the conditions enclosing it (or the default) is its
- * own entry, labelled with its conditions: `./query (react-server)`.
+ * subpath, and environment conditions divide it into entries as `labelled` says.
  */
 function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: Package, layout: Layout[]): void {
   const exports = pkg.manifest.exports
@@ -151,22 +111,8 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
         const sources = files.get(concrete)
         return sources ? [{conditions, sources}] : []
       })
-      const push = (label: string, sources: Set<string>): void => {
+      for (const [label, sources] of labelled(concrete, reached)) {
         for (const file of sources) entries.push({pkg, subpath: label, file})
-      }
-      const [first] = reached
-      if (first && reached.every(surface => same(surface.sources, first.sources))) {
-        push(concrete, first.sources)
-        continue
-      }
-      for (const surface of reached) {
-        const enclosing = reached.filter(
-          other =>
-            other.conditions.length < surface.conditions.length &&
-            other.conditions.every((condition, index) => surface.conditions[index] === condition),
-        )
-        if (enclosing.some(other => same(other.sources, surface.sources))) continue
-        push(surface.conditions.length ? `${concrete} (${surface.conditions.join(', ')})` : concrete, surface.sources)
       }
     }
   }

@@ -36,6 +36,8 @@ export function linksOf(state: SchemaState, {nodes, tableSet, tableOf, columnNam
     if (isEnum(nodes.get(edge.to)) && (tableOf.has(edge.from) || tableSet.has(edge.from))) {
       // A column typed by an enum links to the enum's card.
       if (tableOf.has(edge.from)) addLink(edge.id, tableOf.get(edge.from)!, edge.to, edge.from, undefined, 'enum')
+      // A fold of tables types its tables' columns: the link runs from its header.
+      else if (isMassFold(edge.from)) addLink(edge.id, edge.from, edge.to, undefined, undefined, 'enum')
       continue
     }
     if (edge.kind === 'many-to-many') {

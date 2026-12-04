@@ -33,6 +33,13 @@
       "after": "fixtures/prisma-licensing-after.json"
     },
     {
+      "id": "prisma-partners",
+      "title": "Prisma: a partner program retired",
+      "description": "A link shortener retires its partner program: 14 tables and 2 enums leave together, and workspaces lose their partnersEnabled flag. A dozen or more tables removed together fold into one card, 14 tables removed, that opens in place; their foreign keys to workspaces and users are drawn once from it.",
+      "before": "fixtures/prisma-partners-before.json",
+      "after": "fixtures/prisma-partners-after.json"
+    },
+    {
       "id": "extensions",
       "title": "Postgres extensions beside the tables",
       "description": "Extensions are entities of their own, drawn as tags below the tables: citext is upgraded and pg_trgm arrives.",

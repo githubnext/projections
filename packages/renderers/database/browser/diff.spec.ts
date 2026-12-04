@@ -10,7 +10,7 @@ import type {Extraction} from '@githubnext/projections-schemas'
  * draws the same boxes. Set `PROJECTIONS_DIFF_SCREENSHOTS` to a directory to
  * save every comparison's diff in light and dark at the project's width.
  */
-const comparisons = ['prisma-shop', 'django-library', 'organizations', 'cleanup']
+const comparisons = ['prisma-shop', 'django-library', 'organizations', 'cleanup', 'prisma-partners']
 const shots = process.env.PROJECTIONS_DIFF_SCREENSHOTS
 
 for (const name of comparisons) {

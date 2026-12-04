@@ -57,7 +57,7 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
     items.extend(toolchains::rustup_toolchain(
         definition,
         toolchains::pinned_toolchain(&project),
-        variable,
+        toolchains::granted(definition, variable),
     ));
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));

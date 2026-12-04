@@ -100,6 +100,17 @@ pub(super) fn environment(definition: &Value, variable: impl Fn(&str) -> Option<
     })
 }
 
+/// The extractor's view of `variable`: only what the definition grants, except the home directory,
+/// which rustup finds from the account when the variable isn't there.
+pub(super) fn granted<'a>(definition: &'a Value, variable: impl Fn(&str) -> Option<String> + 'a) -> impl Fn(&str) -> Option<String> + 'a {
+    move |name| {
+        let grants = definition["execution"]["environment"].as_array();
+        (["HOME", "USERPROFILE"].contains(&name) || grants.is_some_and(|grants| grants.iter().any(|grant| grant == name)))
+            .then(|| variable(name))
+            .flatten()
+    }
+}
+
 /// The toolchain a project's `rust-toolchain.toml` (or legacy `rust-toolchain`) file pins, if any.
 pub(super) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
     let text = ["rust-toolchain.toml", "rust-toolchain"]
@@ -124,7 +135,8 @@ pub(super) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
 /// Whether the rustup toolchain a Cargo built-in runs is installed in the rustup home
 /// `variable` locates (`RUSTUP_HOME`, else `.rustup` in the home directory), read from its
 /// toolchains directory: extractions never install one. The toolchain is `rust-public-api`'s
-/// `inputs.toolchain`, else the one the project `pinned`. Nothing to say without a rustup
+/// `inputs.toolchain`, else `RUSTUP_TOOLCHAIN`, else the one the project `pinned`. `variable`
+/// reads the extractor's environment. Nothing to say without a rustup
 /// home, or without a toolchain named.
 pub(super) fn rustup_toolchain(definition: &Value, pinned: Option<String>, variable: impl Fn(&str) -> Option<String>) -> Option<Value> {
     if !["rust-public-api", "cargo-dependencies"].contains(&definition["extractor"].as_str().unwrap_or_default()) {
@@ -137,9 +149,11 @@ pub(super) fn rustup_toolchain(definition: &Value, pinned: Option<String>, varia
     {
         return None;
     }
-    let (toolchain, named) = match definition["inputs"]["toolchain"].as_str() {
-        Some(toolchain) => (toolchain.to_owned(), "inputs.toolchain"),
-        None => (pinned?, "the project's rust-toolchain.toml"),
+    // rustup's own order: the extractor's override, then RUSTUP_TOOLCHAIN, then the project's pin.
+    let (toolchain, named) = match (definition["inputs"]["toolchain"].as_str(), variable("RUSTUP_TOOLCHAIN")) {
+        (Some(toolchain), _) => (toolchain.to_owned(), "inputs.toolchain"),
+        (None, Some(toolchain)) => (toolchain, "RUSTUP_TOOLCHAIN"),
+        (None, None) => (pinned?, "the project's rust-toolchain.toml"),
     };
     let toolchain = toolchain.as_str();
     // A rustup home set explicitly is where the toolchain must be; the default one, only if rustup is there at all.
@@ -312,5 +326,34 @@ mod tests {
         // A legacy file holds only the channel.
         std::fs::write(project.path().join("rust-toolchain"), "1.90.0\n").unwrap();
         assert_eq!(super::pinned_toolchain(project.path()).as_deref(), Some("1.90.0"));
+    }
+
+    #[test]
+    fn the_rustup_check_reads_the_toolchain_and_home_the_extractor_gets() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join(".rustup/toolchains/1.91.0-x86_64-unknown-linux-gnu")).unwrap();
+        let custom = tempfile::tempdir().unwrap();
+        let shell = |name: &str| match name {
+            "HOME" | "USERPROFILE" => Some(home.path().to_string_lossy().into_owned()),
+            "RUSTUP_HOME" => Some(custom.path().to_string_lossy().into_owned()),
+            "RUSTUP_TOOLCHAIN" => Some("1.91.0".into()),
+            _ => None,
+        };
+        let deps = |grants: &[&str]| json!({"extractor": "cargo-dependencies", "execution": {"environment": grants}});
+        // Granted only HOME, the extractor uses ~/.rustup and the project's pin, whatever this shell says.
+        let home_only = deps(&["HOME", "USERPROFILE"]);
+        let pinned = |pin: &str| super::rustup_toolchain(&home_only, Some(pin.into()), super::granted(&home_only, shell));
+        assert_eq!(pinned("1.91.0"), None);
+        assert!(pinned("1.90.0").is_some());
+        // A granted RUSTUP_TOOLCHAIN comes before the pin.
+        let toolchain = deps(&["HOME", "USERPROFILE", "RUSTUP_TOOLCHAIN"]);
+        assert_eq!(
+            super::rustup_toolchain(&toolchain, Some("1.90.0".into()), super::granted(&toolchain, shell)),
+            None
+        );
+        // A granted RUSTUP_HOME is where the toolchain must be.
+        let custom_home = deps(&["HOME", "USERPROFILE", "RUSTUP_HOME"]);
+        let missing = super::rustup_toolchain(&custom_home, Some("1.91.0".into()), super::granted(&custom_home, shell));
+        assert!(missing.is_some());
     }
 }

@@ -188,7 +188,11 @@ export function ValueList({
         const id = item.entityId
         const value =
           change === 'modified' && item.was !== undefined ? (
-            <ValueText before={text(item.was)} after={text(item.label)} />
+            // Said in words, as a marked item is: the status, then what it was and is.
+            <>
+              <span className="sr-only">{statusLabels.modified}: </span>
+              <ValueText before={text(item.was)} after={text(item.label)} />
+            </>
           ) : change === 'unchanged' ? (
             text(item.label)
           ) : (

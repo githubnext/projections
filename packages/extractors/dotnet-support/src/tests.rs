@@ -147,6 +147,10 @@ fn installed_helper_runs_prebuilt_without_restoring_or_building_it() {
     assert_eq!(commands[0], "nuget");
     let build = &runs[2];
     assert!(build[2].ends_with("App.csproj"));
+    assert!(build.contains(&NO_AUDIT.to_owned()), "{build:?}");
+    // Build output goes outside the checkout, so a stopped run leaves nothing there.
+    let artifacts = &build[build.iter().position(|arg| arg == "--artifacts-path").unwrap() + 1];
+    assert!(!Path::new(artifacts).starts_with(&fixture.0), "{artifacts}");
     assert!(
         DESIGN_TIME.iter().all(|flag| build.contains(&flag.to_string())),
         "the public API build reports its compiler invocation: {build:?}"

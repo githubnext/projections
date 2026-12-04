@@ -24,7 +24,10 @@ The user guide is
 - The package's Swift toolchain, 5.9 or newer (`dump-symbol-graph` with
   extension block symbols); verified with Swift 6.4.2 (Xcode 27.2). It never
   installs a toolchain.
-- `--trust`: building runs the package's build tool plugins and macros.
+- `--trust`: building runs the package's build tool plugins and macros. When
+  `dump-symbol-graph` fails but has written the graph of every module the
+  extraction reads (on Linux SwiftPM can't emit one for the test modules it
+  synthesizes), the extraction uses them and records the failure as a warning.
   Importing `symbolGraphPath` needs no trust.
 - Symbol graph format 0.x; another major version fails rather than being
   misread.

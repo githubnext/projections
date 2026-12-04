@@ -35,7 +35,7 @@ pub(crate) fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Valu
             .any(|a| a.starts_with("-out") || a.starts_with("-chdir") || a == "-destroy"),
         "inputs.planArguments may not choose the plan file, the directory or a destroy plan"
     );
-    let scratch = Scratch::new(root, "terraform")?;
+    let scratch = Scratch::temporary("terraform")?;
     let plan = scratch.0.join("projections.tfplan");
     // Materialized revisions omit ignored files: use the working checkout's initialized
     // providers and modules, as installed packages are, unless the definition grants its own.

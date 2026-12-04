@@ -25,6 +25,7 @@ export type MassStatus = 'removed' | 'added'
 export interface MassFold {
   /** The fold card's row ID (`massFoldPrefix`). */
   id: string
+  /** Whether its items were removed or added: the card's status, and so its style. */
   status: MassStatus
   /** The folded items' kind, which the card takes. */
   kind: string
@@ -43,6 +44,7 @@ export interface MassFold {
 
 /** A model with its mass changes folded (`foldMassChanges`), and what each fold stands for. */
 export interface MassFolded<X extends Extraction = Extraction> {
+  /** The model with each fold's card and links in place of what they stand for, steps included. */
   model: ComparisonModel<X>
   /** Each fold, by its card's ID; empty when nothing folds (and `model` is the one passed). */
   folds: ReadonlyMap<string, MassFold>

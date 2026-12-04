@@ -47,3 +47,16 @@ test("a built-in renderer's projection says the renderers couldn't load; a resol
   assert.equal(withCatalogFailure(custom, {bundle: 'r/dist'}, 'offline'), custom)
   assert.deepEqual(withCatalogFailure({notice: 'none'}, 'graph', undefined), {notice: 'none'})
 })
+
+test('a request that throws before it returns a promise fails like one that rejects', async () => {
+  const catalog = rendererCatalog(() => {
+    throw new Error('no base URL')
+  })
+  const result = await catalog.load()
+  assert.equal(result.failure, 'no base URL')
+  assert.equal(typeof result.retry, 'function')
+})
+
+test('the notice drops trailing dots and spaces from the reason', () => {
+  assert.equal(catalogFailureNotice('Offline. . \t'), "The renderers couldn't load (Offline). Showing the built-in table view.")
+})

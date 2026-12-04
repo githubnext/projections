@@ -40,17 +40,20 @@ export function rendererCatalog(
   const catalog: RendererCatalog = {
     load() {
       if (loaded) return Promise.resolve({renderers: loaded})
-      pending ??= request().then(
-        renderers => {
-          loaded = renderers
-          for (const listener of listeners) listener(renderers)
-          return {renderers}
-        },
-        (error: unknown) => {
-          pending = undefined
-          return {failure: error instanceof Error ? error.message : String(error), retry: () => catalog.load()}
-        },
-      )
+      // Inside the chain, so a request that throws before it returns a promise fails like one that rejects.
+      pending ??= Promise.resolve()
+        .then(request)
+        .then(
+          renderers => {
+            loaded = renderers
+            for (const listener of listeners) listener(renderers)
+            return {renderers}
+          },
+          (error: unknown) => {
+            pending = undefined
+            return {failure: error instanceof Error ? error.message : String(error), retry: () => catalog.load()}
+          },
+        )
       return pending
     },
     get loaded() {
@@ -68,7 +71,9 @@ export function rendererCatalog(
 
 /** Build the fallback notice shown for a projection when the renderer catalog fails to load. */
 export function catalogFailureNotice(failure: string): string {
-  return `The renderers couldn't load (${failure.replace(/[.\s]+$/u, '')}). Showing the built-in table view.`
+  let reason = failure.trimEnd()
+  while (reason.endsWith('.')) reason = reason.slice(0, -1).trimEnd()
+  return `The renderers couldn't load (${reason}). Showing the built-in table view.`
 }
 
 /** Return the loaded renderers from `result`, or an empty list if loading failed. */

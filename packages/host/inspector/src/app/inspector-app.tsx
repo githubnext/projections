@@ -133,12 +133,15 @@ export function InspectorApp({
     runnable,
     definitionRevision,
   })
+  // The viewer never shows a path (`mentionsPath`): a catalog failure that names one still says the renderers couldn't load.
+  const shownFailure =
+    chrome === 'viewer' && rendererFailure !== undefined && mentionsPath(rendererFailure) ? "the server didn't serve them" : rendererFailure
   const {pair, comparison, builtins, setRendererVersions} = useComparison({
     api,
     engine,
     rules,
     renderers,
-    rendererFailure,
+    rendererFailure: shownFailure,
     customRendererBase,
     rows,
     definitionRevision,

@@ -77,10 +77,13 @@ export interface InspectorAssets {
 
 /** `assets`' built-in renderers as a catalog result: a list is its renderers, and a rejection is a failure to retry. */
 function loadCatalog(assets: InspectorAssets): Promise<RendererCatalogResult> {
-  return assets.renderers().then(
-    answer => ('failure' in answer || 'renderers' in answer ? answer : {renderers: answer}),
-    (error: unknown) => ({failure: error instanceof Error ? error.message : String(error), retry: () => loadCatalog(assets)}),
-  )
+  // Inside the chain, so a host's `renderers` that throws before it returns a promise fails like one that rejects.
+  return Promise.resolve()
+    .then(() => assets.renderers())
+    .then(
+      answer => ('failure' in answer || 'renderers' in answer ? answer : {renderers: answer}),
+      (error: unknown) => ({failure: error instanceof Error ? error.message : String(error), retry: () => loadCatalog(assets)}),
+    )
 }
 
 /** The assets as the Inspector's build lays them out under `base` (by default, beside the page). */
@@ -282,7 +285,7 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
       // A viewer's server presents a repository, never fixtures, and doesn't answer for them.
       const fixtures = options.chrome === 'viewer' ? null : await api.fixtures()
       if (fixtures) {
-        const context = {api, engine, rules, builtins: await builtins}
+        const context = {api, engine, rules, builtins: await builtins, rendererFailure: await rendererFailure}
         const store = new FixturesStore(context, fixtures)
         void store.watch()
         const stop = () => store.stop()

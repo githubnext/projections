@@ -39,8 +39,9 @@ function branches(value: unknown, conditions: string[] = []): Branch[] {
   if (typeof value === 'string') return [{conditions, targets: [value]}]
   if (Array.isArray(value)) return value.flatMap(item => branches(item, conditions))
   if (typeof value !== 'object' || value === null) return []
-  const keys = Object.entries(value as Record<string, unknown>)
-  const types = (value as Record<string, unknown>).types
+  const object = value as Record<string, unknown>
+  const keys = Object.entries(object)
+  const types = object.types
   const formats =
     types !== undefined
       ? branches(types, conditions)
@@ -146,13 +147,16 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
     }
     const all = [...surfaces.values()].toSorted((one, other) => one.conditions.length - other.conditions.length)
     for (const concrete of new Set(all.flatMap(surface => [...surface.files.keys()]))) {
-      const reached = all.filter(surface => surface.files.has(concrete))
-      const files = (surface: (typeof all)[number]): Set<string> => surface.files.get(concrete)!
+      const reached = all.flatMap(({conditions, files}) => {
+        const sources = files.get(concrete)
+        return sources ? [{conditions, sources}] : []
+      })
       const push = (label: string, sources: Set<string>): void => {
         for (const file of sources) entries.push({pkg, subpath: label, file})
       }
-      if (reached.every(surface => same(files(surface), files(reached[0]!)))) {
-        push(concrete, files(reached[0]!))
+      const [first] = reached
+      if (first && reached.every(surface => same(surface.sources, first.sources))) {
+        push(concrete, first.sources)
         continue
       }
       for (const surface of reached) {
@@ -161,8 +165,8 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
             other.conditions.length < surface.conditions.length &&
             other.conditions.every((condition, index) => surface.conditions[index] === condition),
         )
-        if (enclosing.some(other => same(files(other), files(surface)))) continue
-        push(surface.conditions.length ? `${concrete} (${surface.conditions.join(', ')})` : concrete, files(surface))
+        if (enclosing.some(other => same(other.sources, surface.sources))) continue
+        push(surface.conditions.length ? `${concrete} (${surface.conditions.join(', ')})` : concrete, surface.sources)
       }
     }
   }

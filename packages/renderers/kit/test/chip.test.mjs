@@ -13,7 +13,7 @@ test('a chip is a dot, a monospace label and trailing content, in that order', (
   const markup = chip({label: 'bash', dot: 'var(--projections-chart-1)', children: '×3', tone: 'quiet'})
   assert.match(
     markup,
-    /^<span class="pk-chip"><span class="pk-chip-body"><span class="pk-chip-dot" data-projections-category="var\(--projections-chart-1\)" style="background:var\(--projections-chart-1\)" aria-hidden="true"><\/span><span class="pk-chip-label pk-label" data-projections-identifier="" data-projections-tone="quiet">bash<\/span><span class="pk-chip-trailing pk-label">×3<\/span><\/span><\/span>$/u,
+    /^<span class="pk-chip" data-projections-surface="chip"><span class="pk-chip-body"><span class="pk-chip-dot" data-projections-category="var\(--projections-chart-1\)" style="background:var\(--projections-chart-1\)" aria-hidden="true"><\/span><span class="pk-chip-label pk-label" data-projections-identifier="" data-projections-tone="quiet">bash<\/span><span class="pk-chip-trailing pk-label">×3<\/span><\/span><\/span>$/u,
   )
   assert.doesNotMatch(chip({label: 'Reads files', font: 'text'}), /data-projections-identifier/u)
   // Without its own emphasis a chip follows the item around it.
@@ -34,12 +34,12 @@ test('a changed chip is painted in its hue, or only signed and said when it leav
 test('a selectable chip is a part, or a unit of its own', () => {
   assert.match(
     chip({label: 'x', id: 'tool:x', onSelect: () => undefined}),
-    /^<button type="button" class="pk-chip pk-part" data-entity-id="tool:x"/u,
+    /^<button type="button" class="pk-chip pk-part" data-projections-surface="chip" data-entity-id="tool:x"/u,
   )
   const unit = chip({label: 'x', id: 'tool:x', onSelect: () => undefined, unit: true, selected: true})
   assert.match(
     unit,
-    /^<button type="button" class="pk-chip selected" data-entity-id="tool:x" data-projections-unit="" aria-pressed="true">/u,
+    /^<button type="button" class="pk-chip selected" data-projections-surface="chip" data-entity-id="tool:x" data-projections-unit="" aria-pressed="true">/u,
   )
 })
 
@@ -48,16 +48,16 @@ test("a chip with a status reserves its tab's width and hangs the tab under it, 
   const shown = chip({label: 'ls', change: 'added', status, emphasis: 1})
   assert.match(
     shown,
-    /^<span class="pk-chip"[^>]*><span class="pk-chip-reserve" aria-hidden="true"><span class="pk-status-tab-room" aria-hidden="true"><span class="pk-status-tab pk-region" data-change="added"/u,
+    /^<span class="pk-chip"[^>]*><span class="pk-chip-reserve" aria-hidden="true"><span class="pk-status-tab-room" aria-hidden="true" data-projections-surface="status"><span class="pk-status-tab pk-region" data-change="added"/u,
   )
   assert.match(
     shown,
-    /<\/span><span class="pk-status-tab-room" aria-hidden="true"><span class="pk-status-tab pk-region" data-change="added" style="opacity:1">/u,
+    /<\/span><span class="pk-status-tab-room" aria-hidden="true" data-projections-surface="status"><span class="pk-status-tab pk-region" data-change="added" style="opacity:1">/u,
   )
   // At an endpoint the tab is gone but its width is still reserved, so the chip keeps one width.
   const settled = chip({label: 'ls', change: 'added', status, emphasis: 0, paint: false})
   assert.match(settled, /pk-chip-reserve.*pk-status-tab pk-region/su)
-  assert.match(settled, /<span class="pk-status-tab-room" aria-hidden="true"><\/span><\/span>$/u)
+  assert.match(settled, /<span class="pk-status-tab-room" aria-hidden="true" data-projections-surface="status"><\/span><\/span>$/u)
 })
 
 test('chips are a list, with room for status tabs when asked', () => {

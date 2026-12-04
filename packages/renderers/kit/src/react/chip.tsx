@@ -7,6 +7,7 @@ import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
 import {useSelectable} from './shell/frame.js'
+import {surfaceMark} from '../surfaces.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -102,6 +103,7 @@ export function Chip({
   const style: Record<string, number> | undefined = emphasis === undefined ? undefined : {'--emphasis': emphasis}
   const attributes = {
     className: classes,
+    ...surfaceMark('chip'),
     ...(painted ? {'data-change': change} : {}),
     ...(changed ? {'data-chip-change': change} : {}),
     ...(id !== undefined ? {'data-entity-id': id} : {}),

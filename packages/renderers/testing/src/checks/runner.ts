@@ -12,6 +12,7 @@ import {dashChecks} from './dashes.js'
 import {edgeChecks} from './edges.js'
 import {labelChecks} from './labels.js'
 import {craftChecks} from './craft.js'
+import {surfaceChecks} from './surfaces.js'
 
 /** The comparison modes a renderer declared, in preference order (the SDK's default when it declares none). */
 export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly ComparisonMode[] {
@@ -29,6 +30,7 @@ const run: Checks = {
   ...edgeChecks,
   ...labelChecks,
   ...craftChecks,
+  ...surfaceChecks,
 }
 
 /** Runs the checks in order against one subject. A failure to load or measure fails that check, not the run. */

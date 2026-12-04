@@ -22,6 +22,7 @@ import {
   entityTexts,
   identifierFonts,
   linkRoutes,
+  uncheckedSurfaces,
   craft,
   entitySamples,
   hoveredEntities,
@@ -75,6 +76,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   pixels: () => offPixelChildren(),
   lines: () => hiddenLines(),
   routes: () => linkRoutes(),
+  surfaces: () => uncheckedSurfaces(),
   craft: () => craft(),
 }
 

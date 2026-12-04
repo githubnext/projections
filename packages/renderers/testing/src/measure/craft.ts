@@ -1,5 +1,5 @@
 // What a person sees at a glance in each unit: boxed values, boxes that touch, tables whose cells repeat their headings,
-// lines with more than one emphasis, and card status outside a footer band (probe call `craft`). The craft checks read it.
+// lines with more than one emphasis, and card status outside the kit's status primitives (probe call `craft`). The craft checks read it.
 import type {CraftReport} from '../types.js'
 import {familyHues} from './accents/hues.js'
 import {describe} from './paint.js'
@@ -25,7 +25,7 @@ function textLength(unit: Element): number {
 
 /**
  * Each top-level unit's craft measurements, outermost units only, the document's tables that repeat their headings, and
- * its card status that no footer band holds.
+ * its card status that no kit band, status cell or chip holds.
  */
 export function craft(root: Element = document.body): CraftReport {
   const units = [...root.querySelectorAll(unitSelector)].filter(unit => !unit.parentElement?.closest(unitSelector) && shown(unit))

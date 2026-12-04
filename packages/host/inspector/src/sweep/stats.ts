@@ -24,18 +24,29 @@ export interface ColumnStats {
   swept: number
   /** Changes it changed on, apart from those where only versions moved. */
   changed: number
+  /** Of those, the bot changes: each counts a quarter as much when ranking. */
+  bots: number
+  /** `changed`, with each bot change a quarter of a change. */
+  weighted: number
   /** Changes where only versions moved: a dependency or action bump, not a change in what it shows. */
   versionOnly: number
   failed: number
   /** The median change count among the changes it showed something on. */
   median: number
-  /** `noisy`: changes on nearly every change; `rare`: only on a few, structural ones; `quiet`: never. */
+  /** `noisy`: changes on nearly every change; `rare`: only on a few, structural ones; `quiet`: never, or only on bot changes. */
   signal: 'noisy' | 'rare' | 'steady' | 'quiet' | 'unknown'
 }
 
 /** Below this many swept changes, a projection's signal isn't judged. */
 const JUDGED_FROM = 4
+/** How much a bot change counts when ranking, as a share of another change (`BOT_SHARE` in the CLI's signal.rs). */
+const BOT_WEIGHT = 1 / 4
 
+/**
+ * How a projection fared across a sweep, judged as `explore --sweep` judges it (packages/cli/src/sweep/signal.rs):
+ * a change that only moved versions doesn't count, and a bot change counts a quarter; once enough other changes were
+ * judged, changing only on bot changes is quiet.
+ */
 export function columnStats(projection: string, cells: readonly SweepCell[]): ColumnStats {
   const mine = cells.filter(cell => cell.projection === projection)
   const changed = mine.filter(cell => cell.status === 'changed' && !cell.versionOnly)
@@ -43,24 +54,42 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
   const counts = changed.map(cell => cell.changes ?? 0).toSorted((a, b) => a - b)
   const middle = Math.floor(counts.length / 2)
   const median = counts.length === 0 ? 0 : counts.length % 2 ? counts[middle]! : (counts[middle - 1]! + counts[middle]!) / 2
-  const judged = mine.filter(cell => cell.status !== 'failed').length
-  const ratio = judged ? changed.length / judged : 0
+  const judgedCells = mine.filter(cell => cell.status !== 'failed')
+  const judged = judgedCells.length
+  const weight = (cell: SweepCell) => (cell.bot ? BOT_WEIGHT : 1)
+  const bots = changed.filter(cell => cell.bot).length
+  const others = judged - judgedCells.filter(cell => cell.bot).length
+  const weighted = changed.reduce((sum, cell) => sum + weight(cell), 0)
+  const of = judgedCells.reduce((sum, cell) => sum + weight(cell), 0)
+  const ratio = of ? weighted / of : 0
   const signal =
-    judged < JUDGED_FROM ? 'unknown' : changed.length === 0 ? 'quiet' : ratio >= 0.8 ? 'noisy' : ratio <= 0.25 ? 'rare' : 'steady'
-  return {swept: mine.length, changed: changed.length, versionOnly, failed: mine.length - judged, median, signal}
+    judged < JUDGED_FROM
+      ? 'unknown'
+      : changed.length === 0 || (changed.length === bots && others >= JUDGED_FROM)
+        ? 'quiet'
+        : ratio >= 0.8
+          ? 'noisy'
+          : ratio <= 0.25
+            ? 'rare'
+            : 'steady'
+  return {swept: mine.length, changed: changed.length, bots, weighted, versionOnly, failed: mine.length - judged, median, signal}
 }
 
 /** A column's summary and hint, in words. */
 export function statsText(stats: ColumnStats): {summary: string; hint?: string} {
   const summary = `Changed in ${stats.changed} of ${plural(stats.swept, 'change')}${
     stats.changed ? ` · median ${plural(stats.median, 'change')}` : ''
-  }${stats.versionOnly ? ` · only versions on ${stats.versionOnly}` : ''}${stats.failed ? ` · failed on ${stats.failed}` : ''}`
+  }${stats.bots ? ` · ${plural(stats.bots, 'bot update')}` : ''}${stats.versionOnly ? ` · only versions on ${stats.versionOnly}` : ''}${
+    stats.failed ? ` · failed on ${stats.failed}` : ''
+  }`
   const hint = {
     noisy: 'Changes on nearly every change; may be noisy',
     rare: 'Rarely changes; shows up for structural work',
-    quiet: stats.versionOnly
-      ? 'Only versions changed here (dependency or action bumps)'
-      : "Didn't change here; may not suit this repository",
+    quiet: stats.bots
+      ? 'Changed only on bot updates here'
+      : stats.versionOnly
+        ? 'Only versions changed here (dependency or action bumps)'
+        : "Didn't change here; may not suit this repository",
     steady: undefined,
     unknown: undefined,
   }[stats.signal]
@@ -75,7 +104,7 @@ export function bySignal(rows: readonly SweepProjection[], cells: readonly Sweep
   return rows.toSorted(
     (a, b) =>
       rank(a) - rank(b) ||
-      columnStats(b.projection, cells).changed - columnStats(a.projection, cells).changed ||
+      columnStats(b.projection, cells).weighted - columnStats(a.projection, cells).weighted ||
       a.projection.localeCompare(b.projection),
   )
 }

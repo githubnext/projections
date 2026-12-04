@@ -200,9 +200,17 @@ adopt.
    with `changes`, `steps` and `counts` by kind). Ready rows come best first,
    each with its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never) or `unknown` (fewer than four changes swept). A
-   cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. On a busy repository, the last 20 merges may span only hours, leaving every
+   more), `quiet` (never, or only on bot changes) or `unknown` (fewer than
+   four changes swept). A cell marked `versionOnly` changed only versions (a
+   dependency or action bump, or a lockfile update that only moved transitive
+   packages) and doesn't count as a change. Only a projection whose definition
+   lists its version attributes in `presentation.versionAttributes` can be
+   version-only; explore fills it in for the built-in dependency and GitHub
+   Actions projections. A custom projection whose versions are what it shows
+   leaves it out and always counts them. A
+   change marked `bot` (Renovate, Dependabot, a release bot; `botChanges`
+   counts them) counts a quarter as much. Both affect only the ranking, never
+   extractions, comparisons or pictures. On a busy repository, the last 20 merges may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.

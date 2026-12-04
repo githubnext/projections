@@ -105,6 +105,13 @@ matrix results in more than one run per job (`2 jobs · 7 runs`).
   "inputs": {
     "workflowPath": ".github/workflows/ci.yml"
   },
+  "presentation": {
+    "versionAttributes": [
+      "ref",
+      "uses",
+      "image"
+    ]
+  },
   "renderer": "github-actions",
   "title": "GitHub Actions jobs"
 }

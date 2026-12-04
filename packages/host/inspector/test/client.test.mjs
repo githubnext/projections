@@ -252,7 +252,16 @@ test('sweep columns summarize how often a projection changed and order by signal
     ...changes.map((after, index) => cell('deps', after, index < 2 ? 1 + index : 0)),
     ...changes.map(after => cell('quiet', after, 0)),
   ]
-  assert.deepEqual(columnStats('files', cells), {swept: 5, changed: 5, versionOnly: 0, failed: 0, median: 2, signal: 'noisy'})
+  assert.deepEqual(columnStats('files', cells), {
+    swept: 5,
+    changed: 5,
+    bots: 0,
+    weighted: 5,
+    versionOnly: 0,
+    failed: 0,
+    median: 2,
+    signal: 'noisy',
+  })
   assert.equal(columnStats('schema', cells).signal, 'rare')
   assert.equal(columnStats('deps', cells).median, 1.5)
   assert.equal(columnStats('deps', cells).signal, 'steady')
@@ -279,12 +288,37 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.equal(counts.get('c'), undefined)
   // A change that only moved versions (a dependency or action bump) isn't a change in what it shows.
   const bumped = changes.map((after, index) => ({...cell('actions', after, index < 2 ? 1 : 0), versionOnly: index < 2}))
-  assert.deepEqual(columnStats('actions', bumped), {swept: 5, changed: 0, versionOnly: 2, failed: 0, median: 0, signal: 'quiet'})
+  assert.deepEqual(columnStats('actions', bumped), {
+    swept: 5,
+    changed: 0,
+    bots: 0,
+    weighted: 0,
+    versionOnly: 2,
+    failed: 0,
+    median: 0,
+    signal: 'quiet',
+  })
   assert.deepEqual(statsText(columnStats('actions', bumped)), {
     summary: 'Changed in 0 of 5 changes · only versions on 2',
     hint: 'Only versions changed here (dependency or action bumps)',
   })
   assert.equal(signalCounts({cells: bumped, projections: [{projection: 'actions', status: 'ready'}]}).size, 0)
+
+  // A bot change counts a quarter, as explore --sweep counts it: changing on 7 bot bumps and 1 of 13 other changes is
+  // rare, and changing only on the bumps is quiet.
+  const swept = (projection, otherChanged, botChanged) => [
+    ...Array.from({length: 13}, (_, index) => cell(projection, `h${index}`, index < otherChanged ? 1 : 0)),
+    ...Array.from({length: 7}, (_, index) => ({...cell(projection, `b${index}`, index < botChanged ? 1 : 0), bot: true})),
+  ]
+  const busy = columnStats('deps', swept('deps', 1, 7))
+  assert.deepEqual([busy.changed, busy.bots, busy.weighted, busy.signal], [8, 7, 2.75, 'rare'])
+  const botted = columnStats('deps', swept('deps', 0, 7))
+  assert.equal(botted.signal, 'quiet')
+  assert.deepEqual(statsText(botted), {
+    summary: 'Changed in 7 of 20 changes · median 1 change · 7 bot updates',
+    hint: 'Changed only on bot updates here',
+  })
+  assert.equal(columnStats('deps', swept('deps', 13, 0)).signal, 'noisy')
 })
 
 test('choices are named for people: the ref, the commit subject and age, never a bare commit when the runner knows it', async () => {

@@ -3,7 +3,10 @@
 //! the shared cache, and each change's cells reported as soon as both of its
 //! revisions are done.
 
-use super::{Cache, Cell, Change, Request};
+use super::{
+    Cache, Cell, Change, Request,
+    versions::{attributes, version_only},
+};
 use crate::{
     artifact,
     runtime::{Prepared, Runner, TrustRequired},
@@ -20,8 +23,9 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?}`,
-/// `stderr` being the end of a failed extractor's stderr.
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?,
+/// versionOnly?, bot?}`, `stderr` being the end of a failed extractor's stderr, `versionOnly` marking a change that
+/// only moved versions ([`super::versions`]) and `bot` one a bot made ([`super::bots`]).
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<()> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
@@ -209,7 +213,10 @@ impl Sweep<'_> {
 
     /// One projection on one change: its comparison, or why it failed.
     fn cell(&self, id: &str, definition: &Prepared, change: &Change) -> Cell {
-        let base = json!({"projection": id, "before": change.before, "after": change.after});
+        let mut base = json!({"projection": id, "before": change.before, "after": change.after});
+        if change.bot {
+            base["bot"] = json!(true);
+        }
         let (before, after) = match (
             self.extraction(id, definition, &change.before),
             self.extraction(id, definition, &change.after),
@@ -219,7 +226,7 @@ impl Sweep<'_> {
         };
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()) {
             Ok(comparison) => {
-                let versions = version_only(&comparison, &before, &after);
+                let versions = version_only(&attributes(&definition.definition), &comparison, &before, &after);
                 let mut cell = compared(base, comparison);
                 if versions {
                     cell.value["versionOnly"] = json!(true);
@@ -241,49 +248,6 @@ fn compared(mut value: Value, comparison: Value) -> Cell {
     Cell {
         value,
         comparison: (changes > 0).then(|| Arc::new(comparison)),
-    }
-}
-
-/// Whether every change a comparison found only moved version strings, as a
-/// dependency or action bump does (`v4` to `v5`, `1.2.3` to `1.3.0`, one
-/// pinned commit to another): items modified, none added, removed or renamed,
-/// and each the same once its versions are masked.
-pub(super) fn version_only(comparison: &Value, before: &Value, after: &Value) -> bool {
-    let Some(changes) = comparison["comparison"]["changes"].as_array().filter(|changes| !changes.is_empty()) else {
-        return false;
-    };
-    fn item<'a>(document: &'a Value, change: &Value, side: &str) -> Option<&'a Value> {
-        let id = change[side][0].as_str()?;
-        let collection = change["collection"].as_str()?;
-        document["extraction"][collection].as_array()?.iter().find(|item| item["id"] == id)
-    }
-    changes.iter().all(|change| {
-        change["status"] == "modified"
-            && matches!(
-                (item(before, change, "before"), item(after, change, "after")),
-                (Some(old), Some(new)) if masked(old) == masked(new)
-            )
-    })
-}
-
-/// An item with every version-like string masked and its evidence left out.
-fn masked(item: &Value) -> Value {
-    static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text.
-        regex::Regex::new(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\bv?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b")
-            .expect("a valid pattern")
-    });
-    match item {
-        Value::String(text) => Value::String(VERSION.replace_all(text, "<version>").into_owned()),
-        Value::Array(items) => Value::Array(items.iter().map(masked).collect()),
-        Value::Object(fields) => Value::Object(
-            fields
-                .iter()
-                .filter(|(key, _)| key.as_str() != "evidence")
-                .map(|(key, value)| (key.clone(), masked(value)))
-                .collect(),
-        ),
-        other => other.clone(),
     }
 }
 

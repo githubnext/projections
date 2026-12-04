@@ -273,6 +273,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
                     row["signal"] = json!(tally.signal.name());
                     row["changed"] = json!(tally.changed);
                     row["versionOnly"] = json!(tally.versions);
+                    row["bots"] = json!(tally.bots);
                     row["failed"] = json!(tally.failed);
                 }
                 row
@@ -281,6 +282,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         output(
             &json!({"format": "projections.sweep", "version": 0,
                 "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
+                "botChanges": changes.iter().filter(|change| change.bot).count(),
                 "projections": rows, "cells": cells, "notes": notes}),
             None,
             32 * 1024 * 1024,

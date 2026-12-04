@@ -34,8 +34,9 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
 - `sweep` reports how projections behaved across recent changes: for each
   projection, how many changes it moved on (N of M), its median change size, the
   changes where it showed the most, and the changes where several projections
-  moved together. `latest` summarizes the most recent sweep (such as one run in
-  the Explore view).
+  moved together. It says how many changes were bot updates, which count a
+  quarter as much when ranking. `latest` summarizes the most recent sweep (such
+  as one run in the Explore view).
 - `check` returns `projections check`'s report with pass, fail, warn, or skip
   per check; `render` includes the renderer checks.
 - `prepare` runs the environment's prepare steps (`projections prepare`) in the

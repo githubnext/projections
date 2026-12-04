@@ -1,14 +1,14 @@
 import path from 'node:path'
 import {containedPath, record, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
-import {inputs, native, sourceExtension, strings, type Project} from './model.js'
+import {inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
 import {buildPrograms} from './programs.js'
 
-/** The tsconfig files `inputs.tsconfig` or `inputs.tsconfigs` select, or the root `tsconfig.json` when present. */
-function selectedConfigs(options: ReturnType<typeof inputs>, files: SourceFiles): string[] {
+/** The tsconfig files `inputs.tsconfig` or `inputs.tsconfigs` select, or those nearest the entry points or the root. */
+function selectedConfigs(options: ReturnType<typeof inputs>, files: SourceFiles, entryFiles: string[]): string[] {
   if (options.tsconfig !== undefined && options.tsconfigs !== undefined) {
     throw new Error('Use `inputs.tsconfig` or `inputs.tsconfigs`, not both')
   }
@@ -16,9 +16,26 @@ function selectedConfigs(options: ReturnType<typeof inputs>, files: SourceFiles)
     ? strings([options.tsconfig], 'inputs.tsconfig')
     : options.tsconfigs !== undefined
       ? strings(options.tsconfigs, 'inputs.tsconfigs')
-      : files.texts.has(path.join(files.root, 'tsconfig.json'))
-        ? ['tsconfig.json']
-        : []
+      : nearestConfigs(files, entryFiles)
+}
+
+/**
+ * Without a selected tsconfig, the one an editor would use for each entry point: the nearest `tsconfig.json` above it,
+ * so its `paths` and `baseUrl` apply. Without entry points (or one above them), the root's, if any.
+ */
+function nearestConfigs(files: SourceFiles, entryFiles: string[]): string[] {
+  const found = new Set<string>()
+  for (const file of entryFiles) {
+    for (let directory = path.dirname(path.resolve(files.root, file)); files.within(directory); directory = path.dirname(directory)) {
+      if (files.texts.has(path.join(directory, 'tsconfig.json'))) {
+        found.add(slash(path.relative(files.root, path.join(directory, 'tsconfig.json'))))
+        break
+      }
+      if (directory === files.root) break
+    }
+  }
+  if (found.size) return [...found].toSorted()
+  return files.texts.has(path.join(files.root, 'tsconfig.json')) ? ['tsconfig.json'] : []
 }
 
 /** The files `inputs.entrypoints` names, as an array or a subpath-to-path object. */
@@ -80,8 +97,8 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
   const root = await sourcePath(context, '.')
   const files = new SourceFiles(context, root)
   await loadTracked(context, files)
-  const configs = selectedConfigs(options, files)
   const entryFiles = selectedEntryFiles(options)
+  const configs = selectedConfigs(options, files, entryFiles)
   for (const file of [...configs, ...entryFiles]) {
     await containedPath(context, file)
     await files.load(path.join(root, file), true)

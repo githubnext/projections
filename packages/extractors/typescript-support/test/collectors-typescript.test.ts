@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {test, type TestContext} from 'node:test'
 import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
+import {inRange} from '../src/typescript/versions.ts'
 import type {Entity, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
 /** A fixture's invocation, its repository on disk at `root`. */
@@ -908,6 +909,33 @@ test('missing dependencies cannot be downgraded to success-shaped any public API
   // There is no input that skips semantic diagnostics.
   context.input.projection.definition.inputs = {diagnostics: 'syntax'}
   await assert.rejects(collectTypeScript(context), /TS2307/u)
+})
+test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}}),
+      'packages/cli/package.json': JSON.stringify({name: 'cli', types: './dist/index.d.ts'}),
+      'packages/cli/tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], moduleResolution: 'node', baseUrl: '.', paths: {'@/*': ['./src/*']}},
+        include: ['src/**/*.ts'],
+      }),
+      'packages/cli/src/index.ts': 'export {config} from "@/commands/config";',
+      'packages/cli/src/commands/config.ts':
+        'import {helper} from "@/utils/helper"; export const config = (name: string): string => helper(name);',
+      'packages/cli/src/utils/helper.ts': 'export const helper = (name: string): string => name;',
+    },
+    'typescript-public-api',
+    {entrypoints: {'.': 'packages/cli/src/index.ts'}},
+  )
+  assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'config(name: string): string')
+})
+test('typesVersions ranges read as the compiler reads them', () => {
+  assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))
+  assert.ok(inRange('^5.0', '5.9.3') && !inRange('^5.0', '6.0.0') && !inRange('^5.4', '5.3.0'))
+  assert.ok(inRange('~5.9', '5.9.3') && !inRange('~5.9', '5.10.0'))
+  assert.ok(inRange('5.0 - 5.9', '5.4.0') && !inRange('5.0 - 5.9', '6.0.0') && inRange('<4.8 || >=5', '5.0.0'))
 })
 test('contract facts record checker-resolved types for API compatibility', async t => {
   const root = path.resolve('test/fixtures/compatibility/before')

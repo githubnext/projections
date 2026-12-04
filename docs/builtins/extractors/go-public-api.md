@@ -36,12 +36,12 @@ from the public API. For TypeScript use
 ## What it reads
 
 The extractor inspects every package matched by `patterns` (default `./...`) in
-one Go module, loading them the same way the Go toolchain does. The module is the
-repository root unless `module` names its directory, for a module below the root
-such as `samples/golang-api` in a repository without a root `go.mod`; `patterns`
-are then relative to that directory. `module` must stay inside the repository.
-`projections explore` proposes the root module when there is a root `go.mod`, and
-otherwise one projection per module it finds, with `module` set.
+one Go module, loading them the same way the Go toolchain does. The module is
+the repository root unless `module` names its directory, for a module below the
+root such as `samples/golang-api` in a repository without a root `go.mod`;
+`patterns` are then relative to that directory. `module` must stay inside the
+repository. `projections explore` proposes the root module when there is a root
+`go.mod`, and otherwise one projection per module it finds, with `module` set.
 
 - **The project's own Go toolchain** (1.24 or newer, found as `go` on `PATH` or
   configured via `goPath`). It runs `go list -export -compiled -deps` to resolve
@@ -82,11 +82,12 @@ partial API.
 
 <!-- generated: inputs -->
 
-| Input          | Meaning                                 |
-| -------------- | --------------------------------------- |
-| `goHelperPath` | Optional compatible helper executable.  |
-| `goPath`       | Go executable.                          |
-| `patterns`     | Go package patterns; default ["./..."]. |
+| Input          | Meaning                                                                               |
+| -------------- | ------------------------------------------------------------------------------------- |
+| `goHelperPath` | Optional compatible helper executable.                                                |
+| `goPath`       | Go executable.                                                                        |
+| `module`       | Module directory (holding go.mod), relative to the repository root; default the root. |
+| `patterns`     | Go package patterns, relative to the module; default ["./..."].                       |
 
 <!-- end generated: inputs -->
 

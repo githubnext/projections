@@ -174,7 +174,8 @@ A definition to start from:
 |---|---|
 | `goHelperPath` | Optional compatible helper executable. |
 | `goPath` | Go executable. |
-| `patterns` | Go package patterns; default ["./..."]. |
+| `module` | Module directory (holding go.mod), relative to the repository root; default the root. |
+| `patterns` | Go package patterns, relative to the module; default ["./..."]. |
 
 A definition to start from:
 

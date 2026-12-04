@@ -189,8 +189,14 @@ pub(crate) fn private_directory(path: &Path) -> Result<()> {
 fn owner_only(path: &Path, metadata: &fs::Metadata) -> Result<()> {
     use std::os::unix::fs::MetadataExt;
     ensure!(
-        metadata.uid() == unsafe { libc::geteuid() } && metadata.mode() & 0o022 == 0,
-        "The cache directory {} must be owned by the current user and writable only by them",
+        metadata.uid() == unsafe { libc::geteuid() },
+        "The cache directory {} must be owned by the current user",
+        path.display()
+    );
+    ensure!(
+        metadata.mode() & 0o022 == 0,
+        "The cache directory {} must be writable only by its owner; make it private with `chmod go-w {}`",
+        path.display(),
         path.display()
     );
     Ok(())

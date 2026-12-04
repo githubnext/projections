@@ -970,6 +970,23 @@ test('each entry point is checked under its own nearest tsconfig only, or the de
     ['config', 'has'],
   )
 })
+test('a tsconfig broader than the entry points fails with the advice to name them, which then succeeds', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+      // Its tests use a library its `lib` lacks.
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: [], lib: ['es5']}, include: ['src', 'test']}),
+      'src/index.ts': 'export function greet(name: string): string { return name }',
+      'test/index.test.ts': 'export const found = ["a"].includes("a");',
+    },
+    'typescript-public-api',
+  )
+  await assert.rejects(collectTypeScript(context), /test\/index\.test\.ts:1: TS2550/u)
+  await assert.rejects(collectTypeScript(context), /set \x60inputs\.entrypoints\x60 to its source entry points \(for example/u)
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}}
+  assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'greet(name: string): string')
+})
 test('typesVersions ranges read as the compiler reads them', () => {
   assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))
   assert.ok(inRange('^5.0', '5.9.3') && !inRange('^5.0', '6.0.0') && !inRange('^5.4', '5.3.0'))

@@ -197,9 +197,16 @@ export async function buildPrograms(
   const errors = diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)
   if (errors.length) {
     const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
-    const guidance = unresolved
-      ? "Public API collection requires resolved dependencies and valid types. Some modules didn't resolve: install the repository's dependencies, or set `inputs.entrypoints` so the program holds only what the public API reaches."
-      : 'Public API collection requires resolved dependencies and valid types.'
+    // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
+    const guidance = [
+      'Public API collection requires resolved dependencies and valid types.',
+      ...(unresolved ? ["Some modules didn't resolve: install the repository's dependencies."] : []),
+      ...(entryFiles.length
+        ? []
+        : [
+            'If the errors are in files the public API doesn\'t import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{".": "src/index.ts"}`), so the program holds only what they import.',
+          ]),
+    ].join(' ')
     throw new Error(
       `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(files.root, errors)}`,
     )

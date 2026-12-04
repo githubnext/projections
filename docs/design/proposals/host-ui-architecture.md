@@ -221,9 +221,15 @@ Until enforcement ships, the existing boundary script holds the line. The layer
 table in `tools/scripts/check-boundaries/layers.mjs` gives each skin one
 first-party production dependency, `packages/host/primitives`, and
 `npm run check:boundaries` fails on any other. That script also checks imports
-against declarations, which the rule above cannot see. A repository that embeds
-this workspace can apply the same constraint to its private skins through
-`PROJECTIONS_BOUNDARY_RULES`.
+against declarations, which the rule above cannot see.
+
+That stopgap covers only this repository's workspaces. A repository that embeds
+this workspace cannot yet apply the constraint to its private skins:
+`PROJECTIONS_BOUNDARY_RULES` accepts only code patterns, references and package
+scopes forbidden everywhere, and the layer table is not configurable through it.
+Until the structural rule ships, such a repository would need either a new
+`layers` entry in that module's export, whose rows the script merges ahead of
+its own table, or a check of its own over its skins' manifests.
 
 ### (b) A shared conformance suite
 

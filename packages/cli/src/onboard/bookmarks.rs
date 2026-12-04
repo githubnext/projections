@@ -21,22 +21,26 @@ pub struct Highlight {
 
 /// A projection's most-changed swept changes, most first, at most `count`.
 pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Vec<Highlight> {
-    let mut found: Vec<Highlight> = cells
+    let mut found: Vec<(usize, Highlight)> = cells
         .iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "changed")
         .filter_map(|cell| {
-            let change = changes
+            let (index, change) = changes
                 .iter()
-                .find(|change| cell["after"] == change.after.as_str() && cell["before"] == change.before.as_str())?;
-            Some(Highlight {
+                .enumerate()
+                .find(|(_, change)| cell["after"] == change.after.as_str() && cell["before"] == change.before.as_str())?;
+            let highlight = Highlight {
                 projection: projection.to_owned(),
                 change: change.clone(),
                 changes: cell["changes"].as_u64().unwrap_or(0),
-            })
+            };
+            Some((index, highlight))
         })
         .collect();
-    // Stable: equal counts keep the newest first.
-    found.sort_by_key(|highlight| std::cmp::Reverse(highlight.changes));
+    // Equal counts keep the newest first, the order of `changes`, whatever order the cells came in: a sweep reports
+    // the cells it reused before the ones it extracted.
+    found.sort_by_key(|(index, highlight)| (std::cmp::Reverse(highlight.changes), *index));
+    let mut found: Vec<Highlight> = found.into_iter().map(|(_, highlight)| highlight).collect();
     found.truncate(count);
     found
 }

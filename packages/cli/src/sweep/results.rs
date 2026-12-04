@@ -2,13 +2,16 @@
 //! again for its bookmarks.
 //!
 //! `explore --sweep` keeps, per repository, a summary of each cell it found:
-//! each projection's definition digest and, for every change it extracted
+//! each pure projection's definition digest and, for every change it extracted
 //! both sides of, the cell (its status and counts, never the extractions or
 //! comparisons). `adopt` reuses a cell when it was kept by this version of the
 //! CLI, for a projection whose definition still has the same digest, on the
 //! same change (the same commits before and after). Anything else is swept
 //! again: a projection whose definition changed, a change the sweep didn't
-//! cover, and a failed extraction, which may well succeed now.
+//! cover, and a failed extraction, which may well succeed now. Only pure
+//! projections' results are kept: an environmental or observed one's
+//! extractions also depend on its toolchain, variables and borrowed
+//! dependencies, which the kept results don't record, so it is always swept.
 //!
 //! The file is `sweeps/<repository>.results.json` under the per-user cache
 //! directory, beside the sweep's range ([`super::record`]). Each sweep
@@ -61,6 +64,8 @@ pub enum Why {
     Definition,
     /// Another CLI version swept it.
     Version,
+    /// Its extractions depend on the environment it runs in, which kept results don't record.
+    Environment,
 }
 
 /// What a sweep reused for one projection.
@@ -214,14 +219,14 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
     if reuse.is_empty() {
         return Vec::new();
     }
-    if reuse.iter().all(|reuse| reuse.why == Why::Version) {
-        return vec![format!(
+    let mut notes = Vec::new();
+    if reuse.iter().any(|reuse| reuse.why == Why::Version) {
+        notes.push(format!(
             "The latest `explore --sweep` ran with projections {}, not {}, so its results were not reused",
             results.cli_version,
             cli_version()
-        )];
+        ));
     }
-    let mut notes = Vec::new();
     let whole: Vec<&str> = reuse
         .iter()
         .filter(|reuse| reuse.why == Why::Matched && reuse.reused == reuse.changes)
@@ -249,6 +254,9 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
             Why::Matched => format!("The latest `explore --sweep` covered none of these changes for {id}, so it was swept"),
             Why::NotSwept => format!("The latest `explore --sweep` didn't try {id}, so it was swept"),
             Why::Definition => format!("{id}'s definition changed since the latest `explore --sweep`, so it was swept again"),
+            Why::Environment => format!(
+                "{id} depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again"
+            ),
             Why::Version => continue,
         });
     }

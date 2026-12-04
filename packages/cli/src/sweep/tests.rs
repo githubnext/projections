@@ -486,19 +486,22 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     // Each projection's extractor counts its runs in its own log.
     let log = |id: &str| cache.path().join(format!("{id}.log"));
     let runs = |id: &str| std::fs::read_to_string(log(id)).map_or(0, |text| text.lines().count());
-    let define = |id: &str, title: &str| {
+    // Pure, unless `determinism` says otherwise: only a pure projection's results are reused.
+    let define = |id: &str, title: &str, determinism: &str| {
         let extraction =
             r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
         let script = format!("echo run >> '{}'; printf '%s' '{extraction}'", log(id).display());
         std::fs::create_dir_all(root.join(".projections")).unwrap();
         std::fs::write(
             root.join(format!(".projections/{id}.json")),
-            json!({"id": id, "title": title, "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c", script]}}).to_string(),
+            json!({"id": id, "title": title, "renderer": "graph", "execution": {"determinism": determinism},
+                "extractor": {"command": ["/bin/sh", "-c", script]}})
+            .to_string(),
         )
         .unwrap();
     };
-    define("a", "A");
-    define("b", "B");
+    define("a", "A", "pure");
+    define("b", "B", "pure");
     let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
     let two = super::changes(&runner, root, 2, None).unwrap();
     assert_eq!(two.len(), 2);
@@ -538,7 +541,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     );
 
     // A changed definition: only that projection is extracted again.
-    define("a", "Another title");
+    define("a", "Another title", "pure");
     let (_, swept) = counted_sweep(&runner, &two, Some(&results));
     assert_eq!((runs("a"), runs("b")), (8, 5));
     assert_eq!(reuse(&swept, "a").why, Why::Definition);
@@ -550,7 +553,22 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
             "a's definition changed since the latest `explore --sweep`, so it was swept again",
         ]
     );
-    define("a", "A");
+    define("a", "A", "pure");
+
+    // An environmental projection: its results depend on more than the files, so it is extracted again.
+    define("b", "B", "environmental");
+    let (_, swept) = counted_sweep(&runner, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 8));
+    assert_eq!(reuse(&swept, "b").why, Why::Environment);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results)),
+        [
+            "Reused the latest `explore --sweep` results for a on all 2 changes, extracting nothing again",
+            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again",
+        ]
+    );
+    assert!(!swept.digests.iter().any(|(id, _)| id == "b"), "its results aren't kept");
+    define("b", "B", "pure");
 
     // Another CLI version's results: everything is extracted again.
     let older = super::Results {
@@ -558,7 +576,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         ..results.clone()
     };
     let (_, swept) = counted_sweep(&runner, &two, Some(&older));
-    assert_eq!((runs("a"), runs("b")), (11, 8));
+    assert_eq!((runs("a"), runs("b")), (11, 11));
     assert_eq!(
         super::results::notes(&swept.reuse, Some(&older)),
         [format!(

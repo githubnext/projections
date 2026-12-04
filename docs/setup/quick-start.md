@@ -96,9 +96,10 @@ files, and you can commit the definitions whenever you're ready.
 To find those pull requests, `adopt` reuses what the latest
 `projections explore --sweep` found, as long as it swept the same changes with
 the same definitions and the same version of the CLI, so adopting right after
-sweeping doesn't sweep again. It sweeps only what doesn't match (a projection
-whose definition changed, or changes the sweep didn't cover) and says what it
-reused.
+sweeping doesn't sweep again. Projections whose extractors depend on your
+toolchain or environment, not just the repository's files, are always swept. It
+sweeps only what doesn't match (a projection whose definition changed, or
+changes the sweep didn't cover) and says what it reused.
 
 To inspect an adopted projection interactively in the Projections viewer, run:
 

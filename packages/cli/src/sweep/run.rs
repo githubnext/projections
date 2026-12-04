@@ -5,7 +5,7 @@
 
 use super::{
     Cache, Cell, Change, Request,
-    results::{Results, Reuse},
+    results::{Results, Reuse, Why},
 };
 use crate::{
     artifact,
@@ -31,6 +31,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
     let prepared = prepare(runner, &request.projections, on_row);
     let digests = prepared
         .iter()
+        .filter(|(_, definition)| pure(definition))
         .map(|(id, definition)| (id.clone(), definition.digest.clone()))
         .collect();
     let (needed, reuse) = reused(&prepared, &request.changes, request.reuse, on_cell);
@@ -77,7 +78,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
 
 /// What a sweep found besides its rows and cells.
 pub struct Swept {
-    /// Each ready projection's definition digest, by ID, to keep its results by.
+    /// Each ready pure projection's definition digest, by ID, to keep its results by.
     pub digests: Vec<(String, String)>,
     /// What each ready projection reused, when there were results to reuse.
     pub reuse: Vec<Reuse>,
@@ -91,7 +92,8 @@ fn reused(
     results: Option<&Results>,
     on_cell: &(dyn Fn(Cell) + Sync),
 ) -> (Vec<Vec<bool>>, Vec<Reuse>) {
-    let kept = |id: &str, definition: &Prepared, change: &Change| results?.cell(id, &definition.digest, change);
+    let kept =
+        |id: &str, definition: &Prepared, change: &Change| results.filter(|_| pure(definition))?.cell(id, &definition.digest, change);
     for change in changes {
         for (id, definition) in prepared {
             if let Some(cell) = kept(id, definition, change) {
@@ -112,13 +114,24 @@ fn reused(
             .zip(&needed)
             .map(|((id, definition), mine)| Reuse {
                 projection: id.clone(),
-                why: results.why(id, &definition.digest),
+                why: if pure(definition) {
+                    results.why(id, &definition.digest)
+                } else {
+                    Why::Environment
+                },
                 reused: mine.iter().filter(|needed| !**needed).count(),
                 changes: changes.len(),
             })
             .collect()
     });
     (needed, reuse)
+}
+
+/// Whether a projection's extractions depend only on the repository's files (and its definition), not on the
+/// environment it runs in (its toolchain, variables or borrowed dependencies), which kept results don't record: only
+/// a pure projection's results are kept and reused, as the persistent extraction cache keys only them by files alone.
+fn pure(definition: &Prepared) -> bool {
+    crate::runtime::determinism(&definition.definition) == projections_extractor_sdk::Determinism::Pure
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each

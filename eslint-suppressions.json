@@ -1623,9 +1623,6 @@
   "packages/renderers/code-statistics/browser/diff.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "no-restricted-properties": {
-      "count": 1
     }
   },
   "packages/renderers/code-statistics/browser/scrub.spec.ts": {
@@ -2036,9 +2033,6 @@
       "count": 5
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-restricted-properties": {
       "count": 1
     }
   },

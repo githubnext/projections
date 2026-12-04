@@ -233,3 +233,18 @@ fn a_change_that_only_moves_versions_is_told_apart() {
     );
     assert!(!advice.contains("Worth a look"), "{advice}");
 }
+
+#[cfg(unix)]
+#[test]
+fn recording_a_sweep_keeps_the_cache_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let base = home.path().join("projections");
+    super::record_at(&base.join("sweeps").join("repository.json"), 20).unwrap();
+    for directory in [&base, &base.join("sweeps")] {
+        let mode = std::fs::metadata(directory).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700, "{}", directory.display());
+    }
+    // The helpers that unpack later accept the base the record created.
+    crate::cache::private_directory(&base).unwrap();
+}

@@ -1,0 +1,9 @@
+---
+section: fixes
+---
+
+- **Extractor build output stays out of your checkout** (#PR). The .NET, NuGet, Go, Rust, Spring, Swift and Terraform extractors built in a `.projections-<kind>-<pid>-*` directory in the checkout's root, so stopping a sweep could leave gigabytes there, untracked and not ignored. They now build in the system's temporary directory. The extractor SDK adds `Scratch::temporary` for this.
+- **A umask of 002 no longer breaks the per-user cache** (#PR). The first sweep created `~/.cache/projections` with the umask's mode (775), and every helper-based extractor then refused it as shared. Projections now creates each cache directory with mode 700, and the refusal names the `chmod go-w` that fixes a directory an older version created.
+- **.NET extraction of older revisions ignores NuGet audit warnings** (#PR). Under `TreatWarningsAsErrors`, NU1902 and NU1903 warnings about vulnerable packages failed `dotnet-di`, `dotnet-public-api`, `efcore-schema` and `nuget-dependencies` on revisions whose packages have since been flagged. Their builds and restores now pass `-p:NuGetAudit=false`: an audit says nothing about structure.
+- **A tool's long stderr no longer stops it** (#PR). Extractor tools were killed once they wrote 64 KB to stderr, so `swift-public-api` failed every time SwiftPM wrote its warnings. Only the last 64 KB is now kept, and a tool that writes more than the 8 MB stdout limit is stopped with an error that says so.
+- **`swift-public-api` keeps the graphs a partly failed dump wrote** (#PR). On Linux `swift package dump-symbol-graph` exits 1 when it can't emit graphs for the test modules it synthesizes, though it wrote the library's. When every module the extraction reads has its graph, the extraction now uses them and records the failure as a warning.

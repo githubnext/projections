@@ -163,9 +163,15 @@ fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
 /// `adopt` looks for bookmarks across the same range. Best effort.
 pub fn record(runner: &Runner, last: usize) {
     if let Some(path) = recorded_path(runner) {
-        let _ =
-            std::fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| std::fs::write(&path, json!({"last": last}).to_string()));
+        let _ = record_at(&path, last);
     }
+}
+
+/// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
+fn record_at(path: &std::path::Path, last: usize) -> anyhow::Result<()> {
+    crate::cache::private_directory(path.parent().unwrap_or(path))?;
+    std::fs::write(path, json!({"last": last}).to_string())?;
+    Ok(())
 }
 
 /// How many changes this repository's latest sweep covered, if one was recorded.

@@ -21,8 +21,11 @@ pub struct Output {
 
 /// The most stdout a tool may write: the extraction limit.
 pub const MAX_STDOUT: usize = 8 * 1024 * 1024;
-/// The most stderr a tool may write.
+/// How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
 pub const MAX_STDERR: usize = 64 * 1024;
+
+/// What precedes the kept end of a longer stderr.
+const OMITTED: &str = "[earlier output omitted]\n";
 
 /// A tool that failed, with what it wrote.
 #[derive(Debug)]
@@ -59,8 +62,9 @@ impl std::fmt::Display for Failure {
 impl std::error::Error for Failure {}
 
 /// Runs `argv` without a shell in `cwd` with exactly `environment`, writing
-/// `stdin` to it. Stdout is bounded to [`MAX_STDOUT`] and stderr to
-/// [`MAX_STDERR`]; exceeding either, a nonzero exit or non-UTF-8 stdout fails.
+/// `stdin` to it. Stdout is bounded to [`MAX_STDOUT`]: exceeding it, a nonzero
+/// exit or non-UTF-8 stdout fails. Only the last [`MAX_STDERR`] bytes of stderr
+/// are kept, however much the tool writes.
 pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output> {
     ensure!(
         !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
@@ -79,32 +83,32 @@ pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTr
     let mut input = child.stdin.take().context("Missing child stdin")?;
     let bytes = stdin.unwrap_or_default().as_bytes().to_vec();
     let writer = thread::spawn(move || input.write_all(&bytes));
-    let read = |mut pipe: Box<dyn Read + Send>, maximum: usize| {
-        thread::spawn(move || -> (Vec<u8>, bool) {
-            let mut output = Vec::new();
-            let mut buffer = [0; 8192];
-            loop {
-                match pipe.read(&mut buffer) {
-                    Ok(0) | Err(_) => return (output, false),
-                    Ok(count) if output.len() + count > maximum => return (output, true),
-                    Ok(count) => output.extend_from_slice(&buffer[..count]),
-                }
+    let stdout = child.stdout.take().context("Missing child stdout")?;
+    let stdout = thread::spawn(move || -> (Vec<u8>, bool) {
+        let mut output = Vec::new();
+        let mut buffer = [0; 8192];
+        let mut pipe = stdout;
+        loop {
+            match pipe.read(&mut buffer) {
+                Ok(0) | Err(_) => return (output, false),
+                Ok(count) if output.len() + count > MAX_STDOUT => return (output, true),
+                Ok(count) => output.extend_from_slice(&buffer[..count]),
             }
-        })
-    };
-    let stdout = read(Box::new(child.stdout.take().context("Missing child stdout")?), MAX_STDOUT);
-    let stderr = read(Box::new(child.stderr.take().context("Missing child stderr")?), MAX_STDERR);
+        }
+    });
+    let stderr = child.stderr.take().context("Missing child stderr")?;
+    let stderr = thread::spawn(move || tail(stderr, MAX_STDERR));
     let (output, stdout_overflow) = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
-    let (diagnostic, stderr_overflow) = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
     let mut failure = None;
-    if stdout_overflow || stderr_overflow {
-        // A reader stopped early; stop the tool rather than wait on a full pipe.
+    if stdout_overflow {
+        // The reader stopped early; stop the tool rather than wait on a full pipe.
         let _ = child.kill();
         failure = Some(format!(
-            "Process output exceeded {} bytes",
-            if stdout_overflow { MAX_STDOUT } else { MAX_STDERR }
+            "{} wrote more than {MAX_STDOUT} bytes to stdout, the most an extraction may read",
+            argv[0]
         ));
     }
+    let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
     let status = child.wait()?;
     if let Err(error) = writer.join().map_err(|_| anyhow!("Input writer panicked"))?
         && error.kind() != std::io::ErrorKind::BrokenPipe
@@ -129,9 +133,54 @@ pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTr
     }
 }
 
+/// Everything `pipe` writes until it closes, keeping only the last `maximum` bytes.
+fn tail(mut pipe: impl Read, maximum: usize) -> Vec<u8> {
+    let mut kept = Vec::new();
+    let mut cut = false;
+    let mut buffer = [0; 8192];
+    loop {
+        match pipe.read(&mut buffer) {
+            Ok(0) | Err(_) => break,
+            Ok(count) => {
+                kept.extend_from_slice(&buffer[..count]);
+                if kept.len() > maximum {
+                    kept.drain(..kept.len() - maximum);
+                    cut = true;
+                }
+            }
+        }
+    }
+    if cut {
+        let mut marked = OMITTED.as_bytes().to_vec();
+        marked.extend(kept);
+        return marked;
+    }
+    kept
+}
+
 #[cfg(test)]
 mod tests {
     use super::Failure;
+
+    #[test]
+    fn a_long_stderr_keeps_its_end() {
+        let written = format!("{}error: the last line\n", "warning: deprecated\n".repeat(20_000));
+        let kept = String::from_utf8(super::tail(written.as_bytes(), super::MAX_STDERR)).unwrap();
+        assert!(kept.starts_with(super::OMITTED), "{}", &kept[..80]);
+        assert!(kept.ends_with("error: the last line\n"));
+        assert_eq!(kept.len(), super::OMITTED.len() + super::MAX_STDERR);
+        assert_eq!(super::tail(&b"short"[..], super::MAX_STDERR), b"short");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_tool_that_writes_a_long_stderr_runs_to_the_end() {
+        let script = "i=0; while [ $i -lt 4000 ]; do echo 'warning: a long line of build output'; i=$((i+1)); done >&2; echo done";
+        let argv = ["/bin/sh", "-c", script].map(str::to_owned);
+        let output = super::spawn(&argv, std::path::Path::new("/"), None, &Default::default()).unwrap();
+        assert_eq!(output.stdout, "done\n");
+        assert!(output.stderr.starts_with(super::OMITTED));
+    }
 
     fn failure(stdout: &str, stderr: &str) -> String {
         Failure {

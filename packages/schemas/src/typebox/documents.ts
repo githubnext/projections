@@ -238,8 +238,7 @@ export const ExtractorRequestSchema = define(
             {
               file: Type.String({
                 minLength: 1,
-                description:
-                  'A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order.',
+                description: 'A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order.',
               }),
             },
             {

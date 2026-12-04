@@ -405,11 +405,13 @@ Read the examined revision under `repository.root`, the project's files in its
 `repository.project` directory (empty for the root). **Be correct in place:**
 the working tree is extracted in the user's own checkout (`"mode": "in-place"`),
 so `root` also holds ignored files (`node_modules`, build output). Other
-commits run in a workspace or in a copy (`"mode": "materialized"`) that holds
-only the revision's files and has no `.git`, where `git ls-files` fails. List
-the revision's files with the helpers' `request.files()` (below), or, in
-another language, walk `root` in a copy and run `git ls-files --cached --others
---exclude-standard` there otherwise, never walking a checkout. Write only
+commits run in a workspace or in a copy (`"mode": "materialized"`) that has no
+`.git`, where `git ls-files` fails, and where prepare steps may have installed
+dependencies or generated files. List the revision's own files with the
+helpers' `request.files()` (below), the same list in every mode, or, in another
+language, read the JSON array of paths that `repository.files.file` names;
+never walk `root`. Prepare output stays on disk to read by path; a generated
+file that is input must be declared in `execution.buildOutputs`. Write only
 ignored scratch files in `root`. Read
 installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own

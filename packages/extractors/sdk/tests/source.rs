@@ -193,7 +193,11 @@ fn the_runners_list_taken_before_prepare_is_the_revisions_files_in_every_mode() 
     assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "generated.txt", "src/b.json"]);
     assert_eq!(cx.read_source("generated.txt").unwrap(), "generated");
     fs::write(listing.path(), r#"["../outside"]"#).unwrap();
-    let cx = Context::new("t", request(json!({"mode": "in-place", "root": root.path(), "files": {"file": listing.path()}}))).unwrap();
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "in-place", "root": root.path(), "files": {"file": listing.path()}})),
+    )
+    .unwrap();
     assert!(cx.files().is_err());
 }
 

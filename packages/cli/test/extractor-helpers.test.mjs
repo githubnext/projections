@@ -129,7 +129,10 @@ test('files lists a checkout the way Git does and a copy whole', {skip: python ?
     [{mode: 'materialized', root: copy, files: {file: list}, project: 'packages/app'}, ['package.json']],
     [{mode: 'workspace', root: checkout, files: {file: list}, scope: ['src', 'dist']}, ['src/b.js']],
     // Generated files reach files() only as declared build outputs.
-    [{mode: 'materialized', root: copy, files: {file: list}, buildOutputs: ['dist/generated.js']}, [...own, 'dist/generated.js'].toSorted()],
+    [
+      {mode: 'materialized', root: copy, files: {file: list}, buildOutputs: ['dist/generated.js']},
+      [...own, 'dist/generated.js'].toSorted(),
+    ],
   ]
   for (const [repository, files] of before) {
     for (const helper of Object.keys(helpers)) {

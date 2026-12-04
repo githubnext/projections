@@ -538,8 +538,15 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
     let first = commit(repository.path());
     fs::write(repository.path().join("src.txt"), "second").unwrap();
     commit(repository.path());
-    let own = json!([".gitignore", ".projections/environment.json", ".projections/probe.json", "deps.lock", "extract.py",
-        "package-lock.json", "src.txt"]);
+    let own = json!([
+        ".gitignore",
+        ".projections/environment.json",
+        ".projections/probe.json",
+        "deps.lock",
+        "extract.py",
+        "package-lock.json",
+        "src.txt"
+    ]);
     // The clean HEAD, in place: nothing is prepared.
     repository.runner(true).show("probe", "HEAD", None).unwrap();
     let probe = repository.request();
@@ -549,7 +556,11 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
     // Another commit, in a fresh copy and in a worktree: prepared there, and
     // the prepared files are on disk to read by path, but files() is the same.
     for (strategy, mode) in [(Strategy::Fresh, "materialized"), (Strategy::Worktree, "workspace")] {
-        let document = repository.runner(true).with_workspace(Some(strategy)).show("probe", &first, None).unwrap();
+        let document = repository
+            .runner(true)
+            .with_workspace(Some(strategy))
+            .show("probe", &first, None)
+            .unwrap();
         assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "install", "{mode}");
         let probe = repository.request();
         assert_eq!((&probe["mode"], &probe["listed"]), (&json!(mode), &json!(true)), "{probe}");

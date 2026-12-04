@@ -851,11 +851,11 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         "{notes}"
     );
     assert!(notes.contains("showed no change in the last 1 changes"), "{notes}");
-    let adopted: Value = serde_json::from_str(&succeed(cli(
-        root,
-        &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"],
-    )))
-    .unwrap();
+    // Adopt sweeps the range again for its bookmarks, and reports its progress as explore --sweep does.
+    let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
     assert_eq!(adopted["notes"], json!([]), "{adopted}");
 }
 

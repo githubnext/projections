@@ -40,7 +40,7 @@ The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_STDERR: usize = _
 ```
 
-The most stderr a tool may write.
+How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
 
 ### `MAX_STDOUT`
 
@@ -363,8 +363,9 @@ pub fn spawn(argv: &[String], cwd: &Path, stdin: Option<&str>, environment: &BTr
 ```
 
 Runs `argv` without a shell in `cwd` with exactly `environment`, writing
-`stdin` to it. Stdout is bounded to `MAX_STDOUT` and stderr to
-`MAX_STDERR`; exceeding either, a nonzero exit or non-UTF-8 stdout fails.
+`stdin` to it. Stdout is bounded to `MAX_STDOUT`: exceeding it, a nonzero
+exit or non-UTF-8 stdout fails. Only the last `MAX_STDERR` bytes of stderr
+are kept, however much the tool writes.
 
 ### `stable`
 
@@ -476,7 +477,7 @@ same whoever starts it.
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |
 | `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes. |
-| `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far, bounded. |
+| `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: their last 32 KiB. |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
 | `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
@@ -566,7 +567,7 @@ A tool that failed, with what it wrote.
 | Member | Signature | Description |
 |---|---|---|
 | `message` | `pub message: String` |  |
-| `said` | `pub fn said(&self) -> String` | What the tool said about its failure: the start of its stderr or, for a tool that reports errors on stdout as Maven and `dotnet restore` do, of its stdout. |
+| `said` | `pub fn said(&self) -> String` | What the tool said about its failure: the end of its stderr or, for a tool that reports errors on stdout as Maven and `dotnet restore` do, of its stdout. A tool says why it failed last, after its warnings. |
 | `stderr` | `pub stderr: Vec<u8>` |  |
 | `stdout` | `pub stdout: Vec<u8>` |  |
 
@@ -633,12 +634,13 @@ Captured output of a completed tool process.
 pub struct Scratch(pub PathBuf)
 ```
 
-A private build directory inside the examined revision, removed on drop.
+A private build directory, removed on drop.
 
 | Member | Signature | Description |
 |---|---|---|
 | `0` | `0: PathBuf` |  |
-| `new` | `pub fn new(root: &Path, kind: &str) -> Result<Self>` |  |
+| `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
+| `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
 
 ### `Trust`
 

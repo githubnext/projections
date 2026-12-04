@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {test, type TestContext} from 'node:test'
 import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
+import {inRange} from '../src/typescript/versions.ts'
 import type {Entity, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
 /** A fixture's invocation, its repository on disk at `root`. */
@@ -908,6 +909,89 @@ test('missing dependencies cannot be downgraded to success-shaped any public API
   // There is no input that skips semantic diagnostics.
   context.input.projection.definition.inputs = {diagnostics: 'syntax'}
   await assert.rejects(collectTypeScript(context), /TS2307/u)
+})
+test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}}),
+      'packages/cli/package.json': JSON.stringify({name: 'cli', types: './dist/index.d.ts'}),
+      'packages/cli/tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], moduleResolution: 'node', baseUrl: '.', paths: {'@/*': ['./src/*']}},
+        include: ['src/**/*.ts'],
+      }),
+      'packages/cli/src/index.ts': 'export {config} from "@/commands/config";',
+      'packages/cli/src/commands/config.ts':
+        'import {helper} from "@/utils/helper"; export const config = (name: string): string => helper(name);',
+      'packages/cli/src/utils/helper.ts': 'export const helper = (name: string): string => name;',
+    },
+    'typescript-public-api',
+    {entrypoints: {'.': 'packages/cli/src/index.ts'}},
+  )
+  assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'config(name: string): string')
+})
+test('each entry point is checked under its own nearest tsconfig only, or the defaults without one', async t => {
+  const cli = {
+    'packages/cli/package.json': JSON.stringify({name: 'cli', types: './dist/index.d.ts'}),
+    'packages/cli/tsconfig.json': JSON.stringify({
+      compilerOptions: {strict: true, types: [], lib: ['es5'], moduleResolution: 'node', baseUrl: '.', paths: {'@/*': ['./src/*']}},
+      include: ['src/**/*.ts'],
+    }),
+    'packages/cli/src/index.ts': 'export {config} from "@/config";',
+    'packages/cli/src/config.ts': 'export const config = (name: string): string => name;',
+  }
+  const labels = async (files: Record<string, string>, entrypoints: Record<string, string>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', {entrypoints}))).entities.map(node => node.label).toSorted()
+  // A root tsconfig that includes the package too, without its aliases, doesn't check the package's entry point.
+  assert.deepEqual(
+    await labels(
+      {
+        ...cli,
+        'package.json': JSON.stringify({name: 'workspace', types: './src/index.ts'}),
+        'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}}),
+        'src/index.ts': 'export const root = 1;',
+      },
+      {'.': 'src/index.ts', './cli': 'packages/cli/src/index.ts'},
+    ),
+    ['config', 'root'],
+  )
+  // An entry point without a tsconfig above it gets the defaults, not the package's (whose `lib` lacks `includes`).
+  assert.deepEqual(
+    await labels(
+      {
+        ...cli,
+        'package.json': JSON.stringify({name: 'workspace', private: true}),
+        'lib/package.json': JSON.stringify({name: 'lib', types: './index.ts'}),
+        'lib/index.ts': 'export const has = (items: string[], item: string): boolean => items.includes(item);',
+      },
+      {'.': 'lib/index.ts', './cli': 'packages/cli/src/index.ts'},
+    ),
+    ['config', 'has'],
+  )
+})
+test('a tsconfig broader than the entry points fails with the advice to name them, which then succeeds', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+      // Its tests use a library its `lib` lacks.
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: [], lib: ['es5']}, include: ['src', 'test']}),
+      'src/index.ts': 'export function greet(name: string): string { return name }',
+      'test/index.test.ts': 'export const found = ["a"].includes("a");',
+    },
+    'typescript-public-api',
+  )
+  await assert.rejects(collectTypeScript(context), /test\/index\.test\.ts:1: TS2550/u)
+  await assert.rejects(collectTypeScript(context), /set \x60inputs\.entrypoints\x60 to its source entry points \(for example/u)
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}}
+  assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'greet(name: string): string')
+})
+test('typesVersions ranges read as the compiler reads them', () => {
+  assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))
+  assert.ok(inRange('^5.0', '5.9.3') && !inRange('^5.0', '6.0.0') && !inRange('^5.4', '5.3.0'))
+  assert.ok(inRange('~5.9', '5.9.3') && !inRange('~5.9', '5.10.0'))
+  assert.ok(inRange('5.0 - 5.9', '5.4.0') && !inRange('5.0 - 5.9', '6.0.0') && inRange('<4.8 || >=5', '5.0.0'))
 })
 test('contract facts record checker-resolved types for API compatibility', async t => {
   const root = path.resolve('test/fixtures/compatibility/before')

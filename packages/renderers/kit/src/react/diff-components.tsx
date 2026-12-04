@@ -45,7 +45,8 @@ export function ValueChange({
         </del>
       )}
       {has(before) && has(after) && layout === 'inline' && (
-        <span className="pk-value-arrow" aria-hidden="true">
+        // Trimmed to its capitals as the pills' values are, so on a row's surface it centres as they do.
+        <span className="pk-value-arrow pk-label" aria-hidden="true">
           →
         </span>
       )}

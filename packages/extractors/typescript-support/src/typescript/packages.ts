@@ -43,11 +43,14 @@ export function apiPackages(files: SourceFiles, programs: ts.Program[], entryFil
     ...programs.flatMap(program => program.getRootFileNames().map(file => path.resolve(file))),
     ...entryFiles.map(file => path.resolve(files.root, file)),
   ])
+  // A solution tsconfig in a package directory (`"files": []`) owns none of the roots: its references are the API.
+  const owners = [...rootFiles].map(file => ownerOf(slash(path.relative(files.root, file))))
+  const selected = only && owners.some(pkg => pkg && only.has(pkg)) ? only : undefined
   const packages: Package[] = []
   for (const file of [...rootFiles].toSorted()) {
     const relative = slash(path.relative(files.root, file))
     const pkg = ownerOf(relative)
-    if (pkg && !packages.includes(pkg) && (!only || only.has(pkg))) {
+    if (pkg && !packages.includes(pkg) && (!selected || selected.has(pkg))) {
       if (packages.some(other => other.name === pkg.name)) {
         throw new Error(`Duplicate package name ${code(pkg.name)}; package identities must be unique`)
       }

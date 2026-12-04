@@ -1,7 +1,8 @@
 import path from 'node:path'
 import {glob, record} from '../shared.js'
 import {code, inputs, native, slash, strings, type Package, type Project} from './model.js'
-import {alternatives, codeTarget, isBuildOutput, layouts, sourcesOf, typesVersionTargets} from './outputs.js'
+import {alternatives, codeTarget, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
+import {typesVersionTargets} from './versions.js'
 
 function owner(project: Project, file: string): Package {
   const relative = slash(path.relative(project.root, file))
@@ -42,29 +43,33 @@ function mappings(manifest: Record<string, unknown>): [string, unknown][] {
  * Every program source a wildcard export target matches, as its own subpath. As in Node's subpath patterns, the
  * subpath has one `*`, and every `*` in the target stands for the same text, which takes the subpath's `*`'s place.
  */
-function addWildcard(project: Project, add: Add, pkg: Package, subpath: string, target: string, relative: string): void {
+function addWildcard(project: Project, add: Add, pkg: Package, subpath: string, target: string, relative: string, layout: Layout[]): void {
   const [head, tail, ...more] = subpath.split('*')
   if (tail === undefined || more.length) {
     throw new Error(
       `Package export ${code(pkg.name)} ${code(subpath)} maps to wildcard ${code(target)} without exactly one \`*\` of its own; set \`inputs.entrypoints\``,
     )
   }
-  const resolved = path.resolve(project.root, relative)
-  const pattern = glob(slash(resolved))
-  const pieces = resolved.split('*')
-  const fixed = pieces.join('').length
-  let matched = false
-  for (const {source} of project.sources.filter(item => pattern.test(slash(item.source.fileName)))) {
-    const file = native(source.fileName)
-    const replacement = file.slice(pieces[0]!.length, pieces[0]!.length + (file.length - fixed) / (pieces.length - 1))
-    if (pieces.join(replacement) !== file) continue
-    matched = true
-    add(pkg, `${head}${slash(replacement)}${tail}`, slash(path.relative(project.root, source.fileName)))
+  const absolute = path.resolve(project.root, relative)
+  // A pattern of output (`dist/*.js`) matches the sources it is built from, the first pattern that matches any.
+  for (const resolved of [absolute, ...patternSources(layout, absolute)]) {
+    const pattern = glob(slash(resolved))
+    const pieces = resolved.split('*')
+    const fixed = pieces.join('').length
+    let matched = false
+    for (const {source} of project.sources.filter(item => pattern.test(slash(item.source.fileName)))) {
+      const file = native(source.fileName)
+      const replacement = file.slice(pieces[0]!.length, pieces[0]!.length + (file.length - fixed) / (pieces.length - 1))
+      if (pieces.join(replacement) !== file) continue
+      matched = true
+      add(pkg, `${head}${slash(replacement)}${tail}`, slash(path.relative(project.root, source.fileName)))
+    }
+    if (matched) return
   }
-  if (!matched) throw new Error(`Package export wildcard ${code(target)} matched no program sources; set \`inputs.entrypoints\``)
+  throw new Error(`Package export wildcard ${code(target)} matched no program sources; set \`inputs.entrypoints\``)
 }
 
-function addPackage(project: Project, add: Add, pkg: Package): void {
+function addPackage(project: Project, add: Add, pkg: Package, layout: Layout[]): void {
   const exports = pkg.manifest.exports
   for (const [subpath, value] of mappings(pkg.manifest)) {
     if (value === null) continue
@@ -78,7 +83,7 @@ function addPackage(project: Project, add: Add, pkg: Package): void {
         throw new Error(`Package export ${code(pkg.name)} ${code(subpath)} must be repository-local; set \`inputs.entrypoints\``)
       }
       const relative = slash(path.join(pkg.directory, target))
-      if (target.includes('*')) addWildcard(project, add, pkg, subpath, target, relative)
+      if (target.includes('*')) addWildcard(project, add, pkg, subpath, target, relative, layout)
       else add(pkg, subpath, relative, fallbacks)
     }
   }
@@ -119,7 +124,7 @@ export function apiEntries(project: Project): Entry[] {
     for (const [subpath, relative] of mapping) add(owner(project, path.resolve(project.root, relative)), subpath, relative)
     return entries
   }
-  for (const pkg of project.packages) addPackage(project, add, pkg)
+  for (const pkg of project.packages) addPackage(project, add, pkg, layout)
   if (!entries.length) {
     throw new Error(
       'Cannot identify the public API. Define `package.json` `exports` or `types`, or `inputs.entrypoints` (an array of paths or a subpath-to-path object).',

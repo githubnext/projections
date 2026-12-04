@@ -24,7 +24,7 @@ export type Hosts = ReturnType<typeof createHosts>
 
 /** Compiler hosts that read only loaded texts, recording what the compiler asks for that is not loaded yet. */
 export function createHosts(files: SourceFiles, libraries: Libraries) {
-  const {root, texts, aliases, missing, requested, requestedDirectories, directoryCache, within} = files
+  const {root, texts, aliases, linkedDirectories, missing, requested, requestedDirectories, directoryCache, within} = files
   const lookup = (name: string): string | undefined => {
     const file = path.resolve(name)
     const text = texts.get(file) ?? libraries.texts.get(file)
@@ -69,22 +69,17 @@ export function createHosts(files: SourceFiles, libraries: Libraries) {
     },
   }
   /**
-   * A path's real path: a file read through a link is known by its real file, and a path under the directory of one
-   * is under that file's real directory, so the compiler sees a workspace link (`node_modules/@acme/core`) as the
-   * package it links to even for a file that isn't there, such as a referenced project's unbuilt output.
+   * A path's real path: a file read through a link is known by its real file, and a path under a linked directory is
+   * under its real directory, so the compiler sees a workspace link (`node_modules/@acme/core`) as the package it links
+   * to even for a file that isn't there, such as a referenced project's unbuilt output.
    */
-  let linked = {size: -1, links: new Map<string, string>()}
   const realpath = (name: string): string => {
     const file = path.resolve(name)
     const known = aliases.get(file)
     if (known !== undefined) return known
-    if (linked.size !== aliases.size) {
-      linked = {size: aliases.size, links: new Map([...aliases].map(([alias, real]) => [path.dirname(alias), path.dirname(real)]))}
-    }
-    for (let directory = file; within(directory); directory = path.dirname(directory)) {
-      const real = linked.links.get(directory)
-      if (real !== undefined) return path.join(real, path.relative(directory, file))
-      if (directory === root) break
+    for (let directory = file; within(directory) && directory !== root; directory = path.dirname(directory)) {
+      const real = linkedDirectories.get(directory)
+      if (real !== undefined && real !== directory) return path.join(real, path.relative(directory, file))
     }
     return file
   }

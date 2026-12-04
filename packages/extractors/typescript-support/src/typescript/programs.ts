@@ -32,8 +32,17 @@ function diagnosticText(root: string, diagnostics: readonly ts.Diagnostic[]): st
 }
 
 /** Whether a source declares globals other files use without importing it: a declaration file, or `declare global`. */
-const ambient = (file: string, text: string | undefined): boolean =>
-  /\.d\.[cm]?ts$/u.test(file) || /^\s*declare\s+global\b/mu.test(text ?? '')
+const ambient = (file: string, text: string | undefined): boolean => /\.d\.[cm]?ts$/u.test(file) || /\bdeclare\s+global\b/u.test(text ?? '')
+
+/**
+ * A composite project's options without `composite`: nothing is emitted, so it need not list every file its roots
+ * reach (TS6307). What `composite` implies stays: declarations, which options such as `declarationMap` require, and
+ * the tsconfig's directory as `rootDir`, which lays its output out.
+ */
+function uncomposite(options: ts.CompilerOptions, directory: string): ts.CompilerOptions {
+  if (!options.composite) return options
+  return {...options, composite: false, declaration: options.declaration ?? true, rootDir: options.rootDir ?? directory}
+}
 
 /**
  * With entry points, each configuration's roots are the entry points it covers,
@@ -81,8 +90,7 @@ function configurations(files: SourceFiles, hosts: Hosts, configs: string[], ent
         throw new Error('TypeScript project references must stay within the repository')
       }
     }
-    // Nothing is emitted, so a composite project need not list every file its roots reach (TS6307).
-    result.push({roots: parsed.fileNames, options: {...parsed.options, composite: false}, references})
+    result.push({roots: parsed.fileNames, options: uncomposite(parsed.options, path.dirname(file)), references})
     if (!parsed.fileNames.length) {
       for (const reference of references) parseConfig(ts.resolveProjectReferencePath(reference))
     }

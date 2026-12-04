@@ -2,17 +2,23 @@ import path from 'node:path'
 import {slash, type Project} from './model.js'
 
 // Where a package's export targets come from when they are build output: the source a program's layout builds them
-// from, or what `typesVersions` maps them to.
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+// from.
 
 /** Whether an export target can be code: a script or declaration file, or a path or pattern without an extension. */
 export const codeTarget = (target: string): boolean => !path.extname(target) || /\.[cm]?[jt]sx?$/u.test(target)
 
-/** Extensions a source may have, for an output file or an extensionless path. */
+/** Extensions a source may have, for an extensionless path. */
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
 /** What the compiler writes, from a declaration file to a script: the extension a source's own replaces. */
 const OUTPUT_EXTENSION = /(?:\.d)?\.[cm]?[jt]sx?$/u
+
+/** The extensions of the sources an output file may come from, the one whose output it is first (`.mts` for `.d.mts`). */
+function sourceExtensions(output: string): string[] {
+  const flavor = /\.(?:d\.)?([cm]?)[jt]sx?$/u.exec(output)?.[1] ?? ''
+  const typed =
+    flavor === 'm' ? ['.mts', '.ts', '.tsx', '.cts'] : flavor === 'c' ? ['.cts', '.ts', '.tsx', '.mts'] : ['.ts', '.tsx', '.mts', '.cts']
+  return [...typed, ...typed.map(extension => extension.replace('t', 'j'))]
+}
 
 /** Where a program writes its output (`outDir`, `declarationDir`) and the source directory it mirrors. */
 export interface Layout {
@@ -33,11 +39,24 @@ function commonDirectory(files: string[]): string | undefined {
   return first.slice(0, length).join(path.sep) || path.sep
 }
 
-/** Each program's output directories, with the source directory (`rootDir`, else its sources' common one) each mirrors. */
+/**
+ * Each program's output directories, with the source directory each mirrors: `rootDir`, else, as the compiler
+ * finds it, the common directory of the files it would emit (its sources, not declaration files, installed packages
+ * or the referenced projects whose sources stand in for their output).
+ */
 export function layouts(project: Project): Layout[] {
   return project.programs.flatMap(program => {
     const options = program.getCompilerOptions()
-    const source = options.rootDir ?? commonDirectory(program.getRootFileNames().filter(file => !/\.d\.[cm]?ts$/u.test(file)))
+    const referenced = new Set(
+      (program.getResolvedProjectReferences() ?? [])
+        .flatMap(reference => reference?.commandLine.fileNames ?? [])
+        .map(file => path.resolve(file)),
+    )
+    const emitted = program
+      .getSourceFiles()
+      .map(source => path.resolve(source.fileName))
+      .filter(file => !/\.d\.[cm]?ts$/u.test(file) && !file.split(path.sep).includes('node_modules') && !referenced.has(file))
+    const source = options.rootDir ?? commonDirectory(emitted)
     if (source === undefined) return []
     return [options.declarationDir, options.outDir]
       .filter(output => output !== undefined)
@@ -51,38 +70,15 @@ export function sourcesOf(layout: Layout[], absolute: string): string[] {
     const relative = path.relative(output, absolute)
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return []
     const base = path.join(source, relative).replace(OUTPUT_EXTENSION, '')
-    return SOURCE_EXTENSIONS.map(extension => `${base}${extension}`)
+    return sourceExtensions(absolute).map(extension => `${base}${extension}`)
   })
 }
 
-/**
- * What `typesVersions` maps a subpath to (`"*": ["src/*"]`), relative to the package. The root subpath is the
- * package's `types` (or `typings`) file, as the compiler maps it.
- */
-export function typesVersionTargets(manifest: Record<string, unknown>, subpath: string): string[] {
-  const versions = manifest.typesVersions
-  if (!isRecord(versions)) return []
-  const declared = manifest.types ?? manifest.typings
-  const request = subpath === '.' ? (typeof declared === 'string' ? declared : 'index.d.ts').replace(/^\.\//u, '') : subpath.slice(2)
-  const found: string[] = []
-  for (const paths of Object.values(versions)) {
-    if (!isRecord(paths)) continue
-    for (const [pattern, mapped] of Object.entries(paths)) {
-      if (!Array.isArray(mapped)) continue
-      const [head = '', tail, ...more] = pattern.split('*')
-      let star: string
-      if (tail === undefined) {
-        if (pattern !== request) continue
-        star = ''
-      } else if (more.length || request.length < head.length + tail.length || !request.startsWith(head) || !request.endsWith(tail)) {
-        continue
-      } else {
-        star = request.slice(head.length, request.length - tail.length)
-      }
-      for (const target of mapped) if (typeof target === 'string') found.push(target.replaceAll('*', star))
-    }
-  }
-  return found
+/** The patterns a wildcard output target (`dist/*.js`) may stand for: same-stem sources, then sources the layouts build it from. */
+export function patternSources(layout: Layout[], absolute: string): string[] {
+  if (!OUTPUT_EXTENSION.test(absolute)) return []
+  const base = absolute.replace(OUTPUT_EXTENSION, '')
+  return [...sourceExtensions(absolute).map(extension => `${base}${extension}`), ...sourcesOf(layout, absolute)]
 }
 
 /** The files a target may be: itself, its same-stem source or declarations, or, without an extension, a module's. */

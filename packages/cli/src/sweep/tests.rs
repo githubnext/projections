@@ -367,7 +367,7 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
     super::record_at(&record, 50, None).unwrap();
-    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50}"#);
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50,"since":null}"#);
 }
 
 #[test]
@@ -426,7 +426,7 @@ fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
     let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
     assert_eq!(super::merge_title(&runner, root, "HEAD").as_deref(), Some("Fix the layer switcher"));
     assert_eq!(super::merge_title(&runner, root, "HEAD~1"), None);
-    let changes = super::changes(&runner, root, 1).unwrap();
+    let changes = super::changes(&runner, root, 1, None).unwrap();
     assert_eq!(changes[0].number, Some(7156));
     assert_eq!(changes[0].title, "Fix the layer switcher");
 }

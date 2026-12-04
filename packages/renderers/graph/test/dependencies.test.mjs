@@ -3,16 +3,20 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {
+  changesScope,
   comparisonModel,
   createGraphTransition,
+  followContext,
   extractionModel,
   isChanged,
   sampleSpline,
   scheduleSteps,
+  scopedModel,
   stepEnds,
 } from '@githubnext/projections-renderer-kit'
 import {compareVersions, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
 import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
+import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -355,4 +359,48 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
   const every = dependencyView(model, scheduleSteps(model), new Set(), 'all').model.relationships.length
   const primary = dependencyView(model, scheduleSteps(model), new Set(), 'primary').model.relationships.length
   assert.ok(primary <= every * 0.75, `${primary} of ${every} edges drawn`)
+})
+
+test("the Changes scope of an added dependency draws the path to the package that declares it, not the target's other dependents", () => {
+  // A monorepo: the workspace has a renderer and an integration, which both use linkedom; fixtures use the integration.
+  const workspace = id => ({id, kind: 'workspace', label: id, data: {workspaceMember: true}})
+  const external = id => ({id, kind: 'external-package', label: id})
+  const uses = (from, to) => ({id: `${from}>${to}`, kind: 'depends-on', from, to})
+  const fixtures = Array.from({length: 40}, (_, index) => `workspace:fixture-${index}`)
+  const entities = [...['workspace:root', 'workspace:renderer', 'workspace:mdx', ...fixtures].map(workspace), external('package:linkedom')]
+  const relationships = [
+    uses('workspace:root', 'workspace:renderer'),
+    uses('workspace:root', 'workspace:mdx'),
+    uses('workspace:mdx', 'package:linkedom'),
+    ...fixtures.map(id => uses(id, 'workspace:mdx')),
+  ]
+  const added = uses('workspace:renderer', 'package:linkedom')
+  const graph = edges => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships: edges})
+  const model = comparisonModel(graph(relationships), graph([...relationships, added]), {
+    protocolVersion: 0,
+    changes: [{id: added.id, collection: 'relationships', before: [], after: [added.id], status: 'added', correspondence: 'none'}],
+    steps: [{changes: [added.id]}],
+  })
+  // What the canvas lays out under the Changes scope with a renderer's context (as the kit's shell adds it).
+  const laidOut = context => {
+    const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+    const shown = new Set([...scope.shown, ...context(model, scope.changes)])
+    return scopedModel(model, shown)
+      .model.entities.map(row => row.id)
+      .toSorted()
+  }
+  assert.deepEqual(laidOut(dependencyContext), ['package:linkedom', 'workspace:renderer', 'workspace:root'])
+  // Following every dependent of both ends drew the integration and every fixture besides.
+  const both = laidOut((all, changes) => followContext(all, changes, {incoming: () => true}))
+  assert.equal(both.length, entities.length)
+  // A changed package still keeps everything that depends on it, up to the workspace.
+  const bumped = comparisonModel(graph(relationships), graph(relationships), {
+    protocolVersion: 0,
+    changes: [],
+    steps: [],
+  })
+  assert.deepEqual(
+    [...dependencyContext(bumped, new Set(['package:linkedom']))].filter(id => !id.includes('>')).toSorted(),
+    ['workspace:mdx', 'workspace:root', ...fixtures].toSorted(),
+  )
 })

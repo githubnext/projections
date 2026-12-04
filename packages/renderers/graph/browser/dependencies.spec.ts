@@ -107,6 +107,38 @@ test('every change is shown with the path that pulls it in, and version bumps re
   await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('aria-label', /Modified, Upgraded/u)
 })
 
+test("the Changes scope draws an added dependency with the path to its workspace, not the target's other dependents", async ({page}) => {
+  // A monorepo whose renderer starts using linkedom, which an integration forty fixtures use already uses.
+  const workspace = (id: string) => ({id, kind: 'workspace-package', label: id, data: {workspaceMember: true}})
+  const uses = (from: string, to: string) => ({id: `${from}>${to}`, kind: 'dependencies', label: '^1.0.0', from, to})
+  const fixtures = Array.from({length: 40}, (_, index) => `workspace:fixture-${index}`)
+  const entities = [
+    ...['workspace:root', 'workspace:renderer', 'workspace:mdx', ...fixtures].map(workspace),
+    {id: 'package:linkedom', kind: 'external-package', label: 'linkedom'},
+  ]
+  const relationships = [
+    uses('workspace:root', 'workspace:renderer'),
+    uses('workspace:root', 'workspace:mdx'),
+    uses('workspace:mdx', 'package:linkedom'),
+    ...fixtures.map(id => uses(id, 'workspace:mdx')),
+  ]
+  const graph = (edges: typeof relationships): Extraction => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships: edges})
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: graph(relationships),
+    after: graph([...relationships, uses('workspace:renderer', 'package:linkedom')]),
+    filter: {query: '', changesOnly: true, ids: null},
+  })
+  const cards = renderer.frame.locator('svg.graph .graph-node[data-entity-id]')
+  await expect(renderer.frame.locator('svg.graph')).toHaveAttribute('aria-label', 'Graph, 3 entities')
+  await expect(cards).toHaveCount(3)
+  expect((await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-entity-id')))).toSorted()).toEqual([
+    'package:linkedom',
+    'workspace:renderer',
+    'workspace:root',
+  ])
+})
+
 test('a shared package keeps the edge that pulls it in and counts its other dependents; selecting it brings them forward', async ({
   page,
 }) => {

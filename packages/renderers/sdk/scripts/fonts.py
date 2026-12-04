@@ -8,7 +8,7 @@ License 1.1. Both are fetched at a pinned commit and checked against a pinned SH
   Neon at width 100 and slant 0), and weight limited to 400-700, the weights the product's tokens use;
 - subset to the Latin, punctuation and symbols the product's interfaces and renderers draw (and box drawing for the
   monospace face), with the OpenType features they use, and without hinting;
-- renamed, because the licence's Reserved Font Names ("Mona Sans", "Monaspace" and its subfamilies) may not be used
+- renamed, because the licence's Reserved Font Names ("Mona"; "Monaspace" and its subfamilies) may not be used
   by modified versions;
 - written as WOFF2, with the upstream licence texts beside them.
 
@@ -112,7 +112,7 @@ FONTS = [
 ]
 
 # Names that must not survive in a modified font: the Reserved Font Names, and the upstream's own family names.
-RESERVED = ['Mona Sans', 'MonaSans', 'Monaspace', 'Neon', 'Argon', 'Xenon', 'Radon', 'Krypton']
+RESERVED = ['Mona', 'Monaspace', 'Neon', 'Argon', 'Xenon', 'Radon', 'Krypton']
 
 
 def fetch(font, path, sha256, source):

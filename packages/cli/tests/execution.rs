@@ -1296,6 +1296,9 @@ fn an_extractor_out_of_disk_space_says_the_disk_is_full() {
     let message = format!("{error:#}");
     assert!(message.contains("The disk is full: "), "{message}");
     assert!(message.contains("where the extractor's temporary files go"), "{message}");
+    // What the terminal and --json show.
+    let report = projections_cli::diagnostics::report(&error);
+    assert!(report["message"].as_str().unwrap().contains("The disk is full: "), "{report}");
 }
 
 #[test]

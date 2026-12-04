@@ -58,26 +58,33 @@ pub(super) fn parent(environment: &BTreeMap<String, String>) -> PathBuf {
         .map_or_else(std::env::temp_dir, PathBuf::from)
 }
 
-/// Wraps an out-of-space failure with a message stating the disk is full and
-/// how much space is free in `parent`, so a full disk isn't mistaken for a
-/// broken extractor.
+/// Adds to an out-of-space failure that the disk is full and how much space is
+/// free in `parent`, so a full disk isn't mistaken for a broken extractor. An
+/// extractor's failure keeps it in its own message, which reports show.
 pub(super) fn disk_advice(error: anyhow::Error, parent: &Path) -> anyhow::Error {
-    let said = match error.downcast_ref::<super::ProcessFailure>() {
-        Some(failure) => format!("{} {}", failure.message, failure.stderr()),
-        None => format!("{error:#}"),
+    let full = |said: &str| {
+        let said = said.to_ascii_lowercase();
+        ["no space left on device", "not enough space on the disk"]
+            .iter()
+            .any(|words| said.contains(words))
+    };
+    let advice = || {
+        let free = crate::workspaces::free_space(parent).map_or_else(|| "an unknown amount".to_owned(), crate::workspaces::gib);
+        format!(
+            "The disk is full: {free} is free in {}, where the extractor's temporary files go. Free some space and run it again",
+            parent.display()
+        )
+    };
+    match error.downcast::<super::ProcessFailure>() {
+        Ok(mut failure) => {
+            if full(&format!("{} {}", failure.message, failure.stderr())) {
+                failure.message.push_str(&format!(". {}", advice()));
+            }
+            failure.into()
+        }
+        Err(error) if full(&format!("{error:#}")) => error.context(advice()),
+        Err(error) => error,
     }
-    .to_ascii_lowercase();
-    if !["no space left on device", "not enough space on the disk"]
-        .iter()
-        .any(|words| said.contains(words))
-    {
-        return error;
-    }
-    let free = crate::workspaces::free_space(parent).map_or_else(|| "an unknown amount".to_owned(), crate::workspaces::gib);
-    error.context(format!(
-        "The disk is full: {free} is free in {}, where the extractor's temporary files go. Free some space and run it again",
-        parent.display()
-    ))
 }
 
 impl Drop for Temporary {
@@ -97,17 +104,34 @@ fn private(directory: &Path) -> std::io::Result<()> {
     fs::create_dir(directory)
 }
 
-/// Removes `directory`, clearing read-only permissions first if removal fails
-/// (Go marks its module cache read-only).
+/// Removes `directory`. If that fails, it gives its owner (this process's
+/// user) access to every directory inside, which Go's read-only module cache
+/// takes away, and tries again. Links are never followed.
 fn remove(directory: &Path) {
-    if fs::remove_dir_all(directory).is_ok() || !directory.exists() {
+    if fs::remove_dir_all(directory).is_ok() || fs::symlink_metadata(directory).is_err() {
         return;
     }
-    writable(directory);
+    accessible(directory);
     let _ = fs::remove_dir_all(directory);
 }
 
-fn writable(path: &Path) {
+#[cfg(unix)]
+fn accessible(directory: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(metadata) = fs::symlink_metadata(directory) else { return };
+    if !metadata.is_dir() {
+        return;
+    }
+    let mode = metadata.permissions().mode();
+    let _ = fs::set_permissions(directory, fs::Permissions::from_mode(mode | 0o700));
+    for entry in fs::read_dir(directory).into_iter().flatten().flatten() {
+        accessible(&entry.path());
+    }
+}
+
+/// Elsewhere a read-only attribute on files is what stops removal.
+#[cfg(not(unix))]
+fn accessible(path: &Path) {
     let Ok(metadata) = fs::symlink_metadata(path) else { return };
     if metadata.file_type().is_symlink() {
         return;
@@ -118,7 +142,7 @@ fn writable(path: &Path) {
     let _ = fs::set_permissions(path, permissions);
     if metadata.is_dir() {
         for entry in fs::read_dir(path).into_iter().flatten().flatten() {
-            writable(&entry.path());
+            accessible(&entry.path());
         }
     }
 }
@@ -136,10 +160,23 @@ fn sweep(parent: &Path) {
         else {
             continue;
         };
-        if process != own && !running(process, &entry.path()) {
+        if process != own && mine(&entry.path()) && !running(process, &entry.path()) {
             remove(&entry.path());
         }
     }
+}
+
+/// Whether `path` is a directory, not a link, that this process's user owns:
+/// another user's entry in a shared temporary directory is never touched.
+#[cfg(unix)]
+fn mine(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir() && metadata.uid() == unsafe { libc::geteuid() })
+}
+
+#[cfg(not(unix))]
+fn mine(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
 }
 
 /// Whether the runner with process ID `process` may still be using `directory`.
@@ -204,10 +241,16 @@ mod tests {
         for directory in [&abandoned, &live, &unrelated] {
             fs::create_dir(directory).unwrap();
         }
+        // A link with the name is never followed.
+        let elsewhere = tempfile::tempdir().unwrap();
+        fs::write(elsewhere.path().join("kept"), "").unwrap();
+        let link = parent.path().join(format!("{PREFIX}{gone}-1"));
+        std::os::unix::fs::symlink(elsewhere.path(), &link).unwrap();
         let temporary = Temporary::new(parent.path()).unwrap();
         assert!(!abandoned.exists());
         assert!(live.exists(), "process 1 is always running");
         assert!(unrelated.exists());
         assert!(temporary.0.exists());
+        assert!(elsewhere.path().join("kept").exists());
     }
 }

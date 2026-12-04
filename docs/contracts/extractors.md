@@ -138,7 +138,8 @@ Each extractor run gets a new temporary directory inside the one granted by
 runner removes it when the extractor finishes or is killed (including on timeout
 or cancellation), so interrupted build tools leave nothing behind. If the runner
 itself is killed, the next run removes the directory. Containerized runs keep
-the container's `/tmp`.
+the container's `/tmp`. The Rust extractor SDK passes `TMPDIR`, `TMP` and `TEMP`
+on to every tool an extractor runs, so a built-in's tools use the directory too.
 
 Nothing else is inherited—no `HOME`, tokens, proxies, or loader hooks unless the
 definition explicitly lists them (aside from the runner's own preload for

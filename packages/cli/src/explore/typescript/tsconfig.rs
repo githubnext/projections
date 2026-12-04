@@ -153,6 +153,15 @@ impl Tsconfig {
         self.composite = base.composite.or(self.composite.take());
     }
 
+    /// Whether its `include` names a directory called one of `names` (`test`, `scripts`), which the files explore
+    /// lists leave out.
+    pub(super) fn includes_directory(&self, names: &[&str]) -> bool {
+        self.include
+            .iter()
+            .flatten()
+            .any(|pattern| pattern.split('/').any(|segment| names.contains(&segment)))
+    }
+
     /// A solution tsconfig: no files of its own, only the projects it references.
     pub(super) fn solution(&self) -> bool {
         self.files.as_ref().is_some_and(Vec::is_empty) && self.include.as_ref().is_none_or(Vec::is_empty) && !self.references.is_empty()
@@ -238,7 +247,7 @@ pub(super) fn with_source_extensions(path: &str) -> Vec<String> {
 }
 
 /// The deepest directory holding every file: where the compiler roots its output when `rootDir` isn't set.
-fn common_directory(files: &[&String]) -> String {
+pub(super) fn common_directory(files: &[&String]) -> String {
     let mut common: Option<Vec<&str>> = None;
     for file in files.iter().filter(|file| !file.contains(".d.")) {
         let parts: Vec<&str> = parent(file).split('/').filter(|part| !part.is_empty()).collect();

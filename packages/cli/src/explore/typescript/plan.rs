@@ -182,6 +182,41 @@ fn expansion(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, ex
     Expansion { subpaths, alone: false }
 }
 
+/// Directories of tests and tooling, which the files explore lists leave out.
+const TOOLING: [&str; 11] = [
+    "test",
+    "tests",
+    "__tests__",
+    "spec",
+    "specs",
+    "e2e",
+    "scripts",
+    "script",
+    "examples",
+    "fixtures",
+    "bench",
+];
+
+/// Whether a tsconfig's program holds more than its entry points need: tests, a tooling directory, or sources outside
+/// the directory the entry points share.
+fn broader(config: &Tsconfig, covered: &[&String], found: &[Sources], expanded: &[Expansion]) -> bool {
+    let sources: Vec<&String> = found
+        .iter()
+        .flat_map(|sources| &sources.files)
+        .chain(
+            expanded
+                .iter()
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
+        )
+        .collect();
+    if sources.is_empty() {
+        return false;
+    }
+    let shared = tsconfig::common_directory(&sources);
+    let within = |file: &str| shared.is_empty() || file.starts_with(&format!("{shared}/"));
+    covered.iter().any(|file| test(file) || !within(file)) || config.includes_directory(&TOOLING)
+}
+
 /// A configuration need, in words.
 fn need(message: String) -> Value {
     json!({"kind": "configuration", "message": message})
@@ -216,8 +251,12 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         .max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.path.cmp(&a.1.path)))?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
-    // A skipped data export (`./package.json`) is one more the extractor would try to read by itself.
-    let explicit = package.skipped || found.iter().any(|sources| !sources.alone) || expanded.iter().any(|expansion| !expansion.alone);
+    // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig
+    // broader than the entry points would check its tests and scripts too, which may not compile on their own.
+    let explicit = package.skipped
+        || found.iter().any(|sources| !sources.alone)
+        || expanded.iter().any(|expansion| !expansion.alone)
+        || broader(&config, &covered, &found, &expanded);
     let fix = "set inputs.entrypoints to its source files";
     for (export, sources) in fixed.iter().zip(&found) {
         if sources.files.is_empty() {

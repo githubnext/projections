@@ -538,6 +538,40 @@ mod tests {
     }
 
     #[test]
+    fn a_tsconfig_broader_than_the_entry_points_gets_them_named() {
+        let (root, files) = repository(&[
+            // Its tests, which explore doesn't list, may not compile with its options.
+            ("tested/package.json", r#"{"name": "tested", "types": "./src/index.ts"}"#),
+            (
+                "tested/tsconfig.json",
+                r#"{"compilerOptions": {"lib": ["es5"]}, "include": ["src", "test"]}"#,
+            ),
+            ("tested/src/index.ts", ""),
+            // Its build scripts sit beside the sources.
+            ("scripted/package.json", r#"{"name": "scripted", "types": "./src/index.ts"}"#),
+            ("scripted/tsconfig.json", "{}"),
+            ("scripted/src/index.ts", ""),
+            ("scripted/build.ts", ""),
+            // One that holds only the sources needs nothing more.
+            ("exact/package.json", r#"{"name": "exact", "types": "./src/index.ts"}"#),
+            ("exact/tsconfig.json", r#"{"include": ["src"]}"#),
+            ("exact/src/index.ts", ""),
+            ("exact/src/util.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let inputs = |id: &str| {
+            found
+                .iter()
+                .find(|proposal| proposal["id"] == format!("typescript-public-api-{id}"))
+                .unwrap()["definition"]["inputs"]
+                .clone()
+        };
+        assert_eq!(inputs("tested")["entrypoints"], json!({".": "tested/src/index.ts"}));
+        assert_eq!(inputs("scripted")["entrypoints"], json!({".": "scripted/src/index.ts"}));
+        assert_eq!(inputs("exact"), json!({"tsconfig": "exact/tsconfig.json"}));
+    }
+
+    #[test]
     fn a_tsconfig_is_chosen_by_the_sources_of_unbuilt_entry_points() {
         let (root, files) = repository(&[
             ("package.json", r#"{"name": "app", "types": "./dist/index.d.ts"}"#),

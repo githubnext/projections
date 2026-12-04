@@ -5,7 +5,7 @@ import {cardIconMetrics, cardIconNode, rowIcons, type CardIconName} from '../../
 import type {TransitionNode} from '../../graph-transition.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 
-/** How far a 12px line's cap height is centred above its baseline (Projections Sans's capitals are 0.729 em): an icon's middle sits there. */
+/** How far a 12px line's cap height is centred above its baseline (Projector Sans's capitals are 0.729 em): an icon's middle sits there. */
 const capMiddle = 4.4
 
 /**

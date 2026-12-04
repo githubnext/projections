@@ -358,8 +358,8 @@ Projector theme (see `packages/host/core/src/ui/components/README.md`) and
 forwards those tokens into renderer frames. `./styles.css` remains available as
 an alias for `./ui.css`.
 
-**Fonts.** The UI's type stacks start with Projections Sans and Projections
-Mono, the fonts renderers draw with, then fall back to system families. `ui.css`
+**Fonts.** The UI's type stacks start with Projector Sans and Projections Mono,
+the fonts renderers draw with, then fall back to system families. `ui.css`
 doesn't load them. To draw the chrome in them too, import the renderer SDK's
 `fonts.css` (`@githubnext/projections/renderer/fonts.css`) beside it, or add
 them with the `FontFace` API from their bytes, as the Inspector does: Chrome on

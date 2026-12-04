@@ -338,7 +338,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
 }
 
 /** The token set's own families, which the SDK's `fonts.css` declares (the kit's `base.css` imports it). */
-const bundledFamilies = new Set(['Projections Sans', 'Projections Mono'])
+const bundledFamilies = new Set(['Projector Sans', 'Projector Mono'])
 /** The longest a renderer waits for them before it connects anyway, in fallback faces. */
 const bundledFontsTimeoutMs = 3000
 

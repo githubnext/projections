@@ -2,7 +2,7 @@
 // rewritten to this package's `vendor/fonts`); the kit's stylesheets, `base.css` (its imports of the icons and fonts
 // rewritten to this package's copies) and `react.css` (which imports `base.css`), each with its partials inlined in
 // order; and the SDK's vendored linguist data and fonts, each with its licenses and `vendor.json`.
-import {cp, mkdir, readFile, writeFile} from 'node:fs/promises'
+import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -37,5 +37,8 @@ await writeFile(
 const react = await inlined('react.css')
 if (!react.includes("@import './base.css';")) throw new Error("The kit's react.css no longer imports base.css")
 await writeFile(`${root}dist/kit/react.css`, react)
-await cp(new URL('vendor/linguist/', sdk), `${root}vendor/linguist/`, {recursive: true})
-await cp(new URL('vendor/fonts/', sdk), `${root}vendor/fonts/`, {recursive: true})
+// Each vendored directory replaces its copy, so a file renamed or removed upstream doesn't stay in the package.
+for (const name of ['linguist', 'fonts']) {
+  await rm(`${root}vendor/${name}/`, {recursive: true, force: true})
+  await cp(new URL(`vendor/${name}/`, sdk), `${root}vendor/${name}/`, {recursive: true})
+}

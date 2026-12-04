@@ -139,8 +139,8 @@ export function packageNotice(entry) {
 
 /** The SDK's own fonts (`fonts.css`), by family. */
 const bundledFonts = [
-  ['Projections Sans', 'projections-sans.woff2'],
-  ['Projections Mono', 'projections-mono.woff2'],
+  ['Projector Sans', 'projector-sans.woff2'],
+  ['Projector Mono', 'projector-mono.woff2'],
 ]
 
 /**

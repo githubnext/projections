@@ -241,7 +241,7 @@ export const generators: Generator[] = [
   {
     name: 'fonts',
     description:
-      'packages/renderers/sdk/vendor/fonts: Projections Sans and Projections Mono, modified Mona Sans and Monaspace Neon at pinned commits (needs fontTools and Brotli at the versions scripts/fonts-requirements.txt pins)',
+      'packages/renderers/sdk/vendor/fonts: Projector Sans and Projector Mono, modified Mona Sans and Monaspace Neon at pinned commits (needs fontTools and Brotli at the versions scripts/fonts-requirements.txt pins)',
     outputs: [
       'packages/renderers/sdk/vendor/fonts/*.woff2',
       'packages/renderers/sdk/vendor/fonts/LICENSE-*.txt',

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the SDK's bundled fonts, vendor/fonts/: Projections Sans and Projections Mono.
+"""Builds the SDK's bundled fonts, vendor/fonts/: Projector Sans and Projector Mono.
 
-Projections Sans is a modified Mona Sans and Projections Mono a modified Monaspace Neon, both under the SIL Open Font
+Projector Sans is a modified Mona Sans and Projector Mono a modified Monaspace Neon, both under the SIL Open Font
 License 1.1. Both are fetched at a pinned commit and checked against a pinned SHA-256, then:
 
 - instanced: every axis but weight pinned (Mona Sans at width 100 and optical size 20, its text "Regular"; Monaspace
@@ -86,9 +86,9 @@ FEATURES = ['kern', 'mark', 'mkmk', 'ccmp', 'locl', 'liga', 'calt', 'rlig', 'cas
 
 FONTS = [
     {
-        'name': 'Projections Sans',
-        'file': 'projections-sans.woff2',
-        'license': 'LICENSE-Projections-Sans.txt',
+        'name': 'Projector Sans',
+        'file': 'projector-sans.woff2',
+        'license': 'LICENSE-Projector-Sans.txt',
         'upstream': 'Mona Sans',
         'repository': 'github/mona-sans',
         'commit': '4bc6ba8b354c36b4fb66d32cd67b4c1f2beb0a06',
@@ -100,9 +100,9 @@ FONTS = [
         'unicodes': TEXT,
     },
     {
-        'name': 'Projections Mono',
-        'file': 'projections-mono.woff2',
-        'license': 'LICENSE-Projections-Mono.txt',
+        'name': 'Projector Mono',
+        'file': 'projector-mono.woff2',
+        'license': 'LICENSE-Projector-Mono.txt',
         'upstream': 'Monaspace Neon',
         'repository': 'githubnext/monaspace',
         'commit': 'f31794b6e9e65698a062262e2f826f679dcb7070',
@@ -216,7 +216,7 @@ def main():
     files['vendor.json'] = (
         json.dumps(
             {
-                'name': 'Projections Sans and Projections Mono (modified Mona Sans and Monaspace Neon)',
+                'name': 'Projector Sans and Projector Mono (modified Mona Sans and Monaspace Neon)',
                 'version': f"{FONTS[0]['commit'][:8]}+{FONTS[1]['commit'][:8]}",
                 'license': 'OFL-1.1',
                 'source': [f"https://github.com/{font['repository']}/tree/{font['commit']}" for font in FONTS],

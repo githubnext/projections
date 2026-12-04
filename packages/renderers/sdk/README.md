@@ -41,7 +41,7 @@ with its signature.
 ## Fonts
 
 The token set's `font-family` and `font-family-mono` start with **Projections
-Sans** and **Projections Mono**, and `fonts.css` (`/renderer/fonts.css` in
+Sans** and **Projector Mono**, and `fonts.css` (`/renderer/fonts.css` in
 `@githubnext/projections`) declares them, so text is drawn the same on every
 machine, including one with no fonts installed. The kit's `base.css` imports it;
 a renderer bundle inlines the fonts as data URLs, about 95 kB together, and

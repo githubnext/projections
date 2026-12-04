@@ -1,5 +1,5 @@
 /*
- * Projections Sans and Projections Mono, the families the token set's `font-family` and `font-family-mono` start
+ * Projector Sans and Projector Mono, the families the token set's `font-family` and `font-family-mono` start
  * with, so text is drawn the same on every machine, including one with no fonts installed. Modified versions of
  * Mona Sans and Monaspace Neon under the SIL Open Font License 1.1: see vendor/fonts/README.md. Variable in weight
  * from 400 to 700, the weights the tokens use.
@@ -8,8 +8,8 @@
  * `base.css` imports this file. A host imports it for its own UI.
  */
 @font-face {
-  font-family: 'Projections Sans';
-  src: url('./vendor/fonts/projections-sans.woff2') format('woff2');
+  font-family: 'Projector Sans';
+  src: url('./vendor/fonts/projector-sans.woff2') format('woff2');
   font-weight: 400 700;
   font-style: normal;
   /* Pictures never show a fallback face first: the fonts are local data, so they load at once. */
@@ -17,8 +17,8 @@
 }
 
 @font-face {
-  font-family: 'Projections Mono';
-  src: url('./vendor/fonts/projections-mono.woff2') format('woff2');
+  font-family: 'Projector Mono';
+  src: url('./vendor/fonts/projector-mono.woff2') format('woff2');
   font-weight: 400 700;
   font-style: normal;
   font-display: block;

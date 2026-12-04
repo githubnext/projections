@@ -89,23 +89,23 @@ test("the graph renderer bundle carries ELK's full EPL-2.0 license, copyrights a
 
 test("the graph renderer bundle inlines the SDK's fonts and carries their OFL licenses", async () => {
   const html = await readFile(join(workspace, 'packages/renderers/graph/dist/index.html'), 'utf8')
-  assert.match(html, /@font-face\{font-family:"?Projections Sans"?;src:url\(data:font\/woff2;base64,/u)
-  assert.match(html, /@font-face\{font-family:"?Projections Mono"?;src:url\(data:font\/woff2;base64,/u)
+  assert.match(html, /@font-face\{font-family:"?Projector Sans"?;src:url\(data:font\/woff2;base64,/u)
+  assert.match(html, /@font-face\{font-family:"?Projector Mono"?;src:url\(data:font\/woff2;base64,/u)
   const text = await readFile(join(workspace, 'packages/renderers/graph/dist/THIRD_PARTY_NOTICES.txt'), 'utf8')
-  const section = [...noticeSections(text)].find(([heading]) => heading.startsWith('===== Projections Sans and Projections Mono '))?.[1]
+  const section = [...noticeSections(text)].find(([heading]) => heading.startsWith('===== Projector Sans and Projector Mono '))?.[1]
   assert.ok(section, 'the fonts are listed')
-  assert.match(section, /--- LICENSE-Projections-Sans\.txt ---\nCopyright \d{4} The Mona Sans Project Authors/u)
-  assert.match(section, /--- LICENSE-Projections-Mono\.txt ---\n[\s\S]*Monaspace/u)
+  assert.match(section, /--- LICENSE-Projector-Sans\.txt ---\nCopyright \d{4} The Mona Sans Project Authors/u)
+  assert.match(section, /--- LICENSE-Projector-Mono\.txt ---\n[\s\S]*Monaspace/u)
   assert.match(section, /SIL OPEN FONT LICENSE Version 1\.1/u)
 })
 
 test('only a face of one of their families attributes the fonts', () => {
   const faces = bundledFontFiles(
-    '@font-face{font-family:Projections Mono;src:url(data:x)}.a{font-family:"Projections Sans"}@font-face{font-family:Other;src:url(x)}',
+    '@font-face{font-family:Projector Mono;src:url(data:x)}.a{font-family:"Projector Sans"}@font-face{font-family:Other;src:url(x)}',
   )
   assert.deepEqual(
     faces.map(file => file.split(/[\\/]/u).slice(-3).join('/')),
-    ['vendor/fonts/projections-mono.woff2'],
+    ['vendor/fonts/projector-mono.woff2'],
   )
 })
 

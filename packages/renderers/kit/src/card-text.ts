@@ -31,8 +31,8 @@ export function entityKindLine(kind: string): KindLineText {
 
 /**
  * Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
- * the advances (`textScale`, its size over 12). Advances are rounded up from Projections Mono's 0.62 em (7.44) and
- * Projections Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
+ * the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
+ * Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
  */
 export const cardTextMetrics = {
   /** Space between a card's sides and its text. */

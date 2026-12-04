@@ -496,12 +496,12 @@ test('connectRenderer posts ready once the bundled fonts the document declares h
           })
         : Promise.resolve(),
   })
-  const faces = [face('"Projections Sans"', 'unloaded'), face('Projections Mono', 'loaded'), face('Inter', 'unloaded')]
+  const faces = [face('"Projector Sans"', 'unloaded'), face('Projector Mono', 'loaded'), face('Inter', 'unloaded')]
   fake.view.document = {fonts: {forEach: callback => faces.forEach(callback)}}
   const capabilities = {changeHighlighting: 'supported'}
   const client = connectRenderer({}, {capabilities, window: fake.view})
   await Promise.resolve()
-  assert.deepEqual(fake.posted, [], 'no ready while Projections Sans loads')
+  assert.deepEqual(fake.posted, [], 'no ready while Projector Sans loads')
   loaded()
   await new Promise(resolve => {
     setImmediate(resolve)
@@ -519,7 +519,7 @@ test('connectRenderer posts ready without the bundled fonts once they take too l
     fonts: {
       forEach: callback =>
         callback({
-          family: 'Projections Mono',
+          family: 'Projector Mono',
           status: 'loading',
           load: () =>
             new Promise(() => {

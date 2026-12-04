@@ -91,7 +91,7 @@ export default defineConfig({
               new URL('./THIRD_PARTY_NOTICES.txt', import.meta.resolve('@githubnext/projections-engine/engine.wasm')),
               new URL('./LICENSE.schemasafe.txt', import.meta.resolve('@githubnext/projections-engine/artifacts')),
               new URL('LICENSE.rules-interpreter.txt', comparatorDirectory),
-              ...['Sans', 'Mono'].map(face => new URL(`./vendor/fonts/LICENSE-Projections-${face}.txt`, fontsStylesheet)),
+              ...['Sans', 'Mono'].map(face => new URL(`./vendor/fonts/LICENSE-Projector-${face}.txt`, fontsStylesheet)),
             ])) + (await hostUiNotices())
           }\n${await rendererNotices({packages: rendererPackages, from: import.meta.url, exclude: browserNoticePackages})}`,
         })

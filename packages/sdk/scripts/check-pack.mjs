@@ -98,7 +98,7 @@ try {
     /^dist\/engine\/(browser|node)\.js$/u,
     /^dist\/(renderer\/icons|renderer\/fonts|kit\/base|kit\/react)\.css$/u,
     /^vendor\/linguist\/(languages\.js|languages\.d\.ts|LICENSE|vendor\.json)$/u,
-    /^vendor\/fonts\/(projections-(sans|mono)\.woff2|LICENSE-Projections-(Sans|Mono)\.txt|README\.md|vendor\.json)$/u,
+    /^vendor\/fonts\/(projector-(sans|mono)\.woff2|LICENSE-Projector-(Sans|Mono)\.txt|README\.md|vendor\.json)$/u,
   ]
   for (const file of files) if (!allowed.some(pattern => pattern.test(file))) fail(`The tarball has a file it shouldn't: ${file}`)
   for (const required of [
@@ -106,8 +106,8 @@ try {
     'LICENSE',
     'vendor/linguist/LICENSE',
     'vendor/linguist/vendor.json',
-    'vendor/fonts/LICENSE-Projections-Sans.txt',
-    'vendor/fonts/LICENSE-Projections-Mono.txt',
+    'vendor/fonts/LICENSE-Projector-Sans.txt',
+    'vendor/fonts/LICENSE-Projector-Mono.txt',
     'vendor/fonts/vendor.json',
   ]) {
     if (!files.includes(required)) fail(`The tarball has no ${required}`)

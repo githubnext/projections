@@ -43,10 +43,10 @@ to automatically classify changes in security terms.
   documents). You can instead read pre-rendered manifests from
   `renderedManifestsPath`, or render charts on the fly with `helm`
   (`helm template`) or `kustomize` (`kustomize build`)—both run your local tool
-  without a shell and require `--trust`. `projections explore` proposes it when
-  a YAML file has a top-level `kind: TracingPolicy` or
-  `kind: TracingPolicyNamespaced` with a `cilium.io` `apiVersion`, in any
-  directory except tests, examples and vendored code.
+  without a shell and require `--trust`. `projections explore` proposes this
+  extractor when a YAML file has a top-level `kind: TracingPolicy` or
+  `kind: TracingPolicyNamespaced` with a `cilium.io` `apiVersion`, outside
+  tests, examples and vendored code.
 - **Hooks.** Covers `kprobes`, `fentries`, `tracepoints`, `lsmhooks`, `uprobes`,
   `usdts`, and `loader`, creating one shared hook per function, tracepoint, LSM
   hook, or binary symbol across all policies that attach to it. `lists` expand
@@ -191,11 +191,11 @@ classifications and summary facts are omitted.
 
 ## Limitations
 
-- Unrendered templates fail rather than being guessed at: a file that declares a
-  policy (a top-level `kind: TracingPolicy` or `kind: TracingPolicyNamespaced`)
-  but isn't valid YAML, such as a raw Helm template, causes extraction to fail.
-  A file that only mentions `TracingPolicy` and isn't valid YAML, such as
-  documentation, is skipped, and a diagnostic names it. Render manifests in CI
+- Unrendered templates fail rather than being guessed at: a file declaring a
+  policy (top-level `kind: TracingPolicy` or `kind: TracingPolicyNamespaced`)
+  that isn't valid YAML, such as a raw Helm template, fails extraction. A file
+  that only mentions `TracingPolicy` and isn't valid YAML, such as
+  documentation, is skipped with a diagnostic naming it. Render manifests in CI
   and pass `renderedManifestsPath`, or use `helm` with `--trust`. `${…}`
   placeholders are kept as literal text and the policy is tagged `templated`.
 - Unlabeled selectors are matched by position, so inserting one shifts the

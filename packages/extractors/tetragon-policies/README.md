@@ -130,7 +130,8 @@ that match nothing, a `helm` chart or `kustomize` path outside the repository,
 because it is a template. Render templates in CI and set
 `renderedManifestsPath`. A file selected by `paths` that isn't valid YAML and
 has no top-level `kind: TracingPolicy` or `kind: TracingPolicyNamespaced` (for
-example documentation that mentions one) is skipped, and a diagnostic names it.
+example documentation mentioning one) is skipped with a diagnostic naming the
+file.
 
 ## What it can't show
 

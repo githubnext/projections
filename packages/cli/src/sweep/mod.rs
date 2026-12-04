@@ -153,6 +153,20 @@ pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> 
     })
 }
 
+/// What the changes are when none of them names a pull request: the branch takes pull requests by rebasing them
+/// (or takes direct pushes), so its history no longer says which commits came in together. Each change is then one
+/// commit rather than one pull request, labelled by its commit.
+pub fn history_note(changes: &[Change]) -> Option<String> {
+    let commits = changes.len();
+    (commits > 1 && changes.iter().all(|change| change.kind == "commit" && change.number.is_none())).then(|| {
+        format!(
+            "None of these {commits} commits names a pull request, so this branch looks rebase-merged (or takes direct pushes). \
+             Each change is one commit rather than one pull request, labelled by its commit: a pull request of several commits \
+             is swept commit by commit"
+        )
+    })
+}
+
 /// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
 fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
     let name = crate::extraction_cache::repository_name(&runner.common_directory().ok()?);

@@ -420,8 +420,8 @@ fn as_saved(value: &Value, notices: Vec<String>) -> Result<Value> {
         bail!("{mismatch}");
     }
     sha256_digest(&value["comparator"]["digest"], "comparator.digest")?;
-    let comparison = projections_engine::validate_comparison(&before["extraction"], &after["extraction"], &value["comparison"])
-        .map_err(|failure| {
+    let comparison =
+        projections_engine::validate_comparison(&before["extraction"], &after["extraction"], &value["comparison"]).map_err(|failure| {
             anyhow::anyhow!(
                 "Comparison is inconsistent with its extractions: {}",
                 failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")

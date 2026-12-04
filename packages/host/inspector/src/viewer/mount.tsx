@@ -100,6 +100,8 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
   if (themed.notice) store.set(themed.notice)
   const abort = new AbortController()
   let mounted: MountedInspector | undefined
+  /** The saved document the Inspector was mounted on, by its key; none for the repository. */
+  let mountedDocument: string | undefined
   const viewer: ViewerPage = {id: page, state: undefined, handle: null, shown: undefined, applied: unapplied(-1)}
   // Before the agent shows anything, the page is only the status line.
   const waiting = mountWaiting(element, store, host)
@@ -230,9 +232,6 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
     const current = connection.getState()
     return current.kind === 'live' || current.kind === 'stopped' ? current.build : undefined
   }
-
-  /** The saved document the Inspector was mounted on, by its key; none for the repository. */
-  let mountedDocument: string | undefined
 
   /** The transport to a saved document's own service, under `documents/KEY/`. */
   function documentTransport(key: string): InspectorTransport {

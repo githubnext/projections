@@ -714,11 +714,19 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
     let (repo, _, _) = repository();
     let path = repo.path();
     let html = fs::read_to_string(assets().join("renderers/file-packing/index.html")).unwrap();
-    let html = html.replacen("</head>", "<style>* { color: #d00000 !important; fill: #d00000 !important; }</style></head>", 1);
+    let html = html.replacen(
+        "</head>",
+        "<style>* { color: #d00000 !important; fill: #d00000 !important; }</style></head>",
+        1,
+    );
     let bundle = |directory: &Path| {
         fs::create_dir_all(directory).unwrap();
         fs::write(directory.join("index.html"), &html).unwrap();
-        fs::copy(assets().join("renderers/file-packing/renderer.json"), directory.join("renderer.json")).unwrap();
+        fs::copy(
+            assets().join("renderers/file-packing/renderer.json"),
+            directory.join("renderer.json"),
+        )
+        .unwrap();
     };
     bundle(&path.join(".projections/files/ui"));
     let definition = json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": ".projections/files/ui"}});
@@ -734,7 +742,11 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
     let size = ["--width", "400", "--height", "300", "--timeout", "30"];
     let draw = |directory: &Path, name: &str, extra: &[&str]| {
         let file = output.path().join(name).to_string_lossy().into_owned();
-        let result = cli(directory, &browser, &[&["show", "--from", &saved][..], extra, &size[..], &["--png", &file]].concat());
+        let result = cli(
+            directory,
+            &browser,
+            &[&["show", "--from", &saved][..], extra, &size[..], &["--png", &file]].concat(),
+        );
         (result, fs::read(&file).ok())
     };
     let (result, own) = draw(path, "own.png", &["--trust"]);
@@ -746,10 +758,18 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
     git(replay.path(), &["init", "--quiet", "--template="]);
     git(replay.path(), &["commit", "--quiet", "--allow-empty", "-m", "start"]);
     bundle(&replay.path().join(".projections/files/ui"));
-    fs::write(replay.path().join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    fs::write(
+        replay.path().join(".projections/files.json"),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
     let (result, replayed) = draw(replay.path(), "replayed.png", &["--trust"]);
     succeeded(&result);
-    assert!(!String::from_utf8_lossy(&result.stderr).contains("note:"), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        !String::from_utf8_lossy(&result.stderr).contains("note:"),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
     if let Err(difference) = same_image(&own, &replayed.unwrap()) {
         panic!("the replay didn't draw with the custom renderer: {difference}");
     }
@@ -757,7 +777,11 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
     // No repository at all: the bundle in a projections folder, named or beside the documents.
     let run = tempfile::tempdir().unwrap();
     bundle(&run.path().join("projections/files/ui"));
-    let (result, named) = draw(run.path(), "named.png", &["--projections", &run.path().join("projections").to_string_lossy()]);
+    let (result, named) = draw(
+        run.path(),
+        "named.png",
+        &["--projections", &run.path().join("projections").to_string_lossy()],
+    );
     succeeded(&result);
     if let Err(difference) = same_image(&own, &named.unwrap()) {
         panic!("--projections didn't draw with the custom renderer: {difference}");
@@ -766,7 +790,11 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
     fs::copy(&saved, run.path().join("documents/files.json")).unwrap();
     let beside = run.path().join("documents/files.json").to_string_lossy().into_owned();
     let file = output.path().join("beside.png").to_string_lossy().into_owned();
-    let result = cli(run.path(), &browser, &[&["show", "--from", &beside][..], &size[..], &["--png", &file]].concat());
+    let result = cli(
+        run.path(),
+        &browser,
+        &[&["show", "--from", &beside][..], &size[..], &["--png", &file]].concat(),
+    );
     succeeded(&result);
     if let Err(difference) = same_image(&own, &fs::read(&file).unwrap()) {
         panic!("the projections folder beside the documents didn't draw: {difference}");

@@ -338,7 +338,11 @@ fn comparison_is_recomputed_and_rejects_supplied_claim_tampering() {
     // changes are still checked against its extractions: it can't hide or invent any.
     let shown = validate_comparison(&extra).unwrap();
     assert!(
-        shown["notices"].as_array().unwrap().iter().any(|notice| notice.as_str().unwrap().contains("Another version of the default comparator")),
+        shown["notices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|notice| notice.as_str().unwrap().contains("Another version of the default comparator")),
         "{shown}"
     );
     extra["comparison"]["changes"] = json!([]);

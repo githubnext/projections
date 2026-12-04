@@ -232,6 +232,7 @@ projections show [OPTIONS] [REVISION]
 | `--all` | Show every projection the revision defines, keeping each one's failure. |
 | `--definition-revision <REVISION>` | Apply the definition and component code from this revision, so extractions of several revisions compare. |
 | `--from <FILE>` | Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates. |
+| `--projections <DIR>` | With --from and --png or --frames, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
@@ -322,6 +323,8 @@ projections view [OPTIONS]
 | `--mode <MODE>` | The comparison mode. One of `side-by-side`, `animated`, `swipe`, `diff`. |
 | `--entity <ID>` | An entity, relationship or change to select, by ID. |
 | `--scenario <ID>` | A scenario from the projection's renderer scenarios, shown instead of revisions. |
+| `--document <FILE>` | A saved comparison or extraction to show instead of the repository's revisions (`projections compare --json`, `projections show --json`): nothing is extracted or compared, and no repository is needed. |
+| `--projections <DIR>` | With --document, a folder laid out as .github/projections that holds the document's custom renderer as a built bundle (index.html and renderer.json). Default: a projections folder beside the document's documents/ folder. |
 | `--viewer <NAME>` | Show it in a named viewer, its own page and URL beside the others, to show several projections side by side. Default: the default viewer. |
 | `--theme <SEED>` | Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps), inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it. Default: the page's own theme. |
 | `--port <PORT>` | The port to listen on; 0 for any free one. Default: the port this project's viewer last listened on, else any free one. |
@@ -355,6 +358,8 @@ projections view show [OPTIONS]
 | `--mode <MODE>` | The comparison mode. One of `side-by-side`, `animated`, `swipe`, `diff`. |
 | `--entity <ID>` | An entity, relationship or change to select, by ID. |
 | `--scenario <ID>` | A scenario from the projection's renderer scenarios, shown instead of revisions. |
+| `--document <FILE>` | A saved comparison or extraction to show instead of the repository's revisions (`projections compare --json`, `projections show --json`): nothing is extracted or compared, and no repository is needed. |
+| `--projections <DIR>` | With --document, a folder laid out as .github/projections that holds the document's custom renderer as a built bundle (index.html and renderer.json). Default: a projections folder beside the document's documents/ folder. |
 | `--viewer <NAME>` | Show it in a named viewer, its own page and URL beside the others, to show several projections side by side. Default: the default viewer. |
 | `--theme <SEED>` | Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps), inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it. Default: the page's own theme. |
 | `--open` | Also open the page in the default browser. |

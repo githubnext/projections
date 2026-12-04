@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {createInterface} from 'node:readline'
 
-const cli = process.env.PROJECTIONS_CLI!
+const cli = process.env.PROJECTIONS_CLI ?? 'projections'
 const fixtures = resolve(import.meta.dirname, '../../renderers/graph/fixtures')
 let root: string
 let viewer: ChildProcess
@@ -37,8 +37,13 @@ test.beforeAll(async () => {
     cli,
     [
       'compare',
-      ...['--before-extraction', join(fixtures, 'npm-workspace-v1.json'), '--after-extraction', join(fixtures, 'npm-workspace-v2.json')],
-      ...['-p', 'deps', '--json'],
+      '--before-extraction',
+      join(fixtures, 'npm-workspace-v1.json'),
+      '--after-extraction',
+      join(fixtures, 'npm-workspace-v2.json'),
+      '-p',
+      'deps',
+      '--json',
     ],
     {cwd: repository, maxBuffer: 64 * 1024 * 1024},
   )
@@ -49,17 +54,19 @@ test.beforeAll(async () => {
     env: {...process.env, PROJECTIONS_CACHE_DIR: join(root, 'cache')},
     stdio: ['ignore', 'pipe', 'inherit'],
   })
-  url = await new Promise<string>((resolve, reject) => {
-    viewer.once('exit', code => reject(new Error(`projections view exited with ${code}`)))
-    createInterface({input: viewer.stdout!}).once('line', resolve)
+  const output = viewer.stdout
+  if (!output) throw new Error('projections view has no output')
+  url = await new Promise<string>((done, fail) => {
+    viewer.once('exit', code => fail(new Error(`projections view exited with ${code}`)))
+    createInterface({input: output}).once('line', done)
   })
 })
 
 test.afterAll(async () => {
   const running = viewer as ChildProcess | undefined
   if (running?.exitCode === null && running.signalCode === null) {
-    const exited = new Promise(resolve => {
-      running.once('exit', resolve)
+    const exited = new Promise(done => {
+      running.once('exit', done)
     })
     running.kill()
     await exited
@@ -67,15 +74,23 @@ test.afterAll(async () => {
   rmSync(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 
-const state = async () =>
-  (await (await fetch(new URL('control/state', url))).json()) as {page?: {view?: {status?: string}; selection?: string; mode?: string}}
+interface ViewerState {
+  page?: {view?: {status?: string}; selection?: string; mode?: string}
+}
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+/** The viewer's state, as the control API reports it. */
+async function state(): Promise<ViewerState> {
+  const value: unknown = await (await fetch(new URL('control/state', url))).json()
+  if (!isObject(value)) throw new Error('control/state answered no object')
+  return value
+}
 
 test('a saved comparison plays, selects and discloses its details as a live one does', async ({page}) => {
   await page.goto(url)
   await expect(page.locator('.pi-viewer-header')).toContainText('Dependencies')
   await expect(page.locator('.pi-viewer-compared')).toHaveAttribute('aria-label', 'Saved comparison')
   await expect.poll(async () => (await state()).page?.view?.status, {timeout: 30_000}).toBe('ok')
-  const frame = page.frameLocator('.ph iframe').first()
+  const frame = page.locator('.ph iframe').first().contentFrame()
 
   // The agent's mode applies, as to a live comparison.
   await expect.poll(async () => (await state()).page?.mode, {timeout: 15_000}).toBe('animated')
@@ -96,10 +111,8 @@ test('a saved comparison plays, selects and discloses its details as a live one 
   await expect.poll(async () => (await state()).page?.selection, {timeout: 10_000}).toBe(id)
 
   // The agent reads that it is a document; the page names no files.
-  const current = (await (await fetch(new URL('control/tool/current_view', url), {method: 'POST', body: '{}'})).json()) as {
-    content: [{text: string}]
-  }
-  expect(current.content[0].text).toContain('Document:')
+  const current: unknown = await (await fetch(new URL('control/tool/current_view', url), {method: 'POST', body: '{}'})).json()
+  expect(JSON.stringify(current)).toContain('Document:')
   const text = await page.evaluate(() => document.body.innerText)
   expect(text).not.toContain('deps.json')
   expect(text).not.toContain(root)

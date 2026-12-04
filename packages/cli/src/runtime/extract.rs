@@ -207,12 +207,7 @@ impl Runner {
         if let Some(scope) = effective_scope(definition) {
             repository["scope"] = json!(scope);
         }
-        if !placement.build_outputs.is_empty() {
-            repository["buildOutputs"] = placement.build_outputs.iter().map(|file| file["path"].clone()).collect();
-        }
-        if let Some(files) = &placement.files {
-            repository["files"] = json!({"file": files.path()});
-        }
+        placement.describe_files(&mut repository);
         json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":repository,
             "capabilities":{"trusted":self.trust,"network":definition["execution"]["network"]==true}})

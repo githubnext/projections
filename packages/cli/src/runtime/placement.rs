@@ -61,6 +61,19 @@ pub(super) struct Placement {
     pub(super) _held: Vec<Revision>,
 }
 
+impl Placement {
+    /// Names, in the request's `repository`, the revision's own files
+    /// (`files`) and the build outputs the extractor is given (`buildOutputs`).
+    pub(super) fn describe_files(&self, repository: &mut Value) {
+        if !self.build_outputs.is_empty() {
+            repository["buildOutputs"] = self.build_outputs.iter().map(|file| file["path"].clone()).collect();
+        }
+        if let Some(files) = &self.files {
+            repository["files"] = json!({"file": files.path()});
+        }
+    }
+}
+
 impl Runner {
     /// Where an extractor examines `examined`, with `program`'s definition:
     ///

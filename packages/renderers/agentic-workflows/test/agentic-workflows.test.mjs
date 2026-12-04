@@ -323,3 +323,54 @@ test('the Changes scope folds unchanged workflows', async () => {
   const all = plain(renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init))))
   assert.ok(all.includes('.github/workflows/a.md') && !all.includes('unchanged workflow'), all)
 })
+
+test('scalar settings, import details and resolved warnings stay visible, and lone or matrix workflows fold', async () => {
+  const workflow = (name, data) => ({
+    id: `workflow:.github/workflows/${name}.md`,
+    kind: 'workflow',
+    label: name,
+    data: {path: `.github/workflows/${name}.md`, ...data},
+  })
+  const revision = entities => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities,
+    relationships: [],
+  })
+  const old = revision([
+    workflow('a', {
+      safeOutputs: {handlers: [{kind: 'dispatch-workflow', workflows: 'deploy'}]},
+      imports: [{path: 'shared/a.md', resolved: '.github/workflows/shared/a.md'}],
+      findings: [{kind: 'stale', message: 'The lock is stale.'}],
+    }),
+    workflow('b', {}),
+  ])
+  const now = revision([
+    workflow('a', {
+      safeOutputs: {handlers: [{kind: 'dispatch-workflow', workflows: 'release'}]},
+      imports: [{path: 'shared/a.md', resolved: '.github/shared/a.md'}],
+      findings: [],
+    }),
+    workflow('b', {}),
+  ])
+  const comparison = await interpreted(old, now)
+  const model = comparisonModel(old, now, comparison)
+  const sections = buildModel(model, 'diff').groups[0].workflows[0].sections
+  const entriesOf = id => sections.find(section => section.spec.id === id).entries.map(entry => [entry.mark, entry.was, entry.text])
+  // A single dispatched workflow is a list of one.
+  assert.deepEqual(entriesOf('outputs'), [['modified', '`dispatch-workflow` starts `deploy`', '`dispatch-workflow` starts `release`']])
+  // Loads shows imports by path, so where one resolves to is listed under Also changed.
+  assert.deepEqual(entriesOf('other'), [
+    ['modified', '`imports[0].resolved` `.github/workflows/shared/a.md`', '`imports[0].resolved` `.github/shared/a.md`'],
+  ])
+  const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
+  const scope = {shown: new Set(['workflow:.github/workflows/a.md'])}
+  const cards = plain(renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {scope}))))
+  // The warning the change resolved says so, and the lone unchanged workflow folds.
+  assert.ok(cards.includes('Resolved: The lock is stale.'), cards)
+  assert.ok(cards.includes('1 unchanged workflow') && !cards.includes('.github/workflows/b.md'), cards)
+  const matrix = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {scope, controls: {view: 'matrix'}})))
+  assert.ok(plain(matrix).includes('1 unchanged workflow'), plain(matrix))
+  assert.ok(!matrix.includes('workflow:.github/workflows/b.md'), matrix)
+})

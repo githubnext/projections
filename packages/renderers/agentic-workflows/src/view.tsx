@@ -1,6 +1,7 @@
 import {useMemo} from 'react'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {CardGrid, EmptyDomain, Fold, Group, useFolds, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {CardGrid, EmptyDomain, Fold, Group, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {useWorkflowFolds} from './folds.js'
 import {buildModel, type GroupView, type Side} from './model.js'
 import type {accepts} from './accepts.js'
 import type {Frame} from './frame.js'
@@ -10,20 +11,8 @@ import {Matrix} from './matrix.js'
 function WorkflowGroup({group, frame}: {group: GroupView; frame: Frame}) {
   const row = group.row
   const changed = row !== undefined && frame.comparing && isChanged(row)
-  // The Changes scope folds the workflows it doesn't show, as other renderers fold unchanged rows. A card takes far more
-  // room than a fold, so the shown ones come first and the rest fold together, a lone one included.
-  const scope = frame.props.scope
-  const ordered = useMemo(
-    () =>
-      scope
-        ? [
-            ...group.workflows.filter(item => scope.shown.has(item.row.id)),
-            ...group.workflows.filter(item => !scope.shown.has(item.row.id)),
-          ]
-        : group.workflows,
-    [group.workflows, scope],
-  )
-  const {entries, expand, collapse} = useFolds(ordered, item => item.row.id, scope)
+  // The Changes scope folds the workflows it doesn't show, as other renderers fold unchanged rows.
+  const {entries, toggle} = useWorkflowFolds(group.workflows, frame.props.scope)
   return (
     <Group
       title={group.title}
@@ -41,10 +30,10 @@ function WorkflowGroup({group, frame}: {group: GroupView; frame: Frame}) {
             <Fold
               key={`fold:${entry.key}`}
               className="aw-fold"
-              count={entry.items.length}
-              noun={entry.items.length === 1 ? 'workflow' : 'workflows'}
+              count={entry.count}
+              noun={entry.count === 1 ? 'workflow' : 'workflows'}
               open={entry.open}
-              onToggle={() => (entry.open ? collapse : expand)(entry.key)}
+              onToggle={() => toggle(entry.key)}
             />
           ) : (
             <WorkflowCard key={entry.item.row.id} item={entry.item} frame={frame} />

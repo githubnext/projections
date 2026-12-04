@@ -133,13 +133,22 @@ function Meta({item, diff}: {item: WorkflowItem; diff: boolean}) {
   )
 }
 
-/** The extractor's warnings about the presented revision: a stale lock file, unknown or renamed fields. */
-function Notes({item}: {item: WorkflowItem}) {
-  const findings = dataOf(item.entity).findings
-  const messages = (Array.isArray(findings) ? findings : [])
+/** The messages of an entity's findings. */
+function messagesOf(entity: WorkflowItem['entity'] | undefined): string[] {
+  const findings = dataOf(entity).findings
+  return (Array.isArray(findings) ? findings : [])
     .map(finding => (typeof finding === 'object' && finding !== null ? (finding as Record<string, unknown>).message : undefined))
     .filter((message): message is string => typeof message === 'string')
-  if (!messages.length) return null
+}
+
+/**
+ * The extractor's warnings about the presented revision: a stale lock file, unknown or renamed fields. The diff also
+ * lists, in words, those the change resolved, which the after revision no longer has.
+ */
+function Notes({item, diff}: {item: WorkflowItem; diff: boolean}) {
+  const messages = messagesOf(item.entity)
+  const resolved = diff && item.before && item.after ? messagesOf(item.before).filter(message => !messages.includes(message)) : []
+  if (!messages.length && !resolved.length) return null
   return (
     <ul className="aw-notes" aria-label="Warnings">
       {messages.map(message => (
@@ -147,6 +156,14 @@ function Notes({item}: {item: WorkflowItem}) {
           <Icon name="warning" className="aw-icon" />
           <span>
             <Prose>{message}</Prose>
+          </span>
+        </li>
+      ))}
+      {resolved.map(message => (
+        <li key={`resolved:${message}`} className="aw-note" data-resolved="">
+          <Icon name="info" className="aw-icon" />
+          <span>
+            Resolved: <Prose>{message}</Prose>
           </span>
         </li>
       ))}
@@ -177,7 +194,7 @@ export function WorkflowCard({item, frame}: {item: WorkflowItem; frame: Frame}) 
           <SectionRow key={section.spec.id} section={section} strength={changed ? strength : 0} frame={frame} />
         ))}
       </dl>
-      <Notes item={item} />
+      <Notes item={item} diff={frame.side === 'diff'} />
     </EntityCard>
   )
 }

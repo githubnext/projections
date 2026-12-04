@@ -1,5 +1,6 @@
 import {codeSpan, escapeProse, type Entity} from '@githubnext/projections-schemas'
-import {leafChanges, type IconName} from '@githubnext/projections-renderer-kit'
+import type {IconName} from '@githubnext/projections-renderer-kit'
+import {otherChanges} from './also-changed.js'
 
 /**
  * What a workflow card shows, section by section, as entries of text with inline code (kit `Prose` draws them). An
@@ -42,7 +43,8 @@ const record = (value: unknown): Data => (typeof value === 'object' && value !==
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : value === undefined || value === null ? '' : JSON.stringify(value)
 const code = (value: unknown) => codeSpan(text(value))
-const strings = (value: unknown) => list(value).map(text)
+/** A list's items as text; a single value is a list of one, as gh-aw reads a scalar `workflows` or `allowed`. */
+const strings = (value: unknown) => (value === undefined || value === null ? [] : Array.isArray(value) ? value : [value]).map(text)
 
 /** Where an item came from when an import added it: ` via `shared/otlp.md``. */
 function via(data: Data, key: string): string {
@@ -281,56 +283,6 @@ function custom(data: Data): Value[] {
         : []
     }),
   ]
-}
-
-/**
- * The data a card shows, by path: a change anywhere else (the concurrency group, gh-aw's settings for the GitHub tool,
- * the safe outputs' allowed domains, a description) is listed under "Also changed", so a workflow is never marked
- * modified with nothing visibly changed.
- */
-const shownPaths = [
-  'path',
-  'name',
-  'triggers',
-  'activation.roles',
-  'activation.rolesDeclared',
-  'tools',
-  'github.toolsets',
-  'github.repos',
-  'github.settings.minIntegrity',
-  'github.settings.readOnly',
-  'github.settings.lockdown',
-  'sources',
-  'mcpServers',
-  'bash',
-  'network.allowed',
-  'network.blocked',
-  'permissions',
-  'safeOutputs.handlers',
-  'safeOutputs.jobs',
-  'safeOutputs.staged',
-  'safeOutputs.sources',
-  'limits',
-  'custom',
-  'skills',
-  'imports',
-  'secrets',
-  'engine.id',
-  'engine.model',
-  'strict',
-  'lock.status',
-  'findings',
-  'deprecated',
-  'unrecognized',
-]
-const shown = (path: string) => shownPaths.some(prefix => path === prefix || path.startsWith(`${prefix}.`) || path.startsWith(`${prefix}[`))
-
-/** Whatever else changed between this revision's data and the other's, each path with its value here. */
-function otherChanges(data: Data, theirs?: Data): Value[] {
-  if (!theirs) return []
-  return leafChanges(theirs, data, '')
-    .filter(change => !shown(change.key) && change.after !== undefined)
-    .map(change => ({key: `other:${change.key}`, text: `${codeSpan(change.key)} ${code(change.after)}`}))
 }
 
 function secrets(data: Data): Value[] {

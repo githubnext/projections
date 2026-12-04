@@ -184,10 +184,18 @@ fn native_dotnet_host_and_design_time_conventions() {
 
     // Minimal hosting: the entry point runs until it builds its host, despite its
     // catch-all handler; ASP.NET Core comes from the installed shared framework.
-    let minimal = services(&collect("dotnet-di", "MinimalHost/MinimalHost.csproj", json!({})).unwrap());
+    let minimal_state = collect("dotnet-di", "MinimalHost/MinimalHost.csproj", json!({})).unwrap();
+    let minimal = services(&minimal_state);
     for service in ["MinimalHost.IGreeter", "Microsoft.AspNetCore.Hosting.IWebHostEnvironment"] {
         assert!(minimal.contains(service), "{service} in {minimal:?}");
     }
+    // Its Serilog reads its sinks from appsettings.json, finding them through the application's dependency context.
+    assert!(
+        items(&minimal_state, "entities")
+            .iter()
+            .any(|node| node["kind"] == "implementation" && node["label"] == "Serilog.Extensions.Logging.SerilogLoggerProvider"),
+        "Serilog's logger provider is registered"
+    );
     let schema = collect("efcore-schema", "MinimalHost/MinimalHost.csproj", json!({})).unwrap();
     assert_eq!(tables(&schema), ["items"]);
     // A column's databaseType is its EF Core store type.

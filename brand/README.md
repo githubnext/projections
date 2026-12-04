@@ -30,7 +30,7 @@ glyph in the VS Code icon font (below).
 `social-preview.png` (dark) and `social-preview-light.png` are drawn by
 `tools/scripts/social-preview.mjs` (`npm run social-preview`;
 `npm run check:social-preview` fails when either is out of date). The script
-holds the slogan, the colours and the scene: the mark at 7× with its glass
+holds the slogan, the colours and the scene: the mark at 9× with its glass
 glowing, a beam through dust, and the wordmark and slogan in Projector Sans, the
 renderer SDK's vendored font. It needs no browser, and it writes the same bytes
 on every machine. Don't edit the images by hand: change the script and run it.

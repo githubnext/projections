@@ -57,10 +57,10 @@ const themes = {
  * baseline is centred, `lift` above the middle, and the lockup and each slogan line are centred on their ink.
  */
 const type = {
-  markScale: 7,
-  gap: 46,
-  wordmark: {weight: 700, size: 124, tracking: -0.025},
-  slogan: {weight: 500, size: 60, firstBaseline: 112, leading: 72},
+  markScale: 9,
+  gap: 57,
+  wordmark: {weight: 700, size: 154, tracking: -0.025},
+  slogan: {weight: 500, size: 60, firstBaseline: 150, leading: 84},
   lift: 12,
 }
 

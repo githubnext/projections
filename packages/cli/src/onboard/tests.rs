@@ -171,3 +171,18 @@ fn bookmark_limits_are_the_renderer_sdks() {
     assert_eq!(limit("steps"), RENDERER_STEPS);
     assert_eq!(limit("filterIds"), RENDERER_FILTER_IDS);
 }
+
+#[test]
+fn skipped_changes_read_as_the_command_reports_them() {
+    let changes = vec![change("a", Some(4)), change("b", None)];
+    let cells = vec![
+        json!({"projection": "p", "before": "a0", "after": "a", "status": "changed", "changes": MAX_CHANGED_ITEMS + 1}),
+        json!({"projection": "p", "before": "b0", "after": "b", "status": "changed", "changes": 1, "steps": RENDERER_STEPS + 1}),
+    ];
+    let found = highlights("p", &changes, &cells, 1);
+    let result = json!({"skipped": found.skipped.iter().map(bookmarks::Skipped::json).collect::<Vec<_>>()});
+    let expected: String = found.skipped.iter().map(|skipped| format!("  {}\n", skipped.line())).collect();
+    assert_eq!(skipped_text(&result), expected);
+    assert!(expected.contains("skipped #4 for p: it changed 201 items"), "{expected}");
+    assert_eq!(skipped_text(&json!({})), "");
+}

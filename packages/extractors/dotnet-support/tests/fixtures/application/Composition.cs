@@ -22,6 +22,10 @@ public sealed class Greeter : IGreeter
 }
 public enum Status : byte { Ready = 1, Done = 2 }
 public readonly record struct Identifier(int Value);
+// Service keys like Microsoft.Extensions.Http.Resilience's HttpKey: identified by their properties.
+public readonly record struct Route(string Name, string Instance);
+// A key with no stable identity: its registration is skipped rather than failing extraction.
+public sealed class OpaqueKey { }
 public delegate TResult Transform<in T, out TResult>(T value);
 
 public class PublicApi<T> where T : class, new()
@@ -60,6 +64,8 @@ public static class Composition
         services.AddTransient<IMessage, OtherMessage>();
         services.AddKeyedSingleton<IMessage, Message>("blue");
         services.AddKeyedTransient<IMessage>("factory", (_, _) => throw new InvalidOperationException("Do not instantiate factories"));
+        services.AddKeyedSingleton<IMessage, Message>(new Route("orders", "primary"));
+        services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddSingleton(new Message());
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));

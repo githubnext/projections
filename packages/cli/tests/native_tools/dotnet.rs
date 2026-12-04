@@ -379,7 +379,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         .iter()
         .filter(|node| node["kind"] == "registration")
         .collect();
-    assert_eq!(registrations.len(), 9);
+    assert_eq!(registrations.len(), 10);
     assert_eq!(
         registrations
             .iter()
@@ -392,7 +392,18 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .iter()
             .filter(|node| node["data"]["keyed"].as_bool().unwrap_or(false) || node["data"]["keyed"].is_string())
             .count(),
-        2
+        3
+    );
+    assert!(
+        items(&di, "entities").iter().any(|node| node["kind"] == "service"
+            && node["data"]["key"]
+                == "Fixture:Fixture.Route{Instance=System.Private.CoreLib:System.String:primary,Name=System.Private.CoreLib:System.String:orders}"),
+        "a composite key is identified by its properties"
+    );
+    assert_eq!(
+        di["metadata"]["unidentifiedKeyedRegistrations"],
+        json!(["Fixture:Fixture.IMessage keyed by Fixture:Fixture.OpaqueKey"]),
+        "a key without a stable identity skips only its own registration"
     );
     assert!(registrations.iter().any(|node| node["data"]["registrationKind"] == "instance"));
     assert!(registrations.iter().any(|node| {

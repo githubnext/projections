@@ -121,7 +121,14 @@ impl Runner {
             && !environment.prepare.is_empty()
             && self.trust
         {
-            return Ok(json!({"prepared": self.prepare_keys(examined, &environment)?}));
+            // In the order the steps run: a later step can overwrite what an earlier one wrote.
+            let keys = self.prepare_keys(examined, &environment)?;
+            let prepared: Vec<Value> = environment
+                .prepare
+                .iter()
+                .map(|step| json!([step.id, keys.get(&step.id)]))
+                .collect();
+            return Ok(json!({"prepared": prepared}));
         }
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;

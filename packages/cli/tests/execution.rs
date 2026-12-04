@@ -371,6 +371,22 @@ fn a_verified_ci_artifact_supplies_a_commit_without_running_anything() {
     assert!(repository.probe_ran());
     assert_eq!(document["provenance"]["execution"]["source"], "local-materialized");
 
+    // The same definition with another environment file, not yet committed: CI's run doesn't stand for it.
+    let environment = repository.path().join(".projections/environment.json");
+    fs::write(
+        &environment,
+        r#"{"format":"projections.environment","version":0,"workspace":{"strategy":"fresh"}}"#,
+    )
+    .unwrap();
+    let document = repository
+        .runner()
+        .with_artifacts(vec![directory.path().into()], false)
+        .show("probe", &first, Some("working-tree"))
+        .unwrap();
+    assert!(repository.probe_ran());
+    assert_ne!(document["provenance"]["execution"]["source"], "ci");
+    fs::remove_file(&environment).unwrap();
+
     // A changed definition has another digest, so the artifact doesn't apply.
     let definition = repository.path().join(".projections/probe.json");
     let mut changed: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();

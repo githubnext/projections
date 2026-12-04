@@ -617,6 +617,43 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
+fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("db")).unwrap();
+    fs::write(
+        root.join("db/structure.sql"),
+        "CREATE TABLE public.users (id bigint NOT NULL);\nALTER TABLE ONLY public.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let schema = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "rails-schema")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(schema["basis"]["examples"], json!(["db/structure.sql"]));
+    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_trials(vec![schema["definition"].clone()])
+        .unwrap();
+    let shown = runner.show("rails-schema", "HEAD", None).unwrap();
+    let ids: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entity| entity["id"].as_str().unwrap())
+        .collect();
+    assert!(
+        ids.contains(&"table:/users") && ids.contains(&"column:table%3A%2Fusers/id"),
+        "{ids:?}"
+    );
+}
+
+#[test]
 fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     let repo = repository(None);
     let root = repo.path();

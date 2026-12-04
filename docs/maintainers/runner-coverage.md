@@ -233,7 +233,10 @@ but missing tools or broken native tests fail explicitly when enabled.
   array, virtual, and enum columns, lambda defaults, expression/partial/fulltext
   indexes, checks, foreign keys using application inflections, Rails 7 datetime
   precision, multiple databases, skipped statements, migration diffs, and
-  malformed files.
+  malformed files; `db/structure.sql` parsing with sqlparser of a pg_dump that
+  reads as its `schema.rb` does, PostgreSQL keys, indexes, views and skipped
+  statements, a mysqldump, and choosing between the two files by
+  `schema_format`.
 - `rails-routes`: Static routing-DSL evaluation checked against ActionPack
   6.1.7.10's own router tables on two fixture apps (names, verbs, paths,
   controllers, actions, and order): resources, singular resources, shallow

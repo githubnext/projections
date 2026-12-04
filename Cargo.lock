@@ -1691,6 +1691,7 @@ dependencies = [
  "projections-extractor-ruby-support",
  "projections-extractor-sdk",
  "serde_json",
+ "sqlparser",
  "tempfile",
 ]
 
@@ -2313,6 +2314,15 @@ name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
+
+[[package]]
+name = "sqlparser"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92e0d273b4f8ddd14a35ed36862acbc9cc96cec578e36ee1881a9d42e0e0f2c8"
+dependencies = [
+ "log",
+]
 
 [[package]]
 name = "stacker"

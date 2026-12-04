@@ -91,17 +91,24 @@ saved document per projection at `projections/<id>.json`:
 ```
 
 For a push event, `subject` is
-`{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. Projection
-statuses match the CLI's batch items: `changed` and `unchanged` (a saved
-comparison from `mergeBase` to `head`, where `changed` means the engine's
+`{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. A pull
+request run projects the commit the job checked out unless the Action's
+`compare` input is set, and its `subject` then records that commit, GitHub's
+merge commit, as `revision`, with the pull request's `base` and `head` as the
+event reported them, and no `mergeBase` or `definition`:
+`{"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "revision": "<sha>"}`.
+The example above is a comparison (`compare: true`). Projection statuses match
+the CLI's batch items: `changed` and `unchanged` (a saved comparison from
+`mergeBase` to `head`, where `changed` means the engine's
 [`review`](../contracts.md#one-implementation-native-and-browser) found at least
 one reviewable change—CLIs 0.2.0 and earlier also marked comparisons with only
 expected variation as `changed`, so hosts accept that label and display the
 engine's review of the rerun comparison, while never accepting `unchanged` when
-a reviewable change exists), `extracted` (a push's saved extraction),
-`head-only` and `base-only` (a single side's saved extraction), and `error` (no
-document, with bounded diagnostics). Each entry's `sha256` hashes the document
-file's bytes. Artifacts hold at most 60 projections and 8 MiB per document.
+a reviewable change exists), `extracted` (the projected commit's saved
+extraction, on a push or a pull request without `compare`), `head-only` and
+`base-only` (a single side's saved extraction), and `error` (no document, with
+bounded diagnostics). Each entry's `sha256` hashes the document file's bytes.
+Artifacts hold at most 60 projections and 8 MiB per document.
 
 A hosted view only accepts an artifact after GitHub independently verifies every
 part of its identity:
@@ -115,8 +122,9 @@ part of its identity:
   [`--ci`](../runner/caches.md#ci-artifacts-as-a-source), without its per-user
   `ciWorkflows`).
 - The manifest matches that repository, run, pull request number, and head (or
-  pushed) commit, and GitHub's merge base of `base` and `head` equals
-  `mergeBase`.
+  pushed) commit. For a comparison, GitHub's merge base of `base` and `head`
+  equals `mergeBase`; for a pull request's projected commit, `revision` is a
+  merge commit whose second parent is `head`.
 - Every file in the archive is listed in the manifest with a matching SHA-256,
   and no unlisted files are present.
 - Every document passes the shared loader (which recomputes extraction digests

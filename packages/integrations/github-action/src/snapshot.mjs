@@ -1,9 +1,10 @@
 // Renders the projections the `snapshots` input lists as PNGs, light and dark,
-// from the documents collect.mjs saved: both sides of a pull request's
-// comparison, or a push's extraction. No extractor runs again, and no token is
-// available to this step; renderers run sandboxed in the runner's own Chrome. A
-// custom renderer is repository code, so it draws only with `trust: true`;
-// otherwise the CLI uses the built-in renderer for its schema, with a note.
+// from the documents collect.mjs saved: the projected commit's extractions, or,
+// only for a pull request's comparison (`compare: true`), both of its sides. No
+// extractor runs again, and no token is available to this step; renderers run
+// sandboxed in the runner's own Chrome. A custom renderer is repository code, so
+// it draws only with `trust: true`; otherwise the CLI uses the built-in renderer
+// for its schema, with a note.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'

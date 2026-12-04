@@ -8,7 +8,7 @@ import {useTheme} from '../shell/theme.js'
 import {projectionTrust} from './definitions.js'
 import {explorerSections} from './explorer-sections.js'
 import {InspectorBody} from './inspector-body.js'
-import {mentionsPath} from './page.js'
+import {mentionsPath, shownCatalogFailure} from './page.js'
 import type {Marks} from './pairs.js'
 import {inspectorPanelTabs} from './panel-tabs.js'
 import {pairRunning, pairSides, projectionStatus, switcherModel, switcherStatusOf, trustStateOf, viewNotices} from './projection-status.js'
@@ -133,15 +133,12 @@ export function InspectorApp({
     runnable,
     definitionRevision,
   })
-  // The viewer never shows a path (`mentionsPath`): a catalog failure that names one still says the renderers couldn't load.
-  const shownFailure =
-    chrome === 'viewer' && rendererFailure !== undefined && mentionsPath(rendererFailure) ? "the server didn't serve them" : rendererFailure
   const {pair, comparison, builtins, setRendererVersions} = useComparison({
     api,
     engine,
     rules,
     renderers,
-    rendererFailure: shownFailure,
+    rendererFailure: shownCatalogFailure(rendererFailure, chrome === 'viewer'),
     customRendererBase,
     rows,
     definitionRevision,

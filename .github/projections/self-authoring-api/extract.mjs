@@ -7,7 +7,7 @@
 // - The comparator rules language (`rules.mjs`): the standard library, macros and types CEL expressions use.
 // - The CLI's commands and arguments (`cli.mjs`), from the generated CLI reference.
 //
-// The TypeScript SDK (`@githubnext/projections`) is its own projection, self-authoring-sdk, drawn from the built-in
+// The TypeScript SDK (`@githubnext/projections-sdk`) is its own projection, self-authoring-sdk, drawn from the built-in
 // typescript-public-api extractor.
 //
 // Inputs (definition `inputs`), paths relative to the project:
@@ -20,7 +20,7 @@
 // files, and output is sorted.
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 import {cliDeclarations} from './cli.mjs'
 import {rulesDeclarations} from './rules.mjs'
 import {schemaDeclarations} from './schemas.mjs'

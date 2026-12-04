@@ -57,7 +57,7 @@ test('a renderer config takes a view or an entry, and capabilities only for a vi
   )
   const server = rendererDevServerPlugin({...base, view: 'src/view.tsx'}).config()
   assert.deepEqual(server.optimizeDeps.entries, ['src/view.tsx'])
-  assert.deepEqual(server.optimizeDeps.include, ['@githubnext/projections/kit/react'], "the generated entry imports the kit's React entry")
+  assert.deepEqual(server.optimizeDeps.include, ['@githubnext/projections-sdk/kit/react'], "the generated entry imports the kit's React entry")
 })
 
 test('the generated entry mounts the view with the capabilities the config declares', () => {

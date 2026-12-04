@@ -37,14 +37,14 @@ publish-prereleases = true
 plan-jobs = ["./release-inputs"]
 github-build-setup = "../release-build-setup.yml"
 # Each native executable is proved on its own platform and published under its gh
-# precompiled-extension name; @githubnext/projections is packed, proved and attached
-# as githubnext-projections-<version>.tgz, which renderers depend on by URL.
+# precompiled-extension name; @githubnext/projections-sdk is packed, proved and attached
+# as githubnext-projections-sdk-<version>.tgz, which renderers depend on by URL.
 global-artifacts-jobs = ["./release-proof"]
 # Once every artifact is proved, the release waits for a person to approve the `release` environment, which
 # attests the assets; dist announces only then (release-approval.yml, docs/maintainers/releasing.md).
 publish-jobs = ["./release-approval"]
 # Once the release is announced, its JSON Schemas are published to the schemas host
-# (publish-schemas.yml, docs/maintainers/schema-publishing.md) and @githubnext/projections to npm
+# (publish-schemas.yml, docs/maintainers/schema-publishing.md) and @githubnext/projections-sdk to npm
 # (publish-npm.yml, docs/maintainers/npm-publishing.md; inert until npm publishing is approved), and a stable
 # release moves its major version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
 post-announce-jobs = ["./publish-schemas", "./publish-npm", "./move-major-tag"]

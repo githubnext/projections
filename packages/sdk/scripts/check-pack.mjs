@@ -1,4 +1,4 @@
-// Checks `@githubnext/projections` as it would be published: `npm pack`s it (or takes the tarball --tarball names, such
+// Checks `@githubnext/projections-sdk` as it would be published: `npm pack`s it (or takes the tarball --tarball names, such
 // as the one a release attaches), then
 //
 // 1. the tarball holds only the built entries, their declarations and styles, the vendored data with its license,

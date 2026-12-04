@@ -56,7 +56,7 @@ export interface RendererBuildOptions {
    */
   accepts?: readonly RendererAccepts[]
   /**
-   * With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections/kit`): it imports
+   * With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports
    * `mountRenderer` from its `/react` entry and its styles from `/react.css`.
    */
   kit?: string
@@ -154,7 +154,7 @@ export const rendererEntryId = 'virtual:projections-renderer-entry'
 const resolvedEntryId = `\0${rendererEntryId}`
 /** The generated entry's URL on a development server. */
 const devEntryUrl = `/@id/__x00__${rendererEntryId}`
-const defaultKit = '@githubnext/projections/kit'
+const defaultKit = '@githubnext/projections-sdk/kit'
 
 /**
  * The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
@@ -443,7 +443,7 @@ export function rendererStyleLintPlugin(): Plugin {
  * ```ts
  * // vite.config.ts
  * import {defineConfig} from 'vite'
- * import {rendererConfig} from '@githubnext/projections/vite'
+ * import {rendererConfig} from '@githubnext/projections-sdk/vite'
  * export default defineConfig(
  *   rendererConfig({view: 'src/view.tsx', name: 'flags', title: 'Feature flags', comparisonModes: ['diff', 'side-by-side']}),
  * )

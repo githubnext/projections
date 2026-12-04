@@ -1,9 +1,9 @@
-//! The extractor helpers for Node (`packages/cli/node`): `@githubnext/projections/extractor`, the same module the npm
+//! The extractor helpers for Node (`packages/cli/node`): `@githubnext/projections-sdk/extractor`, the same module the npm
 //! package exports, bundled into one file, which lets a JavaScript or TypeScript extractor read its request and write
 //! its extraction without handling the protocol's JSON. It is embedded in this executable and unpacked into the
 //! per-user cache on first use. ECMAScript modules don't search `NODE_PATH`, so for a custom extractor whose program
 //! is the bare name `node` the runner preloads `register.cjs` (`node --require`), whose resolve hook maps that one
-//! specifier to the module: `import {request, result} from '@githubnext/projections/extractor'` then works with
+//! specifier to the module: `import {request, result} from '@githubnext/projections-sdk/extractor'` then works with
 //! nothing installed, from `.mjs`, `.js` and `.ts` alike.
 
 use std::path::{Path, PathBuf};
@@ -109,7 +109,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
             project.path().join("extract.mjs"),
-            "import {request, result} from '@githubnext/projections/extractor'\n\
+            "import {request, result} from '@githubnext/projections-sdk/extractor'\n\
              result({entities: {[`project:${request.project}`]: {kind: 'project', label: request.id}}})\n",
         )
         .unwrap();

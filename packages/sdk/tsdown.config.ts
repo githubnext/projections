@@ -1,6 +1,6 @@
 import {defineConfig, type UserConfig} from 'tsdown'
 
-// `@githubnext/projections` is this monorepo's internal renderer workspaces bundled into one package: the SDK
+// `@githubnext/projections-sdk` is this monorepo's internal renderer workspaces bundled into one package: the SDK
 // (`./renderer`, `./renderer/react`, `./vite`), the kit (`./kit`, framework-free, and `./kit/react`), renderer testing
 // (`./testing`), the document types (`./schemas`) and the extractor helpers (`./extractor`).
 // `./renderer` and `./kit` import no React, so a renderer without React installs and builds without it.

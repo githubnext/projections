@@ -363,13 +363,25 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
     }
 }
 
-/// Why a swept cell failed, in the extractor's own words when it said any (its last line of standard error), else the
-/// runner's.
+/// Why a swept cell failed, in the extractor's own words when it said any (its last line of standard error that isn't
+/// part of a stack trace), else the runner's.
 pub fn failure_reason(cell: &Value) -> String {
-    let said = cell["stderr"]
-        .as_str()
-        .and_then(|stderr| stderr.lines().rev().map(str::trim).find(|line| !line.is_empty()));
+    let said = cell["stderr"].as_str().and_then(|stderr| {
+        stderr
+            .lines()
+            .rev()
+            .filter(|line| !stack_frame(line))
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+    });
     said.or(cell["error"].as_str()).unwrap_or("it failed").to_owned()
+}
+
+/// Whether a line is a frame of a .NET, Java or JavaScript stack trace (`   at Program.Main()`), or one of
+/// the lines between them, rather than what went wrong.
+fn stack_frame(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    (trimmed.len() < line.len() && (trimmed.starts_with("at ") || trimmed.starts_with("... "))) || trimmed.starts_with("--- End of ")
 }
 
 /// The last `count` lines of `text`.

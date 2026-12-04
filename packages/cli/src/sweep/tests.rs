@@ -146,6 +146,20 @@ fn a_failure_is_said_in_the_extractor_s_own_words() {
         "stderr": "warming up\nDuplicate workspace package name \"superego\"\n\n"});
     assert_eq!(super::failure_reason(&cell), "Duplicate workspace package name \"superego\"");
     assert_eq!(super::failure_reason(&json!({"error": "Timed out"})), "Timed out");
+    // What went wrong, not where: a .NET helper's exception ends with its stack trace.
+    let stderr = [
+        "System.InvalidOperationException: Source generation failed:",
+        "error CS8785: Generator 'ValueObjectGenerator' failed to generate source.",
+        "   at Projections.Dotnet.PublicApi.Compile(Arguments arguments)",
+        "--- End of stack trace from previous location ---",
+        "   at Projections.Dotnet.Program.Main(String[] args)",
+    ]
+    .join("\n");
+    let cell = json!({"status": "failed", "stderr": stderr});
+    assert_eq!(
+        super::failure_reason(&cell),
+        "error CS8785: Generator 'ValueObjectGenerator' failed to generate source."
+    );
 }
 
 #[test]

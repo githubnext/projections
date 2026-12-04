@@ -123,6 +123,13 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
+/// Whether the built-in extractor `id` reads the project's installed Node
+/// packages (its own TypeScript compiler and the types it resolves), so a
+/// revision whose JavaScript lockfile differs needs its own install.
+pub fn reads_node_packages(id: &str) -> bool {
+    matches!(id, "typescript-public-api" | "nestjs-di")
+}
+
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
 /// exists: the one it declares, or `environmental` when a `pure` extractor's
 /// inputs make it run a tool, whose output depends on the toolchain.

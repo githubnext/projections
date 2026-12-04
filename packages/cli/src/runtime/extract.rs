@@ -120,6 +120,7 @@ impl Runner {
             document = record_generations(store, &placement, document)?;
         }
         if placement.fidelity != "stale"
+            && !placement.install_failed
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.

@@ -124,6 +124,41 @@ fn dump_symbol_graph_runs_with_trust_for_the_library_products_modules() {
 }
 
 #[test]
+fn a_dump_that_fails_after_writing_the_librarys_graphs_still_counts() {
+    let root = fixtures().join("after");
+    let dump = |modules: Option<Value>| {
+        let mut definition = json!({"id": "api", "extractor": ID, "inputs": {"swiftPath": "/opt/swift/bin/swift"}});
+        if let Some(modules) = modules {
+            definition["inputs"]["modules"] = modules;
+        }
+        let cx = testing::trusted(&root, definition).with_tools(move |call| {
+            if call.argv.iter().any(|arg| arg == "dump-package") {
+                let stdout = json!({"name": "Ledger", "products": [{"name": "Ledger", "type": {"library": ["automatic"]}, "targets": ["Ledger"]}], "dependencies": [], "targets": []}).to_string();
+                return Ok(Output { stdout, stderr: String::new() });
+            }
+            // SwiftPM on Linux: the library's graphs, then a failure for the synthesized test runner.
+            Err(projections_extractor_sdk::Failure {
+                message: "swift exited with exit status: 1".into(),
+                stdout: format!("Files written to {}\n", fixtures().join("after.symbols").display()).into_bytes(),
+                stderr: b"error: LedgerPackageTests: cannot emit a symbol graph".to_vec(),
+            }
+            .into())
+        });
+        let result = collect(&cx);
+        (result, cx.diagnostics())
+    };
+    let (extraction, diagnostics) = dump(None);
+    entity(&extraction.unwrap(), "swift:Ledger.Ledger");
+    assert!(
+        diagnostics.contains("warning:") && diagnostics.contains("LedgerPackageTests"),
+        "{diagnostics}"
+    );
+    // A module the extraction reads without a graph is still a failure.
+    let (extraction, _) = dump(Some(json!(["Ledger", "Reports"])));
+    assert!(format!("{:#}", extraction.unwrap_err()).contains("exit status: 1"));
+}
+
+#[test]
 fn importing_symbol_graphs_needs_no_trust() {
     assert!(!requires_trust(&json!({"symbolGraphPath": "graphs"})));
     assert!(requires_trust(&json!({})));

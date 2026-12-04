@@ -2,7 +2,7 @@ import path from 'node:path'
 import type ts from 'typescript'
 import type {Entity, Extraction, Relationship} from '../types.js'
 import {extraction} from '../shared.js'
-import {code, evidence, id, native, slash, sort, type Project} from './model.js'
+import {code, evidence, id, inputs, native, slash, sort, type Project} from './model.js'
 import {renderer} from './contracts.js'
 import {describeExport} from './declaration.js'
 import {apiEntries, type Entry} from './entries.js'
@@ -59,13 +59,15 @@ function packages(project: Project): (file: string) => string {
  * be wrong; any other error is recorded as a limitation, as it doesn't reach them.
  */
 export function publicApi(project: Project): Extraction {
+  // Entry points limit the program to what they import; without them, the advice is to set them.
+  const scoped = inputs(project.context).entrypoints !== undefined
   let built: ReturnType<typeof collect>
   try {
     built = collect(project)
   } catch (error) {
     // What the compiler reported explains most failures to find the API.
     if (!project.errors.length || !(error instanceof Error)) throw error
-    throw new Error(`${error.message}\n${analysisFailure(project.root, project.errors).message}`, {cause: error})
+    throw new Error(`${error.message}\n${analysisFailure(project.root, project.errors, scoped).message}`, {cause: error})
   }
   const {entities, relationships, unresolved, entries, named} = built
   const relative = (file: string): string => slash(path.relative(project.root, native(file)))
@@ -78,7 +80,9 @@ export function publicApi(project: Project): Extraction {
   const inApi = (diagnostic: ts.Diagnostic): boolean =>
     diagnostic.file === undefined || diagnostic.file.fileName.endsWith('.json') || declaring.has(relative(diagnostic.file.fileName))
   const fatal = project.errors.filter(inApi)
-  if (unresolved || fatal.length) throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))])
+  if (unresolved || fatal.length) {
+    throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped)
+  }
   const limitations = [
     'Conditional exports are combined; conflicting surfaces require explicit subpath entrypoints.',
     'Declaration merging and structural types use checker-visible public shape.',

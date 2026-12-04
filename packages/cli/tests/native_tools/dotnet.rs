@@ -301,6 +301,8 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         r"delegate TResult Fixture.Transform<in T, out TResult>\(T value\)",
         // Implemented only by the SDK's regex source generator.
         r"System.Text.RegularExpressions.Regex Fixture.Patterns.Digits\(\)",
+        // Implemented only by Vogen's generator, which loads a dependency from another directory.
+        r"public static Fixture.CustomerId Fixture.CustomerId.From\(System.Int32 value\)",
     ] {
         assert!(Regex::new(pattern).unwrap().is_match(&signatures), "Missing {pattern}");
     }
@@ -379,7 +381,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         .iter()
         .filter(|node| node["kind"] == "registration")
         .collect();
-    assert_eq!(registrations.len(), 9);
+    assert_eq!(registrations.len(), 12);
     assert_eq!(
         registrations
             .iter()
@@ -392,7 +394,28 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .iter()
             .filter(|node| node["data"]["keyed"].as_bool().unwrap_or(false) || node["data"]["keyed"].is_string())
             .count(),
-        2
+        5
+    );
+    let routes: Vec<_> = items(&di, "entities")
+        .iter()
+        .filter(|node| node["kind"] == "service")
+        .filter_map(|node| node["data"]["key"].as_str())
+        .filter(|key| key.starts_with("Fixture:Fixture.Route"))
+        .collect();
+    assert!(
+        routes.contains(
+            &r#"Fixture:Fixture.Route{"Instance":"System.Private.CoreLib:System.String:primary","Name":"System.Private.CoreLib:System.String:orders"}"#
+        ),
+        "a record key is identified by its fields: {routes:?}"
+    );
+    assert_eq!(routes.len(), 3, "unequal keys never share an identity: {routes:?}");
+    assert_eq!(
+        di["metadata"]["unidentifiedKeyedRegistrations"],
+        json!([
+            "Fixture:Fixture.IMessage keyed by Fixture:Fixture.CaseInsensitiveRoute",
+            "Fixture:Fixture.IMessage keyed by Fixture:Fixture.OpaqueKey"
+        ]),
+        "a key without a stable identity skips only its own registration"
     );
     assert!(registrations.iter().any(|node| node["data"]["registrationKind"] == "instance"));
     assert!(registrations.iter().any(|node| {

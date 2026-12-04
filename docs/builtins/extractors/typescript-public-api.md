@@ -49,11 +49,14 @@ have much to show. For other languages, see
   and `rootDir`, or `typesVersions`. When nothing maps a target, set
   `entrypoints` to the source files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
-  a list), falling back to a root `tsconfig.json` or a strict default program
-  over all source files. A tsconfig in a package selects only that package.
-  Entry points add to the tsconfig's ambient `.d.ts` files instead of replacing
-  them. Imports of referenced projects read their sources without a build; a
-  solution tsconfig (`"files": []` with `references`) covers those projects.
+  a list). Without one, each entry point is checked under the nearest
+  `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
+  defaults if there is none. Without entry points either, it uses a root
+  `tsconfig.json` or a strict default program over all source files. A tsconfig
+  in a package selects only that package. Entry points add to the tsconfig's
+  ambient `.d.ts` files instead of replacing them. Imports of referenced
+  projects read their sources without a build; a solution tsconfig
+  (`"files": []` with `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
   or 6.x; TypeScript 7 projects also install `@typescript/typescript6`),
   resolved upward from the tsconfig directory in `node_modules`, along with

@@ -578,6 +578,9 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     };
     let (grown, notes) = draw(30, &[]);
     assert!(grown > 800 && !notes.contains("note:"), "{grown} px: {notes}");
+    // Side by side grows to what both panes need in their arrangement, with nothing cut off.
+    let (paired, notes) = draw(12, &["--mode", "side-by-side"]);
+    assert!(paired > 800 && !notes.contains("note:"), "{paired} px: {notes}");
     let (kept, notes) = draw(30, &["--height", "400"]);
     assert!(kept == 400 && !notes.contains("note:"), "{kept} px: {notes}");
     let (tallest, notes) = draw(100, &[]);

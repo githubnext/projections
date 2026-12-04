@@ -1,7 +1,9 @@
 //! `explore --sweep --json-lines`: a sweep on stdout as JSON Lines while it
 //! runs, so a long sweep shows its results as they come and a killed one
-//! leaves those it finished. Each line is written whole and flushed at once: a
-//! `start` line with the changes and notes; a `cell` line per projection and
+//! leaves those it finished. Each line is written in one call and flushed at
+//! once. A line is complete once its newline is written; killed mid-write, a
+//! long line (over the 4 KiB a pipe takes whole) can be left without one,
+//! which readers discard. The lines: a `start` line with the changes and notes; a `cell` line per projection and
 //! change; a `projection` line per candidate once it's finished (at once when
 //! it can't run, else after its last change, with its signal so far); then the
 //! `summary`, the `--json` document.
@@ -12,7 +14,10 @@ use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
     io::{self, Write},
-    sync::Mutex,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 /// A projection row with its tally across the sweep, when it was ready: its
@@ -36,27 +41,38 @@ pub struct Lines {
     finished: Mutex<BTreeSet<String>>,
     /// The first write that failed, reported once the sweep ends.
     error: Mutex<Option<io::Error>>,
+    /// The sweep's cancellation, set when a write fails: with no one reading, running on is wasted.
+    cancel: Arc<AtomicBool>,
 }
 
 impl Lines {
     /// Lines for a sweep of `changes` changes, starting with the `start` line.
-    pub fn start(changes: Value, notes: &[String]) -> Self {
+    /// A failed write cancels the sweep through `cancel`.
+    pub fn start(changes: Value, notes: &[String], cancel: Arc<AtomicBool>) -> Self {
         let lines = Self {
             changes: changes.as_array().map_or(0, Vec::len),
             finished: Mutex::default(),
             error: Mutex::default(),
+            cancel,
         };
         lines.write(json!({"type": "start", "format": "projections.sweep", "version": 0, "changes": changes, "notes": notes}));
         lines
     }
 
-    /// Writes `line` with its newline in one write, and flushes it.
+    /// Writes `line` with its newline in one call, and flushes it. After a
+    /// write fails (the reader went away, say), cancels the sweep and writes
+    /// nothing more.
     fn write(&self, line: Value) {
+        let mut error = self.error.lock().unwrap();
+        if error.is_some() {
+            return;
+        }
         let mut bytes = serde_json::to_vec(&line).expect("a JSON value serializes");
         bytes.push(b'\n');
         let mut stdout = io::stdout().lock();
-        if let Err(error) = stdout.write_all(&bytes).and_then(|()| stdout.flush()) {
-            self.error.lock().unwrap().get_or_insert(error);
+        if let Err(failure) = stdout.write_all(&bytes).and_then(|()| stdout.flush()) {
+            *error = Some(failure);
+            self.cancel.store(true, Ordering::SeqCst);
         }
     }
 
@@ -103,7 +119,7 @@ impl Lines {
         document["type"] = json!("summary");
         self.write(document);
         match self.error.lock().unwrap().take() {
-            Some(error) => Err(error.into()),
+            Some(error) => Err(anyhow::Error::from(error).context("Couldn't write the sweep's lines, so it stopped")),
             None => Ok(()),
         }
     }

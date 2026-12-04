@@ -950,78 +950,126 @@ fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() 
     assert_eq!(document, summary);
 }
 
-/// Each line is written and flushed as its candidate or change finishes, so
-/// a sweep killed partway leaves whole lines for what it finished.
+/// A repository with `commits` commits after its first, each `Change (#N)`
+/// unless `subject` names it, and a trusted projection per `(id, script)`.
+#[cfg(unix)]
+fn scripted_repository(projections: &[(&str, &str)], commits: u32, subject: Option<&str>) -> tempfile::TempDir {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    for (id, script) in projections {
+        fs::write(
+            root.join(format!(".github/projections/{id}.json")),
+            serde_json::to_vec(&json!({"id": id, "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c", script]}})).unwrap(),
+        )
+        .unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for number in 1..=commits {
+        fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        let message = subject.map_or_else(|| format!("Change (#{number})"), str::to_owned);
+        git(root, &["commit", "--quiet", "-m", &message]);
+    }
+    repo
+}
+
+/// `explore --sweep --json-lines` in `root`, its stdout piped.
+#[cfg(unix)]
+fn stream(root: &Path, args: &[&str]) -> std::process::Child {
+    Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["explore", "--sweep", "--json-lines", "--trust"])
+        .args(args)
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap()
+}
+
+/// Each projection's cell is written and flushed as soon as that projection
+/// has both of its change's revisions, while another still runs, so a sweep
+/// killed partway leaves whole lines for what it finished.
 #[test]
 #[cfg(unix)]
 fn a_killed_json_lines_sweep_leaves_whole_lines_for_what_it_finished() {
     use std::io::{BufRead, BufReader, Read};
-    let repo = repository(None);
-    let root = repo.path();
-    let counter = tempfile::tempdir().unwrap();
-    let count = counter.path().join("count");
-    // With one extractor at a time the revisions go newest first, so the third extraction, of the oldest, hangs:
-    // the newest change is finished and the other never is.
-    let script = format!(
-        "n=$(cat '{0}' 2>/dev/null || echo 0); echo $((n + 1)) > '{0}'; if [ \"$n\" -ge 2 ]; then sleep 30; fi; \
-         echo 'cannot read the schema' >&2; exit 3",
-        count.display()
-    );
-    fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/hang.json"),
-        serde_json::to_vec(&json!({"id": "hang", "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c", script]}})).unwrap(),
-    )
-    .unwrap();
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "--quiet", "-m", "Start"]);
-    for number in 1..=2 {
-        fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
-        git(root, &["add", "-A"]);
-        git(root, &["commit", "--quiet", "-m", &format!("Change (#{number})")]);
-    }
-    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
-        .args([
-            "explore",
-            "--sweep",
-            "--json-lines",
-            "--trust",
-            "--concurrency",
-            "1",
-            "--last",
-            "2",
-            "-p",
-            "hang",
-        ])
-        .current_dir(root)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
+    let fail = "echo 'cannot read the schema' >&2; exit 3";
+    let repo = scripted_repository(&[("fast", fail), ("hang", "sleep 60")], 1, None);
+    // Two workers take the change's two revisions at once: each finishes `fast`, then hangs on `hang`.
+    let started = std::time::Instant::now();
+    let mut child = stream(repo.path(), &["--concurrency", "2", "--last", "1", "-p", "fast", "-p", "hang"]);
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     let mut lines: Vec<Value> = Vec::new();
-    while lines.last().is_none_or(|line| line["type"] != "cell") {
+    while lines.last().is_none_or(|line| line["type"] != "projection") {
         let mut line = String::new();
         assert!(stdout.read_line(&mut line).unwrap() > 0, "the sweep ended early: {lines:?}");
         lines.push(serde_json::from_str(&line).unwrap());
     }
+    assert!(started.elapsed().as_secs() < 30, "fast waited for hang: {lines:?}");
     child.kill().unwrap();
     child.wait().unwrap();
     let mut rest = String::new();
     stdout.read_to_string(&mut rest).unwrap();
     assert!(rest.is_empty() || rest.ends_with('\n'), "a partial line: {rest:?}");
     lines.extend(rest.lines().map(|line| serde_json::from_str::<Value>(line).unwrap()));
-    assert_eq!(lines[0]["type"], "start");
-    let newest = &lines[0]["changes"][0];
-    let cell = lines.iter().find(|line| line["type"] == "cell").unwrap();
-    assert_eq!(
-        (&cell["projection"], &cell["after"]),
-        (&json!("hang"), &newest["after"]),
-        "{lines:?}"
+    let kinds: Vec<(&str, &str)> = lines
+        .iter()
+        .map(|line| (line["type"].as_str().unwrap(), line["projection"].as_str().unwrap_or_default()))
+        .collect();
+    assert_eq!(kinds, [("start", ""), ("cell", "fast"), ("projection", "fast")], "{lines:?}");
+    assert_eq!(lines[1]["error"], "cannot read the schema");
+    assert_eq!(lines[2]["failed"], 1, "{lines:?}");
+}
+
+/// A line longer than a pipe takes whole can be cut off when the sweep is
+/// killed while writing it: what's left has no newline, so a reader keeps the
+/// lines that end in one and discards the rest.
+#[test]
+#[cfg(unix)]
+fn a_sweep_killed_while_writing_a_long_line_leaves_it_without_its_newline() {
+    use std::io::Read;
+    // A 100 KB title makes the start line longer than the pipe holds, so, unread, the sweep blocks partway through it.
+    let title = format!("{} (#1)", "x".repeat(100_000));
+    let repo = scripted_repository(&[("fast", "exit 3")], 1, Some(&title));
+    let mut child = stream(repo.path(), &["--last", "1", "-p", "fast"]);
+    let mut stdout = child.stdout.take().unwrap();
+    let mut output = vec![0; 1024];
+    let read = stdout.read(&mut output).unwrap();
+    output.truncate(read);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    stdout.read_to_end(&mut output).unwrap();
+    assert!(output.len() > 1 && output.len() < title.len(), "{} bytes", output.len());
+    assert!(!output.contains(&b'\n'), "the start line was finished");
+    assert!(serde_json::from_slice::<Value>(&output).is_err());
+}
+
+/// Once its reader goes away, a sweep stops rather than running every
+/// remaining extractor for nothing, and fails.
+#[test]
+#[cfg(unix)]
+fn a_json_lines_sweep_whose_reader_went_away_stops() {
+    use std::io::{BufRead, BufReader};
+    let counter = tempfile::tempdir().unwrap();
+    let count = counter.path().join("count");
+    let script = format!(
+        "n=$(cat '{0}' 2>/dev/null || echo 0); echo $((n + 1)) > '{0}'; sleep 1; exit 3",
+        count.display()
     );
-    assert_eq!(cell["error"], "cannot read the schema");
-    assert!(lines.iter().all(|line| line["type"] != "summary"), "{lines:?}");
+    let repo = scripted_repository(&[("slow", &script)], 3, None);
+    // Four revisions, one at a time: the first change's cell comes after two, and finds no reader.
+    let mut child = stream(repo.path(), &["--concurrency", "1", "--last", "3", "-p", "slow"]);
+    let mut start = String::new();
+    BufReader::new(child.stdout.take().unwrap()).read_line(&mut start).unwrap();
+    assert!(start.contains(r#""type":"start""#), "{start}");
+    let output = child.wait_with_output().unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Couldn't write the sweep's lines, so it stopped"), "{stderr}");
+    assert_eq!(fs::read_to_string(&count).unwrap().trim(), "2", "{stderr}");
 }
 
 #[test]

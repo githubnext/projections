@@ -203,7 +203,8 @@ adopt.
    tree's definitions. The tool summarizes it per projection. The command
    writes a JSON line as each part finishes, so read its output as it comes:
    a large repository's sweep can take many minutes, and if it's stopped, the
-   lines already written still hold what it finished. Each line has a `type`:
+   lines already written still hold what it finished (ignore a last line
+   that doesn't end in a newline: it was cut off). Each line has a `type`:
    `start` lists the `changes` (pull request `number`, `title`, `before`,
    `after`); `cell` is one projection on one change (`status` `changed`,
    `unchanged` or `failed`, with `changes`, `steps` and `counts` by kind);

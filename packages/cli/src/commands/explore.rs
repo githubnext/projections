@@ -39,7 +39,7 @@ pub struct Explore {
     /// With --list or --sweep, print JSON
     #[arg(long)]
     pub json: bool,
-    /// With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each written at once, then the --json document as the last line
+    /// With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each flushed at once, then the --json document as the last line
     #[arg(long, requires = "sweep")]
     pub json_lines: bool,
     /// With --sweep, let candidates and projections that run repository code run
@@ -247,9 +247,13 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     }
     let cache = sweep::Cache::default();
     let progress = SweepProgress::new(changes.len());
-    let lines = args
-        .json_lines
-        .then(|| sweep::Lines::start(json!(changes.iter().map(sweep::Change::json).collect::<Vec<_>>()), &notes));
+    let lines = args.json_lines.then(|| {
+        sweep::Lines::start(
+            json!(changes.iter().map(sweep::Change::json).collect::<Vec<_>>()),
+            &notes,
+            runner.cancel.clone(),
+        )
+    });
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
     sweep::run(

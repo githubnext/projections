@@ -1,7 +1,8 @@
 //! Running a sweep: each projection's working-tree definition prepared once,
 //! a bounded pool of workers extracting every revision the changes name into
-//! the shared cache, and each change's cells reported as soon as both of its
-//! revisions are done.
+//! the shared cache, and each projection's cell on a change reported as soon
+//! as that projection has both of the change's revisions, whatever the other
+//! projections are still doing.
 
 use super::{Cache, Cell, Change, Request};
 use crate::{
@@ -103,10 +104,10 @@ struct Sweep<'a> {
     trees: HashMap<String, String>,
     /// Failures by (projection, commit), for this sweep only: `{error, stderr?}`.
     failures: Mutex<HashMap<(String, String), Value>>,
-    /// Revisions every projection has finished.
-    done: Mutex<BTreeSet<String>>,
-    /// Changes whose cells were reported, by index.
-    emitted: Mutex<BTreeSet<usize>>,
+    /// Revisions each projection has finished, by its index in `prepared`.
+    done: Mutex<BTreeSet<(usize, String)>>,
+    /// Cells reported, by projection index and change index.
+    emitted: Mutex<BTreeSet<(usize, usize)>>,
     /// The next revision a worker takes.
     next: AtomicUsize,
     on_cell: &'a (dyn Fn(Cell) + Sync),
@@ -122,7 +123,7 @@ impl Sweep<'_> {
     }
 
     /// Takes revisions until none are left (or the sweep is cancelled),
-    /// extracting each and reporting the changes it completes.
+    /// extracting each and reporting the cells it completes.
     fn work(&self) -> Result<()> {
         loop {
             if self.cancelled() {
@@ -132,45 +133,45 @@ impl Sweep<'_> {
             let Some(commit) = self.commits.get(index) else {
                 return Ok(());
             };
-            if !self.extract(commit) {
-                return Ok(());
-            }
-            self.emit(commit);
+            self.extract(commit);
         }
     }
 
     /// Extracts `commit` for every projection the cache lacks it for,
-    /// recording failures. False when the sweep was cancelled meanwhile.
-    fn extract(&self, commit: &str) -> bool {
-        let missing: Vec<&(String, Prepared)> = self
-            .prepared
-            .iter()
-            .filter(|(_, definition)| self.cache.get(&self.key(definition, commit)).is_none())
-            .collect();
+    /// recording failures, and finishes each projection's revision as soon as
+    /// it's done. Stops when the sweep is cancelled.
+    fn extract(&self, commit: &str) {
+        let (cached, missing): (Vec<usize>, Vec<usize>) =
+            (0..self.prepared.len()).partition(|&index| self.cache.get(&self.key(&self.prepared[index].1, commit)).is_some());
+        for index in cached {
+            self.finish(index, commit);
+        }
         if missing.is_empty() {
-            return true;
+            return;
         }
         // A fresh runner per revision: its own revision state, and its recorded output freed after.
         let local = self.runner.detached();
         let captured = match local.captured(commit) {
             Ok(captured) => captured,
             Err(error) => {
-                for (id, _) in missing {
-                    self.fail(id, commit, json!({"error": format!("{error:#}")}));
+                for index in missing {
+                    self.fail(&self.prepared[index].0, commit, json!({"error": format!("{error:#}")}));
+                    self.finish(index, commit);
                 }
-                return true;
+                return;
             }
         };
-        for (id, definition) in missing {
+        for index in missing {
             if self.cancelled() {
-                return false;
+                return;
             }
+            let (id, definition) = &self.prepared[index];
             match local.detached().extract_captured(&captured, definition) {
                 Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
                 Err(error) => self.fail(id, commit, failure(&error)),
             }
+            self.finish(index, commit);
         }
-        true
     }
 
     fn fail(&self, id: &str, commit: &str, error: Value) {
@@ -186,24 +187,29 @@ impl Sweep<'_> {
             .ok_or_else(|| json!({"error": "Not extracted"}))
     }
 
-    /// Marks `commit` done and reports the cells of every change it
-    /// completes, each change once.
-    fn emit(&self, commit: &str) {
-        let finished = {
+    /// Marks `commit` done for the projection at `index` and reports its cell
+    /// on every change that completes, each once.
+    fn finish(&self, index: usize, commit: &str) {
+        let complete: Vec<&Change> = {
             let mut done = self.done.lock().unwrap();
-            done.insert(commit.to_owned());
-            done.clone()
+            done.insert((index, commit.to_owned()));
+            let mut emitted = self.emitted.lock().unwrap();
+            self.changes
+                .iter()
+                .enumerate()
+                .filter(|(_, change)| change.before == commit || change.after == commit)
+                .filter(|(_, change)| {
+                    [&change.before, &change.after]
+                        .into_iter()
+                        .all(|side| done.contains(&(index, side.clone())))
+                })
+                .filter(|(position, _)| emitted.insert((index, *position)))
+                .map(|(_, change)| change)
+                .collect()
         };
-        for (index, change) in self.changes.iter().enumerate() {
-            if !(finished.contains(&change.before) && finished.contains(&change.after)) {
-                continue;
-            }
-            if !self.emitted.lock().unwrap().insert(index) {
-                continue;
-            }
-            for (id, definition) in &self.prepared {
-                (self.on_cell)(self.cell(id, definition, change));
-            }
+        let (id, definition) = &self.prepared[index];
+        for change in complete {
+            (self.on_cell)(self.cell(id, definition, change));
         }
     }
 

@@ -76,8 +76,8 @@ Defaults are **never evaluated**. Importable functions, including methods of
 built-in classes such as `datetime.date.today`, are stored by qualified name;
 partials, deconstructible expressions, decimals, UUIDs, dates, durations, bytes,
 collections, and JSON values have stable serialization. Opaque objects and
-anonymous/local callables fail instead of leaking nondeterministic
-memory-address representations, naming the model and field. Generated
+anonymous/local callables fail with an error naming the model and field instead
+of leaking nondeterministic memory-address representations. Generated
 expressions and persistence are recorded when exposed by Django.
 
 ### Django boundaries and safety

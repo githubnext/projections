@@ -1411,6 +1411,59 @@ fn each_side_of_a_comparison_reads_its_own_revision_through_the_root() {
     }
 }
 
+#[test]
+fn a_declared_rename_applies_only_to_pairs_with_both_ids() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.path().join("tools")).unwrap();
+    fs::create_dir_all(root.path().join("data")).unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join("tools/extract.mjs"),
+        "import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+const request = JSON.parse(readFileSync(0, 'utf8'))
+const items = JSON.parse(readFileSync(join(request.repository.root, request.repository.project, 'data/items.json'), 'utf8'))
+process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: items.map(id => ({id: `item:${id}`, kind: 'item', label: id})), relationships: []}))
+",
+    )
+    .unwrap();
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    let definition = json!({"id":"items","renderer":"graph",
+        "extractor":{"command":[node,"tools/extract.mjs"],"sources":["tools/extract.mjs"]},
+        "correspondence":{"item:new":["item:old"]}});
+    fs::write(
+        root.path().join(".projections/items.json"),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
+    // Neither ID, the previous one only, both, the current one only.
+    for items in [r#"["x"]"#, r#"["x","old"]"#, r#"["x","old","new"]"#, r#"["x","new"]"#, r#"["new"]"#] {
+        fs::write(root.path().join("data/items.json"), items).unwrap();
+        commit(root.path());
+    }
+    let changes = |range: &str| -> Vec<(String, String, String)> {
+        let output = run_cli(root.path(), &["compare", range, "-p", "items", "--trust", "--json"]);
+        assert!(output.status.success(), "{range}: {output:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        document["comparison"]["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|change| {
+                let text = |key: &str| change[key].as_str().unwrap().to_owned();
+                (text("id"), text("status"), text("correspondence"))
+            })
+            .collect()
+    };
+    let change = |id: &str, status: &str, correspondence: &str| (id.to_owned(), status.to_owned(), correspondence.to_owned());
+    assert_eq!(changes("HEAD~4..HEAD~3"), [change("item:old", "added", "none")]);
+    assert_eq!(changes("HEAD~3..HEAD~2"), [change("item:new", "added", "none")]);
+    assert_eq!(changes("HEAD~2..HEAD~1"), [change("item:old", "removed", "none")]);
+    assert_eq!(changes("HEAD~3..HEAD~1"), [change("item:new", "modified", "declared")]);
+    assert_eq!(changes("HEAD~1..HEAD"), [change("item:x", "removed", "none")]);
+}
+
 fn own_files_step(report: &Value) -> Value {
     report["projections"][0]["steps"]
         .as_array()

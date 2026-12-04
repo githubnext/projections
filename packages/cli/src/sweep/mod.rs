@@ -23,6 +23,10 @@ use std::{
 
 mod run;
 pub mod signal;
+mod titles;
+
+pub use titles::merge_title;
+use titles::{number, subject_of, title};
 
 pub use run::run;
 
@@ -61,21 +65,6 @@ impl Change {
     }
 }
 
-fn number(subject: &str) -> Option<u64> {
-    let start = subject.find('#')? + 1;
-    let digits: String = subject[start..].chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().ok()
-}
-
-/// A change's title: a merged pull request's own title (the merge commit body's first line), else the subject.
-fn title(subject: &str, body: &str) -> String {
-    let first = body.lines().map(str::trim).find(|line| !line.is_empty());
-    match first {
-        Some(line) if subject.starts_with("Merge pull request #") || subject.starts_with("Merge branch ") => line.to_owned(),
-        _ => subject.to_owned(),
-    }
-}
-
 /// The last `last` changes into `HEAD`. They are the first-parent merges when
 /// merges are how this branch takes changes: at least half of its last `last`
 /// first-parent commits. Otherwise (a repository that squashes or rebases,
@@ -106,12 +95,13 @@ pub fn changes(runner: &Runner, root: &Path, last: usize) -> Result<Vec<Change>>
                 let body = parts.next().unwrap_or_default();
                 let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
                 let parent = parents.next()?;
-                let merge = parents.next().is_some();
+                let second = parents.next();
+                let merge = second.is_some();
                 Some(Change {
                     before: parent.to_owned(),
                     after: commit.to_owned(),
-                    title: title(subject, body),
-                    number: number(subject),
+                    title: title(subject, body, merge, || second.and_then(|second| subject_of(runner, root, second))),
+                    number: number(subject, merge),
                     kind: if merge { "merge" } else { "commit" },
                     date: date.to_owned(),
                 })

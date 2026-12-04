@@ -31,19 +31,32 @@ Example:
 example: its `include` and `files` resolve relative to its own directory, as the
 compiler resolves them, so `"include": ["../../../packages/client/src"]` selects
 that package's sources. With `inputs.entrypoints`, the program's roots are the
-entry points alone (with the options of the tsconfig that covers each), so only
-what they import is parsed and checked. A tsconfig's tests and scripts, whose
+entry points and their covering tsconfig's ambient declarations (`.d.ts` files
+and files with `declare global`), with that tsconfig's options, so only what
+they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. Without entry points, every
 file the tsconfig includes is checked, and an unresolved module fails the
-extraction with a hint to set `inputs.entrypoints`.
+extraction with a hint to set `inputs.entrypoints`. A tsconfig inside a package
+selects only that package's API, even if it includes sources from another
+package.
+
+Project references resolve like an editor: imports read a referenced project's
+source files without built declarations, and a `composite` project does not have
+to list every file its roots import. Referenced projects are dependencies, not
+part of the API, unless a solution tsconfig (`"files": []` with `references`)
+selects them.
 
 Export wildcard targets match sources in the selected program and substitute the
 matched segment into the public subpath. JavaScript targets can resolve
-same-stem TS/declaration files. An absent `dist/index.d.ts` is **not** guessed
-to mean `src/index.ts`; explicitly select source entrypoints instead.
-Conditional surfaces are combined, and conflicting definitions of the same
-public export fail instead of arbitrarily choosing one condition.
-Unsupported/unresolvable export targets need explicit entrypoints.
+same-stem TS/declaration files. Subpaths exporting only data or styles
+(`./package.json`, `./styles.css`) are skipped. Build-output targets like
+`dist/index.d.mts` (present only if committed) map back to sources via a
+tsconfig's `outDir` or `declarationDir` and `rootDir` (or the common source
+directory), or via `package.json` `typesVersions`. Sources are never guessed
+from directory names; if nothing maps a target, the error says so and suggests
+source entrypoints. Conditional surfaces are combined, and conflicting
+definitions of the same public export fail instead of arbitrarily choosing one
+condition. Unsupported/unresolvable export targets need explicit entrypoints.
 
 Export IDs comprise package name, public subpath and exported name, not
 declaration filenames. Reexports and import aliases resolve through the checker.
@@ -79,8 +92,7 @@ type recurring in its own expansion, including generic instantiations
 (`Observable<Observable<T>>`), is written by name; expansion stops 24 types
 deep. Separate programs with different compiler options do not reconcile
 divergent interpretations of the same source. Project-reference builds are not
-run; missing generated declarations require source path mappings or preexisting
-output.
+run.
 
 Each declaration also carries `data.contract`, its
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract):

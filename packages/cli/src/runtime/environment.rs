@@ -14,11 +14,12 @@ use super::{
 };
 
 /// Lockfiles that say which dependencies a revision installs.
-const LOCKFILES: [&str; 13] = [
+const LOCKFILES: [&str; 14] = [
     "package-lock.json",
     "npm-shrinkwrap.json",
     "pnpm-lock.yaml",
     "yarn.lock",
+    "bun.lock",
     "bun.lockb",
     "Cargo.lock",
     "go.sum",

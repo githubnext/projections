@@ -143,6 +143,22 @@ pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> 
     })
 }
 
+/// Returns a note when `changes` has at least two commits and none was merged
+/// with a pull request number (a squash merge's `(#N)`, see `number`),
+/// explaining that the branch looks rebase-merged (or takes direct pushes) and
+/// each change is one commit rather than one pull request.
+pub fn history_note(changes: &[Change]) -> Option<String> {
+    let commits = changes.len();
+    (commits > 1 && changes.iter().all(|change| change.kind == "commit" && change.number.is_none())).then(|| {
+        format!(
+            "None of these {commits} commits ends with the pull request that merged it (`(#N)`), so this branch looks \
+             rebase-merged (or takes direct pushes). \
+             Each change is one commit rather than one pull request, labelled by its commit: a pull request of several commits \
+             is swept commit by commit"
+        )
+    })
+}
+
 /// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
 fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
     let name = crate::extraction_cache::repository_name(&runner.common_directory().ok()?);

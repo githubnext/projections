@@ -300,6 +300,28 @@ fn a_change_that_only_moves_versions_is_told_apart() {
 }
 
 #[test]
+fn a_history_without_pull_request_numbers_says_it_looks_rebase_merged() {
+    let change = |number: Option<u64>, kind: &'static str| super::Change {
+        before: "a".repeat(40),
+        after: "b".repeat(40),
+        title: "Fix the parser".into(),
+        number,
+        kind,
+        date: "2026-12-01T00:00:00Z".into(),
+    };
+    let rebased = vec![change(None, "commit"); 3];
+    let note = super::history_note(&rebased).unwrap();
+    assert!(
+        note.starts_with("None of these 3 commits ends with the pull request that merged it (`(#N)`), so this branch looks rebase-merged"),
+        "{note}"
+    );
+    // Squash merges and merge commits name theirs; one change is too few to tell.
+    assert_eq!(super::history_note(&[change(Some(12), "commit"), change(None, "commit")]), None);
+    assert_eq!(super::history_note(&[change(None, "merge"), change(None, "merge")]), None);
+    assert_eq!(super::history_note(&[change(None, "commit")]), None);
+}
+
+#[test]
 fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
     let repository = tempfile::tempdir().unwrap();
     let root = repository.path();

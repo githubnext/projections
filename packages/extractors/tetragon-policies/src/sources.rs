@@ -13,6 +13,8 @@ const DEFAULT_PATHS: &[&str] = &["**/*.yaml", "**/*.yml"];
 pub(crate) struct Source {
     pub(crate) label: String,
     pub(crate) text: String,
+    /// Selected by a glob, so it may be a file of another kind that only mentions policies.
+    pub(crate) globbed: bool,
 }
 
 /// Renders a chart or kustomization with the user's own tool, without a shell.
@@ -52,6 +54,7 @@ fn rendered(root: &Path, definition: &Value, cx: &Context) -> Result<Vec<Source>
             sources.push(Source {
                 label: format!("kustomize build {directory}"),
                 text,
+                globbed: false,
             });
         }
     }
@@ -85,6 +88,7 @@ fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &F
     Ok(Source {
         label: format!("helm template {chart}"),
         text,
+        globbed: false,
     })
 }
 
@@ -113,6 +117,7 @@ pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Co
         return Ok(vec![Source {
             label: path.to_owned(),
             text: read_source(root, path)?,
+            globbed: false,
         }]);
     }
     let mut sources = rendered(root, definition, cx)?;
@@ -143,7 +148,11 @@ pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Co
     for file in matched {
         let text = read_source(root, file)?;
         if text.contains("TracingPolicy") {
-            sources.push(Source { label: file.clone(), text });
+            sources.push(Source {
+                label: file.clone(),
+                text,
+                globbed: true,
+            });
         }
     }
     Ok(sources)

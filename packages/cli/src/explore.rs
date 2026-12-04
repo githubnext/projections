@@ -17,6 +17,7 @@ mod evidence;
 mod named;
 mod rust;
 mod spring;
+mod tetragon;
 mod typescript;
 mod vendored;
 
@@ -145,6 +146,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
                     .map(|(pattern, _)| (*pattern, file))
             })
             .collect();
+        let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
         };

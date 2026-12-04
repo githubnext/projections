@@ -9,6 +9,10 @@ import {DiffView} from './diff.js'
 // acknowledges painted frames. `vite.config.ts` declares what the renderer
 // supports; `options` adds what only this code can say.
 export const options: ViewOptions = {
+  // A comparison opens on the host's Changes scope, its changes and the items around them: in every mode, `model`
+  // holds only those, so a small change isn't lost in a large system. The person switches to All for everything.
+  // A list folds what the scope leaves out instead (`useFolds`, `Fold`).
+  scope: {layout: 'subset'},
   // The host draws a summary bar along the bottom: a count of each kind, with its changes in a comparison. Name your
   // kinds in your domain's words (`false` leaves one out), and add facts the counts can't say, computed from the
   // document: `facts: ({model}) => [{type: 'fact', id: 'breaking', icon: 'breaking', count, noun, ids}]`.

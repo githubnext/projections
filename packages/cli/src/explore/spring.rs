@@ -7,6 +7,7 @@
 //! (`inputs.project`), since the extractor runs the build at the root otherwise.
 
 use std::path::Path;
+use std::sync::LazyLock;
 
 const EXTRACTOR: &str = "spring-di";
 
@@ -91,8 +92,10 @@ const PROJECT_FILES: [&str; 5] = [
 
 /// Whether the application class `file` in `project` is annotated `@SpringBootApplication`.
 fn annotated(project: &Path, file: &str) -> bool {
-    let annotation = regex::Regex::new(r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b").expect("valid pattern");
-    read(&project.join(file)).is_some_and(|text| annotation.is_match(&text))
+    static ANNOTATION: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b").expect("valid pattern")
+    });
+    read(&project.join(file)).is_some_and(|text| ANNOTATION.is_match(&text))
 }
 
 /// Whether `name` is a Maven or Gradle build file, or a Gradle version catalog

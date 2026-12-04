@@ -507,3 +507,53 @@ fn a_sparse_workspace_holds_only_the_scope() {
     assert_eq!(fs::read_to_string(root.join("api/schema.txt")).unwrap(), "v1");
     assert!(!root.join("src.txt").exists());
 }
+
+/// An extractor, on the Python module, that saves what `request.files()`
+/// lists and what it reads by path of the prepared dependencies to `$PROBE`.
+const FILES_PROBE: &str = r#"
+import json, os
+from projections import request, result
+
+installed = os.path.join(request.root, "deps", "installed")
+with open(os.environ["PROBE"], "w") as probe:
+    json.dump({"mode": request.repository["mode"], "listed": "file" in (request.repository.get("files") or {}),
+        "files": request.files(), "installed": open(installed).read() if os.path.exists(installed) else None,
+        "generated": os.path.exists(os.path.join(request.root, "generated.txt"))}, probe)
+result(entities=[])
+"#;
+
+#[test]
+fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare() {
+    // The prepare step installs ignored dependencies and generates a file Git doesn't ignore.
+    let repository = Repository::new(&format!("{INSTALL} && echo generated > generated.txt"), true);
+    fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
+    fs::write(
+        repository.path().join(".projections/probe.json"),
+        serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
+            "execution":{"environment":["PROBE"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    let own = json!([".gitignore", ".projections/environment.json", ".projections/probe.json", "deps.lock", "extract.py",
+        "package-lock.json", "src.txt"]);
+    // The clean HEAD, in place: nothing is prepared.
+    repository.runner(true).show("probe", "HEAD", None).unwrap();
+    let probe = repository.request();
+    assert_eq!((&probe["mode"], &probe["listed"]), (&json!("in-place"), &json!(true)), "{probe}");
+    assert_eq!(probe["files"], own);
+    assert_eq!(probe["installed"], Value::Null);
+    // Another commit, in a fresh copy and in a worktree: prepared there, and
+    // the prepared files are on disk to read by path, but files() is the same.
+    for (strategy, mode) in [(Strategy::Fresh, "materialized"), (Strategy::Worktree, "workspace")] {
+        let document = repository.runner(true).with_workspace(Some(strategy)).show("probe", &first, None).unwrap();
+        assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "install", "{mode}");
+        let probe = repository.request();
+        assert_eq!((&probe["mode"], &probe["listed"]), (&json!(mode), &json!(true)), "{probe}");
+        assert_eq!(probe["files"], own, "{mode}");
+        assert_eq!((&probe["installed"], &probe["generated"]), (&json!("one"), &json!(true)), "{mode}");
+    }
+}

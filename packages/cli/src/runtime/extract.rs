@@ -210,6 +210,9 @@ impl Runner {
         if !placement.build_outputs.is_empty() {
             repository["buildOutputs"] = placement.build_outputs.iter().map(|file| file["path"].clone()).collect();
         }
+        if let Some(files) = &placement.files {
+            repository["files"] = json!({"file": files.path()});
+        }
         json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":repository,
             "capabilities":{"trusted":self.trust,"network":definition["execution"]["network"]==true}})

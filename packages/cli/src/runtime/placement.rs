@@ -49,6 +49,10 @@ pub(super) struct Placement {
     pub(super) prepared: Vec<Value>,
     /// The build outputs the extractor is given: `{path, sha256}`.
     pub(super) build_outputs: Vec<Value>,
+    /// The examined revision's own files, listed before any prepare step ran:
+    /// the file `repository.files` names. `None` in `git-objects` mode, where
+    /// the tree is the list.
+    pub(super) files: Option<tempfile::NamedTempFile>,
     /// The workspace, locked until the run is recorded.
     pub(super) _lease: Option<crate::workspaces::Lease>,
     /// Temporary directories kept until the run is recorded.
@@ -86,6 +90,7 @@ impl Runner {
             let cwd = definition
                 .as_ref()
                 .map_or_else(|| root.clone(), |revision| revision.root().to_path_buf());
+            let files = Some(files_list(&copy.files)?);
             return Ok(Placement {
                 mode: "materialized",
                 root: Some(root),
@@ -100,6 +105,7 @@ impl Runner {
                 check: None,
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
+                files,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: [Some(copy), definition].into_iter().flatten().collect(),
@@ -127,6 +133,7 @@ impl Runner {
                 check: None,
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
+                files: None,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: Vec::new(),
@@ -165,6 +172,7 @@ impl Runner {
                     "Extracted in place (--in-place) in a checkout of this commit whose tracked files are unmodified; untracked and ignored files, such as build output, were present."
                 }
             };
+            let files = Some(files_list(&on_disk(&repository, examined))?);
             return Ok(Placement {
                 mode: "in-place",
                 root: Some(repository.clone()),
@@ -179,6 +187,7 @@ impl Runner {
                 check: Some(check),
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
+                files,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: held,
@@ -197,7 +206,7 @@ impl Runner {
         let scope = effective_scope(definition);
         let mut limitations = Vec::new();
         let mut scratches = Vec::new();
-        let (mode, source, strategy, root, records, lease) = match choice.strategy {
+        let (mode, source, strategy, root, records, lease, files) = match choice.strategy {
             crate::workspaces::Strategy::None => bail!(
                 "This toolchain extractor needs commit {} checked out, and the workspace strategy is none ({}). Extract it in place (check it out), reuse CI's extraction (--ci or --artifact DIR), or choose a strategy with --workspace worktree",
                 short(commit),
@@ -207,13 +216,14 @@ impl Runner {
                 let holds_program = (examined.repository == program.repository).then_some(definition);
                 let copy = self.materialize_noting(examined, scoped_paths(definition).as_deref(), holds_program, &mut notes)?;
                 let root = copy.root().to_path_buf();
+                let files = copy.files.clone();
                 held.push(copy);
                 limitations.push(examined.materialized_limitation().to_owned());
                 // A fresh copy's prepare runs are recorded beside it, so they always run.
                 let scratch = tempfile::Builder::new().prefix("projections-records-").tempdir()?;
                 let records = crate::environment::Records::new(scratch.path().to_path_buf());
                 scratches.push(scratch);
-                ("materialized", "local-materialized", "fresh", root, records, None)
+                ("materialized", "local-materialized", "fresh", root, records, None, files)
             }
             strategy => {
                 let lease = crate::workspaces::lease(self, commit, strategy, scope.as_deref())?;
@@ -222,6 +232,7 @@ impl Runner {
                     "Extracted in a {} workspace Projections owns, checked out at this commit; ignored files from earlier uses (prepared dependencies, build caches) remain.",
                     lease.strategy.as_str()
                 ));
+                let files = on_disk(&lease.root, examined);
                 (
                     "workspace",
                     "local-workspace",
@@ -229,9 +240,13 @@ impl Runner {
                     lease.root.clone(),
                     lease.records.clone(),
                     Some(lease),
+                    files,
                 )
             }
         };
+        // The revision's own files, listed before any prepare step writes
+        // dependencies or generated files beside them.
+        let files = Some(files_list(&files)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
         let mut fidelity = "exact";
@@ -288,6 +303,7 @@ impl Runner {
             check: None,
             prepared,
             build_outputs: Vec::new(),
+            files,
             _lease: lease,
             _scratch: scratches,
             _held: held,
@@ -378,6 +394,36 @@ impl Runner {
             }
         }
     }
+}
+
+/// A read-only file listing `files`, repository-relative, as a JSON array in
+/// byte order: what `repository.files` names.
+pub(super) fn files_list(files: &[String]) -> Result<tempfile::NamedTempFile> {
+    let mut sorted: Vec<&str> = files.iter().map(String::as_str).collect();
+    sorted.sort_unstable();
+    sorted.dedup();
+    let mut file = tempfile::Builder::new().prefix("projections-files-").suffix(".json").tempfile()?;
+    let mut writer = std::io::BufWriter::new(file.as_file_mut());
+    serde_json::to_writer(&mut writer, &sorted)?;
+    std::io::Write::flush(&mut writer)?;
+    drop(writer);
+    file.as_file().sync_all()?;
+    Ok(file)
+}
+
+/// `revision`'s files present under `root`, a checkout of it: a commit's
+/// files that a sparse or partial checkout left out aren't there to read.
+/// The working tree's were listed from disk already.
+fn on_disk(root: &Path, revision: &Revision) -> Vec<String> {
+    if !revision.is_commit() {
+        return revision.files.clone();
+    }
+    revision
+        .files
+        .iter()
+        .filter(|file| std::fs::symlink_metadata(root.join(file)).is_ok_and(|stat| stat.is_file() || stat.file_type().is_symlink()))
+        .cloned()
+        .collect()
 }
 
 /// What running a definition's extractor needs of the revision that defines

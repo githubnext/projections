@@ -24,9 +24,12 @@ the only one we publish.
 `.github/workflows/publish-npm.yml` runs as a dist post-announce job (listed
 under `post-announce-jobs` in `dist-workspace.toml`), meaning it only fires
 after the release workflow announces a release — the npm package never goes live
-before the CLI release exists. You can also trigger it manually from the Actions
-tab by picking the release tag under **Use workflow from** and passing that same
-tag as `tag`.
+before the CLI release exists. The release workflow doesn't publish to npm
+itself; it starts a separate **Publish npm package** run at the release tag so
+npm only has to trust one workflow (see
+[Why one workflow publishes](#why-one-workflow-publishes)). You can also run it
+manually from the Actions tab by picking the release tag under **Use workflow
+from** and passing that same tag as `tag`.
 
 The workflow runs three steps:
 
@@ -50,44 +53,114 @@ The workflow runs three steps:
    safe. Right before publishing, `node packages/sdk/scripts/manifest.mjs strip`
    strips devDependencies (the internal workspaces used to build the package)
    from `packages/sdk/package.json`, since npm stores that manifest as registry
-   metadata as well as inside the tarball.
+   metadata as well as inside the tarball. The job calls
+   `npm --ignore-scripts publish` so lifecycle scripts won't run while npm holds
+   a credential. The package has no `prepack` or `prepublishOnly` script, and
+   the previous step already built it. With trusted publishing, the job leaves
+   `NODE_AUTH_TOKEN` unset and doesn't write a token line to `.npmrc`, so npm
+   authenticates using only the job's OIDC token. The Node version from
+   `.node-version` ships npm 11.5.1 or later (required for trusted publishing),
+   and the job fails if it doesn't.
 
 Until publishing is configured, the job simply logs a notice and exits cleanly.
 
+## Why one workflow publishes
+
+When one workflow calls another with `workflow_call`, npm's trusted publishing
+checks the name of the workflow that started the run, not the one that runs
+`npm publish`
+([npm's trusted publishing guide](https://docs.npmjs.com/trusted-publishers#troubleshooting)).
+If the release workflow published directly, npm would see `release.yml` on
+releases and `publish-npm.yml` on manual runs, which would mean registering two
+trusted publishers. Unvalidated trusted publisher configurations expire after 48
+hours unless they publish something
+([changelog](https://github.blog/changelog/2026-10-02-unvalidated-npm-trusted-publishing-configurations-now-expire/)),
+so a `release.yml` registration could only be validated by cutting a release
+within those two days.
+
+To avoid that, the release workflow dispatches `publish-npm.yml` at the release
+tag with `workflow_dispatch` (unlike most events, a dispatch sent with
+`GITHUB_TOKEN` starts a new run) rather than publishing in its own run. Every
+publish, automatic or manual, then runs as `publish-npm.yml`. npm only has to
+trust that one workflow, and a manual run validates it. To send that dispatch,
+the release workflow's call needs `actions: write`
+(`github-custom-job-permissions` in `dist-workspace.toml`).
+
 ## Set up
 
-1. **Reserve the package name.** Publishing requires access to the `@githubnext`
-   scope on npm with an account or team permitted to publish
-   `@githubnext/projections-sdk`. The first publish creates the package. If you
-   plan to use trusted publishing, someone with publish rights (or a scope
-   owner) must publish the initial version manually from a release checkout
-   first: run `npm run build`, then
-   `node packages/sdk/scripts/manifest.mjs strip`, then
-   `npm publish --workspace packages/sdk --access public`, and restore the file
-   with `git checkout packages/sdk/package.json`. After that, configure the
-   steps below.
-2. **Create a GitHub environment named `npm`** under Settings → Environments.
+Wait until npm publishing is approved before doing these steps. You need publish
+rights in the `@githubnext` npm scope.
+
+1. **Publish a placeholder version.** npm only lets you configure trusted
+   publishing for packages that already exist, so start by publishing a minimal
+   stub from an empty directory. npm will prompt for your two-factor code, and
+   because the scope is org-owned, the first publish needs `--access public`:
+
+   ```sh
+   mkdir projections-npm-stub && cd projections-npm-stub
+   cat > package.json <<'EOF'
+   {
+     "name": "@githubnext/projections-sdk",
+     "version": "0.0.0",
+     "description": "Placeholder that reserves the name. Install a release version instead.",
+     "license": "MIT",
+     "repository": {
+       "type": "git",
+       "url": "git+https://github.com/githubnext/projections.git",
+       "directory": "packages/sdk"
+     }
+   }
+   EOF
+   npm publish --access public
+   npm deprecate @githubnext/projections-sdk@0.0.0 "Placeholder. Install a release version instead."
+   ```
+
+   The first real publish will become `latest`.
+
+2. **Set the package's publishing access.** On npmjs.com, go to the package's
+   **Settings → Publishing access**, select **Require two-factor authentication
+   or a granular access token with bypass 2FA enabled** (npm's default; older
+   pages call it "or automation tokens"), and save. Once the first trusted
+   publish succeeds, you can switch to **Require two-factor authentication and
+   disallow tokens** if you only plan to use trusted publishing. That setting
+   doesn't affect trusted publishing, but it rules out the token method below.
+3. **Create a GitHub environment named `npm`** under Settings → Environments.
    Limit deployments to release tags (deployment branches and tags: `v*`), and
    optionally add required reviewers if you want manual sign-off before each
    publish.
-3. **Configure credentials** using one of two methods:
-   - **Trusted publishing (recommended).** On npmjs.com, go to the package's
-     **Settings → Trusted publishing** and add two GitHub Actions publishers (up
-     to 10 are allowed), both pointing to this repository's owner, name, and the
-     `npm` environment: one for `release.yml` (automated post-release runs) and
-     one for `publish-npm.yml` (manual runs). Because npm matches whichever
-     workflow started the run and doesn't validate filenames on save, double
-     check the spelling. Make sure `repository` in `packages/sdk/package.json`
-     names this repository, then set the repository variable `NPM_PUBLISHING` to
-     `trusted` (Settings → Secrets and variables → Actions → Variables). No
-     token is stored. Once a publish succeeds, lock down the package's
-     publishing access to require two-factor authentication and disallow tokens.
-   - **Granular access token.** Create a token on npmjs.com scoped to read and
-     write `@githubnext/projections-sdk` only, store it as the `NPM_TOKEN`
-     secret in the `npm` environment, and set the repository variable
-     `NPM_PUBLISHING` to `token` (the variable is needed because the gating job
-     can't read environment secrets). Remember to rotate the token before it
-     expires.
+4. **Register the trusted publisher.** On npmjs.com, go to the package's
+   **Settings → Trusted publishing** and add a GitHub Actions publisher with
+   these exact, case-sensitive values:
+   - Organization or user: `githubnext`
+   - Repository: `projections`
+   - Workflow filename: `publish-npm.yml` (not `release.yml`; see
+     [Why one workflow publishes](#why-one-workflow-publishes))
+   - Environment name: `npm`
+   - Allowed actions: include `npm publish`. npm allows staged publishing
+     (`npm stage publish`) by default, but direct publishing is opt-in, and the
+     workflow publishes directly.
+
+   npm doesn't check these values when you save them, so double-check the
+   spelling. Also check that `repository` in `packages/sdk/package.json` still
+   points to this repository, since npm compares them.
+
+5. **Turn the workflow on.** Set the repository variable `NPM_PUBLISHING` to
+   `trusted` (Settings → Secrets and variables → Actions → Variables). No token
+   is stored.
+6. **Publish the current release within 48 hours.** From the Actions tab, run
+   **Publish npm package**, choose the current release tag under **Use workflow
+   from**, and enter that tag as `tag`. That first successful publish validates
+   the trusted publisher. If you don't publish in time, the registration expires
+   and you'll have to recreate it. Future releases publish on their own.
+
+### Token publishing instead
+
+If trusted publishing isn't an option, create a granular access token on
+npmjs.com with read and write access to `@githubnext/projections-sdk` only.
+Store it as the `NPM_TOKEN` secret in the `npm` environment, and set
+`NPM_PUBLISHING` to `token` because the gating job can't read environment
+secrets. Only the token publish step sees the token. Remember to rotate it
+before it expires.
 
 Provenance ties every published version back to this repository, the exact
 release workflow run, and the commit it was built from, and displays a badge on

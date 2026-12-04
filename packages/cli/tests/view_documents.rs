@@ -225,13 +225,9 @@ fn saved_documents_show_without_a_repository() {
     let current = projections(&["view", "current", "--viewer", "custom", "--json"]);
     let current: Value = serde_json::from_slice(&current.stdout).unwrap();
     assert_eq!(current["document"]["format"], "projections.comparison");
-    assert!(
-        current["document"]["renderer"]["bundle"]
-            .as_str()
-            .unwrap()
-            .ends_with("packages/renderer/dist")
-    );
-    assert!(current["document"]["path"].as_str().unwrap().ends_with("packages.json"));
+    // By component: Windows spells them with backslashes.
+    assert!(Path::new(current["document"]["renderer"]["bundle"].as_str().unwrap()).ends_with("packages/renderer/dist"));
+    assert!(Path::new(current["document"]["path"].as_str().unwrap()).ends_with("documents/packages.json"));
     // One revision (`show --json`), with the folder named explicitly; refresh reads it again under a new key.
     let folder = run.join("projections").to_string_lossy().into_owned();
     shown(&[

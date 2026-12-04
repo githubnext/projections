@@ -404,3 +404,63 @@ test("the Changes scope of an added dependency draws the path to the package tha
     ['workspace:mdx', 'workspace:root', ...fixtures].toSorted(),
   )
 })
+
+test('the Changes scope of a large Cargo workspace lays out one changed crate with only the crates that use it', () => {
+  // cargo-dependencies: every crate is a `package`, its workspace's flagged `workspaceMember`; 90 workspace crates and
+  // 600 crates from crates.io, nearly every workspace crate using one errors crate.
+  const crate = (name, member) => ({
+    id: `cargo:${name}:${member ? 'local' : '1.0.0'}`,
+    kind: 'package',
+    label: name,
+    data: {version: member ? '0.0.1' : '1.0.0', workspaceMember: member},
+  })
+  const uses = (from, to) => ({id: `depends-on:${from.id}:${to.id}`, kind: 'depends-on', from: from.id, to: to.id})
+  const [root, dispatch, requirements, errors] = ['uv', 'uv-dispatch', 'uv-requirements', 'uv-errors'].map(name => crate(name, true))
+  const members = Array.from({length: 86}, (_, index) => crate(`uv-crate-${index}`, true))
+  const external = Array.from({length: 600}, (_, index) => crate(`crate-${index}`, false))
+  const relationships = [
+    uses(root, dispatch),
+    uses(dispatch, requirements),
+    ...members.flatMap(member => [uses(root, member), uses(member, errors)]),
+    ...[requirements, errors, ...members].flatMap((member, index) =>
+      [0, 1, 2].map(step => uses(member, external[(index * 7 + step) % 600])),
+    ),
+  ]
+  const entities = [root, dispatch, requirements, errors, ...members, ...external]
+  const graph = (edges, items = entities) => ({protocolVersion: 0, schema: 'graph/v0', entities: items, relationships: edges})
+  const laidOut = (model, context) => {
+    const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+    const shown = new Set([...scope.shown, ...context(model, scope.changes)])
+    return scopedModel(model, shown)
+      .model.entities.map(row => row.id)
+      .toSorted()
+  }
+  const every = (all, changes) => followContext(all, changes, {incoming: () => true})
+  // uv-requirements starts using uv-errors.
+  const added = uses(requirements, errors)
+  const edge = comparisonModel(graph(relationships), graph([...relationships, added]), {
+    protocolVersion: 0,
+    changes: [{id: added.id, collection: 'relationships', before: [], after: [added.id], status: 'added', correspondence: 'none'}],
+    steps: [{changes: [added.id]}],
+  })
+  assert.deepEqual(laidOut(edge, dependencyContext), [dispatch.id, errors.id, requirements.id, root.id].toSorted())
+  assert.ok(laidOut(edge, every).length > members.length, 'every crate using uv-errors, before')
+  // One crate from crates.io changes version: the crates using it, and what uses them, up to the workspace.
+  const bumped = {...external[22], data: {...external[22].data, version: '1.1.0'}}
+  const version = comparisonModel(
+    graph(relationships),
+    graph(
+      relationships,
+      entities.map(item => (item.id === bumped.id ? bumped : item)),
+    ),
+    {
+      protocolVersion: 0,
+      changes: [
+        {id: bumped.id, collection: 'entities', before: [bumped.id], after: [bumped.id], status: 'modified', correspondence: 'exact'},
+      ],
+      steps: [{changes: [bumped.id]}],
+    },
+  )
+  // Only uv-crate-1 uses it, and only uv uses that.
+  assert.deepEqual(laidOut(version, dependencyContext), [bumped.id, members[1].id, root.id].toSorted())
+})

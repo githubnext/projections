@@ -39,10 +39,10 @@ with its signature.
 
 ## Languages
 
-The SDK's languages module (in `@githubnext/projections-sdk/renderer`) names files
-and languages the way GitHub does, from GitHub Linguist's `languages.yml` at a
-pinned release (`linguistRelease`), vendored in `vendor/linguist/` with its MIT
-license, which `/notices` adds to every bundle that includes the table.
+The SDK's languages module (in `@githubnext/projections-sdk/renderer`) names
+files and languages the way GitHub does, from GitHub Linguist's `languages.yml`
+at a pinned release (`linguistRelease`), vendored in `vendor/linguist/` with its
+MIT license, which `/notices` adds to every bundle that includes the table.
 
 - `languageOfPath(path)`: by file name (`Dockerfile`, `Cargo.lock`), then by the
   longest known extension (`.d.ts` before `.ts`), with Linguist's choice for

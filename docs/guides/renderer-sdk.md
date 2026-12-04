@@ -447,8 +447,8 @@ browser suite (`packages/renderers/kit/browser/badges.spec.ts`) verifies in
 pixels.
 
 To render an icon inside a frame, put `data-icon="<name>"` on an element and
-include `@githubnext/projections-sdk/renderer/icons.css` (already bundled with the
-kit's styles). It masks `--projections-icon-<name>` in `currentColor` at 1em
+include `@githubnext/projections-sdk/renderer/icons.css` (already bundled with
+the kit's styles). It masks `--projections-icon-<name>` in `currentColor` at 1em
 square so the icon automatically inherits the adjacent text's size and color.
 Always set `aria-hidden="true"` and pair the icon with visible text—never rely
 on an icon alone to convey meaning. The renderer CSP already permits `data:`

@@ -1,17 +1,18 @@
 # Packages
 
 The first open-source release ships the CLI, the VS Code extension, and the
-GitHub Action, along with a single npm package—**`@githubnext/projections-sdk`**—for
-developers building custom renderers.
+GitHub Action, along with a single npm
+package—**`@githubnext/projections-sdk`**—for developers building custom
+renderers.
 
 > [!NOTE]
 > **Decided: a release asset, not npm, at first.** Because npm publishing is
 > still awaiting security approval, the npm publishing workflow remains inert
 > (see [npm publishing](../maintainers/npm-publishing.md)). In the meantime,
 > every GitHub release attaches the packed tarball,
-> `githubnext-projections-sdk-<version>.tgz`, alongside the CLI executables with a
-> `.sha256` checksum and a build provenance attestation. Renderers depend on it
-> by URL
+> `githubnext-projections-sdk-<version>.tgz`, alongside the CLI executables with
+> a `.sha256` checksum and a build provenance attestation. Renderers depend on
+> it by URL
 > (`https://github.com/githubnext/projections/releases/download/v<version>/githubnext-projections-sdk-<version>.tgz`),
 > which `projections init --renderer custom` writes automatically. If your
 > environment cannot download release assets, you can add this repository as a

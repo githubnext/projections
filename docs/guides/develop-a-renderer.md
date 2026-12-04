@@ -39,9 +39,9 @@ mode.
 ## Install @githubnext/projections-sdk
 
 Your renderer only needs one Projections dependency:
-[`@githubnext/projections-sdk`](../../packages/sdk/README.md). Keep it on the same
-version as `projections --version`, since the CLI and package release together.
-The package is not on npm yet while security approval is pending (see
+[`@githubnext/projections-sdk`](../../packages/sdk/README.md). Keep it on the
+same version as `projections --version`, since the CLI and package release
+together. The package is not on npm yet while security approval is pending (see
 [npm publishing](../maintainers/npm-publishing.md)). Instead, each
 [GitHub release](https://github.com/githubnext/projections/releases) attaches it
 as `githubnext-projections-sdk-<version>.tgz` alongside the CLI, complete with a
@@ -108,24 +108,24 @@ two copies of React.
 
 ### With or without React
 
-The [renderer kit](renderer-kit.md) ships inside `@githubnext/projections-sdk`, so
-there is nothing extra to install. Its entry points are split so you can work
+The [renderer kit](renderer-kit.md) ships inside `@githubnext/projections-sdk`,
+so there is nothing extra to install. Its entry points are split so you can work
 with or without React:
 
 - **With React** (the default scaffold): add `react` and `react-dom` (v19) to
   your renderer's dependencies. Import model utilities from
   `@githubnext/projections-sdk/kit` and the shell, components, and hooks from
-  `@githubnext/projections-sdk/kit/react`. When you use `rendererConfig({view})`, it
-  automatically imports `/kit/react.css` and mounts your view. If you write a
-  custom entry instead, import `@githubnext/projections-sdk/kit/react.css` and call
-  `mountRenderer` yourself.
-- **Without React**: depend only on `@githubnext/projections-sdk` and Vite. Because
-  React and react-dom are optional peer dependencies, npm skips them. Import the
-  framework-free kit (`@githubnext/projections-sdk/kit` for the comparison model,
-  timeline, layout, diff mode, status, and colors) alongside its plain
-  stylesheet (`@githubnext/projections-sdk/kit/base.css`). Connect to the host with
-  `connectRenderer` from `@githubnext/projections-sdk/renderer` (see the
-  [minimal template](../../examples/renderers/minimal/README.md)), put
+  `@githubnext/projections-sdk/kit/react`. When you use
+  `rendererConfig({view})`, it automatically imports `/kit/react.css` and mounts
+  your view. If you write a custom entry instead, import
+  `@githubnext/projections-sdk/kit/react.css` and call `mountRenderer` yourself.
+- **Without React**: depend only on `@githubnext/projections-sdk` and Vite.
+  Because React and react-dom are optional peer dependencies, npm skips them.
+  Import the framework-free kit (`@githubnext/projections-sdk/kit` for the
+  comparison model, timeline, layout, diff mode, status, and colors) alongside
+  its plain stylesheet (`@githubnext/projections-sdk/kit/base.css`). Connect to
+  the host with `connectRenderer` from `@githubnext/projections-sdk/renderer`
+  (see the [minimal template](../../examples/renderers/minimal/README.md)), put
   `class="pk"` on the root element so the kit's scoped styles apply, and build
   with `rendererConfig({entry: 'src/main.ts', …})`. Nothing on this path imports
   React, keeping it out of your bundle.

@@ -104,8 +104,8 @@ projections validate /tmp/services.extraction.json
   For an existing projection, only the requested parts are added and only their
   definition fields are updated. Calling it without `ID` writes only the skill.
   It never overwrites existing projection files and never runs code. Because
-  `@githubnext/projections-sdk` isn't published to npm yet, custom renderers depend
-  on the tarball attached to this CLI's GitHub release by URL; setting
+  `@githubnext/projections-sdk` isn't published to npm yet, custom renderers
+  depend on the tarball attached to this CLI's GitHub release by URL; setting
   `PROJECTIONS_RENDERER_PACKAGES=DIR` installs it from an `npm pack` tarball in
   `DIR` (for instance, one built from a Git submodule), while a development
   build from a clone (`npm run tools -- install`) uses a `file:` reference to

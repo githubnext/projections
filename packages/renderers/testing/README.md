@@ -4,10 +4,10 @@ description: Tests renderer bundles against scenarios in the real host
 
 # Renderer testing
 
-`@githubnext/projections-sdk/testing` tests a renderer bundle against its scenario
-fixtures in the real Projections host frame. It starts the fixtures workbench
-(`projections serve --stdio --fixtures`, which has no listener, behind a
-loopback page in the test process that mounts the CLI's own Inspector assets),
+`@githubnext/projections-sdk/testing` tests a renderer bundle against its
+scenario fixtures in the real Projections host frame. It starts the fixtures
+workbench (`projections serve --stdio --fixtures`, which has no listener, behind
+a loopback page in the test process that mounts the CLI's own Inspector assets),
 opens its stage page in Playwright, and runs the built-in renderer checks there:
 the same checks as the Inspector's **Checks** panel, implemented once in this
 package. This directory is the internal workspace it is bundled from,
@@ -233,8 +233,8 @@ with a progress mode, progress 0.5, at full and phone width (`palette` in light
 and dark). A subtree marked `data-projections-off-system="<reason>"` (say, a
 data-driven heat map) is left out of them; the result lists each exemption with
 its reason, so a review sees it. The SDK's style lint
-(`@githubnext/projections-sdk/vite`) reports the same problems in the renderer's own
-CSS at build time.
+(`@githubnext/projections-sdk/vite`) reports the same problems in the renderer's
+own CSS at build time.
 
 Checks follow the comparison modes the renderer declares
 (`capabilities.comparisonModes`): `neutral-endpoints` runs when it declares a

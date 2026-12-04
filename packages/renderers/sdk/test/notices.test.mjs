@@ -127,7 +127,10 @@ test('vendored data is attributed inside an installed package too, and @githubne
     const installed = join(root, 'node_modules/@githubnext/projections-sdk')
     await mkdir(join(installed, 'vendor/linguist'), {recursive: true})
     await mkdir(join(installed, 'dist'), {recursive: true})
-    await writeFile(join(installed, 'package.json'), JSON.stringify({name: '@githubnext/projections-sdk', version: '1.0.0', license: 'MIT'}))
+    await writeFile(
+      join(installed, 'package.json'),
+      JSON.stringify({name: '@githubnext/projections-sdk', version: '1.0.0', license: 'MIT'}),
+    )
     await writeFile(join(installed, 'vendor/linguist/vendor.json'), JSON.stringify({name: 'linguist', version: 'v9', license: 'MIT'}))
     await writeFile(join(installed, 'vendor/linguist/languages.js'), 'export {}')
     const found = bundledPackages([join(installed, 'vendor/linguist/languages.js'), join(installed, 'dist/kit.js')])

@@ -611,7 +611,7 @@ These were open in the first draft and decided before implementation:
 | Engine `vary`            | `within` and `beyond` entries gain `generated` and `because`                                                |
 | Rules                    | `Varied.generated`, `Varied.because`, `generated.because`, `generated.only`                                 |
 | Renderer SDK and kit     | The `generated` icon, `generatedPaths`, `generatedWords` and `GeneratedText`                                |
-| Package                  | `@githubnext/projections-sdk/extractor`: `basis`, `basisDigest`, `generations`, `readRequest`                   |
+| Package                  | `@githubnext/projections-sdk/extractor`: `basis`, `basisDigest`, `generations`, `readRequest`               |
 | CLI                      | The generation store, harvesting, `--regenerate` and `PROJECTIONS_GENERATION_CACHE_BYTES`                   |
 | Agent tools              | `compare`, `current_view` and `check` mention generated values                                              |
 

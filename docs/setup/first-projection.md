@@ -144,8 +144,8 @@ download release assets, you can build it from a Git submodule instead—see
 When you're running a development build from a clone
 ([Early access (from source)](early-access.md)), `init` points to the tarball
 packed by `npm run tools -- install` at
-`dist/dogfood/githubnext-projections-sdk.tgz` via a `file:` reference instead; after
-pulling updates to the clone, run
+`dist/dogfood/githubnext-projections-sdk.tgz` via a `file:` reference instead;
+after pulling updates to the clone, run
 `npm run tools -- install --only npm --project <the renderer's folder>` to
 refresh the package.
 

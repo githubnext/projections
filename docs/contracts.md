@@ -75,10 +75,11 @@ details. CI verifies that every `$id` and `$ref` points to the schemas host and
 that the published set is complete.
 
 TypeScript types for every document are available publicly from
-`@githubnext/projections-sdk/schemas` (see [Packages](contracts/packages.md)). These
-are the static types of the TypeBox definitions that generate the schemas, while
-the source definitions and generated `packages/schemas/<name>/v<version>.json`
-files stay in this repository's internal `packages/schemas/` workspace.
+`@githubnext/projections-sdk/schemas` (see [Packages](contracts/packages.md)).
+These are the static types of the TypeBox definitions that generate the schemas,
+while the source definitions and generated
+`packages/schemas/<name>/v<version>.json` files stay in this repository's
+internal `packages/schemas/` workspace.
 
 Editors backed by [SchemaStore](https://www.schemastore.org) match schemas by
 file path. Once the URLs are public, a catalog entry for projection definitions

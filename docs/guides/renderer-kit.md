@@ -44,8 +44,8 @@ If you supply a custom entry (`rendererConfig({entry})`), import
 If you prefer to skip React (see the
 [minimal template](../../examples/renderers/minimal/README.md)), combine the
 framework-free entry and `base.css` with `connectRenderer` from
-`@githubnext/projections-sdk/renderer`, and place `class="pk"` on your root element
-just as `mountRenderer` does:
+`@githubnext/projections-sdk/renderer`, and place `class="pk"` on your root
+element just as `mountRenderer` does:
 
 ```ts
 // src/main.ts, with rendererConfig({entry: 'src/main.ts', …}) in vite.config.ts
@@ -493,8 +493,8 @@ so a category never changes color between Before and After:
 
 - **Programming and markup languages** use their theme-calibrated GitHub
   Linguist hue from the SDK's languages module
-  (`@githubnext/projections-sdk/renderer`), so TypeScript is the same muted blue in
-  both file packing and code statistics.
+  (`@githubnext/projections-sdk/renderer`), so TypeScript is the same muted blue
+  in both file packing and code statistics.
 - **Other categories** (data, config, prose, assets like JSON, YAML, TOML,
   Markdown, and images) take slots from the categorical palette (`chart-1` …
   `chart-16`)—using their preferred slot when available (so JSON, YAML, and

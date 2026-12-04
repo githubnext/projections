@@ -70,9 +70,9 @@ fails and prints the exact file and line.
 `npm run check` runs this automatically via `npm run check:versions` (the
 `versions` gate of `tools check`), so CI catches partial bumps right away. The
 release workflow also runs it against the release tag before building (in the
-release inputs job), before packing `@githubnext/projections-sdk` (in the release
-proof), and before publishing to npm (`publish-npm.yml`). dist itself rejects
-any tag that doesn't match the CLI's version.
+release inputs job), before packing `@githubnext/projections-sdk` (in the
+release proof), and before publishing to npm (`publish-npm.yml`). dist itself
+rejects any tag that doesn't match the CLI's version.
 
 ## Release notes
 
@@ -180,7 +180,7 @@ first release:
    | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                            |
    | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs |
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
-   | `githubnext-projections-sdk-<version>.tgz`                          | `@githubnext/projections-sdk`, which renderers install by URL                 |
+   | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -190,8 +190,8 @@ first release:
    version number so installers, `gh extension install`, and the Action can
    locate them reliably in any release; the release tag carries the version.
 
-   `githubnext-projections-sdk-<version>.tgz` bundles both the renderer SDK and all
-   three renderer kit entry points (`/kit`, framework-free; `/kit/react`;
+   `githubnext-projections-sdk-<version>.tgz` bundles both the renderer SDK and
+   all three renderer kit entry points (`/kit`, framework-free; `/kit/react`;
    `/kit/base.css` and `/kit/react.css`), so the kit doesn't need its own
    release asset. Before attaching it, the release proof validates the tarball
    with `node packages/sdk/scripts/check-pack.mjs --tarball` — checking its

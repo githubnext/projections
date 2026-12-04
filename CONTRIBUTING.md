@@ -527,9 +527,9 @@ The versioned [contracts](docs/contracts.md) define our wire formats. Their JSON
 Schemas only evolve additively within a major version, and each release
 publishes them to their own host (see
 [schema publishing](docs/maintainers/schema-publishing.md)). Our single npm
-package, `@githubnext/projections-sdk` (`packages/sdk/`), bundles the renderer SDK,
-kit, testing, and schemas workspaces for renderer authors; every other workspace
-stays private (see [Packages](docs/contracts/packages.md) and
+package, `@githubnext/projections-sdk` (`packages/sdk/`), bundles the renderer
+SDK, kit, testing, and schemas workspaces for renderer authors; every other
+workspace stays private (see [Packages](docs/contracts/packages.md) and
 [npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change its
 exports, run `npm run build` and `npm run check:pack --workspace packages/sdk`.
 

@@ -51,9 +51,9 @@ CLI: put it on `PATH` or set `PROJECTIONS_CLI`.
 The package is released with the CLI and has the same version. Install the
 version that matches your `projections --version`. It isn't on npm yet: each
 [GitHub release](https://github.com/githubnext/projections/releases) attaches it
-as `githubnext-projections-sdk-<version>.tgz`, and a renderer depends on that URL,
-as `projections init` writes it. If you can't download release assets, build it
-from a Git submodule; see
+as `githubnext-projections-sdk-<version>.tgz`, and a renderer depends on that
+URL, as `projections init` writes it. If you can't download release assets,
+build it from a Git submodule; see
 [Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk).
 
 Documentation, from guide to API:

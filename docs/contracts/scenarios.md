@@ -6,8 +6,9 @@ developing and testing renderers and comparators. You can inspect these
 scenarios interactively in the fixtures workbench—using **Projections: Open
 Renderer Scenarios…** in VS Code, or `projections-renderer-workbench` from
 `@githubnext/projections-sdk` in a browser (both backed by
-`projections serve --stdio --fixtures`)—and `@githubnext/projections-sdk/testing`
-runs the built-in renderer checks against them.
+`projections serve --stdio --fixtures`)—and
+`@githubnext/projections-sdk/testing` runs the built-in renderer checks against
+them.
 
 ```json
 {

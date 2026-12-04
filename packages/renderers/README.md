@@ -19,8 +19,8 @@ testing and schemas workspaces below into `/renderer`, `/vite`, `/kit` (and
 ([Packages](../../docs/contracts/packages.md)). Every workspace here is private.
 
 - `sdk/`, `@githubnext/projections-renderer-sdk` (published as
-  `@githubnext/projections-sdk/renderer` and `/vite`): Protocol, renderer client,
-  React binding, Vite build helper, presentation helpers.
+  `@githubnext/projections-sdk/renderer` and `/vite`): Protocol, renderer
+  client, React binding, Vite build helper, presentation helpers.
 - `kit/`, `@githubnext/projections-renderer-kit` (published as
   `@githubnext/projections-sdk/kit`, `/kit/react`, `/kit/base.css` and
   `/kit/react.css`): Shared kit for built-in and custom renderers: a

@@ -22,8 +22,8 @@ CLI) and sets up three things:
   `code --install-extension`. Pass `--editor code-insiders` for Insiders, or
   `--editor none` to only write `dist/dogfood/projections-vscode.vsix`. Reload
   VS Code afterward to pick up the new build.
-- It packs `@githubnext/projections-sdk`, the package custom renderers depend on,
-  into a stable path at `dist/dogfood/githubnext-projections-sdk.tgz`.
+- It packs `@githubnext/projections-sdk`, the package custom renderers depend
+  on, into a stable path at `dist/dogfood/githubnext-projections-sdk.tgz`.
 
 You can limit what gets installed with `--only cli,vscode,npm`, or pass
 `--dry-run` to preview the plan without making changes. When you want to update,
@@ -59,5 +59,5 @@ leave the renderer with duplicate copies.
 To remove the source install, delete the binary with
 `rm ~/.local/bin/projections`, uninstall the extension with
 `code --uninstall-extension githubnext.projections-vscode`, and in any renderer
-project switch back with `npm install @githubnext/projections-sdk@<version>` once
-the package is published on npm.
+project switch back with `npm install @githubnext/projections-sdk@<version>`
+once the package is published on npm.

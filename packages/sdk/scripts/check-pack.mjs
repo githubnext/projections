@@ -112,7 +112,8 @@ try {
   const unpacked = join(scratch, 'unpacked')
   mkdirSync(unpacked)
   execFileSync(tar, ['-xzf', tarball, '-C', unpacked])
-  const internal = /@githubnext\/projections-[a-z]/u
+  // Any `@githubnext/projections-*` name but this package's own.
+  const internal = /@githubnext\/projections-(?!sdk(?![-\w]))[a-z]/u
   const machine = [workspace, resolve(workspace, '..'), process.env.HOME].filter(path => path && path.length > 1)
   for (const file of files) {
     const text = readFileSync(join(unpacked, 'package', file), 'utf8')

@@ -902,6 +902,129 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
 }
 
 #[test]
+fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() {
+    let repo = swept_repository();
+    let root = repo.path();
+    succeed(cli(root, &["init", "tool", "--language", "node"]));
+    let streamed = succeed(cli(
+        root,
+        &["explore", "--sweep", "--json-lines", "-p", "tool", "-p", "prisma-schema"],
+    ));
+    let lines: Vec<Value> = streamed.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let kinds: Vec<&str> = lines.iter().map(|line| line["type"].as_str().unwrap()).collect();
+    // The candidate that needs --trust is finished at once; the other once both its changes are swept.
+    assert_eq!(
+        kinds,
+        ["start", "projection", "cell", "cell", "projection", "summary"],
+        "{streamed}"
+    );
+    assert_eq!(lines[0]["changes"].as_array().unwrap().len(), 2, "{streamed}");
+    assert_eq!(
+        (lines[1]["projection"].as_str(), lines[1]["status"].as_str()),
+        (Some("tool"), Some("trust"))
+    );
+    assert!(lines[2..4].iter().all(|cell| cell["projection"] == "prisma-schema"), "{streamed}");
+    let finished = &lines[4];
+    assert_eq!(
+        (finished["projection"].as_str(), finished["changed"].as_u64()),
+        (Some("prisma-schema"), Some(1))
+    );
+    assert_eq!(finished["signal"], "unknown", "{finished}");
+    let summary = &lines[5];
+    assert_eq!(summary["format"], "projections.sweep");
+    assert_eq!(summary["cells"].as_array().unwrap().len(), 2, "{summary}");
+    let mut row = finished.clone();
+    row.as_object_mut().unwrap().remove("type");
+    assert!(summary["projections"].as_array().unwrap().contains(&row), "{summary}");
+
+    // --json is still the one document, unchanged.
+    let document = succeed(cli(root, &["explore", "--sweep", "--json", "-p", "tool", "-p", "prisma-schema"]));
+    assert_eq!(document.lines().count(), 1, "{document}");
+    let mut document: Value = serde_json::from_str(&document).unwrap();
+    assert!(document.get("type").is_none(), "{document}");
+    let mut summary = summary.clone();
+    for value in [&mut document, &mut summary] {
+        value.as_object_mut().unwrap().remove("type");
+        value.as_object_mut().unwrap().remove("cells");
+    }
+    assert_eq!(document, summary);
+}
+
+/// Each line is written and flushed as its candidate or change finishes, so
+/// a sweep killed partway leaves whole lines for what it finished.
+#[test]
+#[cfg(unix)]
+fn a_killed_json_lines_sweep_leaves_whole_lines_for_what_it_finished() {
+    use std::io::{BufRead, BufReader, Read};
+    let repo = repository(None);
+    let root = repo.path();
+    let counter = tempfile::tempdir().unwrap();
+    let count = counter.path().join("count");
+    // With one extractor at a time the revisions go newest first, so the third extraction, of the oldest, hangs:
+    // the newest change is finished and the other never is.
+    let script = format!(
+        "n=$(cat '{0}' 2>/dev/null || echo 0); echo $((n + 1)) > '{0}'; if [ \"$n\" -ge 2 ]; then sleep 30; fi; \
+         echo 'cannot read the schema' >&2; exit 3",
+        count.display()
+    );
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/hang.json"),
+        serde_json::to_vec(&json!({"id": "hang", "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c", script]}})).unwrap(),
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for number in 1..=2 {
+        fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Change (#{number})")]);
+    }
+    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "explore",
+            "--sweep",
+            "--json-lines",
+            "--trust",
+            "--concurrency",
+            "1",
+            "--last",
+            "2",
+            "-p",
+            "hang",
+        ])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut lines: Vec<Value> = Vec::new();
+    while lines.last().is_none_or(|line| line["type"] != "cell") {
+        let mut line = String::new();
+        assert!(stdout.read_line(&mut line).unwrap() > 0, "the sweep ended early: {lines:?}");
+        lines.push(serde_json::from_str(&line).unwrap());
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let mut rest = String::new();
+    stdout.read_to_string(&mut rest).unwrap();
+    assert!(rest.is_empty() || rest.ends_with('\n'), "a partial line: {rest:?}");
+    lines.extend(rest.lines().map(|line| serde_json::from_str::<Value>(line).unwrap()));
+    assert_eq!(lines[0]["type"], "start");
+    let newest = &lines[0]["changes"][0];
+    let cell = lines.iter().find(|line| line["type"] == "cell").unwrap();
+    assert_eq!(
+        (&cell["projection"], &cell["after"]),
+        (&json!("hang"), &newest["after"]),
+        "{lines:?}"
+    );
+    assert_eq!(cell["error"], "cannot read the schema");
+    assert!(lines.iter().all(|line| line["type"] != "summary"), "{lines:?}");
+}
+
+#[test]
 fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it() {
     let repo = swept_repository();
     let root = repo.path();

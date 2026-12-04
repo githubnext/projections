@@ -39,6 +39,9 @@ pub struct Explore {
     /// With --list or --sweep, print JSON
     #[arg(long)]
     pub json: bool,
+    /// With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each written at once, then the --json document as the last line
+    #[arg(long, requires = "sweep")]
+    pub json_lines: bool,
     /// With --sweep, let candidates and projections that run repository code run
     #[arg(long, requires = "sweep")]
     pub trust: bool,
@@ -244,6 +247,11 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     }
     let cache = sweep::Cache::default();
     let progress = SweepProgress::new(changes.len());
+    let lines = args.json_lines.then(|| SweepLines::new(changes.len()));
+    if let Some(lines) = &lines {
+        lines.write(json!({"type": "start", "format": "projections.sweep", "version": 0,
+            "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(), "notes": notes}));
+    }
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
     sweep::run(
@@ -254,48 +262,142 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             cache: &cache,
             concurrency: usize::from(args.concurrency),
         },
-        &|row| rows.lock().unwrap().push(row),
+        &|row| {
+            if let Some(lines) = &lines {
+                lines.row(&row);
+            }
+            rows.lock().unwrap().push(row);
+        },
         &|cell| {
             let mut cells = cells.lock().unwrap();
             cells.push(cell.value);
+            if let Some(lines) = &lines {
+                lines.cell(&rows.lock().unwrap(), &cells);
+            }
             progress.report(&rows.lock().unwrap(), cells.len());
         },
     )?;
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     progress.finish(!cells.is_empty());
-    if args.json {
+    let json_output = args.json || args.json_lines;
+    if json_output {
         // Rows best signal first, each ready one with its signal.
         let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>())
             .into_iter()
-            .map(|(row, tally)| {
-                let mut row = row.clone();
-                if let Some(tally) = tally {
-                    row["signal"] = json!(tally.signal.name());
-                    row["changed"] = json!(tally.changed);
-                    row["versionOnly"] = json!(tally.versions);
-                    row["failed"] = json!(tally.failed);
-                }
-                row
-            })
+            .map(|(row, tally)| signalled(row, tally))
             .collect();
-        output(
-            &json!({"format": "projections.sweep", "version": 0,
-                "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
-                "projections": rows, "cells": cells, "notes": notes}),
-            None,
-            32 * 1024 * 1024,
-        )?;
+        let mut document = json!({"format": "projections.sweep", "version": 0,
+            "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
+            "projections": rows, "cells": cells, "notes": notes});
+        match &lines {
+            Some(lines) => {
+                // Candidates the sweep stopped before finishing (it was cancelled), as they stand.
+                for row in document["projections"].as_array().into_iter().flatten() {
+                    lines.finished(row);
+                }
+                document["type"] = json!("summary");
+                lines.write(document);
+                lines.result()?;
+            }
+            None => output(&document, None, 32 * 1024 * 1024)?,
+        }
     } else {
         io::stdout().lock().write_all(sweep::text(&changes, &rows, &cells).as_bytes())?;
         println!("\nSee and tune them on these changes: projections explore. Keep the useful ones: projections adopt <id>...");
     }
     reported(!sweep::every_cell_failed(&cells), || {
-        if args.json {
+        if json_output {
             sweep::failures(&cells).unwrap_or_default()
         } else {
             String::new()
         }
     })
+}
+
+/// A projection row with its tally across the sweep, when it was ready: its `signal`, and how many changes it
+/// `changed`, only moved versions (`versionOnly`) and `failed` on.
+fn signalled(row: &Value, tally: Option<crate::sweep::signal::Tally>) -> Value {
+    let mut row = row.clone();
+    if let Some(tally) = tally {
+        row["signal"] = json!(tally.signal.name());
+        row["changed"] = json!(tally.changed);
+        row["versionOnly"] = json!(tally.versions);
+        row["failed"] = json!(tally.failed);
+    }
+    row
+}
+
+/// `explore --sweep --json-lines`: the sweep on stdout as JSON Lines while it runs, so a long sweep shows its
+/// results as they come and a killed one leaves those it finished. Each line is written whole and flushed at once:
+/// a `start` line with the changes and notes; a `cell` line per projection and change; a `projection` line per
+/// candidate once it's finished (at once when it can't run, else after its last change, with its signal so far);
+/// then the `summary`, the `--json` document.
+struct SweepLines {
+    changes: usize,
+    /// Candidates whose `projection` line was written.
+    finished: std::sync::Mutex<std::collections::BTreeSet<String>>,
+    /// The first write that failed, reported once the sweep ends.
+    error: std::sync::Mutex<Option<io::Error>>,
+}
+
+impl SweepLines {
+    fn new(changes: usize) -> Self {
+        Self {
+            changes,
+            finished: std::sync::Mutex::default(),
+            error: std::sync::Mutex::default(),
+        }
+    }
+
+    /// Writes `line` with its newline in one write, and flushes it.
+    fn write(&self, line: Value) {
+        let mut bytes = serde_json::to_vec(&line).expect("a JSON value serializes");
+        bytes.push(b'\n');
+        let mut stdout = io::stdout().lock();
+        if let Err(error) = stdout.write_all(&bytes).and_then(|()| stdout.flush()) {
+            self.error.lock().unwrap().get_or_insert(error);
+        }
+    }
+
+    /// A projection's row: a candidate that can't run (it needs --trust, or failed to prepare) is finished.
+    fn row(&self, row: &Value) {
+        if row["status"] != "ready" {
+            self.finished(row);
+        }
+    }
+
+    /// The latest of `cells`, and its projection once it has a cell for every change.
+    fn cell(&self, rows: &[Value], cells: &[Value]) {
+        let Some(cell) = cells.last() else { return };
+        let mut line = cell.clone();
+        line["type"] = json!("cell");
+        self.write(line);
+        let id = cell["projection"].as_str().unwrap_or_default();
+        if cells.iter().filter(|cell| cell["projection"] == id).count() < self.changes {
+            return;
+        }
+        if let Some(row) = rows.iter().find(|row| row["projection"] == id) {
+            self.finished(&signalled(row, Some(crate::sweep::signal::tally(id, cells))));
+        }
+    }
+
+    /// Writes a candidate's `projection` line, unless it was written already.
+    fn finished(&self, row: &Value) {
+        let id = row["projection"].as_str().unwrap_or_default().to_owned();
+        if self.finished.lock().unwrap().insert(id) {
+            let mut line = row.clone();
+            line["type"] = json!("projection");
+            self.write(line);
+        }
+    }
+
+    /// Whether every line was written.
+    fn result(&self) -> Result<()> {
+        match self.error.lock().unwrap().take() {
+            Some(error) => Err(error.into()),
+            None => Ok(()),
+        }
+    }
 }
 
 /// A sweep's progress on stderr, as its cells come in: a terminal sees a counter; anything else (an agent reading

@@ -67,11 +67,19 @@ projections validate /tmp/services.extraction.json
   `versionOnly` and doesn't count, so a projection with only bumps is `quiet`.
   Use `-p ID` to narrow the sweep, and `--json` to print the `projections.sweep`
   document with each ready projection's `signal` (`rare`, `steady`, `unknown`,
-  `noisy`, or `quiet`), `changed`, `versionOnly` and `failed` counts. While
-  running, the sweep writes progress to standard error (one line per change when
-  stderr isn't a terminal). In a shallow clone, it notes how many changes are
-  missing from history and suggests `git fetch --unshallow`. On a busy
-  repository, where the last 100 merges may span only a few hours, pass
+  `noisy`, or `quiet`), `changed`, `versionOnly` and `failed` counts. That
+  document comes only once the sweep ends, which in a large repository can take
+  many minutes; `--json-lines` writes the sweep as JSON Lines while it runs
+  instead, each line flushed as soon as it's finished so a stopped or killed
+  sweep leaves whole lines for what it finished. Each line has a `type`: `start`
+  (the `changes` and `notes`), `cell` (one projection on one change),
+  `projection` (a candidate once finished: at once when it can't run, else after
+  its last change, with its counts) and finally `summary` (the `--json`
+  document). `--json` stays a single document so the tools that read it keep
+  working. While running, the sweep writes progress to standard error (one line
+  per change when stderr isn't a terminal). In a shallow clone, it notes how
+  many changes are missing from history and suggests `git fetch --unshallow`. On
+  a busy repository, where the last 100 merges may span only a few hours, pass
   `--since` with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep
   `--last N` changes spaced evenly across all changes since then. The sweep
   notes how many changes the window held. At the end, it prints how many

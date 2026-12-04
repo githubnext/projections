@@ -58,42 +58,36 @@ pub struct Model {
     pub sites: Vec<Site>,
 }
 
-/// The model before a policy was added, to undo a policy that fails partway.
-pub struct Checkpoint {
-    entities: usize,
-    hooks: BTreeSet<String>,
-    subjects: BTreeSet<String>,
-    relationships: usize,
-    limitations: BTreeSet<String>,
-    identities: BTreeSet<String>,
-    scopes: usize,
-    sites: usize,
-}
-
 impl Model {
-    /// Adding a policy only appends and inserts, so this is enough to undo it.
-    pub fn checkpoint(&self) -> Checkpoint {
-        Checkpoint {
-            entities: self.entities.len(),
-            hooks: self.hooks.keys().cloned().collect(),
-            subjects: self.subjects.keys().cloned().collect(),
-            relationships: self.relationships.len(),
-            limitations: self.limitations.clone(),
-            identities: self.identities.keys().cloned().collect(),
-            scopes: self.scopes.len(),
-            sites: self.sites.len(),
+    /// An empty model to add one policy to, checking its identity against this
+    /// model's; [`Model::commit`] keeps it, dropping it discards the policy.
+    pub fn stage(&mut self) -> Model {
+        Model {
+            identities: std::mem::take(&mut self.identities),
+            ..Model::default()
         }
     }
 
-    pub fn rollback(&mut self, checkpoint: Checkpoint) {
-        self.entities.truncate(checkpoint.entities);
-        self.hooks.retain(|key, _| checkpoint.hooks.contains(key));
-        self.subjects.retain(|key, _| checkpoint.subjects.contains(key));
-        self.relationships.truncate(checkpoint.relationships);
-        self.limitations = checkpoint.limitations;
-        self.identities.retain(|key, _| checkpoint.identities.contains(key));
-        self.scopes.truncate(checkpoint.scopes);
-        self.sites.truncate(checkpoint.sites);
+    /// Adds a staged policy's entities, hooks and the rest; [`add`] only
+    /// appends and inserts, so this is the same as adding it here.
+    pub fn commit(&mut self, staged: Model) {
+        self.identities = staged.identities;
+        self.entities.extend(staged.entities);
+        for (key, hook) in staged.hooks {
+            self.hooks.entry(key).or_insert(hook);
+        }
+        for (key, subject) in staged.subjects {
+            self.subjects.entry(key).or_insert(subject);
+        }
+        self.relationships.extend(staged.relationships);
+        self.limitations.extend(staged.limitations);
+        self.scopes.extend(staged.scopes);
+        self.sites.extend(staged.sites);
+    }
+
+    /// Discards a staged policy, keeping only the identities it borrowed.
+    pub fn discard(&mut self, staged: Model) {
+        self.identities = staged.identities;
     }
 }
 

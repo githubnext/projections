@@ -113,27 +113,31 @@ pub(crate) fn read(
                     Some((line, text)) => (Some(*line), text.as_str()),
                     None => (None, ""),
                 };
-                let checkpoint = model.checkpoint();
-                let added = policy::add(
-                    model,
-                    &policy::Document {
-                        value,
-                        source: &source.label,
-                        line,
-                        text,
-                        templated: text.contains("${"),
-                        invalid: crds.as_ref().map(|crds| crds.violations(value)).unwrap_or_default(),
-                    },
-                    namespace,
-                );
-                match added {
-                    Ok(()) => found = true,
-                    Err(error) if source.globbed => {
-                        model.rollback(checkpoint);
+                let document = policy::Document {
+                    value,
+                    source: &source.label,
+                    line,
+                    text,
+                    templated: text.contains("${"),
+                    invalid: crds.as_ref().map(|crds| crds.violations(value)).unwrap_or_default(),
+                };
+                if !source.globbed {
+                    policy::add(model, &document, namespace).map_err(|error| error.context(format!("In {}", source.label)))?;
+                    found = true;
+                    continue;
+                }
+                // Staged, so a policy that fails partway leaves nothing behind.
+                let mut staged = model.stage();
+                match policy::add(&mut staged, &document, namespace) {
+                    Ok(()) => {
+                        model.commit(staged);
+                        found = true;
+                    }
+                    Err(error) => {
+                        model.discard(staged);
                         let at = line.map(|line| format!(" (line {line})")).unwrap_or_default();
                         skipped.push(format!("{}{at}: {}", code(&source.label), terms::escape(&format!("{error:#}"))));
                     }
-                    Err(error) => return Err(error.context(format!("In {}", source.label))),
                 }
             }
         }

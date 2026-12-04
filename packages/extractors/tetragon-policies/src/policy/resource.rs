@@ -54,7 +54,6 @@ pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&st
             document.source
         );
     }
-    model.identities.insert(policy.clone(), document.source.to_owned());
     let spec = object(&value["spec"], &format!("{label} spec"))?;
     let spec_unmodelled = unmodelled(spec, SPEC_FIELDS, &format!("{label} spec"), &mut model.limitations);
 
@@ -172,6 +171,8 @@ pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&st
         "id":policy,"kind":"policy","label":name,"confidence":"authoritative","data":data,
         "evidence":evidence(document, locate(document, r"^\s*kind:")),
     }));
+    // Last, so a policy that fails leaves no identity behind.
+    model.identities.insert(policy.clone(), document.source.to_owned());
     model.scopes.push((policy, workloads));
     Ok(())
 }

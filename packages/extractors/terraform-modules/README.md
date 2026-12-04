@@ -26,9 +26,9 @@ rather than as plan actions. The data model is
 
 ## Inputs
 
-| Input     | Meaning                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------- |
-| `include` | Globs selecting the `.tf` files to read; default every `.tf` file. Each directory with one is a module      |
+| Input     | Meaning                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| `include` | Globs selecting the `.tf` files to read; default every `.tf` file. Each directory with one is a module |
 | `exclude` | Globs to skip, for example `["examples/**"]`; `.terraform` directories (downloaded modules) always are |
 
 No input needs `--trust`.
@@ -54,22 +54,22 @@ No input needs `--trust`.
   The root module's IDs are Terraform's own addresses, as a plan names them;
   another module's are prefixed with its directory
   (`modules/flow-log:aws_flow_log.this`). Resources and data sources carry
-  `type` and `provider` (the `required_providers` source, or Terraform's
-  default `hashicorp/<name>`). Every declaration carries `values`: its
-  arguments and nested blocks' arguments as written, one canonical line each
+  `type` and `provider` (the `required_providers` source, or Terraform's default
+  `hashicorp/<name>`). Every declaration carries `values`: its arguments and
+  nested blocks' arguments as written, one canonical line each
   (`ingress[0].from_port`, `dynamic.route.content.nat_gateway_id`), so a change
   to the code shows which argument changed. Evidence gives the file and line.
 
 - **Relationships:** `references` from a declaration to each declaration its
   expressions name (`var.*`, `local.*`, `module.<name>`, `data.*` and resource
   attributes), with the referring `attributes`, or `dependsOn: true` for
-  `depends_on`. Names a `for` expression or `dynamic` block binds, and
-  `count`, `each`, `self`, `path` and `terraform`, are not references. A module
-  call whose source is a local directory the extraction reads is followed into
-  it: the call references the called module's variables it sets and the outputs
-  its module references read. `metadata.unresolvedReferences` counts
-  references to variables, locals, module calls, data sources, called modules'
-  variables and outputs that nothing declares.
+  `depends_on`. Names a `for` expression or `dynamic` block binds, and `count`,
+  `each`, `self`, `path` and `terraform`, are not references. A module call
+  whose source is a local directory the extraction reads is followed into it:
+  the call references the called module's variables it sets and the outputs its
+  module references read. `metadata.unresolvedReferences` counts references to
+  variables, locals, module calls, data sources, called modules' variables and
+  outputs that nothing declares.
 - **Renames:** a `moved` block gives the declaration it moves to its former ID
   in `previousIds`, with its relationships, so a comparison shows a rename.
 - **Secrets:** values are code, not state, but a string written out in full
@@ -77,9 +77,9 @@ No input needs `--trust`.
   `auth_token`, …) and the default of a `sensitive` (or secret-named) variable
   read `(sensitive value)`.
 
-Override files (`override.tf`, `*_override.tf`) are listed in
-`metadata.skipped` and not read; JSON configuration (`.tf.json`) is not read. A
-file that doesn't parse fails the extraction with its name and position.
+Override files (`override.tf`, `*_override.tf`) are listed in `metadata.skipped`
+and not read; JSON configuration (`.tf.json`) is not read. A file that doesn't
+parse fails the extraction with its name and position.
 
 ## Explore
 
@@ -97,5 +97,5 @@ whose examples configure providers is still a module library.
 `examples/complete`) before and after a change that adds one NAT gateway per
 availability zone, renames the NAT gateway with a `moved` block and adds log
 retention to the flow-log module. Its extractions are goldens
-(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and the graph renderer's
-Terraform modules scenario.
+(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and the graph renderer's Terraform
+modules scenario.

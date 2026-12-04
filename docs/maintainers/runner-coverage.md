@@ -182,6 +182,12 @@ but missing tools or broken native tests fail explicitly when enabled.
   helper built offline with the project's Go, supporting user or granted caches,
   `GOTOOLCHAIN=local`, multi-package loading and type checking, and narrower
   patterns.
+- `terraform-modules`: Golden extractions of a module library (root module,
+  `modules/flow-log`, `examples/complete`) at two revisions, covering resources,
+  data sources, module calls followed into local modules, variables, outputs,
+  locals, `dynamic` and `for` scopes, `depends_on`, `moved` renames, redaction
+  of literal secrets and sensitive defaults, include and exclude globs, and
+  parse errors; explore's choice between it and `terraform-infrastructure`.
 - `terraform-infrastructure`: Real Terraform 1.14 and OpenTofu 1.12 plan and
   state JSON plus a production-like AWS change covering sensitive and unknown
   redaction (including unmarked copies of sensitive values), count and for_each

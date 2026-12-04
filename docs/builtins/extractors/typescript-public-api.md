@@ -126,8 +126,12 @@ than the default, labelled with the condition, for example
 `. (react-server, node)`. A condition that resolves to the same source as the
 default (or as the condition enclosing it) adds nothing, and when every
 condition of a subpath resolves to the same sources they form its one entry.
-Because TypeScript takes the first matching condition, a condition listed after
-`types` or `default` is never reached and adds nothing.
+Because TypeScript takes the first matching condition whose target resolves, a
+condition listed after a `types` or `default` that always resolves (a path, or
+conditions with a `types` or `default` of their own) is never reached and adds
+nothing, and neither do the conditions nested in it. A `types` or `default`
+whose nested conditions can all fail to match falls through to the conditions
+after it, which then count.
 
 ```json
 {

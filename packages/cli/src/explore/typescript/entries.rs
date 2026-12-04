@@ -123,9 +123,26 @@ fn format(condition: &str) -> bool {
     ["import", "require", "module", "module-sync", "default", "types"].contains(&condition) || condition.starts_with("types@")
 }
 
+/// Whether TypeScript always matches a condition.
+fn always(condition: &str) -> bool {
+    condition == "types" || condition == "default"
+}
+
+/// Whether a target always resolves, ending TypeScript's search there: a path, `null` (which excludes the subpath), a
+/// list with such an entry, or a condition object whose `types` or `default` does. A condition object without one can
+/// match nothing, and the search falls through to the keys after it.
+fn total(value: &Ordered) -> bool {
+    match value {
+        Ordered::Text(_) | Ordered::Null => true,
+        Ordered::List(items) => items.iter().any(total),
+        Ordered::Object(keys) => keys.iter().any(|(key, item)| always(key) && total(item)),
+        _ => false,
+    }
+}
+
 /// The targets each set of environment conditions reaches, as the extractor reads them: `types` first among the
-/// format conditions where a condition object names it, and no environment condition after `types` or `default`,
-/// which TypeScript never reaches.
+/// format conditions where a condition object names one that always resolves, and no condition after a `types` or
+/// `default` that always resolves, which TypeScript never reaches.
 fn branches(value: &Ordered, conditions: &[String], found: &mut Vec<(Vec<String>, Vec<String>)>) {
     match value {
         Ordered::Text(target) => match found.iter_mut().find(|(reached, _)| reached == conditions) {
@@ -134,18 +151,18 @@ fn branches(value: &Ordered, conditions: &[String], found: &mut Vec<(Vec<String>
         },
         Ordered::List(items) => items.iter().for_each(|item| branches(item, conditions, found)),
         Ordered::Object(keys) => {
-            match keys.iter().find(|(key, _)| key == "types") {
+            let reachable = match keys.iter().position(|(key, item)| always(key) && total(item)) {
+                Some(last) => &keys[..=last],
+                None => &keys[..],
+            };
+            match reachable.iter().find(|(key, item)| key == "types" && total(item)) {
                 Some((_, types)) => branches(types, conditions, found),
-                None => keys
+                None => reachable
                     .iter()
                     .filter(|(key, _)| format(key))
                     .for_each(|(_, item)| branches(item, conditions, found)),
             }
-            let last = keys
-                .iter()
-                .position(|(key, _)| key == "types" || key == "default")
-                .unwrap_or(keys.len());
-            for (key, item) in keys[..last].iter().filter(|(key, _)| !format(key)) {
+            for (key, item) in reachable.iter().filter(|(key, _)| !format(key)) {
                 let mut nested = conditions.to_vec();
                 nested.push(key.clone());
                 branches(item, &nested, found);
@@ -393,6 +410,19 @@ mod tests {
         assert_eq!(
             branches(r#"{"exports": {"default": "./a.js", "react-server": "./b.js"}}"#),
             [(".".to_owned(), vec!["a.js".to_owned()])]
+        );
+        // That includes the format conditions after them, and the conditions nested in those.
+        assert_eq!(
+            branches(r#"{"exports": {"default": "./a.js", "import": {"react-server": "./missing.js", "default": "./a.js"}}}"#),
+            [(".".to_owned(), vec!["a.js".to_owned()])]
+        );
+        // A `default` that can match nothing falls through to the conditions after it.
+        assert_eq!(
+            branches(r#"{"exports": {"default": {"react-server": "./s.js"}, "browser": "./b.js"}}"#),
+            [
+                (". (react-server)".to_owned(), vec!["s.js".to_owned()]),
+                (". (browser)".to_owned(), vec!["b.js".to_owned()]),
+            ]
         );
         assert_eq!(
             branches(r#"{"exports": {"./q": {"react-server": {"node": "./n.js", "default": "./s.js"}, "default": "./a.js"}}}"#),

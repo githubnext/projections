@@ -667,6 +667,17 @@ test('an environment condition reaching a different source is its own entry, lab
     unlabelled,
   )
   assert.deepEqual(await labels({'.': {default: './dist/index.js', 'react-server': './dist/server.js'}}), unlabelled)
+  // That includes the format conditions after them, and the conditions nested in those, whose sources needn't exist.
+  assert.deepEqual(
+    await labels({'.': {default: './dist/index.js', import: {'react-server': './dist/missing.js', default: './dist/index.js'}}}),
+    unlabelled,
+  )
+  // A `default` that can match nothing falls through to the conditions after it.
+  assert.deepEqual(await labels({'.': {default: {'react-server': './dist/server.js'}, browser: './dist/index.js'}}), [
+    '. (browser) create',
+    '. (browser) shared',
+    '. (react-server) create',
+  ])
   // Conditions that all reach one source, without a default, are the subpath's one entry.
   assert.deepEqual(await labels({'.': {node: './dist/index.js', browser: {types: './dist/index.d.ts'}}}), unlabelled)
   // A nested condition reaching its enclosing condition's source is that condition's entry.

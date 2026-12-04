@@ -15,25 +15,37 @@ export interface Branch {
   targets: string[]
 }
 
+/** Conditions TypeScript always matches. */
+const always = (condition: string): boolean => condition === 'types' || condition === 'default'
+
+/**
+ * Whether a target always resolves, ending TypeScript's search there: a path, `null` (which excludes the subpath),
+ * a list with such an entry, or a condition object whose `types` or `default` does. A condition object without one
+ * can match nothing, and the search falls through to the keys after it.
+ */
+function total(value: unknown): boolean {
+  if (typeof value === 'string' || value === null) return true
+  if (Array.isArray(value)) return value.some(total)
+  return isRecord(value) && Object.entries(value).some(([key, item]) => always(key) && total(item))
+}
+
 /**
  * The targets each set of environment conditions reaches, preferring `types` among the format conditions where a
- * condition object names it. TypeScript stops at the first matching key, so an environment condition after `types`
- * or `default` is never reached and adds nothing.
+ * condition object names one that always resolves. TypeScript stops at the first matching key whose target resolves,
+ * so a condition after a `types` or `default` that always resolves is never reached and adds nothing.
  */
 export function branches(value: unknown, conditions: string[] = []): Branch[] {
   if (typeof value === 'string') return [{conditions, targets: [value]}]
   if (Array.isArray(value)) return value.flatMap(item => branches(item, conditions))
   if (!isRecord(value)) return []
   const keys = Object.entries(value)
-  const formats =
-    value.types !== undefined
-      ? branches(value.types, conditions)
-      : keys.filter(([key]) => format(key)).flatMap(([, item]) => branches(item, conditions))
-  const last = keys.findIndex(([key]) => key === 'types' || key === 'default')
-  const environments = keys
-    .slice(0, last === -1 ? undefined : last)
-    .filter(([key]) => !format(key))
-    .flatMap(([key, item]) => branches(item, [...conditions, key]))
+  const last = keys.findIndex(([key, item]) => always(key) && total(item))
+  const reachable = last === -1 ? keys : keys.slice(0, last + 1)
+  const types = reachable.find(([key, item]) => key === 'types' && total(item))
+  const formats = types
+    ? branches(types[1], conditions)
+    : reachable.filter(([key]) => format(key)).flatMap(([, item]) => branches(item, conditions))
+  const environments = reachable.filter(([key]) => !format(key)).flatMap(([key, item]) => branches(item, [...conditions, key]))
   return [...formats, ...environments]
 }
 

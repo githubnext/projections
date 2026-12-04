@@ -107,8 +107,11 @@ Because IDs combine the package name, public subpath, and exported name, moving
 a declaration to another file produces no diff, while renaming an export shows
 up as a removal and an addition. Every declaration also records contract details
 (parameter and return union constituents, modifiers, and heritage clauses) for
-`api-compatibility` rules. Type-checking errors fail extraction rather than
-silently emitting `any` signatures.
+`api-compatibility` rules. Type-checking errors in files declaring the API, or
+unresolved types reaching a signature, fail extraction rather than emitting
+`any`. Errors elsewhere, like a test whose dependency isn't installed, don't
+affect the API's types. Extraction still succeeds, printing a warning and
+listing them in its limitations.
 
 ## Options
 

@@ -65,6 +65,7 @@ projections explore [OPTIONS]
 | `--sweep` | Try the candidates (and the projections already adopted) on recent changes and print what each shows. |
 | `-p, --projection <ID>` | With --sweep, the projections to try. Default: the candidates and adopted projections. Repeatable. |
 | `--last <N>` | The recent changes to sweep: merges into the current branch when it takes changes by merging, else first-parent commits (1-100). Default: `20`. |
+| `--since <DATE\|DURATION>` | Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 merges may span only hours. |
 | `--concurrency <N>` | Extractor processes to run at once. Default: `2`. |
 | `--json` | With --list or --sweep, print JSON. |
 | `--trust` | With --sweep, let candidates and projections that run repository code run. |
@@ -82,6 +83,7 @@ projections adopt [OPTIONS] <ID>...
 | `<ID>...` | The candidates to adopt (see projections explore --list), or built-in extractor IDs. Required. |
 | `--bookmarks <N>` | Bookmark each projection's N most-changed recent changes (0 sweeps nothing). Default: `3`. |
 | `--last <N>` | The recent changes to look for them in (1-100). Default: as many as the latest `explore --sweep` swept, else 20. |
+| `--since <DATE\|DURATION>` | Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does. Default: the latest sweep's. |
 | `--dry-run` | Print what would be written, writing nothing. |
 | `--trust` | Let candidates that run repository code extract, to find their bookmarks. |
 | `--json` | Print the result as JSON. |

@@ -210,7 +210,10 @@ adopt.
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never) or `unknown` (fewer than four changes swept). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change.
+   action bump) and doesn't count as a change. On a busy repository, the last 20 merges may span only hours, leaving every
+   projection `quiet`. Check the changes' dates and sweep again with
+   `--since 30d` (a date or duration) to spread `--last N` changes evenly across
+   that window.
    `-p ID` limits it.
 3. **Report.** Tell the person, per projection, on which pull requests it
    changed and how (`#12: 3 added, 1 removed`). Recommend projections that show

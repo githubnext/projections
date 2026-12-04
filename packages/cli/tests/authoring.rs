@@ -902,6 +902,63 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
 }
 
 #[test]
+fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it() {
+    let repo = swept_repository();
+    let root = repo.path();
+    let output = cli(
+        root,
+        &[
+            "explore",
+            "--sweep",
+            "--json",
+            "--since",
+            "1d",
+            "--last",
+            "1",
+            "-p",
+            "prisma-schema",
+        ],
+    );
+    let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(swept["changes"].as_array().unwrap().len(), 1, "{swept}");
+    assert_eq!(
+        swept["notes"],
+        json!(["Swept 1 change spread across the 2 since 1 days ago"]),
+        "{swept}"
+    );
+    // Adopt looks across the same window.
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(
+        notes.contains("Bookmarks are from 1 change since 1d, matching the latest sweep"),
+        "{notes}"
+    );
+    // A window with no changes, and a --since that is neither a date nor a duration, say so.
+    let output = cli(root, &["explore", "--sweep", "--since", "2099-01-01", "-p", "prisma-schema"]);
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("No changes since 2099-01-01"),
+        "{output:?}"
+    );
+    // A shallow clone may be missing the window's history: fetching it, not a longer window, helps.
+    let url = format!("file://{}", root.display());
+    let clones = tempfile::tempdir().unwrap();
+    git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
+    let output = cli(
+        &clones.path().join("one"),
+        &["explore", "--sweep", "--since", "1d", "-p", "prisma-schema"],
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("git fetch --unshallow"),
+        "{output:?}"
+    );
+    let output = cli(root, &["explore", "--sweep", "--since", "soon", "-p", "prisma-schema"]);
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("a date (2026-11-01) or a duration"),
+        "{output:?}"
+    );
+}
+
+#[test]
 fn a_sweep_of_a_shallow_clone_says_to_fetch_its_history() {
     let repo = swept_repository();
     let url = format!("file://{}", repo.path().display());

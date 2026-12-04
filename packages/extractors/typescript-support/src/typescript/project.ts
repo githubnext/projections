@@ -111,7 +111,7 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
     await files.load(path.join(root, file), true)
   }
   const libraries = await readLibraries()
-  const programs = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners)
+  const {programs, errors} = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners)
   const packages = apiPackages(files, programs, entryFiles, configs)
   return {
     context,
@@ -119,6 +119,7 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
     texts: files.texts,
     packages,
     programs,
+    errors,
     sources: programSources(files, programs),
     libraries: native(libraries.directory),
   }

@@ -70,18 +70,21 @@ projections validate /tmp/services.extraction.json
   `noisy`, or `quiet`), `changed`, `versionOnly` and `failed` counts. While
   running, the sweep writes progress to standard error (one line per change when
   stderr isn't a terminal). In a shallow clone, it notes how many changes are
-  missing from history and suggests `git fetch --unshallow`. At the end, it
-  prints how many extractions failed and the first reason, exiting nonzero if
-  all failed. Projections that run repository code are skipped unless `--trust`
-  is passed.
+  missing from history and suggests `git fetch --unshallow`. On a busy
+  repository, where the last 100 merges may span only a few hours, pass
+  `--since` with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep
+  `--last N` changes spaced evenly across all changes since then. The sweep
+  notes how many changes the window held. At the end, it prints how many
+  extractions failed and the first reason, exiting nonzero if all failed.
+  Projections that run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
-  changes where each moved the most—from a sweep of the last `--last N` changes,
-  by default as many as the latest `explore --sweep` covered (else 20)—to
-  `.projections-bookmarks.json`, writing the sweep's progress to standard error
-  as `explore --sweep` does. Pass `--dry-run` to preview the files without
-  writing them.
+  changes where each moved the most to `.projections-bookmarks.json`. It finds
+  them by sweeping `--last N` changes (spread across `--since` when given),
+  defaulting to the latest `explore --sweep` range or the last 20, and writes
+  the sweep's progress to standard error as `explore --sweep` does. Pass
+  `--dry-run` to preview the files without writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,

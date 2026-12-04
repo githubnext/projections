@@ -35,12 +35,14 @@ entry points and their covering tsconfig's ambient declarations (`.d.ts` files
 and files with `declare global`), with that tsconfig's options, so only what
 they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. Without entry points, every
-file the tsconfig includes is checked, and an unresolved module fails the
-extraction with a hint to set `inputs.entrypoints`. When `inputs.tsconfig` is
-omitted, each entry point is checked under the nearest `tsconfig.json` above it
-only, so its `paths` and `baseUrl` apply, or under the default options if there
-is none. A tsconfig inside a package selects only that package's API, even if it
-includes sources from another package.
+file the tsconfig includes is checked. An error in an entry point or a file
+declaring the public API, or an unresolved type in a signature, fails extraction
+and suggests `inputs.entrypoints`. Other errors don't reach the API's types;
+they are printed as a warning and listed in `metadata.limitations`. When
+`inputs.tsconfig` is omitted, each entry point is checked under the nearest
+`tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
+default options if there is none. A tsconfig inside a package selects only that
+package's API, even if it includes sources from another package.
 
 Project references resolve like an editor: imports read a referenced project's
 source files without built declarations, and a `composite` project does not have

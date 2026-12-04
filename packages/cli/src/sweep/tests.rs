@@ -1,4 +1,4 @@
-use super::{Cache, number};
+use super::{Cache, Change, number, since, spread};
 use serde_json::json;
 use std::sync::Arc;
 
@@ -299,13 +299,51 @@ fn a_change_that_only_moves_versions_is_told_apart() {
     assert!(!advice.contains("Worth a look"), "{advice}");
 }
 
+#[test]
+fn since_takes_a_date_or_a_duration_back_from_now() {
+    assert_eq!(since("2026-11-01").unwrap(), "2026-11-01");
+    assert_eq!(since("2026-11-01T12:00:00Z").unwrap(), "2026-11-01T12:00:00Z");
+    assert_eq!(since("30d").unwrap(), "30.days.ago");
+    assert_eq!(since("2 weeks").unwrap(), "2.weeks.ago");
+    assert_eq!(since("3m").unwrap(), "3.months.ago");
+    assert_eq!(since("6H").unwrap(), "6.hours.ago");
+    let error = since("last tuesday").unwrap_err().to_string();
+    assert!(error.contains("a date (2026-11-01) or a duration"), "{error}");
+}
+
+#[test]
+fn a_window_is_swept_at_evenly_spaced_changes_newest_and_oldest_included() {
+    let changes = |count: usize| -> Vec<Change> {
+        (0..count)
+            .map(|index| Change {
+                before: format!("{}", index + 1),
+                after: format!("{index}"),
+                title: String::new(),
+                number: None,
+                kind: "merge",
+                date: String::new(),
+            })
+            .collect()
+    };
+    let picked = |count, last| {
+        spread(changes(count), last)
+            .into_iter()
+            .map(|change| change.after)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(picked(1000, 5), ["0", "250", "500", "749", "999"]);
+    assert_eq!(picked(3, 20), ["0", "1", "2"]);
+    assert_eq!(picked(10, 1), ["0"]);
+    assert_eq!(picked(101, 100).len(), 100);
+}
+
 #[cfg(unix)]
 #[test]
 fn recording_a_sweep_keeps_the_cache_private() {
     use std::os::unix::fs::PermissionsExt;
     let home = tempfile::tempdir().unwrap();
     let base = home.path().join("projections");
-    super::record_at(&base.join("sweeps").join("repository.json"), 20).unwrap();
+    super::record_at(&base.join("sweeps").join("repository.json"), 20, None).unwrap();
     for directory in [&base, &base.join("sweeps")] {
         let mode = std::fs::metadata(directory).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o700, "{}", directory.display());
@@ -321,15 +359,15 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     let home = tempfile::tempdir().unwrap();
     let sweeps = home.path().join("projections").join("sweeps");
     let record = sweeps.join("repository.json");
-    super::record_at(&record, 20).unwrap();
+    super::record_at(&record, 20, None).unwrap();
     // As a sweep under umask 002 left it before records were private.
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o775)).unwrap();
-    let error = format!("{:#}", super::record_at(&record, 50).unwrap_err());
+    let error = format!("{:#}", super::record_at(&record, 50, None).unwrap_err());
     assert!(error.contains("Cannot record this sweep's range for `adopt`"), "{error}");
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
-    super::record_at(&record, 50).unwrap();
-    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50}"#);
+    super::record_at(&record, 50, None).unwrap();
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50,"since":null}"#);
 }
 
 #[test]
@@ -388,7 +426,7 @@ fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
     let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
     assert_eq!(super::merge_title(&runner, root, "HEAD").as_deref(), Some("Fix the layer switcher"));
     assert_eq!(super::merge_title(&runner, root, "HEAD~1"), None);
-    let changes = super::changes(&runner, root, 1).unwrap();
+    let changes = super::changes(&runner, root, 1, None).unwrap();
     assert_eq!(changes[0].number, Some(7156));
     assert_eq!(changes[0].title, "Fix the layer switcher");
 }

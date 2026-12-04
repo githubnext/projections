@@ -19,6 +19,11 @@ export interface RendererCatalog {
   load: () => Promise<RendererCatalogResult>
   /** The renderers, once a load has succeeded. */
   readonly loaded: readonly RendererEntry[] | undefined
+  /**
+   * Calls `listener` with the renderers when a load succeeds, whoever asked for it, so every view showing a failure
+   * recovers when one retries. Returns the unsubscribe.
+   */
+  subscribe: (listener: (renderers: readonly RendererEntry[]) => void) => () => void
 }
 
 /**
@@ -31,12 +36,14 @@ export function rendererCatalog(
   const request = typeof source === 'function' ? source : () => loadRendererCatalog(source)
   let pending: Promise<RendererCatalogResult> | undefined
   let loaded: readonly RendererEntry[] | undefined
+  const listeners = new Set<(renderers: readonly RendererEntry[]) => void>()
   const catalog: RendererCatalog = {
     load() {
       if (loaded) return Promise.resolve({renderers: loaded})
       pending ??= request().then(
         renderers => {
           loaded = renderers
+          for (const listener of [...listeners]) listener(renderers)
           return {renderers}
         },
         (error: unknown) => {
@@ -48,6 +55,12 @@ export function rendererCatalog(
     },
     get loaded() {
       return loaded
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
     },
   }
   return catalog

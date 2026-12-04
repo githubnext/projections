@@ -12,6 +12,8 @@ test('a failed load is reported and forgotten, so the next one asks again and ke
     requests++
     return answers[requests - 1]()
   })
+  const heard = []
+  const unsubscribe = catalog.subscribe(renderers => heard.push(renderers))
   // Callers share the request in flight.
   const [first, second] = await Promise.all([catalog.load(), catalog.load()])
   assert.equal(requests, 1)
@@ -24,6 +26,9 @@ test('a failed load is reported and forgotten, so the next one asks again and ke
   assert.equal(requests, 2)
   assert.deepEqual(retried, {renderers: [graph]})
   assert.deepEqual(catalog.loaded, [graph])
+  // Subscribers hear of the load that succeeded, whoever asked for it, and only once.
+  assert.deepEqual(heard, [[graph]])
+  unsubscribe()
   // A catalog that loaded is kept.
   assert.deepEqual(await catalog.load(), {renderers: [graph]})
   assert.equal(requests, 2)

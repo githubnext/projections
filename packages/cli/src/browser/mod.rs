@@ -29,6 +29,7 @@ mod unix;
 mod websocket;
 
 use std::{
+    ffi::OsStr,
     path::Path,
     sync::{Arc, atomic::AtomicBool},
     time::Duration,
@@ -41,8 +42,8 @@ pub use page::Page;
 pub use pool::Pool;
 pub use session::Browser;
 
-/// Whether this process runs as root on Linux, where Chrome refuses to start with its sandbox, which the CLI never
-/// turns off.
+/// Whether this process runs as root on Linux, where Chrome refuses to start with its sandbox, which the CLI only turns
+/// off when asked to (see [`Sandbox`]).
 #[cfg(target_os = "linux")]
 pub fn as_root() -> bool {
     unsafe { libc::geteuid() == 0 }
@@ -51,6 +52,44 @@ pub fn as_root() -> bool {
 #[cfg(not(target_os = "linux"))]
 pub fn as_root() -> bool {
     false
+}
+
+/// The environment variable that turns the browser's sandbox off when set to `1` (or `true`).
+pub const NO_SANDBOX_VARIABLE: &str = "PROJECTIONS_BROWSER_NO_SANDBOX";
+
+/// Printed once, on standard error, when a browser is started without its sandbox.
+pub const NO_SANDBOX_WARNING: &str = "projections: warning: the browser's sandbox is off (--browser-no-sandbox or PROJECTIONS_BROWSER_NO_SANDBOX): custom renderers from the repository run without the browser's process isolation";
+
+/// How to opt in to running the browser without its sandbox, for messages.
+pub const NO_SANDBOX_OPT_IN: &str = "pass --browser-no-sandbox or set PROJECTIONS_BROWSER_NO_SANDBOX=1";
+
+/// Whether the browser runs with its sandbox. It is on unless the person turns it off; the CLI never does on its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sandbox {
+    #[default]
+    On,
+    /// `--no-sandbox`: what the browser runs, custom renderers included, isn't isolated from the rest of the machine.
+    Off,
+}
+
+impl Sandbox {
+    /// Off when `no_sandbox` (`--browser-no-sandbox`) is passed or `PROJECTIONS_BROWSER_NO_SANDBOX` is `1` or `true`;
+    /// on otherwise.
+    pub fn chosen(no_sandbox: bool) -> Self {
+        Self::choose(no_sandbox, std::env::var_os(NO_SANDBOX_VARIABLE).as_deref())
+    }
+
+    /// Off only when the variable is set, without the flag: for commands that have no `--browser-no-sandbox`.
+    pub fn from_environment() -> Self {
+        Self::chosen(false)
+    }
+
+    fn choose(no_sandbox: bool, variable: Option<&OsStr>) -> Self {
+        let opted_in = variable
+            .and_then(OsStr::to_str)
+            .is_some_and(|value| value.trim() == "1" || value.trim().eq_ignore_ascii_case("true"));
+        if no_sandbox || opted_in { Sandbox::Off } else { Sandbox::On }
+    }
 }
 
 /// The largest protocol message accepted, enough for a full-size screenshot.
@@ -81,6 +120,7 @@ pub struct LaunchOptions<'a> {
     pub height: u32,
     /// Device pixels per CSS pixel in every frame, including out-of-process ones (sandboxed renderer frames).
     pub scale: f64,
+    pub sandbox: Sandbox,
     /// How long the browser may take to start and answer its DevTools connection: the caller's own budget. A cold
     /// start (the first since boot, its files not yet cached or scanned) takes several times a warm one, and far longer
     /// on a loaded machine; a browser that exits fails at once whatever this allows.

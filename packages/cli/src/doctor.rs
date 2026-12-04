@@ -261,12 +261,22 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         Ok(report) => items.extend(environment_items(report, toolchains)),
     }
     items.push(match browser::find(None) {
+        Ok(path) if browser::Sandbox::from_environment() == browser::Sandbox::Off => item(
+            "warn",
+            "Browser",
+            format!(
+                "{} runs without its sandbox ({}): custom renderers from the repository run without the browser's process isolation",
+                path.display(),
+                browser::NO_SANDBOX_VARIABLE
+            ),
+        ),
         Ok(path) if browser::as_root() => item(
             "warn",
             "Browser",
             format!(
-                "{} can't draw --png images or run the renderer checks in projections check as root: Chrome won't start as root with its sandbox, which Projections never turns off. Run projections as a regular user",
-                path.display()
+                "{} can't draw --png images or run the renderer checks in projections check as root with its sandbox on, and Chrome won't start as root with it. Run projections as a regular user or, where a container or virtual machine is itself the isolation, {}: custom renderers from the repository then run without the browser's process isolation",
+                path.display(),
+                browser::NO_SANDBOX_OPT_IN
             ),
         ),
         Ok(path) => item("pass", "Browser", format!("{} (for --png and check)", path.display())),

@@ -126,6 +126,17 @@ any renderer added or modified in a PR still needs explicit trust. Without
 trust, viewers fall back to the built-in renderer for the extraction's schema
 with a notice, and `check` reports that the renderer checks need `--trust`.
 
+When the CLI draws images or runs renderer checks, it starts a headless browser
+with the browser's own sandbox on, which also isolates the renderer's process
+from the machine. Chrome won't start as root with it, so a root container can
+turn it off explicitly with `--browser-no-sandbox`,
+`PROJECTIONS_BROWSER_NO_SANDBOX=1`, or the Action's `browser-no-sandbox` input.
+The CLI never does so on its own and warns when it's off. With it off, the frame
+sandbox and content security policy above still apply, but a renderer that
+exploits a browser bug reaches the machine with the rights of the user running
+the CLI. Turn it off only where the container or virtual machine is itself the
+isolation boundary.
+
 Learn more: [the renderer frame protocol](../contracts/renderer-frames.md).
 
 ## Layer 5: Artifacts are verified before they're shown

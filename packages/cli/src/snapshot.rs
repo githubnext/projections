@@ -80,6 +80,7 @@ pub struct Request {
     pub grow: bool,
     pub browser: PathBuf,
     pub transport: Transport,
+    pub sandbox: browser::Sandbox,
     /// The longest the page may take to become ready.
     pub timeout: Duration,
     pub cancel: Arc<AtomicBool>,
@@ -303,6 +304,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         handle: tokio::runtime::Handle::current(),
         browser: request.browser,
         transport: request.transport,
+        sandbox: request.sandbox,
         theme: request.theme,
         transparent: request.frame == Frame::Card && request.matte.is_none(),
         width: request.width,
@@ -327,6 +329,7 @@ struct Capture {
     handle: tokio::runtime::Handle,
     browser: PathBuf,
     transport: Transport,
+    sandbox: browser::Sandbox,
     theme: Theme,
     /// Captures with alpha: the page has no background, so a card frame's corners stay transparent.
     transparent: bool,
@@ -375,6 +378,7 @@ fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> 
     let mut browser = browsers.take(LaunchOptions {
         executable: &options.browser,
         transport: options.transport,
+        sandbox: options.sandbox,
         width: options.width,
         height: options.height,
         scale: options.scale,

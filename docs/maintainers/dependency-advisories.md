@@ -58,9 +58,9 @@ plan. Remove both the flag and the entry once the fix lands.
   ending in backslashes before a double quote. As with GHSA-ghv9-86vm-4v8m, only
   `eslint` depends on it, it never receives user input there, and no published
   package depends on it. The fix is in cross-spawn 7.1.0 and later, but the npm
-  feed we install from (packagefeedproxy) offers only up to 7.0.6 so far.
-  **Exit plan:** once the feed offers 7.1.x, run `npm update cross-spawn` and
-  remove the allows for both cross-spawn advisories.
+  feed we install from (packagefeedproxy) offers only up to 7.0.6 so far. **Exit
+  plan:** once the feed offers 7.1.x, run `npm update cross-spawn` and remove
+  the allows for both cross-spawn advisories.
 
 ## Overrides
 

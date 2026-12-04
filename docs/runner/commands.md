@@ -55,7 +55,7 @@ projections validate /tmp/services.extraction.json
   first-parent merges into the branch when merges make up at least half of
   recent first-parent commits—or across first-parent commits for repositories
   that squash or rebase. When none of those commits names a pull request, as in
-  a rebase-merged history, a note says that each change is one commit rather
+  a rebase-merged history, the sweep notes that each change is one commit rather
   than one pull request. Each revision is extracted using the working tree's
   definition with up to `--concurrency N` (default 2) extractors in parallel,
   and results are ranked best signal first: projections that changed on at most

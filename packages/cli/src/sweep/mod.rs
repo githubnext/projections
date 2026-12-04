@@ -153,9 +153,9 @@ pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> 
     })
 }
 
-/// What the changes are when none of them names a pull request: the branch takes pull requests by rebasing them
-/// (or takes direct pushes), so its history no longer says which commits came in together. Each change is then one
-/// commit rather than one pull request, labelled by its commit.
+/// Returns a note when `changes` has at least two commits and none names a
+/// pull request, explaining that the branch looks rebase-merged (or takes
+/// direct pushes) and each change is one commit rather than one pull request.
 pub fn history_note(changes: &[Change]) -> Option<String> {
     let commits = changes.len();
     (commits > 1 && changes.iter().all(|change| change.kind == "commit" && change.number.is_none())).then(|| {

@@ -348,6 +348,37 @@ fn declared_inputs_the_revision_lacks_are_missing_not_errors() {
 }
 
 #[test]
+fn a_malformed_file_that_declares_no_policy_is_skipped_with_a_diagnostic() {
+    let scratch = Scratch::new("malformed-docs");
+    fs::write(scratch.0.join("policy.yaml"), format!("{HEADER}  kprobes:\n    - call: f\n")).unwrap();
+    fs::create_dir_all(scratch.0.join("docs")).unwrap();
+    fs::write(
+        scratch.0.join("docs/guide.yaml"),
+        "title: Writing a TracingPolicy\nsteps: [\n  - kind: TracingPolicy\n",
+    )
+    .unwrap();
+    let root = scratch.0.canonicalize().unwrap();
+    for inputs in [json!({}), json!({"paths": ["**/*.yaml"]})] {
+        let cx = testing::context(
+            &root,
+            json!({"id":"runtime-policies","extractor":"tetragon-policies","inputs":inputs}),
+        );
+        let extraction = collect(&cx).unwrap();
+        find(&extraction, "policy", "p");
+        assert_eq!(extraction["metadata"]["sources"], json!(["policy.yaml"]));
+        let diagnostics = cx.diagnostics();
+        assert!(
+            diagnostics.contains("Skipped docs/guide.yaml") && diagnostics.contains("isn't valid YAML"),
+            "{diagnostics}"
+        );
+    }
+    // A malformed policy still fails, naming its file.
+    fs::write(scratch.0.join("docs/guide.yaml"), format!("{HEADER}  kprobes: [\n")).unwrap();
+    let message = format!("{:#}", extract(&scratch.0, json!({})).unwrap_err());
+    assert!(message.contains("Invalid YAML in docs/guide.yaml"), "{message}");
+}
+
+#[test]
 fn repositories_without_policies_extract_nothing() {
     let scratch = Scratch::new("empty");
     fs::write(scratch.0.join("values.yaml"), "replicas: 1\n").unwrap();

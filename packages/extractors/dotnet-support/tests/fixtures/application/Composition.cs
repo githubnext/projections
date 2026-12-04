@@ -22,6 +22,17 @@ public sealed class Greeter : IGreeter
 }
 public enum Status : byte { Ready = 1, Done = 2 }
 public readonly record struct Identifier(int Value);
+// Service keys like Microsoft.Extensions.Http.Resilience's HttpKey: identified by their fields.
+public readonly record struct Route(string Name, string Instance);
+// A key compared by reference has no stable identity, whatever its properties: its registrations
+// are skipped rather than failing extraction or merging two distinct keys.
+public sealed class OpaqueKey { public string Name => "same"; }
+// A record with its own equality: its fields don't tell equal keys apart the way the container does.
+public sealed record CaseInsensitiveRoute(string Name)
+{
+    public bool Equals(CaseInsensitiveRoute? other) => other is not null && string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase);
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Name);
+}
 public delegate TResult Transform<in T, out TResult>(T value);
 
 public class PublicApi<T> where T : class, new()
@@ -65,6 +76,13 @@ public static class Composition
         services.AddTransient<IMessage, OtherMessage>();
         services.AddKeyedSingleton<IMessage, Message>("blue");
         services.AddKeyedTransient<IMessage>("factory", (_, _) => throw new InvalidOperationException("Do not instantiate factories"));
+        services.AddKeyedSingleton<IMessage, Message>(new Route("orders", "primary"));
+        // Unequal keys whose values hold the delimiters a naive rendering would use.
+        services.AddKeyedSingleton<IMessage, Message>(new Route("z", "x,Name=System.Private.CoreLib:System.String:y"));
+        services.AddKeyedSingleton<IMessage, Message>(new Route("y,Name=System.Private.CoreLib:System.String:z", "x"));
+        services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
+        services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
+        services.AddKeyedSingleton<IMessage, Message>(new CaseInsensitiveRoute("orders"));
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddSingleton(new Message());
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));

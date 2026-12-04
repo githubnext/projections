@@ -4943,6 +4943,7 @@ What `useTableProps` reads from a kit renderer's props.
 | `locale` | `"locale": string` | BCP 47 locale for numbers and comparing strings (`RendererProps.locale`). |
 | `onSelect` | `"onSelect": { (id: null \| string): void }` | Selects an item (`RendererProps.onSelect`). |
 | `progress` | `"progress": number` | The frame's progress, 0 (Before) to 1 (After) (`RendererProps.progress`). |
+| `schedule` | `"schedule"?: Array<ScheduledStep> \| undefined` | The comparison's steps (`RendererProps.schedule`): each row changes in its own. |
 | `scope` | `"scope"?: ChangesScope \| undefined` | The Changes scope, which the table folds by (`RendererProps.scope`). |
 | `selectedId` | `"selectedId": null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `setControl` | `"setControl": { (id: string, value: ControlValue): void }` | Sets a control from the content, as a heading does the sort (`RendererProps.setControl`). |
@@ -5298,11 +5299,11 @@ order. Pass a stable value (memoize a function); `undefined` returns to `MountOp
 ### `useTableProps`
 
 ```ts
-useTableProps(props: TablePropsSource, id?: string): { "changesFirst": false | true; "comparing": false | true; "diff": false | true; "emphasis": { (row: TableRow<unknown> & { "id"?: string }): number }; "locale": string; "onSelect": { (id: string): void }; "onSortChange": { (next: { "column": string; "direction": SortDirection }): void }; "progress": number; "scope": ChangesScope | undefined; "selectedId": null | string; "sort": TableSort }
+useTableProps(props: TablePropsSource, id?: string): { "changesFirst": false | true; "comparing": false | true; "diff": false | true; "emphasis": { (row: TableRow<unknown> & { "id"?: string }): number }; "locale": string; "onSelect": { (id: string): void }; "onSortChange": { (next: { "column": string; "direction": SortDirection }): void }; "progress": number; "rowProgress"?: { (row: TableRow<unknown>): number }; "scope": ChangesScope | undefined; "selectedId": null | string; "sort": TableSort }
 ```
 
-A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress, emphasis, selection,
-locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
+A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress (each row's through its
+own step of the comparison's `schedule`), emphasis, selection, locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
 heading's activation sets through the host, so the host remembers it, shows it in its settings and lets agents read
 and set it. Spread them: `<DataTable {...useTableProps(props)} label columns rows />`.
 

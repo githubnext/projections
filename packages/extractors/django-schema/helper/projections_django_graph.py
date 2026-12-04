@@ -61,7 +61,7 @@ def add_model(graph, model, connection):
         try:
             data = column(table, field, connection, NOT_PROVIDED)
         except Exception as error:
-            raise type(error)(opts.label + "." + field.name + ": " + str(error)) from error
+            raise RuntimeError(opts.label + "." + field.name + ": " + str(error)) from error
         key = column_id(model, field)
         graph.node("column", key, field.column, data, model)
         graph.edge("contains", table, key)
@@ -74,7 +74,7 @@ def add_model(graph, model, connection):
     try:
         add_constraints(graph, model)
     except Exception as error:
-        raise type(error)(opts.label + ": " + str(error)) from error
+        raise RuntimeError(opts.label + ": " + str(error)) from error
 
 
 def column(table, field, connection, NOT_PROVIDED):

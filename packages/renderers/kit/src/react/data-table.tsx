@@ -6,6 +6,8 @@ import {Row} from './data-table-row.js'
 import {Fold, useFolds} from './fold.js'
 import {useSelectable} from './shell/frame.js'
 import type {ChangesScope} from '../scope.js'
+import {unitProgress} from '../motion.js'
+import {stepProgress, type ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
@@ -220,11 +222,13 @@ export interface TablePropsSource {
   setControl: (id: string, value: ControlValue) => void
   /** The Changes scope, which the table folds by (`RendererProps.scope`). */
   scope?: ChangesScope | undefined
+  /** The comparison's steps (`RendererProps.schedule`): each row changes in its own. */
+  schedule?: readonly ScheduledStep[] | undefined
 }
 
 /**
- * A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress, emphasis, selection,
- * locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
+ * A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress (each row's through its
+ * own step of the comparison's `schedule`), emphasis, selection, locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
  * heading's activation sets through the host, so the host remembers it, shows it in its settings and lets agents read
  * and set it. Spread them: `<DataTable {...useTableProps(props)} label columns rows />`.
  */
@@ -235,9 +239,25 @@ export function useTableProps(props: TablePropsSource, id = 'sort') {
     () => tableSortOf({[id]: sortValue, [`${id}ChangesFirst`]: firstValue} as Record<string, ControlValue>, id),
     [id, sortValue, firstValue],
   )
-  const {setControl, emphasis, onSelect} = props
+  const {setControl, emphasis, onSelect, schedule, progress} = props
   const onSortChange = useCallback((next: Exclude<TableSort, null>) => setControl(id, tableSortValue(next)), [setControl, id])
+  // Each row switches versions in its own step, so nothing changes while the host holds between steps. A row no step
+  // changes shows Before until the end and After there, as the revisions are.
+  const stepOf = useMemo(() => {
+    const steps = new Map<string, ScheduledStep>()
+    for (const step of schedule ?? []) for (const changed of [...step.entities, ...step.relationships]) steps.set(changed, step)
+    return steps
+  }, [schedule])
+  const rowProgress = useMemo(() => {
+    if (schedule === undefined || schedule.length === 0) return undefined
+    const t = unitProgress(progress)
+    return (row: TableRow<unknown>) => {
+      const step = stepOf.get(row.id)
+      return step ? stepProgress(step, t) : t < 1 ? 0 : 1
+    }
+  }, [schedule, stepOf, progress])
   return {
+    ...(rowProgress ? {rowProgress} : {}),
     comparing: props.comparing,
     diff: props.diff,
     progress: props.progress,

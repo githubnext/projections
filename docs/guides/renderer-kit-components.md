@@ -528,9 +528,9 @@ export function View(props: RendererProps) {
   each change in words. In diff mode, changed cells render a `ValueChange` (was
   → now), added and removed rows render as change regions, and rows containing
   changed cells stay neutral to avoid nested change colors. In progress modes,
-  each row reflects its current version (`rowProgress`, a staged timeline's
-  `local`), entering or leaving rows fade in place, and changed cells tint as
-  pills during emphasis before returning to plain text at the endpoints.
+  each row shows its version in its own step (`rowProgress`, which
+  `useTableProps` sets), rows fade in or out in place, and changed cells tint as
+  pills during emphasis, plain text at the endpoints.
 - **Lines** — Rows own the table's outer frame and internal rules—one line per
   boundary—and paint identically in any sort order. Where a neutral rule meets a
   change-colored rule, the change hue wins: fully colored rows (added, removed,

@@ -151,17 +151,13 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(typescript::candidates(root, descriptor, &files, &authored, pattern, matched.len()));
             continue;
         }
-        if id == rust::EXTRACTOR
-            && let Some(found) = rust::candidates(root, descriptor, &files, &authored)
-        {
-            specific.extend(found);
-            continue;
-        }
         if let Some(input) = extractors::per_file_input(id) {
             specific.extend(per_file(descriptor, input, &matched, &authored));
             continue;
         }
-        if let Some(found) = dotnet::candidates(descriptor, &matched, &files, &authored) {
+        if let Some(found) =
+            dotnet::candidates(descriptor, &matched, &files, &authored).or_else(|| rust::candidates(root, descriptor, &files, &authored))
+        {
             specific.extend(found);
             continue;
         }
@@ -276,9 +272,6 @@ pub fn basis_text(candidate: &Value) -> String {
         };
     }
     let first = examples.first().copied().unwrap_or_default();
-    if let Some(crates) = basis["crates"].as_u64().filter(|crates| *crates > 1) {
-        return format!("found `{first}`, one of {crates} library crates");
-    }
     match count {
         0 | 1 => format!("found `{first}`"),
         _ => format!(

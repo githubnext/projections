@@ -63,9 +63,12 @@ fn read(path: &str, text: &str, files: &[String]) -> Manifest {
     manifest
 }
 
-/// The proposals for `files` (paths relative to the project at `root`); `None` when the root `Cargo.toml` is a package,
-/// which the extractor's own proposal documents.
+/// The proposals for `files` (paths relative to the project at `root`); `None` for another extractor, or when the root
+/// `Cargo.toml` is a package, which the extractor's own proposal documents.
 pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], authored: &[&Value]) -> Option<Vec<Value>> {
+    if descriptor["id"] != EXTRACTOR {
+        return None;
+    }
     let project = crate::project::directory(root);
     let manifests: Vec<Manifest> = files
         .iter()

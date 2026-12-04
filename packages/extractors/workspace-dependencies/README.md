@@ -98,9 +98,10 @@ Installed packages' own dependencies are read from the same lockfile:
   where the package is installed (`is-even/is-odd/is-number`), walking up its
   install path as Bun does.
 
-A package installed in several places (npm and Bun nesting, pnpm peer variants) is one
-package per name and version; its dependencies come from the first place it is
-installed, in lockfile order. Only packages a workspace reaches are included.
+A package installed in several places (npm and Bun nesting, pnpm peer variants)
+is one package per name and version; its dependencies come from the first place
+it is installed, in lockfile order. Only packages a workspace reaches are
+included.
 
 A declaration the lockfile doesn't record (a stale lockfile, or an optional
 dependency for another platform) has no `resolved` value and is listed in

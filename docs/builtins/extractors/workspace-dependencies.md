@@ -1,7 +1,7 @@
 # Workspace dependencies
 
-This extractor maps the packages in a Node workspace (npm, pnpm, Yarn or Bun) and
-the full transitive dependency tree behind them: what each workspace package
+This extractor maps the packages in a Node workspace (npm, pnpm, Yarn or Bun)
+and the full transitive dependency tree behind them: what each workspace package
 declares, what the lockfile resolves it to, and what those packages pull in.
 Compared across a pull request, it shows which dependencies were added, removed,
 upgraded, or downgraded—and what pulls them in.
@@ -37,9 +37,9 @@ It covers JavaScript and TypeScript packages only. For Rust use
 - The root `package.json` (required) along with every workspace package it
   selects via npm, Yarn or Bun `workspaces` or pnpm's `pnpm-workspace.yaml`.
 - The lockfile: `package-lock.json` or `npm-shrinkwrap.json` (npm 7+),
-  `pnpm-lock.yaml` (lockfile versions 5 through 9), `yarn.lock` (Yarn Classic
-  or Berry), or `bun.lock` (Bun 1.2+). Bun's older binary `bun.lockb` isn't
-  read: the graph then shows declared ranges without resolved versions, and its
+  `pnpm-lock.yaml` (lockfile versions 5 through 9), `yarn.lock` (Yarn Classic or
+  Berry), or `bun.lock` (Bun 1.2+). Bun's older binary `bun.lockb` isn't read:
+  the graph then shows declared ranges without resolved versions, and its
   metadata says to run `bun install --save-text-lockfile` once to write
   `bun.lock`.
 
@@ -61,10 +61,10 @@ a single modified package rather than a removal and an addition.
 
 <!-- generated: inputs -->
 
-| Input            | Meaning                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `packageManager` | npm, pnpm or yarn; default from package.json packageManager or the lockfile present. |
-| `root`           | Repository-relative workspace root; default ".".                                     |
+| Input            | Meaning                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| `packageManager` | npm, pnpm, yarn or bun; default from package.json packageManager or the lockfile present. |
+| `root`           | Repository-relative workspace root; default ".".                                          |
 
 <!-- end generated: inputs -->
 

@@ -34,13 +34,26 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
                 definition["inputs"]["module"] = json!(module);
                 let adopted = authored
                     .iter()
-                    .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && item["inputs"]["module"] == module))
+                    .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && self::module(&item["inputs"]) == module))
                     .and_then(|item| item["id"].as_str());
                 let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file});
                 candidate(descriptor, &id, basis, adopted, definition)
             })
             .collect(),
     )
+}
+
+/// The module directory a definition with `inputs` reads, spelled as the extractor resolves it (`services/./api/` is
+/// `services/api`), and `.` for the root; an invalid `module` stays as written, matching only itself.
+pub(super) fn module(inputs: &Value) -> String {
+    let Some(module) = inputs.get("module").and_then(Value::as_str) else {
+        return ".".into();
+    };
+    match projections_extractor_sdk::repository_path(module) {
+        Ok(module) if module.is_empty() => ".".into(),
+        Ok(module) => module,
+        Err(_) => module.into(),
+    }
 }
 
 #[cfg(test)]
@@ -75,8 +88,8 @@ mod tests {
         assert_eq!(first["definition"]["execution"], descriptor()["template"]["execution"]);
         assert_eq!(first["basis"]["file"], "samples/golang-api/go.mod");
         assert!(first["adopted"].is_null());
-        // A definition reading the same module adopts it.
-        let mine = json!({"id": "mine", "extractor": EXTRACTOR, "inputs": {"module": "services/api"}});
+        // A definition reading the same module, however it spells it, adopts it.
+        let mine = json!({"id": "mine", "extractor": EXTRACTOR, "inputs": {"module": "./services/./api//"}});
         let found = candidates(&descriptor(), &matched, &[&mine]).unwrap();
         assert_eq!(found[1]["adopted"], "mine");
         assert!(found[0]["adopted"].is_null());

@@ -124,8 +124,9 @@ pub struct Png {
     /// Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location
     #[arg(long, value_name = "PATH", requires = "image")]
     pub browser: Option<PathBuf>,
-    /// Run the browser without its sandbox, as root in a container needs: custom renderers from the repository then
-    /// run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1
+    /// Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers
+    /// from the repository then run without the browser's process isolation. Default: off, unless
+    /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long, requires = "image")]
     pub browser_no_sandbox: bool,
     /// Seconds the renderer may take to finish painting [default: 60, and more for large extractions]

@@ -18,7 +18,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{
-    LaunchOptions, NO_SANDBOX_OPT_IN, NO_SANDBOX_WARNING, STDERR_TAIL_BYTES, Sandbox, Transport,
+    LaunchOptions, STDERR_TAIL_BYTES, Sandbox, Transport,
     connection::{Commands, Dispatch, EventHook, Writer},
     gate,
     switches::arguments,
@@ -118,10 +118,7 @@ impl Browser {
             .prefix("projections-browser-")
             .tempdir()
             .context("Cannot create a temporary browser profile")?;
-        if options.sandbox == Sandbox::Off {
-            static WARNED: std::sync::Once = std::sync::Once::new();
-            WARNED.call_once(|| eprintln!("{NO_SANDBOX_WARNING}"));
-        }
+        super::warn_without_sandbox(options.sandbox);
         let mut command = Command::new(options.executable);
         command
             .args(arguments(
@@ -291,12 +288,8 @@ impl Browser {
         let text = text.trim();
         if text.is_empty() {
             String::new()
-        } else if super::as_root() && self.launched.sandbox == Sandbox::On && text.contains("--no-sandbox") {
-            format!(
-                ". Browser output:\n{text}\nChrome won't run as root with its sandbox on. Run projections as a regular user or, where a container or virtual machine is itself the isolation, turn the sandbox off: {NO_SANDBOX_OPT_IN}. Custom renderers from the repository then run without the browser's process isolation"
-            )
         } else {
-            format!(". Browser output:\n{text}")
+            format!(". Browser output:\n{text}{}", super::root_hint(self.launched.sandbox, text))
         }
     }
 

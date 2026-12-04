@@ -63,6 +63,37 @@ pub const NO_SANDBOX_WARNING: &str = "projections: warning: the browser's sandbo
 /// How to opt in to running the browser without its sandbox, for messages.
 pub const NO_SANDBOX_OPT_IN: &str = "pass --browser-no-sandbox or set PROJECTIONS_BROWSER_NO_SANDBOX=1";
 
+/// Warns, once per process, when a browser starts without its sandbox.
+fn warn_without_sandbox(sandbox: Sandbox) {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    if sandbox == Sandbox::Off {
+        WARNED.call_once(|| eprintln!("{NO_SANDBOX_WARNING}"));
+    }
+}
+
+/// How to get past a browser that refused to start as root with its sandbox, from its `output`; empty otherwise.
+fn root_hint(sandbox: Sandbox, output: &str) -> String {
+    match (sandbox, as_root() && output.contains("--no-sandbox")) {
+        (Sandbox::On, true) => format!(
+            "\nChrome won't run as root with its sandbox on. Run projections as a regular user or, where a container or virtual machine is itself the isolation, turn the sandbox off: {NO_SANDBOX_OPT_IN}. Custom renderers from the repository then run without the browser's process isolation"
+        ),
+        _ => String::new(),
+    }
+}
+
+/// What `projections doctor` says about the browser's sandbox, after the browser's path; nothing when all is well.
+pub fn sandbox_caveat(sandbox: Sandbox) -> Option<String> {
+    match (sandbox, as_root()) {
+        (Sandbox::Off, _) => Some(format!(
+            "runs without its sandbox ({NO_SANDBOX_VARIABLE}): custom renderers from the repository run without the browser's process isolation"
+        )),
+        (Sandbox::On, true) => Some(format!(
+            "can't draw --png images or run the renderer checks in projections check as root with its sandbox on, and Chrome won't start as root with it. Run projections as a regular user or, where a container or virtual machine is itself the isolation, {NO_SANDBOX_OPT_IN}: custom renderers from the repository then run without the browser's process isolation"
+        )),
+        (Sandbox::On, false) => None,
+    }
+}
+
 /// Whether the browser runs with its sandbox. It is on unless the person turns it off; the CLI never does on its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sandbox {

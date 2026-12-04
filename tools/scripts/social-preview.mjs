@@ -57,11 +57,11 @@ const themes = {
  * baseline is centred, `lift` above the middle, and the lockup and each slogan line are centred on their ink.
  */
 const type = {
-  markScale: 9,
-  gap: 57,
-  wordmark: {weight: 700, size: 154, tracking: -0.025},
-  slogan: {weight: 500, size: 60, firstBaseline: 150, leading: 84},
-  lift: 12,
+  markScale: 10,
+  gap: 48,
+  wordmark: {weight: 700, size: 154, tracking: -0.001},
+  slogan: {weight: 500, size: 60, firstBaseline: 132, leading: 84},
+  lift: -6,
 }
 
 /** The mark's geometry, from brand/projections-mark-two-tone.svg: its body, the glass and their ink on the grid. */
@@ -77,7 +77,7 @@ const mark = {
 }
 
 /** The beam leaves the lens at `angle` degrees above the horizontal and opens to `spread` degrees either side. */
-const beam = {angle: 12, spread: 13, length: 1100}
+const beam = {angle: 12, spread: 22, length: 1100}
 
 /** A small seeded generator, so the dust lands in the same places every run. */
 function random(seed) {
@@ -157,7 +157,7 @@ export function draw(font, theme) {
   const y = markY + mark.lens.y * unit
   const radians = degrees => (degrees * Math.PI) / 180
   const ray = (degrees, length) => [x + Math.cos(radians(degrees)) * length, y - Math.sin(radians(degrees)) * length]
-  const points = (...rays) => [[x, y], ...rays.map(([degrees, length]) => ray(degrees, length))].map(p => p.map(number).join(',')).join(' ')
+  const points = (...rays) => [[x, y], ...rays.map(([degrees, length]) => ray(degrees, length))].map(p => p.map(v => number(v)).join(',')).join(' ')
   const glow = 7 * unit
   const motes = dust()
     .map(({distance, offset, radius, opacity}) => {

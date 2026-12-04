@@ -13,6 +13,7 @@ import {JobCard} from '../node_modules/.cache/test/job.js'
 import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
 import {straighten} from '../node_modules/.cache/test/straighten.js'
 import {changesFirst} from '../node_modules/.cache/test/order.js'
+import {valueText} from '../node_modules/.cache/test/runs.js'
 
 const engine = createNativeEngine()
 const fixture = name =>
@@ -482,6 +483,7 @@ test('a matrix value that is an object reads as its keys and values, not JSON', 
   assert.notEqual(asText({os: 'ubuntu'}), asText('os ubuntu'))
   assert.notEqual(asText({a: 'b · c d'}), asText({a: 'b', c: 'd'}))
   assert.notEqual(asText({'a b': 'c'}), asText({a: 'b c'}))
+  assert.notEqual(valueText({os: 'ubuntu'}), valueText('{os ubuntu}'))
   assert.equal(asText('22'), '22')
   assert.equal(asText(22), '22')
 })

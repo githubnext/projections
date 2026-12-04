@@ -2143,17 +2143,9 @@
       "count": 2
     }
   },
-  "packages/renderers/harness/browser/diff.spec.ts": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
   "packages/renderers/harness/browser/fill.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "no-restricted-properties": {
-      "count": 2
     }
   },
   "packages/renderers/harness/browser/late-resize.spec.ts": {
@@ -3420,9 +3412,6 @@
   "tools/storybook/browser/arrangement.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "no-restricted-properties": {
-      "count": 1
     }
   },
   "tools/storybook/browser/icons.spec.ts": {
@@ -3444,16 +3433,10 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "no-restricted-properties": {
-      "count": 3
     }
   },
   "tools/storybook/browser/smoke.spec.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-restricted-properties": {
       "count": 1
     }
   },
@@ -3467,9 +3450,6 @@
       "count": 4
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-restricted-properties": {
       "count": 1
     }
   },
@@ -3497,11 +3477,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    }
-  },
-  "tools/storybook/scripts/screenshots.mjs": {
-    "no-restricted-properties": {
-      "count": 1
     }
   },
   "tools/storybook/src/default-render.tsx": {

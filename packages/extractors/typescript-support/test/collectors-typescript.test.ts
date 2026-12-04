@@ -299,7 +299,12 @@ test("a member's own type is its signature, and a value's type is spelled typeof
       import {Emitter} from "emitter";
       export class Stream extends Emitter { read(): void {} }
       export function target(): typeof globalThis { return globalThis }
-      export const Constructor: typeof Stream = Stream;`,
+      export const Constructor: typeof Stream = Stream;
+      class Hidden { constructor(value: number) {} static make(): Hidden { return new Hidden(1) } }
+      export function getCtor() { return Hidden }
+      import * as helpers from "./helpers.js";
+      export function ns() { return helpers }`,
+    'helpers.ts': 'export const help = 1;',
     // As a declaration file declares a method keyed by a class's unique symbol (Node's \`captureRejectionSymbol\`).
     'node_modules/emitter/package.json': JSON.stringify({name: 'emitter', types: './index.d.ts'}),
     'node_modules/emitter/index.d.ts': `export declare class Emitter {
@@ -322,6 +327,9 @@ test("a member's own type is its signature, and a value's type is spelled typeof
   assert.equal(signature('[ Emitter . captureRejection ]'), '"[ Emitter . captureRejection ]"?: undefined | { (error: Error): void }')
   assert.equal(signature('target'), 'target(): typeof globalThis')
   assert.equal(signature('Constructor'), 'Constructor: typeof Stream')
+  // An unexported class's constructor is expanded while short, so its changes show; a namespace by its import.
+  assert.equal(signature('getCtor'), 'getCtor(): { "make"(): Hidden; "prototype": Hidden; new (value: number): Hidden }')
+  assert.equal(signature('ns'), 'ns(): typeof import("helpers")')
   // More symbols declared first shift the compiler's ids, which must not change the API.
   const shifted = await collect('declare const a: unique symbol; declare const b: unique symbol;')
   assert.equal((await compareExtractions(state, shifted)).changed, false)
@@ -564,9 +572,11 @@ test('a wildcard export skips files that are not modules, such as an ambient glo
   const context = await fixture(
     t,
     {
-      'package.json': JSON.stringify({name: 'library', exports: {'./*': './src/*.ts'}}),
+      'package.json': JSON.stringify({name: 'library', exports: {'./*': ['./src/*.ts', './src/*.js']}}),
       'src/global.d.ts': 'interface Window { custom: string }',
       'src/one.ts': 'export const one: number = 1;',
+      // Nor is a CommonJS script the checker has no module symbol for, which can't be an entry point either.
+      'src/two.js': 'exports.two = 2;',
     },
     'typescript-public-api',
   )

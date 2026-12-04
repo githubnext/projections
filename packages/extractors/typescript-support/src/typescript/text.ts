@@ -131,10 +131,17 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     return named ? reference(value, named, next, true) : printed(value)
   }
   /** An unexported declaration's type expanded by `render`, or by name when it recurs or the text runs past the budget. */
-  const budgeted = (value: ts.Type, named: ts.Symbol, seen: Trail, next: Trail, render: (trail: Trail) => string): string => {
-    if (seen.has(named)) return reference(value, named, next)
+  const budgeted = (
+    value: ts.Type,
+    named: ts.Symbol,
+    seen: Trail,
+    next: Trail,
+    render: (trail: Trail) => string,
+    name = (): string => reference(value, named, next),
+  ): string => {
+    if (seen.has(named)) return name()
     const expanded = render(new Set(next).add(named))
-    return expanded.length > EXPANSION_BUDGET ? reference(value, named, next) : expanded
+    return expanded.length > EXPANSION_BUDGET ? name() : expanded
   }
   /**
    * A type's text. `seen` holds the types and declared symbols being rendered around it: a type or declaration that
@@ -176,7 +183,18 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     // declaration names: a module, class or enum is spelled `typeof` it, never expanded; anything else is expanded.
     const valueSide = declared !== undefined && (value.flags & ts.TypeFlags.Object) !== 0 && !typeSide(value, declared)
     if (valueSide && (declared.flags & (ts.SymbolFlags.Module | ts.SymbolFlags.Class | ts.SymbolFlags.Enum)) !== 0) {
-      return `typeof ${displayName(declared)}`
+      // The checker's type query keeps instantiation arguments (`typeof Box<string>`) and spells modules by import.
+      // One this package declares without exporting is expanded while short, so its changes still show.
+      return hidden(declared)
+        ? budgeted(
+            value,
+            declared,
+            seen,
+            next,
+            trail => structure(value, trail),
+            () => printed(value),
+          )
+        : printed(value)
     }
     const named = valueSide ? undefined : declared
     if (named && spelled(named)) return reference(value, named, next)

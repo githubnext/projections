@@ -99,32 +99,33 @@ export function RevisionSignature({row, side, emphasized}: {row: EntityChange<En
 /** Above this many changed fields, a row lists these and counts the rest. */
 const dataChangeLimit = 6
 
-/** A changed value as text: a list of strings joined, a string or number as itself, anything else as JSON; nothing for an empty one. */
+/**
+ * A changed value as text: a nonempty string, number or boolean as itself, a nonempty list of strings joined, anything
+ * else (null, an empty string or list, an object) as JSON, so it still reads; nothing only for a side without the field.
+ */
 function valueText(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined
-  const text =
-    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-      ? String(value)
-      : Array.isArray(value) && value.every(item => typeof item === 'string')
-        ? value.join(', ')
-        : JSON.stringify(value)
-  return text === '' ? undefined : text
+  if (value === undefined) return undefined
+  if ((typeof value === 'string' && value !== '') || typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value) && value.length && value.every(item => typeof item === 'string')) return value.join(', ')
+  return JSON.stringify(value)
 }
 
 /**
- * What else changed in a modified declaration, under its signature: each changed `data` field (`dataChanges`) as its
+ * What else changed in a changed declaration, under its signature: each changed `data` field (`dataChanges`) as its
  * path and its old value struck through before the new one, so a change the signature doesn't show (a description, an
- * attribute) is still visible.
+ * attribute) is still visible. Its colours follow the row's `emphasis`; an unchanged row (whose values may differ within
+ * a volatile tolerance) lists nothing.
  */
-export function DataChanges({row}: {row: EntityChange<Entity>}) {
-  const changes = useMemo(() => (row.before && row.after ? dataChanges(row.before, row.after) : []), [row.before, row.after])
+export function DataChanges({row, emphasis}: {row: EntityChange<Entity>; emphasis: number}) {
+  const {before, after, status} = row
+  const changes = useMemo(() => (before && after && status !== 'unchanged' ? dataChanges(before, after) : []), [before, after, status])
   if (!changes.length) return null
   const more = changes.length - dataChangeLimit
   return (
     <>
       <Facts labelFont="code" label="Other changes" className="api-data-changes">
         {changes.slice(0, more > 1 ? dataChangeLimit : changes.length).map(change => (
-          <Fact key={change.path} label={change.path}>
+          <Fact key={change.path} label={change.path} emphasis={emphasis}>
             {/* Contract facts are code (types, attributes); other fields, such as a description, are prose. */}
             <ValueChange
               variant="text"

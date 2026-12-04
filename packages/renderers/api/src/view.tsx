@@ -246,7 +246,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                     emphasis={emphasisOf(row)}
                   >
                     <DiffSignature row={row} />
-                    <DataChanges row={row} />
+                    <DataChanges row={row} emphasis={emphasisOf(row)} />
                   </Declaration>
                 )
               }

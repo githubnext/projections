@@ -123,10 +123,12 @@ function spelledNames(extraction: Extraction): Map<string, string> {
  * "declaration". Singular for one.
  */
 export function declarationNoun(entities: readonly Entity[], kinds: Record<string, RendererKind> | undefined, count: number): string {
-  const nouns = new Set(entities.map(entity => (kinds && Object.hasOwn(kinds, entity.kind) ? kinds[entity.kind]!.noun : undefined)))
-  const [noun] = nouns
-  const words = nouns.size === 1 && noun ? noun : {singular: 'declaration', plural: 'declarations'}
-  return count === 1 ? words.singular : words.plural
+  const nounOf = (entity: Entity) => (kinds && Object.hasOwn(kinds, entity.kind) ? kinds[entity.kind]?.noun : undefined)
+  // Kinds can name the same noun separately, so nouns compare by their words.
+  const words = new Set(entities.map(entity => JSON.stringify(nounOf(entity) ?? null)))
+  const noun = entities[0] && nounOf(entities[0])
+  const named = words.size === 1 && noun ? noun : {singular: 'declaration', plural: 'declarations'}
+  return count === 1 ? named.singular : named.plural
 }
 
 /** One `data` value that differs between two versions of a declaration, nested objects named by dotted path. */

@@ -495,6 +495,16 @@ test('a modified declaration shows what changed besides its signature', async ()
   assert.match(plain(row), /description.*Finds code.*Finds code and issues/u)
   const same = rowsOf(render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code', [])])), {diff: true}))).search
   assert.doesNotMatch(same, /api-data-changes/u, 'an unchanged row lists nothing more')
+  // Null and empty values still read; the facts fade with the row's emphasis.
+  const cleared = await comparison(api([tool('Finds code', ['Obsolete'])]), api([tool(null, [])]))
+  const text = plain(rowsOf(render(props(cleared, {diff: true}))).search)
+  assert.match(text, /contract\.attributes.*Obsolete.*\[\]/u, text)
+  assert.match(text, /description.*Finds code.*null/u, text)
+  assert.match(rowsOf(render(props(cleared, {diff: true, highlighting: 0}))).search, /--emphasis:0/u)
+  // A row the comparison calls unchanged (its values within a volatile tolerance) lists nothing, whatever its data.
+  const model = await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])]))
+  const unchanged = {...model, entities: model.entities.map(change => ({...change, status: 'unchanged'}))}
+  assert.doesNotMatch(rowsOf(render(props(unchanged, {diff: true}))).search, /api-data-changes/u)
 })
 
 test("folds and notices name declarations with the definition's noun for their kind", () => {
@@ -505,4 +515,7 @@ test("folds and notices name declarations with the definition's noun for their k
   assert.equal(declarationNoun([fn], kinds, 1), 'tool')
   assert.equal(declarationNoun([fn, type], kinds, 2), 'declarations', 'kinds with different nouns')
   assert.equal(declarationNoun([fn, fn], undefined, 2), 'declarations')
+  const method = declaration('m', 'm()', 'method')
+  const same = {...kinds, method: {noun: {singular: 'tool', plural: 'tools'}}}
+  assert.equal(declarationNoun([fn, method], same, 2), 'tools', 'kinds naming the same noun separately')
 })

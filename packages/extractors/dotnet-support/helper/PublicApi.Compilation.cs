@@ -46,8 +46,8 @@ internal static partial class PublicApi
         Compilation compilation = CSharpCompilation.Create(arguments.CompilationName, trees, references, options);
 
         var loader = new AnalyzerLoader();
-        // A generator's dependency can be another analyzer reference in another directory
-        // (Vogen's generator and Vogen.SharedTypes.dll), so the loader knows them all first.
+        // Register all analyzer references first; a generator's dependency can live in a
+        // different analyzer directory (such as Vogen's generator and Vogen.SharedTypes.dll).
         foreach (var reference in arguments.AnalyzerReferences)
             loader.AddDependencyLocation(Path.GetFullPath(reference.FilePath, arguments.BaseDirectory!));
         var generators = arguments.AnalyzerReferences
@@ -113,8 +113,8 @@ internal static partial class PublicApi
 
     /// <summary>
     /// Loads analyzer and generator assemblies one context per directory, as the compiler
-    /// does. A dependency missing from an assembly's directory comes from the analyzer
-    /// reference of that name, wherever it is. The compiler's own assemblies and the shared
+    /// does. Dependencies missing from an assembly's directory load from the matching
+    /// analyzer reference in any directory. The compiler's own assemblies and the shared
     /// framework are unified with the helper's, so generators see the same Roslyn types.
     /// </summary>
     private sealed class AnalyzerLoader : IAnalyzerAssemblyLoader
@@ -143,7 +143,7 @@ internal static partial class PublicApi
                 if (name.Name is null || IsCompiler(name.Name) || Platform.Contains(name.Name)) return null;
                 var candidate = System.IO.Path.Combine(directory, name.Name + ".dll");
                 if (File.Exists(candidate)) return LoadFromAssemblyPath(candidate);
-                // Loaded in its own directory's context, so every generator shares one copy.
+                // Load in the dependency's own directory context so every generator shares one copy.
                 return loader.locations.TryGetValue(name.Name, out var location) && File.Exists(location) ? loader.LoadFromPath(location) : null;
             }
 

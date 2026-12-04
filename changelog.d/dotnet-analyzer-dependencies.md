@@ -2,5 +2,5 @@
 section: fixes
 ---
 
-- **`dotnet-public-api` runs source generators whose dependencies are in another analyzer directory, such as Vogen's** (#PR). Every project that used Vogen failed with CS8785, because its generator couldn't load `Vogen.SharedTypes.dll` from the package's other analyzer directory. Generators now find a dependency among the build's analyzer references, as the compiler does.
-- **A sweep says why an extraction failed rather than where** (#PR). When an extractor's standard error ended with a stack trace, as a .NET helper's does, the sweep summary showed the last stack frame. It now shows the last line before the trace.
+- **`dotnet-public-api` loads source generator dependencies from other analyzer directories** (#PR). Projects using Vogen failed with CS8785 because its generator couldn't load `Vogen.SharedTypes.dll` from another analyzer directory in the package. Generators now find dependencies among the build's analyzer references, as the compiler does.
+- **Sweep summaries show the error line instead of the last stack frame** (#PR). When an extractor's standard error ended with a stack trace, as the .NET helper's does, the sweep summary showed the last stack frame. It now shows the last line before the trace.

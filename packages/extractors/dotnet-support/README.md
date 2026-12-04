@@ -292,12 +292,12 @@ assemblies, including its dependency injection, from the installed framework.
   build's compiler arguments: sources, references, defines, language version,
   nullable context, warning options, `.editorconfig`/`.globalconfig` severities
   and the project's source generators, so generated members are part of the API.
-  As in the compiler, a generator finds a dependency in its own directory or
-  among the build's other analyzer references, as Vogen's generator finds
-  `Vogen.SharedTypes.dll`. Namespace/type/member identity includes the
-  assembly's simple name, not its version or file path. Nested private/internal
-  types and private/internal members are excluded. Method bodies and private
-  setters do not become signatures. Source paths and locations occur only in
+  As in the compiler, a generator resolves dependencies from its own directory
+  or the build's other analyzer references (such as `Vogen.SharedTypes.dll` for
+  Vogen). Namespace/type/member identity includes the assembly's simple name,
+  not its version or file path. Nested private/internal types and
+  private/internal members are excluded. Method bodies and private setters do
+  not become signatures. Source paths and locations occur only in
   evidence/metadata and are ignored by semantic comparison; generated sources
   keep their generator-relative paths. Assembly renames change identity;
   type/member renames are additions/removals, not guessed correspondence. Only

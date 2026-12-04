@@ -377,8 +377,8 @@ pub fn failure_reason(cell: &Value) -> String {
     said.or(cell["error"].as_str()).unwrap_or("it failed").to_owned()
 }
 
-/// Whether a line is a frame of a .NET, Java or JavaScript stack trace (`   at Program.Main()`), or one of
-/// the lines between them, rather than what went wrong.
+/// Whether a line is part of a .NET, Java or JavaScript stack trace (`   at Program.Main()`,
+/// `   ... N more`, or `--- End of ...`) rather than an error message.
 fn stack_frame(line: &str) -> bool {
     let trimmed = line.trim_start();
     (trimmed.len() < line.len() && (trimmed.starts_with("at ") || trimmed.starts_with("... "))) || trimmed.starts_with("--- End of ")

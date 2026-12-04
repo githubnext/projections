@@ -299,6 +299,39 @@ fn a_change_that_only_moves_versions_is_told_apart() {
     assert!(!advice.contains("Worth a look"), "{advice}");
 }
 
+#[cfg(unix)]
+#[test]
+fn recording_a_sweep_keeps_the_cache_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let base = home.path().join("projections");
+    super::record_at(&base.join("sweeps").join("repository.json"), 20).unwrap();
+    for directory in [&base, &base.join("sweeps")] {
+        let mode = std::fs::metadata(directory).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700, "{}", directory.display());
+    }
+    // The helpers that unpack later accept the base the record created.
+    crate::cache::private_directory(&base).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let sweeps = home.path().join("projections").join("sweeps");
+    let record = sweeps.join("repository.json");
+    super::record_at(&record, 20).unwrap();
+    // As a sweep under umask 002 left it before records were private.
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o775)).unwrap();
+    let error = format!("{:#}", super::record_at(&record, 50).unwrap_err());
+    assert!(error.contains("Cannot record this sweep's range for `adopt`"), "{error}");
+    assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
+    super::record_at(&record, 50).unwrap();
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50}"#);
+}
+
 #[test]
 fn a_history_without_pull_request_numbers_says_it_looks_rebase_merged() {
     let change = |number: Option<u64>, kind: &'static str| super::Change {

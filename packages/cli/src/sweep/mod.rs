@@ -13,7 +13,7 @@
 //! run at once.
 
 use crate::runtime::Runner;
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -25,7 +25,7 @@ mod run;
 pub mod signal;
 mod titles;
 
-pub use titles::merge_title;
+pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
 pub use run::run;
@@ -143,22 +143,6 @@ pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> 
     })
 }
 
-/// Returns a note when `changes` has at least two commits and none was merged
-/// with a pull request number (a squash merge's `(#N)`, see `number`),
-/// explaining that the branch looks rebase-merged (or takes direct pushes) and
-/// each change is one commit rather than one pull request.
-pub fn history_note(changes: &[Change]) -> Option<String> {
-    let commits = changes.len();
-    (commits > 1 && changes.iter().all(|change| change.kind == "commit" && change.number.is_none())).then(|| {
-        format!(
-            "None of these {commits} commits ends with the pull request that merged it (`(#N)`), so this branch looks \
-             rebase-merged (or takes direct pushes). \
-             Each change is one commit rather than one pull request, labelled by its commit: a pull request of several commits \
-             is swept commit by commit"
-        )
-    })
-}
-
 /// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
 fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
     let name = crate::extraction_cache::repository_name(&runner.common_directory().ok()?);
@@ -166,12 +150,20 @@ fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
 }
 
 /// Remembers how many changes this repository's latest sweep covered, so
-/// `adopt` looks for bookmarks across the same range. Best effort.
-pub fn record(runner: &Runner, last: usize) {
-    if let Some(path) = recorded_path(runner) {
-        let _ =
-            std::fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| std::fs::write(&path, json!({"last": last}).to_string()));
-    }
+/// `adopt` looks for bookmarks across the same range. A sweep goes on without
+/// it, but should say why: `adopt` would otherwise use an older range.
+pub fn record(runner: &Runner, last: usize) -> anyhow::Result<()> {
+    recorded_path(runner).map_or(Ok(()), |path| record_at(&path, last))
+}
+
+/// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
+fn record_at(path: &std::path::Path, last: usize) -> anyhow::Result<()> {
+    (|| {
+        crate::cache::private_directory(path.parent().unwrap_or(path))?;
+        std::fs::write(path, json!({"last": last}).to_string())?;
+        anyhow::Ok(())
+    })()
+    .context("Cannot record this sweep's range for `adopt`, which will look for bookmarks across an older one")
 }
 
 /// How many changes this repository's latest sweep covered, if one was recorded.

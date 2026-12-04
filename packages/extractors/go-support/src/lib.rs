@@ -66,7 +66,7 @@ pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Val
         helper.join("go.mod").is_file() && helper.join("main.go").is_file(),
         "`{extractor}` requires the installed native Go helper assets (`go.mod` and `main.go`)"
     );
-    let scratch = Scratch::new(root, "go")?;
+    let scratch = Scratch::temporary("go")?;
     let executable = input(d, "goPath", Some("go"))?;
     let executable = if executable.contains(['/', '\\']) && !Path::new(executable).is_absolute() {
         path(root, executable, false, false)?.to_string_lossy().into_owned()
@@ -77,7 +77,7 @@ pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Val
     // temporary directory) and leaves them behind when it is killed, for example
     // on a timeout. This one is removed when the extraction ends, and the runner
     // removes the temporary directory it gave the extractor however it ends.
-    let work = Scratch::new(&std::env::temp_dir(), "go-work")?;
+    let work = Scratch::temporary("go-work")?;
     let mut env = go_environment(d, cx, &scratch.0, &executable)?;
     env.insert("GOTMPDIR".into(), work.0.to_string_lossy().into_owned());
     let output = execute(
@@ -417,7 +417,8 @@ mod tests {
         assert!(env["GOPATH"].contains(".projections-go-"));
         // Go's build directories go in a private directory, removed afterwards.
         let work = Path::new(&env["GOTMPDIR"]);
-        assert!(work.starts_with(std::env::temp_dir()), "{}", work.display());
+        let temporary = projections_extractor_sdk::canonical(&std::env::temp_dir()).unwrap();
+        assert!(work.starts_with(&temporary), "{}", work.display());
         assert!(!work.exists(), "{}", work.display());
         assert!(
             runs.iter()

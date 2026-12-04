@@ -79,7 +79,8 @@ projections validate /tmp/services.extraction.json
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
   changes where each moved the most—from a sweep of the last `--last N` changes,
   by default as many as the latest `explore --sweep` covered (else 20)—to
-  `.projections-bookmarks.json`. Pass `--dry-run` to preview the files without
+  `.projections-bookmarks.json`, writing the sweep's progress to standard error
+  as `explore --sweep` does. Pass `--dry-run` to preview the files without
   writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever

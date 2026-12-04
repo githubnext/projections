@@ -127,6 +127,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
             let cache = sweep::Cache::default();
+            let progress = SweepProgress::new(changes.len());
             sweep::run(
                 &trial,
                 sweep::Request {
@@ -136,9 +137,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     concurrency: sweep::DEFAULT_CONCURRENCY,
                 },
                 &|row| rows.lock().unwrap().push(row),
-                &|cell| cells.lock().unwrap().push(cell.value),
+                &|cell| {
+                    let mut cells = cells.lock().unwrap();
+                    cells.push(cell.value);
+                    progress.report(&rows.lock().unwrap(), cells.len());
+                },
             )?;
             let cells = cells.into_inner().unwrap();
+            progress.finish(!cells.is_empty());
             for row in rows.into_inner().unwrap() {
                 let id = row["projection"].as_str().unwrap_or_default();
                 if row["status"] != "ready" {
@@ -205,10 +211,11 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
-    sweep::record(&runner, last);
+    if let Err(error) = sweep::record(&runner, last) {
+        eprintln!("projections: warning: {error:#}");
+    }
     let cache = sweep::Cache::default();
-    // A terminal sees a counter; anything else (an agent reading --json) a line per change swept.
-    let terminal = io::stderr().is_terminal();
+    let progress = SweepProgress::new(changes.len());
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
     sweep::run(
@@ -223,18 +230,11 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         &|cell| {
             let mut cells = cells.lock().unwrap();
             cells.push(cell.value);
-            let ready = rows.lock().unwrap().iter().filter(|row| row["status"] == "ready").count();
-            if terminal {
-                eprint!("\rSwept {} of {}", cells.len(), ready * changes.len());
-            } else if ready > 0 && cells.len().is_multiple_of(ready) {
-                eprintln!("Swept {} of {} changes", cells.len() / ready, changes.len());
-            }
+            progress.report(&rows.lock().unwrap(), cells.len());
         },
     )?;
-    if terminal && !cells.lock().unwrap().is_empty() {
-        eprintln!();
-    }
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
+    progress.finish(!cells.is_empty());
     if args.json {
         // Rows best signal first, each ready one with its signal.
         let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>())
@@ -268,4 +268,37 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             String::new()
         }
     })
+}
+
+/// A sweep's progress on stderr, as its cells come in: a terminal sees a counter; anything else (an agent reading
+/// --json) a line per change swept.
+struct SweepProgress {
+    terminal: bool,
+    changes: usize,
+}
+
+impl SweepProgress {
+    fn new(changes: usize) -> Self {
+        Self {
+            terminal: io::stderr().is_terminal(),
+            changes,
+        }
+    }
+
+    /// Reports `swept` cells, given the sweep's projection rows so far.
+    fn report(&self, rows: &[Value], swept: usize) {
+        let ready = rows.iter().filter(|row| row["status"] == "ready").count();
+        if self.terminal {
+            eprint!("\rSwept {swept} of {}", ready * self.changes);
+        } else if ready > 0 && swept.is_multiple_of(ready) {
+            eprintln!("Swept {} of {} changes", swept / ready, self.changes);
+        }
+    }
+
+    /// Ends the terminal's counter line, once it has shown one.
+    fn finish(&self, reported: bool) {
+        if self.terminal && reported {
+            eprintln!();
+        }
+    }
 }

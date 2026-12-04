@@ -4,6 +4,8 @@
 Projector Sans is a modified Mona Sans and Projector Mono a modified Monaspace Neon, both under the SIL Open Font
 License 1.1. Both are fetched at a pinned commit and checked against a pinned SHA-256, then:
 
+- given its chosen default glyphs: the stylistic sets in DEFAULT_ALTERNATES frozen in, their alternates drawn for
+  the characters they cover, in every context (canvas measurement too), with no CSS;
 - instanced: every axis but weight pinned (Mona Sans at width 100 and optical size 20, its text "Regular"; Monaspace
   Neon at width 100 and slant 0), and weight limited to 400-700, the weights the product's tokens use;
 - subset to the Latin, punctuation and symbols the product's interfaces and renderers draw (and box drawing for the
@@ -25,6 +27,7 @@ Same inputs and the pinned fontTools and Brotli (scripts/fonts-requirements.txt)
 """
 
 import argparse
+import copy
 import hashlib
 import io
 import json
@@ -83,6 +86,14 @@ BOXES = [(0x2500, 0x259F)]
 # Kerning and marks, ligatures and contextual alternates (Monaspace's texture healing), localized forms, case-sensitive
 # punctuation and the tabular figures of `font-variant-numeric: tabular-nums`.
 FEATURES = ['kern', 'mark', 'mkmk', 'ccmp', 'locl', 'liga', 'calt', 'rlig', 'case', 'tnum', 'pnum']
+
+# Each font's default glyphs, chosen for the product's pictures: the upstream stylistic sets whose alternates replace
+# the default forms (see `freeze`). Projector Sans takes Mona Sans's wider, serifed capital I (ss02), lowercase l with
+# a tail (ss03) and double-storey a (ss05); Projector Mono keeps Monaspace Neon's. A later choice is a change here.
+DEFAULT_ALTERNATES = {
+    'Projector Sans': ['ss02', 'ss03', 'ss05'],
+    'Projector Mono': [],
+}
 
 FONTS = [
     {
@@ -166,6 +177,106 @@ def rename(ttfont, family):
                     sys.exit(f'{family}: name {record.nameID} still says {reserved!r}: {text!r}')
 
 
+def lookup_subtables(table, index):
+    """The subtables of lookup `index` with their lookup type, extension subtables unwrapped."""
+    lookup = table.LookupList.Lookup[index]
+    for subtable in lookup.SubTable:
+        if lookup.LookupType == 7:
+            yield subtable.ExtensionLookupType, subtable.ExtSubTable
+        else:
+            yield lookup.LookupType, subtable
+
+
+def freeze(ttfont, features):
+    """
+    Makes the single substitutions of the GSUB `features` (stylistic sets) the font's defaults, as pyftfeatfreeze does
+    and further: the cmap maps each character a set covers to its alternate, and every GSUB lookup that reads one of the
+    replaced glyphs reads its alternate too (a coverage or class gains it, a substitution or ligature starting from it
+    gains one starting from the alternate), and writes the alternate where it wrote the replaced glyph (`ﬂ` decomposes
+    to `f` and the tailed `l`; `f` `l` ligates to the tailed `ﬂ`). The alternates keep their own kerning and mark
+    anchors. Nothing reaches the replaced glyphs afterwards, so subsetting drops them.
+    """
+    if not features:
+        return
+    table = ttfont['GSUB'].table
+    chosen = {}
+    for record in table.FeatureList.FeatureRecord:
+        if record.FeatureTag in features:
+            for index in record.Feature.LookupListIndex:
+                for kind, subtable in lookup_subtables(table, index):
+                    if kind != 1:
+                        sys.exit(f'{record.FeatureTag} has a lookup of type {kind}; freeze() reads single substitutions only')
+                    chosen.update(subtable.mapping)
+    missing = [tag for tag in features if not any(r.FeatureTag == tag for r in table.FeatureList.FeatureRecord)]
+    if missing or not chosen:
+        sys.exit(f'No stylistic set {missing or features} to freeze')
+    alternate = lambda glyph: chosen.get(glyph, glyph)
+    for cmap in ttfont['cmap'].tables:
+        cmap.cmap = {code: alternate(glyph) for code, glyph in cmap.cmap.items()}
+
+    def widen(glyphs):
+        return glyphs + [chosen[glyph] for glyph in glyphs if glyph in chosen and chosen[glyph] not in glyphs]
+
+    def widen_classes(class_def):
+        if class_def is not None:
+            for glyph, value in list(class_def.classDefs.items()):
+                if glyph in chosen:
+                    class_def.classDefs.setdefault(chosen[glyph], value)
+
+    for index in range(len(table.LookupList.Lookup)):
+        for kind, subtable in lookup_subtables(table, index):
+            if kind in (1, 2, 3):
+                entries = subtable.mapping if kind in (1, 2) else subtable.alternates
+                written = {
+                    source: (alternate(target) if kind == 1 else [alternate(glyph) for glyph in target])
+                    for source, target in entries.items()
+                }
+                for source, target in list(written.items()):
+                    if source in chosen and chosen[source] not in written and target not in (chosen[source], [chosen[source]]):
+                        written[chosen[source]] = target
+                entries.clear()
+                entries.update(written)
+            elif kind == 4:
+                ligatures = subtable.ligatures
+                for first, entries in list(ligatures.items()):
+                    for ligature in entries:
+                        ligature.LigGlyph = alternate(ligature.LigGlyph)
+                    for ligature in list(entries):
+                        components = [alternate(glyph) for glyph in ligature.Component]
+                        if alternate(first) == first and components == ligature.Component:
+                            continue
+                        added = type(ligature)()
+                        added.LigGlyph, added.Component, added.CompCount = ligature.LigGlyph, components, len(components) + 1
+                        ligatures.setdefault(alternate(first), [])
+                        if not any(other.Component == components for other in ligatures[alternate(first)]):
+                            ligatures[alternate(first)].append(added)
+            elif kind in (5, 6):
+                if subtable.Format == 1:
+                    # A rule that reads a replaced glyph (Catalan `l·l`: `l`, a middle dot, `l`) gains a twin reading
+                    # the alternates, for the same first glyph.
+                    if set(subtable.Coverage.glyphs) & chosen.keys():
+                        sys.exit(f'GSUB lookup {index}, a glyph-sequence context, starts from a replaced glyph; freeze() does not handle it')
+                    for rules in getattr(subtable, 'ChainSubRuleSet', None) or getattr(subtable, 'SubRuleSet', None) or []:
+                        listed = rules.ChainSubRule if hasattr(rules, 'ChainSubRule') else rules.SubRule
+                        for rule in list(listed):
+                            fields = [name for name in ('Backtrack', 'Input', 'LookAhead') if hasattr(rule, name)]
+                            if not any(glyph in chosen for name in fields for glyph in getattr(rule, name)):
+                                continue
+                            twin = copy.deepcopy(rule)
+                            for name in fields:
+                                setattr(twin, name, [alternate(glyph) for glyph in getattr(rule, name)])
+                            listed.append(twin)
+                for name in ('Coverage', 'InputCoverage', 'BacktrackCoverage', 'LookAheadCoverage'):
+                    for coverage in (lambda value: value if isinstance(value, list) else [value] if value else [])(getattr(subtable, name, None)):
+                        coverage.glyphs = widen(coverage.glyphs)
+                for name in ('ClassDef', 'InputClassDef', 'BacktrackClassDef', 'LookAheadClassDef'):
+                    widen_classes(getattr(subtable, name, None))
+            elif kind == 8:
+                glyphs = set(subtable.Coverage.glyphs).union(*(c.glyphs for c in subtable.BacktrackCoverage + subtable.LookAheadCoverage))
+                if glyphs & chosen.keys():
+                    sys.exit(f'GSUB lookup {index}, a reverse chaining substitution, reads replaced glyphs; freeze() does not handle it')
+
+
 def build(font, source):
     data = fetch(font, font['path'], font['sha256'], source)
     ttfont = TTFont(io.BytesIO(data), recalcTimestamp=False)
@@ -174,6 +285,7 @@ def build(font, source):
     instanced = io.BytesIO()
     ttfont.save(instanced)
     ttfont = TTFont(instanced, recalcTimestamp=False)
+    freeze(ttfont, DEFAULT_ALTERNATES[font['name']])
     options = subset.Options()
     options.layout_features = FEATURES
     options.hinting = False

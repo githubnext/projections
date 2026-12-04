@@ -171,17 +171,34 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     assert_eq!(scenarios["renderer"], "flags");
     succeed(cli(root, &["validate", ".github/projections/flags/renderer/scenarios.json"]));
 
-    // The bundle is committed with the sources, even in a repository that ignores dist/.
+    // The bundle and the package's files are committed, even in a repository that ignores dist/ or package.json: a
+    // projection reads its declared sources from Git.
     let gitignore = fs::read_to_string(root.join(".gitignore")).ok();
-    fs::write(root.join(".gitignore"), "dist/\n").unwrap();
-    let bundle = ".github/projections/flags/renderer/dist/index.html";
-    let ignored = Command::new("git")
-        .args(["check-ignore", "-q", "--no-index", bundle])
-        .current_dir(root)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .status()
-        .unwrap();
-    assert_eq!(ignored.code(), Some(1), "{bundle} is ignored");
+    fs::write(
+        root.join(".gitignore"),
+        "dist/\npackage.json\ntsconfig.json\n*.ts\n*.tsx\nscenarios.json\nsrc/\nbrowser/\n",
+    )
+    .unwrap();
+    for path in [
+        "dist/index.html",
+        "package.json",
+        "vite.config.ts",
+        "tsconfig.json",
+        "scenarios.json",
+        "src/view.tsx",
+        "src/diff.tsx",
+        "playwright.config.ts",
+        "browser/renderer.spec.ts",
+    ] {
+        let path = format!(".github/projections/flags/renderer/{path}");
+        let ignored = Command::new("git")
+            .args(["check-ignore", "-q", "--no-index", &path])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .status()
+            .unwrap();
+        assert_eq!(ignored.code(), Some(1), "{path} is ignored");
+    }
     match gitignore {
         Some(text) => fs::write(root.join(".gitignore"), text).unwrap(),
         None => fs::remove_file(root.join(".gitignore")).unwrap(),

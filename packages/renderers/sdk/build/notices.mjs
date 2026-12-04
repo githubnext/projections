@@ -165,7 +165,7 @@ export function bundledFontFiles(css) {
           declaration
             .slice(colon + 1)
             .trim()
-            .replace(/^["']|["']$/gu, ''),
+            .replaceAll(/^["']|["']$/gu, ''),
         )
       }
     }

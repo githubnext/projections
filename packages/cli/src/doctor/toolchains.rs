@@ -107,7 +107,13 @@ pub(super) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
         .find_map(|name| std::fs::read_to_string(project.join(name)).ok())?;
     let channel = text.lines().find_map(|line| {
         let (key, value) = line.split_once('=')?;
-        (key.trim() == "channel").then(|| value.trim().trim_matches(['"', '\'']).to_owned())
+        if key.trim() != "channel" {
+            return None;
+        }
+        // A quoted string, then perhaps a comment: `channel = "1.90.0" # as CI`.
+        let value = value.trim();
+        let quote = value.chars().next().filter(|first| ['"', '\''].contains(first))?;
+        value[1..].split(quote).next().map(str::to_owned)
     });
     // A legacy file may hold only the channel's name.
     channel
@@ -124,16 +130,32 @@ pub(super) fn rustup_toolchain(definition: &Value, pinned: Option<String>, varia
     if !["rust-public-api", "cargo-dependencies"].contains(&definition["extractor"].as_str().unwrap_or_default()) {
         return None;
     }
+    // Reading an exported file runs no Cargo.
+    if ["rustdocJson", "metadataPath"]
+        .iter()
+        .any(|input| definition["inputs"].get(input).is_some())
+    {
+        return None;
+    }
     let (toolchain, named) = match definition["inputs"]["toolchain"].as_str() {
         Some(toolchain) => (toolchain.to_owned(), "inputs.toolchain"),
         None => (pinned?, "the project's rust-toolchain.toml"),
     };
     let toolchain = toolchain.as_str();
-    let home = variable("RUSTUP_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(|home| std::path::Path::new(&home).join(".rustup")))?;
+    // A rustup home set explicitly is where the toolchain must be; the default one, only if rustup is there at all.
+    let home = match variable("RUSTUP_HOME") {
+        Some(home) => std::path::PathBuf::from(home),
+        None => {
+            let home = std::path::Path::new(&variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?).join(".rustup");
+            if !home.is_dir() {
+                return None;
+            }
+            home
+        }
+    };
     let installed: Vec<String> = std::fs::read_dir(home.join("toolchains"))
-        .ok()?
+        .into_iter()
+        .flatten()
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .collect();
     // `nightly` is installed as `nightly-<host>`; `nightly-2026-09-17-<host>` is another toolchain.
@@ -273,8 +295,21 @@ mod tests {
             "{missing}"
         );
         assert_eq!(super::rustup_toolchain(&deps, Some("1.90.0".into()), rustup), None);
-        // A legacy file holds only the channel.
+        // A comment after the pin is no part of it, and an exported file needs no toolchain.
+        std::fs::write(
+            project.path().join("rust-toolchain.toml"),
+            "[toolchain]\nchannel = \"1.90.0\" # as CI\n",
+        )
+        .unwrap();
+        assert_eq!(super::pinned_toolchain(project.path()).as_deref(), Some("1.90.0"));
+        let exported = json!({"extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
+        assert_eq!(super::rustup_toolchain(&exported, Some("1.91.0".into()), rustup), None);
+        // A rustup home set but empty has no toolchain.
+        let empty = tempfile::tempdir().unwrap();
+        let unset = |name: &str| (name == "RUSTUP_HOME").then(|| empty.path().to_string_lossy().into_owned());
+        assert!(super::rustup_toolchain(&deps, Some("1.90.0".into()), unset).is_some());
         std::fs::remove_file(project.path().join("rust-toolchain.toml")).unwrap();
+        // A legacy file holds only the channel.
         std::fs::write(project.path().join("rust-toolchain"), "1.90.0\n").unwrap();
         assert_eq!(super::pinned_toolchain(project.path()).as_deref(), Some("1.90.0"));
     }

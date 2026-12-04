@@ -1,8 +1,8 @@
-//! A temporary directory per extraction that the runner owns. The extractor,
-//! and the tools it runs with `TMPDIR`, `TMP` and `TEMP` passed on, put their
-//! temporary files there. The runner removes it however the extractor ends,
-//! including a timeout or cancellation that kills the extractor before it can
-//! clean up. If a runner is itself killed, the next run removes what it left.
+//! Per-extraction temporary directory owned by the runner. The extractor and
+//! any tools it spawns receive it via `TMPDIR`, `TMP`, and `TEMP`. The runner
+//! removes it when the extractor finishes or is killed (including on timeout or
+//! cancellation). If the runner itself is killed, the next run removes its
+//! leftover directories.
 
 use std::{
     collections::BTreeMap,
@@ -20,9 +20,9 @@ const VARIABLES: [&str; 3] = ["TMPDIR", "TMP", "TEMP"];
 pub(super) struct Temporary(PathBuf);
 
 impl Temporary {
-    /// A new private directory in `parent`, after removing those that runners
-    /// no longer running left there. `None` when it can't be created: the
-    /// extractor then runs without one, as it did before.
+    /// Creates a new private directory in `parent` after cleaning up
+    /// directories left by dead runners. Returns `None` if creation fails,
+    /// letting the extractor run without one as before.
     pub(super) fn new(parent: &Path) -> Option<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         sweep(parent);
@@ -33,7 +33,8 @@ impl Temporary {
         })
     }
 
-    /// A new directory in `parent`, named in `environment`'s temporary directory variables.
+    /// Creates a new directory in `parent` and points `environment`'s
+    /// temporary directory variables at it.
     pub(super) fn within(parent: &Path, environment: &mut BTreeMap<String, String>) -> Option<Self> {
         let temporary = Self::new(parent)?;
         temporary.apply(environment);
@@ -48,8 +49,8 @@ impl Temporary {
     }
 }
 
-/// Where an extractor's temporary directory goes: in the temporary directory
-/// its environment names (one the definition grants), else the system's.
+/// Parent directory for an extractor's temporary directory: the one named in
+/// `environment` (if granted by the definition), or the system temp directory.
 pub(super) fn parent(environment: &BTreeMap<String, String>) -> PathBuf {
     VARIABLES
         .iter()
@@ -57,9 +58,9 @@ pub(super) fn parent(environment: &BTreeMap<String, String>) -> PathBuf {
         .map_or_else(std::env::temp_dir, PathBuf::from)
 }
 
-/// An extractor that ran out of disk space says so, and how much is left
-/// where its temporary files go (`parent`), so a full disk isn't mistaken for
-/// a broken extractor.
+/// Wraps an out-of-space failure with a message stating the disk is full and
+/// how much space is free in `parent`, so a full disk isn't mistaken for a
+/// broken extractor.
 pub(super) fn disk_advice(error: anyhow::Error, parent: &Path) -> anyhow::Error {
     let said = match error.downcast_ref::<super::ProcessFailure>() {
         Some(failure) => format!("{} {}", failure.message, failure.stderr()),
@@ -96,7 +97,7 @@ fn private(directory: &Path) -> std::io::Result<()> {
     fs::create_dir(directory)
 }
 
-/// Removes `directory`, making read-only parts writable first if they stop it
+/// Removes `directory`, clearing read-only permissions first if removal fails
 /// (Go marks its module cache read-only).
 fn remove(directory: &Path) {
     if fs::remove_dir_all(directory).is_ok() || !directory.exists() {
@@ -122,7 +123,7 @@ fn writable(path: &Path) {
     }
 }
 
-/// Removes the directories in `parent` whose runner is no longer running.
+/// Removes directories in `parent` left by runner processes that have exited.
 fn sweep(parent: &Path) {
     let own = std::process::id();
     for entry in fs::read_dir(parent).into_iter().flatten().flatten() {
@@ -149,7 +150,7 @@ fn running(process: u32, _directory: &Path) -> bool {
     unsafe { libc::kill(process, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }
 
-/// Without a cheap liveness check, a directory untouched for a day is abandoned.
+/// Without a cheap liveness check, treat a directory untouched for a day as abandoned.
 #[cfg(not(unix))]
 fn running(_process: u32, directory: &Path) -> bool {
     fs::metadata(directory)

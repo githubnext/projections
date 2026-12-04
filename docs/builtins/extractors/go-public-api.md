@@ -56,7 +56,7 @@ the repository root), loading them the same way the Go toolchain does:
   names the version: install it, or set `GOTOOLCHAIN=auto` and grant
   `GOTOOLCHAIN` so Go may switch to it. Go's temporary build directories
   (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
-  ends, even when it times out.
+  ends, even on timeout.
 
 Each importable package becomes a `package` entity, and each exported symbol
 becomes a `constant`, `variable`, `function`, or `type`, with `method` entities

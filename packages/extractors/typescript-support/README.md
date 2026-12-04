@@ -155,8 +155,12 @@ checkout: links are followed only while they stay inside it. A link into a
 workspace package (`node_modules/@scope/package` → `packages/package`) maps back
 to that package in the examined revision, so workspace sources are always the
 revision's, never the checkout's working copy; only third-party declarations are
-the checkout's. A revision that keeps its own `node_modules` uses it. Without a
-`repository.checkout` (container isolation), the helper does not run.
+the checkout's. A revision that keeps its own `node_modules` uses it. In a
+workspace, only `node_modules` directories holding files Git lists there count
+as the revision's own; packages an earlier install left there are ignored in
+favour of the checkout's, so a revision that borrows the working tree's
+installation never reads another revision's. Without a `repository.checkout`
+(container isolation), the helper does not run.
 
 Program reads are confined to the repository (`containedPath`): a symlink is
 followed only while its real target stays inside the extraction root, so a

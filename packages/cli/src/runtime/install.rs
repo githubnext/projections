@@ -15,14 +15,15 @@ use serde_json::Value;
 use super::{Runner, revision::Revision};
 use crate::environment::{Environment, Step};
 
-/// JavaScript lockfiles, in the order one is chosen when a directory holds several.
+/// JavaScript lockfiles, in the order one is chosen when a directory holds
+/// several. npm reads `npm-shrinkwrap.json` in preference to `package-lock.json`.
 const LOCKFILES: [&str; 6] = [
     "bun.lock",
     "bun.lockb",
     "pnpm-lock.yaml",
     "yarn.lock",
-    "package-lock.json",
     "npm-shrinkwrap.json",
+    "package-lock.json",
 ];
 
 /// Programs that run a custom extractor on the project's Node packages.
@@ -54,6 +55,8 @@ const TIMEOUT_MS: u64 = 900_000;
 /// the project, and the ones among them that differ from the working tree's.
 pub(super) struct Install {
     pub(super) environment: Environment,
+    /// Each step's lockfile, in step order.
+    lockfiles: Vec<String>,
     pub(super) differing: Vec<String>,
 }
 
@@ -63,7 +66,8 @@ impl Install {
         self.environment
             .prepare
             .iter()
-            .map(|step| format!("{} ({})", step.run.join(" "), step.key.join(", ")))
+            .zip(&self.lockfiles)
+            .map(|(step, lockfile)| format!("{} ({lockfile})", step.run.join(" ")))
             .collect::<Vec<_>>()
             .join("; ")
     }
@@ -138,9 +142,17 @@ fn directories(examined: &Revision, definition: &Value) -> BTreeSet<String> {
     let mut found = Vec::new();
     strings(&definition["inputs"], &mut found);
     for text in found {
-        let Ok(path) = crate::project::resolve(text) else {
+        let Ok(mut path) = crate::project::resolve(text) else {
             continue;
         };
+        // A module named with its class (`nestjs-di`'s `src/app.module.ts#AppModule`).
+        if !examined.entries.contains_key(&path)
+            && let Some((file, _)) = text.rsplit_once('#')
+            && let Ok(file) = crate::project::resolve(file)
+            && examined.entries.contains_key(&file)
+        {
+            path = file;
+        }
         if path.is_empty() {
             continue;
         }
@@ -228,13 +240,14 @@ impl Runner {
             .iter()
             .map(|lockfile| {
                 let directory = lockfile.rsplit_once('/').map_or("", |(parent, _)| parent);
-                let berry = examined.entries.contains_key(&joined(directory, ".yarnrc.yml"));
+                let berry = lockfile.ends_with("yarn.lock") && self.yarn_berry(examined, directory, lockfile);
                 let mut run = command(lockfile, berry);
                 program(&mut run);
                 Step {
                     id: step_id(directory, &mut taken),
                     run,
-                    key: vec![lockfile.clone()],
+                    // Keys are globs; the lockfile's path is literal.
+                    key: vec![globset::escape(lockfile)],
                     directory: if directory.is_empty() { ".".into() } else { directory.to_owned() },
                     environment: VARIABLES.iter().map(|name| (*name).to_owned()).collect(),
                     timeout_ms: TIMEOUT_MS,
@@ -249,8 +262,30 @@ impl Runner {
                 strategy: None,
                 devcontainer: None,
             },
+            lockfiles,
             differing: changed,
         })
+    }
+
+    /// Whether the `yarn.lock` in `directory` is Yarn 2 or later's: by the
+    /// lockfile's format, else by the `packageManager` its `package.json`
+    /// declares, else by a `.yarnrc.yml` beside it.
+    fn yarn_berry(&self, examined: &Revision, directory: &str, lockfile: &str) -> bool {
+        if let Ok(bytes) = self.read_file(examined, lockfile, 256 * 1024 * 1024) {
+            return String::from_utf8_lossy(&bytes).lines().any(|line| line.starts_with("__metadata:"));
+        }
+        let manifest = joined(directory, "package.json");
+        let declared = examined
+            .entries
+            .contains_key(&manifest)
+            .then(|| self.read_file(examined, &manifest, 16 * 1024 * 1024).ok())
+            .flatten()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .and_then(|manifest| manifest["packageManager"].as_str().map(str::to_owned));
+        match declared.as_deref().and_then(|value| value.strip_prefix("yarn@")) {
+            Some(version) => !version.starts_with("1."),
+            None => examined.entries.contains_key(&joined(directory, ".yarnrc.yml")),
+        }
     }
 }
 
@@ -269,6 +304,78 @@ mod tests {
             &json!({"extractor": {"command": ["/usr/local/bin/bun", "extract.ts"]}})
         ));
         assert!(!reads_node_packages(&json!({"extractor": {"command": ["python3", "extract.py"]}})));
+    }
+
+    /// A revision of `files` on disk, as a temporary materialization.
+    fn revision(files: &[(&str, &str)]) -> Revision {
+        let directory = tempfile::tempdir().unwrap();
+        for (path, text) in files {
+            let file = directory.path().join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        }
+        let mut names: Vec<String> = files.iter().map(|(path, _)| (*path).to_owned()).collect();
+        names.sort();
+        Revision {
+            storage: super::super::revision::Storage::Temporary(directory),
+            entries: names.iter().map(|path| (path.clone(), ("100644".to_owned(), None))).collect(),
+            files: names,
+            skipped: Vec::new(),
+            unwritable: Default::default(),
+            repository: json!({"ref": "test"}),
+            tree: None,
+            identity: Default::default(),
+        }
+    }
+
+    fn install(files: &[(&str, &str)], definition: Value, differing: &[&str]) -> Option<Install> {
+        let examined = revision(files);
+        let differing: Vec<String> = differing.iter().map(|path| (*path).to_owned()).collect();
+        Runner::new(std::env::temp_dir(), true).node_install(&examined, &definition, &differing)
+    }
+
+    #[test]
+    fn npm_shrinkwrap_governs_before_package_lock() {
+        let files = [("npm-shrinkwrap.json", "{}"), ("package-lock.json", "{}"), ("index.ts", "")];
+        let definition = json!({"extractor": "typescript-public-api"});
+        let found = install(&files, definition.clone(), &["npm-shrinkwrap.json"]).unwrap();
+        assert_eq!(found.lockfiles, ["npm-shrinkwrap.json"]);
+        assert!(install(&files, definition, &["package-lock.json"]).is_none());
+    }
+
+    #[test]
+    fn a_module_named_with_its_class_is_governed_by_its_own_lockfile() {
+        let files = [("apps/api/package-lock.json", "{}"), ("apps/api/src/app.module.ts", "")];
+        let definition = json!({"extractor": "nestjs-di", "inputs": {"module": "apps/api/src/app.module.ts#AppModule"}});
+        let found = install(&files, definition, &["apps/api/package-lock.json"]).unwrap();
+        assert_eq!(found.environment.prepare[0].directory, "apps/api");
+    }
+
+    #[test]
+    fn yarn_berry_is_told_by_its_lockfile_or_declared_version() {
+        let definition = json!({"extractor": "typescript-public-api"});
+        let run = |files: &[(&str, &str)]| {
+            install(files, definition.clone(), &["yarn.lock"]).unwrap().environment.prepare[0]
+                .run
+                .join(" ")
+        };
+        let berry = "yarn install --immutable --mode=skip-build";
+        assert_eq!(run(&[("yarn.lock", "__metadata:\n  version: 8\n")]), berry);
+        assert!(run(&[("yarn.lock", "# yarn lockfile v1\n")]).contains("--frozen-lockfile"));
+        // An unreadable lockfile (here, a directory) falls back to packageManager.
+        let declared = [("yarn.lock/x", ""), ("package.json", r#"{"packageManager":"yarn@4.5.0"}"#)];
+        let examined = revision(&declared);
+        let runner = Runner::new(std::env::temp_dir(), true);
+        assert!(runner.yarn_berry(&examined, "", "yarn.lock"));
+    }
+
+    #[test]
+    fn a_lockfile_path_with_glob_characters_is_its_own_key() {
+        let files = [("apps/web[1]/package-lock.json", "{}"), ("apps/web[1]/index.ts", "")];
+        let definition = json!({"extractor": "typescript-public-api", "inputs": {"entrypoints": ["apps/web[1]/index.ts"]}});
+        let found = install(&files, definition, &["apps/web[1]/package-lock.json"]).unwrap();
+        let listed = ["apps/web[1]/package-lock.json".to_owned(), "apps/web1/package-lock.json".to_owned()];
+        assert_eq!(found.environment.prepare[0].matches(&listed).unwrap(), [&listed[0]]);
     }
 
     #[test]

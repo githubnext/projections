@@ -54,7 +54,8 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
   its own browser if it has one, otherwise the system browser) and falls back to
   sharing the link only when it cannot. With `projections mcp`, `viewer` names
   one of several independent viewers so you can display projections side by
-  side.
+  side. With `document`, it shows a saved comparison or extraction instead of a
+  projection and revisions (see [saved documents](#saved-documents)).
 - `current_view` reports what the view currently displays: the projection and
   definition file, choice and resolved revisions, mode, current selection (with
   its generated values and how each differs), summary counts (including
@@ -188,6 +189,35 @@ automatically after 15 idle minutes), while `current [--json]`,
 `screenshot --out FILE`, and `refresh` invoke the same tools and print their
 results. Passing `screenshot --page` captures the full viewer page—header,
 toolbar, and summary bar included—in a headless browser.
+
+### Saved documents
+
+`open_projection` with `document`, or `projections view show --document FILE`,
+shows a saved comparison or extraction (from `projections compare` or `show`
+with `--json`) in place of the repository's revisions. It runs no extractor or
+comparator and doesn't need a repository: outside one, `projections view` starts
+a viewer that shows only documents. Before showing a document, the viewer checks
+it, so malformed JSON or a file that isn't a Projections document gets an error
+that names the file. A relative `document` path is resolved against the
+repository (the CLI resolves it against its own working directory).
+
+A built-in renderer comes from the CLI. A custom renderer comes from its built
+bundle (`index.html` and `renderer.json`) in `projections` (`--projections DIR`),
+a folder laid out as `.github/projections`. If `projections` is omitted, the
+viewer looks for a `projections` folder beside the document's `documents/`
+folder, so a trial run's `RUN/documents/NAME.json` finds `RUN/projections/`.
+When the bundle can't be found, the error says which renderer is missing and how
+to supply it. The document is data, but the renderer bundle is code: it runs in
+the same sandboxed frame, under the same content security policy (no network, an
+opaque origin), as any renderer. Showing a document changes nothing about that
+policy.
+
+`current_view` reports the document's path and where its renderer came from;
+`refresh` reads the file again; and `screenshot` draws the document itself.
+Named viewers display several documents side by side. `projections show --from
+FILE --png` draws a document the same way: from the repository's renderer at the
+document's revision, otherwise from its working tree, otherwise from
+`--projections DIR` or the folder beside `documents/`.
 
 A page counts as open as long as it polls the viewer (at most every 20 seconds).
 When no page is polling, `current_view` reports what the viewer saw instead: a

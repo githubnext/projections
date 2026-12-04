@@ -16,7 +16,10 @@ thin adapter: the viewer, its page and its tools are the CLI's.
   project's viewer and returns its URL. Its input is `open_projection`'s: a
   projection, and `before` and `after` or a `choice` (`branch`, `uncommitted`,
   `last-commit`, `now`, `release`, `bookmark:<id>`), a `mode`, a `scenario` or
-  an `entity` to select, and the canvas's own `project`. The viewer is keyed by
+  an `entity` to select, and the canvas's own `project`. Or, instead of a
+  projection and revisions, a saved comparison or extraction: `document` (its
+  path) and, for a custom renderer, `projections` (a folder laid out as
+  `.github/projections` holding its built bundle). The viewer is keyed by
   project, so opening again, or the app rehydrating the canvas after a reload,
   shows the same view; an instance's input is applied once (recorded in the
   session's workspace), so a rehydrated canvas never undoes what the agent

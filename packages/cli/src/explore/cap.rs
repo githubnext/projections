@@ -68,6 +68,24 @@ impl Capped {
     }
 }
 
+/// What `explore` says when a sweep would leave some of `candidates` out (an extractor has more per-project candidates
+/// than it sweeps), else nothing.
+pub fn hint(candidates: &[Value]) -> String {
+    let mut counts = BTreeMap::<&str, usize>::new();
+    for candidate in candidates
+        .iter()
+        .filter(|candidate| candidate["adopted"].is_null() && scope(candidate).is_some())
+    {
+        *counts.entry(candidate["extractor"].as_str().unwrap_or_default()).or_default() += 1;
+    }
+    if counts.values().all(|count| *count <= PER_EXTRACTOR) {
+        return String::new();
+    }
+    format!(
+        "\nA sweep tries {PER_EXTRACTOR} candidates per extractor, those whose files recent changes touched most; --all tries every one."
+    )
+}
+
 /// The directory (or file) a candidate reads: its project, else the one file it reads. `None` for a candidate of the
 /// whole repository.
 fn scope(candidate: &Value) -> Option<&str> {

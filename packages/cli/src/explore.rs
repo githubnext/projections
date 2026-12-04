@@ -343,25 +343,9 @@ pub fn text(candidates: &[Value]) -> String {
             "  …and {count} more {extractor} candidates, one per project or file: projections explore --list --json lists them\n"
         ));
     }
-    if candidates_capped(candidates) {
-        text.push_str(&format!(
-            "\nA sweep tries {} candidates per extractor, those whose files recent changes touched most; --all tries every one.",
-            cap::PER_EXTRACTOR
-        ));
-    }
+    text.push_str(&cap::hint(candidates));
     text.push_str("\nTry them on recent changes: projections explore --sweep. Keep the useful ones: projections adopt <id>...\n");
     text
-}
-
-/// Whether a sweep would leave some of `candidates` out: an extractor has more per-project candidates than it sweeps.
-fn candidates_capped(candidates: &[Value]) -> bool {
-    let mut counts = std::collections::BTreeMap::<&str, usize>::new();
-    for candidate in candidates.iter().filter(|candidate| candidate["adopted"].is_null()) {
-        if candidate["basis"]["project"].is_string() || candidate["basis"]["file"].is_string() {
-            *counts.entry(candidate["extractor"].as_str().unwrap_or_default()).or_default() += 1;
-        }
-    }
-    counts.values().any(|count| *count > cap::PER_EXTRACTOR)
 }
 
 /// The trial definitions for `candidates` that aren't adopted yet.

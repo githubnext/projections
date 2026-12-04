@@ -12,7 +12,8 @@ from drifting again.
 Projections is presented by three host UIs today:
 
 - the **default UI**, `@githubnext/projections-host/ui` in
-  `packages/host/core/src/ui/`, built with shadcn/ui on Radix and `lucide-react`;
+  `packages/host/core/src/ui/`, built with shadcn/ui on Radix and
+  `lucide-react`;
 - the **VS Code UI**, `@githubnext/projections-host-vscode` in
   `packages/host/vscode-ui/`, built with VSCode Elements and codicons;
 - a **design-system skin in another host**, built on that host's own component
@@ -24,8 +25,8 @@ picker) on the same headless core. The review measured 42–71% line similarity
 between counterpart files across the UIs. The files pair up by name:
 `toolbar.tsx`, `summary-bar.tsx`, `settings-menu.tsx`, `pickers.tsx`,
 `playback.tsx`, `scope-switch.tsx`, `view-controls.tsx`, `detail-card.tsx`,
-`explorer.tsx`, `view.tsx` and others exist in both
-`packages/host/core/src/ui/` and `packages/host/vscode-ui/src/`.
+`explorer.tsx`, `view.tsx` and others exist in both `packages/host/core/src/ui/`
+and `packages/host/vscode-ui/src/`.
 
 The UIs drift. For example, read-only views exist only in the default UI:
 `ProjectionViewProps.selectable` (`false` for an embed or a picture where
@@ -42,14 +43,14 @@ The project's log shows how this arose:
 
 Logic is shared: `useProjection`, `ProjectionStage`, `useComparisonPair`,
 `useFitPlan`, `useDetailCard` and the rest of the core serve every UI. Views,
-however, are written once per component library, and parity between them is
-kept only by convention: matching block names, matching props, and reviewers
-who remember to port a change.
+however, are written once per component library, and parity between them is kept
+only by convention: matching block names, matching props, and reviewers who
+remember to port a change.
 
 ## Architecture
 
-The views are written once, against a small contract of primitive controls.
-Each skin implements only that contract and a map of theme tokens.
+The views are written once, against a small contract of primitive controls. Each
+skin implements only that contract and a map of theme tokens.
 
 ```mermaid
 flowchart TB
@@ -125,9 +126,9 @@ Some properties of the contract:
 - **Menus are data.** A view passes `Menu` a tree of items (action, checkbox,
   radio group, separator, submenu), as the VS Code UI's `MenuItem` already does.
   The skin decides how a submenu is drawn: beside its menu, or covering it with
-  a back row where there is no room, as the VS Code UI's `MenuBack` does. Keyboard
-  and role semantics are fixed by the contract and checked by the conformance
-  suite, whatever the presentation.
+  a back row where there is no room, as the VS Code UI's `MenuBack` does.
+  Keyboard and role semantics are fixed by the contract and checked by the
+  conformance suite, whatever the presentation.
 - **Icons are tokens.** Views name icons from a closed vocabulary that extends
   the core's existing `IconTokenName` and `ControlIcon`. A skin maps each token
   to its library's glyph, as `codiconTokens` and `vscodeControlIcons` do today.
@@ -150,8 +151,8 @@ primitive, plus a theme-token map. The token map covers:
   renderers already receive (`hostTheme`, `RendererTheme`);
 - **type:** families, sizes and weights for body, captions and monospace;
 - **spacing:** the spacing scale and control padding;
-- **density:** control heights and toolbar row height, so the VS Code skin can be
-  as compact as VS Code's own chrome.
+- **density:** control heights and toolbar row height, so the VS Code skin can
+  be as compact as VS Code's own chrome.
 
 The default skin's map comes from today's `projectorPalette` and `theme.css`;
 the VS Code skin's from `vscodeThemeTokens(variables, kind)` over VS Code's
@@ -261,8 +262,8 @@ Undeclared differences are failures.
 
 ### (e) An AGENTS.md rule
 
-AGENTS.md gains one rule, so that agents and contributors apply the
-architecture by default:
+AGENTS.md gains one rule, so that agents and contributors apply the architecture
+by default:
 
 > Features go in views (`packages/host/views/`). Skins hold only primitives and
 > theme tokens. If a view needs a control the contract lacks, extend the
@@ -272,18 +273,18 @@ architecture by default:
 
 1. **Derive the contract from use.** Inventory the controls the default and VS
    Code UIs use today (`packages/host/core/src/ui/components/` and
-   `packages/host/vscode-ui/src/elements.tsx` with `overlay/`), and the
-   controls private hosts' skins use. Write the contract to cover that set, and
-   no more. Add `packages/host/primitives` with the conformance suite.
+   `packages/host/vscode-ui/src/elements.tsx` with `overlay/`), and the controls
+   private hosts' skins use. Write the contract to cover that set, and no more.
+   Add `packages/host/primitives` with the conformance suite.
 2. **Port the default UI's views onto the contract.** The default UI is the most
    complete, read-only views included, so its views become
    `packages/host/views`, rewritten to render through primitives and tokens. Its
    components become the default skin. Behavior is unchanged, and the default
    UI's browser suite (`packages/host/core/browser/`) must pass unchanged.
 3. **Write the skins and switch hosts one at a time.** Write the VS Code skin
-   from `packages/host/vscode-ui`, pass the conformance suite, and switch the
-   VS Code extension's `projectionView` to the shared views with it. Private
-   hosts follow with their own skins, each on its own schedule.
+   from `packages/host/vscode-ui`, pass the conformance suite, and switch the VS
+   Code extension's `projectionView` to the shared views with it. Private hosts
+   follow with their own skins, each on its own schedule.
 4. **Delete the old views.** Remove the duplicated views from
    `packages/host/vscode-ui/src/` and the default UI's views from the core
    package, leaving each skin with only its primitives and tokens.
@@ -294,8 +295,8 @@ architecture by default:
 
 ## Open questions
 
-- **Package names and compatibility.** `@githubnext/projections-host/ui` is
-  part of the core package, which the views will depend on, so it cannot simply
+- **Package names and compatibility.** `@githubnext/projections-host/ui` is part
+  of the core package, which the views will depend on, so it cannot simply
   re-export them. Should it become a deprecated entry point that moves to
   `@githubnext/projections-host-views` with the default skin, and should
   `@githubnext/projections-host-vscode` remain as a name for the VS Code skin
@@ -309,8 +310,8 @@ architecture by default:
   toolbar to plan both layouts, or does the contract need control metrics?
 - **Where the conformance suite runs.** Should private hosts' results be
   reported back here, and should a contract change wait for their skins?
-- **Exceptions format.** Should declared skin exceptions share a format with
-  the verification proposal's recorded exceptions?
+- **Exceptions format.** Should declared skin exceptions share a format with the
+  verification proposal's recorded exceptions?
 - **Styling within views.** Views need some layout of their own (grids, gaps,
   stacking). Should that come from tokens alone, or from a minimal layout
   primitive (`Stack`, `Cluster`) in the contract?

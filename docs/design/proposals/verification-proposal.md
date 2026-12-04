@@ -369,9 +369,9 @@ rules:
       '; a skin may depend only on the primitive contract'
 ```
 
-A skin's dependencies on its own component library are external packages, so
-the rule leaves them alone. Development dependencies are outside it too, so a
-skin's tests can use test tooling. Until enforcement ships, the layer table in
+A skin's dependencies on its own component library are external packages, so the
+rule leaves them alone. Development dependencies are outside it too, so a skin's
+tests can use test tooling. Until enforcement ships, the layer table in
 `tools/scripts/check-boundaries/layers.mjs`, which `npm run check:boundaries`
 enforces, holds the same line; once the rule is enforced, the two should agree,
 and a disagreement between them is a defect in one of them.

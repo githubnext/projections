@@ -1416,7 +1416,7 @@ across entities and relationships.
 | Member | Signature | Description |
 |---|---|---|
 | `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
-| `data` | `"data"?: Record<string, Array<Json> \| false \| null \| number \| string \| true \| { [key: string]: Json }>` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
 | `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
 | `id` | `"id": string` |  |
 | `kind` | `"kind": string` |  |
@@ -1453,7 +1453,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | Member | Signature | Description |
 |---|---|---|
 | `entities` | `"entities": Array<Entity>` |  |
-| `metadata` | `"metadata"?: Record<string, Array<Json> \| false \| null \| number \| string \| true \| { [key: string]: Json }>` |  |
+| `metadata` | `"metadata"?: Record<string, Json>` |  |
 | `missingInputs` | `"missingInputs"?: Array<string>` |  |
 | `protocolVersion` | `"protocolVersion": 0` |  |
 | `relationships` | `"relationships": Array<Relationship>` |  |
@@ -2662,7 +2662,7 @@ entity.
 | Member | Signature | Description |
 |---|---|---|
 | `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
-| `data` | `"data"?: Record<string, Array<Json> \| false \| null \| number \| string \| true \| { [key: string]: Json }>` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
 | `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
 | `from` | `"from": string` |  |
 | `id` | `"id": string` |  |

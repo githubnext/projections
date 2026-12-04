@@ -1,7 +1,7 @@
 import {useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {Fact, Facts, Text, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
 import {dataChanges} from './model.js'
 import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Segment, type Side, type Token} from './signature.js'
 
@@ -111,6 +111,37 @@ function valueText(value: unknown): string | undefined {
 }
 
 /**
+ * One field's old value struck through, an arrow, then its new value, as the kit's `ValueChange variant="text"` draws
+ * them. They are marked as parts of the row's change (`data-change-hue`), like the signature's runs. The kit marks its
+ * values as changed items (`data-change`), and the kit's nesting rule would then draw the row as one holding changes, with
+ * its Modified status muted.
+ */
+function FieldChange({before, after, code}: {before: string | undefined; after: string | undefined; code: boolean}) {
+  const label = code ? identifier : {}
+  return (
+    <span className="pk-value-change" data-variant="text">
+      {before !== undefined && (
+        <del className="pk-value-mark" data-change-hue="removed">
+          <span className="sr-only">was </span>
+          <span {...label}>{before}</span>
+        </del>
+      )}
+      {before !== undefined && after !== undefined && (
+        <span className="pk-value-arrow" aria-hidden="true">
+          →
+        </span>
+      )}
+      {after !== undefined && (
+        <ins className="pk-value-mark" data-change-hue="added">
+          <span className="sr-only">{before !== undefined ? ', now ' : 'now '}</span>
+          <span {...label}>{after}</span>
+        </ins>
+      )}
+    </span>
+  )
+}
+
+/**
  * What else changed in a changed declaration, under its signature: each changed `data` field (`dataChanges`) as its
  * path and its old value struck through before the new one, so a change the signature doesn't show (a description, an
  * attribute) is still visible. Its colours follow the row's `emphasis`; an unchanged row (whose values may differ within
@@ -127,12 +158,7 @@ export function DataChanges({row, emphasis}: {row: EntityChange<Entity>; emphasi
         {changes.slice(0, more > 1 ? dataChangeLimit : changes.length).map(change => (
           <Fact key={change.path} label={change.path} emphasis={emphasis}>
             {/* Contract facts are code (types, attributes); other fields, such as a description, are prose. */}
-            <ValueChange
-              variant="text"
-              code={change.path.startsWith('contract.')}
-              before={valueText(change.before)}
-              after={valueText(change.after)}
-            />
+            <FieldChange code={change.path.startsWith('contract.')} before={valueText(change.before)} after={valueText(change.after)} />
           </Fact>
         ))}
       </Facts>

@@ -466,12 +466,18 @@ test('the declaration limit counts what is drawn: declarations outside folds and
 
 test('a name shared in one revision is the readable ID in both, so it does not read as a rename', async () => {
   const use = (id, signature) => ({...declaration(id, signature), label: 'use'})
-  const a = api([use('ts-api:(root):.:use', 'use(): void'), use('ts-api:(root):.%2Fvanilla:use', 'use(): void')])
-  const b = api([use('ts-api:(root):.:use', 'use(force: boolean): void')])
+  const search = {...declaration('tool:search', 'search(): void'), label: 'search'}
+  const a = api([use('ts-api:(root):.:use', 'use(): void'), use('ts-api:(root):.%2Fvanilla:use', 'use(): void'), search])
+  const b = api([use('ts-api:(root):.:use', 'use(force: boolean): void'), {...search, data: {signature: 'search(query: string): void'}}])
   const names = comparisonNames({before: a, after: b})
   assert.equal(names.before.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
   assert.equal(names.after.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
-  const row = rowsOf(render(props(await comparison(a, b), {diff: true})))['ts-api:(root):.:use']
+  // A name no other declaration has is its label, in both revisions, and the row shows no ID.
+  assert.equal(names.before.get('tool:search'), 'search')
+  assert.equal(names.after.get('tool:search'), 'search')
+  const rows = rowsOf(render(props(await comparison(a, b), {diff: true})))
+  assert.doesNotMatch(rows['tool:search'], /class="semantic-id"/u)
+  const row = rows['ts-api:(root):.:use']
   assert.match(row, /class="semantic-id"/u)
   assert.doesNotMatch(row, /<del>ts-api/u, 'no struck-through name')
 })
@@ -493,6 +499,10 @@ test('a modified declaration shows what changed besides its signature', async ()
     render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])])), {diff: true})),
   ).search
   assert.match(plain(row), /description.*Finds code.*Finds code and issues/u)
+  // The values are parts of the row's change (`data-change-hue`), not changed items (`data-change`). A changed item
+  // inside the row would make the kit draw the row as one holding changes, its Modified status muted.
+  assert.match(row, /<del class="pk-value-mark" data-change-hue="removed">/u)
+  assert.doesNotMatch(row, /data-change="/u)
   const same = rowsOf(render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code', [])])), {diff: true}))).search
   assert.doesNotMatch(same, /api-data-changes/u, 'an unchanged row lists nothing more')
   // Null and empty values still read; the facts fade with the row's emphasis.

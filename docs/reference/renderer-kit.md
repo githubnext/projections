@@ -4001,7 +4001,7 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 | `color` | `"color": { (key: string): string }` | A category key's color, as CSS paint; the neutral "other" color for a key the items don't have. |
 | `legend` | `"legend": RendererLegend` | The host's legend: the categories ranked over both revisions. Report it with `useLegend`. |
 | `palette` | `"palette": Palette` | The palette, for anything beyond the color and the legend (`Palette.entry`, `Palette.ranked`). |
-| `swatch` | `"swatch": { (key: string): ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<AwaitedReactNode> \| Promise<ReactNode> \| ReactElement<unknown, recursive> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> }` | A category's color as a dot (`Swatch`). |
+| `swatch` | `"swatch": { (key: string): ReactElement<unknown, string \| { (props: any): Iterable<ReactNode, any, any> \| Promise<AwaitedReactNode> \| Promise<ReactNode> \| ReactElement<unknown, string \| JSXElementConstructor<any>> \| ReactPortal \| bigint \| false \| null \| number \| string \| true \| undefined } \| { new (props: any, context: any): Component<any, any, any> }> }` | A category's color as a dot (`Swatch`). |
 
 ### `ChangeFooter`
 

@@ -63,28 +63,18 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
       })
       .join(', ')}]`
   }
-  /** The declared symbol a type is spelled by, unless it is `expand`, the declaration being written out. */
-  const declaredSymbol = (value: ts.Type, expand: ts.Symbol | undefined): ts.Symbol | undefined => {
-    const named = value.aliasSymbol ?? symbolOf(value)
-    return named && named !== expand && named.name !== '__type' && named.name !== '__object' ? named : undefined
-  }
+  /** A declared symbol, unless it is `expand`, the declaration being written out, or an anonymous type's. */
+  const declaredSymbol = (named: ts.Symbol | undefined, expand: ts.Symbol | undefined): ts.Symbol | undefined =>
+    named && named !== expand && named.name !== '__type' && named.name !== '__object' ? named : undefined
   const declaredIn = (symbol: ts.Symbol, test: (source: ts.SourceFile) => boolean): boolean =>
     (symbol.declarations ?? []).some(declaration => test(declaration.getSourceFile()))
-  /** The symbol a type is always spelled by: exported, from a declaration file, or another package's declared type. */
-  const nameOf = (value: ts.Type, expand: ts.Symbol | undefined): ts.Symbol | undefined => {
-    const named = declaredSymbol(value, expand)
-    return named &&
-      (exported.has(named) ||
-        declaredIn(named, source => source.isDeclarationFile) ||
-        (named.flags & DECLARED && !declaredIn(named, source => local(source.fileName))))
-      ? named
-      : undefined
-  }
-  /** A type alias, interface, class or enum this package declares without exporting: expanded while it is short. */
-  const unexported = (value: ts.Type, expand: ts.Symbol | undefined): ts.Symbol | undefined => {
-    const named = declaredSymbol(value, expand)
-    return named && named.flags & DECLARED ? named : undefined
-  }
+  /** Whether a symbol is always spelled by name: exported, from a declaration file, or another package's declared type. */
+  const spelled = (named: ts.Symbol): boolean =>
+    exported.has(named) ||
+    declaredIn(named, source => source.isDeclarationFile) ||
+    Boolean(named.flags & DECLARED && !declaredIn(named, source => local(source.fileName)))
+  /** Whether a symbol is a type alias, interface, class or enum this package declares without exporting. */
+  const hidden = (named: ts.Symbol): boolean => !spelled(named) && Boolean(named.flags & DECLARED)
   const reference = (value: ts.Type, named: ts.Symbol, next: Trail, recurring = false): string => {
     // An alias takes its own arguments, never those of the type it stands for (`type Names = Array<string>`).
     const arguments_ =
@@ -128,23 +118,35 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     value.flags & ts.TypeFlags.Object && !((value as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped)
       ? object(value, next)
       : printed(value)
+  /** A type cut short where it recurs or nests too deep: by its declaration's name, or the checker's own text. */
+  const cut = (value: ts.Type, next: Trail): string => {
+    const named = declaredSymbol(value.aliasSymbol ?? symbolOf(value), undefined)
+    return named ? reference(value, named, next, true) : printed(value)
+  }
+  /** An unexported declaration's type expanded by `render`, or by name when it recurs or the text runs past the budget. */
+  const budgeted = (value: ts.Type, named: ts.Symbol, seen: Trail, next: Trail, render: (trail: Trail) => string): string => {
+    if (seen.has(named)) return reference(value, named, next)
+    const expanded = render(new Set(next).add(named))
+    return expanded.length > EXPANSION_BUDGET ? reference(value, named, next) : expanded
+  }
   /**
    * A type's text. `seen` holds the types and declared symbols being rendered around it: a type or declaration that
-   * recurs, as a generic's instantiations do (`Observable<Observable<T>>`), is spelled by name instead of expanded.
+   * recurs, as a generic's instantiations do (`Observable<Observable<T>>`), is spelled by name instead of expanded,
+   * and so is any type more than {@link MAX_DEPTH} types deep.
    */
   function type(value: ts.Type, seen: Trail = new Set(), expand?: ts.Symbol): string {
     const next = new Set(seen).add(value)
-    if (seen.has(value)) {
-      const named = value.aliasSymbol ?? symbolOf(value)
-      return named ? reference(value, named, next, true) : 'recursive'
-    }
+    if (seen.has(value) || seen.size > MAX_DEPTH) return cut(value, next)
     const unique = value.flags & ts.TypeFlags.UniqueESSymbol ? symbolOf(value) : undefined
     if (unique) return `typeof ${uniqueSymbolName(unique)}`
-    // An alias names a union or intersection as well as an object: its name is what the declaration says.
-    if (value.aliasSymbol) {
-      const named = nameOf(value, expand)
-      if (named) return reference(value, named, next)
-    }
+    // An alias names a union, intersection, tuple or array as well as an object: its name is what the declaration says.
+    const alias = declaredSymbol(value.aliasSymbol, expand)
+    if (alias && spelled(alias)) return reference(value, alias, next)
+    if (alias && hidden(alias)) return budgeted(value, alias, seen, next, trail => body(value, trail, seen, expand))
+    return body(value, next, seen, expand)
+  }
+  /** A type's text past its alias: its constituents, its literal, its elements, its declaration's name or its members. */
+  function body(value: ts.Type, next: Trail, seen: Trail, expand: ts.Symbol | undefined): string {
     if (value.isUnion()) {
       return value.types
         .map(item => type(item, next))
@@ -162,19 +164,13 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
         .map(item => type(item, next))
         .join(', ')}>`
     }
-    const named = nameOf(value, expand)
-    if (named) return reference(value, named, next)
-    const hidden = unexported(value, expand)
-    if (hidden) {
-      if (seen.has(hidden) || seen.size > MAX_DEPTH) return reference(value, hidden, next)
-      const expanded = structure(value, new Set(next).add(hidden))
-      return expanded.length > EXPANSION_BUDGET ? reference(value, hidden, next) : expanded
-    }
-    // The checker's text bounds its own depth.
-    if (seen.size > MAX_DEPTH) return printed(value)
-    const anonymous = value.flags & ts.TypeFlags.Object ? symbolOf(value) : undefined
-    if (anonymous && seen.has(anonymous)) return printed(value)
-    return structure(value, anonymous ? new Set(next).add(anonymous) : next)
+    const named = declaredSymbol(symbolOf(value), expand)
+    if (named && spelled(named)) return reference(value, named, next)
+    if (named && hidden(named)) return budgeted(value, named, seen, next, trail => structure(value, trail))
+    // Any other object type (an anonymous one, a function's) is expanded; one that recurs gets the checker's text.
+    const own = value.flags & ts.TypeFlags.Object ? symbolOf(value) : undefined
+    if (own && seen.has(own)) return printed(value)
+    return structure(value, own ? new Set(next).add(own) : next)
   }
   return {type, signature, member, typeParameters, returns}
 }

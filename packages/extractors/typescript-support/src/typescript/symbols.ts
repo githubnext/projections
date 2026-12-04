@@ -104,7 +104,9 @@ function spaced(text: string): string {
  * (`__@iterator@123`) holds an id that changes with unrelated edits.
  */
 export function memberName(symbol: ts.Symbol): string {
-  if (!symbol.name.startsWith('__@')) return symbol.name
+  // The compiler escapes a written key that starts `__` (`"__@foo@1"` is `___@foo@1`), so only a symbol key starts `__@`.
+  const escaped = String(symbol.escapedName)
+  if (!escaped.startsWith('__@')) return symbol.name
   const name = ts.getNameOfDeclaration(symbol.declarations?.[0])
   if (name && ts.isComputedPropertyName(name)) {
     return spaced(ts.createPrinter({removeComments: true}).printNode(ts.EmitHint.Unspecified, name, name.getSourceFile()))

@@ -255,14 +255,18 @@ test("members keyed by unique symbols are named by the symbol, never by the comp
     export interface Emitter { [captureRejection]?(error: Error): void }
     export const keyed: Record<typeof captureRejection | typeof Symbol.asyncIterator, number> = null!;
     export const spread = {...keyed, plain: 1};
-    export interface Extended extends Record<typeof captureRejection, number> { own: string }`
+    export interface Extended extends Record<typeof captureRejection, number> { own: string }
+    export interface Written { "__@foo@1": number; "__@foo@2": string }
+    export interface Keys extends Record<typeof First.key | typeof Second.key, number> {}
+    declare namespace First { const key: unique symbol }
+    declare namespace Second { const key: unique symbol }`
   const before = await collectTypeScript(await fixture(t, {'index.ts': source('')}, 'typescript-public-api'))
   // More symbols declared first shift the compiler's ids, which must not change the API.
   const after = await collectTypeScript(
     await fixture(t, {'index.ts': source('declare const a: unique symbol; declare const b: unique symbol;')}, 'typescript-public-api'),
   )
   const text = await canonicalize(before)
-  assert.doesNotMatch(text, /__@/u)
+  assert.doesNotMatch(text, /__@(?:captureRejection|asyncIterator|key)@/u)
   assert.equal(
     stringData(
       before.entities.find(node => node.label === 'spread'),
@@ -278,6 +282,14 @@ test("members keyed by unique symbols are named by the symbol, never by the comp
     'keyed: Record<typeof Symbol.asyncIterator | typeof captureRejection, number>',
   )
   assert.ok(before.entities.some(node => node.label === '[ captureRejection ]' && node.id.includes('Extended')))
+  // A written key that looks like the compiler's is kept, and distinct symbols with one name keep distinct members.
+  const labels = (parent: string): string[] =>
+    before.entities
+      .filter(node => node.kind === 'member' && node.id.includes(`${parent}:`))
+      .map(node => node.label)
+      .toSorted()
+  assert.deepEqual(labels('Written'), ['__@foo@1', '__@foo@2'])
+  assert.deepEqual(labels('Keys'), ['[ key ]', '[ key ]'])
   assert.equal((await compareExtractions(before, after)).changed, false)
 })
 test('recursive generic instantiations are spelled by reference instead of expanded without end', async t => {
@@ -290,6 +302,8 @@ test('recursive generic instantiations are spelled by reference instead of expan
       }
       type Json = string | number | Array<Json> | { [key: string]: Json };
       type Nested = Array<Nested>;
+      type Growing<T> = Array<Growing<Growing<T>>>;
+      export function grow(): Growing<string> { return [] }
       export function watch(): Observable<string> { return null! }
       export function parse(text: string): Json { return text }
       export const nested: Nested = [];
@@ -310,6 +324,7 @@ test('recursive generic instantiations are spelled by reference instead of expan
   )
   assert.equal(signature('parse'), 'parse(text: string): Array<Json> | number | string | { [key: string]: Json }')
   assert.equal(signature('nested'), 'nested: Array<Nested>')
+  assert.equal(signature('grow'), 'grow(): Array<Growing<Growing<string>>>')
   // An alias of a generic type is spelled with its own arguments (none), not the aliased type's.
   assert.equal(signature('names'), 'names(): Names')
 })
@@ -338,13 +353,24 @@ test("another package's declared types are named, and unexported ones expand onl
         interface Settings { base: string; options: RequestOptions; onError(error: Error, attempt: number, options: RequestOptions): boolean;
           hooks: { before: Array<(options: RequestOptions) => void>; after: Array<(options: RequestOptions, body: string) => void> };
           labels: Record<string, string>; level: "debug" | "info" | "warn" | "error"; retry: { limit: number; delay: number; backoff: "linear" | "exponential" } }
-        export function create(settings: Settings, handler: Handler): Small { return {id: 1} }`,
+        type Level = ${Array.from({length: 40}, (_, index) => `"level-${index}"`).join(' | ')};
+        export function create(settings: Settings, handler: Handler): Small { return {id: 1} }
+        export function log(level: Level): void {}`,
     },
     'typescript-public-api',
     {entrypoints: {'.': 'client/index.ts'}},
   )
-  const create = (await collectTypeScript(context)).entities.find(node => node.label === 'create')
+  const state = await collectTypeScript(context)
+  const create = state.entities.find(node => node.label === 'create')
   assert.equal(stringData(create, 'signature'), 'create(settings: Settings, handler: Handler): { "id": number }')
+  // The budget holds for an alias of a union too.
+  assert.equal(
+    stringData(
+      state.entities.find(node => node.label === 'log'),
+      'signature',
+    ),
+    'log(level: Level): void',
+  )
 })
 test('conditional package exports, wildcard subpaths and types are explicit stable entrypoints', async t => {
   const context = await fixture(

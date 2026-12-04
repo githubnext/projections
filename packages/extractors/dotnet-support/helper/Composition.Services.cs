@@ -17,19 +17,6 @@ internal static partial class Composition
         return type.IsGenericType && !type.IsGenericTypeDefinition ? id + "[" + string.Join(",", type.GetGenericArguments().Select(TypeId)) + "]" : id;
     }
 
-    /// <summary>`KeyedService.AnyKey` of the application's DI version, when it has keyed services.</summary>
-    private static object? anyKey;
-
-    private static string KeyId(object? key)
-    {
-        if (key is null) return "null";
-        if (anyKey is not null && ReferenceEquals(key, anyKey)) return "any-key";
-        if (key is Type type) return "type:" + TypeId(type);
-        if (key is not (string or bool or char or byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal or Guid) && !key.GetType().IsEnum)
-            throw new InvalidOperationException($"Service key {key.GetType()} has no supported stable identity. Use a primitive, enum, Guid, or Type key.");
-        return TypeId(key.GetType()) + ":" + Convert.ToString(key, CultureInfo.InvariantCulture);
-    }
-
     /**
      * The container picks a constructor by resolvability, so inference has to use the
      * same rule rather than guessing: the greediest public constructor whose every
@@ -59,7 +46,8 @@ internal static partial class Composition
      */
     private static (string Service, bool Collection)? DependencyTarget(ParameterInfo parameter, HashSet<string> registered)
     {
-        var key = ServiceKeyOf(parameter);
+        // A key without a stable identity matches no recorded service.
+        if (ServiceKeyOf(parameter) is not { } key) return null;
         var type = parameter.ParameterType;
         var collection = type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>);
         var requested = collection ? type.GetGenericArguments()[0] : type;
@@ -79,6 +67,7 @@ internal static partial class Composition
         var ordinals = new Dictionary<string, int>();
         var constructed = new Dictionary<string, Type>();
         var registered = new HashSet<string>();
+        var skipped = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var descriptor in services)
         {
             var descriptorType = descriptor.GetType();
@@ -89,7 +78,12 @@ internal static partial class Composition
             var keyed = Read("IsKeyedService") is true;
             var serviceType = (Type)Read("ServiceType")!;
             var lifetime = Read("Lifetime")!.ToString();
-            var key = keyed ? KeyId(Read("ServiceKey")) : "unkeyed";
+            var serviceKey = keyed ? Read("ServiceKey") : null;
+            if ((keyed ? KeyId(serviceKey) : "unkeyed") is not { } key)
+            {
+                skipped.Add($"{TypeId(serviceType)} keyed by {TypeId(serviceKey!.GetType())}");
+                continue;
+            }
             var service = $"service:{TypeId(serviceType)}:{key}";
             if (!ordinals.TryGetValue(service, out var ordinal))
                 graph.Add(service, "service", serviceType.ToString(), new() { ["type"] = TypeId(serviceType), ["key"] = key });
@@ -147,6 +141,7 @@ internal static partial class Composition
             "Constructor dependencies are derived by applying the container's own constructor selection to type registrations; factory, instance and open generic registrations contribute no dependency edges.",
         };
         if (unresolved.Count > 0) graph.Metadata["unconstructableImplementations"] = unresolved.ToArray();
+        if (skipped.Count > 0) graph.Metadata["unidentifiedKeyedRegistrations"] = skipped.ToArray();
         return graph;
     }
 }

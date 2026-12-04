@@ -86,7 +86,7 @@ pub(super) fn changes(runner: &Runner, root: &Path, last: usize, since: &str) ->
     }
     let mut args = vec!["log", "-z", "--no-walk=unsorted", LOG_FORMAT];
     args.extend(picked.iter().map(String::as_str));
-    Ok(parse_log(&runner.git_text(root, &args)?))
+    Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
 }
 
 /// How many changes a `--since` window holds, for the note that says how sparsely it was swept.

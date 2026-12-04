@@ -18,16 +18,56 @@ fn the_cache_drops_its_oldest_extractions_first() {
 
 #[test]
 fn pull_request_numbers_come_from_messages() {
-    assert_eq!(number("Merge pull request #42 from acme/feature"), Some(42));
-    assert_eq!(number("Add exports (#17)"), Some(17));
-    assert_eq!(number("Run reports earlier"), None);
+    assert_eq!(number("Merge pull request #42 from acme/feature", true), Some(42));
+    assert_eq!(number("Add exports (#17)", false), Some(17));
+    assert_eq!(number("Run reports earlier", false), None);
+    // Only the merged pull request counts, never one or an issue the title mentions.
+    assert_eq!(number("Fix the proxy (regression from #8284) (#8400)", false), Some(8400));
+    assert_eq!(number("issue #2584: keep owners sorted", false), None);
+    assert_eq!(number("Revert \"Add exports (#17)\"", false), None);
+    assert_eq!(number("Revert \"Add exports (#17)\" (#19)", false), Some(19));
+    assert_eq!(number("Close #12 and #13", false), None);
+    assert_eq!(number("Merge pull request #42", true), Some(42));
+    assert_eq!(number("Merge pull request #x from acme/feature", true), None);
+    // A squash merge of a pull request titled like a merge commit is the squash's pull request.
+    assert_eq!(number("Merge pull request #42 from acme/feature (#99)", false), Some(99));
+    // A merge of GitHub's pull ref, by exactly that shape; other branch names are no pull request.
+    assert_eq!(number("Merge remote-tracking branch 'upstream/pull/7156'", true), Some(7156));
+    assert_eq!(number("Merge remote-tracking branch 'origin/pull/12' into main", true), Some(12));
+    assert_eq!(number("Merge remote-tracking branch 'origin/pull/12-fix'", true), None);
+    assert_eq!(number("Merge remote-tracking branch 'origin/feature/pull/12'", true), None);
+    assert_eq!(number("Merge remote-tracking branch 'pull/12'", true), None);
+    assert_eq!(number("Merge remote-tracking branch 'origin/pull/12' and more", true), None);
+    assert_eq!(number("Merge remote-tracking branch 'upstream/pull/7156'", false), None);
 }
 
 #[test]
 fn merged_pull_requests_are_titled_by_their_own_title() {
-    assert_eq!(super::title("Merge pull request #4 from a/b", "Add posts\n\nMore"), "Add posts");
-    assert_eq!(super::title("Merge pull request #4 from a/b", ""), "Merge pull request #4 from a/b");
-    assert_eq!(super::title("Add posts (#4)", "Body"), "Add posts (#4)");
+    let none = || None;
+    assert_eq!(
+        super::title("Merge pull request #4 from a/b", "Add posts\n\nMore", true, none),
+        "Add posts"
+    );
+    assert_eq!(
+        super::title("Merge pull request #4 from a/b", "", true, none),
+        "Merge pull request #4 from a/b"
+    );
+    assert_eq!(super::title("Add posts (#4)", "Body", false, none), "Add posts (#4)");
+    // A merge that says only what it merged is titled by the commit it merged in.
+    let merged = || Some("Fix the layer switcher\n".to_owned());
+    assert_eq!(
+        super::title("Merge remote-tracking branch 'upstream/pull/7156'", "", true, merged),
+        "Fix the layer switcher"
+    );
+    assert_eq!(
+        super::title("Merge pull request #4 from a/b", "Add posts", true, merged),
+        "Add posts"
+    );
+    // A merge titled in words keeps its title.
+    assert_eq!(
+        super::title("Merge authentication and billing fixes", "", true, merged),
+        "Merge authentication and billing fixes"
+    );
 }
 
 #[test]
@@ -146,6 +186,31 @@ fn a_failure_is_said_in_the_extractor_s_own_words() {
         "stderr": "warming up\nDuplicate workspace package name \"superego\"\n\n"});
     assert_eq!(super::failure_reason(&cell), "Duplicate workspace package name \"superego\"");
     assert_eq!(super::failure_reason(&json!({"error": "Timed out"})), "Timed out");
+    // What went wrong, not where: a .NET helper's exception ends with its stack trace.
+    let stderr = [
+        "System.InvalidOperationException: Source generation failed:",
+        "error CS8785: Generator 'ValueObjectGenerator' failed to generate source.",
+        "   at Projections.Dotnet.PublicApi.Compile(Arguments arguments)",
+        "--- End of stack trace from previous location ---",
+        "   at Projections.Dotnet.Program.Main(String[] args)",
+    ]
+    .join("\n");
+    let cell = json!({"status": "failed", "stderr": stderr});
+    assert_eq!(
+        super::failure_reason(&cell),
+        "error CS8785: Generator 'ValueObjectGenerator' failed to generate source."
+    );
+    // A trace longer than the stderr a cell keeps: its tail starts inside a frame, so the runner's error says why.
+    let frames: String = (0..60)
+        .map(|step| format!("   at Projections.Dotnet.Generator.Step{step:03}(String[] args)\n"))
+        .collect();
+    let stderr = super::run::tail(&format!("error CS8785: the generator failed.\n{frames}"), 2048);
+    assert!(stderr.starts_with('…') && !stderr.contains("CS8785"), "{stderr}");
+    let cell = json!({"status": "failed", "error": "Extractor dotnet-public-api exited with exit status: 1", "stderr": stderr});
+    assert_eq!(
+        super::failure_reason(&cell),
+        "Extractor dotnet-public-api exited with exit status: 1"
+    );
 }
 
 #[test]
@@ -270,4 +335,98 @@ fn a_window_is_swept_at_evenly_spaced_changes_newest_and_oldest_included() {
     assert_eq!(picked(3, 20), ["0", "1", "2"]);
     assert_eq!(picked(10, 1), ["0"]);
     assert_eq!(picked(101, 100).len(), 100);
+}
+
+#[cfg(unix)]
+#[test]
+fn recording_a_sweep_keeps_the_cache_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let base = home.path().join("projections");
+    super::record_at(&base.join("sweeps").join("repository.json"), 20, None).unwrap();
+    for directory in [&base, &base.join("sweeps")] {
+        let mode = std::fs::metadata(directory).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700, "{}", directory.display());
+    }
+    // The helpers that unpack later accept the base the record created.
+    crate::cache::private_directory(&base).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let sweeps = home.path().join("projections").join("sweeps");
+    let record = sweeps.join("repository.json");
+    super::record_at(&record, 20, None).unwrap();
+    // As a sweep under umask 002 left it before records were private.
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o775)).unwrap();
+    let error = format!("{:#}", super::record_at(&record, 50, None).unwrap_err());
+    assert!(error.contains("Cannot record this sweep's range for `adopt`"), "{error}");
+    assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
+    std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
+    super::record_at(&record, 50, None).unwrap();
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50}"#);
+}
+
+#[test]
+fn a_history_without_pull_request_numbers_says_it_looks_rebase_merged() {
+    let change = |number: Option<u64>, kind: &'static str| super::Change {
+        before: "a".repeat(40),
+        after: "b".repeat(40),
+        title: "Fix the parser".into(),
+        number,
+        kind,
+        date: "2026-12-01T00:00:00Z".into(),
+    };
+    let rebased = vec![change(None, "commit"); 3];
+    let note = super::history_note(&rebased).unwrap();
+    assert!(
+        note.starts_with("None of these 3 commits ends with the pull request that merged it (`(#N)`), so this branch looks rebase-merged"),
+        "{note}"
+    );
+    // Squash merges and merge commits name theirs; one change is too few to tell.
+    assert_eq!(super::history_note(&[change(Some(12), "commit"), change(None, "commit")]), None);
+    assert_eq!(super::history_note(&[change(None, "merge"), change(None, "merge")]), None);
+    assert_eq!(super::history_note(&[change(None, "commit")]), None);
+}
+
+#[test]
+fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
+    let repository = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_COUNT", "0")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Start"]);
+    git(&["checkout", "-q", "-b", "pull/7156"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Fix the layer switcher"]);
+    git(&["checkout", "-q", "main"]);
+    // Another change lands on main after the pull request's commit: the newest commit that isn't a merge.
+    git(&["commit", "-q", "--allow-empty", "-m", "Localisation updates (#7150)"]);
+    git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "pull/7156",
+        "-m",
+        "Merge remote-tracking branch 'upstream/pull/7156'",
+    ]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    assert_eq!(super::merge_title(&runner, root, "HEAD").as_deref(), Some("Fix the layer switcher"));
+    assert_eq!(super::merge_title(&runner, root, "HEAD~1"), None);
+    let changes = super::changes(&runner, root, 1).unwrap();
+    assert_eq!(changes[0].number, Some(7156));
+    assert_eq!(changes[0].title, "Fix the layer switcher");
 }

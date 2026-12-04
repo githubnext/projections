@@ -177,7 +177,9 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                 Vec::new()
             } else {
                 let changes = crate::sweep::changes(&runner, &root, last, None)?;
-                crate::sweep::record(&runner, last, None);
+                if let Err(error) = crate::sweep::record(&runner, last, None) {
+                    eprintln!("projections: warning: {error:#}");
+                }
                 changes
             };
             // Each pair at its commits; one that doesn't name commits here is left out.

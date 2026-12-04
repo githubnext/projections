@@ -20,3 +20,26 @@ test('the starter renderer states change status in words, only while changes are
   await stage.seek(1)
   await expect(payments).toHaveText('')
 })
+
+test('the starter renderer lays out only what the Changes scope shows', async ({page, inspector}) => {
+  // The split's changes, without the unchanged Orders service and the call to it.
+  const changes = [
+    'service:checkout',
+    'service:billing',
+    'service:payments',
+    'job:fraud',
+    'calls:checkout->billing',
+    'calls:checkout->payments',
+    'calls:payments->fraud',
+  ]
+  const stage = await openStage(page, inspector, {
+    scenario: 'renderer/split',
+    comparisonMode: 'diff',
+    filter: {query: '', changesOnly: true, ids: null, scope: changes},
+  })
+  const card = (id: string) => stage.frame.locator(`[data-entity-id="${id}"]`)
+  await expect(card('service:payments')).toBeVisible()
+  await expect(card('service:orders')).toHaveCount(0)
+  await stage.filter({query: '', changesOnly: false, ids: null, scope: null})
+  await expect(card('service:orders')).toBeVisible()
+})

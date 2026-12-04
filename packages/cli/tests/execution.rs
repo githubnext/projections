@@ -1734,3 +1734,64 @@ fn build_outputs_are_unavailable_where_nothing_produced_them() {
     assert_eq!(projections_cli::runtime::diagnostic_code(&error), "BUILD_OUTPUTS_UNAVAILABLE");
     assert!(format!("{error:#}").contains("no file matches ignored/*.txt"), "{error:#}");
 }
+
+#[test]
+fn a_build_output_added_while_the_extractor_runs_makes_the_extraction_stale() {
+    let (repository, _) = with_build_outputs();
+    let added = repository.path().join("ignored/added.txt");
+    fs::write(
+        repository.path().join(".projections/adds.json"),
+        serde_json::to_vec(&json!({"id":"adds","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",format!("printf more > '{}'; printf '%s' '{EXTRACTION}'", added.display())]},
+            "execution":{"buildOutputs":["ignored/*.txt"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let runner = repository.runner();
+    // The glob matched one file when it started, and two when it finished.
+    let document = runner.show("adds", "working-tree", None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "stale");
+    assert_eq!(execution["buildOutputs"].as_array().unwrap().len(), 1);
+    // Run again, it rewrites the same bytes: nothing changed.
+    let document = runner.show("adds", "working-tree", None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "exact");
+    assert_eq!(execution["buildOutputs"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn rebuilt_build_outputs_change_the_working_identity_and_the_watched_state() {
+    let (repository, _) = with_build_outputs();
+    // A built-in needs no trust to say whether its result is current.
+    let runner = Runner::new(repository.path().into(), false);
+    let observe = || {
+        (
+            runner.working_identity("outputs").unwrap(),
+            projections_cli::workspace::state(&runner, repository.path())["working-tree"].clone(),
+        )
+    };
+    let (identity, mut state) = observe();
+    assert_eq!(
+        identity["buildOutputs"],
+        json!([{"path": "ignored/report.txt", "sha256": sha256("built")}])
+    );
+    assert!(runner.working_identity("files").unwrap().get("buildOutputs").is_none());
+    let mut identities = vec![identity["buildOutputs"].clone()];
+    let ignored = repository.path().join("ignored");
+    for change in ["rebuilt", "added", "removed"] {
+        match change {
+            "rebuilt" => fs::write(ignored.join("report.txt"), "rebuilt"),
+            "added" => fs::write(ignored.join("other.txt"), "other"),
+            _ => fs::remove_file(ignored.join("report.txt")),
+        }
+        .unwrap();
+        let (now, now_state) = observe();
+        // Git ignores them, so the tree is the same.
+        assert_eq!(now["tree"], identity["tree"], "{change}");
+        assert!(!identities.contains(&now["buildOutputs"]), "{change}: {}", now["buildOutputs"]);
+        assert_ne!(now_state, state, "{change}");
+        identities.push(now["buildOutputs"].clone());
+        state = now_state;
+    }
+}

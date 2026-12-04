@@ -83,7 +83,7 @@ impl Runner {
             return Ok(document);
         }
         // Upstream extractions run (or come from the cache) before this extractor is placed.
-        let upstream = self.upstream(examined, definition, program)?;
+        let (upstream, upstream_runs) = self.upstream_runs(examined, definition, program)?;
         let mut placement = self.place(examined, program, definition, files_only)?;
         placement.build_outputs = self.build_outputs(examined, definition, &mut placement)?;
         let argv = self.extractor_argv(definition, program, &placement)?;
@@ -110,7 +110,13 @@ impl Runner {
                 "The working tree changed while the extractor ran, so this extraction may describe neither version; extract again.".into(),
             );
         }
-        self.check_build_outputs(&mut placement)?;
+        self.check_build_outputs(definition, &mut placement);
+        if super::build_outputs::upstream_changed(&upstream_runs, &placement.build_outputs) {
+            placement.fidelity = "stale";
+            placement.limitations.push(
+                "An upstream extraction's inputs changed while it or this extractor ran, so this extraction may describe neither version; extract again.".into(),
+            );
+        }
         let mut document = self.extraction_document(
             examined,
             program,

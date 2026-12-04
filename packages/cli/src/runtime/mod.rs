@@ -23,6 +23,7 @@ mod temporary;
 mod upstream;
 
 pub use batch::{DefinitionChoice, batch_document};
+pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
 pub use definitions::invalid_summary;

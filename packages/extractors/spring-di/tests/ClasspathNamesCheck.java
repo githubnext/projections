@@ -12,7 +12,7 @@ import java.util.Collections;
  * {@code jar:} URL {@link Path#toUri()} gives. src/tests.rs runs it with a directory and a jar whose paths contain spaces
  * and characters the class loader encodes differently from {@link Path#toUri()}.
  */
-final class ClasspathNamesCheck {
+public final class ClasspathNamesCheck {
     public static void main(String[] args) throws Exception {
         ClasspathNames names = ClasspathNames.ofRuntime();
         for (URL url : Collections.list(ClassLoader.getSystemClassLoader().getResources("messages.properties"))) {

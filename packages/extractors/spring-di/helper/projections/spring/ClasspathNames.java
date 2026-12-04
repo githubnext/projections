@@ -30,7 +30,10 @@ final class ClasspathNames {
         this.replacements = replacements;
     }
 
-    /** The entries of this JVM's runtime classpath: the application's class and resource directories, its modules and its dependencies. */
+    /**
+     * The entries of {@code java.class.path}: the application's class and resource directories, and the jars or
+     * directories of its build's other modules (Gradle subprojects, Maven modules) and of its dependencies.
+     */
     static ClasspathNames ofRuntime() {
         List<Path> entries = new ArrayList<>();
         for (String entry : System.getProperty("java.class.path", "").split(File.pathSeparator)) {

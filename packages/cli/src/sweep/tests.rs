@@ -227,6 +227,17 @@ fn a_sweep_counts_its_failed_extractions() {
 }
 
 #[test]
+fn only_timeouts_on_consecutive_revisions_run_together() {
+    let run = |revisions: &[usize], index| super::run::consecutive(&revisions.iter().copied().collect(), index);
+    assert_eq!(run(&[0, 1, 2], 2), 3);
+    // Revisions finishing out of order still make a run once the middle one does.
+    assert_eq!(run(&[0, 2, 1], 1), 3);
+    assert_eq!(run(&[0, 2, 4, 6], 4), 1);
+    assert_eq!(run(&[0, 1, 3, 4], 3), 2);
+    assert_eq!(run(&[1], 0), 0, "a revision that didn't time out runs nothing");
+}
+
+#[test]
 fn a_change_that_only_moves_versions_is_told_apart() {
     let document = |reference: &str, version: &str| {
         json!({"extraction": {"entities": [

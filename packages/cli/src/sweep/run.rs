@@ -3,7 +3,7 @@
 //! the shared cache, and each change's cells reported as soon as both of its
 //! revisions are done.
 
-use super::{Cache, Cell, Change, Request};
+use super::{CONSECUTIVE_TIMEOUTS, Cache, Cell, Change, Request};
 use crate::{
     artifact,
     runtime::{Prepared, Runner, TrustRequired},
@@ -20,8 +20,12 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?}`,
-/// `stderr` being the end of a failed extractor's stderr.
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?, skipped?}`,
+/// `stderr` being the end of a failed extractor's stderr. With
+/// `stop_on_timeouts`, a projection that timed out on [`CONSECUTIVE_TIMEOUTS`]
+/// consecutive revisions has the rest skipped (their cells `failed` and
+/// `skipped`) and its row reported again once the sweep ends:
+/// `{projection, status: "timedOut", timeouts, skipped, error}`.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<()> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
@@ -41,6 +45,8 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         commits,
         trees,
         failures: Mutex::new(HashMap::new()),
+        stop_on_timeouts: request.stop_on_timeouts,
+        timeouts: Mutex::new(HashMap::new()),
         done: Mutex::new(BTreeSet::new()),
         emitted: Mutex::new(BTreeSet::new()),
         next: AtomicUsize::new(0),
@@ -53,7 +59,9 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         }
         Ok(())
     })
-    .context("The sweep failed")
+    .context("The sweep failed")?;
+    sweep.report_timeouts(on_row);
+    Ok(())
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
@@ -101,8 +109,12 @@ struct Sweep<'a> {
     commits: Vec<String>,
     /// Each revision's Git tree.
     trees: HashMap<String, String>,
-    /// Failures by (projection, commit), for this sweep only: `{error, stderr?}`.
+    /// Failures by (projection, commit), for this sweep only: `{error, stderr?, skipped?}`.
     failures: Mutex<HashMap<(String, String), Value>>,
+    /// Whether a projection that keeps timing out has its other revisions skipped.
+    stop_on_timeouts: bool,
+    /// Each projection's timeouts, by projection.
+    timeouts: Mutex<HashMap<String, Timeouts>>,
     /// Revisions every projection has finished.
     done: Mutex<BTreeSet<String>>,
     /// Changes whose cells were reported, by index.
@@ -132,20 +144,22 @@ impl Sweep<'_> {
             let Some(commit) = self.commits.get(index) else {
                 return Ok(());
             };
-            if !self.extract(commit) {
+            if !self.extract(index, commit) {
                 return Ok(());
             }
             self.emit(commit);
         }
     }
 
-    /// Extracts `commit` for every projection the cache lacks it for,
-    /// recording failures. False when the sweep was cancelled meanwhile.
-    fn extract(&self, commit: &str) -> bool {
+    /// Extracts `commit`, the `index`th revision, for every projection the
+    /// cache lacks it for, recording failures and skipping projections that
+    /// stopped on timeouts. False when the sweep was cancelled meanwhile.
+    fn extract(&self, index: usize, commit: &str) -> bool {
         let missing: Vec<&(String, Prepared)> = self
             .prepared
             .iter()
             .filter(|(_, definition)| self.cache.get(&self.key(definition, commit)).is_none())
+            .filter(|(id, _)| !self.skipped(id, commit))
             .collect();
         if missing.is_empty() {
             return true;
@@ -165,12 +179,71 @@ impl Sweep<'_> {
             if self.cancelled() {
                 return false;
             }
+            if self.skipped(id, commit) {
+                continue;
+            }
             match local.detached().extract_captured(&captured, definition) {
                 Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
-                Err(error) => self.fail(id, commit, failure(&error)),
+                Err(error) => {
+                    let failure = failure(&error);
+                    if self.stop_on_timeouts && timed_out(&error) {
+                        self.timed_out(id, index, &failure);
+                    }
+                    self.fail(id, commit, failure);
+                }
             }
         }
         true
+    }
+
+    /// Records that `id` timed out on the `index`th revision, stopping it once
+    /// that makes [`CONSECUTIVE_TIMEOUTS`] consecutive revisions.
+    fn timed_out(&self, id: &str, index: usize, failure: &Value) {
+        let mut timeouts = self.timeouts.lock().unwrap();
+        let timeouts = timeouts.entry(id.to_owned()).or_default();
+        timeouts.revisions.insert(index);
+        timeouts
+            .first
+            .get_or_insert_with(|| failure["error"].as_str().unwrap_or_default().to_owned());
+        timeouts.stopped |= consecutive(&timeouts.revisions, index) >= CONSECUTIVE_TIMEOUTS;
+    }
+
+    /// Whether `id` stopped on timeouts, recording `commit` as skipped for it if so.
+    fn skipped(&self, id: &str, commit: &str) -> bool {
+        let mut timeouts = self.timeouts.lock().unwrap();
+        let Some(timeouts) = timeouts.get_mut(id).filter(|timeouts| timeouts.stopped) else {
+            return false;
+        };
+        let error = format!("Skipped: it timed out on {CONSECUTIVE_TIMEOUTS} consecutive revisions before this one");
+        let mut failures = self.failures.lock().unwrap();
+        if failures
+            .insert((id.to_owned(), commit.to_owned()), json!({"error": error, "skipped": true}))
+            .is_none()
+        {
+            timeouts.skipped += 1;
+        }
+        true
+    }
+
+    /// Reports the row of each projection that stopped on timeouts again, as `timedOut`.
+    fn report_timeouts(&self, on_row: &(dyn Fn(Value) + Sync)) {
+        let timeouts = self.timeouts.lock().unwrap();
+        for (id, definition) in &self.prepared {
+            let Some(timeouts) = timeouts.get(id).filter(|timeouts| timeouts.stopped) else {
+                continue;
+            };
+            let skipped = timeouts.skipped;
+            on_row(json!({
+                "projection": id, "status": "timedOut",
+                "requiresTrust": crate::extractors::requires_trust(&definition.definition),
+                "timeouts": timeouts.revisions.len(), "skipped": skipped,
+                "error": format!(
+                    "It timed out on {CONSECUTIVE_TIMEOUTS} consecutive revisions, so its other {skipped} {} skipped. The first: {}",
+                    if skipped == 1 { "was" } else { "were" },
+                    timeouts.first.as_deref().unwrap_or_default()
+                ),
+            }));
+        }
     }
 
     fn fail(&self, id: &str, commit: &str, error: Value) {
@@ -287,14 +360,54 @@ fn masked(item: &Value) -> Value {
     }
 }
 
-/// A failed cell: `error`, and `stderr` when the extractor wrote some.
+/// A failed cell: `error`, `stderr` when the extractor wrote some, and
+/// `skipped` when its projection stopped on timeouts before extracting it.
 fn failed(mut value: Value, failure: Value) -> Cell {
     value["status"] = json!("failed");
     value["error"] = failure["error"].clone();
     if failure["stderr"].is_string() {
         value["stderr"] = failure["stderr"].clone();
     }
+    if failure["skipped"] == true {
+        value["skipped"] = json!(true);
+    }
     Cell { value, comparison: None }
+}
+
+/// What happened to a projection whose row isn't `ready`, in words.
+pub(super) fn outcome(row: &Value) -> &'static str {
+    if row["status"] == "timedOut" { "timed out" } else { "skipped" }
+}
+
+/// One projection's timeouts in a sweep that stops on them.
+#[derive(Default)]
+struct Timeouts {
+    /// The revisions, by index, its extraction timed out on.
+    revisions: BTreeSet<usize>,
+    /// Why it first timed out.
+    first: Option<String>,
+    /// Whether it timed out on [`CONSECUTIVE_TIMEOUTS`] consecutive revisions, so the rest are skipped.
+    stopped: bool,
+    /// Revisions skipped once it stopped.
+    skipped: usize,
+}
+
+/// Whether an extraction failed because its extractor ran past its timeout.
+fn timed_out(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<crate::runtime::ProcessFailure>())
+        .any(crate::runtime::ProcessFailure::timed_out)
+}
+
+/// How many consecutive revisions in `revisions` run through `index`.
+pub(super) fn consecutive(revisions: &BTreeSet<usize>, index: usize) -> usize {
+    if !revisions.contains(&index) {
+        return 0;
+    }
+    let before = (1..=index).take_while(|step| revisions.contains(&(index - step))).count();
+    let after = (1..).take_while(|step| revisions.contains(&(index + step))).count();
+    before + 1 + after
 }
 
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.

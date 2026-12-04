@@ -148,6 +148,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
+                    stop_on_timeouts: false,
                 },
                 &|row| rows.lock().unwrap().push(row),
                 &|cell| {
@@ -253,8 +254,14 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             changes: changes.clone(),
             cache: &cache,
             concurrency: usize::from(args.concurrency),
+            stop_on_timeouts: true,
         },
-        &|row| rows.lock().unwrap().push(row),
+        // A projection that stopped on timeouts is reported again, replacing its ready row.
+        &|row| {
+            let mut rows = rows.lock().unwrap();
+            rows.retain(|kept: &Value| kept["projection"] != row["projection"]);
+            rows.push(row);
+        },
         &|cell| {
             let mut cells = cells.lock().unwrap();
             cells.push(cell.value);
@@ -263,6 +270,14 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     )?;
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     progress.finish(!cells.is_empty());
+    for row in rows.iter().filter(|row| row["status"] == "timedOut") {
+        eprintln!(
+            "projections: warning: {} timed out on {} consecutive revisions, so the sweep skipped its other {}: raise its execution.timeoutMs to sweep it",
+            row["projection"].as_str().unwrap_or_default(),
+            sweep::CONSECUTIVE_TIMEOUTS,
+            row["skipped"]
+        );
+    }
     if args.json {
         // Rows best signal first, each ready one with its signal.
         let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>())

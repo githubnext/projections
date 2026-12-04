@@ -160,7 +160,7 @@ mod tests {
         ]
         .map(str::to_owned)
         .into();
-        let descriptor = crate::collectors::catalog()["extractors"]
+        let descriptor = crate::extractors::catalog()["extractors"]
             .as_array()
             .unwrap()
             .iter()

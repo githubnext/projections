@@ -84,9 +84,9 @@ installation for both revisions while their lockfiles match the working
 checkout's, so upgrading TypeScript in the working checkout does not create
 spurious changes between them; upgrading the installed compiler between
 separately saved extractions can, and so can comparing a commit that installs
-its own packages (another TypeScript) with one that borrows the checkout's. Output is identical across 5.0, 5.4,
-5.9, 6.0 and TypeScript 7 with `@typescript/typescript6` for the qualification
-fixture.
+its own packages (another TypeScript) with one that borrows the checkout's.
+Output is identical across 5.0, 5.4, 5.9, 6.0 and TypeScript 7 with
+`@typescript/typescript6` for the qualification fixture.
 
 `nestjs-di` additionally uses the repository's own **`@nestjs/core`** (9.3 or
 newer), resolved the same way, and loads the application with it; see

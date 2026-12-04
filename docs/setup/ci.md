@@ -186,9 +186,9 @@ differently:
   labelled _approximate_ (listing which lockfiles differ) when they don't. Build
   output isn't copied over. If you declare
   [prepare steps](../runner/environments.md), the copy runs them instead to
-  produce a clean install for each extracted commit. TypeScript projections
-  (and custom extractors that Node or Bun runs) don't need them for this: when
-  a commit's JavaScript lockfile differs from the checkout's, the copy installs
+  produce a clean install for each extracted commit. TypeScript projections (and
+  custom extractors that Node or Bun runs) don't need them for this: when a
+  commit's JavaScript lockfile differs from the checkout's, the copy installs
   that commit's own packages with scripts disabled, using the package manager's
   cache, and falls back to the job's installation, labelled _approximate_, if
   the install fails (see
@@ -201,8 +201,8 @@ branch also changed them). If a pull request edits a lockfile and its merge base
 has no cached artifact, the base is labelled _approximate_ rather than
 triggering a fresh install (except for TypeScript projections, which install
 it); declare prepare steps if you'd rather pay for that install than see the
-label. On a push, the checkout already is the target
-commit, so it's extracted in place with everything the job set up.
+label. On a push, the checkout already is the target commit, so it's extracted
+in place with everything the job set up.
 
 ## How it compares
 

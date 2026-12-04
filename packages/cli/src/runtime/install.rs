@@ -265,7 +265,9 @@ mod tests {
         assert!(reads_node_packages(&json!({"extractor": "nestjs-di"})));
         assert!(!reads_node_packages(&json!({"extractor": "cargo-dependencies"})));
         assert!(reads_node_packages(&json!({"extractor": {"command": ["node", "extract.mjs"]}})));
-        assert!(reads_node_packages(&json!({"extractor": {"command": ["/usr/local/bin/bun", "extract.ts"]}})));
+        assert!(reads_node_packages(
+            &json!({"extractor": {"command": ["/usr/local/bin/bun", "extract.ts"]}})
+        ));
         assert!(!reads_node_packages(&json!({"extractor": {"command": ["python3", "extract.py"]}})));
     }
 

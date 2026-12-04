@@ -88,9 +88,9 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   your checkout's installed packages, while workspace source files always come
   from the revision being extracted. With `--trust`, a past commit whose
   JavaScript lockfile differs from your checkout's installs its own packages in
-  a workspace, with scripts disabled, so a package it imports that you no
-  longer install still resolves; if that install fails, it borrows your
-  checkout's and is labelled approximate (see
+  a workspace, with scripts disabled, so a package it imports that you no longer
+  install still resolves; if that install fails, it borrows your checkout's and
+  is labelled approximate (see
   [Node packages a commit installs itself](../../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 Each export becomes an `export` entity (or `type` for interfaces and type
@@ -224,8 +224,8 @@ for the complete rule list.
   position.
 - Both revisions in a comparison use the same installed TypeScript compiler
   while their lockfiles match your checkout's, so bumping TypeScript in a PR
-  won't create false diffs. A commit that installs its own packages uses its
-  own compiler, which can print an unchanged type differently. Comparing saved
+  won't create false diffs. A commit that installs its own packages uses its own
+  compiler, which can print an unchanged type differently. Comparing saved
   extractions produced by different TypeScript versions can add formatting
   noise, since compiler versions print some types differently.
 - Project references aren't built; the extractor reads their sources instead.

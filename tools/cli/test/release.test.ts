@@ -113,6 +113,25 @@ test('setting the version changes every shipped manifest, their dependencies and
   }
 })
 
+test("setting the version moves the agent prompts' links pinned to the release's tag", () => {
+  const root = repository()
+  try {
+    const base = 'https://github.com/githubnext/projections/blob/'
+    mkdirSync(join(root, 'docs/agents'), {recursive: true})
+    writeFileSync(
+      join(root, 'docs/agents/explore.md'),
+      `Install it: ${base}v0.1.0/docs/agents/install.md. See ${base}main/docs/setup/quick-start.md and ${base}v0.1.01/x.md.\n`,
+    )
+    assert.ok(setReleaseVersion(root, '0.2.0').includes('docs/agents/explore.md'))
+    assert.equal(
+      read(root, 'docs/agents/explore.md'),
+      `Install it: ${base}v0.2.0/docs/agents/install.md. See ${base}main/docs/setup/quick-start.md and ${base}v0.1.01/x.md.\n`,
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test('a shipped manifest, dependency or lockfile that disagrees is a problem', () => {
   const root = repository()
   try {

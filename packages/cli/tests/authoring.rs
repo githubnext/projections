@@ -590,9 +590,12 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
         .unwrap();
     let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]);
     assert_eq!(go["definition"]["execution"]["environment"], grants);
+    // Type-checking with a cold build cache outlasts the default 30 s.
+    assert_eq!(go["definition"]["execution"]["timeoutMs"], 120000);
     succeed(cli(root, &["adopt", "go-public-api", "--bookmarks", "0"]));
     let written: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api.json")).unwrap()).unwrap();
     assert_eq!(written["execution"]["environment"], grants);
+    assert_eq!(written["execution"]["timeoutMs"], 120000);
 
     // Initializing an existing definition with it keeps the definition's own execution settings.
     fs::write(
@@ -658,6 +661,65 @@ fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_tree
     };
     assert_eq!(adopted("github-actions-jobs-ci"), "github-actions-jobs-ci");
     assert!(adopted("github-actions-jobs-release").is_null());
+}
+
+#[test]
+fn a_candidate_is_shown_and_compared_before_it_is_adopted() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let workflow = "on: push\njobs:\n  build:\n    runs-on: x\n";
+    fs::write(root.join(".github/workflows/ci.yml"), workflow).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        format!("{workflow}  test:\n    runs-on: x\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Test"]);
+
+    let adopt = "github-actions-jobs-ci isn't adopted here; this uses the built-in definition that projections explore proposes";
+    let compared = succeed(cli(root, &["compare", "HEAD~1..HEAD", "-p", "github-actions-jobs-ci"]));
+    assert!(compared.contains(adopt), "{compared}");
+    assert!(compared.contains("Added entity"), "{compared}");
+    let json: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["compare", "HEAD~1..HEAD", "-p", "github-actions-jobs-ci", "--json"],
+    )))
+    .unwrap();
+    assert!(json.to_string().contains(adopt), "{json}");
+    let shown = succeed(cli(root, &["show", "-p", "github-actions-jobs-ci"]));
+    assert!(shown.contains(adopt), "{shown}");
+    // Nothing was written, and an ID that is neither defined nor proposed still fails.
+    assert!(!root.join(".github/projections").exists());
+    let output = cli(root, &["compare", "HEAD~1..HEAD", "-p", "github-actions-jobs-release"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("not defined"));
+
+    // A revision that defines it uses its own definition, without the note, even once the working tree no longer does,
+    // and so does a bare clone, which proposes nothing.
+    succeed(cli(root, &["adopt", "github-actions-jobs-ci", "--bookmarks", "0"]));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Adopt"]);
+    git(root, &["rm", "--quiet", "-r", ".github/projections"]);
+    git(root, &["commit", "--quiet", "-m", "Drop"]);
+    let shown = succeed(cli(root, &["show", "HEAD~1", "-p", "github-actions-jobs-ci"]));
+    assert!(!shown.contains(adopt), "{shown}");
+    let compared = succeed(cli(
+        root,
+        &["compare", "HEAD~2..HEAD~1", "-p", "github-actions-jobs-ci", "--definition", "head"],
+    ));
+    assert!(!compared.contains(adopt), "{compared}");
+    let clones = tempfile::tempdir().unwrap();
+    git(
+        clones.path(),
+        &["clone", "--quiet", "--bare", &root.display().to_string(), "bare.git"],
+    );
+    let bare = clones.path().join("bare.git");
+    let output = cli(&bare, &["show", "HEAD~1", "-p", "github-actions-jobs-ci", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("work tree") && !stderr.contains(adopt), "{stderr}");
 }
 
 fn merge(root: &Path, branch: &str, number: u32, title: &str, change: impl FnOnce()) {
@@ -747,6 +809,77 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     assert_eq!(changes[0]["kind"], "commit");
     assert_eq!(changes[0]["number"], 3);
     assert_eq!(swept["cells"][0]["status"], "changed");
+}
+
+/// Two merges into a prisma schema's repository: #7 changes the schema, #8 only the docs.
+fn swept_repository() -> tempfile::TempDir {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let schema = "model User {\n  id Int @id\n}\n";
+    fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "posts", 7, "Add posts", || {
+        fs::write(
+            root.join("prisma/schema.prisma"),
+            format!("{schema}model Post {{\n  id Int @id\n}}\n"),
+        )
+        .unwrap();
+    });
+    merge(root, "docs", 8, "Write docs", || {
+        fs::write(root.join("README.md"), "# Docs\n").unwrap();
+    });
+    repo
+}
+
+#[test]
+fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
+    let repo = swept_repository();
+    let root = repo.path();
+    let output = cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    succeed(output);
+    assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
+
+    // Adopt looks for bookmarks across the latest sweep's range: here only #8, which didn't change the schema.
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "prisma-schema"]));
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(
+        notes.contains("Bookmarks are from the last 1 changes, matching the latest sweep"),
+        "{notes}"
+    );
+    assert!(notes.contains("showed no change in the last 1 changes"), "{notes}");
+    let adopted: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"],
+    )))
+    .unwrap();
+    assert_eq!(adopted["notes"], json!([]), "{adopted}");
+}
+
+#[test]
+fn a_sweep_of_a_shallow_clone_says_to_fetch_its_history() {
+    let repo = swept_repository();
+    let url = format!("file://{}", repo.path().display());
+    let clones = tempfile::tempdir().unwrap();
+    git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
+    let output = cli(&clones.path().join("one"), &["explore", "--sweep", "-p", "prisma-schema"]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("shallow") && stderr.contains("git fetch --unshallow"), "{stderr}");
+
+    git(clones.path(), &["clone", "--quiet", "--depth", "2", &url, "two"]);
+    let output = cli(&clones.path().join("two"), &["explore", "--sweep", "--json", "-p", "prisma-schema"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(swept["changes"].as_array().unwrap().len(), 1, "{swept}");
+    assert!(
+        swept["notes"][0].as_str().unwrap().contains("only 1 of the last 20 changes"),
+        "{swept}"
+    );
+    assert!(stderr.contains("git fetch --unshallow"), "{stderr}");
 }
 
 /// A sweep whose every extraction failed shows nothing, so it says so and

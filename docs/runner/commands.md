@@ -60,18 +60,24 @@ projections validate /tmp/services.extraction.json
   a quarter of changes (likely structural) appear ahead of those that changed
   more often, those that changed on four in five or more (likely noise), and
   those that never changed, followed by a summary of which are worth a look.
-  Fewer than four changes aren't judged. Use `-p ID` to narrow the sweep, and
-  `--json` to print the `projections.sweep` document with each ready
-  projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or `quiet`),
-  `changed` and `failed` counts. The sweep ends by counting the extractions that
-  failed and giving the first reason, and exits nonzero when every one failed.
+  Fewer than four changes aren't judged. A change that only updates version
+  strings, such as a dependency or action bump, is marked `versionOnly` and
+  doesn't count, so a projection with only bumps is `quiet`. Use `-p ID` to
+  narrow the sweep, and `--json` to print the `projections.sweep` document with
+  each ready projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or
+  `quiet`), `changed`, `versionOnly` and `failed` counts. While running, the
+  sweep writes progress to standard error (one line per change when stderr isn't
+  a terminal). In a shallow clone, it notes how many changes are missing from
+  history and suggests `git fetch --unshallow`. At the end, it prints how many
+  extractions failed and the first reason, exiting nonzero if all failed.
   Projections that run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
-  changes where each moved the most—from a sweep of the last `--last N`
-  changes—to `.projections-bookmarks.json`. Pass `--dry-run` to preview the
-  files without writing them.
+  changes where each moved the most—from a sweep of the last `--last N` changes,
+  by default as many as the latest `explore --sweep` covered (else 20)—to
+  `.projections-bookmarks.json`. Pass `--dry-run` to preview the files without
+  writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,
@@ -336,7 +342,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--theme light\|dark` | `light` | Host theme passed to the renderer. |
 | `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners, shrinking vertically to hug the content up to `--height` (`--frames` keeps every frame at the full viewport size). `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. |
 | `--matte COLOR` | | Card frame only: fills outside the rounded corners with `#rgb` or `#rrggbb` instead of transparency, for image formats without alpha (see animations below). |
-| `--width N`, `--height N` | `1280`, `800` | Viewport dimensions in CSS pixels (64–4096). The stage fills the viewport up to the content's height in card mode; overflowing content is clipped since renderers scroll internally. |
+| `--width N`, `--height N` | `1280`, `800` | Viewport dimensions in CSS pixels (64–4096). In card mode, the image hugs the content. Without `--height`, it grows to fit (up to 4096 CSS pixels and 8192 device pixels) and prints a note if the content still doesn't fit. Passing `--height` sets the maximum height and clips taller content. |
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
 | `--mode animated\|side-by-side\|diff` | the renderer's default | Comparisons only. Without `--mode`, it defaults to the mode the Inspector opens in: the renderer's diff if it supports one, otherwise side by side. Choosing an unsupported mode fails and lists the available modes. |
 | `--progress 0..1` | `1` | Animated comparisons only (implies `--mode animated`): transition progress, from 0 (base) to 1 (head). |
@@ -391,6 +397,7 @@ match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `--browser`. GitHub-hosted runners include Chrome out of the box. Because the
 CLI never disables the browser's sandbox, Chrome will refuse to launch as root
 (such as inside a container)—run the command as a regular user.
+`projections doctor` warns if run as root.
 
 The browser launches with a clean temporary profile, no extensions, sync,
 first-run UI, or background networking, and blocks DNS resolution for every host

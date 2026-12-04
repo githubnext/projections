@@ -160,3 +160,76 @@ fn a_sweep_counts_its_failed_extractions() {
     assert!(super::every_cell_failed(&[cell("failed"), cell("failed")]));
     assert!(!super::every_cell_failed(&[]), "a sweep that ran nothing didn't fail");
 }
+
+#[test]
+fn a_change_that_only_moves_versions_is_told_apart() {
+    let document = |reference: &str, version: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "job:build", "kind": "job", "label": "build",
+             "data": {"steps": {"actions": [{"action": "actions/checkout", "ref": reference}]}}},
+            {"id": "package:left", "kind": "package", "label": "left", "data": {"version": version, "requirement": format!("^{version}")},
+             "evidence": [{"kind": "file", "source": "package.json"}]},
+        ], "relationships": []}})
+    };
+    let modified = |ids: &[&str]| {
+        json!({"comparison": {"changes": ids.iter().map(|id| json!({"collection": "entities", "id": id,
+            "status": "modified", "before": [id], "after": [id]})).collect::<Vec<_>>()}})
+    };
+    let before = document("v4", "1.2.3");
+    let both = modified(&["job:build", "package:left"]);
+    assert!(super::run::version_only(&both, &before, &document("v5", "1.3.0-beta.1")));
+    let pinned = "11bd71901bbe5b1630ceea73d27597364c9af683";
+    assert!(super::run::version_only(
+        &modified(&["job:build"]),
+        &before,
+        &document(pinned, "1.2.3")
+    ));
+    // Anything else that changed, or an item added or removed, is a real change.
+    assert!(!super::run::version_only(
+        &modified(&["job:build"]),
+        &before,
+        &document("main", "1.2.3")
+    ));
+    // A hash in other text is content, not a pin; one after `@` pins an image.
+    let digest = |prefix: &str, hash: &str| format!("{prefix}sha256:{}", hash.repeat(64));
+    let job = modified(&["job:build"]);
+    assert!(!super::run::version_only(
+        &job,
+        &document(&digest("", "a"), "1"),
+        &document(&digest("", "b"), "1")
+    ));
+    assert!(super::run::version_only(
+        &job,
+        &document(&digest("node@", "a"), "1"),
+        &document(&digest("node@", "b"), "1")
+    ));
+    let mut renamed = document("v5", "1.2.3");
+    renamed["extraction"]["entities"][0]["label"] = json!("compile");
+    assert!(!super::run::version_only(&modified(&["job:build"]), &before, &renamed));
+    let added =
+        json!({"comparison": {"changes": [{"collection": "entities", "id": "job:test", "status": "added", "after": ["job:test"]}]}});
+    assert!(!super::run::version_only(&added, &before, &before));
+    assert!(!super::run::version_only(&json!({"comparison": {"changes": []}}), &before, &before));
+
+    // A projection that changed only versions is quiet, saying so, and not worth a look.
+    let cell = |status: &str, versions: bool| json!({"projection": "ci", "status": status, "versionOnly": versions});
+    let cells: Vec<_> = (0..5)
+        .map(|index| cell(if index < 2 { "changed" } else { "unchanged" }, index < 2))
+        .collect();
+    let tally = super::signal::tally("ci", &cells);
+    assert_eq!((tally.changed, tally.versions, tally.judged), (0, 2, 5));
+    assert_eq!(tally.signal, super::signal::Signal::Quiet);
+    assert!(
+        super::signal::note(&tally)
+            .unwrap()
+            .contains("only versions changed on these 5 changes (a dependency or action bump on 2 of them)")
+    );
+    let rows = [json!({"projection": "ci", "status": "ready"})];
+    let ranked = super::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>());
+    let advice = super::signal::advice(&ranked);
+    assert!(
+        advice.contains("Only versions changed (dependency or action bumps): ci."),
+        "{advice}"
+    );
+    assert!(!advice.contains("Worth a look"), "{advice}");
+}

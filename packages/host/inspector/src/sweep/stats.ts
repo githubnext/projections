@@ -6,11 +6,11 @@ export function changeLabel(change: Pick<SweepChange, 'number' | 'after'>): stri
   return change.number === null ? change.after.slice(0, 8) : `#${change.number}`
 }
 
-/** A cell's summary in words: "3 changes, 2 steps". */
-export function cellSummary(cell: Pick<SweepCell, 'status' | 'changes' | 'steps'>): string {
+/** A cell's summary in words: "3 changes, 2 steps", and whether only versions moved. */
+export function cellSummary(cell: Pick<SweepCell, 'status' | 'changes' | 'steps' | 'versionOnly'>): string {
   if (cell.status === 'failed') return 'Failed'
   if (cell.status === 'unchanged') return 'No change'
-  return `${plural(cell.changes ?? 0, 'change')}, ${plural(cell.steps ?? 0, 'step')}`
+  return `${plural(cell.changes ?? 0, 'change')}, ${plural(cell.steps ?? 0, 'step')}${cell.versionOnly ? ', only versions' : ''}`
 }
 
 /** Where a cell opens: the Inspector on that pair, with the working tree's projection code. */
@@ -22,7 +22,10 @@ export function cellHref(cell: Pick<SweepCell, 'projection' | 'before' | 'after'
 export interface ColumnStats {
   /** Changes swept for it so far. */
   swept: number
+  /** Changes it changed on, apart from those where only versions moved. */
   changed: number
+  /** Changes where only versions moved: a dependency or action bump, not a change in what it shows. */
+  versionOnly: number
   failed: number
   /** The median change count among the changes it showed something on. */
   median: number
@@ -35,7 +38,8 @@ const JUDGED_FROM = 4
 
 export function columnStats(projection: string, cells: readonly SweepCell[]): ColumnStats {
   const mine = cells.filter(cell => cell.projection === projection)
-  const changed = mine.filter(cell => cell.status === 'changed')
+  const changed = mine.filter(cell => cell.status === 'changed' && !cell.versionOnly)
+  const versionOnly = mine.filter(cell => cell.status === 'changed' && cell.versionOnly).length
   const counts = changed.map(cell => cell.changes ?? 0).toSorted((a, b) => a - b)
   const middle = Math.floor(counts.length / 2)
   const median = counts.length === 0 ? 0 : counts.length % 2 ? counts[middle]! : (counts[middle - 1]! + counts[middle]!) / 2
@@ -43,18 +47,20 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
   const ratio = judged ? changed.length / judged : 0
   const signal =
     judged < JUDGED_FROM ? 'unknown' : changed.length === 0 ? 'quiet' : ratio >= 0.8 ? 'noisy' : ratio <= 0.25 ? 'rare' : 'steady'
-  return {swept: mine.length, changed: changed.length, failed: mine.length - judged, median, signal}
+  return {swept: mine.length, changed: changed.length, versionOnly, failed: mine.length - judged, median, signal}
 }
 
 /** A column's summary and hint, in words. */
 export function statsText(stats: ColumnStats): {summary: string; hint?: string} {
   const summary = `Changed in ${stats.changed} of ${plural(stats.swept, 'change')}${
     stats.changed ? ` · median ${plural(stats.median, 'change')}` : ''
-  }${stats.failed ? ` · failed on ${stats.failed}` : ''}`
+  }${stats.versionOnly ? ` · only versions on ${stats.versionOnly}` : ''}${stats.failed ? ` · failed on ${stats.failed}` : ''}`
   const hint = {
     noisy: 'Changes on nearly every change; may be noisy',
     rare: 'Rarely changes; shows up for structural work',
-    quiet: "Didn't change here; may not suit this repository",
+    quiet: stats.versionOnly
+      ? 'Only versions changed here (dependency or action bumps)'
+      : "Didn't change here; may not suit this repository",
     steady: undefined,
     unknown: undefined,
   }[stats.signal]
@@ -84,7 +90,9 @@ export function signalCounts(sweep: Pick<Sweep, 'cells' | 'projections'>): Map<s
   )
   const counts = new Map<string, number>()
   for (const cell of sweep.cells) {
-    if (cell.status === 'changed' && !noisy.has(cell.projection)) counts.set(cell.after, (counts.get(cell.after) ?? 0) + 1)
+    if (cell.status === 'changed' && !cell.versionOnly && !noisy.has(cell.projection)) {
+      counts.set(cell.after, (counts.get(cell.after) ?? 0) + 1)
+    }
   }
   return counts
 }

@@ -541,6 +541,55 @@ fn a_saved_document_renders_without_running_extractors_and_failures_are_reported
     assert!(!missing.exists());
 }
 
+/// A card whose content is taller than the viewport grows to fit it without `--height`, up to the tallest image,
+/// which says it cuts the content off; with `--height`, the image keeps that height.
+#[test]
+fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
+    let Some(browser) = prerequisites("snapshot of tall content") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let draw = |count: usize, extra: &[&str]| {
+        for (name, parameter) in [("before.json", ""), ("after.json", "x: number")] {
+            let entities: Vec<_> = (0..count)
+                .map(|index| {
+                    json!({"id": format!("function:f{index}"), "kind": "function", "label": format!("f{index}"),
+                    "data": {"signature": format!("f{index}({}): void", if index % 2 == 0 { parameter } else { "" })}})
+                })
+                .collect();
+            let extraction = json!({"protocolVersion": 0, "schema": "api/v0", "entities": entities, "relationships": []});
+            fs::write(file(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+        }
+        let (before, after, png) = (file("before.json"), file("after.json"), file("drawn.png"));
+        let _ = fs::remove_file(&png);
+        let args = [
+            &["compare", "--before-extraction", &before, "--after-extraction", &after, "-p", "api"][..],
+            &["--width", "640", "--png", &png],
+            extra,
+        ];
+        let drawn = cli(repo.path(), &browser, &args.concat());
+        succeeded(&drawn);
+        (
+            dimensions(&fs::read(&png).unwrap()).1,
+            String::from_utf8_lossy(&drawn.stderr).into_owned(),
+        )
+    };
+    let (grown, notes) = draw(30, &[]);
+    assert!(grown > 800 && !notes.contains("note:"), "{grown} px: {notes}");
+    // Side by side grows to what both panes need in their arrangement, with nothing cut off.
+    let (paired, notes) = draw(12, &["--mode", "side-by-side"]);
+    assert!(paired > 800 && !notes.contains("note:"), "{paired} px: {notes}");
+    let (kept, notes) = draw(30, &["--height", "400"]);
+    assert!(kept == 400 && !notes.contains("note:"), "{kept} px: {notes}");
+    let (tallest, notes) = draw(100, &[]);
+    assert!(
+        tallest == 4096 && notes.contains("more than the tallest snapshot"),
+        "{tallest} px: {notes}"
+    );
+}
+
 /// The default frame is one rounded card, transparent outside its corners; a matte fills them, and `--frame none`
 /// draws the renderer's content alone, edge to edge.
 #[test]
@@ -679,6 +728,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         width: 400,
         height: 300,
         scale: 1.0,
+        grow: false,
         browser: browser.clone(),
         transport,
         timeout: Duration::from_secs(60),
@@ -719,6 +769,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         width: 400,
         height: 300,
         scale: 1.0,
+        grow: false,
         browser: browser.clone(),
         transport: Transport::default(),
         timeout: Duration::from_secs(60),

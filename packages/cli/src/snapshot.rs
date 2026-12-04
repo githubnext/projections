@@ -72,6 +72,9 @@ pub struct Request {
     pub height: u32,
     /// Device pixels per CSS pixel.
     pub scale: f64,
+    /// Lets a card frame whose content asks for more than `height` grow to it, at most the tallest snapshot
+    /// (`hugging::tallest`); otherwise `height` is the most the image is, and a notice says when it cuts the content off.
+    pub grow: bool,
     pub browser: PathBuf,
     pub transport: Transport,
     /// The longest the page may take to become ready.
@@ -192,7 +195,7 @@ fn query(name: &str, value: &str) -> String {
 }
 
 /// Renders the document and returns the PNG. A card frame hugs the renderer's content: the image is as tall as the
-/// card, at most the viewport.
+/// card, at most the viewport, which grows to the content first when the request lets it (`grow`).
 pub async fn render(request: Request) -> Result<Snapshot> {
     render_with(request, &browser::Pool::single_use()).await
 }
@@ -208,13 +211,14 @@ pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<S
     let browsers = browsers.clone();
     let captured = tokio::task::spawn_blocking(move || {
         let (mut browser, page) = open(&options, &browsers)?;
-        let shot = shoot(&mut browser, &page.session, &options.url, &options);
+        let shot = shoot_card(&mut browser, &page.session, &mut options);
         browsers.give(browser, page)?;
         shot
     })
     .await;
     host.close().await;
-    let (png, settled) = captured.context("Snapshot capture task failed")??;
+    let (png, settled, cropped) = captured.context("Snapshot capture task failed")??;
+    notices.extend(cropped);
     if !settled {
         notices.push(UNSETTLED.to_owned());
     }
@@ -306,6 +310,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         height: request.height,
         scale: request.scale,
         hug: false,
+        grow: request.grow,
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -331,6 +336,8 @@ struct Capture {
     scale: f64,
     /// Crops the capture to the card frame's height (the page's `hug`); `--frames` keeps every frame the viewport's size.
     hug: bool,
+    /// Grows a hugging card's page to the height its content asks for (see `hugging::fit`).
+    grow: bool,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -434,6 +441,18 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
     navigate(browser, session, url, deadline)?;
     wait_ready(browser, session, options, deadline)?;
     stable_capture(browser, session, options, deadline)
+}
+
+/// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
+/// for (`hugging::fit`): the PNG, whether two consecutive captures matched, and a notice when the image cuts the
+/// content off.
+fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
+    let deadline = Instant::now() + options.timeout;
+    navigate(browser, session, &options.url, deadline)?;
+    wait_ready(browser, session, options, deadline)?;
+    let cropped = hugging::fit(browser, session, options, deadline)?;
+    let (png, settled) = stable_capture(browser, session, options, deadline)?;
+    Ok((png, settled, cropped))
 }
 
 /// A string-valued expression evaluated in the page.

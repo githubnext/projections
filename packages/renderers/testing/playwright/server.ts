@@ -106,7 +106,13 @@ function backend(command: string, args: string[], cwd: string, env: NodeJS.Proce
     for (const call of pending.values()) call.fail(ended)
     pending.clear()
   }
-  child.once('error', error => end(new Error(`Could not run ${command}: ${error.message}. Pass cli or set PROJECTIONS_CLI.`)))
+  child.once('error', error =>
+    end(
+      new Error(
+        `Could not run ${command}: ${error.message}. Put the projections CLI on PATH, or set PROJECTIONS_CLI to its path (or pass cli).`,
+      ),
+    ),
+  )
   void exited.then(() => end(new Error(`The Projections backend exited: ${diagnostic.trim()}`)))
   child.stdin.on('error', noop)
   const lines = createInterface({input: child.stdout, crlfDelay: Infinity})

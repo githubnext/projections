@@ -7,7 +7,7 @@ This file guides you, a coding agent, to install the Projections CLI on this mac
 ## Your task
 
 1. Check whether it is already installed: `projections --version`. If it prints a version, you are done.
-2. Download the release asset for this platform and verify it, as below. Never skip the verification.
+2. Download and verify the release asset for this platform as described below. Never skip verification. If `gh` fails with HTTP 403, follow “When `gh` gets a 403” to download and verify without a token.
 3. Put it on the PATH as `projections`, in a directory in the person’s home directory unless they ask otherwise.
 4. Verify: `projections --version` prints a version.
 
@@ -53,6 +53,32 @@ gh attestation verify gh-projections-windows-amd64.exe --repo githubnext/project
 (Get-FileHash gh-projections-windows-amd64.exe).Hash.ToLower()
 Get-Content gh-projections-windows-amd64.exe.sha256
 ```
+
+### When `gh` gets a 403
+
+`gh release download` and `gh attestation verify` call the GitHub API with your
+`gh` token. If that token can't access githubnext (for example, because it isn't
+authorized for the organization's SAML single sign-on), both fail with HTTP 403
+even though the repository is public. Signing in again with an authorized token
+fixes this. Otherwise, download the release without a token, fetch its
+attestation bundle from the public API, and verify it offline:
+
+```sh
+asset=gh-projections-darwin-arm64
+base=https://github.com/githubnext/projections/releases/latest/download
+curl -fsSL -O "$base/$asset" -O "$base/$asset.sha256"
+shasum -a 256 --check "$asset.sha256"      # Linux: sha256sum --check
+digest=$(shasum -a 256 "$asset" | cut -d' ' -f1)
+curl -fsSL "https://api.github.com/repos/githubnext/projections/attestations/sha256:$digest" \
+  | jq -c '.attestations[].bundle' > "$asset.jsonl"
+gh attestation verify "$asset" --repo githubnext/projections --bundle "$asset.jsonl"
+```
+
+Don't send a token with these `curl` requests, since one without access gets the
+same 403. With `--bundle`, `gh attestation verify` skips the GitHub API and only
+fetches Sigstore's trust roots. On Windows, run these commands in Git Bash. The
+checksum alone doesn't replace the attestation: the `.sha256` file comes from
+the same release as the executable, so it only catches a corrupted download.
 
 Next, install the binary on your PATH as `projections`:
 

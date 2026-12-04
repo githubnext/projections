@@ -308,6 +308,17 @@ Every regular file and symlink below `root` as repository-relative POSIX paths i
 byte order, which is Git's index order. Directories are walked without
 following symlinks.
 
+### `repository_path`
+
+```rust
+pub fn repository_path(relative: &str) -> Result<String>
+```
+
+Converts `relative` to a `/`-separated repository path (empty for the root,
+with `.` segments dropped). Fails if `relative` does not stay within the
+repository. Like `relative_path`, it treats `\` as a separator only on
+Windows and keeps it as part of the file name elsewhere.
+
 ### `run`
 
 ```rust
@@ -332,6 +343,15 @@ pub fn sha256(text: &str) -> String
 ```
 
 `sha256:` and the lowercase hex SHA-256 of `text`'s UTF-8 bytes.
+
+### `slashed`
+
+```rust
+pub fn slashed(path: &Path) -> String
+```
+
+Returns `path` with native path separators replaced by `/`. On Windows, `\`
+becomes `/`; elsewhere it is a file-name character and stays unchanged.
 
 ### `spawn`
 

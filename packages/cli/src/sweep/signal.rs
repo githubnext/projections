@@ -37,7 +37,10 @@ impl Signal {
 /// One projection's tally across a sweep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tally {
+    /// Changes it changed on, apart from those where only versions moved.
     pub changed: usize,
+    /// Changes where only versions moved (`versionOnly` cells): a bump, not a change in what it shows.
+    pub versions: usize,
     /// Changes it was extracted on both sides of, whether or not it changed.
     pub judged: usize,
     pub failed: usize,
@@ -46,10 +49,14 @@ pub struct Tally {
 
 /// The tally of `projection`'s cells.
 pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -> Tally {
-    let (mut changed, mut judged, mut failed) = (0, 0, 0);
+    let (mut changed, mut versions, mut judged, mut failed) = (0, 0, 0, 0);
     for cell in cells.into_iter().filter(|cell| cell["projection"] == projection) {
         match cell["status"].as_str() {
             Some("failed") => failed += 1,
+            Some("changed") if cell["versionOnly"] == true => {
+                versions += 1;
+                judged += 1;
+            }
             Some("changed") => {
                 changed += 1;
                 judged += 1;
@@ -70,6 +77,7 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
     };
     Tally {
         changed,
+        versions,
         judged,
         failed,
         signal,
@@ -84,6 +92,10 @@ pub fn note(tally: &Tally) -> Option<String> {
             "likely noise: it changed on {} of {} changes, so it doesn't single out the ones that reshape what it shows. \
              Adopt it only if every change really does; for a custom extractor, look for data that changes for unrelated reasons",
             tally.changed, tally.judged
+        )),
+        Signal::Quiet if tally.versions > 0 => Some(format!(
+            "only versions changed on these {} changes (a dependency or action bump on {} of them): nothing structural to show",
+            tally.judged, tally.versions
         )),
         Signal::Quiet => Some(format!(
             "never changed on these {} changes: nothing to show unless older or larger changes touch what it reads (--last N sweeps more)",
@@ -137,11 +149,25 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
     if !noisy.is_empty() {
         lines.push(format!("Likely noise (changed on nearly every change): {}.", noisy.join(", ")));
     }
-    let quiet = names(&[Signal::Quiet]);
+    let quiet = |bumped: bool| -> Vec<&str> {
+        ranked
+            .iter()
+            .filter(|(_, tally)| tally.is_some_and(|tally| tally.signal == Signal::Quiet && (tally.versions > 0) == bumped))
+            .filter_map(|(row, _)| row["projection"].as_str())
+            .collect()
+    };
+    let bumped = quiet(true);
+    if !bumped.is_empty() {
+        lines.push(format!(
+            "Only versions changed (dependency or action bumps): {}.",
+            bumped.join(", ")
+        ));
+    }
+    let quiet = quiet(false);
     if !quiet.is_empty() {
         lines.push(format!("Never changed here: {}.", quiet.join(", ")));
     }
-    if worth.is_empty() && !(noisy.is_empty() && quiet.is_empty()) {
+    if worth.is_empty() && !(noisy.is_empty() && quiet.is_empty() && bumped.is_empty()) {
         lines.push(
             "None of these singles out particular changes: build a projection of what this repository is about (projections help agents create-projection)."
                 .to_owned(),

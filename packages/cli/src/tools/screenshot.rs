@@ -114,6 +114,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
             width,
             height,
             scale: 1.0,
+            grow: false,
             browser: crate::browser::find(None)?,
             transport: Default::default(),
             timeout: Duration::from_secs(60),

@@ -20,6 +20,7 @@ import {
   type WithheldRenderer,
 } from '@githubnext/projections-host'
 import {revisionLabel} from '../app/revisions.js'
+import type {ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
 import {frames, markSnapshot, quiet} from './marker.js'
@@ -31,6 +32,8 @@ const customManifest: RendererManifest = {format: 'projections.renderer', versio
 
 export interface SnapshotPageProps {
   document: SnapshotDocument
+  /** The engine's review of a comparison document (`ProjectionEngine.review`). */
+  review?: ComparisonReview | undefined
   settings: SnapshotSettings
   /** Built-in renderer bundles. */
   renderers: readonly RendererEntry[]
@@ -40,16 +43,22 @@ export interface SnapshotPageProps {
   customRendererBase?: string | undefined
 }
 
-export function SnapshotPage({document: snapshot, settings, renderers, rendererFailure, customRendererBase}: SnapshotPageProps) {
+export function SnapshotPage({document: snapshot, review, settings, renderers, rendererFailure, customRendererBase}: SnapshotPageProps) {
   const comparing = snapshot.format === 'projections.comparison'
   const shown = comparing ? snapshot.after : snapshot
   const requested = shown.projection.renderer
   const subject = useMemo<ViewSubject>(
     () =>
       snapshot.format === 'projections.comparison'
-        ? {mode: 'comparison', before: snapshot.before.extraction, after: snapshot.after.extraction, comparison: snapshot.comparison}
+        ? {
+            mode: 'comparison',
+            before: snapshot.before.extraction,
+            after: snapshot.after.extraction,
+            comparison: snapshot.comparison,
+            ...(review ? {review} : {}),
+          }
         : {mode: 'extraction', extraction: snapshot.extraction},
-    [snapshot],
+    [snapshot, review],
   )
   const custom = useMemo((): RendererEntry | WithheldRenderer | undefined => {
     if (typeof requested === 'string') return undefined

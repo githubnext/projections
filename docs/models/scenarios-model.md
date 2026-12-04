@@ -25,6 +25,10 @@ it targets.
   - `extraction`: in `extraction` mode, the normalized extraction being shown.
   - `before`, `after`, and `comparison`: in `comparison` mode, the two
     normalized extractions and the comparison produced by its comparator.
+  - `review`: in `comparison` mode, the Engine's review of the comparison
+    (`{status, reviewable, content, identity, variation}`, see
+    [`review`](../contracts.md#one-implementation-native-and-browser)), whose
+    reviewable count the gallery shows.
   - `comparator`: `default`, or the repository-relative path to a comparator
     file.
   - `group`: the group header it appears under — either its own group or the

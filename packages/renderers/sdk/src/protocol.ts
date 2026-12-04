@@ -56,6 +56,7 @@ export {annotationTones, legendShapes} from './protocol/messages.js'
 export {parsePace} from './protocol/capabilities.js'
 export {parseRendererMessage} from './protocol/renderer-messages.js'
 export {parseHostMessage} from './protocol/host-messages.js'
+export {isComparisonReview} from './protocol/init-fields.js'
 export type {
   InitPayload,
   RendererFocus,

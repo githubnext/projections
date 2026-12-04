@@ -21,8 +21,9 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths or export subpath-to-source map"}),
         template_inputs: None,
-        template_execution: None,
-        detects: &["tsconfig.json", "**/tsconfig.json"],
+        // Checking a mid-size package with a cold cache outlasts the 30-second default; explore sizes each proposal's own.
+        template_execution: Some(json!({"timeoutMs": 120000})),
+        detects: &["tsconfig*.json", "**/tsconfig*.json"],
     }
 }
 

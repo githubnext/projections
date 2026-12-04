@@ -378,6 +378,11 @@ export const dataRules = [
       before: {type: 'object', description: 'The before extraction, normalized (`comparison` mode).'},
       after: {type: 'object', description: 'The after extraction, normalized (`comparison` mode).'},
       comparison: {type: 'object', description: 'Their comparison, as its comparator computed it (`comparison` mode).'},
+      review: {
+        type: 'object',
+        description:
+          "The Engine's review of the comparison (`ComparisonReview`): whether it changed and how many changes are reviewable (`comparison` mode).",
+      },
       comparator: {type: 'string', description: '`default`, or the comparator file that compared it, repository-relative.'},
       group: {type: 'string', description: 'The group it is shown under.'},
       description: {type: 'string', description: 'What it shows.'},

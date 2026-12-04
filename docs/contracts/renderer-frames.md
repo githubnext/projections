@@ -33,11 +33,13 @@ handshake by sending `ready`.
 **Host to renderer messages:**
 
 - `init` starts the frame with either `mode: "extraction"` and `extraction`, or
-  `mode: "comparison"` with `before`, `after`, and `comparison`. It also
-  includes `projection {id, title, renderer}`, `theme {colorMode, tokens}`,
-  `reducedMotion`, `locale`, and optional `pane` (`before` or `after`), `sizing`
-  (`content` or `fill`), `selectable` and `generation`, a number the host gives
-  each `init` it sends.
+  `mode: "comparison"` with `before`, `after`, `comparison`, and optionally
+  `review`, the engine's review of the comparison
+  (`{status, reviewable, content, identity, variation}`; a malformed one refuses
+  the `init`). It also includes `projection {id, title, renderer}`,
+  `theme {colorMode, tokens}`, `reducedMotion`, `locale`, and optional `pane`
+  (`before` or `after`), `sizing` (`content` or `fill`), `selectable` and
+  `generation`, a number the host gives each `init` it sends.
 - `progress` drives animated playback with `progress` (0–1), `highlighting`
   (0–1), and `direction` (±1).
 - `select` sets the active selection to `id` or `null`, with an optional `path`

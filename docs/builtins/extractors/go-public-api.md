@@ -51,12 +51,12 @@ the repository root), loading them the same way the Go toolchain does:
   Go environment. Because extractors only see environment variables you grant,
   include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`, `GOCACHE`, or
   `GOFLAGS`) in `execution.environment`; `projections explore` and `adopt` grant
-  `HOME`. In offline environments, module dependencies must already be cached or
-  vendored. When `go.mod` needs a newer Go than the one on `PATH`, the error
-  names the version: install it, or set `GOTOOLCHAIN=auto` and grant
-  `GOTOOLCHAIN` so Go may switch to it. Go's temporary build directories
-  (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
-  ends, even on timeout.
+  `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE`. In offline environments, module
+  dependencies must already be cached or vendored. When `go.mod` needs a newer
+  Go than the one on `PATH`, the error names the version: install it, or set
+  `GOTOOLCHAIN=auto` and grant `GOTOOLCHAIN` so Go may switch to it. Go's
+  temporary build directories (`go-build*`) go in a private `GOTMPDIR` that is
+  removed when the extraction ends, even on timeout.
 
 Each importable package becomes a `package` entity, and each exported symbol
 becomes a `constant`, `variable`, `function`, or `type`, with `method` entities
@@ -152,7 +152,10 @@ full rule list.
       "HOME",
       "USERPROFILE",
       "APPDATA",
-      "LOCALAPPDATA"
+      "LOCALAPPDATA",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
     ],
     "timeoutMs": 120000
   },

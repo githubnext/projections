@@ -87,7 +87,7 @@ pub fn descriptor() -> Descriptor {
             "snapshot": "Pre-exported DI state",
         }),
         template_inputs: None,
-        template_execution: None,
+        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "JAVA_HOME", "GRADLE_USER_HOME"]})),
         detects: &["**/*Application.java", "**/*Application.kt"],
     }
 }

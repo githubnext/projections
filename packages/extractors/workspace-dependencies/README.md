@@ -118,7 +118,7 @@ skipped. A malformed or unsupported lockfile is an error.
 | Workspace package | `workspace:<name>` | `package` | `workspaceMember: true`, `path`, `version` from its manifest |
 | Unnamed workspace root, or a root whose name a member also uses | `workspace-root` | `package` | as above |
 | Unnamed workspace member | `workspace:./<path>` | `package` | as above; labelled with its path |
-| Installed package | `package:<name>`, or `package:<name>@<line>` when several versions are installed at once | `external-package` | `version`: the installed version |
+| Installed package | `package:<name>`; when several versions are installed at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>`, so the copy already installed keeps its ID when another version appears | `external-package` | `version`: the installed version |
 | Unresolved package | `package:<name>` | `external-package` | none: no lockfile, or the lockfile doesn't record it |
 
 Each declaration in `dependencies`, `devDependencies`, `peerDependencies` or

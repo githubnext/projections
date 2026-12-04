@@ -3,3 +3,14 @@ test-results/
 playwright-report/
 # dist/ is the bundle viewers load: commit it, even where the repository ignores dist/.
 !dist/
+# The package's own files, sources included (the definition declares src/ and package.json, and projections read
+# them from Git): commit them, even where the repository ignores such files.
+!/package.json
+!/tsconfig.json
+!/vite.config.ts
+!/playwright.config.ts
+!/scenarios.json
+!/src/
+!/src/**
+!/browser/
+!/browser/**

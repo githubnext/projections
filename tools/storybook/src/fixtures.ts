@@ -107,14 +107,14 @@ export async function prepareFixture(item: Fixture, {engine, renderers}: Runtime
   let subject: ViewSubject
   if (!second) subject = {mode: 'extraction', extraction: first!.document.extraction}
   else {
-    const {comparison} = await computeComparison({
+    const {comparison, review} = await computeComparison({
       engine,
       before: first!.document,
       after: second.document,
       comparator: await loadComparator(first!.document),
       rules,
     })
-    subject = {mode: 'comparison', before: first!.document.extraction, after: second.document.extraction, comparison}
+    subject = {mode: 'comparison', before: first!.document.extraction, after: second.document.extraction, comparison, review}
   }
   const extraction = item.extraction ?? item.after!
   return {

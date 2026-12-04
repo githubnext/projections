@@ -311,6 +311,7 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
         const settings = snapshotSettings(options.search ?? '')
         if (!supplied) throw new Error('The snapshot page needs a document; it is opened by projections snapshot')
         const snapshot = await snapshotDocument(supplied, engine)
+        const review = snapshot.format === 'projections.comparison' ? await engine.review(snapshot.comparison) : undefined
         const custom =
           settings.definition && !settings.withheld
             ? customRendererPrefix(await transport.request({method: 'GET', path: '/api/renderers'}), transport.origin)
@@ -318,6 +319,7 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
         render(
           <SnapshotPage
             document={snapshot}
+            review={review}
             settings={settings}
             renderers={await builtins}
             rendererFailure={await rendererFailure}

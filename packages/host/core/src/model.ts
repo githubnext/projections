@@ -9,6 +9,7 @@ import {
   type ChangeContext,
   type ChangeStatus,
   type Comparison,
+  type ComparisonReview,
   type Correspondence,
   type Entity,
   type Extraction,
@@ -20,10 +21,14 @@ import {
 
 const codes = (ids: readonly string[]): string => ids.map(codeSpan).join(', ')
 
-/** What a view presents: one extraction, or a comparison of two. */
+/**
+ * What a view presents: one extraction, or a comparison of two with the engine's review of it
+ * (`ComputedComparison.review`). Views count and word changes from the review (`reviewSentence`), never from
+ * `comparison.changes`, which also lists changes that only varied within tolerance; without one, they show no count.
+ */
 export type ViewSubject =
   | {mode: 'extraction'; extraction: Extraction}
-  | {mode: 'comparison'; before: Extraction; after: Extraction; comparison: Comparison}
+  | {mode: 'comparison'; before: Extraction; after: Extraction; comparison: Comparison; review?: ComparisonReview}
 
 /** One entity, relationship or change as the host's table and text views present it. */
 export interface Row {

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 use super::Runner;
+use super::extract::MAX_TIMEOUT_MS;
 
 /// Running an extractor that executes repository code requires explicit trust.
 #[derive(Debug)]
@@ -212,6 +213,27 @@ pub fn code(text: &str) -> String {
 }
 
 impl Runner {
+    /// An extractor that ran past its timeout says which setting gives it longer. A proposed definition `explore`
+    /// is trying has no file to set it in until it is adopted, so its advice starts there.
+    pub(super) fn timeout_advice(&self, definition: &Value, error: anyhow::Error) -> anyhow::Error {
+        match error.downcast::<super::ProcessFailure>() {
+            Ok(mut failure) if failure.timed_out => {
+                let id = definition["id"].as_str().unwrap_or_default();
+                let proposed = self.trials.iter().any(|trial| trial["id"] == definition["id"]);
+                failure.message.push_str(&if proposed {
+                    format!(
+                        ". {id} is a proposed definition: adopt it (projections adopt {id}), then give it longer with execution.timeoutMs in the definition that writes (at most {MAX_TIMEOUT_MS}), or read less with execution.scope"
+                    )
+                } else {
+                    format!(". Give it longer with the definition's execution.timeoutMs (at most {MAX_TIMEOUT_MS}), or read less with execution.scope")
+                });
+                failure.into()
+            }
+            Ok(failure) => failure.into(),
+            Err(error) => error,
+        }
+    }
+
     /// What a Git timeout says: the command and, in a partial clone, why it
     /// may be slow (Git fetches each missing object from the remote as it reads it).
     pub(super) fn git_timeout(&self, root: &Path, args: &[&str]) -> String {
@@ -242,6 +264,38 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::{Runner, reported};
+    use serde_json::json;
+
+    #[test]
+    fn a_proposed_definition_that_times_out_says_to_adopt_it_first() {
+        let root = tempfile::tempdir().unwrap();
+        let definition =
+            json!({"id": "typescript-public-api-sdk", "title": "SDK", "extractor": "typescript-public-api", "renderer": "api"});
+        let timed_out = || {
+            anyhow::Error::from(super::super::ProcessFailure {
+                program: "projections".into(),
+                message: "projections timed out after 30000 ms".into(),
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+                timed_out: true,
+            })
+        };
+        let authored = Runner::new(root.path().into(), false);
+        let message = format!("{:#}", authored.timeout_advice(&definition, timed_out()));
+        assert!(
+            message
+                .ends_with("Give it longer with the definition's execution.timeoutMs (at most 300000), or read less with execution.scope"),
+            "{message}"
+        );
+        let trying = Runner::new(root.path().into(), false)
+            .with_trials(vec![definition.clone()])
+            .unwrap();
+        let message = format!("{:#}", trying.timeout_advice(&definition, timed_out()));
+        assert!(
+            message.contains("typescript-public-api-sdk is a proposed definition: adopt it (projections adopt typescript-public-api-sdk), then give it longer"),
+            "{message}"
+        );
+    }
 
     #[test]
     fn node_reports_the_error_after_its_location_and_source_excerpt() {

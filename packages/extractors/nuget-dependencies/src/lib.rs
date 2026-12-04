@@ -30,7 +30,7 @@ pub fn descriptor() -> Descriptor {
             "dotnet":"The dotnet executable that restores; default dotnet"
         }),
         template_inputs: None,
-        template_execution: None,
+        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
         detects: &["**/*.csproj", "**/*.fsproj", "**/*.vbproj"],
     }
 }

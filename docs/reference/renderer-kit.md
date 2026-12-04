@@ -3610,7 +3610,7 @@ the motion around it.
 ### `token`
 
 ```ts
-token: { readonly "chart": { (index: number): string }; readonly "color": { (name: ColorTokenName): string }; readonly "fontSize": { (step: FontSizeStep): string }; readonly "fontWeight": { (step: FontWeightStep): string }; readonly "radius": { (step: RadiusStep): string }; readonly "space": { (step: SpaceStep): string }; readonly "var": tokenVar }
+token: { readonly "chart": { (index: number): string }; readonly "color": { (name: ColorTokenName): string }; readonly "fontSize": { (step: FontSizeStep): string }; readonly "fontWeight": { (step: FontWeightStep): string }; readonly "radius": { (step: RadiusStep): string }; readonly "space": { (step: SpaceStep): string }; readonly "var": { (name: ThemeTokenName): string } }
 ```
 
 Theme tokens as CSS values, typed so a name that isn't a token doesn't compile. Prefer the kit's components and

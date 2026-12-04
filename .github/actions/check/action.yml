@@ -143,6 +143,9 @@ runs:
           export PROJECTIONS_NATIVE_TESTS=1 PROJECTIONS_NATIVE_ECOSYSTEMS=1
           export PROJECTIONS_SCIP_TYPESCRIPT="$RUNNER_TEMP/projections-scip/node_modules/.bin/scip-typescript"
           export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+          # rust-public-api never installs a toolchain, so the suites install the nightly they test it with.
+          export PROJECTIONS_RUST_NIGHTLY="$(node tools/scripts/reference-docs.mjs --nightly)"
+          rustup toolchain install "$PROJECTIONS_RUST_NIGHTLY" --profile minimal
         fi
         if part rust; then
           npm run test:rust:nextest

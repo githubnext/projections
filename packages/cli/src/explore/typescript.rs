@@ -1,12 +1,23 @@
 //! `typescript-public-api` proposals: one per package that declares its public API (`exports`, `types` or `typings`)
-//! beside a `tsconfig.json`, with that tsconfig as its input, so the extractor finds the package and its entrypoints
-//! from the `exports` it already reads. A repository with no such package gets the extractor's one proposal, marked as
-//! needing configuration. Each says when the repository's own TypeScript, which the extractor uses, isn't installed.
+//! beside a tsconfig. Of its tsconfig files (and those a solution tsconfig references), the proposal reads the one
+//! whose `include` covers its entry points, so a build-scripts tsconfig or a repository-wide solution isn't chosen.
+//! When an entry point is build output that isn't committed and the tsconfig doesn't map it back to source, the
+//! proposal names its source entry points, or says it needs them. A repository with no such package gets the
+//! extractor's one proposal, marked as needing configuration. Each says when the repository's own TypeScript, which
+//! the extractor uses, isn't installed or is TypeScript 7's native compiler without the compiler API.
 
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{EXAMPLES, candidate, slug};
+
+mod entries;
+mod plan;
+mod tsconfig;
+mod versions;
+
+use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
@@ -21,24 +32,28 @@ pub(super) fn candidates(
     count: usize,
 ) -> Vec<Value> {
     let project = crate::project::directory(root);
+    let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
     let mut found: Vec<Value> = files
         .iter()
         .filter(|file| file.rsplit('/').next() == Some("package.json"))
         .filter_map(|manifest| {
             let directory = manifest.strip_suffix("package.json").unwrap_or_default().trim_end_matches('/');
-            let tsconfig = if directory.is_empty() {
-                "tsconfig.json".to_owned()
-            } else {
-                format!("{directory}/tsconfig.json")
-            };
-            if !files.contains(&tsconfig) {
-                return None;
-            }
-            let value: Value = serde_json::from_slice(&std::fs::read(project.join(manifest)).ok()?).ok()?;
+            let text = std::fs::read(project.join(manifest)).ok()?;
+            let value: Value = serde_json::from_slice(&text).ok()?;
             if ["exports", "types", "typings"].iter().all(|field| value.get(*field).is_none()) {
                 return None;
             }
+            let (exports, skipped) = entries::exports(&value, directory);
+            let package = Package {
+                directory,
+                manifest: &value,
+                exports: &exports,
+                skipped,
+                tables: versions::Tables::of(&text),
+                version: version(&project, directory),
+            };
+            let plan = plan(&project, files, &listed, &package)?;
             let name = value["name"]
                 .as_str()
                 .unwrap_or(if directory.is_empty() { "root" } else { directory });
@@ -46,16 +61,18 @@ pub(super) fn candidates(
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
-            definition["inputs"] = json!({"tsconfig": tsconfig});
+            definition["inputs"] = plan.inputs;
+            definition["execution"]["timeoutMs"] = json!(timeout(plan.sources));
+            let tsconfig = definition["inputs"]["tsconfig"].clone();
             let adopted = authored
                 .iter()
-                .find(|item| {
-                    item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && item["inputs"]["tsconfig"] == tsconfig.as_str())
-                })
+                .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && item["inputs"]["tsconfig"] == tsconfig))
                 .and_then(|item| item["id"].as_str());
             let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest});
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
-            proposal["needs"] = json!(installed(&project, directory).into_iter().collect::<Vec<_>>());
+            let mut needs: Vec<Value> = plan.needs;
+            needs.extend(installed(&project, directory));
+            proposal["needs"] = json!(needs);
             Some(proposal)
         })
         .collect();
@@ -63,7 +80,11 @@ pub(super) fn candidates(
         let basis = json!({
             "pattern": pattern,
             "count": count,
-            "examples": files.iter().filter(|file| file.ends_with("tsconfig.json")).take(EXAMPLES).collect::<Vec<_>>(),
+            "examples": files
+                .iter()
+                .filter(|file| file.rsplit('/').next().is_some_and(|name| name.starts_with("tsconfig") && name.ends_with(".json")))
+                .take(EXAMPLES)
+                .collect::<Vec<_>>(),
         });
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
         let mut needs = vec![json!({"kind": "configuration", "message":
@@ -96,18 +117,66 @@ fn adopted<'a>(authored: &[&'a Value]) -> Option<&'a str> {
         .and_then(|item| item["id"].as_str())
 }
 
-/// Why the extractor can't run yet in `directory` (project-relative): the repository's own `typescript` isn't installed
-/// there or above it, as Node resolves it.
-fn installed(project: &Path, directory: &str) -> Option<Value> {
-    let start = project.join(directory);
-    let found = start
+/// The version of the TypeScript compiler API the extractor would load for `directory`, else the oldest it supports.
+fn version(project: &Path, directory: &str) -> [u32; 3] {
+    let installed = |name: &str| {
+        let manifest = package(project, directory, name)?;
+        let mut parts = manifest["version"].as_str()?.split(['.', '-']).map(|part| part.parse::<u32>().ok());
+        let major = parts.next()??;
+        (major < 7).then(|| [major, parts.next().flatten().unwrap_or(0), parts.next().flatten().unwrap_or(0)])
+    };
+    installed("typescript")
+        .or_else(|| installed("@typescript/typescript6"))
+        .unwrap_or([5, 0, 0])
+}
+
+/// The manifest of `package` installed for `directory` (project-relative), found as Node resolves it.
+fn package(project: &Path, directory: &str, package: &str) -> Option<Value> {
+    project
+        .join(directory)
         .ancestors()
         .take_while(|ancestor| ancestor.starts_with(project))
-        .any(|ancestor| ancestor.join("node_modules").join("typescript").join("package.json").is_file());
-    (!found).then(|| {
+        .find_map(|ancestor| std::fs::read(ancestor.join("node_modules").join(package).join("package.json")).ok())
+        .map(|bytes| serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+/// Why the extractor can't run yet in `directory` (project-relative): the repository's own `typescript` isn't installed
+/// there or above it, as Node resolves it, or it is TypeScript 7's native compiler, which has no compiler API, without
+/// the TypeScript 6 API package beside it.
+fn installed(project: &Path, directory: &str) -> Option<Value> {
+    let typescript = package(project, directory, "typescript");
+    let native = typescript
+        .as_ref()
+        .and_then(|manifest| manifest["version"].as_str())
+        .and_then(|version| version.split('.').next()?.parse::<u32>().ok())
+        .is_some_and(|major| major >= 7)
+        || (typescript.is_none()
+            && ["@typescript/native-preview", "@typescript/native"]
+                .iter()
+                .any(|name| package(project, directory, name).is_some()));
+    if native {
+        return package(project, directory, "@typescript/typescript6").is_none().then(|| {
+            json!({"kind": "install", "message": format!(
+                "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, {}",
+                add_command(project, directory, "@typescript/typescript6"))})
+        });
+    }
+    // The TypeScript 6 API package is a compiler API by itself.
+    let api = package(project, directory, "@typescript/typescript6").is_some();
+    (typescript.is_none() && !api).then(|| {
         json!({"kind": "install", "message":
             format!("the repository's own TypeScript isn't installed: run {}", install_command(project, directory))})
     })
+}
+
+/// The command that adds `package` as a development dependency with the repository's package manager.
+fn add_command(project: &Path, directory: &str, package: &str) -> String {
+    match install_command(project, directory) {
+        "bun install" => format!("bun add --dev {package}"),
+        "pnpm install" => format!("pnpm add --save-dev --workspace-root {package}"),
+        "yarn install" => format!("yarn add --dev {package}"),
+        _ => format!("npm install --save-dev {package}"),
+    }
 }
 
 /// The command that installs the dependencies of `directory` (project-relative) with the package manager the
@@ -177,9 +246,10 @@ mod tests {
         write("tsconfig.json", "{}");
         write(
             "packages/sdk/package.json",
-            r#"{"name": "@acme/sdk", "exports": {".": "./dist/index.js"}}"#,
+            r#"{"name": "@acme/sdk", "exports": {".": "./src/index.js"}}"#,
         );
         write("packages/sdk/tsconfig.json", "{}");
+        write("packages/sdk/src/index.ts", "export const sdk = 1;");
         write("packages/app/package.json", r#"{"name": "app"}"#);
         write("packages/app/tsconfig.json", "{}");
         write("node_modules/typescript/package.json", "{}");
@@ -188,6 +258,7 @@ mod tests {
             "tsconfig.json",
             "packages/sdk/package.json",
             "packages/sdk/tsconfig.json",
+            "packages/sdk/src/index.ts",
             "packages/app/package.json",
             "packages/app/tsconfig.json",
         ]
@@ -218,6 +289,352 @@ mod tests {
         assert_eq!(found[0]["id"], EXTRACTOR);
         let kinds: Vec<&Value> = found[0]["needs"].as_array().unwrap().iter().map(|need| &need["kind"]).collect();
         assert_eq!(kinds, [&json!("configuration"), &json!("install")]);
+    }
+
+    /// A repository of `files` (path and text) in a temporary directory, with TypeScript installed.
+    fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, Vec<String>) {
+        let root = tempfile::tempdir().unwrap();
+        for (path, text) in files
+            .iter()
+            .chain(&[("node_modules/typescript/package.json", r#"{"version": "5.9.3"}"#)])
+        {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let listed = files.iter().map(|(path, _)| (*path).to_owned()).collect();
+        (root, listed)
+    }
+
+    fn proposals(root: &Path, files: &[String]) -> Vec<Value> {
+        let descriptor = crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone();
+        candidates(root, &descriptor, files, &[], "**/tsconfig.json", 1)
+    }
+
+    #[test]
+    fn the_tsconfig_that_includes_the_entry_points_is_chosen() {
+        let options = r#""compilerOptions": {"strict": true}"#;
+        let scripts = format!(r#"{{{options}, "include": ["scripts"]}}"#);
+        let build = r#"{ // the build
+            "extends": "./tsconfig.base.json", "include": ["src"], "exclude": ["src/**/*.test.ts"],}"#;
+        let (root, files) = repository(&[
+            (
+                "packages/api/package.json",
+                r#"{"name": "@acme/api", "exports": {".": "./src/index.ts"}}"#,
+            ),
+            ("packages/api/tsconfig.json", &scripts),
+            ("packages/api/tsconfig.base.json", r#"{"compilerOptions": {"strict": true}}"#),
+            ("packages/api/tsconfig.build.json", build),
+            ("packages/api/src/index.ts", "export const api = 1;"),
+            ("packages/api/src/index.test.ts", ""),
+            ("packages/api/scripts/release.ts", ""),
+            // A solution tsconfig stands for the projects it references.
+            ("packages/web/package.json", r#"{"name": "web", "types": "./src/main.ts"}"#),
+            (
+                "packages/web/tsconfig.json",
+                r#"{"files": [], "references": [{"path": "./tsconfig.lib.json"}, {"path": "./tsconfig.spec.json"}]}"#,
+            ),
+            (
+                "packages/web/tsconfig.lib.json",
+                r#"{"include": ["src/**/*.ts"], "exclude": ["src/**/*.spec.ts"]}"#,
+            ),
+            ("packages/web/tsconfig.spec.json", r#"{"include": ["src/**/*.spec.ts"]}"#),
+            ("packages/web/src/main.ts", "export const web = 1;"),
+            ("packages/web/src/main.spec.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let inputs: Vec<&Value> = found.iter().map(|proposal| &proposal["definition"]["inputs"]).collect();
+        assert_eq!(
+            inputs,
+            [
+                &json!({"tsconfig": "packages/api/tsconfig.build.json"}),
+                &json!({"tsconfig": "packages/web/tsconfig.lib.json"}),
+            ]
+        );
+        assert!(found.iter().all(|proposal| proposal["needs"] == json!([])), "{found:?}");
+    }
+
+    #[test]
+    fn unbuilt_entry_points_are_traced_to_their_sources_or_needed() {
+        let (root, files) = repository(&[
+            // The tsconfig builds `dist` from `src`: the extractor maps it.
+            (
+                "packages/mapped/package.json",
+                r#"{"name": "mapped", "exports": {".": {"types": "./dist/index.d.mts"}, "./package.json": "./package.json"}}"#,
+            ),
+            (
+                "packages/mapped/tsconfig.json",
+                r#"{"compilerOptions": {"outDir": "dist", "rootDir": "src"}}"#,
+            ),
+            ("packages/mapped/src/index.ts", ""),
+            // A bundler builds it: the source is where convention puts it, named for the person adopting it to check.
+            (
+                "packages/bundled/package.json",
+                r#"{"name": "bundled", "exports": {".": {"types": "./dist/types/index.d.ts"}, "./client": "./dist/client.mjs"}}"#,
+            ),
+            ("packages/bundled/tsconfig.json", r#"{"include": ["src"]}"#),
+            ("packages/bundled/src/index.ts", ""),
+            ("packages/bundled/src/client.ts", ""),
+            // Nothing says where it comes from.
+            ("packages/lost/package.json", r#"{"name": "lost", "types": "./dist/index.d.ts"}"#),
+            ("packages/lost/tsconfig.json", r#"{"include": ["lib"]}"#),
+            ("packages/lost/lib/main.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let by = |id: &str| found.iter().find(|proposal| proposal["id"] == id).unwrap();
+        assert_eq!(
+            by("typescript-public-api-mapped")["definition"]["inputs"],
+            json!({"tsconfig": "packages/mapped/tsconfig.json", "entrypoints": {".": "packages/mapped/src/index.ts"}})
+        );
+        assert_eq!(
+            by("typescript-public-api-bundled")["definition"]["inputs"],
+            json!({"tsconfig": "packages/bundled/tsconfig.json", "entrypoints": {
+                ".": "packages/bundled/src/index.ts", "./client": "packages/bundled/src/client.ts"}})
+        );
+        let lost = by("typescript-public-api-lost");
+        assert_eq!(lost["definition"]["inputs"], json!({"tsconfig": "packages/lost/tsconfig.json"}));
+        assert_eq!(lost["needs"][0]["kind"], "configuration");
+        assert!(
+            lost["needs"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("packages/lost/dist/index.d.ts"),
+            "{lost:?}"
+        );
+    }
+
+    #[test]
+    fn entry_points_are_named_only_when_one_file_stands_for_each() {
+        let (root, files) = repository(&[
+            // A committed script and its typed source: the source the tsconfig includes is the entry point.
+            (
+                "packages/both/package.json",
+                r#"{"name": "both", "exports": {".": "./index.js", "./extra": "./dist/extra.d.ts"}}"#,
+            ),
+            ("packages/both/tsconfig.json", r#"{"include": ["*.ts", "src"]}"#),
+            ("packages/both/index.js", ""),
+            ("packages/both/index.ts", ""),
+            ("packages/both/src/extra.ts", ""),
+            // Two conditions with their own sources can't be one entry point.
+            (
+                "packages/dual/package.json",
+                r#"{"name": "dual", "exports": {".": {"import": "./dist/esm.mjs", "require": "./dist/cjs.cjs"}}}"#,
+            ),
+            ("packages/dual/tsconfig.json", r#"{"include": ["src"]}"#),
+            ("packages/dual/src/esm.mts", ""),
+            ("packages/dual/src/cjs.cts", ""),
+            // A `typesVersions` table for other compilers maps nothing.
+            (
+                "packages/versioned/package.json",
+                r#"{"name": "versioned", "types": "./dist/index.d.ts", "typesVersions": {"<4.0": {"*": ["lib/*"]}}}"#,
+            ),
+            ("packages/versioned/tsconfig.json", r#"{"include": ["lib"]}"#),
+            ("packages/versioned/lib/index.ts", ""),
+            // A pattern of output that no committed file matches.
+            (
+                "packages/pattern/package.json",
+                r#"{"name": "pattern", "exports": {"./*": "./dist/*.js"}}"#,
+            ),
+            ("packages/pattern/tsconfig.json", r#"{"include": ["lib"]}"#),
+            ("packages/pattern/lib/one.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let by = |id: &str| found.iter().find(|proposal| proposal["id"] == id).unwrap();
+        assert_eq!(
+            by("typescript-public-api-both")["definition"]["inputs"]["entrypoints"],
+            json!({".": "packages/both/index.ts", "./extra": "packages/both/src/extra.ts"})
+        );
+        for (id, words) in [
+            ("dual", "has several sources"),
+            ("versioned", "isn't committed"),
+            ("pattern", "matches no committed source"),
+        ] {
+            let proposal = by(&format!("typescript-public-api-{id}"));
+            assert!(proposal["definition"]["inputs"].get("entrypoints").is_none(), "{proposal}");
+            assert!(proposal["needs"][0]["message"].as_str().unwrap().contains(words), "{proposal}");
+        }
+    }
+
+    #[test]
+    fn proposals_name_entry_points_the_extractor_would_not_find_by_itself() {
+        let src = r#"{"include": ["src"]}"#;
+        let (root, files) = repository(&[
+            // `typesVersions` outranks the `src/` convention.
+            (
+                "versions/package.json",
+                r#"{"name": "versions", "types": "./dist/index.d.ts", "typesVersions": {"^5.0": {"dist/index.d.ts": ["lib/public.ts"]}}}"#,
+            ),
+            ("versions/tsconfig.json", r#"{"include": ["lib", "src"]}"#),
+            ("versions/lib/public.ts", ""),
+            ("versions/src/index.ts", ""),
+            // One condition without a source is a need, not a partial map.
+            (
+                "partial/package.json",
+                r#"{"name": "partial", "exports": {".": {"import": "./src/esm.ts", "require": "./dist/cjs.cjs"}}}"#,
+            ),
+            ("partial/tsconfig.json", src),
+            ("partial/src/esm.ts", ""),
+            // A data export the extractor would read, and a declaration name only an entry point maps to its source.
+            (
+                "data/package.json",
+                r#"{"name": "data", "types": "./src/index.d.ts", "exports": {".": "./src/index.d.ts", "./package.json": "./package.json"}}"#,
+            ),
+            ("data/tsconfig.json", src),
+            ("data/src/index.ts", ""),
+            // A pattern of sources the tsconfig includes needs nothing; one of output is expanded.
+            ("pattern/package.json", r#"{"name": "pattern", "exports": {"./*": "./src/*.ts"}}"#),
+            ("pattern/tsconfig.json", r#"{"include": ["scripts"]}"#),
+            ("pattern/tsconfig.build.json", src),
+            ("pattern/src/one.ts", ""),
+            ("pattern/scripts/release.ts", ""),
+            ("output/package.json", r#"{"name": "output", "exports": {"./*": "./src/*.js"}}"#),
+            ("output/tsconfig.json", src),
+            ("output/src/one.ts", ""),
+            // A composite project's output mirrors its own directory.
+            (
+                "composite/package.json",
+                r#"{"name": "composite", "types": "./dist/src/index.d.ts"}"#,
+            ),
+            (
+                "composite/tsconfig.json",
+                r#"{"compilerOptions": {"composite": true, "outDir": "dist"}, "include": ["src"]}"#,
+            ),
+            ("composite/src/index.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let by = |id: &str| {
+            found
+                .iter()
+                .find(|proposal| proposal["id"] == format!("typescript-public-api-{id}"))
+                .unwrap()
+        };
+        let entrypoints = |id: &str| by(id)["definition"]["inputs"]["entrypoints"].clone();
+        assert_eq!(entrypoints("versions"), json!({".": "versions/lib/public.ts"}));
+        assert!(
+            by("partial")["needs"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("names partial/dist/cjs.cjs, which has no source")
+        );
+        assert_eq!(entrypoints("data"), json!({".": "data/src/index.ts"}));
+        assert_eq!(
+            by("pattern")["definition"]["inputs"],
+            json!({"tsconfig": "pattern/tsconfig.build.json"})
+        );
+        assert_eq!(entrypoints("output"), json!({"./one": "output/src/one.ts"}));
+        assert_eq!(entrypoints("composite"), json!({".": "composite/src/index.ts"}));
+        assert!(
+            ["versions", "data", "pattern", "output", "composite"]
+                .iter()
+                .all(|id| by(id)["needs"] == json!([])),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn a_tsconfig_broader_than_the_entry_points_gets_them_named() {
+        let (root, files) = repository(&[
+            // Its tests, which explore doesn't list, may not compile with its options.
+            ("tested/package.json", r#"{"name": "tested", "types": "./src/index.ts"}"#),
+            (
+                "tested/tsconfig.json",
+                r#"{"compilerOptions": {"lib": ["es5"]}, "include": ["src", "test"]}"#,
+            ),
+            ("tested/src/index.ts", ""),
+            // Its build scripts sit beside the sources.
+            ("scripted/package.json", r#"{"name": "scripted", "types": "./src/index.ts"}"#),
+            ("scripted/tsconfig.json", "{}"),
+            ("scripted/src/index.ts", ""),
+            ("scripted/build.ts", ""),
+            // One that holds only the sources needs nothing more.
+            ("exact/package.json", r#"{"name": "exact", "types": "./src/index.ts"}"#),
+            ("exact/tsconfig.json", r#"{"include": ["src"]}"#),
+            ("exact/src/index.ts", ""),
+            ("exact/src/util.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        let inputs = |id: &str| {
+            found
+                .iter()
+                .find(|proposal| proposal["id"] == format!("typescript-public-api-{id}"))
+                .unwrap()["definition"]["inputs"]
+                .clone()
+        };
+        assert_eq!(inputs("tested")["entrypoints"], json!({".": "tested/src/index.ts"}));
+        assert_eq!(inputs("scripted")["entrypoints"], json!({".": "scripted/src/index.ts"}));
+        assert_eq!(inputs("exact"), json!({"tsconfig": "exact/tsconfig.json"}));
+    }
+
+    #[test]
+    fn a_tsconfig_is_chosen_by_the_sources_of_unbuilt_entry_points() {
+        let (root, files) = repository(&[
+            ("package.json", r#"{"name": "app", "types": "./dist/index.d.ts"}"#),
+            ("tsconfig.json", r#"{"include": ["scripts"]}"#),
+            ("tsconfig.build.json", r#"{"include": ["src"]}"#),
+            ("scripts/release.ts", ""),
+            ("src/index.ts", ""),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"tsconfig": "tsconfig.build.json", "entrypoints": {".": "src/index.ts"}})
+        );
+    }
+
+    #[test]
+    fn any_tsconfig_file_suggests_the_extractor() {
+        let descriptor = crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone();
+        let detects: Vec<&str> = descriptor["detects"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        let matched = |file: &str| detects.iter().any(|pattern| super::super::glob(pattern).unwrap().is_match(file));
+        assert!(matched("packages/a/tsconfig.build.json") && matched("tsconfig.lib.json") && matched("tsconfig.json"));
+    }
+
+    #[test]
+    fn a_larger_package_gets_longer() {
+        assert_eq!(timeout(0), 120_000);
+        assert_eq!(timeout(1234), 244_000);
+        assert_eq!(timeout(5000), 300_000);
+        let (root, files) = repository(&[
+            ("package.json", r#"{"name": "app", "types": "./index.ts"}"#),
+            ("tsconfig.json", "{}"),
+            ("index.ts", ""),
+        ]);
+        assert_eq!(proposals(root.path(), &files)[0]["definition"]["execution"]["timeoutMs"], 121_000);
+    }
+
+    #[test]
+    fn typescript_7_needs_the_typescript_6_api() {
+        let (root, files) = repository(&[
+            ("package.json", r#"{"name": "app", "types": "./index.ts"}"#),
+            ("tsconfig.json", "{}"),
+            ("index.ts", ""),
+            ("pnpm-lock.yaml", ""),
+        ]);
+        std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "7.0.1"}"#).unwrap();
+        let needs = &proposals(root.path(), &files)[0]["needs"];
+        assert_eq!(needs[0]["kind"], "install");
+        assert_eq!(
+            needs[0]["message"],
+            "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, pnpm add --save-dev --workspace-root @typescript/typescript6"
+        );
+        std::fs::create_dir_all(root.path().join("node_modules/@typescript/typescript6")).unwrap();
+        std::fs::write(root.path().join("node_modules/@typescript/typescript6/package.json"), "{}").unwrap();
+        assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
+        // The TypeScript 6 API package alone is a compiler API too.
+        std::fs::remove_dir_all(root.path().join("node_modules/typescript")).unwrap();
+        assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
     }
 
     #[test]

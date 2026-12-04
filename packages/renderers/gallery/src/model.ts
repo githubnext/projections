@@ -1,7 +1,9 @@
 // What the gallery presents: documents of scenarios, and for each scenario what its own renderer is given.
-import type {Comparison, Entity, Extraction} from '@githubnext/projections-schemas'
+import type {Comparison, ComparisonReview, Entity, Extraction} from '@githubnext/projections-schemas'
+import {reviewSentence} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   comparisonModes,
+  isComparisonReview,
   supportedComparisonModes,
   type ComparisonMode,
   type InitPayload,
@@ -25,7 +27,7 @@ export interface Scenario {
   presentation: Presentation | undefined
   subject:
     | {mode: 'extraction'; extraction: Extraction}
-    | {mode: 'comparison'; before: Extraction; after: Extraction; comparison: Comparison}
+    | {mode: 'comparison'; before: Extraction; after: Extraction; comparison: Comparison; review?: ComparisonReview}
     | undefined
 }
 
@@ -59,7 +61,8 @@ export function scenarioOf(entity: Entity): Scenario {
     const after = extraction(data.after)
     const comparison = comparisonOf(data.comparison)
     if (data.mode !== 'comparison' || !before || !after || !comparison) return undefined
-    return {mode: 'comparison', before, after, comparison}
+    // The engine's review, which the extractor records; an older extraction has none.
+    return {mode: 'comparison', before, after, comparison, ...(isComparisonReview(data.review) ? {review: data.review} : {})}
   }
   const presentation = record(data.presentation) ? (data.presentation as Presentation) : undefined
   return {
@@ -113,16 +116,26 @@ export function nestedPresentation(
   if (subject.mode === 'extraction') return {init: {...base, mode: 'extraction', extraction: subject.extraction}, ...options}
   const comparisonMode = nestedMode(capabilities, scenario.presentation?.mode)
   return {
-    init: {...base, mode: 'comparison', before: subject.before, after: subject.after, comparison: subject.comparison, comparisonMode},
+    init: {
+      ...base,
+      mode: 'comparison',
+      before: subject.before,
+      after: subject.after,
+      comparison: subject.comparison,
+      ...(subject.review ? {review: subject.review} : {}),
+      comparisonMode,
+    },
     ...(comparisonMode === 'diff' ? {} : {progress: restingProgress}),
     ...options,
   }
 }
 
-/** Words for a scenario's subject: `One revision`, or the comparison and the comparator that made it. */
+/**
+ * Words for a scenario's subject: `One revision`, or a comparison's review in words (`reviewSentence`), as hosts word
+ * it; `Two revisions` for a comparison without one.
+ */
 export function subjectWords(scenario: Scenario): string {
   if (!scenario.subject) return 'No subject'
   if (scenario.subject.mode === 'extraction') return 'One revision'
-  const changes = scenario.subject.comparison.changes.filter(change => change.status !== 'unchanged').length
-  return `${changes.toLocaleString()} ${changes === 1 ? 'change' : 'changes'}`
+  return scenario.subject.review ? reviewSentence(scenario.subject.review) : 'Two revisions'
 }

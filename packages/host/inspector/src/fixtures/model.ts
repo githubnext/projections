@@ -96,7 +96,13 @@ export async function compareScenario(
 export function scenarioSubject(scenario: FixtureScenario, computed: ComputedComparison | undefined): ViewSubject | undefined {
   if (scenario.subject.mode === 'extraction') return {mode: 'extraction', extraction: scenario.subject.extraction}
   return computed
-    ? {mode: 'comparison', before: scenario.subject.before, after: scenario.subject.after, comparison: computed.comparison}
+    ? {
+        mode: 'comparison',
+        before: scenario.subject.before,
+        after: scenario.subject.after,
+        comparison: computed.comparison,
+        review: computed.review,
+      }
     : undefined
 }
 

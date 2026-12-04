@@ -35,7 +35,7 @@ Each document becomes a `scenarios` entity that `contains` its `scenario`
 entities, labeled by title. Every scenario records which renderer draws it along
 with its data—either a single normalized extraction, or a before/after pair and
 the comparison produced by its comparator (using the default comparator unless a
-comparator file is named). See the
+comparator file is named), with the engine's review of that comparison. See the
 [scenarios model](../../models/scenarios-model.md) for the full field list.
 
 Scenario comparisons run in the same sandbox as normal comparisons, and

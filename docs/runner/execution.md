@@ -280,11 +280,15 @@ and `TEMP`), and variables explicitly listed in `execution.environment` (see
 hooks, and other ambient variables are never forwarded automatically. If a
 built-in extractor needs user caches or tool configuration—such as Go's module
 cache, the NuGet packages folder, or a JDK via `JAVA_HOME`—the definition must
-grant those variable names explicitly. Allowlisted values are never written to
-provenance, cache keys, or manifests, though extractors should still avoid
-printing secrets since stdout becomes extraction data and raw stderr is shown in
-local errors and the Inspector. Django `inputs.env` is rejected in favor of the
-per-invocation environment plus allowlist.
+grant those variable names explicitly. The definitions `projections adopt` and
+`projections init` write for a built-in that runs a toolchain (Cargo, Go, a JDK
+or `dotnet`), and for a Go starter, already grant the variables that locate it,
+and `projections doctor` names any such variable your shell sets that a
+definition doesn't grant. Allowlisted values are never written to provenance,
+cache keys, or manifests, though extractors should still avoid printing secrets
+since stdout becomes extraction data and raw stderr is shown in local errors and
+the Inspector. Django `inputs.env` is rejected in favor of the per-invocation
+environment plus allowlist.
 
 Extractors have a 30-second default timeout (up to 300 seconds maximum), an 8
 MiB stdout limit, and a 64 KiB stderr limit. Because the timeout covers the

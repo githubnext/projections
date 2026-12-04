@@ -105,7 +105,7 @@ fn restored(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
         return Ok(vec![]);
     }
     let root = cx.root();
-    let scratch = Scratch::new(root, "nuget")?;
+    let scratch = Scratch::temporary("nuget")?;
     let mut dotnet = Dotnet::new(cx, &scratch.0)?;
     let mut assets = vec![];
     for (index, project) in projects.iter().enumerate() {
@@ -119,6 +119,7 @@ fn restored(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
                 "restore".into(),
                 file.to_string_lossy().into_owned(),
                 "-p:RestoreRecursive=false".into(),
+                projections_extractor_dotnet_support::NO_AUDIT.into(),
                 // MSBuild expects the trailing separator.
                 format!("-p:MSBuildProjectExtensionsPath={}{}", output.display(), std::path::MAIN_SEPARATOR),
                 "-nodeReuse:false".into(),

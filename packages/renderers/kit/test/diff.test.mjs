@@ -140,7 +140,7 @@ test('a value change is the old value struck through in a removed pill, then the
     /<ins class="pk-change-pill" data-change="added"><span class="sr-only">, now <\/span><span class="pk-label">monitor<\/span><\/ins>/u,
   )
   const inline = html(createElement(ValueChange, {before: 'a', after: 'b', layout: 'inline'}))
-  assert.match(inline, /<span class="pk-value-arrow" aria-hidden="true">→<\/span>/u)
+  assert.match(inline, /<span class="pk-value-arrow pk-label" aria-hidden="true">→<\/span>/u)
   assert.equal(plain(html(createElement(ValueChange, {after: 'only'}))), 'now only')
 })
 

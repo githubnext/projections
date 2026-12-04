@@ -246,6 +246,35 @@ fn a_toolchain_on_another_commit_runs_in_a_prepared_reused_worktree() {
 }
 
 #[test]
+fn a_past_commit_uses_the_environment_of_the_revision_its_definition_comes_from() {
+    // The commit has no environment file; the working tree's, not yet committed, has one.
+    let repository = Repository::new(INSTALL, false);
+    let first = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    fs::write(
+        repository.path().join(".projections/environment.json"),
+        serde_json::to_vec(
+            &json!({"format":"projections.environment","version":0,"workspace":{"strategy":"worktree"},
+            "prepare":[{"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock"]}]}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let runner = repository.runner(true);
+    let document = runner.show("probe", &first, Some("working-tree")).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["strategy"], "worktree", "{execution}");
+    assert_eq!(execution["prepared"][0]["id"], "install", "{execution}");
+    let root = PathBuf::from(repository.request()["repository"]["root"].as_str().unwrap());
+    assert_eq!(runs(&root), 1);
+    // The commit's own definition has no environment: a fresh copy, nothing prepared.
+    let own = runner.show("probe", &first, Some(&first)).unwrap();
+    assert_eq!(own["provenance"]["execution"]["strategy"], "fresh");
+    assert!(own["provenance"]["execution"]["prepared"].as_array().is_none_or(Vec::is_empty));
+}
+
+#[test]
 fn concurrent_runs_never_share_a_workspace() {
     let repository = Repository::new(INSTALL, true);
     let head = git(repository.path(), &["rev-parse", "HEAD"]);

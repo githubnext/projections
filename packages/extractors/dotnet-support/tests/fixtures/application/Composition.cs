@@ -27,6 +27,12 @@ public readonly record struct Route(string Name, string Instance);
 // A key compared by reference has no stable identity, whatever its properties: its registrations
 // are skipped rather than failing extraction or merging two distinct keys.
 public sealed class OpaqueKey { public string Name => "same"; }
+// A record with its own equality: its fields don't tell equal keys apart the way the container does.
+public sealed record CaseInsensitiveRoute(string Name)
+{
+    public bool Equals(CaseInsensitiveRoute? other) => other is not null && string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase);
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Name);
+}
 public delegate TResult Transform<in T, out TResult>(T value);
 
 public class PublicApi<T> where T : class, new()
@@ -71,6 +77,7 @@ public static class Composition
         services.AddKeyedSingleton<IMessage, Message>(new Route("y,Name=System.Private.CoreLib:System.String:z", "x"));
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
+        services.AddKeyedSingleton<IMessage, Message>(new CaseInsensitiveRoute("orders"));
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddSingleton(new Message());
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));

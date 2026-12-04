@@ -51,14 +51,22 @@ internal static partial class Composition
     /// <summary>
     /// Whether equal instances of `type` are exactly those with equal fields: a struct
     /// that keeps `ValueType.Equals`, or a record, whose compiler-generated equality
-    /// compares every field.
+    /// compares every field. A record that writes its own typed `Equals` (or derives
+    /// from one that does) keeps a compiler-generated `Equals(object)` that calls it,
+    /// so the typed one is checked at every level too.
     /// </summary>
     private static bool ComparedByFields(Type type)
     {
         var equals = type.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance, [typeof(object)]);
         if (equals is null) return false;
         if (type.IsValueType && equals.DeclaringType == typeof(ValueType)) return true;
-        return equals.DeclaringType == type && equals.IsDefined(typeof(CompilerGeneratedAttribute), false);
+        if (equals.DeclaringType != type || !equals.IsDefined(typeof(CompilerGeneratedAttribute), false)) return false;
+        for (var level = type; level is not null && level != typeof(object) && level != typeof(ValueType); level = level.BaseType)
+        {
+            var typed = level.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, [level]);
+            if (typed is null || !typed.IsDefined(typeof(CompilerGeneratedAttribute), false)) return false;
+        }
+        return true;
     }
 
     /// <summary>A field's name, or its property's for an auto-property's backing field.</summary>

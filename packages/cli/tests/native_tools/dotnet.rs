@@ -409,7 +409,10 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     assert_eq!(routes.len(), 3, "unequal keys never share an identity: {routes:?}");
     assert_eq!(
         di["metadata"]["unidentifiedKeyedRegistrations"],
-        json!(["Fixture:Fixture.IMessage keyed by Fixture:Fixture.OpaqueKey"]),
+        json!([
+            "Fixture:Fixture.IMessage keyed by Fixture:Fixture.CaseInsensitiveRoute",
+            "Fixture:Fixture.IMessage keyed by Fixture:Fixture.OpaqueKey"
+        ]),
         "a key without a stable identity skips only its own registration"
     );
     assert!(registrations.iter().any(|node| node["data"]["registrationKind"] == "instance"));

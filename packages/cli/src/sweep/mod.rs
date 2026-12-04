@@ -26,8 +26,7 @@ pub mod signal;
 mod window;
 
 pub use run::run;
-use window::MAX_WINDOW;
-pub use window::{since, spread, window_note};
+pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
 pub const DEFAULT_LAST: usize = 20;
@@ -79,6 +78,30 @@ fn title(subject: &str, body: &str) -> String {
     }
 }
 
+/// Changes from `git log -z --format=LOG_FORMAT`: each commit compared with its first parent.
+pub(super) const LOG_FORMAT: &str = "--format=%H%x09%P%x09%cI%x09%s%x09%b";
+
+pub(super) fn parse_log(text: &str) -> Vec<Change> {
+    text.split('\0')
+        .filter_map(|record| {
+            let mut parts = record.trim_start_matches('\n').splitn(5, '\t');
+            let (commit, parents, date, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+            let body = parts.next().unwrap_or_default();
+            let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
+            let parent = parents.next()?;
+            let merge = parents.next().is_some();
+            Some(Change {
+                before: parent.to_owned(),
+                after: commit.to_owned(),
+                title: title(subject, body),
+                number: number(subject),
+                kind: if merge { "merge" } else { "commit" },
+                date: date.to_owned(),
+            })
+        })
+        .collect()
+}
+
 /// The last `last` changes into `HEAD`. They are the first-parent merges when
 /// merges are how this branch takes changes: at least half of its last `last`
 /// first-parent commits. Otherwise (a repository that squashes or rebases,
@@ -88,48 +111,23 @@ fn title(subject: &str, body: &str) -> String {
 /// repository's sweep covers weeks rather than its last few hours.
 pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&str>) -> Result<Vec<Change>> {
     let last = last.clamp(1, MAX_LAST);
-    let count = if since.is_some() { MAX_WINDOW } else { last }.to_string();
-    let after = since.map(|since| format!("--since={since}"));
+    if let Some(since) = since {
+        return window::changes(runner, root, last, since);
+    }
+    let count = last.to_string();
     let log = |merges: bool| -> Result<Vec<Change>> {
-        let mut args = vec![
-            "log",
-            "-z",
-            "--first-parent",
-            "--max-count",
-            &count,
-            "--format=%H%x09%P%x09%cI%x09%s%x09%b",
-        ];
-        if let Some(after) = &after {
-            args.push(after);
-        }
+        let mut args = vec!["log", "-z", "--first-parent", "--max-count", &count, LOG_FORMAT];
         if merges {
             args.push("--merges");
         }
         args.push("HEAD");
-        Ok(runner
-            .git_text(root, &args)?
-            .split('\0')
-            .filter_map(|record| {
-                let mut parts = record.trim_start_matches('\n').splitn(5, '\t');
-                let (commit, parents, date, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-                let body = parts.next().unwrap_or_default();
-                let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
-                let parent = parents.next()?;
-                let merge = parents.next().is_some();
-                Some(Change {
-                    before: parent.to_owned(),
-                    after: commit.to_owned(),
-                    title: title(subject, body),
-                    number: number(subject),
-                    kind: if merge { "merge" } else { "commit" },
-                    date: date.to_owned(),
-                })
-            })
-            .collect())
+        Ok(parse_log(&runner.git_text(root, &args)?))
     };
     let recent = log(false)?;
-    let found = if merges_dominate(&recent) { log(true)? } else { recent };
-    Ok(spread(found, last))
+    if merges_dominate(&recent) {
+        return log(true);
+    }
+    Ok(recent)
 }
 
 /// Whether merges are at least half of a branch's recent first-parent commits.

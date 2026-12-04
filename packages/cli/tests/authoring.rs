@@ -897,6 +897,18 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
         String::from_utf8_lossy(&output.stderr).contains("No changes since 2099-01-01"),
         "{output:?}"
     );
+    // A shallow clone may be missing the window's history: fetching it, not a longer window, helps.
+    let url = format!("file://{}", root.display());
+    let clones = tempfile::tempdir().unwrap();
+    git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
+    let output = cli(
+        &clones.path().join("one"),
+        &["explore", "--sweep", "--since", "1d", "-p", "prisma-schema"],
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("git fetch --unshallow"),
+        "{output:?}"
+    );
     let output = cli(root, &["explore", "--sweep", "--since", "soon", "-p", "prisma-schema"]);
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("a date (2026-11-01) or a duration"),

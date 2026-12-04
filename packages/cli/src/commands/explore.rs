@@ -129,9 +129,10 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         };
         let window = since.as_deref().map(sweep::since).transpose()?;
         let changes = sweep::changes(&runner, &root, last, window.as_deref())?;
-        if window.is_none() {
-            notes.extend(sweep::shallow_note(&runner, &root, changes.len(), last));
-        }
+        notes.extend(match &window {
+            None => sweep::shallow_note(&runner, &root, changes.len(), last),
+            Some(_) => sweep::shallow_window_note(&runner, &root),
+        });
         if !changes.is_empty() {
             let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
             install_cancellation(&trial)?;
@@ -206,22 +207,28 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     let last = usize::from(args.last);
     let window = args.since.as_deref().map(sweep::since).transpose()?;
     let changes = sweep::changes(&runner, root, last, window.as_deref())?;
-    let shallow = sweep::shallow_note(&runner, root, changes.len(), last).filter(|_| window.is_none());
+    // A shallow clone's missing history, then how sparsely a window was swept.
+    let mut notes: Vec<String> = match &window {
+        None => sweep::shallow_note(&runner, root, changes.len(), last),
+        Some(_) => sweep::shallow_window_note(&runner, root),
+    }
+    .into_iter()
+    .collect();
     if changes.is_empty() {
         bail!(
             "{}",
-            shallow.unwrap_or_else(|| match &args.since {
+            notes.pop().unwrap_or_else(|| match &args.since {
                 Some(since) => format!("No changes since {since} to sweep: try a longer --since"),
                 None => "This repository has no changes to sweep yet: it needs at least two commits".to_owned(),
             })
         );
     }
-    let shallow = shallow.or_else(|| {
+    notes.extend(
         window
             .as_deref()
-            .and_then(|window| sweep::window_note(&runner, root, window, changes.len()))
-    });
-    if let Some(note) = &shallow {
+            .and_then(|window| sweep::window_note(&runner, root, window, changes.len())),
+    );
+    for note in &notes {
         eprintln!("projections: note: {note}");
     }
     sweep::record(&runner, last, args.since.as_deref());
@@ -272,7 +279,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         output(
             &json!({"format": "projections.sweep", "version": 0,
                 "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
-                "projections": rows, "cells": cells, "notes": shallow.into_iter().collect::<Vec<_>>()}),
+                "projections": rows, "cells": cells, "notes": notes}),
             None,
             32 * 1024 * 1024,
         )?;

@@ -1,4 +1,4 @@
-import {compareIds} from '@githubnext/projections-renderer-kit'
+import {compareIds, isMassFold} from '@githubnext/projections-renderer-kit'
 import {textMetrics, type TextSizer} from './text.js'
 import {type SchemaBox, type SchemaModel, schemaMetrics} from './schema.js'
 
@@ -36,7 +36,8 @@ export function rowGeometry(model: SchemaModel, cardWidth: number, sizer: TextSi
 }
 export const cardHeight = (model: SchemaModel, table: string, geometry: Geometry) => {
   const rows = model.columns.get(table)!
-  const body = rows.length ? rows.reduce((sum, id) => sum + geometry.heights.get(id)!, 0) : schemaMetrics.row
+  // A fold of cards removed (or added) together is its header alone; any other card without rows keeps one for its note.
+  const body = rows.length ? rows.reduce((sum, id) => sum + geometry.heights.get(id)!, 0) : isMassFold(table) ? 0 : schemaMetrics.row
   return geometry.headers.get(table)! + body + geometry.edge
 }
 export const anchor = (geometry: Geometry, box: SchemaBox, table: string, column?: string) =>

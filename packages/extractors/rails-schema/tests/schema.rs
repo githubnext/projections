@@ -555,6 +555,69 @@ INSERT INTO `schema_migrations` (version) VALUES ('20200101000000');
 }
 
 #[test]
+fn reads_quoted_enums_array_nulls_omitted_reference_columns_and_every_version() {
+    let extraction = from_sql(
+        r#"-- A `backtick` in a comment isn't mysqldump's.
+SELECT pg_catalog.set_config('search_path', '', false);
+CREATE TYPE public."OrderStatus" AS ENUM ('open', 'closed');
+CREATE UNLOGGED TABLE public.parents (
+    code text NOT NULL,
+    tags text[] DEFAULT '{NULL,"NULL",\NULL}'::text[],
+    status public."OrderStatus",
+    history public."OrderStatus"[]
+);
+ALTER TABLE ONLY public.parents ADD CONSTRAINT parents_pkey PRIMARY KEY (code);
+COMMENT ON COLUMN public.parents.code IS 'The `code`';
+CREATE TABLE public.children (id bigint NOT NULL, parent_code text REFERENCES public.parents);
+INSERT INTO "schema_migrations" (version) VALUES ('20240102000000');
+INSERT INTO "schema_migrations" (version) VALUES ('20231231000000');
+"#,
+    );
+    let version = &extraction["metadata"]["schemaVersions"][0];
+    assert_eq!(
+        (&version["dialect"], &version["version"]),
+        (&json!("postgresql"), &json!("20240102000000"))
+    );
+    let entities = entities(&extraction);
+    assert_eq!(entities["table:/parents"]["data"]["unlogged"], true);
+    assert_eq!(column(&entities, "parents", "tags").3, json!([null, "NULL", "NULL"]));
+    for name in ["status", "history"] {
+        let data = &entities[&format!("column:table%3A%2Fparents/{name}")]["data"];
+        assert_eq!((&data["railsType"], &data["enum_type"]), (&json!("enum"), &json!("OrderStatus")));
+    }
+    assert_eq!(entities["column:table%3A%2Fparents/history"]["data"]["array"], true);
+    // A reference without columns is to the referenced table's primary key.
+    assert!(relationships(&extraction).contains(&(
+        "foreign-key".into(),
+        "column:table%3A%2Fchildren/parent_code".into(),
+        "column:table%3A%2Fparents/code".into()
+    )));
+}
+
+#[test]
+fn keeps_mysql_table_options_as_schema_rb_does() {
+    let extraction = from_sql(
+        "CREATE TABLE `people` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Everyone';
+CREATE TABLE `logs` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  PRIMARY KEY (`id`)
+) ENGINE=MyISAM DEFAULT CHARSET=latin1;
+",
+    );
+    let entities = entities(&extraction);
+    let people = &entities["table:/people"]["data"];
+    assert_eq!(
+        (&people["charset"], &people["collation"], &people["comment"], people.get("options")),
+        (&json!("utf8mb4"), &json!("utf8mb4_0900_ai_ci"), &json!("Everyone"), None)
+    );
+    let logs = &entities["table:/logs"]["data"];
+    assert_eq!((&logs["charset"], &logs["options"]), (&json!("latin1"), &json!("ENGINE=MyISAM")));
+}
+
+#[test]
 fn follows_the_applications_schema_format_when_it_keeps_both_files() {
     let root = tempfile::tempdir().unwrap();
     let write = |path: &str, source: &str| {
@@ -578,6 +641,12 @@ fn follows_the_applications_schema_format_when_it_keeps_both_files() {
     write(
         "config/application.rb",
         "module Shop\n  class Application < Rails::Application\n    config.active_record.schema_format = :sql unless ENV[\"RUBY\"]\n  end\nend\n",
+    );
+    assert_eq!(sources(&both), json!(["db/schema.rb"]));
+    // Nor inside a conditional block.
+    write(
+        "config/application.rb",
+        "module Shop\n  class Application < Rails::Application\n    if ENV[\"USE_SQL\"]\n      config.active_record.schema_format = :sql\n    end\n  end\nend\n",
     );
     assert_eq!(sources(&both), json!(["db/schema.rb"]));
     write(

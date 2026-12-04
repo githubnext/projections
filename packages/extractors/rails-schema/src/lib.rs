@@ -99,19 +99,41 @@ fn schema_file(path: &str) -> Option<(&str, &str)> {
 
 /// The `config.active_record.schema_format` that `config/application.rb`
 /// assigns unconditionally: `Some(true)` for `:sql`, `Some(false)` for `:ruby`.
+/// An assignment with a trailing `if` or `unless`, or inside an `if`,
+/// `unless`, `case`, loop or method, may not run, so it doesn't count.
 pub fn sql_format(application: &str) -> Option<bool> {
-    application.lines().rev().find_map(|line| {
-        let value = line
-            .trim()
-            .strip_prefix("config.active_record.schema_format")?
-            .trim_start()
-            .strip_prefix('=')?;
-        match value.split('#').next().unwrap_or_default().trim() {
-            ":sql" => Some(true),
-            ":ruby" => Some(false),
-            _ => None,
+    // Whether each open block runs conditionally.
+    let mut blocks: Vec<bool> = Vec::new();
+    let mut format = None;
+    for line in application.lines().map(str::trim).filter(|line| !line.starts_with('#')) {
+        let word = line.split(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or_default();
+        // `if ready then x end` opens and closes on one line.
+        let closed = line.ends_with(" end") || line.ends_with(";end");
+        match word {
+            "end" => {
+                blocks.pop();
+            }
+            "if" | "unless" | "case" | "while" | "until" | "for" | "def" if !closed => blocks.push(true),
+            "class" | "module" | "begin" if !closed => blocks.push(false),
+            _ if line.ends_with(" do") || (line.contains(" do |") && line.ends_with('|')) => blocks.push(false),
+            _ if !blocks.contains(&true) => format = assigned(line).or(format),
+            _ => {}
         }
-    })
+    }
+    format
+}
+
+/// The format a line assigns to `config.active_record.schema_format`.
+fn assigned(line: &str) -> Option<bool> {
+    let value = line
+        .strip_prefix("config.active_record.schema_format")?
+        .trim_start()
+        .strip_prefix('=')?;
+    match value.split('#').next().unwrap_or_default().trim() {
+        ":sql" => Some(true),
+        ":ruby" => Some(false),
+        _ => None,
+    }
 }
 
 /// Of the schema files found, the ones the application keeps: for a database

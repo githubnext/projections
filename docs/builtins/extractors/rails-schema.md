@@ -50,7 +50,8 @@ Rails application, it asks you to pick one with `schema`.
 When a database has both `schema.rb` and `structure.sql`, the extractor follows
 `config.active_record.schema_format` in `config/application.rb` if that file
 assigns `:sql` or `:ruby` unconditionally. Otherwise (no assignment, or one
-under a condition such as `= :sql unless ...`), it reads `schema.rb`.
+under a condition such as `= :sql unless ...` or inside an `if` block), it reads
+`schema.rb`.
 
 From `db/schema.rb`, it extracts:
 

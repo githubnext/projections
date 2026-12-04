@@ -4,13 +4,74 @@ use super::text::Tokens;
 use super::types::{self, Default};
 use super::{Reader, constraint_item, internal, line_of, object};
 use crate::read::{Column, Constraint, Table};
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 use sqlparser::ast::{
-    AlterColumnOperation, AlterTable, AlterTableOperation, ColumnDef, ColumnOption, CreateTable, Expr, GeneratedAs,
-    GeneratedExpressionMode, Ident,
+    AlterColumnOperation, AlterTable, AlterTableOperation, ColumnDef, ColumnOption, CommentDef, CreateTable, CreateTableOptions, Expr,
+    GeneratedAs, GeneratedExpressionMode, Ident, SqlOption, Value as Literal,
 };
 use sqlparser::keywords::Keyword;
 use sqlparser::tokenizer::Token;
+
+/// The options of `CREATE TABLE` that `schema.rb` keeps as `create_table` options: `temporary`, `unlogged`, and
+/// MySQL's charset, collation and comment, with the rest as `options` unless that is only `ENGINE=InnoDB`, as Rails'
+/// MySQL schema dumper writes them.
+fn table_options(create: &CreateTable) -> Map<String, Value> {
+    let mut data = Map::new();
+    for (key, set) in [("temporary", create.temporary), ("unlogged", create.unlogged)] {
+        if set {
+            data.insert(key.into(), json!(true));
+        }
+    }
+    let text = |value: &Expr| match value {
+        Expr::Value(value) => match &value.value {
+            Literal::SingleQuotedString(s) | Literal::DoubleQuotedString(s) => s.clone(),
+            other => other.to_string(),
+        },
+        other => other.to_string(),
+    };
+    let comment = |comment: &CommentDef| match comment {
+        CommentDef::WithEq(text) | CommentDef::WithoutEq(text) => json!(text),
+    };
+    let mut rest = Vec::new();
+    let options = match &create.table_options {
+        CreateTableOptions::Plain(options) => options.as_slice(),
+        _ => &[],
+    };
+    for option in options {
+        match option {
+            SqlOption::Comment(text) => {
+                data.insert("comment".into(), comment(text));
+            }
+            SqlOption::KeyValue { key, value } => match key.to_string().to_ascii_uppercase().as_str() {
+                "DEFAULT CHARSET" | "CHARSET" | "DEFAULT CHARACTER SET" | "CHARACTER SET" => {
+                    data.insert("charset".into(), json!(text(value)));
+                }
+                "DEFAULT COLLATE" | "COLLATE" => {
+                    data.insert("collation".into(), json!(text(value)));
+                }
+                "AUTO_INCREMENT" => {}
+                _ => rest.push(format!("{key}={value}")),
+            },
+            // `ENGINE=InnoDB`, as mysqldump writes it.
+            SqlOption::NamedParenthesizedList(list) if list.values.is_empty() && list.name.is_some() => {
+                rest.push(format!(
+                    "{}={}",
+                    list.key,
+                    list.name.as_ref().map(|name| name.value.as_str()).unwrap_or_default()
+                ));
+            }
+            _ => rest.push(option.to_string()),
+        }
+    }
+    if let Some(text) = &create.comment {
+        data.insert("comment".into(), comment(text));
+    }
+    let rest = rest.join(" ");
+    if !rest.is_empty() && rest != "ENGINE=InnoDB" {
+        data.insert("options".into(), json!(rest));
+    }
+    data
+}
 
 impl Reader {
     pub(super) fn create_table(&mut self, create: &CreateTable, tokens: &Tokens) -> bool {
@@ -36,6 +97,7 @@ impl Reader {
         let mut table = Table {
             name: name.clone(),
             line,
+            data: table_options(create),
             ..Table::default()
         };
         let mut constraints = Vec::new();

@@ -6,6 +6,56 @@
 use sqlparser::keywords::Keyword;
 use sqlparser::tokenizer::{Location, Token, TokenWithSpan};
 
+/// The source without its comments, string literals and PostgreSQL dollar-quoted bodies, to look for what only one
+/// dump tool writes outside them. MySQL's `/*!...*/` comments hold statements mysqldump runs, so they stay.
+pub fn code(source: &str) -> String {
+    let mut code = String::with_capacity(source.len());
+    let mut rest = source;
+    while let Some(c) = rest.chars().next() {
+        if rest.starts_with("--") {
+            rest = rest.find('\n').map_or("", |end| &rest[end..]);
+        } else if rest.starts_with("/*") && !rest.starts_with("/*!") {
+            rest = rest[2..].find("*/").map_or("", |end| &rest[end + 4..]);
+        } else if c == '\'' {
+            rest = &rest[string_end(rest)..];
+        } else if let Some(tag) = dollar_tag(rest) {
+            rest = rest[tag.len()..].find(tag).map_or("", |end| &rest[2 * tag.len() + end..]);
+        } else {
+            code.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    code
+}
+
+/// The length of the string literal `text` starts with, through its closing quote: a quote doubled or after a
+/// backslash (mysqldump's escape) is part of it.
+fn string_end(text: &str) -> usize {
+    let mut chars = text.char_indices().skip(1);
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '\\' => {
+                chars.next();
+            }
+            '\'' if text[at + 1..].starts_with('\'') => {
+                chars.next();
+            }
+            '\'' => return at + 1,
+            _ => {}
+        }
+    }
+    text.len()
+}
+
+/// The PostgreSQL dollar-quote tag (`$$`, `$body$`) `text` starts with.
+fn dollar_tag(text: &str) -> Option<&str> {
+    let inner = text.strip_prefix('$')?;
+    let name = inner
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or(inner.len());
+    (inner[name..].starts_with('$') && !inner.starts_with(|c: char| c.is_ascii_digit())).then(|| &text[..name + 2])
+}
+
 /// Byte offsets of the source's lines, to turn token locations into text.
 pub struct Source<'a> {
     text: &'a str,

@@ -288,6 +288,15 @@ impl Reader {
                 );
             }
         }
+        // A reference without columns is to the referenced table's primary key, `id` when it has none.
+        let tables = &self.schema.tables;
+        for key in self.schema.foreign_keys.iter_mut().filter(|key| key.references.is_empty()) {
+            key.references = tables
+                .iter()
+                .find(|table| table.name == key.to)
+                .and_then(|table| table.constraints.iter().find(|c| c.kind == "primary-key"))
+                .map_or_else(|| vec!["id".into()], |primary| primary.columns.clone());
+        }
         if !self.unread.is_empty() {
             let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
             for kind in &self.unread {

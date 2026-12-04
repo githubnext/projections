@@ -99,7 +99,9 @@ impl Reader {
             _ => None,
         });
         // Versions are timestamps: the longest, then the greatest, is the latest.
-        self.schema.version = versions.max_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+        // Across every insert, so the latest doesn't depend on the order of the statements.
+        let earlier = self.schema.version.take();
+        self.schema.version = versions.chain(earlier).max_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
         true
     }
 }

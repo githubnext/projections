@@ -130,12 +130,12 @@ impl Reader {
             data.insert("validate".into(), json!(false));
         }
         deferrable(key.characteristics.as_ref(), &mut data);
-        let references: Vec<String> = key.referred_columns.iter().map(|c| c.value.clone()).collect();
         self.schema.foreign_keys.push(ForeignKey {
             from: table.to_owned(),
             to: object(&key.foreign_table),
             columns,
-            references: if references.is_empty() { vec!["id".into()] } else { references },
+            // Without columns, the referenced table's primary key, which `finish` fills in once every table is read.
+            references: key.referred_columns.iter().map(|c| c.value.clone()).collect(),
             line,
             data,
         });

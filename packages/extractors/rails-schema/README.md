@@ -29,7 +29,9 @@ description: A Rails application's db/schema.rb or db/structure.sql as a databas
   More than one application fails and asks for `schema`.
 - A database with both `schema.rb` and `structure.sql` is read from the one
   `config.active_record.schema_format` chooses, when `config/application.rb`
-  assigns it `:sql` or `:ruby` unconditionally; otherwise from `schema.rb`.
+  assigns it `:sql` or `:ruby` unconditionally (not with a trailing `if` or
+  `unless`, nor inside an `if`, `unless` or `case` block); otherwise from
+  `schema.rb`.
 - `inputs.inflections`: the initializer whose inflections decide default
   foreign-key columns; default `config/initializers/inflections.rb` beside
   `db/`.

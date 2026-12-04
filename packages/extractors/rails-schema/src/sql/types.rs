@@ -1,8 +1,10 @@
 //! SQL column types and defaults as the Rails types and values
 //! `bin/rails db:schema:dump` would write for them.
 
+use super::object;
+use super::text::code;
 use serde_json::{Map, Value, json};
-use sqlparser::ast::{CastKind, DataType, Expr, UnaryOperator, Value as Literal};
+use sqlparser::ast::{ArrayElemTypeDef, CastKind, DataType, Expr, UnaryOperator, Value as Literal};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Engine {
@@ -14,11 +16,15 @@ pub enum Engine {
 impl Engine {
     /// The database a dump is from, by what only its own dump tool writes.
     pub fn of(source: &str) -> Self {
-        if source.contains('`') || source.contains("ENGINE=") {
-            Engine::Mysql
-        } else if source.contains("pg_catalog") || source.contains("::") {
+        // Outside comments and strings, where a backtick or `::` is only text.
+        let code = code(source);
+        if code.contains("pg_catalog") {
             Engine::Postgres
-        } else if source.contains("AUTOINCREMENT") || source.contains("sqlite_") || source.contains("IF NOT EXISTS \"") {
+        } else if code.contains('`') || code.contains("ENGINE=") {
+            Engine::Mysql
+        } else if code.contains("::") {
+            Engine::Postgres
+        } else if code.contains("AUTOINCREMENT") || code.contains("sqlite_") || code.contains("IF NOT EXISTS \"") {
             Engine::Sqlite
         } else {
             Engine::Postgres
@@ -49,6 +55,22 @@ fn number(text: &str) -> Value {
     }
 }
 
+/// A user-defined type's name (an array's, its element's), unquoted as `CREATE TYPE`'s name is: `public."Status"`
+/// is `Status`.
+fn custom(data_type: &DataType) -> Option<String> {
+    match data_type {
+        DataType::Custom(name, _) => Some(object(name)),
+        DataType::Array(
+            ArrayElemTypeDef::AngleBracket(element)
+            | ArrayElemTypeDef::SquareBracket(element, _)
+            | ArrayElemTypeDef::Parenthesis(element)
+            | ArrayElemTypeDef::ParenthesisNotNull(element)
+            | ArrayElemTypeDef::Qualified(element, _),
+        ) => custom(element),
+        _ => None,
+    }
+}
+
 /// A column's Rails type and the options that size it (`limit`,
 /// `precision`, `scale`, `array`, `unsigned`, `size`, `enum_type`).
 pub fn rails_type(data_type: &DataType, engine: Engine, enums: &[String]) -> (String, Map<String, Value>) {
@@ -59,8 +81,8 @@ pub fn rails_type(data_type: &DataType, engine: Engine, enums: &[String]) -> (St
         options.insert("array".into(), json!(true));
     }
     let name = unqualified(written.trim());
-    if enums.iter().any(|e| e == name) {
-        options.insert("enum_type".into(), json!(name));
+    if let Some(declared) = custom(data_type).filter(|custom| enums.contains(custom)) {
+        options.insert("enum_type".into(), json!(declared));
         return ("enum".into(), options);
     }
     // `TIMESTAMP(6) WITHOUT TIME ZONE`: the words `timestamp without time zone` and the arguments `6`.
@@ -186,26 +208,30 @@ pub enum Default {
     Value(Value),
 }
 
-/// A PostgreSQL array literal's elements: `{a,"b c"}`.
-fn array(literal: &str) -> Option<Vec<String>> {
+/// A PostgreSQL array literal's elements: `{a,"b c",NULL}`, with `None` for an unquoted `NULL` (a quoted or
+/// escaped one is the text `NULL`).
+fn array(literal: &str) -> Option<Vec<Option<String>>> {
     let inner = literal.trim().strip_prefix('{')?.strip_suffix('}')?;
     if inner.is_empty() {
         return Some(vec![]);
     }
+    let element = |item: String, literal: bool| (literal || !item.eq_ignore_ascii_case("NULL")).then_some(item);
     let (mut items, mut item, mut quoted, mut escaped) = (vec![], String::new(), false, false);
+    // Whether the element so far was quoted or escaped anywhere.
+    let mut literal = false;
     for character in inner.chars() {
         match character {
             _ if escaped => {
                 item.push(character);
                 escaped = false;
             }
-            '\\' => escaped = true,
-            '"' => quoted = !quoted,
-            ',' if !quoted => items.push(std::mem::take(&mut item)),
+            '\\' => (escaped, literal) = (true, true),
+            '"' => (quoted, literal) = (!quoted, true),
+            ',' if !quoted => items.push(element(std::mem::take(&mut item), std::mem::take(&mut literal))),
             _ => item.push(character),
         }
     }
-    items.push(item);
+    items.push(element(item, literal));
     Some(items)
 }
 
@@ -269,7 +295,12 @@ pub fn default(expr: &Expr, text: Option<String>, rails_type: &str, is_array: bo
     }
     match literal(expr) {
         Some((text, true)) if is_array => match array(&text) {
-            Some(items) => Default::Value(Value::Array(items.iter().map(|item| typed(item, rails_type)).collect())),
+            Some(items) => Default::Value(Value::Array(
+                items
+                    .iter()
+                    .map(|item| item.as_deref().map_or(Value::Null, |item| typed(item, rails_type)))
+                    .collect(),
+            )),
             None => Default::Value(json!(text)),
         },
         Some((text, _)) => Default::Value(typed(&text, rails_type)),

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/adopt/v0.json",
+  "title": "CLI adopt",
+  "description": "The definitions and bookmarks adopting projections writes (`projections adopt --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "files", "digest", "written", "adopted", "bookmarked", "notes"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.adopt"},
+    "version": {"type": "number", "const": 0},
+    "files": {
+      "description": "The definitions and the bookmarks file it writes, or would write.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "before", "after", "created", "changed"],
+        "properties": {
+          "path": {"type": "string"},
+          "before": {
+            "description": "Its current content; `null` when it is absent.",
+            "anyOf": [{"type": "string"}, {"type": "null"}]
+          },
+          "after": {"type": "string"},
+          "created": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      }
+    },
+    "digest": {
+      "description": "The files' contents before, which a write must still find.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "written": {"description": "`false` for `--dry-run`.", "type": "boolean"},
+    "adopted": {
+      "type": "array",
+      "items": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"}
+    },
+    "bookmarked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projection", "change"],
+        "properties": {
+          "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+          "projection": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+          "change": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/change"}
+        }
+      }
+    },
+    "notes": {"type": "array", "items": {"$ref": "#/$defs/note"}}
+  },
+  "$defs": {"note": {"type": "string"}}
+}

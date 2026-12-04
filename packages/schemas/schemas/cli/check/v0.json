@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/check/v0.json",
+  "title": "CLI check",
+  "description": "Projections verified end to end: extraction, comparison and renderer checks (`projections check --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "ok", "projections"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.check"},
+    "version": {"type": "number", "const": 0},
+    "ok": {"type": "boolean"},
+    "projections": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "ok", "steps"],
+            "properties": {
+              "id": {
+                "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"
+              },
+              "title": {"type": "string"},
+              "ok": {"type": "boolean"},
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}}
+            }
+          },
+          {
+            "description": "A definition file that failed to load.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "path", "ok", "steps", "diagnostics"],
+            "properties": {
+              "id": {"type": "string"},
+              "title": {"type": "string"},
+              "path": {"type": "string"},
+              "ok": {"type": "boolean", "const": false},
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "$ref": "https://schemas.projections.githubnext.com/cli/list/v0.json#/$defs/definitionDiagnostic"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "rendererCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "status", "details", "durationMs"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"enum": ["pass", "fail", "skip", "advice"]},
+        "details": {"type": "array", "items": {"type": "string"}},
+        "durationMs": {"type": "number", "minimum": 0}
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "status", "message"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"enum": ["pass", "fail", "warn", "skip"]},
+        "message": {"type": "string"},
+        "error": {"$ref": "https://schemas.projections.githubnext.com/cli/error/v0.json#/$defs/report"},
+        "details": {"type": "array", "items": {"type": "string"}},
+        "rerun": {"description": "The command that runs the failed renderer checks again.", "type": "string"},
+        "checks": {
+          "description": "Every renderer check, on a renderer step.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/rendererCheck"}
+        }
+      }
+    }
+  }
+}

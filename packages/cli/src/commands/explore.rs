@@ -184,9 +184,10 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     }
     let result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
     if args.json {
-        let mut result = result;
-        result["notes"] = json!(notes);
-        return output(&result, None, 32 * 1024 * 1024);
+        let mut document = json!({"format": "projections.adopt", "version": 0});
+        document.as_object_mut().unwrap().extend(result.as_object().cloned().unwrap_or_default());
+        document["notes"] = json!(notes);
+        return output(&document, None, 32 * 1024 * 1024);
     }
     let mut text = onboard::text(&result, args.dry_run);
     for note in notes {

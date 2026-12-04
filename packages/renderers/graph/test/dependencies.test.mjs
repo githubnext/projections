@@ -191,6 +191,34 @@ test('a folded package always has a card to count it in every revision it is in,
   assert.equal(viewRow(view, 'transitive:package:a').before.data.count, 1)
   assert.equal(viewRow(view, 'transitive:package:b').after.data.count, 2)
   assert.equal(view.folded.get('package:fresh'), 'package:b')
+  // Expanding b shows shared and keeps a card to collapse it again.
+  const open = dependencyView(await compare(before, after), [], new Set(['package:b']))
+  assert.ok(ids(open).includes('package:shared'))
+  assert.equal(viewRow(open, 'transitive:package:b')?.after?.data?.expanded, true)
+  // a leaves, so the package it shared with b moves to b's card: that change is in a's step.
+  const shared = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [workspace, pkg('a'), pkg('b'), pkg('shared'), pkg('base')],
+    relationships: [
+      edge('workspace:w', 'package:a'),
+      edge('workspace:w', 'package:b'),
+      edge('package:a', 'package:shared'),
+      edge('package:b', 'package:shared'),
+      edge('package:b', 'package:base'),
+    ],
+  }
+  const left = {
+    ...shared,
+    entities: shared.entities.filter(row => row.id !== 'package:a'),
+    relationships: shared.relationships.filter(row => !row.id.includes('package:a')),
+  }
+  const transfer = await compare(shared, left)
+  const moved = dependencyView(transfer, scheduleSteps(transfer), new Set())
+  assert.equal(viewRow(moved, 'transitive:package:b').status, 'modified')
+  const holding = moved.schedule.filter(step => step.entities.includes('transitive:package:b'))
+  assert.equal(holding.length, 1)
+  assert.ok(holding[0].entities.includes('package:a'))
   await counted(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
   await counted(fixture('npm-bundler-rspack'), fixture('npm-bundler-cleanup'))
   for (const summary of summaries(view)) {

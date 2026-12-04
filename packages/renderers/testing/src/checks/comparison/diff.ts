@@ -48,11 +48,17 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
       } else {
         const side = change.after.length ? references.after : references.before
         const own = change.after.length ? change.after : change.before
-        // The card that draws it in an unchanged comparison, its own or one that presents it.
-        const reference = [...side.values()].find(
-          sample => own.includes(sample.id) || (sample.aliases ?? []).some(alias => own.includes(alias)),
-        )
-        if (reference && drawn.every(sample => looks(sample) === looks(reference))) {
+        // Each drawing compared with how an unchanged comparison draws the same element: its own, or for a card that
+        // presents it, that card, which may present nothing there.
+        const neutral = (sample: EntitySample) =>
+          ids.has(sample.id)
+            ? [...side.values()].find(reference => own.includes(reference.id))
+            : (side.get(sample.key) ?? [...side.values()].find(reference => reference.id === sample.id))
+        const compared = drawn.flatMap(sample => {
+          const reference = neutral(sample)
+          return reference ? [{sample, reference}] : []
+        })
+        if (compared.length && compared.every(({sample, reference}) => looks(sample) === looks(reference))) {
           failures.push(`The ${describe} change is drawn exactly as an unchanged comparison draws it, so nothing marks it as changed.`)
         }
       }
@@ -73,7 +79,14 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
     const failures: string[] = []
     let compared = 0
     for (const [key, sample] of shown) {
-      if (touches.has(sample.id) || sample.parts.some(part => touches.has(part))) continue
+      // A card presenting a changed item (`data-entity-aliases`) is touched by its change.
+      if (
+        touches.has(sample.id) ||
+        sample.parts.some(part => touches.has(part)) ||
+        (sample.aliases ?? []).some(alias => touches.has(alias))
+      ) {
+        continue
+      }
       const neutral = reference.get(key)
       if (!neutral) continue
       compared++

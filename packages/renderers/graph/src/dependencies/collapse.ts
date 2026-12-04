@@ -50,47 +50,37 @@ export function collapse(graph: DependencyGraph, expansion: Expansion) {
     }
     return shown
   }
-  // Each hidden package belongs to the first shown package that pulls it in, nearest the roots first.
-  const ownership = (shown: ReadonlySet<string>) => {
-    const owner = new Map<string, string>()
-    const queue = [...shown].toSorted((a, b) => (depth.get(a) ?? Infinity) - (depth.get(b) ?? Infinity) || compareIds(a, b))
-    // The queue grows as it is read: an array's iterator reaches the items pushed during the loop.
-    for (const id of queue) {
-      const by = shown.has(id) ? id : owner.get(id)!
-      for (const child of children(id)) {
-        if (!shown.has(child) && !owner.has(child)) {
-          owner.set(child, by)
-          queue.push(child)
-        }
-      }
-    }
-    return owner
-  }
   const membersBy = (owner: ReadonlyMap<string, string>) => {
     const owned = new Map<string, string[]>()
     for (const [id, by] of owner) owned.set(by, [...(owned.get(by) ?? []), id])
     return owned
   }
-  const visible = expansion === 'all' ? base : reveal(expansion)
-  const owner = ownership(visible)
-  const owned = membersBy(owner)
   // Each revision counts its hidden packages on the cards of the shown packages that pull them in there, so a package
   // a removed package pulled in Before and an added one pulls in After is counted on each in its revision.
+  const ownedIn = (shown: ReadonlySet<string>) => ({
+    before: membersBy(sideOwnership(graph, shown, 'before')),
+    after: membersBy(sideOwnership(graph, shown, 'after')),
+  })
+  const membersOf = (owned: ReturnType<typeof ownedIn>, by: string) => [
+    ...new Set([...(owned.before.get(by) ?? []), ...(owned.after.get(by) ?? [])]),
+  ]
+  const visible = expansion === 'all' ? base : reveal(expansion)
   const sideOwner = {before: sideOwnership(graph, visible, 'before'), after: sideOwnership(graph, visible, 'after')}
-  const ownedIn = {before: membersBy(sideOwner.before), after: membersBy(sideOwner.after)}
+  const owned = {before: membersBy(sideOwner.before), after: membersBy(sideOwner.after)}
   const ownerOf = (id: string) => (rows.get(id)?.after ? sideOwner.after : sideOwner.before).get(id)
   // An expanded package that shows keeps a card where its summary was, to collapse it again: it counts what its
   // summary would, so the same card opens and closes the same packages.
   const opened = new Map<string, string[]>()
   if (expansion !== 'all') {
     for (const by of [...expansion].toSorted(compareIds)) {
-      if (!visible.has(by) || owned.has(by)) continue
+      if (!visible.has(by) || owned.before.has(by) || owned.after.has(by)) continue
       const rest = new Set(expansion)
       rest.delete(by)
-      const members = membersBy(ownership(reveal(rest))).get(by)
-      if (members?.length !== undefined && members.length > 0) opened.set(by, members)
+      const members = membersOf(ownedIn(reveal(rest)), by)
+      if (members.length > 0) opened.set(by, members)
     }
   }
+  const hidden = new Set([...sideOwner.before.keys(), ...sideOwner.after.keys()])
   // Map each hidden churn package to the visible owner card that presents it.
   const presented = new Map(
     [...folded].flatMap(id => {
@@ -98,7 +88,7 @@ export function collapse(graph: DependencyGraph, expansion: Expansion) {
       return visible.has(id) || by === undefined ? [] : [[id, by] as const]
     }),
   )
-  return {visible, owner, ownerOf, ownedIn, opened, presented}
+  return {visible, hidden, ownerOf, ownedIn: owned, opened, presented}
 }
 
 /**

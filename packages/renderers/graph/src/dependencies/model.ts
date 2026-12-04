@@ -1,10 +1,11 @@
 import type {ScheduledStep} from '@githubnext/projections-renderer-sdk/presentation'
-import type {ComparisonModel, ModelStep} from '@githubnext/projections-renderer-kit'
+import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {collapse, summaryCards} from './collapse.js'
 import {dependencyGraph} from './graph.js'
 import {foldTargetFrameworks, withoutFolded} from './fold.js'
-import {displayed, transitiveEdgePrefix} from './kinds.js'
+import {displayed, summaryOwner} from './kinds.js'
 import {shownEdges} from './paths.js'
+import {withSummaries} from './steps.js'
 
 /** Which transitive packages are expanded: every one, or the children of these visible rows. */
 export type Expansion = 'all' | ReadonlySet<string>
@@ -60,7 +61,7 @@ export function dependencyView(
   const {model} = folded
   const steps = withoutFolded(schedule, folded)
   const graph = dependencyGraph(model)
-  const {visible, owner, ownerOf, ownedIn, opened, presented} = collapse(graph, expansion)
+  const {visible, hidden, ownerOf, ownedIn, opened, presented} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, ownedIn, opened)
   const entityRow = {before: new Map(model.entityRow.before), after: new Map(model.entityRow.after)}
   for (const row of summaries) {
@@ -68,30 +69,15 @@ export function dependencyView(
     entityRow.after.set(row.id, row.id)
   }
   const {shown, neighbors, otherDependents} = shownEdges(graph, visible, paths)
-  // Summary cards arrive and leave with their owner, in its step. A step's hidden packages are dropped; when their
-  // owner changes in no step, its card (whose count they change) joins the first step that names one of them, so
-  // every card has one step.
-  const withSummaries = <S extends ModelStep>(sequence: readonly S[]): S[] => {
-    const owners = new Set(sequence.flatMap(step => step.entities.filter(id => summaryOf.has(id))))
-    const counted = new Set<string>()
-    return sequence.map(step => {
-      const stepOwners = step.entities.filter(id => summaryOf.has(id))
-      const hidden = step.entities.filter(id => !visible.has(id) && graph.rows.has(id))
-      if (!stepOwners.length && !hidden.length) return step
-      const cards = new Set(stepOwners.flatMap(id => summaryOf.get(id) ?? []))
-      for (const id of hidden) {
-        const by = ownerOf(id) ?? ''
-        const card = summaryOf.get(by)
-        if (card === undefined || owners.has(by) || counted.has(card)) continue
-        counted.add(card)
-        cards.add(card)
-      }
-      return {
-        ...step,
-        entities: [...step.entities.filter(id => !hidden.includes(id)), ...[...cards].filter(id => !step.entities.includes(id))],
-        relationships: [...step.relationships, ...stepOwners.map(id => `${transitiveEdgePrefix}${id}`)],
-      }
-    })
+  const collapsed = {
+    visible,
+    ownerOf,
+    summaryOf,
+    summaries,
+    membersOf: (card: string) => {
+      const by = summaryOwner(card)
+      return [...new Set([...(ownedIn.before.get(by) ?? []), ...(ownedIn.after.get(by) ?? []), ...(opened.get(by) ?? [])])]
+    },
   }
   return {
     model: {
@@ -99,14 +85,14 @@ export function dependencyView(
       entities: [...model.entities.filter(row => visible.has(row.id)).map(displayed), ...summaries],
       relationships: [...shown, ...summaryEdges],
       entityRow,
-      steps: withSummaries(model.steps),
-      ...(model.reverseSteps ? {reverseSteps: withSummaries(model.reverseSteps)} : {}),
+      steps: withSummaries(model.steps, graph, collapsed),
+      ...(model.reverseSteps ? {reverseSteps: withSummaries(model.reverseSteps, graph, collapsed)} : {}),
     },
-    schedule: withSummaries(steps),
+    schedule: withSummaries(steps, graph, collapsed),
     roots: graph.rootSet,
     folded: new Map([...folded.projects, ...presented]),
     direct: graph.direct,
-    collapsed: owner.size,
+    collapsed: hidden.size,
     otherDependents,
     neighbors,
   }

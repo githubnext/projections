@@ -2029,7 +2029,7 @@
   },
   "packages/renderers/graph/src/dependencies/collapse.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/graph/src/dependencies/facts.ts": {

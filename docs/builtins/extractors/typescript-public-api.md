@@ -41,13 +41,15 @@ have much to show. For other languages, see
 `projections explore` proposes one definition per package that declares its API
 (`exports`, `types`, or `typings`) beside a tsconfig. It checks the package's
 tsconfig files and any referenced by a solution tsconfig, preferring the one
-whose `include` covers the entry points, breaking ties by fewest tests. If an
-entry point is uncommitted build output not built from an included source, it
-sets `inputs.entrypoints` to the matching source under `src/` or says entry
-points are needed. `execution.timeoutMs` is two minutes plus a tenth of a second
-per included source, up to five minutes. Proposals also note when TypeScript
-isn't installed, or when the repository uses TypeScript 7's native compiler
-without `@typescript/typescript6` beside it.
+whose `include` covers the entry points and breaking ties by fewest tests. When
+an entry point isn't committed or isn't in that tsconfig's program, the proposal
+sets `inputs.entrypoints` to each subpath's source: the file the tsconfig builds
+the entry point from, the one `typesVersions` maps it to, or the same path under
+`src/`. If a subpath has several sources or a pattern export matches nothing, it
+reports that entry points are needed instead. `execution.timeoutMs` is two
+minutes plus a tenth of a second per included source, up to five minutes.
+Proposals also note when TypeScript isn't installed or when the repository uses
+TypeScript 7's native compiler without `@typescript/typescript6`.
 
 If Node runs out of memory checking the program, the error reports it. Narrow
 the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:

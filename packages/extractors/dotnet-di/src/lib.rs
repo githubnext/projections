@@ -37,7 +37,7 @@ pub fn descriptor() -> Descriptor {
             "snapshot": "Pre-exported DI state",
         }),
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),
-        template_execution: None,
+        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
         detects: &["**/Program.cs", "**/Startup.cs"],
     }
 }

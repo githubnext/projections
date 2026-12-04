@@ -105,6 +105,31 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
     assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], serde_json::json!(1));
 }
 
+#[test]
+fn the_go_starter_runs_as_scaffolded() {
+    let repo = repository(Some("go.mod"));
+    let root = repo.path();
+    fs::write(root.join("go.mod"), "module example.com/fixture\n\ngo 1.21\n").unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    succeed(cli(root, &["init", "layout", "--no-skill"]));
+    let definition = read(root, ".github/projections/layout.json");
+    assert_eq!(
+        definition["extractor"]["command"],
+        json!(["go", "run", ".github/projections/layout/extract.go"])
+    );
+    // Go finds its build cache and configuration from these; without them `go run` fails at once.
+    let granted = definition["execution"]["environment"].as_array().unwrap();
+    for name in ["HOME", "USERPROFILE", "LOCALAPPDATA", "GOCACHE", "GOMODCACHE", "GOPATH"] {
+        assert!(granted.contains(&json!(name)), "{name}: {definition}");
+    }
+    if Command::new("go").arg("version").output().is_err() {
+        eprintln!("skipping the Go starter's run: go is not on PATH");
+        return;
+    }
+    let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
+    assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
+}
+
 fn read(root: &Path, path: &str) -> Value {
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
 }
@@ -588,7 +613,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
         .iter()
         .find(|item| item["id"] == "go-public-api")
         .unwrap();
-    let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]);
+    let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]);
     assert_eq!(go["definition"]["execution"]["environment"], grants);
     // Type-checking with a cold build cache outlasts the default 30 s.
     assert_eq!(go["definition"]["execution"]["timeoutMs"], 120000);
@@ -610,7 +635,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     assert_eq!(mine["execution"]["timeoutMs"], 300000, "{mine}");
     assert_eq!(
         mine["execution"]["environment"],
-        json!(["GOMODCACHE", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]),
+        json!(["GOMODCACHE", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE"]),
         "{mine}"
     );
 }

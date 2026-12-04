@@ -60,6 +60,9 @@ impl Draft<'_> {
                 self.files.push((program.clone(), fill(language.template(), self.values)));
                 let declared = self.declared(&program);
                 self.definition["extractor"] = json!({"command": language.command(&declared), "sources": [declared]});
+                if let Some(execution) = language.execution() {
+                    merge_execution(&mut self.definition["execution"], &execution);
+                }
             }
         }
         Ok(())

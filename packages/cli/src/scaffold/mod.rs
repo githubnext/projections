@@ -77,6 +77,18 @@ impl Language {
             Self::Go => json!(["go", "run", program]),
         }
     }
+    /// The `execution` settings its definition starts with: `go run` builds,
+    /// and Go needs its configuration and caches, found from the home
+    /// directory unless set, and more than the default timeout on a cold cache.
+    fn execution(self) -> Option<Value> {
+        match self {
+            Self::Node | Self::Python => None,
+            Self::Go => Some(json!({
+                "environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "GOPATH", "GOCACHE", "GOMODCACHE"],
+                "timeoutMs": 120000,
+            })),
+        }
+    }
     fn template(self) -> &'static str {
         match self {
             Self::Node => EXTRACT_NODE,

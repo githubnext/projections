@@ -38,13 +38,14 @@ By default, the extractor runs
 `cargo metadata --format-version 1 --manifest-path <manifest>` in each revision,
 using `manifestPath` (default `Cargo.toml`) and `cargoPath` (default `cargo`).
 Cargo reads the manifests and `Cargo.lock`, and it may update the lockfile or
-fetch the registry index while resolving. Grant any environment variables Cargo
-needs—such as `CARGO_HOME` and `RUSTUP_HOME`—in your definition's
-`execution.environment`, and bump `execution.timeoutMs` (30 seconds by default)
-if resolution takes longer:
+fetch the registry index while resolving. Cargo needs the variables that locate
+rustup and its caches, so the definition `projections adopt` writes grants
+`HOME`, `USERPROFILE`, `RUSTUP_HOME` and `CARGO_HOME` in
+`execution.environment`; keep them in a definition you write yourself, and bump
+`execution.timeoutMs` (30 seconds by default) if resolution takes longer:
 
 ```json
-"execution": {"environment": ["CARGO_HOME", "RUSTUP_HOME"], "timeoutMs": 120000}
+"execution": {"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"], "timeoutMs": 120000}
 ```
 
 If you set `metadataPath`, the extractor reads that repository-relative JSON

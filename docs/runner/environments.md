@@ -112,6 +112,11 @@ and lock status) and `projections workspace clean` to remove unused slots along
 with their Git worktree registrations. Deleting the cache directory is also
 safe—run `git worktree prune` afterward to clean up the Git registrations.
 
+Only one run holds a slot's lock at a time, so no other run uses Git in that
+workspace. If Git stops mid-switch because of a timeout or cancellation,
+Projections clears any `index.lock` left behind. If a later run still finds a
+stale lock, it deletes it and adds a note to the comparison's limitations.
+
 ### A Python virtual environment
 
 A relative `extractor.command` runs the definition's own copy of the program,

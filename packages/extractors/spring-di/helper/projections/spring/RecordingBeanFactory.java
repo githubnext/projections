@@ -7,20 +7,53 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.TypeConverter;
 import org.springframework.beans.factory.config.DependencyDescriptor;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 
 /**
  * The application's own bean factory, recording each dependency it resolves: the
  * requesting bean, the injection point and the bean names Spring chose. Resolution
  * itself is unchanged.
+ *
+ * <p>Beans that change a database when they are initialized (Flyway migrations,
+ * Liquibase changelogs and Spring Boot's SQL scripts) are created with their
+ * dependencies as usual, but their initialization does not run, so extraction
+ * neither needs the database nor changes it.
  */
 final class RecordingBeanFactory extends DefaultListableBeanFactory {
     record Injection(String bean, DependencyDescriptor descriptor, Set<String> names) {}
 
+    /** Initializers whose initialization changes a database, by the class they are or extend. */
+    static final Set<String> DATABASE_INITIALIZERS = Set.of(
+        "org.springframework.boot.sql.init.AbstractScriptDatabaseInitializer",
+        "org.springframework.boot.autoconfigure.flyway.FlywayMigrationInitializer",
+        "org.springframework.boot.flyway.autoconfigure.FlywayMigrationInitializer",
+        "liquibase.integration.spring.SpringLiquibase");
+
     final List<Injection> injections = Collections.synchronizedList(new ArrayList<>());
+
+    /** The beans whose database initialization did not run. */
+    final Set<String> uninitialized = Collections.synchronizedSet(new TreeSet<>());
+
+    @Override
+    protected void invokeInitMethods(String beanName, Object bean, RootBeanDefinition mbd) throws Throwable {
+        if (initializesDatabase(bean.getClass())) {
+            uninitialized.add(beanName);
+            return;
+        }
+        super.invokeInitMethods(beanName, bean, mbd);
+    }
+
+    static boolean initializesDatabase(Class<?> type) {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            if (DATABASE_INITIALIZERS.contains(current.getName())) return true;
+        }
+        return false;
+    }
 
     @Override
     public Object resolveDependency(DependencyDescriptor descriptor, String requestingBeanName,

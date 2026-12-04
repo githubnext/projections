@@ -355,6 +355,8 @@ Every change must uphold these rules (you can print them anytime with
 - Lifecycles in the hosts and integrations are modeled as explicit state
   machines (`packages/machine`), each backed by an `explore` test;
   `npm run check:machines` keeps implicit state from creeping back in.
+- Recorded debt only steps down: a ceiling above what the code has fails
+  ([recorded debt](docs/maintainers/linting.md#recorded-debt)).
 - Generated files are never edited by hand; update their sources and regenerate
   with `npm run tools -- generated`.
 - JSON Schemas evolve strictly additively within a major version.

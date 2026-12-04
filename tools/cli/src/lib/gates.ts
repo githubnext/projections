@@ -116,12 +116,14 @@ export const gates: Gate[] = [
   {
     name: 'considered',
     fast: true,
-    description: 'File size, line length, code lines and complexity against .considered.yaml (npm run check:considered)',
+    description:
+      'File size, line length, code lines and complexity against .considered.yaml, each variance at its file’s actual value (npm run check:considered)',
     plan: () => ({commands: [{argv: ['node', 'tools/scripts/considered.mjs', 'check', '--json']}]}),
     parse: (output, root) => {
       const violations = parseConsidered(output)
       return violations.length ? violations : parseProblems(output, root)
     },
+    fix: 'node tools/scripts/considered.mjs lower',
   },
   {
     name: 'machines',

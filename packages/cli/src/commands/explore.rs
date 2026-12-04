@@ -108,6 +108,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     // Fails early on an unknown or adopted ID, before any sweep.
     onboard::adopt(&root, &candidates, &args.projections, &[], None, true)?;
     let mut highlights = Vec::new();
+    let mut skipped = Vec::new();
     let mut notes = Vec::new();
     if args.bookmarks > 0 {
         // Unset, the range is the latest sweep's: its --last and its --since.
@@ -166,25 +167,36 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 }
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
-                if found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
+                if found.found.is_empty() && !found.skipped.is_empty() {
+                    notes.push(format!("{id} has no bookmarks: every change it showed was too large to read"));
+                } else if found.found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
                     notes.push(format!(
                         "{id} has no bookmarks: it failed on every one of the last {} changes: {}",
                         changes.len(),
                         sweep::failure_reason(mine[0])
                     ));
-                } else if found.is_empty() {
+                } else if found.found.is_empty() {
                     notes.push(format!(
                         "{id} showed no change in the last {} changes, so nothing was bookmarked",
                         changes.len()
                     ));
                 }
-                highlights.extend(found);
+                highlights.extend(found.found);
+                skipped.extend(found.skipped);
             }
         }
     }
-    let result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
+    if !skipped.is_empty() {
+        let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();
+        lines.push_str(&format!(
+            "Changes too large to read aren't bookmarked: over {} changed items, or past the renderers' limits.\n",
+            onboard::bookmarks::MAX_CHANGED_ITEMS
+        ));
+        io::stderr().lock().write_all(lines.as_bytes())?;
+    }
     if args.json {
-        let mut result = result;
         result["notes"] = json!(notes);
         return output(&result, None, 32 * 1024 * 1024);
     }

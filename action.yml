@@ -66,6 +66,12 @@ inputs:
   browser:
     description: Chrome, Chromium or Edge executable for snapshots. Empty finds one on PATH or in its usual install location.
     default: ''
+  browser-no-sandbox:
+    description: >-
+      Draw snapshots with the browser's sandbox off, for a job that runs as root (in a container, say), where Chrome
+      won't start with it. Custom renderers from the repository then run without the browser's process isolation, so
+      turn it on only where the job itself is isolated. 'true' turns it off; anything else keeps it.
+    default: 'false'
   snapshots-commit:
     description: >-
       On pushes to the default branch, commit the snapshots to snapshots-path, for example to embed them in a README.
@@ -180,6 +186,7 @@ runs:
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_SNAPSHOTS: ${{ inputs.snapshots }}
         INPUT_BROWSER: ${{ inputs.browser }}
+        INPUT_BROWSER_NO_SANDBOX: ${{ inputs.browser-no-sandbox }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/snapshot.mjs"
     - id: upload-snapshots

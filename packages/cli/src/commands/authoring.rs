@@ -11,7 +11,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use super::{Execution, install_cancellation, output, reported};
-use crate::{artifact, check, engine, fixtures, help_text, runtime::Runner, scaffold};
+use crate::{artifact, browser, check, engine, fixtures, help_text, runtime::Runner, scaffold};
 
 #[derive(Clone, Copy, ValueEnum)]
 pub enum Language {
@@ -107,6 +107,11 @@ pub struct Check {
     /// Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location
     #[arg(long, value_name = "PATH")]
     pub browser: Option<PathBuf>,
+    /// Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers
+    /// from the repository then run without the browser's process isolation. Default: off, unless
+    /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
+    #[arg(long)]
+    pub browser_no_sandbox: bool,
     /// Seconds the renderer checks may take on each scenario
     #[arg(long, value_name = "SECONDS", default_value_t = 120)]
     pub timeout: u64,
@@ -491,6 +496,7 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
             scenarios: args.scenarios,
             only: args.only,
             browser: args.browser,
+            sandbox: browser::Sandbox::chosen(args.browser_no_sandbox),
             png: args.png,
             from: args.from,
             timeout: Duration::from_secs(args.timeout),

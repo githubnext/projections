@@ -38,6 +38,8 @@ for (const render of renders) {
     // One side of the comparison, drawn by the renderer of the definition that explained it (the base's, as collected).
     if (render.part) args.push('--side', render.part)
     if (environment.INPUT_TRUST === 'true') args.push('--trust')
+    // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
+    if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
     console.log(`projections ${args.join(' ')}`)
     const result = spawnSync(cli, args, {
       cwd: repo,

@@ -54,8 +54,15 @@ for (const story of stories) {
     await expect(page.locator('.ph[data-renderer-status="loading"]')).toHaveCount(0, {timeout: 0})
     await expect(page.locator('.ph[data-renderer-status="failed"]')).toHaveCount(0)
     await expect(page.locator('.ph-explorer[data-outcome="failed"]')).toHaveCount(0)
-    // Late errors, for example from a renderer's first paint.
-    await page.waitForTimeout(250)
+    // Late errors, for example from a renderer's first paint: the page paints twice more first.
+    await page.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => resolve())
+          })
+        }),
+    )
     expect(errors).toEqual([])
   })
 }

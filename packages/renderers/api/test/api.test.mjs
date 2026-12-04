@@ -8,7 +8,10 @@ import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projec
 import {compatibilityOf} from '../node_modules/.cache/test/compatibility.js'
 import {
   changesFirst,
+  comparisonNames,
   comparisonRows,
+  dataChanges,
+  declarationNoun,
   limitEntries,
   limitScope,
   qualifiedNames,
@@ -459,4 +462,70 @@ test('the declaration limit counts what is drawn: declarations outside folds and
   assert.equal(limited.drawn, 3)
   assert.equal(limited.total, 5)
   assert.equal(limitEntries(entries, 10).entries.length, entries.length)
+})
+
+test('a name shared in one revision is the readable ID in both, so it does not read as a rename', async () => {
+  const use = (id, signature) => ({...declaration(id, signature), label: 'use'})
+  const search = {...declaration('tool:search', 'search(): void'), label: 'search'}
+  const a = api([use('ts-api:(root):.:use', 'use(): void'), use('ts-api:(root):.%2Fvanilla:use', 'use(): void'), search])
+  const b = api([use('ts-api:(root):.:use', 'use(force: boolean): void'), {...search, data: {signature: 'search(query: string): void'}}])
+  const names = comparisonNames({before: a, after: b})
+  assert.equal(names.before.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  assert.equal(names.after.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  // A name no other declaration has is its label, in both revisions, and the row shows no ID.
+  assert.equal(names.before.get('tool:search'), 'search')
+  assert.equal(names.after.get('tool:search'), 'search')
+  const rows = rowsOf(render(props(await comparison(a, b), {diff: true})))
+  assert.doesNotMatch(rows['tool:search'], /class="semantic-id"/u)
+  const row = rows['ts-api:(root):.:use']
+  assert.match(row, /class="semantic-id"/u)
+  assert.doesNotMatch(row, /<del>ts-api/u, 'no struck-through name')
+})
+
+test('a modified declaration shows what changed besides its signature', async () => {
+  const tool = (description, attributes, signature = 'search(query: string)') => ({
+    ...declaration('search', signature),
+    data: {signature, description, contract: {declaration: 'function', term: 'function', visibility: 'public', attributes}},
+  })
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds code and issues', ['Obsolete'])), [
+    {path: 'contract.attributes', before: [], after: ['Obsolete']},
+    {path: 'description', before: 'Finds code', after: 'Finds code and issues'},
+  ])
+  // The signature diff shows a changed signature's contract; other fields still list.
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds all code', ['Obsolete'], 'search(query: string, limit: number)')), [
+    {path: 'description', before: 'Finds code', after: 'Finds all code'},
+  ])
+  const row = rowsOf(
+    render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])])), {diff: true})),
+  ).search
+  assert.match(plain(row), /description.*Finds code.*Finds code and issues/u)
+  // The values are parts of the row's change (`data-change-hue`), not changed items (`data-change`). A changed item
+  // inside the row would make the kit draw the row as one holding changes, its Modified status muted.
+  assert.match(row, /<del class="pk-value-mark" data-change-hue="removed">/u)
+  assert.doesNotMatch(row, /data-change="/u)
+  const same = rowsOf(render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code', [])])), {diff: true}))).search
+  assert.doesNotMatch(same, /api-data-changes/u, 'an unchanged row lists nothing more')
+  // Null and empty values still read; the facts fade with the row's emphasis.
+  const cleared = await comparison(api([tool('Finds code', ['Obsolete'])]), api([tool(null, [])]))
+  const text = plain(rowsOf(render(props(cleared, {diff: true}))).search)
+  assert.match(text, /contract\.attributes.*Obsolete.*\[\]/u, text)
+  assert.match(text, /description.*Finds code.*null/u, text)
+  assert.match(rowsOf(render(props(cleared, {diff: true, highlighting: 0}))).search, /--emphasis:0/u)
+  // A row the comparison calls unchanged (its values within a volatile tolerance) lists nothing, whatever its data.
+  const model = await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])]))
+  const unchanged = {...model, entities: model.entities.map(change => ({...change, status: 'unchanged'}))}
+  assert.doesNotMatch(rowsOf(render(props(unchanged, {diff: true}))).search, /api-data-changes/u)
+})
+
+test("folds and notices name declarations with the definition's noun for their kind", () => {
+  const kinds = {function: {noun: {singular: 'tool', plural: 'tools'}}}
+  const fn = declaration('a', 'a()'),
+    type = declaration('T', 'type T', 'type')
+  assert.equal(declarationNoun([fn, fn], kinds, 2), 'tools')
+  assert.equal(declarationNoun([fn], kinds, 1), 'tool')
+  assert.equal(declarationNoun([fn, type], kinds, 2), 'declarations', 'kinds with different nouns')
+  assert.equal(declarationNoun([fn, fn], undefined, 2), 'declarations')
+  const method = declaration('m', 'm()', 'method')
+  const same = {...kinds, method: {noun: {singular: 'tool', plural: 'tools'}}}
+  assert.equal(declarationNoun([fn, method], same, 2), 'tools', 'kinds naming the same noun separately')
 })

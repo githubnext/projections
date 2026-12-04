@@ -222,8 +222,11 @@ impl Scratch {
         fs::create_dir_all(&root).unwrap();
         Self(root)
     }
-    fn error(&self, policy: &str, inputs: Value) -> String {
+    /// The error reading `policy` as rendered manifests, where a broken policy fails
+    /// (in files `paths` selects, it is skipped and recorded instead).
+    fn error(&self, policy: &str, mut inputs: Value) -> String {
         fs::write(self.0.join("policy.yaml"), policy).unwrap();
+        inputs["renderedManifestsPath"] = json!("policy.yaml");
         format!("{:#}", extract(&self.0, inputs).unwrap_err())
     }
 }
@@ -242,7 +245,10 @@ fn rejects_malformed_and_contradictory_policies() {
     for (policy, expected) in [
         (format!("{HEADER}  kprobes: [\n"), "Invalid YAML in policy.yaml"),
         (format!("{HEADER}  kprobes: []\n  kprobes: []\n"), "Duplicate YAML key"),
-        (format!("{HEADER}  kprobes: []\n---\n{HEADER}  kprobes: []\n"), "TracingPolicy p is declared more than once"),
+        (
+            format!("{HEADER}  kprobes: []\n---\n{HEADER}  kprobes: []\n"),
+            "TracingPolicy p is declared more than once (first in policy.yaml, again in policy.yaml)",
+        ),
         (format!("{HEADER}  kprobes:\n    - call: list:missing\n"), "undefined list missing"),
         (
             format!("{HEADER}  kprobes:\n    - call: f\n      selectors:\n        - macros: [nope]\n"),
@@ -372,10 +378,81 @@ fn a_malformed_file_that_declares_no_policy_is_skipped_with_a_diagnostic() {
             "{diagnostics}"
         );
     }
-    // A malformed policy still fails, naming its file.
-    fs::write(scratch.0.join("docs/guide.yaml"), format!("{HEADER}  kprobes: [\n")).unwrap();
-    let message = format!("{:#}", extract(&scratch.0, json!({})).unwrap_err());
-    assert!(message.contains("Invalid YAML in docs/guide.yaml"), "{message}");
+}
+
+/// The limitation that names skipped policies.
+fn skipped(extraction: &Value) -> String {
+    extraction["metadata"]["limitations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|text| text.starts_with("Skipped"))
+        .unwrap_or_else(|| panic!("no skipped policies in {}", extraction["metadata"]))
+        .to_owned()
+}
+
+#[test]
+fn broken_and_duplicate_policies_in_selected_files_are_skipped_as_limitations() {
+    let extraction = case("skipped", "");
+    assert_eq!(extraction["metadata"]["policies"], 2);
+    assert_eq!(
+        extraction["metadata"]["sources"],
+        json!(["deploy/protect-shadow.yaml", "examples/library.yaml"])
+    );
+    find(&extraction, "policy", "module-loading");
+    // The first copy by path is kept.
+    let kept = find(&extraction, "policy", "protect-shadow");
+    assert_eq!(kept["data"]["path"], "deploy/protect-shadow.yaml");
+    assert_eq!(kept["data"]["effect"], "enforce");
+    // Nothing of a skipped policy remains, even what it added before failing.
+    for label in ["security_file_open", "tcp_connect", "undefined-list", "deny-connection"] {
+        assert!(
+            extraction["entities"].as_array().unwrap().iter().all(|e| e["label"] != label),
+            "{label}"
+        );
+    }
+    let limitation = skipped(&extraction);
+    assert_eq!(
+        limitation.lines().collect::<Vec<_>>(),
+        [
+            "Skipped 3 malformed or duplicate policies in the files `paths` selects; the first copy of a duplicate, by path, is kept:",
+            "`docs/deny-connection.yaml`: Invalid YAML (document 1): while parsing a block mapping, did not find expected key at line 16 column 18",
+            "`examples/library.yaml` (line 11): Policy undefined-list references undefined list missing",
+            "`examples/protect-shadow.yaml` (line 1): TracingPolicy protect-shadow is declared more than once (first in deploy/protect-shadow.yaml, again in examples/protect-shadow.yaml)",
+        ]
+    );
+    // Explicit globs select files the same way, and the limitation is a warning on stderr too.
+    let root = fixtures().join("skipped/repo").canonicalize().unwrap();
+    let cx = testing::context(
+        &root,
+        json!({"id":"runtime-policies","extractor":"tetragon-policies","inputs":{"paths":["**/*.yaml"]}}),
+    );
+    let explicit = collect(&cx).unwrap();
+    assert_eq!(skipped(&explicit), limitation);
+    assert!(
+        cx.diagnostics().contains(&format!("Warning: {limitation}\n")),
+        "{}",
+        cx.diagnostics()
+    );
+}
+
+#[test]
+fn skipped_policies_beyond_five_are_counted() {
+    let scratch = Scratch::new("skipped-many");
+    for index in 0..7 {
+        fs::write(scratch.0.join(format!("broken-{index}.yaml")), format!("{HEADER}  kprobes: [\n")).unwrap();
+    }
+    fs::write(scratch.0.join("valid.yaml"), format!("{HEADER}  kprobes:\n    - call: f\n")).unwrap();
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    find(&extraction, "policy", "p");
+    let limitation = skipped(&extraction);
+    let lines: Vec<&str> = limitation.lines().collect();
+    assert_eq!(lines.len(), 7, "{limitation}");
+    assert!(lines[0].starts_with("Skipped 7 malformed or duplicate policies"), "{limitation}");
+    assert!(lines[1].starts_with("`broken-0.yaml`: Invalid YAML"), "{limitation}");
+    assert!(lines[5].starts_with("`broken-4.yaml`: Invalid YAML"), "{limitation}");
+    assert_eq!(lines[6], "…and 2 more.");
 }
 
 #[test]

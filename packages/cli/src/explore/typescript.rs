@@ -52,7 +52,7 @@ pub(super) fn candidates(
             if value["private"] == true && !value["name"].as_str().is_some_and(|name| depended.contains(name)) {
                 return None;
             }
-            let (exports, skipped) = entries::exports(&value, directory);
+            let (exports, skipped) = entries::exports(&text, directory);
             let package = Package {
                 directory,
                 manifest: &value,

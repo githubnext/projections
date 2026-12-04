@@ -303,9 +303,9 @@ functions:
 
   loosened:
     description: >-
-      How a handler's limits loosen from `was` to `now` (`wider`) or tighten: a higher `max` (or the
-      explicit one dropped), another target repository, more allowed repositories, labels or
-      workflows, and staging or drafts turned off.
+      How a handler's limits loosen from `was` to `now` (`wider`) or tighten: a higher `max` or
+      `max-labels` (or the explicit one dropped), another target repository, more allowed
+      repositories, labels or workflows, fewer `blocked` ones, and staging or drafts turned off.
     params: [was, now, {name: wider, type: bool}]
     returns: list<string>
     variables:
@@ -320,6 +320,11 @@ functions:
         expression: codes(diff(was.?allowed.orValue([]), now.?allowed.orValue([]), wider))
       - name: workflows
         expression: codes(diff(was.?workflows.orValue([]), now.?workflows.orValue([]), wider))
+      - name: labels
+        expression: |-
+          wider ? raised(was.?maxLabels.orValue(null), now.?maxLabels.orValue(null)) : raised(now.?maxLabels.orValue(null), was.?maxLabels.orValue(null))
+      - name: unblocked
+        expression: codes(diff(now.?blocked.orValue([]), was.?blocked.orValue([]), wider))
     body: |-
       collect({
         variables.max: moved('max', was.?max.orValue(null), now.?max.orValue(null)),
@@ -329,7 +334,9 @@ functions:
         was.?staged.orValue(false) == wider && now.?staged.orValue(false) != wider: wider ? 'no longer staged' : 'staged',
         was.?draft.orValue(false) == wider && now.?draft.orValue(false) != wider: wider ? 'no longer as drafts' : 'as drafts',
         size(variables.allowed) > 0: (wider ? 'also ' : 'no longer ') + variables.allowed.join(', '),
-        size(variables.workflows) > 0: (wider ? 'also starts ' : 'no longer starts ') + variables.workflows.join(', ')
+        size(variables.workflows) > 0: (wider ? 'also starts ' : 'no longer starts ') + variables.workflows.join(', '),
+        variables.labels: moved('max-labels', was.?maxLabels.orValue(null), now.?maxLabels.orValue(null)),
+        size(variables.unblocked) > 0: (wider ? 'no longer blocks ' : 'blocks ') + variables.unblocked.join(', ')
       })
 
   written:

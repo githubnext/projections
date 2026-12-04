@@ -220,6 +220,8 @@
 .pk .pk-table-reserve {
   display: inline-grid;
   justify-items: start;
+  /* The version shown is trimmed to its capitals, and centred where the other's line box makes the slot taller. */
+  align-items: center;
 }
 .pk .pk-table-cell[data-align='end'] .pk-table-reserve {
   justify-items: end;
@@ -334,8 +336,9 @@
   background: none;
   overflow: visible;
 }
+/* The table's rows draw the edge: the group's own (its `::after`) is only recolored away, as a renderer's rule may. */
 .pk .pk-group:has(> .pk-table-frame)::after {
-  content: none;
+  border-color: transparent;
 }
 .pk .pk-group:has(> .pk-table-frame) > .pk-group-header {
   border: var(--stroke) solid var(--divider);

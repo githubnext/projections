@@ -165,6 +165,44 @@ test('the toolbar count shows "N varied within tolerance" as a toggle, and nothi
 })
 
 test('the text view says how many unchanged items varied within tolerance', () => {
-  const markup = renderToStaticMarkup(createElement(TextView, {subject, rows, selectedId: null, onSelect: noop, progress: 1}))
+  const review = {status: 'changed', reviewable: 2, content: 2, identity: 0, variation: 1}
+  const markup = renderToStaticMarkup(
+    createElement(TextView, {subject: {...subject, review}, rows, selectedId: null, onSelect: noop, progress: 1}),
+  )
   assert.match(markup, /2 changes in 1 step: 0 added, 0 removed, 2 modified\. 2 items are unchanged, 1 of them varied within tolerance\./u)
+})
+
+test("the text view's count is the engine's review: a renamed item that varied is a change, variation alone is none", () => {
+  const lead = shown =>
+    renderToStaticMarkup(
+      createElement(TextView, {subject: shown, rows: subjectRows(shown), selectedId: null, onSelect: noop, progress: 1}),
+    ).match(/<p>([^<]*)<\/p>/u)?.[1]
+  const renamed = {...change('lex', 'unchanged', [{path: '/data/durationMs', within: true}]), correspondence: 'declared', before: ['lexer']}
+  const lexed = extraction([testItem('lexer', 50)])
+  const withRename = {
+    ...subject,
+    before: {...before, entities: [...before.entities.filter(item => item.id !== 'lex'), ...lexed.entities]},
+    comparison: {
+      ...comparison,
+      changes: [...comparison.changes, renamed],
+      steps: [...comparison.steps, {kind: 'restructure', changes: ['lex']}],
+    },
+    review: {status: 'changed', reviewable: 3, content: 2, identity: 1, variation: 1},
+  }
+  assert.equal(
+    lead(withRename),
+    '3 changes in 2 steps: 0 added, 0 removed, 2 modified, 1 identity-only. 1 item is unchanged, 1 of them varied within tolerance.',
+  )
+  // Expected variation alone leaves a comparison unchanged.
+  const varied = {
+    ...subject,
+    comparison: {protocolVersion: 0, changes: [comparison.changes[1]], steps: []},
+    review: {status: 'unchanged', reviewable: 0, content: 0, identity: 0, variation: 1},
+  }
+  assert.equal(
+    lead(varied),
+    'The two extractions are equivalent: nothing changed. 4 items are unchanged, 1 of them varied within tolerance.',
+  )
+  // A host that has no review shows no count.
+  assert.equal(lead(subject), '2 items are unchanged, 1 of them varied within tolerance.')
 })

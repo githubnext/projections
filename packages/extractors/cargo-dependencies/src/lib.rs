@@ -23,7 +23,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"metadataPath":"Pre-exported cargo metadata JSON; otherwise runs Cargo","manifestPath":"Cargo.toml path; default Cargo.toml","cargoPath":"Cargo executable"}),
         template_inputs: None,
-        template_execution: None,
+        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"]})),
         detects: &["Cargo.toml", "**/Cargo.toml"],
     }
 }
@@ -67,8 +67,19 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
                 manifest.to_string_lossy().into_owned(),
             ],
             None,
-            BTreeMap::new(),
-        )?
+            // Never a toolchain install mid-extraction (a pinned `rust-toolchain.toml`'s, say): concurrent extractions
+            // would each start one into whatever rustup home they find, and race.
+            BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]),
+        )
+        .map_err(|error| {
+            if format!("{error:#}").contains("is not installed") {
+                error.context(
+                    "cargo-dependencies uses an installed rustup toolchain and never installs one: install the toolchain the project pins with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory",
+                )
+            } else {
+                error
+            }
+        })?
     };
     ensure!(model["version"] == 1, "Unsupported Cargo metadata version; expected version 1");
     let workspace = text(&model["workspace_root"], "workspace_root")?;
@@ -328,5 +339,27 @@ mod tests {
         assert_eq!(workspace_relative("/w", Path::new("/w/crates/a")), "crates/a");
         assert_eq!(workspace_relative("/w", Path::new("/w")), ".");
         assert_eq!(workspace_relative("/w/ws", Path::new("/w/vendor/x")), "../vendor/x");
+    }
+
+    #[test]
+    fn cargo_never_installs_a_toolchain_and_a_missing_one_says_how_to_install_it() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/cargo-dependencies-unit-tests")
+            .join(std::process::id().to_string());
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"fixture\"\n").unwrap();
+        let root = root.canonicalize().unwrap();
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let recorded = seen.clone();
+        let cx = projections_extractor_sdk::testing::trusted(&root, json!({"id": "deps", "extractor": "cargo-dependencies"})).with_tools(
+            move |call| {
+                *recorded.lock().unwrap() = call.environment.get("RUSTUP_AUTO_INSTALL").cloned();
+                anyhow::bail!("error: toolchain '1.90.0-x86_64-unknown-linux-gnu' is not installed")
+            },
+        );
+        let error = format!("{:#}", collect(&cx).unwrap_err());
+        assert_eq!(seen.lock().unwrap().as_deref(), Some("0"));
+        assert!(error.contains("never installs one"), "{error}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

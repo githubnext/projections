@@ -37,7 +37,9 @@ visuals instead of raw JSON.
 
 Each scenarios document becomes a titled group, and each scenario inside it
 becomes a card showing its title and ID, the rendered diagram, its description,
-the renderer name, its change count, and the comparator file that produced it.
+the renderer name, its change count (the engine's review of its comparison,
+worded as hosts word it: `3 changes`, `No changes`), and the comparator file
+that produced it.
 
 Each nested renderer runs in its own sandboxed frame inside the card using the
 host's theme. Comparisons open in Diff mode when the renderer supports it;

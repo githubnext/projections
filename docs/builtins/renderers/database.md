@@ -125,6 +125,14 @@ it into view.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "efcore-schema",
   "id": "efcore-schema",
   "inputs": {

@@ -100,6 +100,21 @@
     {
       "confidence": "authoritative",
       "data": {
+        "version": "6.0.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "bun.lock"
+        }
+      ],
+      "id": "package:is-number",
+      "kind": "external-package",
+      "label": "is-number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "version": "3.0.0"
       },
       "evidence": [
@@ -109,21 +124,6 @@
         }
       ],
       "id": "package:is-number@3",
-      "kind": "external-package",
-      "label": "is-number"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "version": "6.0.0"
-      },
-      "evidence": [
-        {
-          "kind": "lockfile",
-          "source": "bun.lock"
-        }
-      ],
-      "id": "package:is-number@6",
       "kind": "external-package",
       "label": "is-number"
     },
@@ -153,7 +153,7 @@
           "source": "bun.lock"
         }
       ],
-      "id": "package:is-odd@0.1",
+      "id": "package:is-odd",
       "kind": "external-package",
       "label": "is-odd"
     },
@@ -252,7 +252,7 @@
       "id": "dependency:[\"@acme/api\",\"dependencies\",\"number-check\"]",
       "kind": "dependencies",
       "label": "npm:is-number@^6.0.0",
-      "to": "package:is-number@6"
+      "to": "package:is-number"
     },
     {
       "confidence": "authoritative",
@@ -365,7 +365,7 @@
       "id": "dependency:[\"package:is-even\",\"dependencies\",\"is-odd\"]",
       "kind": "dependencies",
       "label": "^0.1.2",
-      "to": "package:is-odd@0.1"
+      "to": "package:is-odd"
     },
     {
       "confidence": "authoritative",
@@ -397,8 +397,8 @@
           "source": "bun.lock"
         }
       ],
-      "from": "package:is-odd@0.1",
-      "id": "dependency:[\"package:is-odd@0.1\",\"dependencies\",\"is-number\"]",
+      "from": "package:is-odd",
+      "id": "dependency:[\"package:is-odd\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "^3.0.0",
       "to": "package:is-number@3"
@@ -419,7 +419,7 @@
       "id": "dependency:[\"package:is-odd@3\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "^6.0.0",
-      "to": "package:is-number@6"
+      "to": "package:is-number"
     },
     {
       "confidence": "authoritative",

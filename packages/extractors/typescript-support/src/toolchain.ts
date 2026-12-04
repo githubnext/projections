@@ -118,10 +118,11 @@ export function loadTypeScript(
   const compatible = (resolved: ResolvedPackage | undefined): resolved is ResolvedPackage =>
     resolved !== undefined && major(resolved.version) >= 5 && major(resolved.version) <= 6
   let selected = compatible(installed) ? installed : undefined
-  if (!selected && installed && major(installed.version) >= 7) {
+  // TypeScript 7 (a `typescript` 7 or only the native compiler's own package) takes the TypeScript 6 API beside it.
+  if (!selected && (!installed || major(installed.version) >= 7)) {
     const api = resolvePackage(toolchain, start, TYPESCRIPT_6_API)
     if (compatible(api)) selected = api
-    else {
+    else if (installed) {
       throw new Error(
         `${extractor} uses the TypeScript ${SUPPORTED_TYPESCRIPT} compiler API. The repository's typescript ${installed.version} ` +
           `(resolved from ${where}) is the native compiler without that API; add ${TYPESCRIPT_6_API} as a development dependency and install it.`,

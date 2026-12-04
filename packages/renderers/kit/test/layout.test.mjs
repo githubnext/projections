@@ -1162,7 +1162,11 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
     html(createElement(Slot, {title: 'matrix.os'}, 'os')),
     '<code data-projections-identifier="" class="pk-slot" title="matrix.os">os</code>',
   )
-  assert.equal(html(createElement(Tag, null, 'Scoped')), '<span class="pk-tag pk-label">Scoped</span>')
+  assert.equal(html(createElement(Tag, null, 'Scoped')), '<span class="pk-tag"><span class="pk-label">Scoped</span></span>')
+  assert.equal(
+    html(createElement(Tag, {code: true}, 'net/http')),
+    '<span class="pk-tag"><span class="pk-label" data-projections-identifier="">net/http</span></span>',
+  )
 })
 
 test('a card leads with its title, its kind above it, a subtitle under it and an aside at the end of its first line', async () => {

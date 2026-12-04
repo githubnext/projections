@@ -5,6 +5,7 @@ import {
   annotationTones,
   describeAccepts,
   defaultComparisonModes,
+  isComparisonReview,
   parseComparisonModes,
   parseHostMessage,
   parseRendererManifest,
@@ -18,6 +19,7 @@ import {
 import {RendererConnectionError, afterPaint, connectRenderer} from '../dist/client.js'
 import {dispatch} from '../dist/client/host-messages.js'
 import {refusal} from '../dist/react.js'
+import {reviewSentence} from '../dist/presentation.js'
 
 const noop = () => undefined
 
@@ -447,6 +449,35 @@ test('comparison modes: declarations, manifests and diff-mode init', () => {
   assert.equal(parseHostMessage(envelope({...init, comparisonMode: 'diff'}), channel)?.comparisonMode, 'diff')
   assert.equal(parseHostMessage(envelope(init), channel)?.comparisonMode, undefined)
   assert.equal(parseHostMessage(envelope({...init, comparisonMode: 'morph'}), channel), undefined)
+})
+
+test("a comparison init carries the engine's review, which reviewSentence words; a malformed one refuses the init", () => {
+  const init = {
+    type: 'init',
+    ...environment,
+    projection: {id: 'p', title: 'P', renderer: 'plan'},
+    mode: 'comparison',
+    before: extraction,
+    after: extraction,
+    comparison: {protocolVersion: 0, changes: [], steps: []},
+  }
+  const review = {status: 'changed', reviewable: 1, content: 0, identity: 1, variation: 2}
+  assert.deepEqual(parseHostMessage(envelope({...init, review}), channel)?.review, review)
+  assert.equal(parseHostMessage(envelope(init), channel)?.review, undefined)
+  for (const malformed of [
+    {...review, status: 'unchanged'},
+    {status: 'unchanged', reviewable: 0, content: 0, identity: 0, variation: -1},
+    {...review, reviewable: 1.5},
+    {status: 'changed', reviewable: 1},
+    'changed',
+  ]) {
+    assert.equal(isComparisonReview(malformed), false, JSON.stringify(malformed))
+    assert.equal(parseHostMessage(envelope({...init, review: malformed}), channel), undefined, JSON.stringify(malformed))
+  }
+  // Expected variation alone is no change; an identity change is one.
+  assert.equal(reviewSentence({status: 'unchanged', reviewable: 0, content: 0, identity: 0, variation: 2}), 'No changes')
+  assert.equal(reviewSentence(review), '1 change')
+  assert.equal(reviewSentence({status: 'changed', reviewable: 1234, content: 1234, identity: 0, variation: 0}), '1,234 changes')
 })
 
 function fakeWindow(hash = rendererFragment(channel, hostOrigin)) {

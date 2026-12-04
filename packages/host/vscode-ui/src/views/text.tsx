@@ -1,4 +1,4 @@
-import {describeChange, figuresSentence, rowStatusCounts, variedWithin, type Row} from '@githubnext/projections-host'
+import {comparisonLead, describeChange, figuresSentence, type Row} from '@githubnext/projections-host'
 import {Prose} from '../prose.js'
 import {VscBadge} from '../elements.js'
 import type {VscodeBuiltInViewProps} from './props.js'
@@ -74,24 +74,13 @@ export function VscodeTextView({
     )
   }
   const {comparison} = subject
-  const counts = rowStatusCounts(rows.filter(row => row.step !== undefined))
   const listed = new Set(rows.map(row => row.id))
   const byId = new Map(rows.map(row => [row.id, row]))
-  const unchanged = rows.filter(row => row.step === undefined).length
-  const varied = rows.filter(row => variedWithin(row)).length
-  // Changes that varied only within tolerance are unchanged items, counted with them.
-  const changeCount = comparison.changes.filter(change => !variedWithin(change)).length
   const total = comparison.steps.length
   const current = total ? Math.min(total - 1, Math.floor(progress * total - 1e-9)) : -1
   return (
     <div className="ph-text-view phv-text-view" data-view="text">
-      <p className="phv-lead">
-        {changeCount
-          ? `${changeCount.toLocaleString()} ${changeCount === 1 ? 'change' : 'changes'} in ${total} ${total === 1 ? 'step' : 'steps'}: ${counts.added} added, ${counts.removed} removed, ${counts.modified} modified${counts.unchanged ? `, ${counts.unchanged} identity-only` : ''}.`
-          : 'The two extractions are equivalent: nothing changed.'}{' '}
-        {unchanged.toLocaleString()} {unchanged === 1 ? 'item is' : 'items are'} unchanged
-        {varied ? `, ${varied.toLocaleString()} of them varied within tolerance` : ''}.
-      </p>
+      <p className="phv-lead">{comparisonLead(subject, rows)}</p>
       {summarized}
       <ol className="phv-steps">
         {keyed(comparison.steps, step => step.changes[0] ?? '').map(([key, step], index) =>

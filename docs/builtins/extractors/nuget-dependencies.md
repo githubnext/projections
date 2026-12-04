@@ -98,6 +98,14 @@ each package.
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
   "renderer": "dependencies",

@@ -12,6 +12,7 @@ pub mod dev_server;
 pub mod diagnostics;
 pub mod docs;
 pub mod doctor;
+pub mod document_renderer;
 pub mod environment;
 pub mod explore;
 pub mod extract;

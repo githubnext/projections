@@ -100,6 +100,8 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
   if (themed.notice) store.set(themed.notice)
   const abort = new AbortController()
   let mounted: MountedInspector | undefined
+  /** The saved document the Inspector was mounted on, by its key; none for the repository. */
+  let mountedDocument: string | undefined
   const viewer: ViewerPage = {id: page, state: undefined, handle: null, shown: undefined, applied: unapplied(-1)}
   // Before the agent shows anything, the page is only the status line.
   const waiting = mountWaiting(element, store, host)
@@ -127,7 +129,8 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
           failed: undefined,
         })
         if (next.title) document.title = `${next.title} · Projections`
-        if (mount) start(next)
+        // A saved document is the Inspector's own content: another one (or the repository again) mounts it afresh.
+        if (mount || (mounted && (next.document ?? undefined) !== mountedDocument)) start(next)
         apply(viewer)
       },
       build: () => {
@@ -230,10 +233,25 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
     return current.kind === 'live' || current.kind === 'stopped' ? current.build : undefined
   }
 
+  /** The transport to a saved document's own service, under `documents/KEY/`. */
+  function documentTransport(key: string): InspectorTransport {
+    return {
+      ...transport,
+      request: request => transport.request({...request, path: `/documents/${encodeURIComponent(key)}${request.path}`}),
+    }
+  }
+
   function start(first: ViewerState) {
     waiting.remove()
+    if (mounted) {
+      mounted.unmount()
+      viewer.handle = null
+      viewer.shown = undefined
+    }
+    mountedDocument = first.document ?? undefined
+    const shown = first.document ? undefined : first
     mounted = mountInspector(element, {
-      transport,
+      transport: first.document ? documentTransport(first.document) : transport,
       host,
       view: 'inspect',
       chrome: 'viewer',
@@ -242,13 +260,13 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
       aside: <ViewerPane store={store} onChoose={projection => void choose(projection)} />,
       utilityArea: true,
       toolbarStart: <ViewerShown store={store} />,
-      ...(first.definitionRevision ? {definitionRevision: first.definitionRevision} : {}),
-      ...(first.projection && !first.scenario
+      ...(shown?.definitionRevision ? {definitionRevision: shown.definitionRevision} : {}),
+      ...(shown?.projection && !shown.scenario
         ? {
             initial: {
-              projection: first.projection,
-              after: first.after ?? 'working-tree',
-              ...(first.before ? {before: first.before} : {}),
+              projection: shown.projection,
+              after: shown.after ?? 'working-tree',
+              ...(shown.before ? {before: shown.before} : {}),
             },
           }
         : {}),

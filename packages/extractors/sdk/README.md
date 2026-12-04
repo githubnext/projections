@@ -101,8 +101,11 @@ example with tests.
   Engine's strict parser, which rejects duplicate keys and unsafe numbers.
 - `extraction`, `relationship`, `key`, `stable`, `exported` and friends: build
   extractions with stable, escaped identities; `normalize_extraction` checks and
-  normalizes an extraction your data holds, such as a fixture.
-- `Scratch`: a private build directory inside the examined revision.
+  normalizes an extraction your data holds, such as a fixture, and `review` is
+  the Engine's review of a comparison it holds (whether it changed and how many
+  changes are reviewable), to record rather than count its `changes`.
+- `Scratch::temporary`: a private build directory in the system's temporary
+  directory, removed on drop.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, and `golden` compares JSON with a
   golden file. `Context::with_tools`, `with_environment` and `with_files`
@@ -118,8 +121,9 @@ place: `root()` is then the user's checkout, which also holds ignored files
 (`node_modules`, build output, editor files). Read the revision through the
 context: `files()` lists what Git lists (tracked files and untracked ones it
 doesn't ignore), and `read_source` refuses anything else, naming the path, so an
-extraction depends only on the revision. Don't walk `root()` yourself, and write
-only ignored scratch or build output there (`Scratch` is removed on drop).
+extraction depends only on the revision. Don't walk `root()` yourself, and don't
+write there: put build output in a `Scratch::temporary` directory, which a
+stopped extraction can't leave in the user's checkout.
 
 An extractor that only reads files this way can declare `access: Access::Files`.
 The runner then reads commits straight from Git's object store with nothing on

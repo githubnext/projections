@@ -131,7 +131,7 @@ pub struct Png {
 
 /// Draws `document` with its renderer into the new PNG `png.png`.
 pub(super) async fn draw(png: &Png, document: Value, runner: &Runner, source: DefinitionSource, cancel: Arc<AtomicBool>) -> Result<()> {
-    draw_with(png, document, runner, source, None, cancel).await
+    draw_with(png, document, runner, source, None, None, cancel).await
 }
 
 /// Draws `document`, with the renderer of `definition_revision` when given.
@@ -141,6 +141,7 @@ pub(super) async fn draw_with(
     runner: &Runner,
     source: DefinitionSource,
     definition_revision: Option<String>,
+    renderer_bundle: Option<PathBuf>,
     cancel: Arc<AtomicBool>,
 ) -> Result<()> {
     let override_revision = definition_revision;
@@ -159,6 +160,7 @@ pub(super) async fn draw_with(
     let request = snapshot::Request {
         document,
         definition_revision,
+        renderer_bundle,
         repo: runner.repo.clone(),
         trust: runner.trust,
         definition: source,

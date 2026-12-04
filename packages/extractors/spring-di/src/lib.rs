@@ -87,7 +87,7 @@ pub fn descriptor() -> Descriptor {
             "snapshot": "Pre-exported DI state",
         }),
         template_inputs: None,
-        template_execution: None,
+        template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "JAVA_HOME", "GRADLE_USER_HOME"]})),
         detects: &["**/*Application.java", "**/*Application.kt"],
     }
 }
@@ -256,7 +256,7 @@ fn extract(cx: &Context) -> Result<Value> {
             helper.join(source).display()
         );
     }
-    let scratch = Scratch::new(root, "spring")?;
+    let scratch = Scratch::temporary("spring")?;
     let (classpath, classes) = match build {
         Build::Gradle => gradle(root, &project, cx, &scratch.0, &env)?,
         Build::Maven => maven(root, &project, cx, &scratch.0, &env)?,

@@ -28,7 +28,7 @@ export interface InspectorSummary {
   projection?: {id: string; title: string}
   projections: {id: string; title: string}[]
   pair: {before?: string; after?: string}
-  /** The pair's extraction state. `trust` means the projection's extractor needs the runner's `--trust`. */
+  /** The pair's extraction state; `ok` once a saved artifact is presented. `trust` means the projection's extractor needs the runner's `--trust`. */
   status: 'idle' | 'extracting' | 'failed' | 'ok' | 'trust'
   /** What the shown pair's job is doing now: extracting a side, or comparing the two in the page. */
   running?: InspectorRunning

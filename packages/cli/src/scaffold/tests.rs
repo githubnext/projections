@@ -238,3 +238,22 @@ fn a_built_in_extractor_takes_inputs_and_its_prompt_names_no_scaffold() {
     assert!(!prompt.contains("scaffold"), "{prompt}");
     assert!(prompt.contains(".projections/release-jobs.json"), "{prompt}");
 }
+
+#[test]
+fn starter_code_passes_strict_linters() {
+    // Biome's and typescript-eslint's recommended rules flag non-null assertions (`x!.y`), and starter code lands in
+    // repositories that run them on everything.
+    let asserted = regex::Regex::new(r"[\w)\]]!(?:[.\[)\s;,]|$)").unwrap();
+    for (name, template) in RENDERER.iter().filter(|(name, _)| name.ends_with(".ts") || name.ends_with(".tsx")) {
+        for (number, line) in template.lines().enumerate() {
+            let code = line.split("//").next().unwrap_or_default();
+            assert!(!asserted.is_match(code), "{name}:{}: a non-null assertion: {line}", number + 1);
+            // A suppression directive is a comment, so the whole line is checked for it.
+            assert!(
+                !code.contains("as any") && !line.contains("@ts-ignore"),
+                "{name}:{}: {line}",
+                number + 1
+            );
+        }
+    }
+}

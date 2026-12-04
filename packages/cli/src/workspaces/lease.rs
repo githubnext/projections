@@ -43,15 +43,28 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
     if !healthy(runner, &checkout) {
         create(runner, &root, &checkout, strategy, scope, commit, &mut notes)?;
     }
+    if remove_index_lock(&checkout)? {
+        notes.push("Removed a stale Git index.lock left in this workspace by an interrupted run.".into());
+    }
     // Only changed files are rewritten; ignored files (prepared dependencies,
     // build caches) stay, untracked ones are removed.
-    runner.git(
-        &checkout,
-        &["checkout", "--quiet", "--detach", "--force", commit],
-        None,
-        1024 * 1024,
-    )?;
-    runner.git(&checkout, &["clean", "-ffdq"], None, 1024 * 1024)?;
+    let switched = runner
+        .git(
+            &checkout,
+            &["checkout", "--quiet", "--detach", "--force", commit],
+            None,
+            1024 * 1024,
+        )
+        .and_then(|_| runner.git(&checkout, &["clean", "-ffdq"], None, 1024 * 1024));
+    if let Err(error) = switched {
+        // Git stopped (a timeout, or cancellation) leaves its lock behind; this run holds the slot, so it's ours.
+        remove_index_lock(&checkout)?;
+        return Err(error.context(format!(
+            "Failed to switch workspace {} to {}; its Git index lock is cleared",
+            checkout.display(),
+            &commit[..commit.len().min(12)]
+        )));
+    }
     fs::write(
         home.join("state.json"),
         crate::json_text::pretty(&json!({"strategy": strategy.as_str(), "commit": commit,
@@ -96,6 +109,25 @@ fn slot(base: &Path, family: &str) -> Result<(PathBuf, fs::File)> {
     let lock = fs::OpenOptions::new().write(true).open(home.join("lock"))?;
     lock.lock()?;
     Ok((home, lock))
+}
+
+/// Removes `index.lock` from `checkout`'s Git directory if present, returning
+/// `true` if one was removed. Call only while holding the workspace's slot
+/// lock, when no other run can be running Git in `checkout`.
+fn remove_index_lock(checkout: &Path) -> Result<bool> {
+    let Ok(pointer) = fs::read_to_string(checkout.join(".git")) else {
+        return Ok(false);
+    };
+    let Some(directory) = pointer.lines().find_map(|line| line.strip_prefix("gitdir: ")) else {
+        return Ok(false);
+    };
+    let directory = checkout.join(directory.trim());
+    let lock = directory.join("index.lock");
+    match fs::remove_file(&lock) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error).with_context(|| format!("Cannot remove the stale Git lock {}", lock.display())),
+    }
 }
 
 /// Whether `checkout` is a working linked worktree.

@@ -206,10 +206,13 @@ host builder and `Startup.ConfigureServices`, or a design-time factory), so it
 requires trust like any other native collection. Conventions run from the
 project directory, with `--applicationName=<assembly name>` as the host's
 arguments, in the `Development` environment unless `environment` or a granted
-`DOTNET_ENVIRONMENT`/`ASPNETCORE_ENVIRONMENT` says otherwise. **In
-`Development`, default hosts read your user secrets** (`dotnet user-secrets`,
-from your user profile), as they do under `dotnet ef`; set `environment` to
-another value to avoid that.
+`DOTNET_ENVIRONMENT`/`ASPNETCORE_ENVIRONMENT` says otherwise. The process's
+dependency context is the application's `.deps.json`, as `dotnet ef`'s
+`--depsfile` makes it, so libraries that find the application's assemblies
+through it (such as Serilog's `ReadFrom.Configuration` finding its sinks) work
+as they do when the application runs. **In `Development`, default hosts read
+your user secrets** (`dotnet user-secrets`, from your user profile), as they do
+under `dotnet ef`; set `environment` to another value to avoid that.
 
 The application's host is found on the entry point's type, in this order:
 
@@ -292,18 +295,20 @@ assemblies, including its dependency injection, from the installed framework.
   build's compiler arguments: sources, references, defines, language version,
   nullable context, warning options, `.editorconfig`/`.globalconfig` severities
   and the project's source generators, so generated members are part of the API.
-  Namespace/type/member identity includes the assembly's simple name, not its
-  version or file path. Nested private/internal types and private/internal
-  members are excluded. Method bodies and private setters do not become
-  signatures. Source paths and locations occur only in evidence/metadata and are
-  ignored by semantic comparison; generated sources keep their
-  generator-relative paths. Assembly renames change identity; type/member
-  renames are additions/removals, not guessed correspondence. Only the selected
-  project's assembly is exported, not every referenced assembly. Analyzers and
-  diagnostic suppressors do not run, as before. MSBuild reports about 1 KB per
-  compiler argument; through a results file that allows very large projects,
-  while SDKs before 8.0.300 report on stdout, bounded to 8 MiB (roughly 5,000
-  source files and references), and fail explicitly beyond it.
+  As in the compiler, a generator resolves dependencies from its own directory
+  or the build's other analyzer references (such as `Vogen.SharedTypes.dll` for
+  Vogen). Namespace/type/member identity includes the assembly's simple name,
+  not its version or file path. Nested private/internal types and
+  private/internal members are excluded. Method bodies and private setters do
+  not become signatures. Source paths and locations occur only in
+  evidence/metadata and are ignored by semantic comparison; generated sources
+  keep their generator-relative paths. Assembly renames change identity;
+  type/member renames are additions/removals, not guessed correspondence. Only
+  the selected project's assembly is exported, not every referenced assembly.
+  Analyzers and diagnostic suppressors do not run, as before. MSBuild reports
+  about 1 KB per compiler argument; through a results file that allows very
+  large projects, while SDKs before 8.0.300 report on stdout, bounded to 8 MiB
+  (roughly 5,000 source files and references), and fail explicitly beyond it.
 - **`architecture/v0`:** actual `ServiceDescriptor` values produce service,
   registration and implementation entities. Each descriptor retains its
   lifetime, keyed/unkeyed status, registration kind and registration order
@@ -324,14 +329,18 @@ assemblies, including its dependency injection, from the installed framework.
   `metadata.unconstructableImplementations`. Keyed services require the
   application's Microsoft.Extensions.DependencyInjection 8 or newer; earlier
   versions report every registration as unkeyed. Supported stable keys are
-  primitives, enums, Guid, Type and `KeyedService.AnyKey`; custom object keys
-  fail explicitly. A service resolved manually through `IServiceProvider` will
-  not appear as a constructor dependency; an offline pre-exported extraction can
-  explicitly declare an implementation-to-service `resolves` relationship for a
-  known runtime lookup. The dependency-injection renderer distinguishes that
-  dashed runtime link from constructor injection. Compiler-generated factory
-  method names can change when lambdas are reordered; prefer named factory
-  methods when that stability matters.
+  primitives, enums, Guid, Type and `KeyedService.AnyKey`, and records and
+  structs that keep their default equality whose fields are all stable keys
+  themselves, identified by those fields. A key compared by reference or by
+  custom equality has no stable identity: its registration is skipped and listed
+  in `metadata.unidentifiedKeyedRegistrations`. A service resolved manually
+  through `IServiceProvider` will not appear as a constructor dependency; an
+  offline pre-exported extraction can explicitly declare an
+  implementation-to-service `resolves` relationship for a known runtime lookup.
+  The dependency-injection renderer distinguishes that dashed runtime link from
+  constructor injection. Compiler-generated factory method names can change when
+  lambdas are reordered; prefer named factory methods when that stability
+  matters.
 - **`database/v0`:** EF's actual relational `IModel` supplies `table` entities,
   `column` entities with string `data.type` and `data.databaseType` (both EF's
   store type, such as `nvarchar(200)`), primary/unique keys, indexes and check

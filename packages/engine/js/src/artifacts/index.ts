@@ -123,14 +123,46 @@ async function verifyComparison(value: ComparisonDocument, engine: ProjectionEng
   const comparator = before.provenance.definition.comparator
   const custom = customComparator(comparator)
   if (custom && rules) return rerunCustom(value, engine, [before, after], custom, rules)
-  if (custom || value.comparator.id !== 'default') {
+  if (custom) {
+    if (value.comparator.id !== custom.file) {
+      throw new ArtifactError(
+        'ARTIFACT_COMPARATOR',
+        '/comparator/id',
+        `The comparison names ${value.comparator.id}, but its definition uses the comparator file ${custom.file}`,
+      )
+    }
+    return asSaved(value, engine, [before, after])
+  }
+  if (value.comparator.id !== 'default') {
     throw new ArtifactError(
       'ARTIFACT_COMPARATOR',
       '/comparator/id',
-      'This comparison names a custom comparator: verifying it needs its comparator file (`rules`)',
+      `The comparison names ${value.comparator.id}, but its definition uses the default comparator`,
     )
   }
   return rerunDefault(value, engine, [before, after], comparator)
+}
+
+/**
+ * A comparison whose comparator can't be rerun here (a comparator file not supplied, or another build's default
+ * comparator), as saved: the engine checks its changes against both extractions, so it can't hide or invent any, though
+ * its order and summaries can't be reproduced.
+ */
+async function asSaved(
+  value: ComparisonDocument,
+  engine: ProjectionEngine,
+  [before, after]: [ExtractionDocument, ExtractionDocument],
+): Promise<ComparisonDocument> {
+  try {
+    const comparison = await engine.validateComparison(before.extraction, after.extraction, value.comparison)
+    return {...value, before, after, comparison}
+  } catch (error) {
+    throw new ArtifactError(
+      'ARTIFACT_COMPARISON',
+      '/comparison',
+      `Saved comparison is inconsistent with its extractions: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
 }
 
 /** Verifies a comparison by its comparator file: the file must be the one that produced it, and rerunning it must reproduce it. */
@@ -187,7 +219,7 @@ async function rerunCustom(
   return {...value, before, after, comparison}
 }
 
-/** Verifies a comparison by the default comparator: the same build, rerun, must reproduce it. */
+/** Verifies a comparison by the default comparator: the same build, rerun, must reproduce it; another build's is checked against its extractions. */
 async function rerunDefault(
   value: ComparisonDocument,
   engine: ProjectionEngine,
@@ -196,13 +228,8 @@ async function rerunDefault(
 ): Promise<ComparisonDocument> {
   const defaultComparatorOptions = typeof comparator === 'object' ? comparator.options : undefined
   const defaultComparator = await engine.defaultComparator()
-  if (value.comparator.digest !== defaultComparator.digest) {
-    throw new ArtifactError(
-      'ARTIFACT_COMPARATOR',
-      '/comparator/digest',
-      'The comparison was produced by a different build of the default comparator; compare the extractions again',
-    )
-  }
+  // Another build's default comparator (a document another CLI version saved) can't be rerun: it is checked as saved.
+  if (value.comparator.digest !== defaultComparator.digest) return asSaved(value, engine, [before, after])
   // Comparators are deterministic: rerun rather than trust the saved claims.
   const comparison = await engine.compare(before.extraction, after.extraction, defaultComparatorOptions ?? {})
   if (!sameJson(value.comparison, comparison)) {
@@ -213,9 +240,10 @@ async function rerunDefault(
 
 /**
  * Loads and verifies a saved extraction or comparison. A comparison made by a
- * custom comparator is verified only with `rules`: the comparator file its
- * definition names, which must have the comparison's comparator digest, and a
- * runtime to rerun it.
+ * custom comparator is rerun with `rules`: the comparator file its definition
+ * names, which must have the comparison's comparator digest, and a runtime to
+ * rerun it. Without them, or when another build's default comparator made it,
+ * its changes are checked against both extractions and it is kept as saved.
  *
  * Verification is not authentication: evidence and provenance remain claims.
  *

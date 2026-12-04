@@ -57,7 +57,11 @@ function addWildcard(project: Project, add: Add, pkg: Package, subpath: string, 
     const pieces = resolved.split('*')
     const fixed = pieces.join('').length
     let matched = false
-    for (const {source} of project.sources.filter(item => pattern.test(slash(item.source.fileName)))) {
+    // A file that isn't a module (an ambient `global.d.ts`) exports nothing; it is context, as beside entry points.
+    // The checker's module symbol counts CommonJS (`exports.one = 1`) too.
+    for (const {source} of project.sources.filter(
+      item => pattern.test(slash(item.source.fileName)) && item.checker.getSymbolAtLocation(item.source) !== undefined,
+    )) {
       const file = native(source.fileName)
       const replacement = file.slice(pieces[0]!.length, pieces[0]!.length + (file.length - fixed) / (pieces.length - 1))
       if (pieces.join(replacement) !== file) continue

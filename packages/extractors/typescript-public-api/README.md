@@ -35,10 +35,14 @@ entry points and their covering tsconfig's ambient declarations (`.d.ts` files
 and files with `declare global`), with that tsconfig's options, so only what
 they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. Without entry points, every
-file the tsconfig includes is checked, and an unresolved module fails the
-extraction with a hint to set `inputs.entrypoints`. A tsconfig inside a package
-selects only that package's API, even if it includes sources from another
-package.
+file the tsconfig includes is checked. An error in an entry point or a file
+declaring the public API, or an unresolved type in a signature, fails extraction
+and suggests `inputs.entrypoints`. Other errors don't reach the API's types;
+they are printed as a warning and listed in `metadata.limitations`. When
+`inputs.tsconfig` is omitted, each entry point is checked under the nearest
+`tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
+default options if there is none. A tsconfig inside a package selects only that
+package's API, even if it includes sources from another package.
 
 Project references resolve like an editor: imports read a referenced project's
 source files without built declarations, and a `composite` project does not have
@@ -72,15 +76,17 @@ in another package; an alias names a union or intersection too. An unexported
 type alias, interface, class or enum declared in the same package is expanded up
 to 320 characters so changes to a function's internal return interface remain
 observable; longer expansions are written by name. Anonymous object types are
-expanded. Members keyed by a unique symbol use the symbol
-(`[ Symbol . iterator ]`) rather than the compiler's internal symbol ID, which
-changes after unrelated edits. Private fields, private methods, `#private`
-members and all implementation bodies are excluded. Class export entities retain
-`data.contract.native.nominalBrand` and `staticNominalBrand` markers for private
-instance/static members, including `#private`, so adding nominal branding
-changes the API without revealing private names, types or bodies. Protected
-members remain because they affect subclass consumers. Source evidence can
-change without semantic equality changing.
+expanded. A value's own type is written `typeof` it for a module, class or enum
+(`typeof globalThis`, a class's constructor) and expanded for a function or
+member, never written as the value's name. Members keyed by a unique symbol use
+the symbol (`[ Symbol . iterator ]`) rather than the compiler's internal symbol
+ID, which changes after unrelated edits. Private fields, private methods,
+`#private` members and all implementation bodies are excluded. Class export
+entities retain `data.contract.native.nominalBrand` and `staticNominalBrand`
+markers for private instance/static members, including `#private`, so adding
+nominal branding changes the API without revealing private names, types or
+bodies. Protected members remain because they affect subclass consumers. Source
+evidence can change without semantic equality changing.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

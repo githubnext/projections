@@ -2,6 +2,7 @@ import {
   customComparator,
   type DefaultComparatorOptions,
   type Comparison,
+  type ComparisonReview,
   type Definition,
   type DefinitionPairing,
   type Extraction,
@@ -27,12 +28,14 @@ export interface RulesRuntime {
 }
 
 /**
- * A validated comparison and the comparator that produced it: the default comparator's, or a custom comparator
- * file's ID (its path) and the digest of the content that ran.
+ * A validated comparison, the comparator that produced it (the default comparator's, or a custom comparator file's ID,
+ * its path, and the digest of the content that ran) and the engine's review of it (`ProjectionEngine.review`): whether
+ * it changed and how many changes are reviewable, which views show rather than counting `comparison.changes`.
  */
 export interface ComputedComparison {
   comparison: Comparison
   comparator: {id: string; digest: string}
+  review: ComparisonReview
 }
 
 /**
@@ -186,7 +189,8 @@ export async function compareExtractions({
 }): Promise<ComputedComparison> {
   if (comparator.kind === 'default') {
     try {
-      return {comparison: await engine.compare(before, after, comparator.options ?? {}), comparator: await engine.defaultComparator()}
+      const comparison = await engine.compare(before, after, comparator.options ?? {})
+      return {comparison, comparator: await engine.defaultComparator(), review: await engine.review(comparison)}
     } catch (error) {
       throw new ComparisonError('comparator-failed', `The default comparator failed: ${errorMessage(error)}`)
     }
@@ -229,7 +233,8 @@ async function validated(
   name: string,
 ): Promise<ComputedComparison> {
   try {
-    return {comparison: await engine.validateComparison(before, after, output), comparator}
+    const comparison = await engine.validateComparison(before, after, output)
+    return {comparison, comparator, review: await engine.review(comparison)}
   } catch (error) {
     const diagnostics = (error as {diagnostics?: {path: string; message: string}[]}).diagnostics
     throw new ComparisonError(

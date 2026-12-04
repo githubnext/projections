@@ -111,6 +111,7 @@ async fn service(root: &Path, trust: bool, explore_session: bool) -> Service {
         trust,
         document: None,
         custom_renderers: false,
+        renderer_bundle: None,
         assets: viewer,
         fixtures: None,
         executable: Some(env!("CARGO_BIN_EXE_projections").into()),
@@ -135,6 +136,41 @@ fn directory() -> (tempfile::TempDir, std::path::PathBuf) {
     let root = directory.path().join("repo");
     fs::create_dir_all(&root).unwrap();
     (directory, root)
+}
+
+/// Definitions that can't be read aren't the same as none: explore would
+/// otherwise propose every candidate as new, though some are adopted.
+#[cfg(unix)]
+#[test]
+fn explore_fails_with_why_when_the_definitions_cant_be_read() {
+    let (_directory, root) = directory();
+    git(&root, &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.join("elsewhere")).unwrap();
+    fs::write(
+        root.join("elsewhere/schema.json"),
+        r#"{"id": "schema", "extractor": "prisma-schema", "renderer": "database"}"#,
+    )
+    .unwrap();
+    std::os::unix::fs::symlink("elsewhere", root.join(".projections")).unwrap();
+    fs::write(root.join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "--quiet", "-m", "Start"]);
+    let error = explore::candidates(&Runner::new(root.clone(), false), &root).unwrap_err();
+    let message = format!("{error:#}");
+    assert!(message.contains("can't tell which candidates are adopted"), "{message}");
+    assert!(message.contains("regular directory"), "{message}");
+
+    // Definitions none of which can be read aren't no definitions either: here the only one is a looping symlink.
+    fs::remove_file(root.join(".projections")).unwrap();
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    std::os::unix::fs::symlink("schema.json", root.join(".projections/schema.json")).unwrap();
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "--quiet", "-m", "Loop"]);
+    let error = explore::candidates(&Runner::new(root.clone(), false), &root).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("can't tell which candidates are adopted"),
+        "{error:#}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

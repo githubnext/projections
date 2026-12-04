@@ -18,6 +18,7 @@ import type {InspectorDefinitionList} from '../types.js'
 import {definitionPolicy} from './definitions.js'
 import {errorText} from './errors.js'
 import type {InspectorComparison} from './props.js'
+import type {Artifact} from './artifacts.js'
 import {workingTree} from './revisions.js'
 import type {Rows} from './use-extractions.js'
 
@@ -43,6 +44,7 @@ export function useComparison({
   choices,
   before,
   after,
+  artifact,
 }: {
   api: InspectorApi | undefined
   engine: ProjectionEngine
@@ -57,6 +59,11 @@ export function useComparison({
   authorized: boolean
   trusted: boolean
   choices: ExtractionChoice[]
+  /**
+   * The saved artifact, whose comparison is presented as saved for exactly its own pair (see `artifactChoices`), and
+   * never for a live pair.
+   */
+  artifact: Pick<Artifact, 'saved'> | null
   before: string
   after: string | undefined
 }) {
@@ -150,6 +157,7 @@ export function useComparison({
     customRenderer: custom,
     loadComparator,
     ...(rules ? {rules} : {}),
+    ...(artifact?.saved ? {saved: artifact.saved} : {}),
     before,
     after,
     onComparison,

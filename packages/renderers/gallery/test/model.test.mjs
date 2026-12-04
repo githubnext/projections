@@ -34,6 +34,31 @@ test('a scenario entity reads as its renderer and subject', () => {
   }
 })
 
+test("a comparison's words are the engine's review, as hosts word it: a rename is a change, variation alone is none", () => {
+  const {data} = entity(before, ':payments-split')
+  const renamed = {id: 'web', collection: 'entities', before: ['site'], after: ['web'], status: 'unchanged', correspondence: 'declared'}
+  const varied = {
+    id: 'orders',
+    collection: 'entities',
+    before: ['orders'],
+    after: ['orders'],
+    status: 'unchanged',
+    correspondence: 'exact',
+    varied: [{path: '/label', within: true}],
+  }
+  const scenario = (changes, review) =>
+    scenarioOf({id: 'x', kind: 'scenario', label: 'X', data: {...data, comparison: {protocolVersion: 0, changes, steps: []}, review}})
+  const rename = scenario([renamed, varied], {status: 'changed', reviewable: 1, content: 0, identity: 1, variation: 1})
+  assert.equal(subjectWords(rename), '1 change')
+  assert.equal(subjectWords(scenario([varied], {status: 'unchanged', reviewable: 0, content: 0, identity: 0, variation: 1})), 'No changes')
+  // An extraction made before scenarios carried a review, or with a malformed one, has no count.
+  assert.equal(subjectWords(scenario([renamed], undefined)), 'Two revisions')
+  assert.equal(subjectWords(scenario([renamed], {status: 'changed', reviewable: 0})), 'Two revisions')
+  // The nested renderer is given the review too.
+  const nested = nestedPresentation('s', 'Rename', rename, environment, {changeHighlighting: 'supported'})
+  assert.deepEqual(nested.init.review, rename.subject.review)
+})
+
 test('a nested renderer is given its scenario, in diff when it can, else animated at rest on after', () => {
   const split = scenarioOf(entity(before, ':payments-split'))
   const diff = nestedPresentation('s', 'Split', split, environment, {

@@ -23,6 +23,9 @@ pub struct ViewDefaults {
     pub height: Option<u64>,
     /// The revision whose definition extracts every side; the working tree's when none.
     pub definition_revision: Option<String>,
+    /// The saved document it shows instead of revisions, and its custom renderer's built bundle.
+    pub document: Option<String>,
+    pub document_bundle: Option<String>,
 }
 
 /// The tools whose omitted projection (and revisions) default to the current view.
@@ -73,6 +76,7 @@ pub fn with_view_defaults(tool: &str, mut input: Value, shown: Option<&ViewDefau
         && let Some(view) = same
     {
         default_screenshot(&mut input, view);
+        super::screenshot::default_document(&mut input, view, [given, scenario], &mut notes);
     }
 
     if tool == "describe_part"

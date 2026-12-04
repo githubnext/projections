@@ -56,6 +56,15 @@ test('a repository with only the native TypeScript 7 compiler is told to add the
   assert.equal(result.status, 1)
   assert.match(result.stderr, /@typescript\/native-preview 7\.0\.0-dev\.20261101\.1 \(TypeScript 7's native compiler\)/u)
   assert.match(result.stderr, /\x60pnpm add --save-dev --workspace-root @typescript\/typescript6\x60/u)
+  // Which then works without a \`typescript\` package.
+  const api = path.join(root, 'node_modules/@typescript/typescript6')
+  await cp(path.join(await toolchain(), 'node_modules/typescript'), api, {recursive: true})
+  await writeFile(
+    path.join(api, 'package.json'),
+    JSON.stringify({name: '@typescript/typescript6', version: '6.0.2', main: './lib/typescript.js'}),
+  )
+  const compatible = await runHelper('typescript-public-api', request('typescript-public-api', root), root)
+  assert.equal(compatible.status, 0, compatible.stderr)
 })
 
 test('the revision is read from the extraction root while the compiler comes from the checkout', async t => {
@@ -122,7 +131,11 @@ test('entry points limit the program to what they reach, leaving out tests whose
   )
   assert.equal(whole.status, 1)
   assert.match(whole.stderr, /src\/index\.test\.ts:1: TS2307/u)
-  assert.match(whole.stderr, /Some modules didn't resolve: install the repository's dependencies, or set \x60inputs\.entrypoints\x60/u)
+  assert.match(whole.stderr, /Some modules didn't resolve: install the repository's dependencies\./u)
+  assert.match(
+    whole.stderr,
+    /If the errors are in files the public API doesn't import, such as tests or scripts, set \x60inputs\.entrypoints\x60/u,
+  )
 })
 
 test('typescript resolves from the configured tsconfig directory, as the package that owns it would', async t => {

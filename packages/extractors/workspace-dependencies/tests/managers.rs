@@ -73,11 +73,12 @@ fn npm_workspaces_resolve_from_package_lock() {
         .iter()
         .find(|e| e["data"]["alias"] == "number-check")
         .unwrap();
-    // is-number is installed at three majors at once, so each is its own package.
-    assert_eq!(alias["to"], "package:is-number@6");
+    // is-number is installed at three majors at once, so each is its own package: 6.0.0 and 7.0.0 have two dependents
+    // each, so the lower keeps the name, and the others are named by major.
+    assert_eq!(alias["to"], "package:is-number");
     assert_eq!(alias["data"]["resolved"], "6.0.0");
     assert_eq!(alias["id"], r#"dependency:["@acme/api","dependencies","number-check"]"#);
-    assert_eq!(entity(&npm, "package:is-number@6")["data"], json!({"version":"6.0.0"}));
+    assert_eq!(entity(&npm, "package:is-number")["data"], json!({"version":"6.0.0"}));
     assert_eq!(entity(&npm, "package:is-odd@3")["data"]["version"], "3.0.1");
     // A package used once keeps its plain name.
     assert_eq!(entity(&npm, "package:kind-of")["data"]["version"], "3.2.2");
@@ -89,10 +90,10 @@ fn npm_workspaces_resolve_from_package_lock() {
         .find(|e| e["from"] == "package:is-odd@3")
         .unwrap();
     assert_eq!(transitive["id"], r#"dependency:["package:is-odd@3","dependencies","is-number"]"#);
-    assert_eq!(transitive["to"], "package:is-number@6");
+    assert_eq!(transitive["to"], "package:is-number");
     assert_eq!(transitive["data"], json!({"type":"dependencies","version":"^6.0.0"}));
     assert_eq!(transitive["evidence"], json!([{"kind":"lockfile","source":"package-lock.json"}]));
-    assert!(edges(&npm).contains(r#""package:is-even" "dependencies" "package:is-odd@0.1" null "^0.1.2" null"#));
+    assert!(edges(&npm).contains(r#""package:is-even" "dependencies" "package:is-odd" null "^0.1.2" null"#));
     assert_eq!(entity(&npm, "workspace:acme")["data"]["path"], ".");
     // Workspace members and external packages never share an ID prefix.
     for item in npm["entities"].as_array().unwrap() {
@@ -163,7 +164,7 @@ fn every_manager_reports_the_same_graph_for_the_same_workspace() {
     for (id, version) in [
         ("package:is-number@1", "1.1.2"),
         ("package:is-number@3", "3.0.0"),
-        ("package:is-number@6", "6.0.0"),
+        ("package:is-number", "6.0.0"),
         ("package:is-number@7", "7.0.0"),
     ] {
         assert_eq!(entity(&classic, id)["data"]["version"], version);
@@ -394,9 +395,9 @@ fn pnpm_catalog_specifiers_resolve_through_a_pnpm_12_lockfile() {
     assert!(!pnpm.to_string().contains("package:pnpm"));
     let edges = edges(&pnpm);
     for edge in [
-        r#""workspace:@demo/app" "dependencies" "package:is-number@7" null "catalog:" "7.0.0""#,
+        r#""workspace:@demo/app" "dependencies" "package:is-number" null "catalog:" "7.0.0""#,
         r#""workspace:@demo/app" "dependencies" "package:is-odd" null "catalog:legacy" "3.0.1""#,
-        r#""workspace:@demo/lib" "dependencies" "package:is-number@7" null "catalog:default" "7.0.0""#,
+        r#""workspace:@demo/lib" "dependencies" "package:is-number" null "catalog:default" "7.0.0""#,
         r#""workspace:@demo/app" "dependencies" "workspace:@demo/lib" null "workspace:*" "1.0.0""#,
         r#""package:is-odd" "dependencies" "package:is-number@6" null null null"#,
     ] {

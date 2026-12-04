@@ -47,6 +47,7 @@ pub(super) async fn renderer_checks(
             trust: false,
             document: None,
             custom_renderers: false,
+            renderer_bundle: None,
             assets: client.path.clone(),
             fixtures: Some(FixturesOptions {
                 sources: scenarios.to_vec(),

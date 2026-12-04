@@ -9,6 +9,10 @@ import {DiffView} from './diff.js'
 // acknowledges painted frames. `vite.config.ts` declares what the renderer
 // supports; `options` adds what only this code can say.
 export const options: ViewOptions = {
+  // A comparison opens on the host's Changes scope, its changes and the items around them: in every mode, `model`
+  // holds only those, so a small change isn't lost in a large system. The person switches to All for everything.
+  // A list folds what the scope leaves out instead (`useFolds`, `Fold`).
+  scope: {layout: 'subset'},
   // The host draws a summary bar along the bottom: a count of each kind, with its changes in a comparison. Name your
   // kinds in your domain's words (`false` leaves one out), and add facts the counts can't say, computed from the
   // document: `facts: ({model}) => [{type: 'fact', id: 'breaking', icon: 'breaking', count, noun, ids}]`.
@@ -62,7 +66,7 @@ function TimelineView(props: RendererProps) {
   const groups = useMemo(() => {
     const byKind = new Map<string, typeof model.entities>()
     for (const row of model.entities) {
-      const kind = (row.after ?? row.before)!.kind
+      const kind = (row.after ?? row.before)?.kind ?? ''
       byKind.set(kind, [...(byKind.get(kind) ?? []), row])
     }
     return [...byKind].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -86,8 +90,12 @@ function TimelineView(props: RendererProps) {
   // `mix`, so it changes during its own step and nothing jumps.
   const {from, to, mix} = timeline.at(progress)
   const outgoing = useMemo(() => {
-    const before = timeline.relationships(timeline.stages[from]!)
-    const after = timeline.relationships(timeline.stages[to]!)
+    const inStage = (index: number) => {
+      const stage = timeline.stages[index]
+      return stage ? timeline.relationships(stage) : []
+    }
+    const before = inStage(from)
+    const after = inStage(to)
     const ids = new Set(after.map(link => link.row.id))
     const links = new Map<string, {link: (typeof after)[number]; presence: number}[]>()
     const add = (link: (typeof after)[number], presence: number) =>
@@ -128,7 +136,7 @@ function TimelineView(props: RendererProps) {
                   {links.length > 0 && (
                     <RelationshipList>
                       {links.map(({link, presence}) => {
-                        const target = rowOf.get(link.to)!
+                        const target = rowOf.get(link.to)
                         const relationship = current(link.row, timeline.local(link.row.id, progress))
                         return (
                           <RelationshipItem
@@ -138,7 +146,8 @@ function TimelineView(props: RendererProps) {
                             onSelect={onSelect}
                             presence={presence}
                           >
-                            <Identifier>{relationship.kind}</Identifier> → {current(target, timeline.local(target.id, progress)).label}
+                            <Identifier>{relationship.kind}</Identifier> →{' '}
+                            {target ? current(target, timeline.local(target.id, progress)).label : link.to}
                           </RelationshipItem>
                         )
                       })}

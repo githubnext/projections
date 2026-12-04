@@ -95,6 +95,16 @@ separate inspector to start.
   show -p <id> --choice branch` (`--before`, `--after`, `--mode`, `--entity`;
   `--trust` when its extractor or custom renderer is repository code). Either starts the viewer
   when none runs and gives its URL.
+- **Show a saved document** instead of repository revisions: pass `document`
+  (the path to a comparison or extraction from `projections compare` or `show`
+  with `--json`) to `open_projection` without a projection or revisions, or run
+  `projections view show --document FILE`. Nothing is extracted or compared,
+  and it works outside any repository. For a custom renderer, pass
+  `projections` (`--projections DIR`), a folder laid out like
+  `.github/projections` containing its built bundle. If you omit it, the viewer
+  looks for a `projections` folder beside the document's `documents/` folder
+  and reports which renderer is missing if it can't find the bundle. `refresh`
+  reloads the file, and `screenshot` renders the document.
 - **Open the page for them** yourself the first time (the result says when no
   page is open yet): in your own browser if you have one (Codex's built-in
   browser, for example, with `--theme chatgpt` on `projections view show` so it
@@ -192,7 +202,10 @@ adopt.
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never) or `unknown` (fewer than four changes swept). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change.
+   action bump) and doesn't count as a change. On a busy repository, the last 20 merges may span only hours, leaving every
+   projection `quiet`. Check the changes' dates and sweep again with
+   `--since 30d` (a date or duration) to spread `--last N` changes evenly across
+   that window.
    `-p ID` limits it.
 3. **Report.** Tell the person, per projection, on which pull requests it
    changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
@@ -262,6 +275,21 @@ Files go under `.github/projections/`:
 | `<id>/renderer/` | A custom renderer: an npm package (TypeScript, Vite, React) |
 | `<id>/<id>.comparator.yaml` | A custom comparator: its comparator file |
 | `<id>/<id>.comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
+
+**Make the files the repository's own.** `projections init` writes them in
+Projections' style (two-space indentation, single quotes), which may not match
+the repository's. Run the repository's formatter and linter on them with the
+commands its CI or `package.json` scripts use (`npm run lint`, `bun run check`,
+`biome check --write`, `prettier --write`, `ruff format`, `gofmt -w`). Fix what
+they report instead of excluding the files.
+
+**Install through the repository's package registry.** The custom renderer is
+its own npm package, and npm reads a project's `.npmrc` only from that package's
+directory. If the repository configures a registry (in `.npmrc`, `bunfig.toml`
+or `.yarnrc.yml`), add the same `registry` and scoped registry settings to
+`<id>/renderer/.npmrc` before `npm install`. Copy token lines only as
+environment-variable references (`${NPM_TOKEN}`), never as values. Don't install
+from the public registry when the repository uses another.
 
 ## The loop
 
@@ -376,10 +404,13 @@ toolchain: Projections never installs anything. Every path in the definition
 Read the examined revision under `repository.root`, the project's files in its
 `repository.project` directory (empty for the root). **Be correct in place:**
 the working tree is extracted in the user's own checkout (`"mode": "in-place"`),
-so `root` also holds ignored files (`node_modules`, build output). List the
-revision's files the way Git does (`git ls-files --cached --others
---exclude-standard` in `root`) instead of walking the directory, and write only
-ignored scratch files there. Other commits run in a workspace or a copy. Read
+so `root` also holds ignored files (`node_modules`, build output). Other
+commits run in a workspace or in a copy (`"mode": "materialized"`) that holds
+only the revision's files and has no `.git`, where `git ls-files` fails. List
+the revision's files with the helpers' `request.files()` (below), or, in
+another language, walk `root` in a copy and run `git ls-files --cached --others
+--exclude-standard` there otherwise, never walking a checkout. Write only
+ignored scratch files in `root`. Read
 installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
 location:** that is the definition's revision on both sides of a comparison,
@@ -427,7 +458,8 @@ are closed, with a link to every field.
 `projections` module on the extractor's `PYTHONPATH` (nothing to install):
 `request` is the request (a `dict`; `request.root` is the project's directory
 in the examined revision, `request.checkout` where its dependencies are,
-`request.inputs` the definition's inputs), and
+`request.inputs` the definition's inputs, `request.files()` the project's
+files in the revision, project-relative), and
 `result(entities=..., relationships=...)` writes the extraction, items as lists
 with an `id` or as dicts keyed by ID, sorted, `graph/v0` unless
 `schema="..."`, with optional `metadata`, `volatile` and `missing_inputs`:
@@ -444,7 +476,7 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 `node`, Projections provides `@githubnext/projections/extractor` (nothing to
 install; install the `@githubnext/projections` package only for its types):
 the same `request`, with camelCase accessors (`request.root`,
-`request.checkout`, `request.inputs`), and
+`request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
 `missingInputs`:
 
@@ -654,6 +686,67 @@ animated from the same view if time allows. The starter does this:
 - `projections check` warns when a renderer has no diff mode, and its
   `diff-changes`, `diff-neutral`, `diff-clipping`, `stable-layout` and
   `status-text` checks hold the diff to these rules.
+
+**Fold what didn't change, from the first version.** Most of a real
+comparison is unchanged: drawn whole, a small change is lost in thousands of
+pixels of the rest of the system, and `--focus changes` only moves the view
+to it, leaving everything drawn. The host's Changes scope shows a comparison's
+changes and the items around them, and comparisons open on it, but only in a
+renderer that declares it honors the scope (`changesScope`); any other opens
+on All, everything. Pick one way in the first version:
+
+- Cards or a canvas: `scope: {layout: 'subset'}` in `src/view.tsx`'s
+  `options`. In every mode, diff included, the kit gives `View` a `model` of
+  only what the scope shows, so the layout shrinks to the change, and declares
+  `changesScope` for you. The starter does this. `parts: 'whole'` keeps a
+  shown item's contained parts, for a card that draws them inside it.
+- A list: fold each run of items the scope leaves out into one row that opens
+  in place, with `useFolds` and `Fold` from `/kit/react`, and declare
+  `capabilities: {changesScope: true}` in `rendererConfig`. Fold the union
+  (`diffModel`), so both revisions fold alike, and fold the same way in every
+  mode the scope reaches. Without a scope (All, or one extraction) `useFolds`
+  lists every item:
+
+  ```tsx
+  const diff = useMemo(() => diffModel(props.model), [props.model])
+  const {entries, expand, collapse} = useFolds(diff.entities, item => item.id, props.scope)
+  return (
+    <ContentView>
+      <Stack>
+        {entries.map(entry =>
+          entry.type === 'fold' ? (
+            // "12 unchanged services": `Fold` adds "unchanged" to the noun itself.
+            <Fold
+              key={`fold:${entry.key}`}
+              count={entry.items.length}
+              noun="services"
+              open={entry.open}
+              onToggle={() => (entry.open ? collapse : expand)(entry.key)}
+            />
+          ) : (
+            <EntityCard
+              key={entry.item.id}
+              id={entry.item.id}
+              label={entry.item.entity.label}
+              selected={props.selectedId === entry.item.id}
+              onSelect={props.onSelect}
+              change={entry.item.row}
+              mark={entry.item.change}
+              emphasis={props.emphasis(entry.item.row)}
+            />
+          ),
+        )}
+      </Stack>
+    </ContentView>
+  )
+  ```
+
+- A table: `DataTable` with `useTableProps(props)` folds its rows already;
+  declare `capabilities: {changesScope: true}`.
+
+The drawn comparison (`projections compare … --png`) opens on the Changes
+scope; check that the change is easy to find in it, and that the viewer's All
+still draws everything.
 
 The renderer has no entry of its own: `vite.config.ts`
 (`rendererConfig({view: 'src/view.tsx', …})`) declares its capabilities once

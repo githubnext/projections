@@ -64,6 +64,7 @@ pub async fn serve(directory: &Path, args: Serve) -> Result<()> {
             trust: false,
             document,
             custom_renderers: false,
+            renderer_bundle: None,
             assets: client.path.clone(),
             fixtures: (!args.fixtures.is_empty()).then_some(service::FixturesOptions {
                 sources: args.fixtures,
@@ -99,6 +100,7 @@ pub(super) fn repository_options(directory: &Path, trust: bool, assets: &Path, s
         trust,
         document: None,
         custom_renderers: false,
+        renderer_bundle: None,
         assets: assets.to_path_buf(),
         fixtures: None,
         executable: None,

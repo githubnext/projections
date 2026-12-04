@@ -1,6 +1,6 @@
 import '@githubnext/projections-renderer-kit/react.css'
 import {useEffect, useMemo} from 'react'
-import {followContext, boundaryNouns, type SummaryFactContext, type SummaryNouns} from '@githubnext/projections-renderer-kit'
+import {boundaryNouns, type SummaryFactContext, type SummaryNouns} from '@githubnext/projections-renderer-kit'
 import {
   GraphCanvas,
   graphCanvasControls,
@@ -15,6 +15,7 @@ import {actionPart, attributeChanges, boundaryKinds, infrastructureStatus, plann
 import {dependents} from './infrastructure/dependents.js'
 import {planFacts} from './infrastructure/facts.js'
 import {DependencyGraph} from './dependencies/view.js'
+import {dependencyContext} from './dependencies/scope.js'
 import {ArchitectureRenderer} from './architecture/view.js'
 import {dependencyFacts} from './dependencies/facts.js'
 import {accepts} from './accepts.js'
@@ -126,7 +127,7 @@ mountRenderer(GraphRenderer, {
   // changed package's path from the workspace, which says why it is installed.
   scope: {
     layout: 'subset',
-    context: (all, changes, renderer) => (renderer === 'dependencies' ? followContext(all, changes, {incoming: () => true}) : []),
+    context: (all, changes, renderer) => (renderer === 'dependencies' ? dependencyContext(all, changes) : []),
   },
   accepts,
   capabilities: {changeHighlighting: 'supported', pace: graphCanvasPace, comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},

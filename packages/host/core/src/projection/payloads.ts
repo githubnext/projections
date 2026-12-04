@@ -91,6 +91,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
               before: subject.before,
               after: subject.after,
               comparison: subject.comparison,
+              ...(subject.review ? {review: subject.review} : {}),
               ...(diff ? {comparisonMode: 'diff' as const} : {}),
             }
       },

@@ -109,6 +109,14 @@ fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let restore = runs.iter().find(|argv| argv[1] == "restore").expect("dotnet restore ran");
     assert_eq!(restore[2], fixture.0.join("src").join("App").join("App.csproj").to_string_lossy());
     assert!(restore.contains(&"-p:RestoreRecursive=false".to_owned()), "{restore:?}");
+    // An audit warning, an error under TreatWarningsAsErrors, would fail an older revision.
+    assert!(restore.contains(&"-p:NuGetAudit=false".to_owned()), "{restore:?}");
+    // The restore writes its assets outside the checkout, so a stopped run leaves nothing there.
+    let assets = restore
+        .iter()
+        .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+        .unwrap();
+    assert!(!Path::new(assets).starts_with(&fixture.0), "{assets}");
     // Nothing is written beside the project.
     assert!(!fixture.0.join("src/App/obj").exists());
     assert!(

@@ -74,6 +74,24 @@ impl Runner {
         crate::environment::parse(path, std::str::from_utf8(&bytes)?).map(Some)
     }
 
+    /// Whether `program`, the definition's revision, declares the same
+    /// environment file as `examined`: an extraction CI made of `examined` ran
+    /// with the commit's own environment, so it stands for this run only then.
+    pub(super) fn same_environment(&self, examined: &Revision, program: &Revision) -> Result<bool> {
+        if program.repository == examined.repository {
+            return Ok(true);
+        }
+        let file = |revision: &Revision| -> Result<Option<(String, Vec<u8>)>> {
+            let path = definition_directories()
+                .iter()
+                .map(|directory| format!("{directory}/{}", crate::environment::FILE))
+                .find(|path| revision.entries.contains_key(path));
+            path.map(|path| Ok((path.clone(), self.read_file(revision, &path, 1024 * 1024)?)))
+                .transpose()
+        };
+        Ok(file(examined)? == file(program)?)
+    }
+
     /// Where the working tree's own prepare runs are recorded.
     fn working_records(&self) -> Result<crate::environment::Records> {
         Ok(crate::environment::Records::new(
@@ -141,8 +159,12 @@ impl Runner {
                 Ok(choice) => json!({"strategy": choice.strategy.as_str(), "source": choice.source, "reason": choice.reason}),
                 Err(error) => json!({"error": format!("{error:#}")}),
             },
-            "workspaces": crate::workspaces::list(self).unwrap_or_default(),
         });
+        // A listing that fails says why, rather than reading as no workspaces kept.
+        match crate::workspaces::list(self) {
+            Ok(workspaces) => report["workspaces"] = json!(workspaces),
+            Err(error) => report["workspacesError"] = json!(format!("{error:#}")),
+        }
         match self.working_environment() {
             Ok(None) => report["declared"] = Value::Null,
             Err(error) => report["error"] = json!(format!("{error:#}")),
@@ -281,6 +303,10 @@ impl Runner {
                 let Ok(root) = self.repository_root() else {
                     return String::new();
                 };
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "with no names beyond the fixed ones, the environment can't fail"
+                )]
                 let environment = self.environment(&[]).unwrap_or_default();
                 let mut hasher = Sha256::new();
                 for command in commands {

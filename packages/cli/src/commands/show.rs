@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use clap::Args;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::image::{Png, draw, draw_with, ready_to_draw};
 use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported};
@@ -51,6 +51,9 @@ pub struct Show {
     /// Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates
     #[arg(long, value_name = "FILE", conflicts_with_all = ["revision", "all", "definition_revision", "container_image"])]
     pub from: Option<PathBuf>,
+    /// With --from and --png or --frames, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
+    #[arg(long, value_name = "DIR", requires = "from")]
+    pub projections: Option<PathBuf>,
     #[command(flatten)]
     pub format: Format,
     #[command(flatten)]
@@ -159,6 +162,25 @@ fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> R
     Ok((runner.with_trials(trials)?, Some(notice)))
 }
 
+/// The built bundle that draws a saved document's custom renderer, when it isn't the repository's: the one in
+/// `--projections`, else, when the repository has no such renderer at the document's revision or in its working tree,
+/// the one in the projections folder beside the document. `None` for a built-in renderer or the repository's own.
+fn saved_renderer(runner: &Runner, document: &Value, file: &Path, projections: Option<&Path>) -> Result<Option<PathBuf>> {
+    if projections.is_some() {
+        return crate::document_renderer::locate(document, Some(file), projections);
+    }
+    let Some(revision) = crate::snapshot::definition_revision(document, DefinitionSource::Base) else {
+        return Ok(None);
+    };
+    let definition = crate::document_renderer::definition(document);
+    if crate::document_renderer::bundle(document).is_none()
+        || crate::document_renderer::renderer_revision(&runner.repo, definition, &revision).is_ok()
+    {
+        return Ok(None);
+    }
+    Ok(crate::document_renderer::locate(document, Some(file), None).ok().flatten())
+}
+
 pub async fn show(directory: &Path, args: Show) -> Result<()> {
     ready_to_draw(&args.png, args.from.is_none().then_some(false))?;
     if let Some(file) = &args.from {
@@ -176,9 +198,14 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         present(&document, &args.format, text, &[])?;
         // Nothing is extracted; --trust lets the definition's custom renderer draw the image.
         let runner = Runner::at_checkout(directory.to_path_buf(), args.execution.trust);
+        let bundle = if args.png.png.is_some() || args.png.frames.is_some() {
+            saved_renderer(&runner, &document, file, args.projections.as_deref())?
+        } else {
+            None
+        };
         let cancel = Arc::new(AtomicBool::new(false));
         install_cancellation_for(cancel.clone())?;
-        return draw(&args.png, document, &runner, DefinitionSource::Base, cancel).await;
+        return draw_with(&args.png, document, &runner, DefinitionSource::Base, None, bundle, cancel).await;
     }
     let reference = args.revision.as_deref().unwrap_or("working-tree");
     let references: Vec<&str> = [Some(reference), args.definition_revision.as_deref()]
@@ -263,6 +290,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         &runner,
         source,
         definition_revision,
+        None,
         runner.cancel.clone(),
     )
     .await

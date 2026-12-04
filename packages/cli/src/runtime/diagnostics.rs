@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 use super::Runner;
+use super::extract::MAX_TIMEOUT_MS;
 
 /// Running an extractor that executes repository code requires explicit trust.
 #[derive(Debug)]
@@ -120,6 +121,13 @@ pub fn reported(stderr: &str) -> Option<String> {
     }
     let first = candidates.first()?;
     if first.starts_with("Extractor ") {
+        // A tool's long output keeps only its end, where the tool says why it failed (the SDK's `Failure`).
+        if let Some(context) = first.strip_suffix("[earlier output omitted]") {
+            let tail = &candidates[1..];
+            if let Some(last) = tail.iter().rev().find(|line| is_error(line)).or(tail.last()) {
+                return Some(format!("{context}{last}"));
+            }
+        }
         return Some((*first).to_owned());
     }
     Some((*candidates.iter().find(|line| is_error(line)).unwrap_or(first)).to_owned())
@@ -205,6 +213,27 @@ pub fn code(text: &str) -> String {
 }
 
 impl Runner {
+    /// An extractor that ran past its timeout says which setting gives it longer. A proposed definition `explore`
+    /// is trying has no file to set it in until it is adopted, so its advice starts there.
+    pub(super) fn timeout_advice(&self, definition: &Value, error: anyhow::Error) -> anyhow::Error {
+        match error.downcast::<super::ProcessFailure>() {
+            Ok(mut failure) if failure.timed_out => {
+                let id = definition["id"].as_str().unwrap_or_default();
+                let proposed = self.trials.iter().any(|trial| trial["id"] == definition["id"]);
+                failure.message.push_str(&if proposed {
+                    format!(
+                        ". {id} is a proposed definition: adopt it (projections adopt {id}), then give it longer with execution.timeoutMs in the definition that writes (at most {MAX_TIMEOUT_MS}), or read less with execution.scope"
+                    )
+                } else {
+                    format!(". Give it longer with the definition's execution.timeoutMs (at most {MAX_TIMEOUT_MS}), or read less with execution.scope")
+                });
+                failure.into()
+            }
+            Ok(failure) => failure.into(),
+            Err(error) => error,
+        }
+    }
+
     /// What a Git timeout says: the command and, in a partial clone, why it
     /// may be slow (Git fetches each missing object from the remote as it reads it).
     pub(super) fn git_timeout(&self, root: &Path, args: &[&str]) -> String {
@@ -214,6 +243,10 @@ impl Runner {
         if args.first() == Some(&"config") {
             return message;
         }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a hint added to a timeout already reported: a failed probe adds no hint"
+        )]
         let filters = self
             .git_text(root, &["config", "--get-regexp", r"^remote\..*\.partialclonefilter$"])
             .unwrap_or_default();
@@ -231,6 +264,38 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::{Runner, reported};
+    use serde_json::json;
+
+    #[test]
+    fn a_proposed_definition_that_times_out_says_to_adopt_it_first() {
+        let root = tempfile::tempdir().unwrap();
+        let definition =
+            json!({"id": "typescript-public-api-sdk", "title": "SDK", "extractor": "typescript-public-api", "renderer": "api"});
+        let timed_out = || {
+            anyhow::Error::from(super::super::ProcessFailure {
+                program: "projections".into(),
+                message: "projections timed out after 30000 ms".into(),
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+                timed_out: true,
+            })
+        };
+        let authored = Runner::new(root.path().into(), false);
+        let message = format!("{:#}", authored.timeout_advice(&definition, timed_out()));
+        assert!(
+            message
+                .ends_with("Give it longer with the definition's execution.timeoutMs (at most 300000), or read less with execution.scope"),
+            "{message}"
+        );
+        let trying = Runner::new(root.path().into(), false)
+            .with_trials(vec![definition.clone()])
+            .unwrap();
+        let message = format!("{:#}", trying.timeout_advice(&definition, timed_out()));
+        assert!(
+            message.contains("typescript-public-api-sdk is a proposed definition: adopt it (projections adopt typescript-public-api-sdk), then give it longer"),
+            "{message}"
+        );
+    }
 
     #[test]
     fn node_reports_the_error_after_its_location_and_source_excerpt() {
@@ -297,6 +362,18 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
         assert_eq!(reported(stderr).unwrap(), "called `Option::unwrap()` on a `None` value");
         let older = "thread 'main' panicked at 'no flags file', src/main.rs:12:5\nnote: run with `RUST_BACKTRACE=1`\n";
         assert_eq!(reported(older).unwrap(), "no flags file");
+    }
+
+    #[test]
+    fn a_tool_output_cut_to_its_end_reports_the_tools_last_error() {
+        let warnings: String = (0..40).map(|index| format!("warning: unused variable `v{index}`\n")).collect();
+        let stderr = format!(
+            "Extractor swift-public-api: Extractor tool swift failed: swift exited with exit status: 1: [earlier output omitted]\n{warnings}error: the last line\n"
+        );
+        assert_eq!(
+            reported(&stderr).unwrap(),
+            "Extractor swift-public-api: Extractor tool swift failed: swift exited with exit status: 1: error: the last line"
+        );
     }
 
     #[test]

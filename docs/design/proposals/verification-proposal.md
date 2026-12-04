@@ -93,12 +93,18 @@ A rule never judges a comparison or a change. A rule about a change passes or
 fails depending on which two revisions happen to be compared. Suppose a package
 may have at most one dependency. Two pull requests each add one. A rule about
 each pull request's own change passes both, and the default branch then has two.
-A rule about the extraction catches it: on the second pull request's merge
-commit, and again on the default branch.
+A rule about the extraction catches it on the default branch, and before merge
+on the second pull request's merge commit if that pull request's checks run
+after the first one merges (a required up-to-date branch or a merge queue).
 
-"Ratchet" rules that only flag violations a change introduces have the same gap,
-so this proposal handles existing violations with recorded exceptions instead
-(see [Existing violations](#existing-violations)).
+"Ratchet" rules, which flag only the violations a change introduces, judge a
+state constraint too, but their verdict still depends on a baseline. Compared
+against the updated base, the second pull request above introduces a violation;
+compared against the base it branched from, it doesn't. And once a violation
+reaches the default branch, it is pre-existing in every later comparison, so no
+ratchet reports it again. This proposal keeps the verdict on one extraction and
+handles existing violations with recorded exceptions instead (see
+[Existing violations](#existing-violations)).
 
 Comparators keep explaining and classifying changes for reviewers: breaking,
 additive, compatible. That is presentation, never a pass or fail. A breaking
@@ -112,9 +118,9 @@ companion proposal,
 [project, a development verb](https://github.com/githubnext/projections/pull/365),
 describes that step. It projects the commit the job checked out and only that
 commit; on a pull request that is GitHub's merge commit, which is what lets a
-rule about the extraction catch the example above. A violation of a required
-rule is reported as a failed check, separately from an extraction failure, the
-way a failing test is reported separately from a build break.
+rule about the extraction catch the example above before merge. A violation of a
+required rule is reported as a failed check, separately from an extraction
+failure, the way a failing test is reported separately from a build break.
 
 ## Why Projections is a good home for it
 

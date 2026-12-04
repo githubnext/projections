@@ -54,7 +54,7 @@ test('the starter renderer folds a run of unchanged cards into a band in All, wh
   await expect(band).toHaveCount(1)
   await expect(band).toHaveText(/14 unchanged services/u)
   await expect(stage.frame.locator('[data-entity-id="service:search"]')).toHaveCount(0)
-  await expect(stage.frame.locator('[data-entity-id="service:payments"]')).toBeVisible()
+  await expect(stage.frame.locator('[data-entity-id="service:wallet"]')).toBeVisible()
   // The host's selection of a folded service finds the band.
   await stage.select('service:search')
   await expect(band).toHaveAttribute('data-projections-ring-selected', /.*/u)
@@ -63,7 +63,7 @@ test('the starter renderer folds a run of unchanged cards into a band in All, wh
   await expect(stage.frame.locator('[data-entity-id="service:search"]')).toBeVisible()
   await expect(band).toHaveText(/Hide 14 unchanged services/u)
   // The Changes scope shows only the changes and their context: nothing to fold.
-  await stage.filter({query: '', changesOnly: true, ids: null, scope: ['service:checkout', 'service:payments', 'calls:checkout->payments']})
+  await stage.filter({query: '', changesOnly: true, ids: null, scope: ['service:accounts', 'service:wallet', 'calls:accounts->wallet']})
   await expect(stage.frame.locator('.pk-grid-band')).toHaveCount(0)
-  await expect(stage.frame.locator('[data-entity-id="service:payments"]')).toBeVisible()
+  await expect(stage.frame.locator('[data-entity-id="service:wallet"]')).toBeVisible()
 })

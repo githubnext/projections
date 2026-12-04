@@ -23,8 +23,11 @@ use std::{
 
 mod run;
 pub mod signal;
+mod window;
 
 pub use run::run;
+use window::MAX_WINDOW;
+pub use window::{since, spread, window_note};
 
 /// Changes swept by default.
 pub const DEFAULT_LAST: usize = 20;
@@ -80,10 +83,13 @@ fn title(subject: &str, body: &str) -> String {
 /// merges are how this branch takes changes: at least half of its last `last`
 /// first-parent commits. Otherwise (a repository that squashes or rebases,
 /// perhaps with a few old merges) they are the last first-parent commits
-/// themselves, merges included.
-pub fn changes(runner: &Runner, root: &Path, last: usize) -> Result<Vec<Change>> {
+/// themselves, merges included. With `since` (a Git date, see [`since`]), they
+/// are `last` changes spaced evenly across every change since then, so a busy
+/// repository's sweep covers weeks rather than its last few hours.
+pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&str>) -> Result<Vec<Change>> {
     let last = last.clamp(1, MAX_LAST);
-    let count = last.to_string();
+    let count = if since.is_some() { MAX_WINDOW } else { last }.to_string();
+    let after = since.map(|since| format!("--since={since}"));
     let log = |merges: bool| -> Result<Vec<Change>> {
         let mut args = vec![
             "log",
@@ -93,6 +99,9 @@ pub fn changes(runner: &Runner, root: &Path, last: usize) -> Result<Vec<Change>>
             &count,
             "--format=%H%x09%P%x09%cI%x09%s%x09%b",
         ];
+        if let Some(after) = &after {
+            args.push(after);
+        }
         if merges {
             args.push("--merges");
         }
@@ -119,10 +128,8 @@ pub fn changes(runner: &Runner, root: &Path, last: usize) -> Result<Vec<Change>>
             .collect())
     };
     let recent = log(false)?;
-    if merges_dominate(&recent) {
-        return log(true);
-    }
-    Ok(recent)
+    let found = if merges_dominate(&recent) { log(true)? } else { recent };
+    Ok(spread(found, last))
 }
 
 /// Whether merges are at least half of a branch's recent first-parent commits.
@@ -161,18 +168,22 @@ fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
 
 /// Remembers how many changes this repository's latest sweep covered, so
 /// `adopt` looks for bookmarks across the same range. Best effort.
-pub fn record(runner: &Runner, last: usize) {
+pub fn record(runner: &Runner, last: usize, since: Option<&str>) {
     if let Some(path) = recorded_path(runner) {
-        let _ =
-            std::fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| std::fs::write(&path, json!({"last": last}).to_string()));
+        let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|()| std::fs::write(&path, json!({"last": last, "since": since}).to_string()));
     }
 }
 
-/// How many changes this repository's latest sweep covered, if one was recorded.
-pub fn recorded(runner: &Runner) -> Option<usize> {
+/// How many changes this repository's latest sweep covered, and the `--since` window it spread them across (as given),
+/// if one was recorded.
+pub fn recorded(runner: &Runner) -> Option<(usize, Option<String>)> {
     let text = std::fs::read_to_string(recorded_path(runner)?).ok()?;
-    let last = serde_json::from_str::<Value>(&text).ok()?["last"].as_u64()?;
-    usize::try_from(last).ok().filter(|last| (1..=MAX_LAST).contains(last))
+    let value = serde_json::from_str::<Value>(&text).ok()?;
+    let last = usize::try_from(value["last"].as_u64()?)
+        .ok()
+        .filter(|last| (1..=MAX_LAST).contains(last))?;
+    Some((last, value["since"].as_str().map(str::to_owned)))
 }
 
 /// The projections a sweep tries by default: in a repository that defines its

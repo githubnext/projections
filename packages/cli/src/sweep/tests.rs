@@ -1,4 +1,4 @@
-use super::{Cache, number};
+use super::{Cache, Change, number, since, spread};
 use serde_json::json;
 use std::sync::Arc;
 
@@ -232,4 +232,42 @@ fn a_change_that_only_moves_versions_is_told_apart() {
         "{advice}"
     );
     assert!(!advice.contains("Worth a look"), "{advice}");
+}
+
+#[test]
+fn since_takes_a_date_or_a_duration_back_from_now() {
+    assert_eq!(since("2026-11-01").unwrap(), "2026-11-01");
+    assert_eq!(since("2026-11-01T12:00:00Z").unwrap(), "2026-11-01T12:00:00Z");
+    assert_eq!(since("30d").unwrap(), "30.days.ago");
+    assert_eq!(since("2 weeks").unwrap(), "2.weeks.ago");
+    assert_eq!(since("3m").unwrap(), "3.months.ago");
+    assert_eq!(since("6H").unwrap(), "6.hours.ago");
+    let error = since("last tuesday").unwrap_err().to_string();
+    assert!(error.contains("a date (2026-11-01) or a duration"), "{error}");
+}
+
+#[test]
+fn a_window_is_swept_at_evenly_spaced_changes_newest_and_oldest_included() {
+    let changes = |count: usize| -> Vec<Change> {
+        (0..count)
+            .map(|index| Change {
+                before: format!("{}", index + 1),
+                after: format!("{index}"),
+                title: String::new(),
+                number: None,
+                kind: "merge",
+                date: String::new(),
+            })
+            .collect()
+    };
+    let picked = |count, last| {
+        spread(changes(count), last)
+            .into_iter()
+            .map(|change| change.after)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(picked(1000, 5), ["0", "250", "500", "749", "999"]);
+    assert_eq!(picked(3, 20), ["0", "1", "2"]);
+    assert_eq!(picked(10, 1), ["0"]);
+    assert_eq!(picked(101, 100).len(), 100);
 }

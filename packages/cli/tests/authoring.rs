@@ -693,6 +693,30 @@ fn a_candidate_is_shown_and_compared_before_it_is_adopted() {
     let output = cli(root, &["compare", "HEAD~1..HEAD", "-p", "github-actions-jobs-release"]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("not defined"));
+
+    // A revision that defines it uses its own definition, without the note, even once the working tree no longer does,
+    // and so does a bare clone, which proposes nothing.
+    succeed(cli(root, &["adopt", "github-actions-jobs-ci", "--bookmarks", "0"]));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Adopt"]);
+    git(root, &["rm", "--quiet", "-r", ".github/projections"]);
+    git(root, &["commit", "--quiet", "-m", "Drop"]);
+    let shown = succeed(cli(root, &["show", "HEAD~1", "-p", "github-actions-jobs-ci"]));
+    assert!(!shown.contains(adopt), "{shown}");
+    let compared = succeed(cli(
+        root,
+        &["compare", "HEAD~2..HEAD~1", "-p", "github-actions-jobs-ci", "--definition", "head"],
+    ));
+    assert!(!compared.contains(adopt), "{compared}");
+    let clones = tempfile::tempdir().unwrap();
+    git(
+        clones.path(),
+        &["clone", "--quiet", "--bare", &root.display().to_string(), "bare.git"],
+    );
+    let bare = clones.path().join("bare.git");
+    let output = cli(&bare, &["show", "HEAD~1", "-p", "github-actions-jobs-ci", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("work tree") && !stderr.contains(adopt), "{stderr}");
 }
 
 fn merge(root: &Path, branch: &str, number: u32, title: &str, change: impl FnOnce()) {

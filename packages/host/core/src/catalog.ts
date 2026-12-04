@@ -43,7 +43,7 @@ export function rendererCatalog(
       pending ??= request().then(
         renderers => {
           loaded = renderers
-          for (const listener of [...listeners]) listener(renderers)
+          for (const listener of listeners) listener(renderers)
           return {renderers}
         },
         (error: unknown) => {

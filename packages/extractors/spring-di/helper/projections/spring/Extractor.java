@@ -91,6 +91,9 @@ public final class Extractor {
         properties.put("spring.main.web-application-type", "none");
         properties.put("spring.main.lazy-initialization", "false");
         properties.putAll(options.properties());
+        // Config data (profile-specific files) is loaded before this hook's listener sees the environment, so the
+        // properties are also system properties, which config data reads; the helper's JVM runs nothing else.
+        properties.forEach((name, value) -> System.setProperty(name, String.valueOf(value)));
         AtomicReference<ConfigurableApplicationContext> captured = new AtomicReference<>();
         // A proxy implements the run listener, so the helper names no type whose package
         // differs between Spring Boot versions (the bootstrap context moved in Spring Boot 4).
@@ -131,6 +134,8 @@ public final class Extractor {
         } catch (RuntimeException error) {
             if (captured.get() == null) {
                 Throwable cause = error instanceof IllegalStateException && error.getCause() != null ? error.getCause() : error;
+                String missing = MissingService.limitation(application.getName(), cause);
+                if (missing != null) throw new Failure(missing, cause);
                 throw new Failure("Spring could not build " + application.getName() + "'s application context: " + describe(cause), cause);
             }
         }

@@ -123,11 +123,16 @@ final class Composition {
         metadata.put("mainClass", application.getName());
         metadata.put("include", options.include());
         metadata.put("applicationPackages", packages);
-        metadata.put("limitations", List.of(
+        List<String> limitations = new ArrayList<>(List.of(
             "Built without a web server (spring.main.web-application-type=none) and abandoned before runners: web-only auto-configuration is absent.",
+            "Started without the services it would start or connect to: Docker Compose support, Hibernate schema management, Kafka topic creation, message listeners and the Quartz scheduler are off.",
             "Dependencies are the bean factory's own resolutions while the context refreshed; beans it did not create (prototypes never requested, request or session scoped targets, lazy beans) are resolved from their constructors, factory methods and @Autowired members without creating them, and are derived.",
             "Resolvable dependencies that are not beans (BeanFactory, ApplicationContext, ResourceLoader, ApplicationEventPublisher) and @Value injections are not dependencies.",
             all ? "Every bean, including Spring's infrastructure." : "Beans defined in the application's packages, plus the beans they inject."));
+        if (!factory.uninitialized.isEmpty()) {
+            limitations.add("Created without initializing the database (migrations and SQL scripts did not run): " + String.join(", ", factory.uninitialized) + ".");
+        }
+        metadata.put("limitations", limitations);
         Map<String, Object> extraction = new LinkedHashMap<>();
         extraction.put("protocolVersion", 0);
         extraction.put("schema", "architecture/v0");

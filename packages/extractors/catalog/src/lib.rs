@@ -161,6 +161,15 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     }
 }
 
+/// How long the built-in extractor `id` may run when its definition sets no
+/// `execution.timeoutMs`, if it needs longer than the runner's default.
+pub fn default_timeout_ms(id: &str) -> Option<u64> {
+    match id {
+        projections_extractor_spring_di::ID => Some(projections_extractor_spring_di::DEFAULT_TIMEOUT_MS),
+        _ => None,
+    }
+}
+
 /// The input of the built-in extractor `id` that names one detected file, when
 /// it reads one file of several the repository may hold (a workflow): explore
 /// then proposes it once per file, with that input set.

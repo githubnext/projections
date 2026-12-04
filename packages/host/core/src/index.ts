@@ -130,7 +130,7 @@ export type {Running, RunningTimers} from './running.js'
 export {useRunningIndicator} from './use-running.js'
 export {comparisonSessionDefaults, useComparisonSession} from './comparison-session.js'
 export type {ComparisonSessionOptions, ComparisonSessionSettings} from './comparison-session.js'
-export type {ComparisonPair, ComparisonPairOptions, ExtractionChoice, PairOutcome} from './pair.js'
+export type {ComparisonPair, ComparisonPairOptions, ExtractionChoice, PairOutcome, SavedComparison} from './pair.js'
 export {
   clampMode,
   comparisonModes,

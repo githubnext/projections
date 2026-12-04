@@ -1,4 +1,4 @@
-import type {ComputedComparison, ExtractionChoice} from '@githubnext/projections-host'
+import type {ExtractionChoice, SavedComparison} from '@githubnext/projections-host'
 import type {ExtractionDocument} from '@githubnext/projections-schemas'
 import type {InspectorScenario} from '../types.js'
 import type {InspectorDocument} from './props.js'
@@ -13,7 +13,7 @@ export interface Artifact {
   /** The renderer package scenario it presents, by ID. */
   scenario?: string | undefined
   /** A saved comparison's own result, presented for its pair as it was saved (see `useComparisonPair`'s `saved`). */
-  saved?: ((before: ExtractionDocument, after: ExtractionDocument) => ComputedComparison | undefined) | undefined
+  saved?: ((before: ExtractionDocument, after: ExtractionDocument) => SavedComparison | undefined) | undefined
 }
 
 /** Extractions from a saved artifact: one extraction, or both sides of a comparison with that pair preselected and its notices. */
@@ -22,7 +22,7 @@ export function artifactChoices(document: InspectorDocument): {
   before?: string
   after: string
   notices?: string[]
-  saved?: (before: ExtractionDocument, after: ExtractionDocument) => ComputedComparison | undefined
+  saved?: (before: ExtractionDocument, after: ExtractionDocument) => SavedComparison | undefined
 } {
   if (document.format === 'projections.extraction') {
     return {choices: [{key: revisionKey(document), label: revisionLabel(document), document}], after: revisionKey(document)}

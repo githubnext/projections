@@ -148,7 +148,7 @@ export function InspectorApp({
     trusted,
     // Nothing to compare until a pair is shown (`usePresentedPair`): the view shows its loading state, not one side.
     choices: after ? choices : [],
-    ...(showing === 'artifact' && artifact?.saved ? {saved: artifact.saved} : {}),
+    artifact,
     before,
     after,
   })

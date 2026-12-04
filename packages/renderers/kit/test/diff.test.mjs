@@ -329,3 +329,29 @@ test('a diff card lays out its text whole and grows to hold it', () => {
     diffCardText({before, after, detail: revision => revision.data.version}),
   )
 })
+
+test('a field change too long for a card shows the part that differs', () => {
+  const steps = count => Array.from({length: count}, (_, index) => ({name: `step-${index}`, run: `echo ${index}`}))
+  const was = JSON.stringify(steps(40)),
+    now = JSON.stringify([...steps(40).slice(0, 25), {name: 'step-25', run: 'echo changed'}, ...steps(40).slice(26)])
+  const card = diffCardText({
+    before: {id: 'h', kind: 'handler', label: 'h'},
+    after: {id: 'h', kind: 'handler', label: 'h'},
+    kind: {text: 'Handler'},
+    fields: [{key: 'payload', before: was, after: now, prose: true}],
+  })
+  const all = card.lines.map(line => line.spans.map(span => span.text).join('')).join('')
+  assert.ok(!all.includes('too long'), all)
+  assert.ok(all.includes('"echo 25"') && all.includes('→ …"run":"echo changed"'), all)
+  assert.ok(all.includes('…'), 'what is left out is marked')
+  const values = card.lines.filter(line => line.className === 'node-field-value')
+  assert.ok(values.length <= 6, `${values.length} lines`)
+  // A value replaced throughout keeps its start.
+  const replaced = diffCardText({
+    before: {id: 'h', kind: 'handler', label: 'h'},
+    after: {id: 'h', kind: 'handler', label: 'h'},
+    fields: [{key: 'payload', before: 'a'.repeat(900), after: 'b'.repeat(900)}],
+  })
+  const text = replaced.lines.map(line => line.spans.map(span => span.text).join('')).join('')
+  assert.ok(text.includes('aaaa') && text.includes('bbbb') && !text.includes('too long'), text)
+})

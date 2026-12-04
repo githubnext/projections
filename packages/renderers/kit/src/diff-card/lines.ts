@@ -139,21 +139,42 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
   }
 }
 
-/** A field's change on one line where it fits, wrapped otherwise, or a note when it is too long to show. */
+/**
+ * The part of a long change that differs: each side from a little before its first difference to a little after its
+ * last, `…` marking what is left out, and at most `budget` characters. A value that changed throughout keeps its start.
+ */
+function changedExcerpt(before: string, after: string, budget: number): [string, string] {
+  const was = Array.from(before),
+    now = Array.from(after)
+  const shortest = Math.min(was.length, now.length)
+  let start = 0
+  while (start < shortest && was[start] === now[start]) start++
+  let end = 0
+  while (end < shortest - start && was[was.length - 1 - end] === now[now.length - 1 - end]) end++
+  const context = Math.min(12, Math.floor(budget / 4))
+  const cut = (characters: string[]) => {
+    const from = Math.max(0, start - context)
+    const to = Math.min(characters.length, characters.length - end + context)
+    const lead = from > 0 ? '…' : ''
+    const middle = characters.slice(from, to)
+    if (lead.length + middle.length + (to < characters.length ? 1 : 0) <= budget) {
+      return lead + middle.join('') + (to < characters.length ? '…' : '')
+    }
+    return `${lead}${middle.slice(0, Math.max(1, budget - lead.length - 1)).join('')}…`
+  }
+  return [cut(was), cut(now)]
+}
+
+/** A field's change on one line where it fits, wrapped otherwise, and only the part that differs when even that is too long. */
 function writeFieldValue(card: CardLines, field: FieldLine): void {
   const value = (spans: DiffCardSpan[]) =>
     card.lines.push({x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
-  const huge = Math.max(field.before.length, field.after.length) > card.room * diffCardMetrics.valueLineLimit
-  if (huge) {
-    for (const part of wrapText('Changed; too long to show here, see details', Math.floor(card.width / card.prose))) {
-      card.lines.push({
-        x: card.left,
-        y: nextLine(card),
-        className: 'node-field-key',
-        identifier: false,
-        spans: [{text: part.trim(), tone: 'note'}],
-      })
-    }
-  } else if (field.before.length + field.after.length + 3 <= card.room) value(inlineChange(field.before, field.after))
-  else for (const spans of changeLines(field.before, field.after, card.room)) value(spans)
+  const limit = card.room * diffCardMetrics.valueLineLimit
+  const [before, after] =
+    Math.max(field.before.length, field.after.length) > limit
+      ? // Each side gets half the lines, less the arrow before the new value.
+        changedExcerpt(field.before, field.after, card.room * Math.floor(diffCardMetrics.valueLineLimit / 2) - 2)
+      : [field.before, field.after]
+  if (before.length + after.length + 3 <= card.room) value(inlineChange(before, after))
+  else for (const spans of changeLines(before, after, card.room)) value(spans)
 }

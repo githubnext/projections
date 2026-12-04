@@ -29,14 +29,16 @@ test("globs lint another host's stylesheets, relative to the working directory",
   const {mkdtempSync, mkdirSync, writeFileSync, rmSync} = await import('node:fs')
   const {join} = await import('node:path')
   const {tmpdir} = await import('node:os')
-  const script = new URL('check-styles.mjs', import.meta.url).pathname
+  const {fileURLToPath} = await import('node:url')
+  const script = fileURLToPath(new URL('check-styles.mjs', import.meta.url))
   const host = mkdtempSync(join(tmpdir(), 'check-styles-'))
   try {
     mkdirSync(join(host, 'skin'))
     writeFileSync(join(host, 'skin', 'stage.css'), '.skin .ph-pane {\n  gap: 0 !important;\n}\n')
     const failed = spawnSync(process.execPath, [script, 'skin/**/*.css'], {cwd: host, encoding: 'utf8'})
     assert.notEqual(failed.status, 0)
-    assert.match(failed.stderr, /skin\/stage\.css:2: Unexpected !important on gap/u)
+    // `path.relative` writes the native separator.
+    assert.match(failed.stderr, /skin[\\/]stage\.css:2: Unexpected !important on gap/u)
     writeFileSync(join(host, 'skin', 'stage.css'), '.skin .ph-pane {\n  --pj-pane-band-inset: 0;\n}\n')
     assert.match(execFileSync(process.execPath, [script, 'skin/**/*.css'], {cwd: host, encoding: 'utf8'}), /1 host stylesheets/u)
   } finally {

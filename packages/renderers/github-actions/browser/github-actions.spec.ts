@@ -228,3 +228,44 @@ test('a trigger with one arrow sits in line with the job it starts, its arrow st
   const {start, end} = await shaft(renderer, arrow.id)
   expect(Math.abs(start.x - end.x), `${JSON.stringify({start, end})} runs straight down`).toBeLessThan(0.5)
 })
+
+/** Each card's place on the canvas, in layout units, by job ID. */
+async function places(renderer: RendererHandle) {
+  return new Map(
+    await renderer.frame
+      .locator('.gha-node')
+      .evaluateAll(nodes =>
+        nodes.map(
+          node => [node.dataset.ghaNode ?? '', {left: Number.parseFloat(node.style.left), top: Number.parseFloat(node.style.top)}] as const,
+        ),
+      ),
+  )
+}
+
+test('22 parallel jobs wrap into rows six wide, each job in the same cell before and after', async ({page}) => {
+  const [before, after] = [fixture('parallel/before'), fixture('parallel/after')]
+  const sides = []
+  for (const mode of ['before', 'after'] as const) {
+    const renderer = await open(page, before, after, mode)
+    await layout(renderer)
+    sides.push(await places(renderer))
+  }
+  const [was, now] = sides
+  if (!was || !now) throw new Error('both panes')
+  // The jobs the trigger starts, in both revisions.
+  const parallel = [...was.keys()].filter(id => now.has(id) && !['job:check', 'job:compat', 'job:coverage', 'job:release'].includes(id))
+  expect(parallel.filter(id => id.startsWith('job:'))).toHaveLength(21)
+  for (const side of sides) {
+    const jobs = [...side].filter(
+      ([id]) => id.startsWith('job:') && !['job:check', 'job:compat', 'job:coverage', 'job:release'].includes(id),
+    )
+    expect(new Set(jobs.map(([, place]) => Math.round(place.top))).size, 'four rows').toBe(4)
+    expect(new Set(jobs.map(([, place]) => Math.round(place.left))).size, 'six columns').toBe(6)
+  }
+  for (const id of parallel.filter(job => job.startsWith('job:'))) {
+    expect(now.get(id)?.left, `${id} keeps its column`).toBe(was.get(id)?.left)
+    expect(Math.abs((now.get(id)?.top ?? 0) - (was.get(id)?.top ?? Infinity)), `${id} keeps its row`).toBeLessThan(24)
+  }
+  // Python 3.14's tests take the cell Python 3.9's leave.
+  expect(now.get('job:test-py314')).toEqual(was.get('job:test-py39'))
+})

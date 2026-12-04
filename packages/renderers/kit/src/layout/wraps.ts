@@ -5,15 +5,17 @@ import type {ElkInput} from './elk-input.js'
 import {alignedEdgeLimit, median, nodeSpacing} from './placement.js'
 
 /**
- * The most columns a row of a wrapped layer takes. Six is where a layer of cards stops reading as one row (as
- * `blockMinimum`) and, at the kit's widest cards (`cardWidthRange`) a column gap apart, about as wide as a desktop
- * frame. It is a count, not a width, so a card keeps its cell when its revision's cards are a different width.
+ * The most columns a row of a wrapped layer takes. Six is where a layer of alike cards already wraps into a block
+ * (`blockMinimum`), and keeps a row of the kit's widest graph cards (`cardWidthRange`), a column gap apart, about 1,600
+ * units wide. It is a count, not a width, so a card keeps its cell when the other revision's cards are a different width.
  */
 export const wrapAcross = 6
 
 /** Where a card of a wrapped layer sits in its block: its row (the first is 0) and its column from the block's start. */
 export interface WrapCell {
+  /** Its row: 0 for the first, top to bottom. */
   row: number
+  /** Its first column, counted from the block's first column. */
   column: number
 }
 
@@ -22,6 +24,7 @@ export interface WrapCell {
  * block ID). Each row is a layer of its own, its cards in the layer's order from the block's first column.
  */
 export interface LayoutWrap {
+  /** Each card's cell, by card ID (a sibling block's by block ID). */
   cells: ReadonlyMap<string, WrapCell>
 }
 

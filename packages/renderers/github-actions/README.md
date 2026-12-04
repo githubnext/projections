@@ -18,17 +18,19 @@ change regions in its layered graph layout.
   filters (`branches main nightly`, `not paths .github`). Arrows connect it to
   every job that has no prerequisites.
 - **Job cards.** Laid out in the order defined by `needs`, so jobs with no
-  ordering dependencies sit side by side beneath the start card. Each card shows
-  the job's kind (a job, a matrix job, or a reusable workflow call) above its
-  name. Below the name, a muted line gives the matrix's run count, any
-  non-default policy (`fail-fast off`, `at most 2 at once`), and the timeout.
-  The job's facts follow as plain text in one list with a shared column of
-  names: the called reusable workflow, runner, steps (each action used, with its
-  version and step count, `actions/setup-dotnet@v5 ×2`, followed by how many
-  steps run a command), the values every run shares, the run name pattern when
-  the job's name interpolates matrix values (`Build on os`), `if:` condition,
-  environment, container, and services (each with the image it runs, its ports
-  and the names of the variables it sets, so a new image is a change).
+  ordering dependencies sit side by side beneath the start card; more than six
+  of them wrap into rows six wide, each job keeping its cell in both revisions,
+  rather than one row thousands of pixels across. Each card shows the job's kind
+  (a job, a matrix job, or a reusable workflow call) above its name. Below the
+  name, a muted line gives the matrix's run count, any non-default policy
+  (`fail-fast off`, `at most 2 at once`), and the timeout. The job's facts
+  follow as plain text in one list with a shared column of names: the called
+  reusable workflow, runner, steps (each action used, with its version and step
+  count, `actions/setup-dotnet@v5 ×2`, followed by how many steps run a
+  command), the values every run shares, the run name pattern when the job's
+  name interpolates matrix values (`Build on os`), `if:` condition, environment,
+  container, and services (each with the image it runs, its ports and the names
+  of the variables it sets, so a new image is a change).
 - **Matrix grid.** Varying dimensions form the grid axes. The runner's dimension
   runs down the rows, or the dimension with the most values otherwise; the next
   runs across the columns, and any additional dimensions produce one grid per
@@ -57,7 +59,8 @@ values from both revisions, so adding or removing dimension values reads as
 rows, columns, or grids appearing or disappearing, with each run matched by its
 position in the grid (`18 runs → 6 runs`). In a comparison, each layer of jobs
 lists its changed jobs first, and the diff opens on them, so a wide workflow's
-changes are in view rather than past its edge. In Side by side mode, each pane
+changes are in view rather than past its edge. A layer wrapped into rows keeps
+its order instead, so no job leaves its cell. In Side by side mode, each pane
 renders its own revision and tints what differs from the other side when the
 host's change highlighting is on.
 

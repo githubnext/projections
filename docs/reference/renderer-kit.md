@@ -1780,6 +1780,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 | `shared` | `"shared": Set<string>` | Edges routed through a junction. |
 | `sizes` | `"sizes": Map<string, { "height": number; "width": number }>` | Card and boundary sizes, keyed like `points`; a boundary is as large as it needs to enclose its members. |
 | `width` | `"width": number` | The width of the drawing, everything in it, its padding included. |
+| `wraps` | `"wraps": Map<string, LayoutWrap>` | Wide layers wrapped into rows, by wrap ID: a top-to-bottom layer of more than `wrapAcross` columns stands as a block of rows that many wide, in the layer's order, each row a layer of its own. Relationships into its cards come in from above it, between the rows' columns, and those out of them leave below it (see `GraphLayoutOptions.wraps`). |
 
 ### `GraphLayoutOptions`
 
@@ -1799,6 +1800,7 @@ How `layoutGraph` lays out a graph; every option has a default.
 | `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). |
 | `layerGap` | `"layerGap"?: number` | Space between layers. Defaults to `layerGap`, grown (once) to fit the widest bundle of parallel runs that share one gap at full radius; pass a layout's own `layerGap` to lay another out with the same spacing, as a transition does for every layout it moves between. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
+| `wraps` | `"wraps"?: ReadonlyMap<string, LayoutWrap>` | The wraps of a reference layout (`GraphLayout.wraps`). Without it, a layout without hints wraps every top-to-bottom layer of more than `wrapAcross` columns into rows; with it, the cards one of these held keep their cells (with `hints`, which keep their rows), so a transition's steps keep their union's. |
 
 ### `GraphTransition`
 
@@ -2129,6 +2131,19 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 | `id` | `"id": string` | Unique among the nodes: the key of its place in `GraphLayout.points` and `sizes`. |
 | `kind` | `"kind": string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |
 | `width` | `"width"?: number \| undefined` | The card's width, when it is sized to its text (see `graphCardWidth`). |
+
+### `LayoutWrap`
+
+```ts
+interface LayoutWrap
+```
+
+A layer wrapped into rows (see `GraphLayout.wraps`): the cell of each of its cards, by card ID (a sibling block's by
+block ID). Each row is a layer of its own, its cards in the layer's order from the block's first column.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cells` | `"cells": ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
 
 ### `leafChanges`
 
@@ -3897,6 +3912,29 @@ withSegments(points: Spline, segments: number): Spline
 ```
 
 A chain with exactly `segments` segments drawing the same curve.
+
+### `wrapAcross`
+
+```ts
+wrapAcross: 6
+```
+
+The most columns a row of a wrapped layer takes. Six is where a layer of alike cards already wraps into a block
+(`blockMinimum`), and keeps a row of the kit's widest graph cards (`cardWidthRange`), a column gap apart, about 1,600
+units wide. It is a count, not a width, so a card keeps its cell when the other revision's cards are a different width.
+
+### `WrapCell`
+
+```ts
+interface WrapCell
+```
+
+Where a card of a wrapped layer sits in its block: its row (the first is 0) and its column from the block's start.
+
+| Member | Signature | Description |
+|---|---|---|
+| `column` | `"column": number` | Its first column, counted from the block's first column. |
+| `row` | `"row": number` | Its row: 0 for the first, top to bottom. |
 
 ### `wrappedLabelRoom`
 

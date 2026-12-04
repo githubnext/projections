@@ -607,9 +607,7 @@ fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
     .unwrap();
     let output = tempfile::tempdir().unwrap();
     let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
-    let package = |name: &str| {
-        json!({"id": name, "kind": "package", "label": name, "data": {"version": "0.1.0", "source": "local", "workspaceMember": true}})
-    };
+    let package = |name: &str| json!({"id": name, "kind": "package", "label": name, "data": {"version": "0.1.0", "source": "local", "workspaceMember": true}});
     let depends = |from: &str, to: &str| json!({"id": format!("{from}>{to}"), "kind": "depends-on", "from": from, "to": to});
     let path: Vec<String> = (0..16).map(|index| format!("crate-{index:02}")).collect();
     for (name, added) in [("before.json", false), ("after.json", true)] {

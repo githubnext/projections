@@ -52,9 +52,9 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
     } else if let Some(command) = extractor["command"].as_array() {
         items.push(command_extractor(&project, command));
     }
-    items.extend(toolchains::environment(definition, |name| {
-        std::env::var(name).ok().filter(|value| !value.is_empty())
-    }));
+    let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    items.extend(toolchains::environment(definition, variable));
+    items.extend(toolchains::rustup_toolchain(definition, variable));
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));
         if let Some(message) = renderer_package(root, definition) {

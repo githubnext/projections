@@ -46,8 +46,11 @@ rustdoc emits:
   `toolchain` specifies a rustup nightly passed via `RUSTUP_TOOLCHAIN`. The
   starter definition uses `nightly`, though pinning a date like
   `nightly-2026-09-17` ensures every revision is parsed consistently.
-  Projections never installs toolchains for you—pointing it at a stable
-  toolchain fails with instructions for picking a nightly.
+  Projections never installs toolchains for you: rustup's automatic install is
+  turned off for the extraction, so a toolchain that isn't installed fails with
+  the command that installs it, and `projections doctor` names it first.
+  Pointing it at a stable toolchain fails with instructions for picking a
+  nightly.
 - **Format 61 only.** It reads rustdoc JSON format 61 (from nightly-2026-09-17)
   and fails with the supported range on other versions rather than misreading
   them.

@@ -98,6 +98,42 @@ pub(super) fn environment(definition: &Value, variable: impl Fn(&str) -> Option<
     })
 }
 
+/// Whether the rustup toolchain `rust-public-api`'s `inputs.toolchain` names is installed in
+/// the rustup home `variable` locates (`RUSTUP_HOME`, else `.rustup` in the home directory),
+/// read from its toolchains directory: extractions never install one. Nothing to say without
+/// a rustup home, or for a definition that names no toolchain.
+pub(super) fn rustup_toolchain(definition: &Value, variable: impl Fn(&str) -> Option<String>) -> Option<Value> {
+    if definition["extractor"] != "rust-public-api" {
+        return None;
+    }
+    let toolchain = definition["inputs"]["toolchain"].as_str()?;
+    let home = variable("RUSTUP_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(|home| std::path::Path::new(&home).join(".rustup")))?;
+    let installed: Vec<String> = std::fs::read_dir(home.join("toolchains"))
+        .ok()?
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .collect();
+    // `nightly` is installed as `nightly-<host>`; `nightly-2026-09-17-<host>` is another toolchain.
+    let found = installed.iter().any(|name| {
+        name == toolchain
+            || name
+                .strip_prefix(toolchain)
+                .and_then(|rest| rest.strip_prefix('-'))
+                .is_some_and(|host| !host.starts_with(|first: char| first.is_ascii_digit()))
+    });
+    (!found).then(|| {
+        item(
+            "fail",
+            "Rust toolchain",
+            format!(
+                "inputs.toolchain is {toolchain}, which rustup in {} doesn't have, and extractions never install it: run rustup toolchain install {toolchain}",
+                home.display()
+            ),
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{TOOLCHAINS, environment as toolchain_environment};
@@ -159,5 +195,27 @@ mod tests {
             definition["extractor"] = json!(builtin);
             assert_eq!(toolchain_environment(&definition, |_| Some("/set".into())), None, "{builtin}");
         }
+    }
+
+    #[test]
+    fn a_rustup_toolchain_the_definition_names_must_be_installed() {
+        let home = tempfile::tempdir().unwrap();
+        for name in ["nightly-2026-09-17-x86_64-unknown-linux-gnu", "stable-x86_64-unknown-linux-gnu"] {
+            std::fs::create_dir_all(home.path().join("toolchains").join(name)).unwrap();
+        }
+        let rustup = |name: &str| (name == "RUSTUP_HOME").then(|| home.path().to_string_lossy().into_owned());
+        let named = |toolchain: &str| json!({"extractor": "rust-public-api", "inputs": {"toolchain": toolchain}});
+        assert_eq!(super::rustup_toolchain(&named("nightly-2026-09-17"), rustup), None);
+        assert_eq!(super::rustup_toolchain(&named("stable"), rustup), None);
+        // A dated nightly isn't `nightly`.
+        let missing = super::rustup_toolchain(&named("nightly"), rustup).unwrap();
+        assert_eq!(missing["status"], "fail");
+        assert!(
+            missing["message"].as_str().unwrap().contains("rustup toolchain install nightly"),
+            "{missing}"
+        );
+        // Without rustup, or a toolchain named, there is nothing to say.
+        assert_eq!(super::rustup_toolchain(&named("nightly"), |_| None), None);
+        assert_eq!(super::rustup_toolchain(&json!({"extractor": "rust-public-api"}), rustup), None);
     }
 }

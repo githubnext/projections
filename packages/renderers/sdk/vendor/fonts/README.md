@@ -22,10 +22,12 @@ Versions, under the SIL Open Font License 1.1, of fonts by GitHub:
 Each was instanced (every axis but weight pinned, weight limited to the 400-700
 the product uses), subset to the Latin, punctuation and symbols the product
 draws (box drawing too in the monospace face) and to the OpenType features it
-uses, stripped of hinting, renamed and written as WOFF2. They are renamed
-because the licence reserves the upstream names ("Mona"; "Monaspace" and its
-subfamilies) for the original versions: these are not Mona Sans or Monaspace,
-and are not endorsed by their authors.
+uses, stripped of hinting, given a one-instruction `prep` program (so FreeType
+draws them with its TrueType interpreter, which keeps their advances, rather
+than its autohinter), renamed and written as WOFF2. They are renamed because the
+licence reserves the upstream names ("Mona"; "Monaspace" and its subfamilies)
+for the original versions: these are not Mona Sans or Monaspace, and are not
+endorsed by their authors.
 
 `scripts/fonts.py` writes this directory from the pinned upstream files; with
 the fontTools and Brotli versions `scripts/fonts-requirements.txt` pins, it

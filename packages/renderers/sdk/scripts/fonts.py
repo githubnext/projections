@@ -8,6 +8,9 @@ License 1.1. Both are fetched at a pinned commit and checked against a pinned SH
   Neon at width 100 and slant 0), and weight limited to 400-700, the weights the product's tokens use;
 - subset to the Latin, punctuation and symbols the product's interfaces and renderers draw (and box drawing for the
   monospace face), with the OpenType features they use, and without hinting;
+- given a one-instruction control value program (`prep`), so FreeType runs them through its TrueType interpreter,
+  which leaves advances as designed, rather than its autohinter, which with full hinting and no subpixel positioning
+  (headless Chromium on Linux) widens text by up to a tenth and gives each glyph of the monospace face its own width;
 - renamed, because the licence's Reserved Font Names ("Mona"; "Monaspace" and its subfamilies) may not be used
   by modified versions;
 - written as WOFF2, with the upstream licence texts beside them.
@@ -31,7 +34,8 @@ import urllib.request
 from pathlib import Path
 
 from fontTools import subset
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, newTable
+from fontTools.ttLib.tables import ttProgram
 from fontTools.varLib import instancer
 
 OUTPUT = Path(__file__).resolve().parent.parent / 'vendor' / 'fonts'
@@ -183,6 +187,10 @@ def build(font, source):
     subsetter.populate(unicodes=[code for first, last in font['unicodes'] for code in range(first, last + 1)])
     subsetter.subset(ttfont)
     rename(ttfont, font['name'])
+    program = ttProgram.Program()
+    program.fromAssembly(['SVTCA[0]'])
+    ttfont['prep'] = newTable('prep')
+    ttfont['prep'].program = program
     ttfont.flavor = 'woff2'
     ttfont.recalcTimestamp = False
     output = io.BytesIO()

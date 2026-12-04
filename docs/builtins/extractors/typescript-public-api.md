@@ -64,6 +64,13 @@ preserve the checker's order. Private members, `#private` fields, and function
 bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
 
+Exported types, declaration-file types, and types declared in another package
+(such as a sibling workspace package) appear by name in signatures. Unexported
+types declared in your package expand in full up to 320 characters so their
+changes still show; longer ones use their name instead. Recursive types refer
+back to themselves by name. Members keyed by a symbol appear as that symbol,
+such as `[ Symbol . iterator ]`.
+
 Because IDs combine the package name, public subpath, and exported name, moving
 a declaration to another file produces no diff, while renaming an export shows
 up as a removal and an addition. Every declaration also records contract details

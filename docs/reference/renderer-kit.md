@@ -4410,7 +4410,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `declareControls` | `"declareControls": { (controls: Array<RendererControl>): void }` | Replaces the declared controls, for controls that depend on the document (for example a filter listing its kinds). Repeated identical declarations are ignored. |
 | `declareNouns` | `"declareNouns": { (nouns: Readonly<Record<string, SummaryKindCount \| SummaryNoun \| false>> \| undefined \| { (kind: string, collection: "entities" \| "relationships"): SummaryKindCount \| SummaryNoun \| false \| undefined }): void }` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `describeStatus` | `"describeStatus"?: undefined \| { (node: TransitionNode): Array<StatusPart> \| undefined }` | The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). |
-| `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, the two crossfade with the card's own step. |
+| `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, the two crossfade with the card's own step; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
 | `diff` | `"diff": false \| true` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `"direction": -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
 | `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
@@ -4943,6 +4943,7 @@ What `useTableProps` reads from a kit renderer's props.
 | `locale` | `"locale": string` | BCP 47 locale for numbers and comparing strings (`RendererProps.locale`). |
 | `onSelect` | `"onSelect": { (id: null \| string): void }` | Selects an item (`RendererProps.onSelect`). |
 | `progress` | `"progress": number` | The frame's progress, 0 (Before) to 1 (After) (`RendererProps.progress`). |
+| `schedule` | `"schedule"?: Array<ScheduledStep> \| undefined` | The comparison's steps (`RendererProps.schedule`): each row changes in its own. |
 | `scope` | `"scope"?: ChangesScope \| undefined` | The Changes scope, which the table folds by (`RendererProps.scope`). |
 | `selectedId` | `"selectedId": null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `setControl` | `"setControl": { (id: string, value: ControlValue): void }` | Sets a control from the content, as a heading does the sort (`RendererProps.setControl`). |
@@ -5298,11 +5299,11 @@ order. Pass a stable value (memoize a function); `undefined` returns to `MountOp
 ### `useTableProps`
 
 ```ts
-useTableProps(props: TablePropsSource, id?: string): { "changesFirst": false | true; "comparing": false | true; "diff": false | true; "emphasis": { (row: TableRow<unknown> & { "id"?: string }): number }; "locale": string; "onSelect": { (id: string): void }; "onSortChange": { (next: { "column": string; "direction": SortDirection }): void }; "progress": number; "scope": ChangesScope | undefined; "selectedId": null | string; "sort": TableSort }
+useTableProps(props: TablePropsSource, id?: string): { "changesFirst": false | true; "comparing": false | true; "diff": false | true; "emphasis": { (row: TableRow<unknown> & { "id"?: string }): number }; "locale": string; "onSelect": { (id: string): void }; "onSortChange": { (next: { "column": string; "direction": SortDirection }): void }; "progress": number; "rowProgress"?: { (row: TableRow<unknown>): number }; "scope": ChangesScope | undefined; "selectedId": null | string; "sort": TableSort }
 ```
 
-A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress, emphasis, selection,
-locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
+A `DataTable`'s props from a kit renderer's (`RendererProps`): the comparison, mode, progress (each row's through its
+own step of the comparison's `schedule`), emphasis, selection, locale and Changes scope, and the sort held in the controls `tableSortControls` declares under `id` (`sort` by default), which a
 heading's activation sets through the host, so the host remembers it, shows it in its settings and lets agents read
 and set it. Spread them: `<DataTable {...useTableProps(props)} label columns rows />`.
 

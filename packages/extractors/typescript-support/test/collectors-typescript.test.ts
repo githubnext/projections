@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {test, type TestContext} from 'node:test'
 import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
+import {inRange} from '../src/typescript/versions.ts'
 import type {Entity, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
 /** A fixture's invocation, its repository on disk at `root`. */
@@ -394,6 +395,138 @@ test('conditional package exports, wildcard subpaths and types are explicit stab
     ['.', './features/one'],
   )
 })
+test('subpaths that export only data or styles, such as `./package.json`, have no API', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({
+        name: 'library',
+        exports: {'.': './index.ts', './package.json': './package.json', './styles.css': './dist/styles.css'},
+      }),
+      'index.ts': 'export const main: number = 1;',
+    },
+    'typescript-public-api',
+  )
+  assert.deepEqual(
+    (await collectTypeScript(context)).entities.map(node => [node.label, node.data?.subpath]),
+    [['main', '.']],
+  )
+})
+test('unbuilt output entry points map back to source through the tsconfig layout or `typesVersions`', async t => {
+  const options = {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'}
+  const labels = async (files: Record<string, string>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api'))).entities
+      .map(node => `${stringData(node, 'subpath')} ${node.label}`)
+      .toSorted()
+  // `outDir` and `rootDir`: a bundler's `.d.mts` from a `.ts` source.
+  assert.deepEqual(
+    await labels({
+      'package.json': JSON.stringify({
+        name: 'library',
+        type: 'module',
+        exports: {'.': {types: './dist/index.d.mts', import: './dist/index.mjs'}, './client': {types: './dist/client/index.d.mts'}},
+      }),
+      'tsconfig.json': JSON.stringify({compilerOptions: {...options, outDir: 'dist', rootDir: 'src'}, include: ['src']}),
+      'src/index.ts': 'export const main = 1;',
+      'src/client/index.ts': 'export const client = 2;',
+    }),
+    ['. main', './client client'],
+  )
+  // `declarationDir`, with the sources' common directory standing in for `rootDir`.
+  assert.deepEqual(
+    await labels({
+      'package.json': JSON.stringify({name: 'library', types: './dist/types/index.d.ts'}),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {...options, outDir: 'dist', declaration: true, declarationDir: 'dist/types'},
+        include: ['src'],
+      }),
+      'src/index.ts': 'export const main = 1;',
+    }),
+    ['. main'],
+  )
+  // `typesVersions` pointing at the sources.
+  assert.deepEqual(
+    await labels({
+      'package.json': JSON.stringify({
+        name: 'library',
+        exports: {'.': {types: './dist/index.d.ts'}, './client': {types: './dist/client.d.ts'}},
+        typesVersions: {'*': {'*': ['src/*']}},
+      }),
+      'tsconfig.json': JSON.stringify({compilerOptions: options, include: ['src']}),
+      'src/index.ts': 'export const main = 1;',
+      'src/client.ts': 'export const client = 2;',
+    }),
+    ['. main', './client client'],
+  )
+  // The first `typesVersions` table whose range the compiler satisfies, and in it an exact key before a pattern.
+  assert.deepEqual(
+    await labels({
+      'package.json': JSON.stringify({
+        name: 'library',
+        exports: {'.': {types: './dist/index.d.ts'}, './client': {types: './dist/client.d.ts'}},
+        typesVersions: {'<5.0': {'*': ['legacy/*']}, '*': {'*': ['wrong/*'], client: ['src/client.ts'], 'index.d.ts': ['src/index.ts']}},
+      }),
+      'tsconfig.json': JSON.stringify({compilerOptions: options, include: ['src', 'legacy', 'wrong']}),
+      'src/index.ts': 'export const main = 1;',
+      'src/client.ts': 'export const client = 2;',
+      'legacy/index.ts': 'export const legacy = 1;',
+      'legacy/client.ts': 'export const legacy = 2;',
+      'wrong/client.ts': 'export const wrong = 2;',
+    }),
+    ['. main', './client client'],
+  )
+  // As the compiler lays output out: a `.d.mts` comes from the `.mts` beside a `.ts`; without `rootDir`, from the
+  // common directory of every emitted file (not only the roots); a composite project's from its own directory; and a
+  // wildcard of output from the sources it is built from.
+  assert.deepEqual(
+    await labels({
+      'package.json': JSON.stringify({
+        name: 'library',
+        exports: {
+          '.': {types: './dist/index.d.mts'},
+          './public': {types: './dist/public/index.d.ts'},
+          './features/*': {types: './dist/features/*.d.ts'},
+        },
+      }),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {...options, outDir: 'dist'},
+        files: ['src/index.mts', 'src/public/index.ts', 'src/features/one.ts'],
+      }),
+      'src/index.mts': 'export const module = 1;',
+      'src/index.ts': 'export const script = 1;',
+      'src/public/index.ts': 'export {internal as exposed} from "../internal.js";',
+      'src/internal.ts': 'export const internal = 1;',
+      'src/features/one.ts': 'export const one = 1;',
+    }),
+    ['. module', './features/one one', './public exposed'],
+  )
+  assert.deepEqual(
+    await labels({
+      'package.json': JSON.stringify({name: 'library', types: './dist/src/index.d.ts'}),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {...options, composite: true, declarationMap: true, outDir: 'dist'},
+        include: ['src'],
+      }),
+      'src/index.ts': 'export const main = 1;',
+    }),
+    ['. main'],
+  )
+  // Nothing maps it: the error says it is build output and how to name the source.
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          'package.json': JSON.stringify({name: 'library', exports: {'.': {types: './dist/index.d.mts'}}}),
+          'tsconfig.json': JSON.stringify({compilerOptions: options, include: ['src']}),
+          'src/index.ts': 'export const main = 1;',
+        },
+        'typescript-public-api',
+      ),
+    ),
+    /\x60dist\/index\.d\.mts\x60 for \x60library\x60 \(\x60\.\x60\) is build output.*\{"\.": "src\/index\.ts"\}/u,
+  )
+})
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {
   const context = await fixture(
     t,
@@ -634,6 +767,122 @@ test('a monorepo: workspace symlinks are followed and only the selected packages
   both.input.projection.definition.inputs = {entrypoints: {'.': 'examples/one/index.ts', './two': 'examples/two/index.ts'}}
   await assert.rejects(collectTypeScript(both), /Duplicate package name \x60example\x60/u)
 })
+test('composite projects reference unbuilt projects by source, and entry points keep ambient declarations', async t => {
+  const compilerOptions = {
+    composite: true,
+    strict: true,
+    types: [],
+    module: 'ESNext',
+    moduleResolution: 'Bundler',
+    outDir: 'dist',
+    rootDir: 'src',
+  }
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true, workspaces: ['packages/*']}),
+      'packages/core/package.json': JSON.stringify({name: '@acme/core', types: './dist/index.d.ts'}),
+      'packages/core/tsconfig.json': JSON.stringify({compilerOptions, include: ['src']}),
+      'packages/core/src/index.ts': 'export interface Shape { width: number }',
+      'packages/client/package.json': JSON.stringify({name: '@acme/client', types: './dist/index.d.ts'}),
+      'packages/client/tsconfig.json': JSON.stringify({compilerOptions, include: ['src'], references: [{path: '../core'}]}),
+      'packages/client/src/deno.d.ts': 'declare namespace Deno { const version: { deno: string } }',
+      'packages/client/src/globals.ts': 'export {}; declare global { interface Shape { origin?: number } }',
+      'packages/client/src/runtime.ts': 'export const runtime = (shape: Shape): string => Deno.version.deno + String(shape.origin ?? 0);',
+      'packages/client/src/index.ts':
+        'import type {Shape} from "@acme/core"; export {runtime} from "./runtime.js"; export function area(shape: Shape): number { return shape.width }',
+    },
+    'typescript-public-api',
+    {tsconfig: 'packages/client/tsconfig.json'},
+  )
+  const root = context.input.repository.root
+  await mkdir(path.join(root, 'node_modules/@acme'), {recursive: true})
+  await symlink(path.join(root, 'packages/core'), path.join(root, 'node_modules/@acme/core'), 'dir')
+  const labels = async (inputs: Record<string, Json>): Promise<string[]> => {
+    const run = structuredClone(context)
+    run.input.projection.definition.inputs = inputs
+    return (await collectTypeScript(run)).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'package')} ${node.label}`)
+      .toSorted()
+  }
+  // The referenced project is a dependency, not part of the API.
+  assert.deepEqual(await labels({tsconfig: 'packages/client/tsconfig.json'}), ['@acme/client area', '@acme/client runtime'])
+  // Entry points are roots on top of the tsconfig's ambient declarations, and a composite project needn't list what they reach.
+  assert.deepEqual(await labels({tsconfig: 'packages/client/tsconfig.json', entrypoints: {'.': 'packages/client/src/index.ts'}}), [
+    '@acme/client area',
+    '@acme/client runtime',
+  ])
+  // A solution tsconfig stands for the projects it references.
+  await writeFile(
+    path.join(root, 'tsconfig.json'),
+    JSON.stringify({files: [], references: [{path: 'packages/core'}, {path: 'packages/client'}]}),
+  )
+  assert.deepEqual(await labels({tsconfig: 'tsconfig.json'}), ['@acme/client area', '@acme/client runtime', '@acme/core Shape'])
+})
+test("a package's own tsconfig selects only that package, even when it includes another's sources", async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'packages/app/package.json': JSON.stringify({name: '@acme/app', types: './src/index.ts'}),
+      'packages/app/tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'},
+        include: ['src', '../shared/src'],
+      }),
+      'packages/app/src/index.ts': 'export {helper as app} from "../../shared/src/index.js";',
+      // Its own API can't be found, which would otherwise fail this package's extraction.
+      'packages/shared/package.json': JSON.stringify({name: '@acme/shared', types: './dist/index.d.ts'}),
+      'packages/shared/src/index.ts': 'export const helper = 1;',
+    },
+    'typescript-public-api',
+    {tsconfig: 'packages/app/tsconfig.json'},
+  )
+  assert.deepEqual(
+    (await collectTypeScript(context)).entities.map(node => [node.data?.package, node.label]),
+    [['@acme/app', 'app']],
+  )
+  // A solution tsconfig in a package's directory stands for the packages it references.
+  const root = context.input.repository.root
+  await mkdir(path.join(root, 'packages/group'), {recursive: true})
+  await writeFile(path.join(root, 'packages/group/package.json'), JSON.stringify({name: '@acme/group', private: true}))
+  await writeFile(path.join(root, 'packages/group/tsconfig.json'), JSON.stringify({files: [], references: [{path: '../app'}]}))
+  await writeFile(
+    path.join(root, 'packages/app/tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: {composite: true, strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'},
+      include: ['src'],
+    }),
+  )
+  await writeFile(path.join(root, 'packages/app/src/index.ts'), 'export const app = 1;')
+  const group = structuredClone(context)
+  group.files = [...context.files, 'packages/group/package.json', 'packages/group/tsconfig.json']
+  group.input.projection.definition.inputs = {tsconfig: 'packages/group/tsconfig.json'}
+  assert.deepEqual(
+    (await collectTypeScript(group)).entities.map(node => [node.data?.package, node.label]),
+    [['@acme/app', 'app']],
+  )
+})
+test('a file linked into an installed package does not link its directory', async t => {
+  const context = await fixture(
+    t,
+    {
+      'index.ts': 'import type {One, Two} from "pkg"; export function read(one: keyof One, two: keyof Two): void {}',
+      'shared/one.d.ts': 'export interface One { linked: number }',
+      'shared/two.d.ts': 'export interface Two { wrong: number }',
+      'node_modules/pkg/package.json': JSON.stringify({name: 'pkg', types: './index.d.ts'}),
+      'node_modules/pkg/index.d.ts': 'export type {One} from "./one.js"; export type {Two} from "./two.js";',
+      'node_modules/pkg/two.d.ts': 'export interface Two { right: number }',
+    },
+    'typescript-public-api',
+    {entrypoints: ['index.ts']},
+  )
+  const root = context.input.repository.root
+  await symlink(path.join(root, 'shared/one.d.ts'), path.join(root, 'node_modules/pkg/one.d.ts'))
+  context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+  const read = (await collectTypeScript(context)).entities.find(node => node.label === 'read')
+  assert.equal(stringData(read, 'signature'), 'read(one: "linked", two: "right"): void')
+})
 test('compiler resolution cannot follow outside-root imports or unlisted symlinked source', async t => {
   const outside = await fixture(t, {'index.ts': 'export interface Secret { value: string }'}, 'typescript-public-api')
   const context = await fixture(
@@ -660,6 +909,89 @@ test('missing dependencies cannot be downgraded to success-shaped any public API
   // There is no input that skips semantic diagnostics.
   context.input.projection.definition.inputs = {diagnostics: 'syntax'}
   await assert.rejects(collectTypeScript(context), /TS2307/u)
+})
+test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}}),
+      'packages/cli/package.json': JSON.stringify({name: 'cli', types: './dist/index.d.ts'}),
+      'packages/cli/tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], moduleResolution: 'node', baseUrl: '.', paths: {'@/*': ['./src/*']}},
+        include: ['src/**/*.ts'],
+      }),
+      'packages/cli/src/index.ts': 'export {config} from "@/commands/config";',
+      'packages/cli/src/commands/config.ts':
+        'import {helper} from "@/utils/helper"; export const config = (name: string): string => helper(name);',
+      'packages/cli/src/utils/helper.ts': 'export const helper = (name: string): string => name;',
+    },
+    'typescript-public-api',
+    {entrypoints: {'.': 'packages/cli/src/index.ts'}},
+  )
+  assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'config(name: string): string')
+})
+test('each entry point is checked under its own nearest tsconfig only, or the defaults without one', async t => {
+  const cli = {
+    'packages/cli/package.json': JSON.stringify({name: 'cli', types: './dist/index.d.ts'}),
+    'packages/cli/tsconfig.json': JSON.stringify({
+      compilerOptions: {strict: true, types: [], lib: ['es5'], moduleResolution: 'node', baseUrl: '.', paths: {'@/*': ['./src/*']}},
+      include: ['src/**/*.ts'],
+    }),
+    'packages/cli/src/index.ts': 'export {config} from "@/config";',
+    'packages/cli/src/config.ts': 'export const config = (name: string): string => name;',
+  }
+  const labels = async (files: Record<string, string>, entrypoints: Record<string, string>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', {entrypoints}))).entities.map(node => node.label).toSorted()
+  // A root tsconfig that includes the package too, without its aliases, doesn't check the package's entry point.
+  assert.deepEqual(
+    await labels(
+      {
+        ...cli,
+        'package.json': JSON.stringify({name: 'workspace', types: './src/index.ts'}),
+        'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}}),
+        'src/index.ts': 'export const root = 1;',
+      },
+      {'.': 'src/index.ts', './cli': 'packages/cli/src/index.ts'},
+    ),
+    ['config', 'root'],
+  )
+  // An entry point without a tsconfig above it gets the defaults, not the package's (whose `lib` lacks `includes`).
+  assert.deepEqual(
+    await labels(
+      {
+        ...cli,
+        'package.json': JSON.stringify({name: 'workspace', private: true}),
+        'lib/package.json': JSON.stringify({name: 'lib', types: './index.ts'}),
+        'lib/index.ts': 'export const has = (items: string[], item: string): boolean => items.includes(item);',
+      },
+      {'.': 'lib/index.ts', './cli': 'packages/cli/src/index.ts'},
+    ),
+    ['config', 'has'],
+  )
+})
+test('a tsconfig broader than the entry points fails with the advice to name them, which then succeeds', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+      // Its tests use a library its `lib` lacks.
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: [], lib: ['es5']}, include: ['src', 'test']}),
+      'src/index.ts': 'export function greet(name: string): string { return name }',
+      'test/index.test.ts': 'export const found = ["a"].includes("a");',
+    },
+    'typescript-public-api',
+  )
+  await assert.rejects(collectTypeScript(context), /test\/index\.test\.ts:1: TS2550/u)
+  await assert.rejects(collectTypeScript(context), /set \x60inputs\.entrypoints\x60 to its source entry points \(for example/u)
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}}
+  assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'greet(name: string): string')
+})
+test('typesVersions ranges read as the compiler reads them', () => {
+  assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))
+  assert.ok(inRange('^5.0', '5.9.3') && !inRange('^5.0', '6.0.0') && !inRange('^5.4', '5.3.0'))
+  assert.ok(inRange('~5.9', '5.9.3') && !inRange('~5.9', '5.10.0'))
+  assert.ok(inRange('5.0 - 5.9', '5.4.0') && !inRange('5.0 - 5.9', '6.0.0') && inRange('<4.8 || >=5', '5.0.0'))
 })
 test('contract facts record checker-resolved types for API compatibility', async t => {
   const root = path.resolve('test/fixtures/compatibility/before')

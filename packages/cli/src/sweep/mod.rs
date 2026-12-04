@@ -367,7 +367,12 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
 /// part of a stack trace), else the runner's.
 pub fn failure_reason(cell: &Value) -> String {
     let said = cell["stderr"].as_str().and_then(|stderr| {
-        stderr
+        // A kept tail (`…` and the end of stderr) starts partway through a line, which says nothing whole.
+        let whole = match stderr.strip_prefix('…') {
+            Some(tail) => tail.split_once('\n').map_or("", |(_, rest)| rest),
+            None => stderr,
+        };
+        whole
             .lines()
             .rev()
             .filter(|line| !stack_frame(line))

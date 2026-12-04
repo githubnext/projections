@@ -120,10 +120,37 @@ internal static partial class PublicApi
     private sealed class AnalyzerLoader : IAnalyzerAssemblyLoader
     {
         private readonly Dictionary<string, DirectoryContext> contexts = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, string> locations = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<string>> locations = new(StringComparer.OrdinalIgnoreCase);
 
-        public void AddDependencyLocation(string fullPath) =>
-            locations.TryAdd(System.IO.Path.GetFileNameWithoutExtension(fullPath), fullPath);
+        public void AddDependencyLocation(string fullPath)
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(fullPath);
+            if (!locations.TryGetValue(name, out var paths)) locations[name] = paths = [];
+            if (!paths.Contains(fullPath, StringComparer.Ordinal)) paths.Add(fullPath);
+        }
+
+        /// <summary>
+        /// The analyzer reference that satisfies <paramref name="name"/>: its public key token and
+        /// the requested version, or else the lowest newer one, as the runtime would accept.
+        /// </summary>
+        private string? Locate(AssemblyName name)
+        {
+            if (name.Name is null || !locations.TryGetValue(name.Name, out var paths)) return null;
+            var token = name.GetPublicKeyToken();
+            var candidates = paths.Where(File.Exists).Select(path => (path, name: Identify(path)))
+                .Where(candidate => candidate.name is not null)
+                .Where(candidate => token is null || token.Length == 0 || (candidate.name!.GetPublicKeyToken() ?? []).SequenceEqual(token))
+                .Where(candidate => name.Version is null || candidate.name!.Version is null || candidate.name.Version >= name.Version)
+                .OrderBy(candidate => candidate.name!.Version)
+                .ToArray();
+            return candidates.Length == 0 ? null : candidates[0].path;
+        }
+
+        private static AssemblyName? Identify(string path)
+        {
+            try { return AssemblyName.GetAssemblyName(path); }
+            catch (Exception error) when (error is BadImageFormatException or FileLoadException) { return null; }
+        }
 
         public Assembly LoadFromPath(string fullPath)
         {
@@ -144,7 +171,7 @@ internal static partial class PublicApi
                 var candidate = System.IO.Path.Combine(directory, name.Name + ".dll");
                 if (File.Exists(candidate)) return LoadFromAssemblyPath(candidate);
                 // Load in the dependency's own directory context so every generator shares one copy.
-                return loader.locations.TryGetValue(name.Name, out var location) && File.Exists(location) ? loader.LoadFromPath(location) : null;
+                return loader.Locate(name) is { } location ? loader.LoadFromPath(location) : null;
             }
 
             private static bool IsCompiler(string name) => name is "Microsoft.CodeAnalysis" or "Microsoft.CodeAnalysis.CSharp" or "Microsoft.CodeAnalysis.VisualBasic";

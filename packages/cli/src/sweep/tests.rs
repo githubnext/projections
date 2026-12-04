@@ -160,6 +160,17 @@ fn a_failure_is_said_in_the_extractor_s_own_words() {
         super::failure_reason(&cell),
         "error CS8785: Generator 'ValueObjectGenerator' failed to generate source."
     );
+    // A trace longer than the stderr a cell keeps: its tail starts inside a frame, so the runner's error says why.
+    let frames: String = (0..60)
+        .map(|step| format!("   at Projections.Dotnet.Generator.Step{step:03}(String[] args)\n"))
+        .collect();
+    let stderr = super::run::tail(&format!("error CS8785: the generator failed.\n{frames}"), 2048);
+    assert!(stderr.starts_with('…') && !stderr.contains("CS8785"), "{stderr}");
+    let cell = json!({"status": "failed", "error": "Extractor dotnet-public-api exited with exit status: 1", "stderr": stderr});
+    assert_eq!(
+        super::failure_reason(&cell),
+        "Extractor dotnet-public-api exited with exit status: 1"
+    );
 }
 
 #[test]

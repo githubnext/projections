@@ -32,7 +32,7 @@ export interface ViewerPage {
 export const echoes = (page: ViewerPage, state: ViewerState) => state.reportedBy === page.id
 
 export const pairKey = (value: ViewerState) =>
-  JSON.stringify([value.projection, value.before ?? null, value.after ?? null, value.scenario ?? null])
+  JSON.stringify([value.projection, value.before ?? null, value.after ?? null, value.scenario ?? null, value.document ?? null])
 
 export function unapplied(generation: number): Applied {
   return {generation, selection: false, mode: false, found: false, settled: false}

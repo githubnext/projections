@@ -41,7 +41,7 @@ pub(super) async fn renderers(state: &ServiceState) -> Result<Response, HttpErro
         StatusCode::OK,
         json!({
             "renderers": renderers,
-            "customRendererBase": if (state.document.is_some() && !state.custom_renderers) || state.fixtures.is_some() {
+            "customRendererBase": if (state.document.is_some() && !state.custom_renderers && state.renderer_bundle.is_none()) || state.fixtures.is_some() {
                 Value::Null
             } else {
                 json!(format!("/{CUSTOM_RENDERERS}{}/", state.capability))

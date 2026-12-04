@@ -269,7 +269,11 @@ Both the native and browser Engines implement the same request/response contract
   variation alone leaves a comparison `unchanged`. Both the CLI's batch and
   artifact statuses (`projections_engine::review`) and JavaScript hosts
   (`engine.review(comparison)`) use this result rather than counting `changes`
-  directly.
+  directly. Hosts pass it to their views (`ViewSubject.review`) and renderers
+  (`init.review`), which word it with `reviewSentence`, and Rust extractors read
+  it with the extractor SDK's `review`; the `no-restricted-syntax` rules in
+  `tools/scripts/engine-contracts.mjs` flag code that counts `changes` to decide
+  or show whether a comparison changed.
 - `pair` (`{before, after}`, reading only `projection.id`,
   `provenance.definition`, and `provenance.definitionDigest` from each
   extraction document) decides whether two extractions can be compared and

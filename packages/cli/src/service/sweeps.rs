@@ -176,8 +176,8 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             let mut changes = if last == 0 {
                 Vec::new()
             } else {
-                let changes = crate::sweep::changes(&runner, &root, last)?;
-                if let Err(error) = crate::sweep::record(&runner, last) {
+                let changes = crate::sweep::changes(&runner, &root, last, None)?;
+                if let Err(error) = crate::sweep::record(&runner, last, None) {
                     eprintln!("projections: warning: {error:#}");
                 }
                 changes
@@ -303,6 +303,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         trust,
         definition: DefinitionSource::Base,
         definition_revision: Some(WORKING_TREE.to_owned()),
+        renderer_bundle: None,
         assets: assets.clone(),
         mode,
         progress: None,

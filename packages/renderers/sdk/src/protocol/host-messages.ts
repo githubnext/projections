@@ -2,7 +2,7 @@
 import {parseAnnotations} from './annotation-marks.js'
 import {comparisonModes, type ComparisonMode} from './comparison-modes.js'
 import type {RendererTheme} from './frame.js'
-import {focus, parseKinds} from './init-fields.js'
+import {focus, isComparisonReview, parseKinds} from './init-fields.js'
 import {environment} from './environment.js'
 import type {HostMessage} from './messages.js'
 import {scrollPosition} from './positions.js'
@@ -49,7 +49,8 @@ function init(message: Fields): HostMessage | undefined {
     record(message.before) &&
     record(message.after) &&
     record(message.comparison) &&
-    (message.comparisonMode === undefined || comparisonModes.includes(message.comparisonMode as ComparisonMode))
+    (message.comparisonMode === undefined || comparisonModes.includes(message.comparisonMode as ComparisonMode)) &&
+    (message.review === undefined || isComparisonReview(message.review))
   ) {
     return {...payload, before: withData(message.before), after: withData(message.after)} as unknown as HostMessage
   }

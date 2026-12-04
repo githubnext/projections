@@ -411,6 +411,31 @@ fn comparison_notices(value: &Value) -> Result<Vec<String>> {
         .collect()
 }
 
+/// A saved comparison whose comparator can't be rerun here, as saved: its extractions validated and paired, and its
+/// changes checked against them by the Engine.
+fn as_saved(value: &Value, notices: Vec<String>) -> Result<Value> {
+    let before = validate_extraction(&value["before"])?;
+    let after = validate_extraction(&value["after"])?;
+    if let Some(mismatch) = pairing_mismatch(&before, &after) {
+        bail!("{mismatch}");
+    }
+    sha256_digest(&value["comparator"]["digest"], "comparator.digest")?;
+    let comparison =
+        projections_engine::validate_comparison(&before["extraction"], &after["extraction"], &value["comparison"]).map_err(|failure| {
+            anyhow::anyhow!(
+                "Comparison is inconsistent with its extractions: {}",
+                failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
+            )
+        })?;
+    let mut validated = json!({
+        "format": "projections.comparison", "version": 0,
+        "before": before, "after": after, "comparison": comparison,
+        "comparator": value["comparator"],
+    });
+    set_notices(&mut validated, &notices);
+    Ok(validated)
+}
+
 /// Validates a saved comparison by rerunning its comparator, never trusting its claims.
 pub fn validate_comparison(value: &Value) -> Result<Value> {
     validate_comparison_with(value, None)
@@ -436,33 +461,24 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
     let notices = comparison_notices(value)?;
     let custom = custom_comparator(&value["before"]["provenance"]["definition"]);
     if let (Some(path), None) = (custom, rules) {
-        let before = validate_extraction(&value["before"])?;
-        let after = validate_extraction(&value["after"])?;
-        if let Some(mismatch) = pairing_mismatch(&before, &after) {
-            bail!("{mismatch}");
-        }
         ensure!(
             value["comparator"]["id"] == path,
             "Comparison names comparator {} but its definition uses {path}",
             value["comparator"]["id"]
         );
-        sha256_digest(&value["comparator"]["digest"], "comparator.digest")?;
-        let comparison = projections_engine::validate_comparison(&before["extraction"], &after["extraction"], &value["comparison"])
-            .map_err(|failure| {
-                anyhow::anyhow!(
-                    "Comparison is inconsistent with its extractions: {}",
-                    failure.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
-                )
-            })?;
-        let mut validated = json!({
-            "format": "projections.comparison", "version": 0,
-            "before": before, "after": after, "comparison": comparison,
-            "comparator": value["comparator"],
-        });
-        set_notices(&mut validated, &notices);
-        return Ok(validated);
+        return as_saved(value, notices);
     }
     let mut comparison = compare_extractions_with(&value["before"], &value["after"], rules)?;
+    // Another version's default comparator (a document saved by an older CLI) can't be reproduced, but it is checked
+    // against its extractions as a custom comparator's is: it can't hide or invent changes.
+    if rules.is_none() && value["comparator"]["id"] == "default" && value["comparator"] != comparison["comparator"] {
+        let mut notices = notices;
+        notices.push(format!(
+            "Another version of the default comparator ({}) compared these extractions: this is the comparison as saved, checked against them. Compare them again to apply this version's.",
+            value["comparator"]["digest"].as_str().unwrap_or_default()
+        ));
+        return as_saved(value, notices);
+    }
     ensure!(
         value["comparator"] == comparison["comparator"],
         "Comparison was produced by a different comparator ({}); compare the extractions again",

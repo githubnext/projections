@@ -30,6 +30,9 @@ pub struct Explore {
     /// The recent changes to sweep: merges into the current branch when it takes changes by merging, else first-parent commits (1-100)
     #[arg(long, value_name = "N", default_value_t = crate::sweep::DEFAULT_LAST as u16, value_parser = clap::value_parser!(u16).range(1..=100))]
     pub last: u16,
+    /// Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 merges may span only hours
+    #[arg(long, value_name = "DATE|DURATION", requires = "sweep")]
+    pub since: Option<String>,
     /// Extractor processes to run at once
     #[arg(long, value_name = "N", default_value_t = crate::sweep::DEFAULT_CONCURRENCY as u8, value_parser = clap::value_parser!(u8).range(1..=8))]
     pub concurrency: u8,
@@ -82,6 +85,9 @@ pub struct Adopt {
     /// The recent changes to look for them in (1-100) [default: as many as the latest `explore --sweep` swept, else 20]
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..=100))]
     pub last: Option<u16>,
+    /// Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does [default: the latest sweep's]
+    #[arg(long, value_name = "DATE|DURATION")]
+    pub since: Option<String>,
     /// Print what would be written, writing nothing
     #[arg(long)]
     pub dry_run: bool,
@@ -104,22 +110,29 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut highlights = Vec::new();
     let mut notes = Vec::new();
     if args.bookmarks > 0 {
-        let last = match args.last {
-            Some(last) => usize::from(last),
-            None => match sweep::recorded(&runner) {
-                Some(last) => {
-                    if last != sweep::DEFAULT_LAST {
-                        notes.push(format!(
-                            "Bookmarks are from the last {last} changes, matching the latest sweep; use --last to change it"
-                        ));
-                    }
-                    last
+        // Unset, the range is the latest sweep's: its --last and its --since.
+        let recorded = sweep::recorded(&runner).filter(|_| args.last.is_none() && args.since.is_none());
+        let (last, since) = match (&recorded, args.last) {
+            (Some((last, since)), _) => {
+                if *last != sweep::DEFAULT_LAST || since.is_some() {
+                    notes.push(format!(
+                        "Bookmarks are from {}, matching the latest sweep; use --last or --since to change it",
+                        since.as_ref().map_or_else(
+                            || format!("the last {last} changes"),
+                            |since| format!("{last} {} since {since}", if *last == 1 { "change" } else { "changes" })
+                        )
+                    ));
                 }
-                None => sweep::DEFAULT_LAST,
-            },
+                (*last, since.clone())
+            }
+            (None, last) => (last.map_or(sweep::DEFAULT_LAST, usize::from), args.since.clone()),
         };
-        let changes = sweep::changes(&runner, &root, last)?;
-        notes.extend(sweep::shallow_note(&runner, &root, changes.len(), last));
+        let window = since.as_deref().map(sweep::since).transpose()?;
+        let changes = sweep::changes(&runner, &root, last, window.as_deref())?;
+        notes.extend(match &window {
+            None => sweep::shallow_note(&runner, &root, changes.len(), last),
+            Some(_) => sweep::shallow_window_note(&runner, &root),
+        });
         notes.extend(sweep::history_note(&changes));
         if !changes.is_empty() {
             let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
@@ -199,19 +212,34 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         args.projections
     };
     let last = usize::from(args.last);
-    let changes = sweep::changes(&runner, root, last)?;
-    let shallow = sweep::shallow_note(&runner, root, changes.len(), last);
+    let window = args.since.as_deref().map(sweep::since).transpose()?;
+    let changes = sweep::changes(&runner, root, last, window.as_deref())?;
+    // A shallow clone's missing history, then how sparsely a window was swept.
+    let mut notes: Vec<String> = match &window {
+        None => sweep::shallow_note(&runner, root, changes.len(), last),
+        Some(_) => sweep::shallow_window_note(&runner, root),
+    }
+    .into_iter()
+    .collect();
     if changes.is_empty() {
         bail!(
             "{}",
-            shallow.unwrap_or_else(|| "This repository has no changes to sweep yet: it needs at least two commits".to_owned())
+            notes.pop().unwrap_or_else(|| match &args.since {
+                Some(since) => format!("No changes since {since} to sweep: try a longer --since"),
+                None => "This repository has no changes to sweep yet: it needs at least two commits".to_owned(),
+            })
         );
     }
-    let notes: Vec<String> = shallow.into_iter().chain(sweep::history_note(&changes)).collect();
+    notes.extend(sweep::history_note(&changes));
+    notes.extend(
+        window
+            .as_deref()
+            .and_then(|window| sweep::window_note(&runner, root, window, changes.len())),
+    );
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
-    if let Err(error) = sweep::record(&runner, last) {
+    if let Err(error) = sweep::record(&runner, last, args.since.as_deref()) {
         eprintln!("projections: warning: {error:#}");
     }
     let cache = sweep::Cache::default();

@@ -132,6 +132,11 @@ fn every_scenario_becomes_an_entity_with_its_renderer_and_synthetic_data() {
         "normalized: items in canonical order"
     );
     assert_eq!(platform["comparison"], json!({"protocolVersion": 0, "changes": [], "steps": []}));
+    assert_eq!(
+        platform["review"],
+        json!({"status": "unchanged", "reviewable": 0, "content": 0, "identity": 0, "variation": 0}),
+        "the Engine's review of the comparison"
+    );
 
     let priority = &entity(&extraction, "scenario:renderers%2Fgraph%2Fscenarios.json:priority")["data"];
     assert_eq!(priority["group"], "Custom order");
@@ -257,5 +262,29 @@ fn comparing_needs_a_runner_that_provides_comparisons() {
     let cx = testing::context(&root, json!({"id": "gallery", "extractor": ID, "renderer": "gallery"}));
     let error = format!("{:#}", collect(&cx).unwrap_err());
     assert!(error.contains("needs a runner that provides comparisons"), "{error}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_comparison_carries_the_engines_review_of_it() {
+    let scenario = json!({"id": "a", "title": "A", "before": graph(&["a", "b"]), "after": graph(&["a", "c"])});
+    let document = json!({"format": "projections.scenarios", "version": 0, "renderer": "graph", "scenarios": [scenario]});
+    let root = tree("review", &[("a/scenarios.json", document.to_string())]);
+    let change = |id: &str, correspondence: &str, varied: Value| {
+        json!({"id": id, "collection": "entities", "status": "unchanged", "correspondence": correspondence,
+            "before": [id], "after": [id], "varied": varied})
+    };
+    // A value that varied within tolerance, and a rename: only the rename is a change to review.
+    let comparison = json!({"protocolVersion": 0, "steps": [{"changes": ["b"]}], "changes": [
+        change("a", "exact", json!([{"path": "/label"}])),
+        change("b", "declared", json!([])),
+    ]});
+    let cx = testing::context(&root, json!({"id": "gallery", "extractor": ID, "renderer": "gallery"}))
+        .with_comparisons(move |_| Ok(comparison.clone()));
+    let extraction = collect(&cx).unwrap();
+    assert_eq!(
+        entity(&extraction, "scenario:a%2Fscenarios.json:a")["data"]["review"],
+        json!({"status": "changed", "reviewable": 1, "content": 0, "identity": 1, "variation": 1})
+    );
     fs::remove_dir_all(root).unwrap();
 }

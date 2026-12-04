@@ -229,6 +229,23 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
   assert.deepEqual(cardChanges(named, ['tokens', 'runs', 'testTokens'], 'en'), [
     {key: 'capability modules changed', before: '', after: '', summary: true},
   ])
+  // A list that changed in one place shows that place; one that changed throughout is one line.
+  const params = type => [
+    {name: 'path', type: 'string'},
+    {name: 'mode', type},
+  ]
+  const listBefore = extraction([unit({payload: params('string'), args: ['a', 'b']})], [])
+  const listAfter = extraction([unit({payload: params('number'), args: ['c', 'd', 'e']})], [])
+  const listed = comparisonModel(listBefore, listAfter, await engine.compare(listBefore, listAfter)).entities[0]
+  assert.deepEqual(cardChanges(listed, [], 'en'), [
+    {key: 'args', before: '["a","b"]', after: '["c","d","e"]', prose: true},
+    {key: 'payload[1].type', before: 'string', after: 'number'},
+  ])
+  // A place whose values read alike, a string and a number, shows the whole list.
+  const typedBefore = extraction([unit({payload: ['1']})], [])
+  const typedAfter = extraction([unit({payload: [1]})], [])
+  const typed = comparisonModel(typedBefore, typedAfter, await engine.compare(typedBefore, typedAfter)).entities[0]
+  assert.deepEqual(cardChanges(typed, [], 'en'), [{key: 'payload', before: '["1"]', after: '[1]', prose: true}])
   assert.equal(fieldWords('provedFunctions'), 'proved functions')
   assert.equal(fieldWords('max_retry-count'), 'max retry count')
   assert.equal(fieldWords('HTTPStatus'), 'http status')

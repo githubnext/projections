@@ -130,7 +130,7 @@ export type {Running, RunningTimers} from './running.js'
 export {useRunningIndicator} from './use-running.js'
 export {comparisonSessionDefaults, useComparisonSession} from './comparison-session.js'
 export type {ComparisonSessionOptions, ComparisonSessionSettings} from './comparison-session.js'
-export type {ComparisonPair, ComparisonPairOptions, ExtractionChoice, PairOutcome} from './pair.js'
+export type {ComparisonPair, ComparisonPairOptions, ExtractionChoice, PairOutcome, SavedComparison} from './pair.js'
 export {
   clampMode,
   comparisonModes,
@@ -146,6 +146,7 @@ export {RendererPane} from './pane.js'
 export type {PaneState, RendererPaneProps} from './pane.js'
 export {describeChange, rowItems, rowStatusCounts, statusLabel, subjectRows, subjectVariation} from './model.js'
 export type {Row, Variation, ViewSubject} from './model.js'
+export {comparisonLead} from './review.js'
 export {RendererFrame} from './frame.js'
 export {fetchedRendererDocuments, rendererBlobDocument, rendererDocumentHtml, setRendererDocuments} from './frame/documents.js'
 export type {RendererDocumentOpener} from './frame/documents.js'
@@ -240,6 +241,7 @@ export {
   summaryDeltaWords,
   summaryCountText,
   summarySentence,
+  reviewSentence,
   variedBeyond,
   variedBeyondLabel,
   variedName,

@@ -28,11 +28,16 @@ pub(super) fn renderer_path(path: &str) -> Result<(), HttpError> {
 pub(super) async fn custom(state: &Arc<ServiceState>, rest: &str) -> Result<Response, HttpError> {
     let unknown = || HttpError::new(StatusCode::NOT_FOUND, "Unknown custom renderer");
     let (capability, rest) = rest.split_once('/').ok_or_else(unknown)?;
-    if (state.document.is_some() && !state.custom_renderers) || !bool::from(capability.as_bytes().ct_eq(state.capability.as_bytes())) {
+    if (state.document.is_some() && !state.custom_renderers && state.renderer_bundle.is_none())
+        || !bool::from(capability.as_bytes().ct_eq(state.capability.as_bytes()))
+    {
         return Err(unknown());
     }
     if let Some(fixtures) = &state.fixtures {
         return fixture_renderer(fixtures, rest).await;
+    }
+    if let (Some(directory), Some(document)) = (&state.renderer_bundle, &state.document) {
+        return document_renderer(directory, document, rest).await;
     }
     // Relative subresource URLs keep the revision because it is a path segment.
     let (reference, rest) = rest.split_once('/').ok_or_else(unknown)?;
@@ -70,6 +75,24 @@ pub(super) async fn custom(state: &Arc<ServiceState>, rest: &str) -> Result<Resp
         )
     })?;
     Ok(static_response(bytes, path, RENDERER_CSP))
+}
+
+/// Serves a file of a saved document's custom renderer from its built bundle:
+/// `/custom-renderers/<capability>/<revision>/<projection>/<index.html|renderer.json>`, for the document's projection
+/// only. The revision is the Inspector's own, and names nothing here.
+async fn document_renderer(directory: &std::path::Path, document: &serde_json::Value, rest: &str) -> Result<Response, HttpError> {
+    let unknown = || HttpError::new(StatusCode::NOT_FOUND, "Unknown custom renderer");
+    let (_, rest) = rest.split_once('/').ok_or_else(unknown)?;
+    let (id, filename) = rest.split_once('/').ok_or_else(unknown)?;
+    if id != crate::document_renderer::projection(document) || !fixtures::RENDERER_FILES.contains(&filename) {
+        return Err(unknown());
+    }
+    let (directory, name) = (directory.to_path_buf(), filename.to_owned());
+    let bytes = tokio::task::spawn_blocking(move || fixtures::bundle_file(&directory, &name))
+        .await
+        .map_err(|error| HttpError::new(StatusCode::NOT_FOUND, error.to_string()))?
+        .map_err(|error| HttpError::new(StatusCode::NOT_FOUND, format!("{error:#}")))?;
+    Ok(static_response(bytes, filename, RENDERER_CSP))
 }
 
 /// Serves a fixture renderer bundle file:

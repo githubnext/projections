@@ -1,5 +1,5 @@
 // The messages between a host and a renderer. Their parsers are `renderer-messages.ts` and `host-messages.ts`.
-import type {Comparison, Extraction} from '@githubnext/projections-schemas'
+import type {Comparison, ComparisonReview, Extraction} from '@githubnext/projections-schemas'
 import type {ThemeTokenName} from '../tokens.js'
 import type {Envelope, RendererProjection, RendererEnvironment} from './frame.js'
 import type {ComparisonMode} from './comparison-modes.js'
@@ -23,6 +23,12 @@ export type InitPayload<X extends Extraction = Extraction> = RendererEnvironment
         before: X
         after: X
         comparison: Comparison
+        /**
+         * The engine's review of `comparison` (`ProjectionEngine.review`): whether it changed and how many changes are
+         * reviewable. Count and word changes from it (`reviewSentence`), not from `comparison.changes`, which also lists
+         * changes that only varied within tolerance. Absent when the host has none.
+         */
+        review?: ComparisonReview
         /**
          * The comparison mode the host presents. `'diff'` means the host sends no
          * `progress`: the renderer draws one static comparison of `before` and

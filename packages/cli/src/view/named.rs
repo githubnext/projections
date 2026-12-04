@@ -12,7 +12,7 @@ use std::{
 use serde_json::Value;
 use tokio::sync::watch;
 
-use super::state::ViewState;
+use super::{documents::Opened, state::ViewState};
 
 /// The default viewer's name: the unnamed one.
 pub const DEFAULT_VIEWER: &str = "default";
@@ -32,6 +32,8 @@ pub(super) struct NamedView {
     /// The shown projection's custom renderer build phase, and a version bumped when it changes: the page's status
     /// line, sent with the state so a page holds one long poll, not one per subject.
     pub build: watch::Sender<(u64, Option<&'static str>, bool)>,
+    /// The saved document it shows, when it shows one rather than the repository's revisions.
+    document: Mutex<Option<Arc<Opened>>>,
 }
 
 impl NamedView {
@@ -45,6 +47,20 @@ impl NamedView {
             pages: Mutex::new(HashMap::new()),
             shown: Mutex::new(None),
             build: watch::Sender::new((0, None, false)),
+            document: Mutex::new(None),
+        }
+    }
+
+    /// The saved document it shows.
+    pub fn document(&self) -> Option<Arc<Opened>> {
+        self.document.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Shows `document` (or, with none, the repository's revisions again); the document it showed is closed.
+    pub fn replace_document(&self, document: Option<Arc<Opened>>) {
+        let previous = std::mem::replace(&mut *self.document.lock().unwrap_or_else(|e| e.into_inner()), document);
+        if let Some(previous) = previous {
+            tokio::spawn(async move { previous.service.close().await });
         }
     }
 
@@ -69,6 +85,13 @@ impl NamedView {
     /// The projection it shows.
     pub fn projection(&self) -> Option<String> {
         self.state.borrow().projection.clone()
+    }
+
+    /// The repository projection it shows: none for a saved document, whose renderer is built already and which no
+    /// renderer build, rebuild on save or build status concerns.
+    pub fn live_projection(&self) -> Option<String> {
+        let state = self.state.borrow();
+        state.document.is_none().then(|| state.projection.clone()).flatten()
     }
 
     pub fn is_default(&self) -> bool {
@@ -120,11 +143,19 @@ impl NamedViews {
         views
     }
 
+    /// The saved document a viewer shows under `key`.
+    pub fn document(&self, key: &str) -> Option<Arc<Opened>> {
+        self.all()
+            .into_iter()
+            .filter_map(|view| view.document())
+            .find(|document| document.key == key)
+    }
+
     /// Whether a viewer other than `except` shows `projection`.
     pub fn shown_elsewhere(&self, projection: &str, except: &str) -> bool {
         self.all()
             .iter()
-            .any(|view| view.name != except && view.projection().as_deref() == Some(projection))
+            .any(|view| view.name != except && view.live_projection().as_deref() == Some(projection))
     }
 }
 

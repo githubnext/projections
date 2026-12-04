@@ -1,4 +1,4 @@
-import type {ProjectionController} from '@githubnext/projections-host'
+import {reviewSentence, type ProjectionController} from '@githubnext/projections-host'
 import type {Diagnostic} from '@githubnext/projections-schemas'
 import {Prose} from './prose.js'
 import {uiCodicons} from './codicons.js'
@@ -76,7 +76,7 @@ export function InfoButton({
       <p className="phv-muted phv-popover-note">
         <code className="phv-code">{counts.schema}</code> · {counts.entities.length.toLocaleString()} entities ·{' '}
         {counts.relationships.length.toLocaleString()} relationships
-        {subject.mode === 'comparison' ? ` · ${subject.comparison.changes.length.toLocaleString()} changes` : ''}
+        {subject.mode === 'comparison' && subject.review ? ` · ${reviewSentence(subject.review)}` : ''}
       </p>
       <p className="phv-popover-line">
         <span className={`codicon codicon-${uiCodicons.verified} phv-active-icon`} aria-hidden="true" />

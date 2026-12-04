@@ -85,8 +85,26 @@ your build already configures:
 
 Projections reads only the files Git doesn't ignore, and `target/` and `build/`
 usually are ignored. Copy the CSV files into a directory Git keeps, like
-`.github/projections/openrewrite/`, and commit them alongside the change, or
-have CI generate them before Projections runs.
+`.github/projections/openrewrite/`, and commit them alongside the change.
+
+A command that examines a commit reads its files from Git objects, so it never
+sees tables that a CI step generates without committing them. That includes
+`projections show <commit>`, `projections compare <base>..<head>` and the
+[GitHub Action](../../setup/ci.md#what-a-pull-request-installs). Uncommitted
+tables are read only from the working tree: by `projections show` without a
+revision, and on the working-tree side of `projections compare <base>`. To
+generate the tables in CI instead, extract each revision's working tree after
+generating its tables, then compare the saved extractions:
+
+```sh
+# In a checkout of the base, after generating its tables
+projections show -p test-api-usage --json > before.json
+# In a checkout of the head, after generating its tables
+projections show -p test-api-usage --json > after.json
+projections compare --before-extraction before.json --after-extraction after.json
+```
+
+This runs outside the Action, so it posts no pull request comment or snapshot.
 
 ## What it reads
 
@@ -214,7 +232,8 @@ To point at a specific directory and filter to particular packages:
 
 - **Tables must match the revision.** Because Projections never runs
   OpenRewrite, stale CSV files reflect an older snapshot of the code. Regenerate
-  them alongside your changes or produce them in CI.
+  and commit them alongside your changes, or generate them in CI and compare
+  saved extractions (see [Produce the tables](#produce-the-tables)).
 - **Coverage depends on your recipe.** Only packages matching your recipe's type
   patterns appear in the tables, so target the packages relevant to the change
   rather than `*..*`.

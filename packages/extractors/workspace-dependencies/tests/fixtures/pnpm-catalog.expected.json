@@ -53,6 +53,21 @@
     {
       "confidence": "authoritative",
       "data": {
+        "version": "7.0.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "pnpm-lock.yaml"
+        }
+      ],
+      "id": "package:is-number",
+      "kind": "external-package",
+      "label": "is-number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "version": "6.0.0"
       },
       "evidence": [
@@ -62,21 +77,6 @@
         }
       ],
       "id": "package:is-number@6",
-      "kind": "external-package",
-      "label": "is-number"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "version": "7.0.0"
-      },
-      "evidence": [
-        {
-          "kind": "lockfile",
-          "source": "pnpm-lock.yaml"
-        }
-      ],
-      "id": "package:is-number@7",
       "kind": "external-package",
       "label": "is-number"
     },
@@ -140,7 +140,7 @@
       "id": "dependency:[\"@demo/app\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "catalog:",
-      "to": "package:is-number@7"
+      "to": "package:is-number"
     },
     {
       "confidence": "authoritative",
@@ -178,7 +178,7 @@
       "id": "dependency:[\"@demo/lib\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "catalog:default",
-      "to": "package:is-number@7"
+      "to": "package:is-number"
     },
     {
       "confidence": "authoritative",

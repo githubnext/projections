@@ -12,7 +12,7 @@ consumers might break.
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: No (`none`)
-- Suggested when the repository has: `tsconfig.json`, `**/tsconfig.json`
+- Suggested when the repository has: `tsconfig*.json`, `**/tsconfig*.json`
 
 <!-- end generated: facts -->
 
@@ -35,6 +35,29 @@ Because it only inspects exported symbols, applications with no public API won't
 have much to show. For other languages, see
 [`rust-public-api`](rust-public-api.md), [`go-public-api`](go-public-api.md), or
 [`dotnet-public-api`](dotnet-public-api.md).
+
+## How `explore` proposes it
+
+`projections explore` proposes one definition per package that declares its API
+(`exports`, `types`, or `typings`) beside a tsconfig, except a `private` package
+nothing in the repository depends on, such as an app or a test suite. It checks
+the package's tsconfig files and any referenced by a solution tsconfig,
+preferring the one whose `include` covers the entry points and breaking ties by
+fewest tests. When an entry point isn't committed or isn't in that tsconfig's
+program, or the tsconfig also includes tests or scripts that may not compile on
+their own, the proposal sets `inputs.entrypoints` to each subpath's source: the
+file the tsconfig builds the entry point from, the one `typesVersions` maps it
+to, or the same path under `src/`. If a subpath has several sources or a pattern
+export matches nothing, it reports that entry points are needed instead.
+`execution.timeoutMs` is two minutes plus a tenth of a second per included
+source, up to five minutes. Proposals also note when TypeScript isn't installed
+or when the repository uses TypeScript 7's native compiler without
+`@typescript/typescript6`.
+
+If Node runs out of memory checking the program, the error reports it. Narrow
+the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
+set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
+`execution.environment`.
 
 ## What it reads
 
@@ -76,15 +99,19 @@ Exported types, declaration-file types, and types declared in another package
 (such as a sibling workspace package) appear by name in signatures. Unexported
 types declared in your package expand in full up to 320 characters so their
 changes still show; longer ones use their name instead. Recursive types refer
-back to themselves by name. Members keyed by a symbol appear as that symbol,
-such as `[ Symbol . iterator ]`.
+back to themselves by name. A module's, class's or enum's own type is written
+`typeof` it, such as `typeof globalThis`, never expanded. Members keyed by a
+symbol appear as that symbol, such as `[ Symbol . iterator ]`.
 
 Because IDs combine the package name, public subpath, and exported name, moving
 a declaration to another file produces no diff, while renaming an export shows
 up as a removal and an addition. Every declaration also records contract details
 (parameter and return union constituents, modifiers, and heritage clauses) for
-`api-compatibility` rules. Type-checking errors fail extraction rather than
-silently emitting `any` signatures.
+`api-compatibility` rules. Type-checking errors in files declaring the API, or
+unresolved types reaching a signature, fail extraction rather than emitting
+`any`. Errors elsewhere, like a test whose dependency isn't installed, don't
+affect the API's types. Extraction still succeeds, printing a warning and
+listing them in its limitations.
 
 ## Options
 
@@ -168,6 +195,9 @@ for the complete rule list.
 
 ```json
 {
+  "execution": {
+    "timeoutMs": 120000
+  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",

@@ -86,10 +86,19 @@
           "allowedDomains": null,
           "handlers": [
             {
+              "allowedFiles": [
+                "docs/src/content/docs/*.mdx",
+                "docs/src/content/docs/**/*.mdx",
+                "docs/src/assets/diagrams/*.svg",
+                "docs/src/assets/diagrams/**/*.svg"
+              ],
               "draft": true,
               "kind": "create-pull-request",
               "max": 1,
-              "maxDeclared": false
+              "maxDeclared": false,
+              "maxPatchFiles": 2,
+              "maxPatchSize": 512,
+              "protectedFiles": "blocked"
             },
             {
               "kind": "noop",
@@ -359,7 +368,8 @@
             {
               "kind": "create-pull-request",
               "max": 1,
-              "maxDeclared": false
+              "maxDeclared": false,
+              "protectedFiles": "fallback-to-issue"
             },
             {
               "kind": "noop",

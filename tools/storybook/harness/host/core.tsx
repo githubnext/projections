@@ -83,7 +83,8 @@ export function CoreHarness() {
     ]).then(async ([engine, renderers]) => {
       const data = demonstration('graph/v0')
       const after = laterRevision(data.after)
-      setSubject({mode: 'comparison', before: data.before, after, comparison: await engine.compare(data.before, after)})
+      const comparison = await engine.compare(data.before, after)
+      setSubject({mode: 'comparison', before: data.before, after, comparison, review: await engine.review(comparison)})
       setState({engine, renderers})
     })
   }, [])

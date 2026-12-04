@@ -24,11 +24,13 @@ use std::{
 mod run;
 pub mod signal;
 mod titles;
+mod window;
 
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
 pub use run::run;
+pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
 pub const DEFAULT_LAST: usize = 20;
@@ -65,48 +67,52 @@ impl Change {
     }
 }
 
+/// Changes from `git log -z --format=LOG_FORMAT`: each commit compared with its first parent. A merge's title comes
+/// from its message, else from its merged branch's subject.
+pub(super) const LOG_FORMAT: &str = "--format=%H%x09%P%x09%cI%x09%s%x09%b";
+
+pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change> {
+    text.split('\0')
+        .filter_map(|record| {
+            let mut parts = record.trim_start_matches('\n').splitn(5, '\t');
+            let (commit, parents, date, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+            let body = parts.next().unwrap_or_default();
+            let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
+            let parent = parents.next()?;
+            let second = parents.next();
+            let merge = second.is_some();
+            Some(Change {
+                before: parent.to_owned(),
+                after: commit.to_owned(),
+                title: title(subject, body, merge, || second.and_then(|second| subject_of(runner, root, second))),
+                number: number(subject, merge),
+                kind: if merge { "merge" } else { "commit" },
+                date: date.to_owned(),
+            })
+        })
+        .collect()
+}
+
 /// The last `last` changes into `HEAD`. They are the first-parent merges when
 /// merges are how this branch takes changes: at least half of its last `last`
 /// first-parent commits. Otherwise (a repository that squashes or rebases,
 /// perhaps with a few old merges) they are the last first-parent commits
-/// themselves, merges included.
-pub fn changes(runner: &Runner, root: &Path, last: usize) -> Result<Vec<Change>> {
+/// themselves, merges included. With `since` (a Git date, see [`since`]), they
+/// are `last` changes spaced evenly across every change since then, so a busy
+/// repository's sweep covers weeks rather than its last few hours.
+pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&str>) -> Result<Vec<Change>> {
     let last = last.clamp(1, MAX_LAST);
+    if let Some(since) = since {
+        return window::changes(runner, root, last, since);
+    }
     let count = last.to_string();
     let log = |merges: bool| -> Result<Vec<Change>> {
-        let mut args = vec![
-            "log",
-            "-z",
-            "--first-parent",
-            "--max-count",
-            &count,
-            "--format=%H%x09%P%x09%cI%x09%s%x09%b",
-        ];
+        let mut args = vec!["log", "-z", "--first-parent", "--max-count", &count, LOG_FORMAT];
         if merges {
             args.push("--merges");
         }
         args.push("HEAD");
-        Ok(runner
-            .git_text(root, &args)?
-            .split('\0')
-            .filter_map(|record| {
-                let mut parts = record.trim_start_matches('\n').splitn(5, '\t');
-                let (commit, parents, date, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-                let body = parts.next().unwrap_or_default();
-                let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
-                let parent = parents.next()?;
-                let second = parents.next();
-                let merge = second.is_some();
-                Some(Change {
-                    before: parent.to_owned(),
-                    after: commit.to_owned(),
-                    title: title(subject, body, merge, || second.and_then(|second| subject_of(runner, root, second))),
-                    number: number(subject, merge),
-                    kind: if merge { "merge" } else { "commit" },
-                    date: date.to_owned(),
-                })
-            })
-            .collect())
+        Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
     };
     let recent = log(false)?;
     if merges_dominate(&recent) {
@@ -150,27 +156,32 @@ fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
 }
 
 /// Remembers how many changes this repository's latest sweep covered, so
-/// `adopt` looks for bookmarks across the same range. A sweep goes on without
-/// it, but should say why: `adopt` would otherwise use an older range.
-pub fn record(runner: &Runner, last: usize) -> anyhow::Result<()> {
-    recorded_path(runner).map_or(Ok(()), |path| record_at(&path, last))
+/// `adopt` looks for bookmarks across the same range (and `--since` window). A
+/// sweep goes on without it, but should say why: `adopt` would otherwise use an
+/// older range.
+pub fn record(runner: &Runner, last: usize, since: Option<&str>) -> anyhow::Result<()> {
+    recorded_path(runner).map_or(Ok(()), |path| record_at(&path, last, since))
 }
 
 /// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
-fn record_at(path: &std::path::Path, last: usize) -> anyhow::Result<()> {
+fn record_at(path: &std::path::Path, last: usize, since: Option<&str>) -> anyhow::Result<()> {
     (|| {
         crate::cache::private_directory(path.parent().unwrap_or(path))?;
-        std::fs::write(path, json!({"last": last}).to_string())?;
+        std::fs::write(path, json!({"last": last, "since": since}).to_string())?;
         anyhow::Ok(())
     })()
     .context("Cannot record this sweep's range for `adopt`, which will look for bookmarks across an older one")
 }
 
-/// How many changes this repository's latest sweep covered, if one was recorded.
-pub fn recorded(runner: &Runner) -> Option<usize> {
+/// How many changes this repository's latest sweep covered, and the `--since` window it spread them across (as given),
+/// if one was recorded.
+pub fn recorded(runner: &Runner) -> Option<(usize, Option<String>)> {
     let text = std::fs::read_to_string(recorded_path(runner)?).ok()?;
-    let last = serde_json::from_str::<Value>(&text).ok()?["last"].as_u64()?;
-    usize::try_from(last).ok().filter(|last| (1..=MAX_LAST).contains(last))
+    let value = serde_json::from_str::<Value>(&text).ok()?;
+    let last = usize::try_from(value["last"].as_u64()?)
+        .ok()
+        .filter(|last| (1..=MAX_LAST).contains(last))?;
+    Some((last, value["since"].as_str().map(str::to_owned)))
 }
 
 /// The projections a sweep tries by default: in a repository that defines its

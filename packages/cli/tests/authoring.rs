@@ -105,6 +105,31 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
     assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], serde_json::json!(1));
 }
 
+#[test]
+fn the_go_starter_runs_as_scaffolded() {
+    let repo = repository(Some("go.mod"));
+    let root = repo.path();
+    fs::write(root.join("go.mod"), "module example.com/fixture\n\ngo 1.21\n").unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    succeed(cli(root, &["init", "layout", "--no-skill"]));
+    let definition = read(root, ".github/projections/layout.json");
+    assert_eq!(
+        definition["extractor"]["command"],
+        json!(["go", "run", ".github/projections/layout/extract.go"])
+    );
+    // Go finds its build cache and configuration from these; without them `go run` fails at once.
+    let granted = definition["execution"]["environment"].as_array().unwrap();
+    for name in ["HOME", "USERPROFILE", "LOCALAPPDATA", "GOCACHE", "GOMODCACHE", "GOPATH"] {
+        assert!(granted.contains(&json!(name)), "{name}: {definition}");
+    }
+    if Command::new("go").arg("version").output().is_err() {
+        eprintln!("skipping the Go starter's run: go is not on PATH");
+        return;
+    }
+    let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
+    assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
+}
+
 fn read(root: &Path, path: &str) -> Value {
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
 }
@@ -171,17 +196,34 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     assert_eq!(scenarios["renderer"], "flags");
     succeed(cli(root, &["validate", ".github/projections/flags/renderer/scenarios.json"]));
 
-    // The bundle is committed with the sources, even in a repository that ignores dist/.
+    // The bundle and the package's files are committed, even in a repository that ignores dist/ or package.json: a
+    // projection reads its declared sources from Git.
     let gitignore = fs::read_to_string(root.join(".gitignore")).ok();
-    fs::write(root.join(".gitignore"), "dist/\n").unwrap();
-    let bundle = ".github/projections/flags/renderer/dist/index.html";
-    let ignored = Command::new("git")
-        .args(["check-ignore", "-q", "--no-index", bundle])
-        .current_dir(root)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .status()
-        .unwrap();
-    assert_eq!(ignored.code(), Some(1), "{bundle} is ignored");
+    fs::write(
+        root.join(".gitignore"),
+        "dist/\npackage.json\ntsconfig.json\n*.ts\n*.tsx\nscenarios.json\nsrc/\nbrowser/\n",
+    )
+    .unwrap();
+    for path in [
+        "dist/index.html",
+        "package.json",
+        "vite.config.ts",
+        "tsconfig.json",
+        "scenarios.json",
+        "src/view.tsx",
+        "src/diff.tsx",
+        "playwright.config.ts",
+        "browser/renderer.spec.ts",
+    ] {
+        let path = format!(".github/projections/flags/renderer/{path}");
+        let ignored = Command::new("git")
+            .args(["check-ignore", "-q", "--no-index", &path])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .status()
+            .unwrap();
+        assert_eq!(ignored.code(), Some(1), "{path} is ignored");
+    }
     match gitignore {
         Some(text) => fs::write(root.join(".gitignore"), text).unwrap(),
         None => fs::remove_file(root.join(".gitignore")).unwrap(),
@@ -588,7 +630,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
         .iter()
         .find(|item| item["id"] == "go-public-api")
         .unwrap();
-    let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]);
+    let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]);
     assert_eq!(go["definition"]["execution"]["environment"], grants);
     // Type-checking with a cold build cache outlasts the default 30 s.
     assert_eq!(go["definition"]["execution"]["timeoutMs"], 120000);
@@ -610,7 +652,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     assert_eq!(mine["execution"]["timeoutMs"], 300000, "{mine}");
     assert_eq!(
         mine["execution"]["environment"],
-        json!(["GOMODCACHE", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]),
+        json!(["GOMODCACHE", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE"]),
         "{mine}"
     );
 }
@@ -857,6 +899,63 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
     assert_eq!(adopted["notes"], json!([]), "{adopted}");
+}
+
+#[test]
+fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it() {
+    let repo = swept_repository();
+    let root = repo.path();
+    let output = cli(
+        root,
+        &[
+            "explore",
+            "--sweep",
+            "--json",
+            "--since",
+            "1d",
+            "--last",
+            "1",
+            "-p",
+            "prisma-schema",
+        ],
+    );
+    let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(swept["changes"].as_array().unwrap().len(), 1, "{swept}");
+    assert_eq!(
+        swept["notes"],
+        json!(["Swept 1 change spread across the 2 since 1 days ago"]),
+        "{swept}"
+    );
+    // Adopt looks across the same window.
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(
+        notes.contains("Bookmarks are from 1 change since 1d, matching the latest sweep"),
+        "{notes}"
+    );
+    // A window with no changes, and a --since that is neither a date nor a duration, say so.
+    let output = cli(root, &["explore", "--sweep", "--since", "2099-01-01", "-p", "prisma-schema"]);
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("No changes since 2099-01-01"),
+        "{output:?}"
+    );
+    // A shallow clone may be missing the window's history: fetching it, not a longer window, helps.
+    let url = format!("file://{}", root.display());
+    let clones = tempfile::tempdir().unwrap();
+    git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
+    let output = cli(
+        &clones.path().join("one"),
+        &["explore", "--sweep", "--since", "1d", "-p", "prisma-schema"],
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("git fetch --unshallow"),
+        "{output:?}"
+    );
+    let output = cli(root, &["explore", "--sweep", "--since", "soon", "-p", "prisma-schema"]);
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("a date (2026-11-01) or a duration"),
+        "{output:?}"
+    );
 }
 
 #[test]

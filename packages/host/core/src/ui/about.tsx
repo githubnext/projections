@@ -5,7 +5,7 @@ import {Badge} from './components/badge.js'
 import {cn} from './lib/utils.js'
 import {rendererLabel} from '../view-model.js'
 import {ToolbarPopover} from './toolbar-popover.js'
-import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {keyed, reviewSentence} from '@githubnext/projections-renderer-sdk/presentation'
 
 /** The default for an optional list prop: one array, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -75,7 +75,7 @@ export function InfoButton({
         <p className="pj:text-xs pj:text-muted-foreground">
           <code className="pj:font-mono">{counts.schema}</code> · {counts.entities.length.toLocaleString()} entities ·{' '}
           {counts.relationships.length.toLocaleString()} relationships
-          {subject.mode === 'comparison' ? ` · ${subject.comparison.changes.length.toLocaleString()} changes` : ''}
+          {subject.mode === 'comparison' && subject.review ? ` · ${reviewSentence(subject.review)}` : ''}
         </p>
       </div>
       <p className="ph-info-active pj:text-xs">

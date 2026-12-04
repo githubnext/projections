@@ -3,16 +3,20 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {
+  changesScope,
   comparisonModel,
   createGraphTransition,
+  followContext,
   extractionModel,
   isChanged,
   sampleSpline,
   scheduleSteps,
+  scopedModel,
   stepEnds,
 } from '@githubnext/projections-renderer-kit'
 import {compareVersions, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
 import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
+import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -355,4 +359,108 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
   const every = dependencyView(model, scheduleSteps(model), new Set(), 'all').model.relationships.length
   const primary = dependencyView(model, scheduleSteps(model), new Set(), 'primary').model.relationships.length
   assert.ok(primary <= every * 0.75, `${primary} of ${every} edges drawn`)
+})
+
+test("the Changes scope of an added dependency draws the path to the package that declares it, not the target's other dependents", () => {
+  // A monorepo: the workspace has a renderer and an integration, which both use linkedom; fixtures use the integration.
+  const workspace = id => ({id, kind: 'workspace', label: id, data: {workspaceMember: true}})
+  const external = id => ({id, kind: 'external-package', label: id})
+  const uses = (from, to) => ({id: `${from}>${to}`, kind: 'depends-on', from, to})
+  const fixtures = Array.from({length: 40}, (_, index) => `workspace:fixture-${index}`)
+  const entities = [...['workspace:root', 'workspace:renderer', 'workspace:mdx', ...fixtures].map(workspace), external('package:linkedom')]
+  const relationships = [
+    uses('workspace:root', 'workspace:renderer'),
+    uses('workspace:root', 'workspace:mdx'),
+    uses('workspace:mdx', 'package:linkedom'),
+    ...fixtures.map(id => uses(id, 'workspace:mdx')),
+  ]
+  const added = uses('workspace:renderer', 'package:linkedom')
+  const graph = edges => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships: edges})
+  const model = comparisonModel(graph(relationships), graph([...relationships, added]), {
+    protocolVersion: 0,
+    changes: [{id: added.id, collection: 'relationships', before: [], after: [added.id], status: 'added', correspondence: 'none'}],
+    steps: [{changes: [added.id]}],
+  })
+  // What the canvas lays out under the Changes scope with a renderer's context (as the kit's shell adds it).
+  const laidOut = context => {
+    const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+    const shown = new Set([...scope.shown, ...context(model, scope.changes)])
+    return scopedModel(model, shown)
+      .model.entities.map(row => row.id)
+      .toSorted()
+  }
+  assert.deepEqual(laidOut(dependencyContext), ['package:linkedom', 'workspace:renderer', 'workspace:root'])
+  // Following every dependent of both ends drew the integration and every fixture besides.
+  const both = laidOut((all, changes) => followContext(all, changes, {incoming: () => true}))
+  assert.equal(both.length, entities.length)
+  // A changed package still keeps everything that depends on it, up to the workspace.
+  const bumped = comparisonModel(graph(relationships), graph(relationships), {
+    protocolVersion: 0,
+    changes: [],
+    steps: [],
+  })
+  assert.deepEqual(
+    [...dependencyContext(bumped, new Set(['package:linkedom']))].filter(id => !id.includes('>')).toSorted(),
+    ['workspace:mdx', 'workspace:root', ...fixtures].toSorted(),
+  )
+})
+
+test('the Changes scope of a large Cargo workspace lays out one changed crate with only the crates that use it', () => {
+  // cargo-dependencies: every crate is a `package`, its workspace's flagged `workspaceMember`; 90 workspace crates and
+  // 600 crates from crates.io, nearly every workspace crate using one errors crate.
+  const crate = (name, member) => ({
+    id: `cargo:${name}:${member ? 'local' : '1.0.0'}`,
+    kind: 'package',
+    label: name,
+    data: {version: member ? '0.0.1' : '1.0.0', workspaceMember: member},
+  })
+  const uses = (from, to) => ({id: `depends-on:${from.id}:${to.id}`, kind: 'depends-on', from: from.id, to: to.id})
+  const [root, dispatch, requirements, errors] = ['uv', 'uv-dispatch', 'uv-requirements', 'uv-errors'].map(name => crate(name, true))
+  const members = Array.from({length: 86}, (_, index) => crate(`uv-crate-${index}`, true))
+  const external = Array.from({length: 600}, (_, index) => crate(`crate-${index}`, false))
+  const relationships = [
+    uses(root, dispatch),
+    uses(dispatch, requirements),
+    ...members.flatMap(member => [uses(root, member), uses(member, errors)]),
+    ...[requirements, errors, ...members].flatMap((member, index) =>
+      [0, 1, 2].map(step => uses(member, external[(index * 7 + step) % 600])),
+    ),
+  ]
+  const entities = [root, dispatch, requirements, errors, ...members, ...external]
+  const graph = (edges, items = entities) => ({protocolVersion: 0, schema: 'graph/v0', entities: items, relationships: edges})
+  const laidOut = (model, context) => {
+    const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+    const shown = new Set([...scope.shown, ...context(model, scope.changes)])
+    return scopedModel(model, shown)
+      .model.entities.map(row => row.id)
+      .toSorted()
+  }
+  const every = (all, changes) => followContext(all, changes, {incoming: () => true})
+  // uv-requirements starts using uv-errors.
+  const added = uses(requirements, errors)
+  const edge = comparisonModel(graph(relationships), graph([...relationships, added]), {
+    protocolVersion: 0,
+    changes: [{id: added.id, collection: 'relationships', before: [], after: [added.id], status: 'added', correspondence: 'none'}],
+    steps: [{changes: [added.id]}],
+  })
+  assert.deepEqual(laidOut(edge, dependencyContext), [dispatch.id, errors.id, requirements.id, root.id].toSorted())
+  assert.ok(laidOut(edge, every).length > members.length, 'every crate using uv-errors, before')
+  // One crate from crates.io changes version: the crates using it, and what uses them, up to the workspace.
+  const bumped = {...external[22], data: {...external[22].data, version: '1.1.0'}}
+  const version = comparisonModel(
+    graph(relationships),
+    graph(
+      relationships,
+      entities.map(item => (item.id === bumped.id ? bumped : item)),
+    ),
+    {
+      protocolVersion: 0,
+      changes: [
+        {id: bumped.id, collection: 'entities', before: [bumped.id], after: [bumped.id], status: 'modified', correspondence: 'exact'},
+      ],
+      steps: [{changes: [bumped.id]}],
+    },
+  )
+  // Only uv-crate-1 uses it, and only uv uses that.
+  assert.deepEqual(laidOut(version, dependencyContext), [bumped.id, members[1].id, root.id].toSorted())
 })

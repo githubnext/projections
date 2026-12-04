@@ -9,7 +9,7 @@ This file guides you, a coding agent, to find the projections that apply to this
 1. Prefer the Projections tools when you have them: in VS Code’s agent the Projections extension offers them, and an MCP client gets them from `projections mcp` (an MCP server over standard input and output; add it as a stdio server run in this repository). They do each step below and answer in short text; writes preview first and write only once confirmed (over MCP, call again with the preview’s `confirm` token after the person agrees). Otherwise use the CLI commands below.
 2. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.2/docs/agents/install.md.
 3. Propose: the `explore` tool, or `projections explore --list --json`, lists the projections whose built-in extractors apply here, each with the files that suggested it and what it `needs` first (configuration, or an install such as the repository's own TypeScript): do that, or leave it out.
-4. Sweep: the `sweep` tool, or `projections explore --sweep --json`, runs each one on the last 20 merges into this branch (`--last N` for more). Projections that run repository code are skipped unless you pass `--trust`; ask the person first.
+4. Sweep: the `sweep` tool, or `projections explore --sweep --json`, runs each one on the last 20 merges into this branch (`--last N` for more). In a busy repository those may span only hours, leaving every projection `quiet`: check the changes’ dates and sweep again with `--since 30d`, which spreads the changes across that window. Projections that run repository code are skipped unless you pass `--trust`; ask the person first.
 5. Report, per projection, the pull requests it changed on and how (for example `#12: 3 added, 1 removed`), why it failed when it did (the sweep gives the extractor's own words), and its `signal`, which ranks the sweep: `rare` (only on structural work: worth a look), `noisy` (on nearly every change: likely noise, so don’t recommend it) or `quiet` (never changed here, or only version updates: a dependency or action bump marked `versionOnly`); and the pull requests where several changed. Recommend projections that show something characteristic of this codebase (the picture a long-time maintainer would recognize as theirs), not just the ones that change least. Don’t add `repository-map` or `code-statistics`, which explore no longer proposes: they only show what Projections can draw, not this codebase. To look at one yourself, draw it: `projections compare <before>..<after> -p <id> --png FILE` (a new file outside the repository).
 6. Ask the person which projections to keep. Never adopt or change CI on your own; a request to set projections up for them is their go-ahead to adopt the few the sweep shows are worth having, so you can show them. Say which you adopted and why.
 7. Adopt what they chose: `projections adopt <id>... --dry-run`, then `projections adopt <id>...`. Built-in projections fit standard systems like Actions workflows, database schemas and package dependencies, but rarely cover what’s distinctive about a codebase. Name the characteristic systems they missed (its own registries, extension points, protocols, pipelines) and offer to build projections for them, usually with custom renderers. To build one, run `projections help agents create-projection` and follow what it prints.
@@ -87,6 +87,12 @@ The sweep reports how often each projection changed across those pull requests
 and distinguishes noisy ones (changing on nearly every pull request) from
 structural ones (showing up only when a change reshapes something). Pass
 `--json` if you want structured output for scripts or tools.
+
+In a busy repository, the last 20 merges might cover only a few hours, so every
+projection looks quiet. Pass `--since` to widen the window:
+`projections explore --sweep --since 30d` sweeps 20 changes spaced evenly across
+the last 30 days (or pass a date, like `--since 2026-11-01`).
+`projections adopt` then looks for bookmarks across that same window.
 
 Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until

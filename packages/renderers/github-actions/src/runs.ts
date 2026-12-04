@@ -1,8 +1,12 @@
 // What a matrix's runs share and what tells them apart: the pieces its grid is built from.
 import {asText, type JobData, type Mark, type MatrixData, type Run} from './model.js'
 
-/** A value a run reads, as text; a run without the key reads `—`. */
-export const valueText = (value: unknown) => (value === undefined ? '—' : asText(value))
+/**
+ * A value a run reads, as text, which is its identity in the grid: a run without the key reads `—`, and a string that
+ * starts like an object is quoted, so it never reads as one.
+ */
+export const valueText = (value: unknown) =>
+  value === undefined ? '—' : typeof value === 'string' && value.startsWith('{') ? JSON.stringify(value) : asText(value)
 
 /** The matrix key a job's whole `runs-on` is (`${{ matrix.os }}`), if any. */
 export function runnerKey(job: JobData | undefined): string | undefined {

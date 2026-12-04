@@ -145,6 +145,19 @@ fn target(key: &str, range: &str) -> Result<String> {
     Ok(name.to_owned())
 }
 
+/// The installed packages the declarations pull in, once per declaration: peer
+/// dependencies are left out, as only some managers lock them to a copy.
+pub(crate) fn installed_targets(declarations: &[Declaration]) -> Vec<usize> {
+    declarations
+        .iter()
+        .filter(|declaration| declaration.kind != "peerDependencies")
+        .filter_map(|declaration| match declaration.to {
+            To::Installed(index) => Some(index),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The declarations' relationships, with an external package for each
 /// unresolved name.
 pub(crate) fn relate(declarations: Vec<Declaration>, workspace: &Workspace, installed_ids: &BTreeMap<usize, String>, graph: &mut Graph) {

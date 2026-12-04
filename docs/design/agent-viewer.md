@@ -440,6 +440,66 @@ maintaining the bundle, relay, and host theme mapping wasn't worth the cost for
 conversational hosts. MCP Apps hosts now receive the same tools as every other
 client, and `open_projection` returns the viewer URL.
 
+### 8. Saved documents without a repository
+
+We run Projections on repositories whose code we never execute locally, saving
+the comparisons (`projections compare … --json`) and each custom renderer's
+built bundle. Reviewing those results takes the viewer's interactivity —
+playback, details, and progressive disclosure — not just the still images from
+`show --from --png`. To support this, `open_projection` accepts `document` (a
+saved comparison or extraction) instead of a projection and revisions, along
+with an optional `projections` folder holding its renderer. The same inputs are
+available via `projections view show --document FILE --projections DIR` and in
+the canvas.
+
+- **Nothing runs.** Each open document gets its own offline service (the same
+  one `serve --document` uses): it serves the document, refuses jobs, and never
+  extracts or compares. The page reads that service under
+  `TOKEN/documents/KEY/`, with a fresh random `KEY` every time the document
+  opens. Because the view state holds the key, the page remounts its Inspector
+  for the document. Opening something else closes the service, and requests to
+  an old key return 404.
+- **No repository needed.** Outside a Git repository, `projections view` keys
+  its record and address to the current directory and serves only documents;
+  asking for a projection tells you so. Inside a repository, documents share the
+  repository's viewer, so one canvas can switch between live projections and
+  saved documents, and named viewers can show several documents side by side.
+- **Checked first.** The viewer reads each document the same way `show --from`
+  does — without following symlinks, within a size limit, and validated against
+  the schema — so malformed or unrelated JSON fails with an error naming the
+  file instead of rendering a blank page.
+- **Renderers.** Built-in renderers come from the CLI. Custom renderers load
+  only from their built bundle under `projections`, a folder laid out like
+  `.github/projections`. When `projections` is omitted, the viewer looks for a
+  `projections` folder beside the document's `documents/` folder (the layout of
+  a trial run). It matches the document's repository-relative bundle path
+  (`.github/projections/ID/renderer/dist`) by the shortest path suffix that
+  exists inside that folder — never escaping it, even through symlinks — and
+  requires both bundle files to be regular files. If the bundle is missing, the
+  error names the renderer and explains how to supply it.
+- **Same sandbox.** A document is data, but a renderer bundle is code. The
+  viewer serves only the bundle's two files, only for that document's
+  projection, with `RENDERER_CSP` in the same sandboxed frame any other renderer
+  uses. Showing a document does not widen the frame policy and does not require
+  `--trust`, which governs running repository code (extractors and build
+  scripts) on the machine. Passing the folder, or keeping it beside the
+  documents, is how the user chooses which renderer to use.
+- **Tools.** `current_view` reports the document's path and where its renderer
+  came from. `refresh` reloads the file under a new key, and `screenshot`
+  renders the document with the same bundle. In VS Code, `open_projection` with
+  `document` opens the file just as **Projections: Open Artifact…** does, using
+  built-in renderers.
+
+The same lookup fixes `show --from FILE --png` for custom renderers. Previously,
+snapshot rendering served the bundle from the definition at the document's
+recorded commit. A replay repository lacks that commit, and a trial's history
+never had `.github/projections`, so the renderer frame hit a 404 and timed out
+after 10 seconds. The CLI now resolves the bundle before drawing: it checks the
+recorded commit first, then the working tree, then `--projections DIR` or the
+folder beside `documents/`. Without `--trust`, it falls back to the built-in
+renderer and explains why; with `--trust`, it fails immediately with that
+reason.
+
 ## Not VS Code's
 
 In VS Code, `open_projection`, `current_view`, `screenshot`, and `refresh` work
@@ -474,9 +534,9 @@ window would just duplicate it with fewer capabilities.
   server's trust; `projections view show` enables trust only when passed
   `--trust`.
 - Renderers stay inside the Inspector's sandboxed frames under `RENDERER_CSP`,
-  just like VS Code. When a browser blocks direct frame loads, the page loads
-  them via Blob URLs in the same sandboxed frames under the same policy (see
-  below).
+  just like VS Code, including custom renderers for saved documents (decision
+  8). When a browser blocks direct frame loads, the page loads them via Blob
+  URLs in the same sandboxed frames under the same policy (see below).
 
 ### Renderer frames a browser won't load
 

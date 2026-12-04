@@ -55,20 +55,28 @@ three parts:
   - **Bash**, **Network**, and **Permissions** cover shell, network, and token
     access. **Permissions** shows `none` for `permissions: {}` (granting
     nothing) and is omitted when the workflow inherits GitHub's defaults.
-  - **Writes** lists safe outputs with their `max`, target repository, and other
-    limits, along with custom jobs.
+  - **Writes** lists safe outputs with their `max`, target repository, and the
+    rest of their policy in words (`never pilot:*`, `at most 3 labels`,
+    `files only docs/**`), along with safe-output jobs.
   - **Budgets** lists timeout, turns, tool calls, and AI credits per run and per
     day when declared. In a comparison, it also shows the default a declared
     budget moves to or from, marked `(default)`.
+  - **Custom steps** lists custom jobs and how many custom steps run where
+    (`pre-agent-steps: 4 steps`).
   - **Loads** lists skills and imports along with their classes (such as
-    `guardrail`), and **Secrets** lists referenced secrets. **Starts on**,
-    **Network**, and **Writes** always appear; the other rows appear only when
-    they have entries. Imported items note where they came from
-    (`*.sentry.io via shared/otlp.md`), and gh-aw defaults are marked explicitly
-    (`max 1 (default)`).
+    `guardrail`), and **Secrets** lists referenced secrets.
+  - **Also changed**, in a comparison, lists any other data that changed, by its
+    path (`concurrency`, `github.settings.mode`), so a card is never marked
+    modified with nothing visibly changed. **Starts on**, **Network**, and
+    **Writes** always appear; the other rows appear only when they have entries.
+    Imported items note where they came from (`*.sentry.io via shared/otlp.md`),
+    and gh-aw defaults are marked explicitly (`max 1 (default)`).
 - **Warnings.** Listed at the bottom of the card for stale or missing lock
   files, fields unknown to the pinned gh-aw schema, and renamed fields along
   with the `gh aw fix` codemod that migrates them.
+
+In a comparison, the **Changes** scope folds each run of unchanged workflows in
+a group into one line (`3 unchanged workflows`) that opens in place.
 
 You can also switch to the **Matrix** view (see below), which lays out the same
 workflows in a single table—one row per workflow under its group, and one column

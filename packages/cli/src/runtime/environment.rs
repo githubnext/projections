@@ -74,6 +74,24 @@ impl Runner {
         crate::environment::parse(path, std::str::from_utf8(&bytes)?).map(Some)
     }
 
+    /// Whether `program`, the definition's revision, declares the same
+    /// environment file as `examined`: an extraction CI made of `examined` ran
+    /// with the commit's own environment, so it stands for this run only then.
+    pub(super) fn same_environment(&self, examined: &Revision, program: &Revision) -> Result<bool> {
+        if program.repository == examined.repository {
+            return Ok(true);
+        }
+        let file = |revision: &Revision| -> Result<Option<(String, Vec<u8>)>> {
+            let path = definition_directories()
+                .iter()
+                .map(|directory| format!("{directory}/{}", crate::environment::FILE))
+                .find(|path| revision.entries.contains_key(path));
+            path.map(|path| Ok((path.clone(), self.read_file(revision, &path, 1024 * 1024)?)))
+                .transpose()
+        };
+        Ok(file(examined)? == file(program)?)
+    }
+
     /// Where the working tree's own prepare runs are recorded.
     fn working_records(&self) -> Result<crate::environment::Records> {
         Ok(crate::environment::Records::new(

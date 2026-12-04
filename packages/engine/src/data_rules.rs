@@ -322,6 +322,7 @@ pub const DATA_RULES: &[DataRule] = &[
             field("before", Object, false),
             field("after", Object, false),
             field("comparison", Object, false),
+            field("review", Object, false),
             field("comparator", String, false),
             field("group", String, false),
             field("description", String, false),

@@ -206,10 +206,13 @@ host builder and `Startup.ConfigureServices`, or a design-time factory), so it
 requires trust like any other native collection. Conventions run from the
 project directory, with `--applicationName=<assembly name>` as the host's
 arguments, in the `Development` environment unless `environment` or a granted
-`DOTNET_ENVIRONMENT`/`ASPNETCORE_ENVIRONMENT` says otherwise. **In
-`Development`, default hosts read your user secrets** (`dotnet user-secrets`,
-from your user profile), as they do under `dotnet ef`; set `environment` to
-another value to avoid that.
+`DOTNET_ENVIRONMENT`/`ASPNETCORE_ENVIRONMENT` says otherwise. The process's
+dependency context is the application's `.deps.json`, as `dotnet ef`'s
+`--depsfile` makes it, so libraries that find the application's assemblies
+through it (such as Serilog's `ReadFrom.Configuration` finding its sinks) work
+as they do when the application runs. **In `Development`, default hosts read
+your user secrets** (`dotnet user-secrets`, from your user profile), as they do
+under `dotnet ef`; set `environment` to another value to avoid that.
 
 The application's host is found on the entry point's type, in this order:
 

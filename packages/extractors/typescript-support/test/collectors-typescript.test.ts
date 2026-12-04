@@ -293,6 +293,47 @@ test("members keyed by unique symbols are named by the symbol, never by the comp
   assert.deepEqual(labels('Keys'), ['[ key ]', '[ key ]'])
   assert.equal((await compareExtractions(before, after)).changed, false)
 })
+test("a member's own type is its signature, and a value's type is spelled typeof it", async t => {
+  const files = (extra: string): Record<string, string> => ({
+    'index.ts': `${extra}
+      import {Emitter} from "emitter";
+      export class Stream extends Emitter { read(): void {} }
+      export function target(): typeof globalThis { return globalThis }
+      export const Constructor: typeof Stream = Stream;
+      class Hidden { constructor(value: number) {} static make(): Hidden { return new Hidden(1) } }
+      export function getCtor() { return Hidden }
+      import * as helpers from "./helpers.js";
+      export function ns() { return helpers }`,
+    'helpers.ts': 'export const help = 1;',
+    // As a declaration file declares a method keyed by a class's unique symbol (Node's \`captureRejectionSymbol\`).
+    'node_modules/emitter/package.json': JSON.stringify({name: 'emitter', types: './index.d.ts'}),
+    'node_modules/emitter/index.d.ts': `export declare class Emitter {
+      static readonly captureRejection: unique symbol;
+      [Emitter.captureRejection]?(error: Error): void;
+    }`,
+  })
+  const collect = async (extra: string) => {
+    const context = await fixture(t, files(extra), 'typescript-public-api')
+    context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+    return collectTypeScript(context)
+  }
+  const state = await collect('')
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.doesNotMatch(await canonicalize(state), /__@/u)
+  assert.equal(signature('[ Emitter . captureRejection ]'), '"[ Emitter . captureRejection ]"?: undefined | { (error: Error): void }')
+  assert.equal(signature('target'), 'target(): typeof globalThis')
+  assert.equal(signature('Constructor'), 'Constructor: typeof Stream')
+  // An unexported class's constructor is expanded while short, so its changes show; a namespace by its import.
+  assert.equal(signature('getCtor'), 'getCtor(): { "make"(): Hidden; "prototype": Hidden; new (value: number): Hidden }')
+  assert.equal(signature('ns'), 'ns(): typeof import("helpers")')
+  // More symbols declared first shift the compiler's ids, which must not change the API.
+  const shifted = await collect('declare const a: unique symbol; declare const b: unique symbol;')
+  assert.equal((await compareExtractions(state, shifted)).changed, false)
+})
 test('recursive generic instantiations are spelled by reference instead of expanded without end', async t => {
   const context = await fixture(
     t,
@@ -525,6 +566,23 @@ test('unbuilt output entry points map back to source through the tsconfig layout
       ),
     ),
     /\x60dist\/index\.d\.mts\x60 for \x60library\x60 \(\x60\.\x60\) is build output.*\{"\.": "src\/index\.ts"\}/u,
+  )
+})
+test('a wildcard export skips files that are not modules, such as an ambient global.d.ts', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'library', exports: {'./*': ['./src/*.ts', './src/*.js']}}),
+      'src/global.d.ts': 'interface Window { custom: string }',
+      'src/one.ts': 'export const one: number = 1;',
+      // Nor is a CommonJS script the checker has no module symbol for, which can't be an entry point either.
+      'src/two.js': 'exports.two = 2;',
+    },
+    'typescript-public-api',
+  )
+  assert.deepEqual(
+    (await collectTypeScript(context)).entities.map(node => [node.label, node.data?.subpath]),
+    [['one', './one']],
   )
 })
 test('a wildcard target with several `*` matches only files where each `*` is the same text', async t => {
@@ -910,6 +968,89 @@ test('missing dependencies cannot be downgraded to success-shaped any public API
   context.input.projection.definition.inputs = {diagnostics: 'syntax'}
   await assert.rejects(collectTypeScript(context), /TS2307/u)
 })
+test("errors outside the public API's declarations are recorded; ones in it, or reaching its types, fail", async t => {
+  const files = {
+    'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'},
+      include: ['src'],
+    }),
+    'src/index.ts': 'import {make} from "./factory.js"; export function greet(name: string): string { return make(name) }',
+    'src/factory.ts': 'export const make = (name: string): string => name;',
+    // A dependency the installed packages lack, used only inside an implementation, and a type error in a test.
+    'src/commands.ts': 'import * as z from "zod/v4"; export const schema = z.object({});',
+    'src/index.test.ts': 'const count: number = "one";',
+  }
+  const state = await collectTypeScript(await fixture(t, files, 'typescript-public-api'))
+  assert.equal(stringData(state.entities[0], 'signature'), 'greet(name: string): string')
+  const recorded = state.metadata?.limitations
+  assert.ok(Array.isArray(recorded))
+  const limitations = recorded.filter(item => typeof item === 'string').join('\n')
+  assert.match(limitations, /2 errors outside the public API's declarations/u)
+  assert.match(limitations, /src\/commands\.ts:1: TS2307/u)
+  assert.match(limitations, /src\/index\.test\.ts:1: TS2322/u)
+  // An unresolved type that reaches a signature fails, wherever its error is: here only the expanded return shape
+  // of a helper in another file carries it.
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          ...files,
+          'src/factory.ts': 'import type {Thing} from "not-installed"; export const make = (): {value: Thing} => null!;',
+          'src/index.ts': 'import {make} from "./factory.js"; export const value = make();',
+        },
+        'typescript-public-api',
+      ),
+    ),
+    /TypeScript analysis failed[\s\S]*src\/factory\.ts:1: TS2307/u,
+  )
+  // A type the API names, from a file it doesn't otherwise declare, is judged as the API's.
+  const checked = JSON.stringify({
+    compilerOptions: {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'},
+    include: ['src'],
+  })
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          ...files,
+          'tsconfig.json': checked,
+          'src/types.d.ts': 'export interface Options { value: Missing }',
+          'src/index.ts': 'import type {Options} from "./types.js"; export function read(options: Options): void {}',
+        },
+        'typescript-public-api',
+      ),
+    ),
+    /src\/types\.d\.ts:1: TS2304/u,
+  )
+  // So is an error in the configuration, which can change every type.
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          ...files,
+          'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, strictNullChecks: 'yes', types: []}, include: ['src']}),
+        },
+        'typescript-public-api',
+      ),
+    ),
+    /TS5024: Compiler option .strictNullChecks./u,
+  )
+  // So does an error in a file that declares it, even when the declared type looks right.
+  await assert.rejects(
+    collectTypeScript(
+      await fixture(
+        t,
+        {...files, 'src/index.ts': 'export function greet(name: string): string { return name.length }'},
+        'typescript-public-api',
+      ),
+    ),
+    /src\/index\.ts:1: TS2322/u,
+  )
+})
 test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
   const context = await fixture(
     t,
@@ -970,7 +1111,7 @@ test('each entry point is checked under its own nearest tsconfig only, or the de
     ['config', 'has'],
   )
 })
-test('a tsconfig broader than the entry points fails with the advice to name them, which then succeeds', async t => {
+test("a tsconfig broader than the entry points records its tests' errors, which naming the entry points avoids", async t => {
   const context = await fixture(
     t,
     {
@@ -982,10 +1123,12 @@ test('a tsconfig broader than the entry points fails with the advice to name the
     },
     'typescript-public-api',
   )
-  await assert.rejects(collectTypeScript(context), /test\/index\.test\.ts:1: TS2550/u)
-  await assert.rejects(collectTypeScript(context), /set \x60inputs\.entrypoints\x60 to its source entry points \(for example/u)
+  const broad = await collectTypeScript(context)
+  assert.match(JSON.stringify(broad.metadata?.limitations), /test\/index\.test\.ts:1: TS2550/u)
   context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}}
-  assert.equal(stringData((await collectTypeScript(context)).entities[0], 'signature'), 'greet(name: string): string')
+  const scoped = await collectTypeScript(context)
+  assert.equal(stringData(scoped.entities[0], 'signature'), 'greet(name: string): string')
+  assert.doesNotMatch(JSON.stringify(scoped.metadata?.limitations), /TS2550/u)
 })
 test('typesVersions ranges read as the compiler reads them', () => {
   assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))

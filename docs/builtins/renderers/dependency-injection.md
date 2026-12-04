@@ -119,6 +119,14 @@ at runtime" / "alias of").
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
   "extractor": "dotnet-di",
   "id": "dotnet-di",
   "inputs": {

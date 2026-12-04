@@ -17,6 +17,8 @@ export interface Project {
   texts: Map<string, string>
   packages: Package[]
   programs: ts.Program[]
+  /** The programs' errors, judged once the public API is known. */
+  errors: ts.Diagnostic[]
   sources: {source: ts.SourceFile; checker: ts.TypeChecker}[]
   /** The compiler's declaration library directory. */
   libraries: string

@@ -237,6 +237,18 @@ Comparisons run in the browser using the projection's comparator, with failures
 surfaced explicitly. Companion helpers (`subjectRows`, `rowItems`,
 `describeChange`, `rowStatusCounts`) feed table, text, and detail views.
 
+**Counting changes.** `computeComparison` and `compareExtractions` return the
+engine's review of the comparison (`ComputedComparison.review`, from
+`engine.review`) beside it, and `useComparisonPair` puts it on the comparison
+subject (`ViewSubject.review`), which passes it to renderers as `init.review`. A
+host that builds a subject itself should do the same. Show the number of changes
+from the review, never from `comparison.changes`, which also lists changes that
+only varied within tolerance: `reviewSentence(review)` words it (`1 change`,
+`3 changes`, `No changes`), as the About popover and the gallery do, and
+`comparisonLead(subject, rows)` is the text view's opening sentences: the review
+with the steps and the changes by status, then how many listed items are
+unchanged. Without a review, both views leave the count out.
+
 **Detail card.** Call `rowDetails(subject, row, rows, limits?)` to build the
 structured content of a detail card without any UI coupling:
 

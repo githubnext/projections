@@ -452,6 +452,7 @@
         {"name":"before","type":"object","required":false},
         {"name":"after","type":"object","required":false},
         {"name":"comparison","type":"object","required":false},
+        {"name":"review","type":"object","required":false},
         {"name":"comparator","type":"string","required":false},
         {"name":"group","type":"string","required":false},
         {"name":"description","type":"string","required":false},

@@ -19,42 +19,58 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         _ => input["definitionRevision"].as_str().unwrap_or("working-tree"),
     }
     .to_owned();
-    let (document, before, after) = match input["scenario"].as_str() {
-        Some(scenario) => {
-            if input["before"].is_string() || input["after"].is_string() {
-                return Err(Failure::from("Give a scenario or revisions, not both"));
-            }
-            let (document, compared) = scenario_document(service, projection, scenario).await?;
-            let label = format!("scenario {scenario}");
-            (document, compared.then(|| label.clone()), label)
+    let saved = input["savedDocument"].as_str().map(std::path::PathBuf::from);
+    let (document, before, after) = if let Some(path) = &saved {
+        let read =
+            crate::artifact::read_document(path).map_err(|error| Failure::from(format!("Can't read {}: {error:#}", path.display())))?;
+        let name = |extraction: &Value| {
+            short_revision(extraction["provenance"]["revision"]["commit"].as_str().unwrap_or("working-tree")).to_owned()
+        };
+        if read["format"] == "projections.comparison" {
+            let (before, after) = (name(&read["before"]), name(&read["after"]));
+            (read, Some(before), after)
+        } else {
+            let after = name(&read);
+            (read, None, after)
         }
-        None => {
-            let (before, after) = match (input["before"].as_str(), input["after"].as_str()) {
-                (Some(before), after) => (Some(before.to_owned()), after.unwrap_or("working-tree").to_owned()),
-                (None, Some(after)) => (None, after.to_owned()),
-                (None, None) => {
-                    let pairs = get(service, &format!("/api/pairs?projection={}", encode(projection))).await?;
-                    let default = &pairs["default"];
-                    (
-                        default["before"].as_str().map(str::to_owned),
-                        default["after"].as_str().unwrap_or("working-tree").to_owned(),
-                    )
+    } else {
+        match input["scenario"].as_str() {
+            Some(scenario) => {
+                if input["before"].is_string() || input["after"].is_string() {
+                    return Err(Failure::from("Give a scenario or revisions, not both"));
                 }
-            };
-            let body = match &before {
-                Some(before) => {
-                    json!({"projectionId": projection, "before": before, "after": after, "definitionRevision": definition})
-                }
-                None => {
-                    json!({"projectionId": projection, "before": after, "definitionRevision": definition})
-                }
-            };
-            let job = run_job(service, &body).await?;
-            (
-                job[if before.is_some() { "comparison" } else { "extraction" }].clone(),
-                before,
-                after,
-            )
+                let (document, compared) = scenario_document(service, projection, scenario).await?;
+                let label = format!("scenario {scenario}");
+                (document, compared.then(|| label.clone()), label)
+            }
+            None => {
+                let (before, after) = match (input["before"].as_str(), input["after"].as_str()) {
+                    (Some(before), after) => (Some(before.to_owned()), after.unwrap_or("working-tree").to_owned()),
+                    (None, Some(after)) => (None, after.to_owned()),
+                    (None, None) => {
+                        let pairs = get(service, &format!("/api/pairs?projection={}", encode(projection))).await?;
+                        let default = &pairs["default"];
+                        (
+                            default["before"].as_str().map(str::to_owned),
+                            default["after"].as_str().unwrap_or("working-tree").to_owned(),
+                        )
+                    }
+                };
+                let body = match &before {
+                    Some(before) => {
+                        json!({"projectionId": projection, "before": before, "after": after, "definitionRevision": definition})
+                    }
+                    None => {
+                        json!({"projectionId": projection, "before": after, "definitionRevision": definition})
+                    }
+                };
+                let job = run_job(service, &body).await?;
+                (
+                    job[if before.is_some() { "comparison" } else { "extraction" }].clone(),
+                    before,
+                    after,
+                )
+            }
         }
     };
     let mode = input["mode"].as_str().map(|mode| match mode {
@@ -93,6 +109,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         crate::snapshot::Request {
             document,
             definition_revision: Some(definition.clone()),
+            renderer_bundle: input["savedBundle"].as_str().map(std::path::PathBuf::from),
             repo: service.repository().to_path_buf(),
             trust: service.trusted(),
             definition: if before.is_some() {
@@ -150,6 +167,17 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     );
     outcome.image = Some(rendered.png);
     Ok(outcome)
+}
+
+/// The saved document the viewer shows is what a screenshot of it renders, unless it names revisions or a scenario
+/// (`elsewhere`: given revisions, a scenario): nothing is extracted. Added after validation, so only the viewer's own document is ever read this way.
+pub(super) fn default_document(input: &mut Value, view: &super::ViewDefaults, elsewhere: [bool; 2], notes: &mut Vec<String>) {
+    if let Some(document) = view.document.as_ref().filter(|_| !elsewhere.contains(&true)) {
+        input["savedDocument"] = json!(document);
+        input["savedBundle"] = json!(view.document_bundle);
+        notes.retain(|note| !note.starts_with("Revision"));
+        notes.push("Document: the saved document the viewer shows; nothing is extracted.".to_owned());
+    }
 }
 
 /// Whether a screenshot renders a scenario: the one it names, else, when it names no revisions, the one the viewer

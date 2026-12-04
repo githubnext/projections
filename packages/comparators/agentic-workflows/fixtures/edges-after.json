@@ -464,7 +464,11 @@
               ],
               "workflows": [
                 "w"
-              ]
+              ],
+              "blocked": [
+                "pilot:*"
+              ],
+              "maxLabels": 4
             }
           ],
           "jobs": [
@@ -536,7 +540,12 @@
               "staged": true,
               "draft": true,
               "allowedRepos": [],
-              "workflows": []
+              "workflows": [],
+              "blocked": [
+                "pilot:*",
+                "factory:*"
+              ],
+              "maxLabels": 2
             }
           ],
           "jobs": [],

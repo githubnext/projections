@@ -43,11 +43,15 @@ extraction, whatever order they are listed in.
   conditions, manual approval), `engine` and `model`, `tools` (with
   `tools.github`'s toolsets, `allowed-repos`, `min-integrity`, `lockdown` and
   `read-only`, and `bash`'s commands), `mcp-servers`, `network`, `permissions`,
-  `safe-outputs` (each handler's `max`, `target`, `target-repo`,
-  `allowed-repos`, `allowed`, `workflows`, `draft` and `staged`), `skills`,
-  `imports`, `timeout-minutes`, `max-turns`, `max-tool-calls`, `max-ai-credits`,
-  `max-daily-ai-credits`, custom `jobs` and steps, `concurrency` and `strict`.
-  Secrets are the `${{ secrets.NAME }}` references in any front matter value.
+  `safe-outputs` (each handler's limits and policy: `max`, `max-labels` and the
+  other `max-*` sizes, `target`, `target-repo`, `allowed-repos`, `allowed` and
+  `blocked`, the other `allowed-*` lists, `excluded-files`, `protected-files`,
+  `required-labels`, `required-title-prefix`, `workflows`, `draft`, `staged`,
+  `auto-merge` and the like; not presentation such as `footer` or credentials),
+  `skills`, `imports`, `timeout-minutes`, `max-turns`, `max-tool-calls`,
+  `max-ai-credits`, `max-daily-ai-credits`, custom `jobs` and steps,
+  `concurrency` and `strict`. Secrets are the `${{ secrets.NAME }}` references
+  in any front matter value.
 - **Imports**, transitively, resolved as gh-aw resolves them (relative to the
   importing file, the workflow's directory or the repository's `.github`). Their
   `tools`, `mcp-servers`, `network.allowed` and `safe-outputs` are merged into

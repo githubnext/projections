@@ -7,7 +7,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 ## Your task
 
 1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.2/docs/agents/install.md.
-2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too.
+2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
 5. Look at it before the person does: draw a real change (`projections compare <before>..<after> -p <id> --trust --definition-revision working-tree --png FILE`); for a custom renderer, check it against the “Visual craft” list below. Fix what fails, redraw and check again.
@@ -103,6 +103,16 @@ separate inspector to start.
   show -p <id> --choice branch` (`--before`, `--after`, `--mode`, `--entity`;
   `--trust` when its extractor or custom renderer is repository code). Either starts the viewer
   when none runs and gives its URL.
+- **Show a saved document** instead of repository revisions: pass `document`
+  (the path to a comparison or extraction from `projections compare` or `show`
+  with `--json`) to `open_projection` without a projection or revisions, or run
+  `projections view show --document FILE`. Nothing is extracted or compared,
+  and it works outside any repository. For a custom renderer, pass
+  `projections` (`--projections DIR`), a folder laid out like
+  `.github/projections` containing its built bundle. If you omit it, the viewer
+  looks for a `projections` folder beside the document's `documents/` folder
+  and reports which renderer is missing if it can't find the bundle. `refresh`
+  reloads the file, and `screenshot` renders the document.
 - **Open the page for them** yourself the first time (the result says when no
   page is open yet): in your own browser if you have one (Codex's built-in
   browser, for example, with `--theme chatgpt` on `projections view show` so it
@@ -200,7 +210,10 @@ adopt.
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never) or `unknown` (fewer than four changes swept). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change.
+   action bump) and doesn't count as a change. On a busy repository, the last 20 merges may span only hours, leaving every
+   projection `quiet`. Check the changes' dates and sweep again with
+   `--since 30d` (a date or duration) to spread `--last N` changes evenly across
+   that window.
    `-p ID` limits it.
 3. **Report.** Tell the person, per projection, on which pull requests it
    changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
@@ -270,6 +283,21 @@ Files go under `.github/projections/`:
 | `<id>/renderer/` | A custom renderer: an npm package (TypeScript, Vite, React) |
 | `<id>/<id>.comparator.yaml` | A custom comparator: its comparator file |
 | `<id>/<id>.comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
+
+**Make the files the repository's own.** `projections init` writes them in
+Projections' style (two-space indentation, single quotes), which may not match
+the repository's. Run the repository's formatter and linter on them with the
+commands its CI or `package.json` scripts use (`npm run lint`, `bun run check`,
+`biome check --write`, `prettier --write`, `ruff format`, `gofmt -w`). Fix what
+they report instead of excluding the files.
+
+**Install through the repository's package registry.** The custom renderer is
+its own npm package, and npm reads a project's `.npmrc` only from that package's
+directory. If the repository configures a registry (in `.npmrc`, `bunfig.toml`
+or `.yarnrc.yml`), add the same `registry` and scoped registry settings to
+`<id>/renderer/.npmrc` before `npm install`. Copy token lines only as
+environment-variable references (`${NPM_TOKEN}`), never as values. Don't install
+from the public registry when the repository uses another.
 
 ### The loop
 
@@ -470,7 +498,7 @@ In other languages, write the JSON above.
 
 - `graph/v0`: entities and directed relationships between them; the general choice. Built-in extractors present it with `architecture`, `dependencies`, `file-packing`, `gallery`, `graph`, `text-diff`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/graph.md).
-  - With `"vocabularies": ["scenarios/v0"]`: renderer fixture scenarios: `scenarios` documents that `contains` `scenario` entities, each with its renderer and synthetic extraction or comparison. Fields and strictness: the engine checks, on entities, `data.path` (string on `scenarios`, required), `data.renderer` (string on `scenarios` and `scenario`, required on `scenario`), `data.scenarios` (array of string on `scenarios`), `data.after` (object on `scenario`), `data.before` (object on `scenario`), `data.bundle` (string on `scenario`), `data.comparator` (string on `scenario`), `data.comparison` (object on `scenario`), `data.description` (string on `scenario`), `data.extraction` (object on `scenario`), `data.group` (string on `scenario`), `data.mode` (one of its values on `scenario`, required) and `data.presentation` (object on `scenario`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-scenarios.md).
+  - With `"vocabularies": ["scenarios/v0"]`: renderer fixture scenarios: `scenarios` documents that `contains` `scenario` entities, each with its renderer and synthetic extraction or comparison. Fields and strictness: the engine checks, on entities, `data.path` (string on `scenarios`, required), `data.renderer` (string on `scenarios` and `scenario`, required on `scenario`), `data.scenarios` (array of string on `scenarios`), `data.after` (object on `scenario`), `data.before` (object on `scenario`), `data.bundle` (string on `scenario`), `data.comparator` (string on `scenario`), `data.comparison` (object on `scenario`), `data.description` (string on `scenario`), `data.extraction` (object on `scenario`), `data.group` (string on `scenario`), `data.mode` (one of its values on `scenario`, required), `data.presentation` (object on `scenario`) and `data.review` (object on `scenario`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-scenarios.md).
 - `dag/v0`: like `graph/v0`, with no cycles: steps, stages, job or build order. Built-in extractors present it with `github-actions`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/dag.md).
 - `treemap/v0`: a containment forest (at most one parent each, no cycles) whose leaves carry a nonnegative numeric `data.value`.

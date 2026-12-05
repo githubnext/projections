@@ -164,7 +164,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(per_file(descriptor, input, &matched, &authored));
             continue;
         }
-        if let Some(found) = dotnet::candidates(descriptor, &matched, &files, &authored)
+        if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
             .or_else(|| go::candidates(descriptor, &matched, &authored))
         {

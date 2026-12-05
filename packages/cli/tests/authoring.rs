@@ -1220,9 +1220,10 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     .unwrap();
     let error = fail(cli(root, &["adopt", "dotnet-public-api", "--bookmarks", "0", "--dry-run"]));
     assert!(error.contains("already adopted"), "{error}");
-    // Explore's own candidates match the same way: with a DbContext and a root tsconfig.json present, so explore
-    // proposes efcore-schema and the TypeScript fallback, other projects' definitions don't block them.
+    // Explore's own candidates match the same way: with a DbContext in its project and a root tsconfig.json present,
+    // so explore proposes efcore-schema and the TypeScript fallback, other projects' definitions don't block them.
     fs::create_dir_all(root.join("src/App")).unwrap();
+    fs::write(root.join("src/App/App.csproj"), "<Project />\n").unwrap();
     fs::write(root.join("src/App/AppDbContext.cs"), "class AppDbContext {}\n").unwrap();
     fs::write(root.join("tsconfig.json"), "{}\n").unwrap();
     fs::write(

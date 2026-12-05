@@ -35,6 +35,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         .collect::<Result<_>>()?;
     let sweep = Sweep {
         runner,
+        project: crate::project::directory(&root),
         changes: &request.changes,
         cache: request.cache,
         prepared,
@@ -94,6 +95,8 @@ fn revisions(changes: &[Change]) -> Vec<String> {
 /// One running sweep's state, shared by its workers.
 struct Sweep<'a> {
     runner: &'a Runner,
+    /// The project's directory in the working tree, whose definitions the sweep tries.
+    project: std::path::PathBuf,
     changes: &'a [Change],
     cache: &'a Cache,
     prepared: Vec<(String, Prepared)>,
@@ -217,6 +220,9 @@ impl Sweep<'_> {
             (Ok(before), Ok(after)) => (before, after),
             (Err(error), _) | (_, Err(error)) => return failed(base, error),
         };
+        if let Some(error) = absent(&self.project, &before, &after) {
+            return failed(base, json!({"error": error}));
+        }
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()) {
             Ok(comparison) => {
                 let versions = version_only(&comparison, &before, &after);
@@ -229,6 +235,31 @@ impl Sweep<'_> {
             Err(error) => failed(base, json!({"error": format!("{error:#}")})),
         }
     }
+}
+
+/// Why a change can't show a projection whose declared inputs exist at neither of its revisions nor in `project`, the
+/// working tree: they name nothing in this repository (a template's placeholder project, say), so every change would
+/// read as unchanged. An input only the older revisions lack (added since) is just absent there.
+pub(super) fn absent(project: &std::path::Path, before: &Value, after: &Value) -> Option<String> {
+    let later = artifact::missing_inputs(after);
+    let absent: Vec<String> = artifact::missing_inputs(before)
+        .into_iter()
+        .filter(|input| {
+            later.contains(input) && !input.contains(['*', '?', '[']) && std::fs::symlink_metadata(project.join(input)).is_err()
+        })
+        .collect();
+    (!absent.is_empty()).then(|| {
+        format!(
+            "Declared {} {} {} exist in the working tree or at either revision. Fix the projection's inputs",
+            if absent.len() == 1 { "input" } else { "inputs" },
+            absent
+                .iter()
+                .map(|input| crate::runtime::code(input))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if absent.len() == 1 { "doesn't" } else { "don't" },
+        )
+    })
 }
 
 fn compared(mut value: Value, comparison: Value) -> Cell {

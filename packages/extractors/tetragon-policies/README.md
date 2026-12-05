@@ -118,20 +118,37 @@ what changes what a policy means in practice. Each is described in the
 
 ## What fails
 
-Rather than guessing, extraction fails on malformed YAML, duplicate keys, two
-policies with one identity, a reference to an undefined list or selector macro,
-more than five selectors on a probe or three actions on a selector (Tetragon's
+Rather than guessing, extraction fails on a deployment input that names no CRD,
+a malformed values flag or kernel version, workload paths that match nothing, a
+`helm` chart or `kustomize` path outside the repository, and `helm` or
+`kustomize` without trust.
+
+A policy is read only if it is valid: valid YAML without duplicate keys, fields
+of the expected types, a unique identity, no reference to an undefined list or
+selector macro, at most five selectors on a probe and three actions on a
+selector (Tetragon's
 [limits](https://tetragon.io/docs/concepts/tracing-policy/selectors/#limitations)),
-duplicate selector labels, an invalid `policy-mode`, an invalid label selector,
-a non-null `hostSelector` in a `TracingPolicyNamespaced`, a deployment input
-that names no CRD, a malformed values flag or kernel version, workload paths
-that match nothing, a `helm` chart or `kustomize` path outside the repository,
-`helm` or `kustomize` without trust, and a policy file that doesn't parse
-because it is a template. Render templates in CI and set
-`renderedManifestsPath`. A file selected by `paths` that isn't valid YAML and
-has no `kind: TracingPolicy` or `kind: TracingPolicyNamespaced` beside a
-`cilium.io` `apiVersion`, at any depth (for example documentation mentioning
-one), is skipped with a diagnostic naming the file.
+no duplicate selector labels, a valid `policy-mode` and label selectors, and no
+non-null `hostSelector` in a `TracingPolicyNamespaced`. What happens to one that
+isn't depends on where it comes from:
+
+- **Files `paths` selects** (by default every `.yaml` and `.yml` file, so
+  documentation and examples too): the policy is skipped and the rest are still
+  extracted. A file that isn't valid YAML is skipped whole, as one policy. Of
+  two policies with one identity, the first by path, then by position in its
+  file, is kept and the later one skipped. The extraction's limitations name up
+  to five skipped policies, with their file, line and reason, and count the
+  rest; the same text is printed on stderr as a warning. Set `paths` or
+  `exclude` to leave such files out.
+- **Rendered manifests** (`helm`, `kustomize` or `renderedManifestsPath`): the
+  extraction fails, naming the file.
+
+A file selected by `paths` that isn't valid YAML and has no
+`kind: TracingPolicy` or `kind: TracingPolicyNamespaced` beside a `cilium.io`
+`apiVersion`, at any depth (for example documentation mentioning one), isn't a
+policy: it is skipped with only a diagnostic naming the file. One that does
+declare a policy but is a template (it contains `{{`) is skipped with advice to
+render it in CI and set `renderedManifestsPath`.
 
 ## What it can't show
 

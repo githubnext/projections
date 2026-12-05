@@ -726,6 +726,14 @@ fn reruns_are_reproducible_when_nothing_varies_beyond_tolerance() {
     let mut other = first.clone();
     other["schema"] = json!("dag/v0");
     assert_eq!(vary(&first, &other).unwrap().beyond[0].path, "/schema");
+    // So is presence: an extractor that reports its subject differently between runs isn't deterministic.
+    let mut absent = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": [], "missingInputs": ["a.yml"]});
+    let unreported = absent.clone();
+    absent["presence"] = json!("absent");
+    assert_eq!(
+        vary(&unreported, &absent).unwrap().to_json()["beyond"],
+        json!([{"path": "/presence", "reason": "The runs' presence differ"}])
+    );
     // Inputs are validated.
     let failure = vary(&json!({}), &first).unwrap_err();
     assert_eq!(failure[0].path, "/before/protocolVersion");

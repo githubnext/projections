@@ -28,6 +28,8 @@ pub(crate) struct Target {
     /// `{file, reason}` for each source whose imports were read only up to a
     /// part the reader can't read.
     pub unread: Vec<Value>,
+    /// Sources the project lists that the revision doesn't have: generated at build time, or ignored by Git.
+    pub missing: Vec<String>,
 }
 
 pub(crate) fn id(project: &Project, name: &str) -> String {
@@ -52,9 +54,14 @@ pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> 
                 None => Default::default(),
             };
             let module = settings.get("PRODUCT_MODULE_NAME").and_then(|value| expand(&settings, value));
-            let (mut imported, mut unread) = (Vec::new(), Vec::new());
+            let (mut imported, mut unread, mut missing) = (Vec::new(), Vec::new(), Vec::new());
             if options.imports {
                 for file in swift_files(project, object_id, target, files) {
+                    // Absent from the revision, not merely outside a declared scope, which stays an error.
+                    if !cx.exists(&file)? {
+                        missing.push(file);
+                        continue;
+                    }
                     let (found, reason) = imports(&cx.read_source(&file)?);
                     imported.extend(found);
                     if let Some(reason) = reason {
@@ -76,6 +83,7 @@ pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> 
                 products,
                 imports: imported,
                 unread,
+                missing,
                 name,
             });
         }

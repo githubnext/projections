@@ -38,6 +38,8 @@ pub struct Options {
     pub only: Vec<String>,
     /// The browser executable, when not found automatically.
     pub browser: Option<PathBuf>,
+    /// Whether the browser runs with its sandbox.
+    pub sandbox: browser::Sandbox,
     /// Write a PNG of the (single) projection's working tree here.
     pub png: Option<PathBuf>,
     /// Check this extractor output (what the extractor writes to stdout) for

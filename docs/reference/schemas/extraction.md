@@ -16,9 +16,12 @@ definitions into [`packages/schemas/schemas/extraction/v0.json`](../../../packag
 | `relationships` | array of [`relationship`](#relationship) | Yes | At most 50000 items. |
 | `volatile` | array of [`volatile`](#volatile) |  | Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest. At most 256 items. |
 | `missingInputs` | array of string |  | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. At most 256 items. Items are unique. |
+| `presence` | `"present"` or `"absent"` |  | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `metadata` | [`data`](#data) |  |  |
 
 No other properties are allowed.
+
+Further rules depend on these values; see the JSON Schema for them.
 
 ## Definitions
 

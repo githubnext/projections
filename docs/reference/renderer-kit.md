@@ -2,13 +2,13 @@
 
 # Renderer kit API
 
-The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections/kit`,
+The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections-sdk/kit`,
 framework-free (the comparison model, step timeline, staged motion, graph layout, diff mode, status and colors), and
-`@githubnext/projections/kit/react` (the shell, graph canvas, components and hooks). Read with the
+`@githubnext/projections-sdk/kit/react` (the shell, graph canvas, components and hooks). Read with the
 `typescript-public-api` extractor; descriptions are the sources' documentation comments. Start with
 [the kit's guide](../guides/renderer-kit.md).
 
-## Framework-free (`@githubnext/projections/kit`)
+## Framework-free (`@githubnext/projections-sdk/kit`)
 
 ### `ArrowBox`
 
@@ -407,12 +407,12 @@ With `max` 1 (the default) a longer label is cut to one line.
 ### `cardTextMetrics`
 
 ```ts
-cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "labelLine": 16; "monoAdvance": 7.4; "proseAdvance": 6.6 }
+cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "labelLine": 16; "monoAdvance": 7.5; "proseAdvance": 6.6 }
 ```
 
 Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
-the advances (`textScale`, its size over 12). Advances are rounded up from monospace's 0.6 em and the sans fonts'
-average, so text never needs more room than a card makes for it.
+the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
+Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
 
 ### `CardTextStyle`
 
@@ -515,7 +515,7 @@ Colors for categories of files and languages, shared by every built-in
 renderer so a language is the same color everywhere:
 
 - Programming and markup languages take their GitHub Linguist color
-  (`@githubnext/projections/renderer`), adjusted per theme
+  (`@githubnext/projections-sdk/renderer`), adjusted per theme
   for contrast. TypeScript is Linguist's blue in file packing and in code
   statistics alike. Two languages whose colors look alike (TSX is drawn as
   TypeScript) don't share it: the heavier keeps it and the other takes a
@@ -1057,7 +1057,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 ### `diffCardMetrics`
 
 ```ts
-diffCardMetrics: { "bottom": 15; "charWidth": 7.4; "fieldGap": 2; "fieldLineLimit": 3; "fieldsGap": 6; "fileTextLeft": 40; "firstBaseline": 21; "labelGap": 6; "line": 14; "proseCharWidth": 6.6; "textInset": 16; "textLeft": 16; "valueLineLimit": 6 }
+diffCardMetrics: { "bottom": 15; "charWidth": 7.5; "fieldGap": 2; "fieldLineLimit": 3; "fieldsGap": 6; "fileTextLeft": 40; "firstBaseline": 21; "labelGap": 6; "line": 14; "proseCharWidth": 6.6; "textInset": 16; "textLeft": 16; "valueLineLimit": 6 }
 ```
 
 Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
@@ -1403,6 +1403,26 @@ until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
 shows the host's highlighting unscaled.
 
+### `Entity`
+
+```ts
+interface Entity extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }
+```
+
+A thing an extraction describes: a unique nonblank `id`, its `kind`, a `label` (required, may be empty) and optional
+`data`, `previousIds` (identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique
+across entities and relationships.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
+| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `id` | `"id": string` |  |
+| `kind` | `"kind": string` |  |
+| `label` | `"label": string` |  |
+| `previousIds` | `"previousIds"?: Array<string>` |  |
+
 ### `entityKindLine`
 
 ```ts
@@ -1421,6 +1441,26 @@ entityPresence(change: EntityChange<unknown>, progress: number): number
 ```
 
 Linear presence for renderers without staged timing: arrivals fade in, departures out.
+
+### `Extraction`
+
+```ts
+interface Extraction extends Omit<{ vocabularies?: ("dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0")[]; volatile?: { collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }[]; missingInputs?: string[]; presence?: "present" | "absent"; metadata?: Record<string, Json>; protocolVersion: 0; schema: "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; entities: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }[]; relationships: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }[]; }, "entities" | "relationships">
+```
+
+One aspect of the code at one revision, as an extractor writes it to stdout.
+
+| Member | Signature | Description |
+|---|---|---|
+| `entities` | `"entities": Array<Entity>` |  |
+| `metadata` | `"metadata"?: Record<string, Json>` |  |
+| `missingInputs` | `"missingInputs"?: Array<string>` |  |
+| `presence` | `"presence"?: "absent" \| "present"` |  |
+| `protocolVersion` | `"protocolVersion": 0` |  |
+| `relationships` | `"relationships": Array<Relationship>` |  |
+| `schema` | `"schema": "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
+| `vocabularies` | `"vocabularies"?: Array<"agentic-workflows/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
+| `volatile` | `"volatile"?: Array<{ collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }>` |  |
 
 ### `extractionModel`
 
@@ -1500,6 +1540,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `after` | `"after": string` | The After value as written (`formatValue`): `null` when absent. |
 | `before` | `"before": string` | The Before value as written (`formatValue`): `null` when absent. |
 | `key` | `"key": string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
+| `members` | `"members"?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `prose` | `"prose"?: true` | `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. |
 | `summary` | `"summary"?: true` | The line only says something changed, in words (`key`, such as `2 other fields changed`), without values: for changes too bulky for a card, which the host's details show. |
 
@@ -1511,7 +1552,8 @@ fieldLines(row: EntityChange<Entity>, options?: { "exclude"?: Array<string>; "fi
 
 Field changes between two versions as text lines (see `fieldChanges`),
 `data` fields only unless `fields` names others; values verbatim
-(`formatValue`). Pass `object` to compare the fields of one object-valued
+(`formatValue`), and a list of strings, numbers or booleans with the
+members it gained and lost (`listMembers`). Pass `object` to compare the fields of one object-valued
 `data` field instead, such as a resource's `values`, down to the leaves
 that changed (see `leafChanges`), so a nested setting reads as its own path
 (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
@@ -1835,6 +1877,7 @@ How `createGraphTransition` lays out a comparison.
 |---|---|---|
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries (see `GraphLayoutOptions.compound`). |
 | `diffOnly` | `"diffOnly"?: { "heights"?: ReadonlyMap<string, number> }` | Lay out only diff mode's union (`GraphTransition.diff`), with cards of the given `heights` (taller for their text, see `diffCardText`); every frame is the diff frame. Leaves the staged layouts out, so it costs one layout. |
+| `drawn` | `"drawn"?: undefined \| { (relationship: Relationship): string \| undefined }` | How a relationship is drawn besides its change, such as its kind's color (`GraphCanvasProps.relationshipColor`): routes drawn differently never share a port or a trunk (`LayoutEdge.bundle`), so neither hides the other. |
 | `footer` | `"footer"?: false \| true` | Whether cards reserve a status footer (`cardFooterHeight`): a comparison's do; one revision's have no status, so by default an extraction's don't. |
 | `grow` | `"grow"?: ReadonlyMap<string, number>` | How much taller a row's card is than its kind's in every layout, for rows that draw more (badge rows, say). |
 | `held` | `"held"?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it, at the cost of two layouts instead of three. Its `layouts` hold that revision's alone, so a pane frames what it draws. |
@@ -2192,6 +2235,29 @@ lineSpline(from: Point, to: Point): Spline
 
 A straight segment as one cubic, so every route is a uniform chain.
 
+### `listMembers`
+
+```ts
+listMembers(before: unknown, after: unknown): ListMembers | undefined
+```
+
+What a list of strings, numbers or booleans gained and lost between two revisions, counting repeats: `['a', 'b']`
+to `['a', 'c', 'b']` added `c`. Undefined unless both are such lists, when the members both keep changed order (or
+only the order changed), and when a member gained reads the same as one lost.
+
+### `ListMembers`
+
+```ts
+interface ListMembers
+```
+
+The members a list gained and lost (see `listMembers`), each as written (`formatValue`), in list order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `added` | `"added": Array<string>` | Members the After list has more of than the Before one. |
+| `removed` | `"removed": Array<string>` | Members the Before list has more of than the After one. |
+
 ### `maxZoom`
 
 ```ts
@@ -2441,7 +2507,7 @@ pillMetrics: { "baseline": 13; "height": 17; "padding": 3 }
 A pill around one line of card text at the type scale's default size (12), aligned optically rather than by its box:
 the space above a capital E's top, below its baseline, left of its stem and right of a last capital H's right stem is
 about the same (to within a card unit: the pill is a whole number of them wide), with every edge on a whole card unit. The text's baseline is `baseline` under the
-pill's top: the sans fonts' cap height is about 8.6 card units, which leaves about 4.4 above it and 4 below. Its
+pill's top: Projector Sans's cap height is about 8.75 card units, which leaves about 4.25 above it and 4 below. Its
 `padding` beyond the text's advance on each side is 3, which the glyphs' own side bearings (about 1 card unit) make
 about 4 to their stems. Measured from rendered pixels with the renderer testing package's `opticalInsets`. See
 `textPill`.
@@ -2462,6 +2528,19 @@ placedAttribute: "data-projections-placed"
 ```
 
 Marks a scroll container whose renderer places its own opening view (see `useScrollAnchor`): the shell leaves it.
+
+### `placingContext`
+
+```ts
+placingContext(model: ComparisonModel<Extraction>, changes: ReadonlySet<string>, shown: ReadonlySet<string>): Set<string>
+```
+
+What a subset canvas needs to place what a scope shows, beyond the host's scope: each changed entity's owner, and the
+containers of everything shown. An entity's owner, in either revision, is the one entity it is related to when that
+entity points to it, whatever the relationship's kind (a command its flags', a table its columns'), so a changed part
+never floats without the item it belongs to. An entity related to more than one (a package its dependents, a
+parameter a policy reads and a database uses) has none. Containers
+(`isContainment`) are followed transitively, in either revision. Returns the entity row IDs `shown` doesn't hold.
 
 ### `plainCategory`
 
@@ -2624,6 +2703,28 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `Relationship`
+
+```ts
+interface Relationship extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }
+```
+
+A directed connection `from` one entity `to` another, both of which must exist in the extraction, with a unique
+`id`, its `kind`, an optional `label` and the same optional `data`, `previousIds`, `evidence` and `confidence` as an
+entity.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
+| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `from` | `"from": string` |  |
+| `id` | `"id": string` |  |
+| `kind` | `"kind": string` |  |
+| `label` | `"label"?: string` |  |
+| `previousIds` | `"previousIds"?: Array<string>` |  |
+| `to` | `"to": string` |  |
 
 ### `RendererLegend`
 
@@ -3981,7 +4082,7 @@ the most is `max` times the fit or `readable` (CSS px per content unit),
 whichever is larger, so a fit too small to read can always be zoomed to a
 legible size.
 
-## React (`@githubnext/projections/kit/react`)
+## React (`@githubnext/projections-sdk/kit/react`)
 
 ### `Badge`
 
@@ -4667,7 +4768,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `interactions` | `"interactions"?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
 | `name` | `"name": string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `"nouns"?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `declareNouns` for words that depend on the document. |
-| `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. A subset renderer that needs more to place a change than its relationships' endpoints and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `"steps"?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 
 ### `mountRenderer`
@@ -5058,6 +5159,16 @@ to `useFitScale` and pad the drawing's top by its `top` and its bottom by its `y
 sizes to the content, the host's insets say which rectangles lie at the frame's top and which at its foot, and the
 bottom clears its `stage-inset-bottom`, less what lies below the stage, rather than where the rectangles lie, which
 move as the frame grows (see `coveredBottom`).
+
+### `useDiffEmphasis`
+
+```ts
+useDiffEmphasis(): number | undefined
+```
+
+In diff mode, the host's change emphasis (its highlighting: 1 unless turned off); undefined in every other mode. A
+part that marks its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an
+unchanged card's emphasis is 0, yet a changed part inside it is still marked.
 
 ### `useDomainIndex`
 

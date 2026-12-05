@@ -1,9 +1,9 @@
-//! The extractor helpers for Node (`packages/cli/node`): `@githubnext/projections/extractor`, the same module the npm
+//! The extractor helpers for Node (`packages/cli/node`): `@githubnext/projections-sdk/extractor`, the same module the npm
 //! package exports, bundled into one file, which lets a JavaScript or TypeScript extractor read its request and write
 //! its extraction without handling the protocol's JSON. It is embedded in this executable and unpacked into the
 //! per-user cache on first use. ECMAScript modules don't search `NODE_PATH`, so for a custom extractor whose program
 //! is the bare name `node` the runner preloads `register.cjs` (`node --require`), whose resolve hook maps that one
-//! specifier to the module: `import {request, result} from '@githubnext/projections/extractor'` then works with
+//! specifier to the module: `import {request, result} from '@githubnext/projections-sdk/extractor'` then works with
 //! nothing installed, from `.mjs`, `.js` and `.ts` alike.
 
 use std::path::{Path, PathBuf};
@@ -104,54 +104,58 @@ mod tests {
         let Some(node) = crate::runtime::which_in("node", &std::env::var_os("PATH").unwrap_or_default()) else {
             return;
         };
-        let base = tempfile::tempdir().unwrap();
-        let directory = directory_in(base.path()).unwrap();
-        let project = tempfile::tempdir().unwrap();
-        std::fs::write(
-            project.path().join("extract.mjs"),
-            "import {request, result} from '@githubnext/projections/extractor'\n\
-             result({entities: {[`project:${request.project}`]: {kind: 'project', label: request.id}}})\n",
-        )
-        .unwrap();
-        // Under the permission model, reading only the project, as a careful extractor might.
-        let project_path = project.path().canonicalize().unwrap();
-        let allowed = format!("--allow-fs-read={}", project_path.display());
-        let mut argv = preload(
-            &argv(&["node", "--permission", &allowed, "extract.mjs"]),
-            directory.to_str().unwrap(),
-            std::path::MAIN_SEPARATOR,
-        );
-        argv[0] = node.to_string_lossy().into_owned();
-        let environment: BTreeMap<String, String> = std::env::vars()
-            .filter(|(name, _)| name == "PATH" || name == "SystemRoot")
-            .collect();
-        let mut child = Command::new(&argv[0])
-            .args(&argv[1..])
-            .current_dir(project.path())
-            .env_clear()
-            .envs(&environment)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
+        // The former package name stays an alias: a comparison runs the extractor an older revision committed.
+        for specifier in ["@githubnext/projections-sdk/extractor", "@githubnext/projections/extractor"] {
+            let base = tempfile::tempdir().unwrap();
+            let directory = directory_in(base.path()).unwrap();
+            let project = tempfile::tempdir().unwrap();
+            std::fs::write(
+                project.path().join("extract.mjs"),
+                "import {request, result} from 'SPECIFIER'\n\
+                 result({entities: {[`project:${request.project}`]: {kind: 'project', label: request.id}}})\n"
+                    .replace("SPECIFIER", specifier),
+            )
             .unwrap();
-        use std::io::Write;
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(br#"{"protocolVersion":0,"projection":{"id":"x","definition":{}},"repository":{"root":"/r","project":"a"},"capabilities":{"trusted":true,"network":false}}"#)
-            .unwrap();
-        let output = child.wait_with_output().unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        assert_eq!(
-            String::from_utf8(output.stdout).unwrap(),
-            r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"project:a","kind":"project","label":"x"}],"relationships":[]}"#
-        );
-        assert_eq!(
-            std::fs::read_dir(&directory).unwrap().count(),
-            FILES.len(),
-            "running the module leaves its cache directory as it was unpacked"
-        );
+            // Under the permission model, reading only the project, as a careful extractor might.
+            let project_path = project.path().canonicalize().unwrap();
+            let allowed = format!("--allow-fs-read={}", project_path.display());
+            let mut argv = preload(
+                &argv(&["node", "--permission", &allowed, "extract.mjs"]),
+                directory.to_str().unwrap(),
+                std::path::MAIN_SEPARATOR,
+            );
+            argv[0] = node.to_string_lossy().into_owned();
+            let environment: BTreeMap<String, String> = std::env::vars()
+                .filter(|(name, _)| name == "PATH" || name == "SystemRoot")
+                .collect();
+            let mut child = Command::new(&argv[0])
+                .args(&argv[1..])
+                .current_dir(project.path())
+                .env_clear()
+                .envs(&environment)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            use std::io::Write;
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(br#"{"protocolVersion":0,"projection":{"id":"x","definition":{}},"repository":{"root":"/r","project":"a"},"capabilities":{"trusted":true,"network":false}}"#)
+                .unwrap();
+            let output = child.wait_with_output().unwrap();
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+            assert_eq!(
+                String::from_utf8(output.stdout).unwrap(),
+                r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"project:a","kind":"project","label":"x"}],"relationships":[]}"#
+            );
+            assert_eq!(
+                std::fs::read_dir(&directory).unwrap().count(),
+                FILES.len(),
+                "running the module leaves its cache directory as it was unpacked"
+            );
+        }
     }
 }

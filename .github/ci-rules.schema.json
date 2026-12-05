@@ -52,6 +52,41 @@
       },
       "additionalProperties": false
     },
+    "queue": {
+      "type": "object",
+      "required": [
+        "description",
+        "events",
+        "jobs"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the rule does and why. The run summary prints it as the reason a job runs."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "GitHub Actions events that run the subset (merge_group), whatever changed"
+        },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "minItems": 1,
+          "description": "The jobs that run, by ID, each by its own `events` and `when`; every other job and every browser suite is left out"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A fixed subset for the merge queue: its pull requests already ran what their changes reach, and main runs everything"
+    },
     "files": {
       "type": "array",
       "items": {
@@ -318,6 +353,15 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "What the rule does and why. The run summary prints it as the reason a job runs."
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1,
+                  "description": "The GitHub Actions events the job runs for, full runs included; without it, every event"
                 },
                 "matrix": {
                   "type": "array",

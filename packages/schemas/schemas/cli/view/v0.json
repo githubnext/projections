@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/view/v0.json",
+  "title": "CLI viewer",
+  "description": "What the viewer shows and what the person selected (`projections view show|current|refresh --json`).",
+  "anyOf": [{"$ref": "#/$defs/nothingShown"}, {"$ref": "#/$defs/shown"}, {"$ref": "#/$defs/refusal"}],
+  "$defs": {
+    "nothingShown": {
+      "description": "Nothing is shown yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "version", "shown", "viewer", "url", "viewers"],
+      "properties": {
+        "format": {"type": "string", "const": "projections.view"},
+        "version": {"type": "number", "const": 0},
+        "shown": {"type": "boolean", "const": false},
+        "viewer": {"description": "The viewer."},
+        "url": {"description": "The viewer's page."},
+        "viewers": {"description": "The other viewers running."}
+      }
+    },
+    "shown": {
+      "description": "What the viewer shows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "version",
+        "shown",
+        "surface",
+        "viewer",
+        "url",
+        "chosenBy",
+        "viewers",
+        "pages",
+        "seen",
+        "projection",
+        "title",
+        "choice",
+        "compared",
+        "before",
+        "after",
+        "scenario",
+        "mode",
+        "selection",
+        "page",
+        "failures",
+        "document",
+        "rendererBuild"
+      ],
+      "properties": {
+        "format": {"type": "string", "const": "projections.view"},
+        "version": {"type": "number", "const": 0},
+        "shown": {"type": "boolean", "const": true},
+        "surface": {"type": "string", "const": "viewer"},
+        "viewer": {"description": "The viewer."},
+        "url": {"description": "The viewer's page."},
+        "chosenBy": {"description": "Who chose the projection: the agent, or the person from the page."},
+        "viewers": {"description": "The other viewers running."},
+        "pages": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "seen": {"description": "What the open pages saw."},
+        "projection": {"type": "string"},
+        "title": {"type": "string"},
+        "choice": {"description": "How the revisions were chosen."},
+        "compared": {"type": "string"},
+        "before": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["ref", "commit"],
+              "properties": {"ref": {"type": "string"}, "commit": {"anyOf": [{"type": "string"}, {"type": "null"}]}}
+            },
+            {"type": "null"}
+          ]
+        },
+        "after": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ref", "commit"],
+          "properties": {"ref": {"type": "string"}, "commit": {"anyOf": [{"type": "string"}, {"type": "null"}]}}
+        },
+        "scenario": {"description": "The scenario shown, for fixtures."},
+        "mode": {"description": "The comparison mode."},
+        "selection": {"description": "What the person selected, from the current page."},
+        "page": {"description": "The current page's view."},
+        "failures": {"description": "The current page's failures."},
+        "document": {
+          "description": "The saved document shown, instead of the repository.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "format", "renderer"],
+              "properties": {
+                "path": {"type": "string"},
+                "format": {"description": "The document's format."},
+                "renderer": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["builtIn"],
+                      "properties": {"builtIn": {"description": "The built-in renderer."}}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["bundle"],
+                      "properties": {"bundle": {"type": "string"}}
+                    }
+                  ]
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "rendererBuild": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["phase", "error", "script", "package", "bundled"],
+              "properties": {
+                "phase": {"type": "string"},
+                "error": {"description": "Why the build failed."},
+                "script": {"description": "The build script."},
+                "package": {"description": "The renderer's package."},
+                "bundled": {"type": "boolean"}
+              }
+            },
+            {"type": "null"}
+          ]
+        }
+      }
+    },
+    "refusal": {
+      "description": "The viewer refused; the command fails. It has no `format`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {"error": {"type": "string"}}
+    }
+  }
+}

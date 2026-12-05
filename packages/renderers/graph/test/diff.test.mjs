@@ -7,8 +7,8 @@ import {summaryCountText, summaryItems} from '@githubnext/projections-renderer-s
 import {badgeIconNames} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
 import {versionBump, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
-import {actionPart, attributeChanges, infrastructureStatus} from '../node_modules/.cache/test/infrastructure/resources.js'
-import {planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
+import {actionPart, attributeChanges, infrastructureStatus, presentsPlan} from '../node_modules/.cache/test/infrastructure/resources.js'
+import {infrastructureFacts, planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
 import {graphNouns} from '../node_modules/.cache/test/nouns.js'
 
 const engine = createNativeEngine()
@@ -154,6 +154,20 @@ test('the terraform plan facts are the planned actions of each resource, filteri
     single.reduce((sum, fact) => sum + fact.count, 0),
     pending.length,
   )
+})
+
+test('what terraform modules declare is no plan: no plan facts, and changes to code keep their plain words', async () => {
+  const model = await compare(fixture('terraform-modules-before'), fixture('terraform-modules-after'))
+  assert.equal(presentsPlan(model), false)
+  assert.deepEqual(infrastructureFacts(model), [])
+  assert.equal(presentsPlan(extractionModel(fixture('terraform-modules-after'))), false)
+  // A plan keeps its facts.
+  const plan = await compare(fixture('terraform-before'), fixture('terraform-after'))
+  assert.equal(presentsPlan(plan), true)
+  assert.deepEqual(words(infrastructureFacts(plan)), words(planFacts(plan)))
+  // An edited resource's changed arguments are its expressions, before and after.
+  const eip = model.entities.find(row => row.id === 'aws_eip.nat')
+  assert.deepEqual(attributeChanges(eip), [{key: 'count', before: 'var.enable_nat_gateway ? 1 : 0', after: 'local.nat_gateway_count'}])
 })
 
 test('every planned action is a badge and a word, as the change kinds are', () => {

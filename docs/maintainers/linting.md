@@ -170,6 +170,12 @@ Left out:
 - `clippy.toml` in `packages/cli` disallows `Result::unwrap_or_default` for the
   same reason. Call sites where an error genuinely means the default must use
   `#[expect(clippy::disallowed_methods, reason = "…")]`.
+- `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
+  sleep is too long on a fast machine and too short on a slow one. Wait for what
+  the test needs instead: a web-first assertion, `expect.poll` or
+  `expect(…).toPass()` (until readings settle, say), `waitForFunction` with a
+  function (a renderer frame's content security policy forbids a string), or an
+  event such as painted frames.
 
 ## eslint-plugin-unicorn
 
@@ -226,10 +232,28 @@ violations fails the lint, so the change that fixes one also lowers its count:
 new file never appears in it. ESLint writes it in its own layout, so oxfmt
 leaves it alone.
 
-Two rules are suppressed this way, each for the hand work its violations need:
+Three rules are suppressed this way, each for the hand work its violations need:
 
 - `no-non-null-assertion` (`!`): most mark an index or lookup the code knows is
   there; each becomes a check that says what happens when it isn't, or a type
   that holds it.
 - `no-unsafe-type-assertion` (`as` that narrows): most read JSON, messages or
   DOM values; each becomes a parse or a type guard where the value enters.
+- `no-restricted-properties` (`waitForTimeout`): most in the host browser suites
+  check that nothing changes for a while after an action; each becomes a wait on
+  what would change it (a message handled, frames painted, a timer run with
+  Playwright's clock).
+
+## Recorded debt
+
+Debt the repository records instead of fixing at once has a ceiling, and the
+ceiling only steps down: each check fails when a ceiling is above what the code
+has, so the change that pays debt down lowers its ceiling in the same pull
+request.
+
+| Ceiling                                      | Checked by                      | Stepped down with                                |
+| -------------------------------------------- | ------------------------------- | ------------------------------------------------ |
+| `eslint-suppressions.json`                   | `npm run lint`                  | `npm run lint -- --prune-suppressions`           |
+| `tools/scripts/check-machines/baseline.json` | `npm run check:machines`        | `node tools/scripts/check-machines.mjs --update` |
+| `.silent-failures.yaml`                      | `npm run check:silent-failures` | lowering or removing the entry by hand           |
+| The variances in `.considered.yaml`          | `npm run check:considered`      | `node tools/scripts/considered.mjs lower`        |

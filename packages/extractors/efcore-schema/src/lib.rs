@@ -39,7 +39,7 @@ pub fn descriptor() -> Descriptor {
         }),
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
-        detects: &["**/*DbContext.cs"],
+        detects: &["**/*.cs"],
     }
 }
 

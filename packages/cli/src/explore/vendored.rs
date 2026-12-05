@@ -1,7 +1,9 @@
 //! Vendored and generated code, as `.gitattributes` marks it for GitHub
-//! Linguist (`linguist-vendored`, `linguist-generated`): it describes other
-//! systems, so it never proposes a projection, and a projection of the whole
-//! repository skips it.
+//! Linguist (`linguist-vendored`, `linguist-generated`). Vendored code
+//! describes other systems, so it never proposes a projection. Generated code
+//! still can: a schema dump, lockfile or migration snapshot is generated, yet
+//! it is the very file a built-in reads (Rails marks `db/schema.rb` generated
+//! in every new application). A projection of the whole repository skips both.
 
 use crate::runtime::Runner;
 use anyhow::Result;
@@ -13,11 +15,31 @@ use std::{
 /// Exclusion globs a candidate gets at most; the rest are left to the person.
 const MAX_EXCLUSIONS: usize = 32;
 
+/// The files `.gitattributes` marks, by attribute.
+#[derive(Debug, Default, PartialEq)]
+pub struct Marked {
+    pub vendored: BTreeSet<String>,
+    pub generated: BTreeSet<String>,
+}
+
+impl Marked {
+    /// The files marked either way.
+    pub fn all(&self) -> BTreeSet<String> {
+        self.vendored.union(&self.generated).cloned().collect()
+    }
+}
+
+/// The files detection patterns match: those not vendored (`unvendored`), generated ones included, or, for patterns
+/// that match the whole repository, whose projection skips generated files, only the `hand_written` ones.
+pub fn detectable<'a>(whole: bool, hand_written: &'a [String], unvendored: &'a [String]) -> &'a [String] {
+    if whole { hand_written } else { unvendored }
+}
+
 /// The files among `files` that `.gitattributes` marks vendored or generated.
-pub fn marked(runner: &Runner, root: &Path, files: &[String]) -> Result<BTreeSet<String>> {
+pub fn marked(runner: &Runner, root: &Path, files: &[String]) -> Result<Marked> {
     let attributes = root.join(".gitattributes").is_file() || files.iter().any(|file| file.ends_with("/.gitattributes"));
     if !attributes {
-        return Ok(BTreeSet::new());
+        return Ok(Marked::default());
     }
     let input = files.join("\0") + "\0";
     let output = runner.git(
@@ -30,14 +52,19 @@ pub fn marked(runner: &Runner, root: &Path, files: &[String]) -> Result<BTreeSet
 }
 
 /// `git check-attr -z` output (`path NUL attribute NUL value NUL`…): the paths
-/// with either attribute set or `true`, as Linguist reads them.
-fn parse(output: &str) -> BTreeSet<String> {
+/// with each attribute set or `true`, as Linguist reads them.
+fn parse(output: &str) -> Marked {
     let fields: Vec<&str> = output.split('\0').collect();
-    fields
-        .chunks_exact(3)
-        .filter(|record| record[2] == "set" || record[2] == "true")
-        .map(|record| record[0].to_owned())
-        .collect()
+    let mut marked = Marked::default();
+    for record in fields.chunks_exact(3).filter(|record| record[2] == "set" || record[2] == "true") {
+        let set = if record[1] == "linguist-vendored" {
+            &mut marked.vendored
+        } else {
+            &mut marked.generated
+        };
+        set.insert(record[0].to_owned());
+    }
+    marked
 }
 
 /// Globs that skip the `marked` files among `files`: each marked file's
@@ -143,7 +170,10 @@ mod tests {
     #[test]
     fn check_attr_output_marks_set_and_true_values() {
         let output = "a.js\0linguist-vendored\0set\0a.js\0linguist-generated\0unspecified\0b.js\0linguist-vendored\0false\0c.js\0linguist-generated\0true\0";
-        assert_eq!(parse(output), BTreeSet::from(["a.js".to_owned(), "c.js".to_owned()]));
+        let marked = parse(output);
+        assert_eq!(marked.vendored, BTreeSet::from(["a.js".to_owned()]));
+        assert_eq!(marked.generated, BTreeSet::from(["c.js".to_owned()]));
+        assert_eq!(marked.all(), BTreeSet::from(["a.js".to_owned(), "c.js".to_owned()]));
     }
 
     #[test]

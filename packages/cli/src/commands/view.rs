@@ -391,7 +391,23 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         eprintln!("Wrote {}", out.display());
     }
     if json_output {
-        println!("{}", serde_json::to_string(&outcome.structured)?);
+        // A result is a projections.view or projections.screenshot document; a refusal stays `{"error": …}`.
+        let structured = if outcome.error {
+            outcome.structured.clone()
+        } else {
+            let format = if name == "screenshot" {
+                "projections.screenshot"
+            } else {
+                "projections.view"
+            };
+            let mut document = json!({"format": format, "version": 0});
+            document
+                .as_object_mut()
+                .unwrap()
+                .extend(outcome.structured.as_object().cloned().unwrap_or_default());
+            document
+        };
+        println!("{}", serde_json::to_string(&structured)?);
     } else {
         print!("{}", outcome.text);
     }

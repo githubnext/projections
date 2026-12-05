@@ -1445,7 +1445,7 @@ Linear presence for renderers without staged timing: arrivals fade in, departure
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ vocabularies?: ("dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0")[]; volatile?: { collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }[]; missingInputs?: string[]; metadata?: Record<string, Json>; protocolVersion: 0; schema: "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; entities: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }[]; relationships: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ vocabularies?: ("dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0")[]; volatile?: { collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }[]; missingInputs?: string[]; presence?: "present" | "absent"; metadata?: Record<string, Json>; protocolVersion: 0; schema: "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; entities: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }[]; relationships: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -1455,6 +1455,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `entities` | `"entities": Array<Entity>` |  |
 | `metadata` | `"metadata"?: Record<string, Json>` |  |
 | `missingInputs` | `"missingInputs"?: Array<string>` |  |
+| `presence` | `"presence"?: "absent" \| "present"` |  |
 | `protocolVersion` | `"protocolVersion": 0` |  |
 | `relationships` | `"relationships": Array<Relationship>` |  |
 | `schema` | `"schema": "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |

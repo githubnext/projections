@@ -1,4 +1,5 @@
 // The checks of a comparison's endpoints: neutral at progress 0 and 1, with no status text.
+import type {EntitySample, StageSubject} from '../../types.js'
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
 import {acrossRevisions, difference, looks} from './support.js'
 import {statusWords} from './status.js'
@@ -65,10 +66,39 @@ export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints
     for (const progress of [0, 1]) {
       await driver.load(subject, {progress})
       for (const sample of (await samples(driver)).values()) {
-        const word = statusWords.exec(sample.text)?.[0]
+        const word = shownStatus(sample, subject)
         if (word) failures.push(`At ${label(progress)}, "${sample.key}" shows "${word}"; endpoints carry no status.`)
       }
     }
     return failures.slice(0, limit)
   },
+}
+
+/**
+ * The status word an entity shows, if any: one in a part that states status (`EntitySample.status`), or else one in
+ * its text that its own ID, label and data don't hold, so a route `/Movies/Added` or a member `Removed` is its name.
+ */
+function shownStatus(sample: EntitySample, subject: Extract<StageSubject, {mode: 'comparison'}>): string | undefined {
+  for (const text of sample.status ?? []) {
+    const word = statusWords.exec(text)?.[0]
+    if (word) return word
+  }
+  const named = ownText(sample.id, subject)
+  for (const [word] of sample.text.matchAll(new RegExp(statusWords.source, 'gu'))) {
+    if (!named.some(text => new RegExp(`\\b${word}\\b`, 'u').test(text))) return word
+  }
+  return undefined
+}
+
+/** Every string an item (entity or relationship) with this ID holds in either revision, with the ID itself. */
+function ownText(id: string, subject: Extract<StageSubject, {mode: 'comparison'}>): string[] {
+  const texts = [id]
+  const collect = (value: unknown, depth: number): void => {
+    if (typeof value === 'string') texts.push(value)
+    else if (depth < 6 && typeof value === 'object' && value !== null) for (const item of Object.values(value)) collect(item, depth + 1)
+  }
+  for (const extraction of [subject.before, subject.after]) {
+    for (const item of [...extraction.entities, ...extraction.relationships]) if (item.id === id) collect(item, 0)
+  }
+  return texts
 }

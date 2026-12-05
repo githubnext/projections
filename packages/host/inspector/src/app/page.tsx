@@ -77,8 +77,9 @@ export function PlainMessage({text}: {text: string}) {
 export function presenceWords(presence: SubjectPresence | undefined): {title: string; text: string} | undefined {
   const described = "What this projection describes doesn't exist"
   const change = presence?.change
-  if (change === 'added')
+  if (change === 'added') {
     return {title: 'Added in this change', text: `${described} before this change, so everything in it shows as added.`}
+  }
   if (change === 'removed') {
     return {title: 'Removed in this change', text: `${described} after this change, so everything in it shows as removed.`}
   }

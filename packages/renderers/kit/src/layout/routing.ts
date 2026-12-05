@@ -48,7 +48,8 @@ export function routeEdges(
   untangleConverging(ctx)
   // Turns moved to keep converging routes apart may now lie on another gap's runs: separate them again.
   separateRuns(ctx)
-  // Crowding is final now: what follows moves no run. A try it redoes needn't settle its hubs' routes.
+  // Crowding is final now: the passes after this still move runs, but only `separateRuns` raises crowding. A try it
+  // redoes needn't swap trunks or unhide routes.
   if (redone && ctx.crowding > redone.above) {
     routingWork.stopped++
     return {crowding: ctx.crowding}

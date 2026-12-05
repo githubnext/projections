@@ -14,6 +14,7 @@ import {
   fieldPointer,
   cardChanges,
   fieldWords,
+  parallelKinds,
   pointerField,
   unknownIconFacts,
   withRelationships,
@@ -192,6 +193,24 @@ test('the Relationships control draws one kind, and containment always', () => {
   )
 })
 
+test('relationships of different kinds between two cards start in their colors, as the control says', async () => {
+  const cards = [entity('api', 'service'), entity('queue', 'service'), entity('db', 'store')]
+  const modelOf = async relationships => {
+    const revision = extraction(cards, relationships)
+    return comparisonModel(revision, revision, await engine.compare(revision, revision))
+  }
+  const colorsDefault = (graph, kinds) =>
+    factControls(factFields(graph), kinds, parallelKinds(graph, kinds)).find(control => control.id === 'relationshipColors').default
+  // `api` both calls `queue` and publishes to it: drawn alike, the two arrows look the same.
+  const parallel = await modelOf([link('api', 'queue', 'calls'), link('api', 'queue', 'publishes'), link('api', 'db', 'calls')])
+  assert.equal(colorsDefault(parallel, drawnKinds(parallel, 'graph')), true)
+  // Only one of the kinds drawn: nothing to tell apart.
+  assert.equal(parallelKinds(parallel, ['calls']), false)
+  // Different kinds between different cards, or opposite ways, are told apart by their ends.
+  const apart = await modelOf([link('api', 'queue', 'calls'), link('queue', 'api', 'publishes'), link('api', 'db', 'publishes')])
+  assert.equal(colorsDefault(apart, drawnKinds(apart, 'graph')), false)
+})
+
 test('highlights come first and tags last, each in its own tone', () => {
   const facts = cardFacts(one, {
     badges: 'none',
@@ -229,17 +248,29 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
   assert.deepEqual(cardChanges(named, ['tokens', 'runs', 'testTokens'], 'en'), [
     {key: 'capability modules changed', before: '', after: '', summary: true},
   ])
-  // A list that changed in one place shows that place; one that changed throughout is one line.
+  // A list of objects that changed in one place shows that place; a list of strings shows the members it gained and
+  // lost, wherever they are, rather than both lists whole.
   const params = type => [
     {name: 'path', type: 'string'},
     {name: 'mode', type},
   ]
-  const listBefore = extraction([unit({payload: params('string'), args: ['a', 'b']})], [])
-  const listAfter = extraction([unit({payload: params('number'), args: ['c', 'd', 'e']})], [])
+  const suggests = ['illuminate/http', 'league/flysystem', 'symfony/mime']
+  const listBefore = extraction([unit({payload: params('string'), args: ['a', 'b'], suggests})], [])
+  const listAfter = extraction(
+    [unit({payload: params('number'), args: ['c', 'd', 'e'], suggests: suggests.toSpliced(1, 0, 'illuminate/image')})],
+    [],
+  )
   const listed = comparisonModel(listBefore, listAfter, await engine.compare(listBefore, listAfter)).entities[0]
   assert.deepEqual(cardChanges(listed, [], 'en'), [
-    {key: 'args', before: '["a","b"]', after: '["c","d","e"]', prose: true},
+    {key: 'args', before: '["a","b"]', after: '["c","d","e"]', prose: true, members: {added: ['c', 'd', 'e'], removed: ['a', 'b']}},
     {key: 'payload[1].type', before: 'string', after: 'number'},
+    {
+      key: 'suggests',
+      before: JSON.stringify(suggests),
+      after: JSON.stringify(suggests.toSpliced(1, 0, 'illuminate/image')),
+      prose: true,
+      members: {added: ['illuminate/image'], removed: []},
+    },
   ])
   // A place whose values read alike, a string and a number, shows the whole list.
   const typedBefore = extraction([unit({payload: ['1']})], [])

@@ -9,6 +9,7 @@ import {apiEntries, type Entry} from './entries.js'
 import {MemberNodes} from './members.js'
 import {analysisFailure, toleratedErrors} from './programs.js'
 import {resolve} from './symbols.js'
+import type {Unresolved} from './unresolved.js'
 
 function entrySource(project: Project, entry: Entry): Project['sources'][number] {
   return project.sources.find(item => native(item.source.fileName) === entry.file)!
@@ -80,8 +81,8 @@ export function publicApi(project: Project): Extraction {
   const inApi = (diagnostic: ts.Diagnostic): boolean =>
     diagnostic.file === undefined || diagnostic.file.fileName.endsWith('.json') || declaring.has(relative(diagnostic.file.fileName))
   const fatal = project.errors.filter(inApi)
-  if (unresolved || fatal.length) {
-    throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped)
+  if (unresolved.length || fatal.length) {
+    throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped, unresolved)
   }
   const limitations = [
     'Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.',
@@ -102,7 +103,7 @@ export function publicApi(project: Project): Extraction {
 function collect(project: Project): {
   entities: Entity[]
   relationships: Relationship[]
-  unresolved: number
+  unresolved: Unresolved[]
   entries: Entry[]
   named: Set<string>
 } {
@@ -112,7 +113,7 @@ function collect(project: Project): {
   const surfaces = new Map<string, string>()
   const exported = exportedSymbols(project, entries)
   const packageOf = packages(project)
-  let unresolved = 0
+  const unresolved = new Map<string, Unresolved>()
   const named = new Set<string>()
   for (const entry of entries) {
     const {source, checker} = entrySource(project, entry)
@@ -127,7 +128,8 @@ function collect(project: Project): {
       }
       const declaration = symbol.valueDeclaration ?? symbol.declarations[0]!
       const exportId = id('ts-api', entry.pkg.name, entry.subpath, alias.name)
-      const described = describeExport(checker, render, symbol, alias.name, declaration)
+      // An unresolved type met while rendering an export is looked for in its declaration.
+      const described = render.within(declaration, () => describeExport(checker, render, symbol, alias.name, declaration))
       const current: Entity = {
         id: exportId,
         kind: described.isType ? 'type' : 'export',
@@ -145,10 +147,10 @@ function collect(project: Project): {
       if (previous) continue
       surfaces.set(exportId, described.surface)
       nodes.set(exportId, current)
-      if (described.structured) members.add(exportId, symbol, declaration, described.declared)
+      if (described.structured) render.within(declaration, () => members.add(exportId, symbol, declaration, described.declared))
     }
-    unresolved += render.unresolved()
+    for (const item of render.unresolved()) unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
     for (const file of render.named()) named.add(file)
   }
-  return {entities: sort([...nodes.values()]), relationships: sort(edges), unresolved, entries, named}
+  return {entities: sort([...nodes.values()]), relationships: sort(edges), unresolved: [...unresolved.values()], entries, named}
 }

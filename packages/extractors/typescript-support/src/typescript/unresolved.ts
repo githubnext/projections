@@ -1,0 +1,81 @@
+import path from 'node:path'
+import ts from 'typescript'
+
+/** A type the public API uses that didn't resolve: its name as the source writes it, and where (a compiler file name). */
+export interface Unresolved {
+  name: string
+  file: string
+  line: number
+}
+
+/** What the checker gives an unresolved name or module, which is never published as if it were `any`. */
+export const unresolvedType = (value: ts.Type): boolean =>
+  Boolean(value.flags & ts.TypeFlags.Any) && Reflect.get(value, 'intrinsicName') === 'error'
+
+/** Whether an identifier names what its parent declares or accesses, rather than referring to something by itself. */
+function naming(identifier: ts.Identifier): boolean {
+  const parent = identifier.parent
+  return (
+    ('name' in parent && parent.name === identifier) ||
+    (ts.isPropertyAccessExpression(parent) && parent.name === identifier) ||
+    (ts.isQualifiedName(parent) && parent.right === identifier)
+  )
+}
+
+/**
+ * A type node's name as written: `Missing`, `ns.Missing`, `import("pkg").Missing`, `typeof missing`. An absolute module
+ * path in an import type is its file's name alone, as the type printer writes it, so no host path is reported.
+ */
+function written(node: ts.TypeNode, source: ts.SourceFile): string {
+  if (ts.isTypeReferenceNode(node)) return node.typeName.getText(source)
+  if (ts.isExpressionWithTypeArguments(node)) return node.expression.getText(source)
+  if (ts.isImportTypeNode(node)) {
+    const argument = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) ? node.argument.literal.text : ''
+    const module = path.isAbsolute(argument) ? path.basename(argument).replace(/\.[cm]?[jt]sx?$/u, '') : argument
+    return `${node.isTypeOf ? 'typeof ' : ''}import(${JSON.stringify(module)})${node.qualifier ? `.${node.qualifier.getText(source)}` : ''}`
+  }
+  return node.getText(source)
+}
+
+/** Whether a node is a class member the API leaves out: `private`, or named `#private`. */
+function hidden(node: ts.Node): boolean {
+  if (!ts.isClassElement(node)) return false
+  const isPrivate = ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some(item => item.kind === ts.SyntaxKind.PrivateKeyword)
+  return isPrivate || (node.name !== undefined && ts.isPrivateIdentifier(node.name))
+}
+
+/**
+ * The type references and names in `node` that don't resolve, outside function bodies, which aren't the API's. Where
+ * none does (a type inferred from another module's), the declaration itself, so the failure still says where to look.
+ */
+export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node): Unresolved[] {
+  const source = node.getSourceFile()
+  const found: Unresolved[] = []
+  const at = (child: ts.Node, name: string): void => {
+    found.push({name, file: source.fileName, line: source.getLineAndCharacterOfPosition(child.getStart(source)).line + 1})
+  }
+  const visit = (child: ts.Node): void => {
+    const reference =
+      ts.isTypeReferenceNode(child) || ts.isExpressionWithTypeArguments(child) || ts.isImportTypeNode(child) || ts.isTypeQueryNode(child)
+    if (ts.isBlock(child) || hidden(child)) {
+      // A function body or a private member isn't the API.
+    } else if (ts.isArrowFunction(child)) {
+      // Nor is an arrow function's expression body.
+      ts.forEachChild(child, part => (part === child.body ? undefined : visit(part)))
+    } else if (reference && unresolvedType(checker.getTypeFromTypeNode(child))) {
+      at(child, written(child, source))
+    } else if (!reference && ts.isIdentifier(child) && !naming(child) && unresolvedType(checker.getTypeAtLocation(child))) {
+      at(child, child.text)
+    } else {
+      ts.forEachChild(child, visit)
+    }
+  }
+  visit(node)
+  return found
+}
+
+/** A declaration's name, for a failure that can't name the type itself. */
+export function declarationName(node: ts.Node): string {
+  const name = ts.forEachChild(node, child => ('name' in node && node.name === child ? child : undefined))
+  return name ? name.getText(node.getSourceFile()) : ts.SyntaxKind[node.kind]
+}

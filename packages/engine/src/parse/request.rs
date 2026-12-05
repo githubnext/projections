@@ -55,6 +55,10 @@ fn execute(request: &Value) -> Result<Value, Failure> {
             fields(request, &["version", "operation", "comparison"], "")?;
             crate::review(&request["comparison"]).map(|review| review.to_json())
         }
+        "presence" => {
+            fields(request, &["version", "operation", "before", "after"], "")?;
+            crate::presence::presence_change(&request["before"], &request["after"]).map(|change| change.to_json())
+        }
         "vary" => {
             fields(request, &["version", "operation", "before", "after"], "")?;
             vary(&request["before"], &request["after"]).map(|variation| variation.to_json())

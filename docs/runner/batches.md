@@ -35,7 +35,10 @@ single operations follow the same explicit trust rules.
 To inspect what a revision defines without running any extractors, run
 `list [--revision REF] [--json]`. It reads only the definition directories and
 prints
-`{"format": "projections.list", "version": 0, "revision", "projections": [{"id", "title", "renderer", "requiresTrust", "rendererRequiresTrust", "definition"}]}`.
+`{"format": "projections.list", "version": 0, "revision", "projections": [{"id", "title", "renderer", "requiresTrust", "rendererRequiresTrust", "definition"}], "invalid", "defaults"}`
+([schema](../reference/schemas/cli-list.md)): `invalid` lists the definition
+files that don't load, with their diagnostics, and `defaults` says whether the
+projections are the built-in defaults because the working tree defines none.
 Here `requiresTrust` indicates that the extractor runs repository code, while
 `rendererRequiresTrust` means the custom renderer differs from the bundle at the
 revision's merge base with the default branch (`refs/remotes/origin/HEAD`), or

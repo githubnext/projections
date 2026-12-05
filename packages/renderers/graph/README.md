@@ -42,10 +42,11 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   language names in their GitHub colors), **Relationships** (`relationships`:
   `all` or one kind) draws one kind of relationship, and **Relationship colors**
   (`relationshipColors`, offered when two or more relationship kinds are drawn,
-  off by default) colors each relationship kind. The host legend lists the
-  colors and what width means. Only fields the document has are offered
-  (`src/facts.ts`); the kit's `GraphCanvas` draws them (`subtitle`, `icon`,
-  `weight`, `badges`, `accent`).
+  on by default only when two cards are linked by relationships of different
+  kinds) colors each relationship kind. The host legend lists the colors and
+  what width means. Only fields the document has are offered (`src/facts.ts`);
+  the kit's `GraphCanvas` draws them (`subtitle`, `icon`, `weight`, `badges`,
+  `accent`).
 - `architecture` uses compound mode: an unambiguous, containment-only `module`
   becomes a dashed boundary around its children instead of `contains` arrows.
   Boundaries are ELK compound nodes, laid out with their children, and

@@ -114,6 +114,13 @@ export const gates: Gate[] = [
     fix: 'npm run icons',
   },
   {
+    name: 'social-preview',
+    fast: true,
+    description: 'The repository social preview images are current (npm run check:social-preview)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:social-preview')]}),
+    fix: 'npm run social-preview',
+  },
+  {
     name: 'considered',
     fast: true,
     description:

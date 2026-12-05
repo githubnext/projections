@@ -312,6 +312,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         scale: request.scale,
         hug: false,
         grow: request.grow,
+        focusable: hugging::unfocused(&request.focus),
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -340,6 +341,8 @@ struct Capture {
     hug: bool,
     /// Grows a hugging card's page to the height its content asks for (see `hugging::fit`).
     grow: bool,
+    /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
+    focusable: bool,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -448,14 +451,17 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
 
 /// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
 /// for (`hugging::fit`): the PNG, whether two consecutive captures matched, and a notice when the image cuts the
-/// content off.
+/// content off, suggesting `--focus changes` only where it opens on something else (`hugging::focusable`).
 fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
     navigate(browser, session, &options.url, deadline)?;
     wait_ready(browser, session, options, deadline)?;
     let cropped = hugging::fit(browser, session, options, deadline)?;
     let (png, settled) = stable_capture(browser, session, options, deadline)?;
-    Ok((png, settled, cropped))
+    let notice = cropped
+        .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))
+        .transpose()?;
+    Ok((png, settled, notice))
 }
 
 /// A string-valued expression evaluated in the page.

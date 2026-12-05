@@ -17,6 +17,7 @@ export {
   usePaintGate,
   usePaintHold,
   useSelectable,
+  useDiffEmphasis,
 } from './react/shell/frame.js'
 export * from './react/select-control.js'
 export * from './react/components.js'

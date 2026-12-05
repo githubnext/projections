@@ -57,7 +57,11 @@ test('a renderer config takes a view or an entry, and capabilities only for a vi
   )
   const server = rendererDevServerPlugin({...base, view: 'src/view.tsx'}).config()
   assert.deepEqual(server.optimizeDeps.entries, ['src/view.tsx'])
-  assert.deepEqual(server.optimizeDeps.include, ['@githubnext/projections/kit/react'], "the generated entry imports the kit's React entry")
+  assert.deepEqual(
+    server.optimizeDeps.include,
+    ['@githubnext/projections-sdk/kit/react'],
+    "the generated entry imports the kit's React entry",
+  )
 })
 
 test('the generated entry mounts the view with the capabilities the config declares', () => {
@@ -68,8 +72,8 @@ test('the generated entry mounts the view with the capabilities the config decla
     capabilities: {drawsRelationships: false},
     accepts: [{schema: 'graph'}],
   })
-  assert.match(source, /^import "@githubnext\/projections\/kit\/react\.css"$/mu)
-  assert.match(source, /^import \{mountRenderer\} from "@githubnext\/projections\/kit\/react"$/mu)
+  assert.match(source, /^import "@githubnext\/projections-sdk\/kit\/react\.css"$/mu)
+  assert.match(source, /^import \{mountRenderer\} from "@githubnext\/projections-sdk\/kit\/react"$/mu)
   assert.match(source, /^import \* as view from "\/repo\/src\/view\.tsx"$/mu)
   assert.match(source, /= \{\.\.\.view\}\nconst component = View \?\? fallback$/mu)
   assert.match(source, /accepts: \[\{"schema":"graph"\}\]/u)

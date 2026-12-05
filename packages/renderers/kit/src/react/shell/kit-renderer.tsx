@@ -11,6 +11,7 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  DiffEmphasis,
   StageCover,
   StageInset,
   StageMaxHeight,
@@ -217,7 +218,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     >
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
-          <Selectable value={selectable}>{content()}</Selectable>
+          <Selectable value={selectable}>
+            <DiffEmphasis value={diff ? highlighting : undefined}>{content()}</DiffEmphasis>
+          </Selectable>
         </StageInsetBottom>
       </StageInsetTop>
     </div>

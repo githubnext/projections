@@ -15,6 +15,8 @@ pub(super) struct Plan {
     pub inputs: Value,
     pub needs: Vec<Value>,
     pub sources: usize,
+    /// The source files its entry points come from.
+    pub entries: Vec<String>,
 }
 
 /// The package a plan is for.
@@ -348,10 +350,20 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         }
         inputs["entrypoints"] = Value::Object(entrypoints);
     }
+    let entries = found
+        .iter()
+        .flat_map(|sources| sources.files.iter().cloned())
+        .chain(
+            expanded
+                .iter()
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file.clone())),
+        )
+        .collect();
     Some(Plan {
         inputs,
         needs,
         sources: covered.len(),
+        entries,
     })
 }
 

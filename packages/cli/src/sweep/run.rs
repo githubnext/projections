@@ -5,7 +5,7 @@
 
 use super::{
     Cache, Cell, Change, Request,
-    results::{Results, Reuse, Why},
+    reuse::{Plan, Swept, pure},
 };
 use crate::{
     artifact,
@@ -35,16 +35,11 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         .filter(|(_, definition)| pure(definition))
         .map(|(id, definition)| (id.clone(), definition.digest.clone()))
         .collect();
-    let (needed, reuse) = reused(&prepared, &request.changes, request.reuse, on_cell);
+    let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, on_cell);
     let swept = Swept { digests, reuse };
-    let changes: Vec<Change> = request
-        .changes
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| needed.iter().any(|mine| mine[*index]))
-        .map(|(_, change)| change.clone())
-        .collect();
-    if prepared.is_empty() || changes.is_empty() {
+    // With no projection prepared, none needs a change.
+    let changes = plan.changes(&request.changes);
+    if changes.is_empty() {
         return Ok(swept);
     }
     let commits = revisions(&changes);
@@ -58,7 +53,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         changes: &request.changes,
         cache: request.cache,
         prepared,
-        needed,
+        plan,
         commits,
         trees,
         failures: Mutex::new(HashMap::new()),
@@ -74,66 +69,8 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         }
         Ok(())
     })
-    .context("The sweep failed")?;
-    Ok(swept)
-}
-
-/// What a sweep found besides its rows and cells.
-pub struct Swept {
-    /// Each ready pure projection's definition digest, by ID, to keep its results by.
-    pub digests: Vec<(String, String)>,
-    /// What each ready projection reused, when there were results to reuse.
-    pub reuse: Vec<Reuse>,
-}
-
-/// Which changes each prepared projection still needs to sweep, reporting each cell `results` still holds instead,
-/// change by change; and what each projection reused.
-fn reused(
-    prepared: &[(String, Prepared)],
-    changes: &[Change],
-    results: Option<&Results>,
-    on_cell: &(dyn Fn(Cell) + Sync),
-) -> (Vec<Vec<bool>>, Vec<Reuse>) {
-    let kept =
-        |id: &str, definition: &Prepared, change: &Change| results.filter(|_| pure(definition))?.cell(id, &definition.digest, change);
-    for change in changes {
-        for (id, definition) in prepared {
-            if let Some(cell) = kept(id, definition, change) {
-                on_cell(Cell {
-                    value: cell.clone(),
-                    comparison: None,
-                });
-            }
-        }
-    }
-    let needed = prepared
-        .iter()
-        .map(|(id, definition)| changes.iter().map(|change| kept(id, definition, change).is_none()).collect())
-        .collect::<Vec<Vec<bool>>>();
-    let reuse = results.map_or_else(Vec::new, |results| {
-        prepared
-            .iter()
-            .zip(&needed)
-            .map(|((id, definition), mine)| Reuse {
-                projection: id.clone(),
-                why: if pure(definition) {
-                    results.why(id, &definition.digest)
-                } else {
-                    Why::Environment
-                },
-                reused: mine.iter().filter(|needed| !**needed).count(),
-                changes: changes.len(),
-            })
-            .collect()
-    });
-    (needed, reuse)
-}
-
-/// Whether a projection's extractions depend only on the repository's files (and its definition), not on the
-/// environment it runs in (its toolchain, variables or borrowed dependencies), which kept results don't record: only
-/// a pure projection's results are kept and reused, as the persistent extraction cache keys only them by files alone.
-fn pure(definition: &Prepared) -> bool {
-    crate::runtime::determinism(&definition.definition) == projections_extractor_sdk::Determinism::Pure
+    .context("The sweep failed")
+    .map(|()| swept)
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
@@ -179,8 +116,8 @@ struct Sweep<'a> {
     changes: &'a [Change],
     cache: &'a Cache,
     prepared: Vec<(String, Prepared)>,
-    /// Per prepared projection, whether it needs each change swept (its cell wasn't reused).
-    needed: Vec<Vec<bool>>,
+    /// Which cells each prepared projection needs swept (those not reused).
+    plan: Plan,
     /// The revisions to extract, in order.
     commits: Vec<String>,
     /// Each revision's Git tree.
@@ -223,14 +160,6 @@ impl Sweep<'_> {
         }
     }
 
-    /// Whether the projection at `index` needs `commit`: a change it needs sweeping compares it.
-    fn needs(&self, index: usize, commit: &str) -> bool {
-        self.changes
-            .iter()
-            .zip(&self.needed[index])
-            .any(|(change, needed)| *needed && (change.before == commit || change.after == commit))
-    }
-
     /// Extracts `commit` for every projection that needs it and the cache lacks it for,
     /// recording failures. False when the sweep was cancelled meanwhile.
     fn extract(&self, commit: &str) -> bool {
@@ -238,8 +167,9 @@ impl Sweep<'_> {
             .prepared
             .iter()
             .enumerate()
-            .filter(|(index, (_, definition))| self.needs(*index, commit) && self.cache.get(&self.key(definition, commit)).is_none())
+            .filter(|(index, _)| self.plan.needs(*index, self.changes, commit))
             .map(|(_, prepared)| prepared)
+            .filter(|(_, definition)| self.cache.get(&self.key(definition, commit)).is_none())
             .collect();
         if missing.is_empty() {
             return true;
@@ -295,10 +225,14 @@ impl Sweep<'_> {
             if !self.emitted.lock().unwrap().insert(index) {
                 continue;
             }
-            for ((id, definition), needed) in self.prepared.iter().zip(&self.needed) {
-                if needed[index] {
-                    (self.on_cell)(self.cell(id, definition, change));
-                }
+            for (id, definition) in self
+                .prepared
+                .iter()
+                .enumerate()
+                .filter(|(projection, _)| self.plan.cell(*projection, index))
+                .map(|(_, prepared)| prepared)
+            {
+                (self.on_cell)(self.cell(id, definition, change));
             }
         }
     }

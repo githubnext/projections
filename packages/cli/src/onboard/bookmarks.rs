@@ -59,10 +59,13 @@ pub struct Highlights {
     pub skipped: Vec<Skipped>,
 }
 
+/// Which bound a picture exceeds (`changes`, `steps` or `items`), and the message saying so.
+type Oversized = (&'static str, String);
+
 /// Why a swept cell's picture is too large to bookmark, if it is: its changed
 /// items, steps (each a renderer declares) and drawn items (each a host may
 /// filter to), from the sweep's comparison.
-fn oversized(cell: &Value) -> Option<(&'static str, String)> {
+fn oversized(cell: &Value) -> Option<Oversized> {
     let count = |key: &str| cell[key].as_u64().unwrap_or(0);
     let (changes, steps, items) = (count("changes"), count("steps"), count("items"));
     if steps > RENDERER_STEPS {
@@ -89,7 +92,7 @@ fn oversized(cell: &Value) -> Option<(&'static str, String)> {
 /// passing over (and reporting) any whose picture would be too large to read
 /// (see `oversized`) for the next most-changed.
 pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Highlights {
-    let mut ranked: Vec<(usize, Highlight, Option<(&'static str, String)>)> = cells
+    let mut ranked: Vec<(usize, Highlight, Option<Oversized>)> = cells
         .iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "changed")
         .filter_map(|cell| {

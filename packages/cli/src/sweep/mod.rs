@@ -23,6 +23,7 @@ use std::{
 
 mod reason;
 pub mod results;
+mod reuse;
 mod run;
 pub mod signal;
 mod titles;
@@ -34,7 +35,8 @@ use titles::{number, subject_of, title};
 use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
-pub use run::{Swept, run};
+pub use reuse::Swept;
+pub use run::run;
 pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.

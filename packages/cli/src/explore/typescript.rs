@@ -667,12 +667,10 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "styles/tsconfig.json"}));
         assert_eq!(found[0]["needs"][0]["kind"], "configuration");
+        let message = found[0]["needs"][0]["message"].as_str().unwrap();
         assert!(
-            found[0]["needs"][0]["message"]
-                .as_str()
-                .unwrap()
-                .starts_with("its package.json exports no code, only data or styles"),
-            "{found:?}"
+            message.starts_with("its package.json exports no code, only data or styles"),
+            "{message}"
         );
     }
 
@@ -936,7 +934,7 @@ mod tests {
             ),
             ("packages/sdk/tsconfig.json", "{}"),
             ("packages/sdk/src/index.ts", "export {core} from '@acme/core';\n"),
-            // Samples, examples and fixtures demonstrating it carry its name.
+            // Samples, examples and fixtures of it carry its name.
             (
                 "sample/10-core/package.json",
                 r#"{"name": "@acme/core", "types": "./dist/main.d.ts"}"#,

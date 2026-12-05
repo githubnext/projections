@@ -12,7 +12,7 @@ const noop = () => undefined
 const before = '07f32353aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const after = 'd9ac67b0bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 const schema = 'packages/api/prisma/schema.prisma'
-const document = (commit, entities, missingInputs) => ({
+const documentAt = (commit, entities, missingInputs) => ({
   projection: {id: 'database', title: 'API database schema', renderer: 'database'},
   extraction: {protocolVersion: 0, schema: 'database/v0', entities, relationships: [], ...(missingInputs ? {missingInputs} : {})},
   provenance: {revision: {kind: 'commit', ref: commit, commit, dirty: false}},
@@ -32,19 +32,22 @@ test('missing inputs are worded, and presence inferred, as the CLI does: the sha
 })
 
 test('a pattern that matches no files says so, rather than that it does not exist, as the CLI words it', () => {
-  assert.deepEqual(missingInputNotices(document(before, [table], ['src/*.ts', 'tsconfig.json']), document(after, [table], ['src/*.ts'])), [
-    "`tsconfig.json` doesn't exist at `07f32353`, so its contents show as added.",
-    '`src/*.ts` matches no files at `07f32353` or `d9ac67b0`, so there is nothing of it to compare.',
-  ])
-  assert.deepEqual(missingInputNotices(document(before, [table], ['a/*.ts', 'b/*.ts']), document(after, [table])), [
+  assert.deepEqual(
+    missingInputNotices(documentAt(before, [table], ['src/*.ts', 'tsconfig.json']), documentAt(after, [table], ['src/*.ts'])),
+    [
+      "`tsconfig.json` doesn't exist at `07f32353`, so its contents show as added.",
+      '`src/*.ts` matches no files at `07f32353` or `d9ac67b0`, so there is nothing of it to compare.',
+    ],
+  )
+  assert.deepEqual(missingInputNotices(documentAt(before, [table], ['a/*.ts', 'b/*.ts']), documentAt(after, [table])), [
     '`a/*.ts` and `b/*.ts` match no files at `07f32353`, so the contents of the files they match show as added.',
   ])
   assert.equal(
-    missingInputNotice(document(before, [], ['src/*.ts', 'tsconfig.json'])),
+    missingInputNotice(documentAt(before, [], ['src/*.ts', 'tsconfig.json'])),
     "Projection `database` has nothing to show at `07f32353`: `tsconfig.json` doesn't exist and `src/*.ts` matches no files there.",
   )
   assert.equal(
-    missingInputNotice(document(before, [table], ['src/*.ts'])),
+    missingInputNotice(documentAt(before, [table], ['src/*.ts'])),
     "`src/*.ts` matches no files at `07f32353`, so the contents of the files it matches aren't shown.",
   )
 })

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {Chip, EntityCard, Fact, Facts, Field, Fields, HeldPane, ValueChange, ValueList, ValueMark} from '../dist/react.js'
+import {BreakableText, Chip, EntityCard, Fact, Facts, Field, Fields, HeldPane, ValueChange, ValueList, ValueMark} from '../dist/react.js'
 import {DiffEmphasis} from '../dist/react/shell/frame.js'
 import {plain} from './markup.mjs'
 
@@ -255,4 +255,13 @@ test("a fold of added or removed cards marks itself as its cards do: a region wh
   const other = draw('removed', 1, 'after')
   assert.doesNotMatch(opening(other), /pk-region|data-change/u)
   assert.doesNotMatch(plain(other), /Removed/u)
+})
+
+test('code breaks only at its break opportunities, and a long word is cut without its spaces and line breaks', () => {
+  const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
+  // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines.
+  assert.match(markup, /<span class="pk-unbreakable" title="[^"]*">abcdefghijkl<\/span>\n<span class="pk-wbr"><\/span>/u)
+  assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
+  // A short word is still in its element, which turns off breaking anywhere.
+  assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')
 })

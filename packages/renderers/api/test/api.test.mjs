@@ -225,7 +225,7 @@ test('the diff renders every change with its status footer and signature diff, a
   // A rewritten signature splits into a removed line above an added one.
   assert.match(
     rows.parse,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*>parse\(text: <\/span><span class="pk-wbr"><\/span>string\): <span class="pk-wbr"><\/span>Node<\/span><\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*>tokenize\(input: <\/span><span class="pk-wbr"><\/span>Buffer\): <span class="pk-wbr"><\/span>Token\[\]<\/span><\/pre>/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*>parse\(text: <span class="pk-wbr"><\/span>string\): <span class="pk-wbr"><\/span>Node<\/span><\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*>tokenize\(input:<\/span> <span class="pk-wbr"><\/span>Buffer\): <span class="pk-wbr"><\/span>Token\[\]<\/span><\/pre>/u,
   )
   assert.ok(!rows.stable.includes('pk-status') && !rows.stable.includes('<del') && !rows.stable.includes('<ins'))
   // The unchanged row still reserves its footer, so every row has the same rhythm.

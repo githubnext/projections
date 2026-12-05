@@ -357,6 +357,14 @@ test('a new value whose first word fits a line but not beside the arrow starts u
   assert.deepEqual(card.cut, [])
 })
 
+test('a field change shown as excerpts lists both whole values for the tooltip', () => {
+  const row = {before: {id: 'a', kind: 'service', label: 'api'}, after: {id: 'a', kind: 'service', label: 'api'}}
+  const before = `${'prefix.'.repeat(20)}${'a'.repeat(80)}`
+  const after = `${'prefix.'.repeat(20)}${'b'.repeat(80)}`
+  const card = diffCardText({...row, kind: {text: 'Service'}, fields: [{key: 'k', before, after}]})
+  assert.deepEqual(card.cut, [before, after])
+})
+
 test('text breaks after separators and before camelCase capitals, never inside a word', () => {
   assert.deepEqual(textSegments('orderService.handleRequest'), ['order', 'Service.', 'handle', 'Request'])
   assert.deepEqual(textSegments('XMLHttpRequest'), ['XML', 'Http', 'Request'])

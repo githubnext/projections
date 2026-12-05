@@ -13,6 +13,24 @@ function Break() {
   return <span className="pk-wbr" />
 }
 
+/**
+ * A segment too long for a narrow line, set whole and cut there with an ellipsis (`pk-unbreakable`). Its spaces and
+ * line breaks stay outside it, so text that keeps them (`white-space: pre-wrap`) still breaks its lines there.
+ */
+function Unbreakable({segment, title}: {segment: string; title: string}) {
+  const word = segment.trim()
+  const start = segment.indexOf(word)
+  return (
+    <>
+      {segment.slice(0, start)}
+      <span className="pk-unbreakable" title={title}>
+        {word}
+      </span>
+      {segment.slice(start + word.length)}
+    </>
+  )
+}
+
 /** Text ending where a line may break after it: in a space or one of `, . _ / - :`. */
 const endsInBreak = /[_./\-,:\s]$/u
 
@@ -27,7 +45,7 @@ export function BreakableText({text}: {text: string}) {
   const segments = textSegments(text)
   const trailing = endsInBreak.test(text) ? <Break /> : null
   if (!text) return text
-  if (segments.length <= 1 && text.length < longSegment) {
+  if (segments.length <= 1 && text.trim().length < longSegment) {
     // Still in its element: the text around it may allow breaking anywhere (`overflow-wrap: anywhere`).
     return (
       <span className="pk-breakable">
@@ -41,13 +59,7 @@ export function BreakableText({text}: {text: string}) {
       {keyed(segments, segment => segment).map(([key, segment], index) => (
         <Fragment key={key}>
           {index > 0 && <Break />}
-          {segment.length >= longSegment ? (
-            <span className="pk-unbreakable" title={text}>
-              {segment}
-            </span>
-          ) : (
-            segment
-          )}
+          {segment.trim().length >= longSegment ? <Unbreakable segment={segment} title={text} /> : segment}
         </Fragment>
       ))}
       {trailing}

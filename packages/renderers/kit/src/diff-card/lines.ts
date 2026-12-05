@@ -274,6 +274,11 @@ function writeFieldValue(card: CardLines, field: FieldLine, index: number): void
     card.cut.length = cut
     lines = changeLines(card, before, after, card.room)
   }
+  // An excerpt shows part of each value: the tooltip has both whole, not the excerpts or what they cut.
+  if (before !== field.before || after !== field.after) {
+    card.cut.length = cut
+    for (const whole of [field.before, field.after]) if (!card.cut.includes(whole)) card.cut.push(whole)
+  }
   if (before.length + after.length + 3 <= card.room) value(inlineChange(before, after))
   else changeGroups(lines, `field-${index}`, value)
 }

@@ -26,7 +26,9 @@ export interface FieldLine {
 
 /** The members a list gained and lost (see `listMembers`), each as written (`formatValue`), in list order. */
 export interface ListMembers {
+  /** Members the After list has more of than the Before one. */
   added: readonly string[]
+  /** Members the Before list has more of than the After one. */
   removed: readonly string[]
 }
 

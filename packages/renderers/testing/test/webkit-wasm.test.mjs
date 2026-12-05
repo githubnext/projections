@@ -32,6 +32,9 @@ test("a failed attempt is WebKit's Wasm crash only when it failed with one of it
     true,
   )
   assert.equal(webkitWasmFailure(attempt('failed', 'expect(received).toBe(expected)')), false)
+  // An assertion that failed before the page went away is not explained by the crash.
+  assert.equal(webkitWasmFailure(attempt('failed', 'expect(received).toBe(expected)', crashed)), false)
+  assert.equal(webkitWasmFailure(attempt('failed')), false)
   // A timeout closes the page too, but a hang is not this crash.
   assert.equal(webkitWasmFailure(attempt('timedOut', 'Test timeout of 120000ms exceeded.', crashed)), false)
 })

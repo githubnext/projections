@@ -26,9 +26,13 @@ export const webkitWasmRetries = webkitWasmAffected ? 1 : 0
  */
 const symptoms = /Target page, context or browser has been closed|Target crashed|comparator trapped: |Wasm engine execution failed/u
 
-/** Whether a failed attempt is explained by the WebKit Wasm crash: it failed (not timed out) with one of its symptoms. */
+/** Whether a failed attempt is explained by the WebKit Wasm crash: it failed (not timed out), and every error is a symptom. */
 export function webkitWasmFailure(result: Pick<TestResult, 'status' | 'errors'>): boolean {
-  return result.status === 'failed' && result.errors.some(error => symptoms.test(`${error.message ?? ''}\n${error.stack ?? ''}`))
+  return (
+    result.status === 'failed' &&
+    result.errors.length > 0 &&
+    result.errors.every(error => symptoms.test(`${error.message ?? ''}\n${error.stack ?? ''}`))
+  )
 }
 
 /**

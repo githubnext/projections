@@ -22,11 +22,17 @@ const reach = 1.5
 /** Where nothing a renderer draws is: host chrome, and SVG definitions drawn only where something uses them. */
 const elsewhere = '[data-projections-host-overlay], defs, clipPath, marker, mask, pattern, symbol'
 
+/** Whether an HTML element is a box painting a background. */
+function paintsBackground(style: CSSStyleDeclaration): boolean {
+  if (style.display === 'inline' || style.display === 'contents') return false
+  return colorAlpha(style.backgroundColor) > 0.05 || style.backgroundImage !== 'none'
+}
+
 /** Whether an HTML element paints a surface its text sits on: a background, or an edge above or below it. */
 function paintsSurface(element: HTMLElement): boolean {
   const style = getComputedStyle(element)
   if (style.display === 'inline' || style.display === 'contents') return false
-  if (colorAlpha(style.backgroundColor) > 0.05 || style.backgroundImage !== 'none') return true
+  if (paintsBackground(style)) return true
   return (['top', 'bottom'] as const).some(
     side =>
       style.getPropertyValue(`border-${side}-style`) !== 'none' &&
@@ -35,11 +41,17 @@ function paintsSurface(element: HTMLElement): boolean {
   )
 }
 
-/** The nearest element painting a surface around `element`, up to its unit (the unit's own included) or below `root`. */
+/**
+ * The nearest element painting a surface around `element`, below its unit (or `root`), or else the unit itself when
+ * it is painted as a pill: a background of its own, not a row's rule or the kit's change region (`data-change`).
+ */
 function surfaceOf(element: Element, unit: Element | null, root: Element): HTMLElement | undefined {
   for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
+    if (node === unit) {
+      if (!(node instanceof HTMLElement) || node.hasAttribute('data-change')) return undefined
+      return paintsBackground(getComputedStyle(node)) ? node : undefined
+    }
     if (node instanceof HTMLElement && paintsSurface(node)) return node
-    if (node === unit) break
   }
   return undefined
 }
@@ -73,8 +85,8 @@ function spansUnit(surface: Element, unit: Element): boolean {
  *   primitive (a card's or route's own lines are its primitive's);
  * - a `band`: text on a surface at most 48px tall (a background, or a rule above or below) spanning its unit's inner
  *   width at its top or bottom, outside a marked primitive;
- * - a `label`: text on any other such surface (a chip, pill or tab, or a unit painted as one) that is neither in a
- *   marked primitive nor set in the kit's `pk-label`.
+ * - a `label`: text on any other such surface (a chip, pill or tab, or a unit painted as one: a background of its own,
+ *   not a row's rule or the kit's change region) that is neither in a marked primitive nor set in the kit's `pk-label`.
  *
  * A container's mark (`group`, `table`) doesn't cover the lines drawn inside it, and an exception matches an edge's
  * own strokes as well as the edge (`data-edge-key`) it is reported as.

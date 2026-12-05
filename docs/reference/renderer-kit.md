@@ -2449,12 +2449,13 @@ The change a value or item shows in a held pane (`paneShows`), else unchanged; o
 ### `paneShows`
 
 ```ts
-paneShows(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }, pane: Pane): false | true
+paneShows(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }, pane: "after" | "before" | undefined): false | true
 ```
 
 Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
 changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
-in both, so a removed item is marked only in Before and an added one only in After.
+in both, so a removed item is marked only in Before and an added one only in After. Outside a pane (`undefined`: the
+diff, a transition), every change is marked.
 
 ### `parseStageCover`
 

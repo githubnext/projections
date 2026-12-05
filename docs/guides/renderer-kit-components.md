@@ -315,7 +315,7 @@ accept token scale steps rather than raw lengths or colors—this is how
   inset, so it lines up with the title. Tables stay unpadded, so their rows run
   edge to edge.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
-  on phones.
+  on phones, folding [mass changes](renderer-kit-graphs.md).
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a
   select button, `label`, `identifier`, `children`, and worded change status. In
   progress modes, its leading edge picks up the change hue as `emphasis` rises

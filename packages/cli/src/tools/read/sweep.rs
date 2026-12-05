@@ -93,7 +93,8 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {
-            let _ = writeln!(out, "- {id}: skipped. {}", text(&row["error"]));
+            let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
+            let _ = writeln!(out, "- {id}: {outcome}. {}", text(&row["error"]));
             projections.push(json!({"projection": id, "status": row["status"], "error": row["error"]}));
             continue;
         };

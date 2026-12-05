@@ -134,7 +134,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // A built-in's subject may be generated (a schema dump, a lockfile, a migration snapshot), so detection skips only
     // vendored files; a projection of the whole repository, and the rest of discovery, skip generated ones too.
     let subjects: Vec<String> = listed.iter().filter(|file| !vendored.contains(*file)).cloned().collect();
-    let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
+    let files: Vec<String> = listed.iter().filter(|file| !marked.contains(*file)).cloned().collect();
     // A scaffolding template's files describe projects that don't exist yet, whichever list detection reads.
     let subjects = templates::without(&crate::project::directory(root), subjects);
     let files = templates::without(&crate::project::directory(root), files);
@@ -152,7 +152,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .map(|pattern| Ok((pattern.as_str().unwrap_or_default(), glob(pattern.as_str().unwrap_or_default())?)))
             .collect::<Result<Vec<_>>>()?;
         // Every file any pattern matches, each under the first pattern that matched.
-        let matched: Vec<(&str, &String)> = vendored::detectable(generic(&patterns), &files, &subjects)
+        let detectable = vendored::detectable(generic(&patterns), &files, &subjects);
+        let matched: Vec<(&str, &String)> = detectable
             .iter()
             .filter_map(|file| {
                 matchers
@@ -163,6 +164,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
         };
@@ -171,7 +173,15 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         }
         if id == typescript::EXTRACTOR {
-            specific.extend(typescript::candidates(root, descriptor, &files, &authored, pattern, matched.len()));
+            specific.extend(typescript::candidates(
+                root,
+                descriptor,
+                &files,
+                &listed,
+                &authored,
+                pattern,
+                matched.len(),
+            ));
             continue;
         }
         if let Some(input) = extractors::per_file_input(id) {

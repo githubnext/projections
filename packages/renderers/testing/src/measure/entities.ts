@@ -21,9 +21,20 @@ export function entitySamples(root: Element = document.body): EntitySample[] {
       ...paintOf(element),
       status: statusTexts(element),
       parts: [...new Set([...element.querySelectorAll('[data-entity-id]')].map(part => part.getAttribute('data-entity-id')!))],
+      aliases: aliasesOf(element),
     })
   }
   return samples
+}
+
+/** An element's `data-entity-aliases`, the SDK's JSON array of IDs; none when absent or unreadable. */
+function aliasesOf(element: Element): string[] {
+  try {
+    const aliases: unknown = JSON.parse(element.getAttribute('data-entity-aliases') ?? '[]')
+    return Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 /** Parts that state a change's status: the kit's status words (`data-change-status`), badges, status lines and tabs. */
@@ -53,9 +64,14 @@ function hiddenWithin(part: Element, element: Element): boolean {
   return visuallyHidden(element, getComputedStyle(element))
 }
 
-/** IDs of visible entities: nested ones (parts) first, then units. */
-export function visibleEntities(root: Element = document.body): string[] {
-  const all = [...root.querySelectorAll('[data-entity-id]')].filter(visible)
+/**
+ * IDs of visible entities: nested ones (parts) first, then units. `selectable` leaves out those that are their own
+ * action (`data-projections-action`), such as a fold that presents the items it folds and opens them when activated.
+ */
+export function visibleEntities(root: Element = document.body, selectable = false): string[] {
+  const all = [...root.querySelectorAll('[data-entity-id]')].filter(
+    element => visible(element) && !(selectable && element.closest('[data-projections-action]')),
+  )
   const nested = all.filter(element => element.parentElement?.closest('[data-entity-id]'))
   return [...new Set([...nested, ...all].map(element => element.getAttribute('data-entity-id')!))]
 }

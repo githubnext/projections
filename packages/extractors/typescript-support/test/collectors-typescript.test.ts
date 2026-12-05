@@ -612,6 +612,33 @@ test('a wildcard target needs a subpath with exactly one `*`', async t => {
   )
   await assert.rejects(collectTypeScript(context), /maps to wildcard .* without exactly one/u)
 })
+test('a wildcard subpath reports each declaration once, and leaves out tests and tooling', async t => {
+  const files = {
+    'package.json': JSON.stringify({name: 'library', exports: {'.': './src/index.ts', './*': './src/*.ts'}}),
+    'src/index.ts': 'export * from "./button.js"; export {Reexported} from "./b.js";',
+    'src/button.ts': 'export interface Button { label: string }',
+    // Only wildcard subpaths reach `A`: it is `./a`'s, the module declaring it, not `./b`'s, which re-exports it.
+    'src/a.ts': 'export const a: number = 1;',
+    'src/b.ts': 'export {a} from "./a.js"; export const Reexported: string = "b";',
+    'src/internal/deep.ts': 'export const deep: boolean = true;',
+    'src/button.test.ts': 'export const test: number = 1;',
+    'src/__tests__/helper.ts': 'export const helper: number = 1;',
+    'src/global.d.ts': 'export declare const declared: number;',
+  }
+  const labels = async (inputs?: Record<string, Json>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', inputs))).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.label}`)
+      .toSorted()
+  const expected = ['. Button', '. Reexported', './a a', './internal/deep deep']
+  assert.deepEqual(await labels(), expected)
+  // The same pattern in `inputs.entrypoints` is one entry for every module it matches.
+  assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './*': 'src/*.ts'}}), expected)
+  await assert.rejects(
+    collectTypeScript(await fixture(t, files, 'typescript-public-api', {entrypoints: ['src/*.ts']})),
+    /pattern \x60src\/\*\.ts\x60 needs a subpath key with exactly one \x60\*\x60/u,
+  )
+})
 test('conditional exports with conflicting class members fail rather than dropping a surface', async t => {
   const context = await fixture(
     t,
@@ -623,6 +650,20 @@ test('conditional exports with conflicting class members fail rather than droppi
     'typescript-public-api',
   )
   await assert.rejects(collectTypeScript(context), /Conflicting public exports/u)
+  // So do a wildcard subpath's, even where a subpath of its own reports one of them.
+  const wildcard = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({
+        name: 'dual',
+        exports: {'.': './esm/client.ts', './*': {import: './esm/*.ts', require: './cjs/*.ts'}},
+      }),
+      'esm/client.ts': 'export class Client { a(): string { return "a"; } }',
+      'cjs/client.ts': 'export class Client { b(): number { return 1; } }',
+    },
+    'typescript-public-api',
+  )
+  await assert.rejects(collectTypeScript(wildcard), /Conflicting public exports for \x60dual:\.\/client:Client\x60/u)
 })
 test('an environment condition reaching a different source is its own entry, labelled with the condition', async t => {
   const options = {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler', outDir: 'dist', rootDir: 'src'}

@@ -154,6 +154,51 @@ fn merges_and_squashes_are_each_one_change_with_or_without_a_window() {
 }
 
 #[test]
+fn an_invalid_definition_is_swept_and_fails_with_its_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    std::fs::create_dir_all(root.join(".github/projections")).unwrap();
+    std::fs::write(
+        root.join(".github/projections/map.json"),
+        r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join(".github/projections/broken.json"),
+        r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
+    )
+    .unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "Define projections"]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let projections = super::projections(&runner, &[]).unwrap();
+    assert_eq!(projections, ["map", "broken"]);
+    let rows = std::sync::Mutex::new(Vec::new());
+    super::run(
+        &runner,
+        super::Request {
+            projections,
+            changes: Vec::new(),
+            cache: &Cache::default(),
+            concurrency: 1,
+        },
+        &|row| rows.lock().unwrap().push(row),
+        &|_| {},
+    )
+    .unwrap();
+    let rows = rows.into_inner().unwrap();
+    let broken = rows.iter().find(|row| row["projection"] == "broken").unwrap();
+    assert_eq!(broken["status"], "failed", "{broken}");
+    assert!(
+        broken["error"].as_str().unwrap().contains(".github/projections/broken.json:1:"),
+        "{broken}"
+    );
+    let text = super::text(&[], &rows, &[]);
+    assert!(text.contains("  broken: failed. .github/projections/broken.json:1:"), "{text}");
+}
+
+#[test]
 fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     assert_eq!(super::run::tail("short", 10), "short");
     let long = format!("{}é{}", "a".repeat(10), "z".repeat(5));

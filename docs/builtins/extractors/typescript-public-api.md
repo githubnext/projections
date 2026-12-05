@@ -54,6 +54,16 @@ source, up to five minutes. Proposals also note when TypeScript isn't installed
 or when the repository uses TypeScript 7's native compiler without
 `@typescript/typescript6`.
 
+When a package's sources import another package of the repository whose types
+are build output Git doesn't track (such as `dist/index.d.ts`), the proposal
+needs a build. Building it once in your working tree doesn't change that: every
+other revision a sweep or comparison reads lacks the output too. Declare a
+prepare step that builds it in `.github/projections/environment.json` (see
+[Environments](../../runner/environments.md)), which runs in each revision's
+workspace with `--trust`, or map the package to its sources with
+`compilerOptions.paths`. The need stays listed while the types aren't committed,
+since explore can't tell which packages a prepare step builds.
+
 If Node runs out of memory checking the program, the error reports it. Narrow
 the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
 set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
@@ -63,15 +73,19 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
 
 - **Entry points.** If `inputs.entrypoints` is set, it reads either an array of
   source files (exposed together under `.`) or a map of public subpaths to
-  source files (`{".": "src/index.ts", "./testing": "src/testing.ts"}`).
-  Otherwise it reads each package's `package.json` `exports` field (including
-  subpaths, conditions prioritizing `types`, and wildcards), falling back to
-  `types` and `typings` if `exports` is absent. Subpaths exporting only data or
-  styles (like `./package.json`) are skipped. See
-  [Export conditions](#export-conditions) for how conditions become entries.
-  Unbuilt output targets such as `dist/index.d.mts` map back to source files via
-  `outDir` (or `declarationDir`) and `rootDir`, or `typesVersions`. When nothing
-  maps a target, set `entrypoints` to the source files.
+  source files (`{".": "src/index.ts", "./testing": "src/testing.ts"}`). A
+  subpath pattern maps to a source pattern (`{"./*": "src/*.ts"}`), one entry
+  for every module it matches. Otherwise it reads each package's `package.json`
+  `exports` field (including subpaths, conditions prioritizing `types`, and
+  wildcards), falling back to `types` and `typings` if `exports` is absent.
+  Subpaths exporting only data or styles (like `./package.json`) are skipped. A
+  wildcard leaves out tests and tooling directories under its pattern, and
+  reports each declaration once, however many of the modules it matches
+  re-export it. See [Export conditions](#export-conditions) for how conditions
+  become entries. Unbuilt output targets such as `dist/index.d.mts` map back to
+  source files via `outDir` (or `declarationDir`) and `rootDir`, or
+  `typesVersions`. When nothing maps a target, set `entrypoints` to the source
+  files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
   a list). Without one, each entry point is checked under the nearest
   `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict

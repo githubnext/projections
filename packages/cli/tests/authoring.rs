@@ -642,6 +642,10 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     fs::create_dir_all(root.join("tests/fixtures")).unwrap();
     fs::write(root.join("tests/fixtures/main.tf"), "resource \"x\" \"y\" {}\n").unwrap();
+    // An API document, found by its top level wherever it lives; one in fixtures describes another system.
+    fs::create_dir_all(root.join("services/billing")).unwrap();
+    fs::write(root.join("services/billing/api.yaml"), "openapi: 3.1.0\npaths: {}\n").unwrap();
+    fs::write(root.join("tests/fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let before = fs::read_dir(root).unwrap().count();
@@ -655,6 +659,11 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     // Fixtures describe other systems.
     assert!(!ids.contains(&"terraform-infrastructure"), "{ids:?}");
     assert!(!ids.contains(&"terraform-modules"), "{ids:?}");
+    let openapi: Vec<&Value> = candidates.iter().filter(|item| item["extractor"] == "openapi-spec").collect();
+    assert_eq!(openapi.len(), 1, "{ids:?}");
+    assert_eq!(openapi[0]["id"], "openapi-spec-api");
+    assert_eq!(openapi[0]["definition"]["inputs"]["document"], "services/billing/api.yaml");
+    assert_eq!(openapi[0]["requiresTrust"], false);
     // Demonstrations that apply to every repository are never proposed.
     assert!(!ids.contains(&"repository-map") && !ids.contains(&"code-statistics"), "{ids:?}");
     let prisma = candidates.iter().find(|item| item["id"] == "prisma-schema").unwrap();
@@ -877,6 +886,94 @@ fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_tree
     };
     assert_eq!(adopted("github-actions-jobs-ci"), "github-actions-jobs-ci");
     assert!(adopted("github-actions-jobs-release").is_null());
+}
+
+#[test]
+fn a_sweep_tries_the_most_touched_of_an_extractors_candidates_and_lists_the_rest() {
+    let repo = repository(None);
+    let root = repo.path();
+    let workflow = |name: &str, job: &str| {
+        fs::write(
+            root.join(".github/workflows").join(format!("{name}.yml")),
+            format!("on: push\njobs:\n  {job}:\n    runs-on: x\n"),
+        )
+        .unwrap();
+    };
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    for number in 1..=7 {
+        workflow(&format!("w{number}"), "build");
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "one", 1, "Test w6 and w7", || {
+        workflow("w6", "test");
+        workflow("w7", "test");
+    });
+    merge(root, "two", 2, "Lint w5 and w7", || {
+        workflow("w5", "lint");
+        workflow("w7", "lint");
+    });
+
+    // Of seven, the five whose files the changes touched most, ties in explore's order; the rest are listed.
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let workflows = |swept: &Value| -> Vec<String> {
+        swept["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["projection"].as_str().unwrap().starts_with("github-actions-jobs-"))
+            .map(|row| row["projection"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let mut tried = workflows(&swept);
+    tried.sort();
+    assert_eq!(
+        tried,
+        ["w1", "w2", "w5", "w6", "w7"].map(|name| format!("github-actions-jobs-{name}"))
+    );
+    assert_eq!(
+        swept["notSwept"],
+        json!([
+            {"projection": "github-actions-jobs-w3", "extractor": "github-actions-jobs", "touched": 0},
+            {"projection": "github-actions-jobs-w4", "extractor": "github-actions-jobs", "touched": 0},
+        ])
+    );
+    let row = |id: &str| {
+        swept["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["projection"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(row("github-actions-jobs-w7")["touched"], 2);
+    assert_eq!(row("github-actions-jobs-w6")["touched"], 1);
+    assert!(
+        swept["notes"].to_string().contains("not swept: 2 github-actions-jobs"),
+        "{}",
+        swept["notes"]
+    );
+    let text = succeed(cli(root, &["explore", "--sweep"]));
+    assert!(
+        text.contains("Not swept:") && text.contains("github-actions-jobs-w3  0 of 2 changes touched it"),
+        "{text}"
+    );
+    assert!(text.contains("projections explore --sweep --all"), "{text}");
+
+    // --all and -p include them.
+    let all: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "--all"]))).unwrap();
+    assert_eq!(workflows(&all).len(), 7);
+    assert_eq!(all["notSwept"], json!([]));
+    let named: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "github-actions-jobs-w3"],
+    )))
+    .unwrap();
+    assert_eq!(workflows(&named), ["github-actions-jobs-w3"]);
+    assert_eq!(named["notSwept"], json!([]));
+    let listed = succeed(cli(root, &["explore"]));
+    assert!(listed.contains("A sweep tries 5 candidates per extractor"), "{listed}");
 }
 
 #[test]
@@ -1115,12 +1212,64 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         "{notes}"
     );
     assert!(notes.contains("showed no change in the last 1 changes"), "{notes}");
-    // Adopt sweeps the range again for its bookmarks, and reports its progress as explore --sweep does.
+    assert!(
+        notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
+        "{notes}"
+    );
+    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
-    assert_eq!(adopted["notes"], json!([]), "{adopted}");
+    let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
+    assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
+    assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
+}
+
+#[test]
+fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
+    let repo = swept_repository();
+    let root = repo.path();
+    let cache = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap()
+    };
+    succeed(run(&["explore", "--sweep", "--json", "-p", "prisma-schema"]));
+    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
+    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(stderr.contains(&format!("projections: note: {reused}\n")), "{stderr}");
+    assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
+    // The reused results bookmark what a sweep would: #7, which changed the schema.
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    // In text, the note is said once, on stderr.
+    let output = run(&["adopt", "prisma-schema", "--dry-run"]);
+    assert!(String::from_utf8_lossy(&output.stderr).contains(reused), "{output:?}");
+    assert!(!succeed(output).contains(reused));
+
+    // Results another CLI version kept are swept again.
+    let kept = fs::read_dir(cache.path().join("sweeps"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.to_string_lossy().ends_with(".results.json"))
+        .unwrap();
+    let mut results: Value = serde_json::from_slice(&fs::read(&kept).unwrap()).unwrap();
+    results["cliVersion"] = json!("0.0.0-older");
+    fs::write(&kept, results.to_string()).unwrap();
+    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(stderr.contains("Swept 2 of 2 changes"), "{stderr}");
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("ran with projections 0.0.0-older, not "), "{notes}");
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
 }
 
 #[test]
@@ -1254,6 +1403,157 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
     let error = swept["cells"][0]["error"].as_str().unwrap();
     assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
+}
+
+/// A linear history of seven revisions, and two projections: `slow`, whose
+/// extractor outlives its timeout on the revisions `slow` marks (the oldest
+/// first), and `fast`, which never does. The second directory lists the slow
+/// revisions, outside the repository.
+#[cfg(unix)]
+fn timing_out_repository(slow: [bool; 7]) -> (tempfile::TempDir, tempfile::TempDir) {
+    let repo = repository(None);
+    let root = repo.path();
+    let listed = tempfile::tempdir().unwrap();
+    let list = listed.path().join("slow");
+    fs::write(&list, "").unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let wait = format!(
+        "request=$(cat); if printf '%s' \"$request\" | grep -qFf '{}'; then sleep 5; fi; ",
+        list.display()
+    );
+    for (id, wait) in [("slow", wait.as_str()), ("fast", "")] {
+        fs::write(
+            root.join(format!(".github/projections/{id}.json")),
+            serde_json::to_vec(&json!({"id": id, "renderer": "graph", "execution": {"timeoutMs": 300},
+                "extractor": {"command": ["/bin/sh", "-c", format!("{wait}printf '%s' '{extraction}'")]}}))
+            .unwrap(),
+        )
+        .unwrap();
+    }
+    let mut revisions = String::new();
+    for (number, slow) in slow.into_iter().enumerate() {
+        fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Change (#{number})")]);
+        if slow {
+            let head = Command::new("git").args(["rev-parse", "HEAD"]).current_dir(root).output().unwrap();
+            revisions.push_str(&String::from_utf8_lossy(&head.stdout));
+        }
+    }
+    fs::write(&list, revisions).unwrap();
+    (repo, listed)
+}
+
+/// A projection whose extraction times out on three consecutive revisions has
+/// the rest skipped, and says it timed out rather than looking quiet; the
+/// others sweep as before.
+#[test]
+#[cfg(unix)]
+fn a_sweep_skips_the_rest_of_a_projection_that_times_out_three_times_running() {
+    let (repo, _listed) = timing_out_repository([true; 7]);
+    let root = repo.path();
+    let sweep = [
+        "explore",
+        "--sweep",
+        "--trust",
+        "--concurrency",
+        "1",
+        "--last",
+        "6",
+        "-p",
+        "slow",
+        "-p",
+        "fast",
+    ];
+    let output = cli(root, &[&sweep[..], &["--json"]].concat());
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let rows = swept["projections"].as_array().unwrap();
+    let slow = rows.iter().find(|row| row["projection"] == "slow").unwrap();
+    // The 3 newest of its 7 revisions timed out, so the other 4 were skipped.
+    assert_eq!(slow["status"], "timedOut", "{slow}");
+    assert_eq!((slow["timeouts"].as_u64(), slow["skipped"].as_u64()), (Some(3), Some(4)), "{slow}");
+    assert!(slow["signal"].is_null(), "not judged quiet: {slow}");
+    let error = slow["error"].as_str().unwrap();
+    assert!(
+        error.starts_with("It timed out on 3 consecutive revisions, so its other 4 were skipped. The first: ")
+            && error.contains("execution.timeoutMs"),
+        "{error}"
+    );
+    let cells: Vec<&Value> = swept["cells"].as_array().unwrap().iter().collect();
+    let mine: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == "slow").collect();
+    assert_eq!(mine.len(), 6);
+    assert!(mine.iter().all(|cell| cell["status"] == "failed"), "{mine:?}");
+    // Changes 6 and 5 compare revisions that timed out; 4 to 1 one that was skipped.
+    assert_eq!(mine.iter().filter(|cell| cell["skipped"] == true).count(), 4, "{mine:?}");
+    assert!(
+        stderr.contains(
+            "projections: warning: slow timed out on 3 consecutive revisions, so the sweep skipped its other 4: raise its execution.timeoutMs to sweep it"
+        ),
+        "{stderr}"
+    );
+    // A projection that never times out sweeps as it would alone.
+    let fast = rows.iter().find(|row| row["projection"] == "fast").unwrap();
+    assert_eq!(
+        (fast["status"].as_str(), fast["signal"].as_str()),
+        (Some("ready"), Some("quiet")),
+        "{fast}"
+    );
+    assert!(fast.get("skipped").is_none(), "{fast}");
+    let theirs: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == "fast").collect();
+    assert_eq!(theirs.len(), 6);
+    assert!(
+        theirs
+            .iter()
+            .all(|cell| cell["status"] == "unchanged" && cell.get("skipped").is_none()),
+        "{theirs:?}"
+    );
+
+    let output = cli(root, &sweep);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("slow timed out on 3 consecutive revisions"));
+    let text = succeed(output);
+    assert!(
+        text.contains("  slow: timed out. It timed out on 3 consecutive revisions, so its other 4 were skipped."),
+        "{text}"
+    );
+    assert!(
+        text.contains("Never changed here: fast.") && !text.contains("Never changed here: fast, slow"),
+        "{text}"
+    );
+}
+
+/// Timeouts on revisions that aren't three in a row skip nothing.
+#[test]
+#[cfg(unix)]
+fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
+    // Newest first, the revisions time out, time out, don't, time out, time out, don't, don't.
+    let (repo, _listed) = timing_out_repository([false, false, true, true, false, true, true]);
+    let root = repo.path();
+    let output = cli(
+        root,
+        &[
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--concurrency",
+            "1",
+            "--last",
+            "6",
+            "-p",
+            "slow",
+        ],
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let row = &swept["projections"][0];
+    assert_eq!((row["status"].as_str(), row["failed"].as_u64()), (Some("ready"), Some(5)), "{row}");
+    let cells = swept["cells"].as_array().unwrap();
+    assert!(cells.iter().all(|cell| cell.get("skipped").is_none()), "{cells:?}");
+    assert_eq!(cells.iter().filter(|cell| cell["status"] == "unchanged").count(), 1, "{cells:?}");
+    assert!(!stderr.contains("timed out on 3 consecutive"), "{stderr}");
 }
 
 #[test]

@@ -1543,6 +1543,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1563,8 +1564,10 @@ dependencies = [
  "projections-extractor-go-public-api",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
+ "projections-extractor-openapi-spec",
  "projections-extractor-openrewrite-data-tables",
  "projections-extractor-prisma-schema",
+ "projections-extractor-python-dependencies",
  "projections-extractor-rails-routes",
  "projections-extractor-rails-schema",
  "projections-extractor-renderer-scenarios",
@@ -1582,6 +1585,7 @@ dependencies = [
  "projections-extractor-workspace-dependencies",
  "projections-extractor-xcode-modules",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1612,6 +1616,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1715,6 +1720,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-openapi-spec"
+version = "0.3.3"
+dependencies = [
+ "anyhow",
+ "projections-comparator-default",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-openrewrite-data-tables"
 version = "0.3.3"
 dependencies = [
@@ -1732,6 +1749,16 @@ dependencies = [
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-python-dependencies"
+version = "0.3.3"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1911,6 +1938,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

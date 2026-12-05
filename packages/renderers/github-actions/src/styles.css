@@ -96,9 +96,6 @@
 .gha-arrow[data-change='removed'] > .gha-arrow-shaft {
   stroke-dasharray: 5 3;
 }
-.gha-junction {
-  fill: var(--edge);
-}
 
 /* Text roles. */
 .gha-code {

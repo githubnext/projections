@@ -384,6 +384,18 @@
     gap: var(--projections-space-3);
   }
 }
+/*
+ * A graph's notice (`Notice`, saying what a capped graph left out) sits under the drawing, so the drawing starts at the
+ * frame's top: its rule is above it, and the footer strip's rule, when one is drawn, under it. With no strip drawn, it
+ * keeps clear of what the host overlays at the frame's foot (`stage-inset-bottom`) as the strip would.
+ */
+.graph-scroll + .graph-notice {
+  border-bottom: none;
+  border-top: var(--projections-border-width) solid var(--border);
+}
+.graph-scroll + .graph-notice:has(+ .sr-only) {
+  margin-bottom: var(--projections-stage-inset-bottom, 0px);
+}
 /* The strip sits below the scrolling drawing, so scrolling can't bring it out from under what the host overlays at the
    frame's foot (`stage-inset-bottom`): it reserves that room under its own content. */
 .graph-footer {

@@ -23,7 +23,7 @@ fn fixture(side: &str) -> PathBuf {
 fn extract_at(root: &Path, inputs: Value) -> anyhow::Result<Value> {
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": inputs});
-    collect(&testing::context(root, definition).with_files(files))
+    testing::extract(&testing::context(root, definition).with_files(files), collect)
 }
 
 fn extract(side: &str, inputs: Value) -> Value {

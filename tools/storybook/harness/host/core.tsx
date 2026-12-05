@@ -17,13 +17,23 @@ import {demonstration, laterRevision} from './fixtures.js'
 
 const params = new URLSearchParams(location.search)
 // `?fill` puts the stage in a fixed-height container it fills; `?mode=animated|swipe` picks another mode;
-// `?paneLabels=chips|hidden` labels the panes another way; `?utility` floats a stand-in bar in the stage's utility area.
+// `?paneLabels=chips|hidden` labels the panes another way; `?labels=revisions` names them as a pair picker does (a commit
+// and its subject), `?labels=sides` only by their sides; `?utility` floats a stand-in bar in the stage's utility area.
 const fill = params.has('fill')
 const utility = params.has('utility') ? <span aria-label="Utility content" style={{display: 'block', width: 320, height: 40}} /> : undefined
 const paneLabels =
   params.get('paneLabels') === 'chips' || params.get('paneLabels') === 'hidden'
     ? (params.get('paneLabels') as 'chips' | 'hidden')
     : 'visible'
+const labels =
+  params.get('labels') === 'revisions'
+    ? {
+        before: '2749e6e7 · "Parse relative dates in the requested time zone" · 2 days ago',
+        after: 'd0c4770e · "Keep the reference date when a casual phrase has no time" · 5 minutes ago',
+      }
+    : params.get('labels') === 'sides'
+      ? {before: 'Before', after: 'After'}
+      : {before: 'Base', after: 'Head'}
 const mode =
   params.get('mode') === 'animated' || params.get('mode') === 'swipe' ? (params.get('mode') as 'animated' | 'swipe') : 'side-by-side'
 
@@ -58,16 +68,10 @@ function Review({subject, renderer}: {subject: ViewSubject; renderer: RendererEn
       </p>
       {fill ? (
         <div className="core-fill" style={{height: 520, border: '1px solid #d1d9e0'}}>
-          <ProjectionStage
-            projection={projection}
-            labels={{before: 'Base', after: 'Head'}}
-            paneLabels={paneLabels}
-            utility={utility}
-            fill
-          />
+          <ProjectionStage projection={projection} labels={labels} paneLabels={paneLabels} utility={utility} fill />
         </div>
       ) : (
-        <ProjectionStage projection={projection} labels={{before: 'Base', after: 'Head'}} paneLabels={paneLabels} utility={utility} />
+        <ProjectionStage projection={projection} labels={labels} paneLabels={paneLabels} utility={utility} />
       )}
     </main>
   )

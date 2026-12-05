@@ -15,7 +15,7 @@ fn fixtures() -> PathBuf {
 fn extract(root: &Path, inputs: Value) -> anyhow::Result<Value> {
     let root = root.canonicalize().unwrap();
     let definition = json!({"id":"runtime-policies","extractor":"tetragon-policies","inputs":inputs});
-    collect(&testing::context(&root, definition))
+    testing::extract(&testing::context(&root, definition), collect)
 }
 
 fn inputs(case: &str) -> Value {
@@ -343,14 +343,44 @@ fn declared_inputs_the_revision_lacks_are_missing_not_errors() {
             "deploy/tetragon/*.yaml"
         ])
     );
+    assert_eq!(absent["presence"], "absent");
     normalize(&absent);
     // Some present: they are extracted, the missing ones are named.
     let partial = run(json!({"paths": ["*.yaml", "deploy/tetragon/*.yaml"]}));
     find(&partial, "policy", "p");
     assert_eq!(partial["missingInputs"], json!(["deploy/tetragon/*.yaml"]));
+    assert_eq!(partial["presence"], "present");
     let rendered = run(json!({"renderedManifestsPath": "rendered.yaml"}));
     assert_eq!(rendered["entities"], json!([]));
     assert_eq!(rendered["missingInputs"], json!(["rendered.yaml"]));
+    assert_eq!(rendered["presence"], "absent");
+    // The default globs: the one that matches is the anchor, and the other isn't named missing.
+    let defaults = run(json!({}));
+    assert_eq!(
+        (defaults["presence"].as_str(), defaults.get("missingInputs")),
+        (Some("present"), None)
+    );
+}
+
+#[test]
+fn a_missing_auxiliary_input_leaves_an_empty_policy_set_present() {
+    let scratch = Scratch::new("auxiliary");
+    fs::create_dir_all(scratch.0.join("deploy/tetragon")).unwrap();
+    fs::write(scratch.0.join("deploy/tetragon/README.yaml"), "notes: no policies yet\n").unwrap();
+    let root = scratch.0.canonicalize().unwrap();
+    let cx = testing::context(
+        &root,
+        json!({"id":"runtime-policies","extractor":"tetragon-policies","inputs":{
+            "paths": ["deploy/tetragon/*.yaml"],
+            "agentValuesPath": "deploy/tetragon-values.yaml",
+        }}),
+    );
+    // No policies and a missing input, but the policy set is there: present and empty, not absent.
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["entities"], json!([]));
+    assert_eq!(extraction["missingInputs"], json!(["deploy/tetragon-values.yaml"]));
+    assert_eq!(extraction["presence"], "present");
+    normalize(&extraction);
 }
 
 #[test]
@@ -714,4 +744,28 @@ fn fixtures_validate_against_tetragons_published_crds() {
             ])
         )]
     );
+}
+
+#[test]
+fn an_absent_policy_set_is_not_enriched_by_auxiliary_inputs_the_revision_has() {
+    let scratch = Scratch::new("absent-enriched");
+    fs::create_dir_all(scratch.0.join("deploy")).unwrap();
+    fs::write(scratch.0.join("deploy/tetragon-values.yaml"), "tetragon:\n  enabled: true\n").unwrap();
+    let root = scratch.0.canonicalize().unwrap();
+    let run = |cx: projections_extractor_sdk::Context| testing::extract(&cx, collect).unwrap();
+    let definition = |inputs: Value| json!({"id":"runtime-policies","extractor":"tetragon-policies","inputs":inputs});
+    // The agent's values exist, but none of the policies do: absent, with nothing added.
+    let absent = run(testing::context(
+        &root,
+        definition(json!({"paths": ["deploy/tetragon/*.yaml"], "agentValuesPath": "deploy/tetragon-values.yaml"})),
+    ));
+    assert_eq!(
+        (absent["presence"].as_str(), absent["entities"].clone()),
+        (Some("absent"), json!([]))
+    );
+    normalize(&absent);
+    // A chart the revision lacks is absent too, without reading unrelated YAML by the default globs.
+    let chart = run(testing::trusted(&root, definition(json!({"helm": {"chart": "charts/policies"}}))));
+    assert_eq!(chart["presence"], "absent");
+    assert_eq!(chart["missingInputs"], json!(["charts/policies"]));
 }

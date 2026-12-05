@@ -252,7 +252,8 @@ pub fn pre_exported_schema(cx: &Context, definition: &Value) -> Result<Value>
 
 Reads `inputs.snapshot` as a pre-exported `database/v0` extraction. A
 revision without the snapshot (before it was added) has an empty schema, and
-the snapshot is recorded as a missing input.
+the snapshot is recorded as a missing input that makes the subject absent
+(`crate::Context::subject_exists`).
 
 ### `project_path`
 
@@ -535,6 +536,7 @@ same whoever starts it.
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. One that doesn't is recorded as a missing input, as `Context::input_exists` records it; when every anchor checked is missing, `Context::finish` marks the extraction absent, and present when any exists. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. |
+| `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
 | `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
 | `with_comparisons` | `pub fn with_comparisons(self, comparisons: impl Fn(&ComparisonRequest<'_>) -> Result<Value> + Send + Sync + 'static) -> Self` | Compares extractions with `comparisons`, the runner's comparator sandbox, for `Context::compare`. Without it, `compare` fails. |

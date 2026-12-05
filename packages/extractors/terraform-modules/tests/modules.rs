@@ -7,7 +7,7 @@
 //! extractions are goldens (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and
 //! the graph renderer's Terraform modules scenario.
 
-use projections_extractor_sdk::testing::{Process, golden};
+use projections_extractor_sdk::testing::{self, Process, golden};
 use projections_extractor_terraform_modules::collect;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -34,7 +34,7 @@ fn try_extract(revision: &str, inputs: Value) -> anyhow::Result<Value> {
     listed(&root, &root, &mut files);
     files.sort();
     let definition = json!({"id":"modules","extractor":"terraform-modules","inputs":inputs});
-    let extraction = collect(&Process::new(&root).context(&root, definition).with_files(files))?;
+    let extraction = testing::extract(&Process::new(&root).context(&root, definition).with_files(files), collect)?;
     projections_engine::normalize(&extraction, "").unwrap();
     Ok(extraction)
 }

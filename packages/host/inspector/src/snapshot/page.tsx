@@ -19,7 +19,7 @@ import {
   type ViewSubject,
   type WithheldRenderer,
 } from '@githubnext/projections-host'
-import {revisionLabel} from '../app/revisions.js'
+import {sideLabel} from '../app/revisions.js'
 import type {ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
@@ -111,6 +111,8 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     panes.map(pane => [pane.status, pane.rendered, Boolean(pane.capabilities), pane.rendererErrors.at(-1) ?? '', pane.message ?? '']),
     // A hugging card takes the height the renderer asks for, so a new one lays the page out again.
     settings.hug ? panes.map(pane => pane.height ?? null) : null,
+    // So does the shape its content reports, which sets the page width the card asks for.
+    settings.hug ? panes.map(pane => pane.aspect ?? null) : null,
     // A legend the renderer sends after it first paints changes the page too.
     projection.legend ?? null,
     // So does the summary the renderer words the bar with.
@@ -175,8 +177,9 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     settings.withheld,
   ])
 
+  // Each pane's chip says which side it is itself (`PaneHeading`), as the Inspector's do.
   const labels = comparing
-    ? {before: `Before · ${revisionLabel(snapshot.before)}`, after: `After · ${revisionLabel(snapshot.after)}`}
+    ? {before: sideLabel(snapshot.before, settings.subjects?.before), after: sideLabel(snapshot.after, settings.subjects?.after)}
     : undefined
   return <SnapshotFrame projection={projection} settings={settings} comparing={comparing} failure={failure} labels={labels} />
 }

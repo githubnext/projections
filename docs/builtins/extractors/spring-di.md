@@ -26,7 +26,9 @@ version catalog) names `org.springframework.boot`: an `*Application` class alone
 may be any JVM application, such as an Android `Application`. When every Spring
 Boot application class belongs to one Maven or Gradle project below the
 repository root, such as `samples/api/pom.xml`, the proposal sets
-`inputs.project` to that project's directory.
+`inputs.project` to that project's directory. When the applications belong to
+several projects, or to none, and the repository root has no Maven or Gradle
+build to run, the proposal lists a configuration need: set `inputs.project`.
 
 ## When to use it
 

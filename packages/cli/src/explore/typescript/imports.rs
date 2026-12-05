@@ -1,5 +1,5 @@
 //! What a `typescript-public-api` proposal's packages import, and whether it is there to read: the repository's own
-//! packages whose types aren't built yet, and entry points that export nothing.
+//! packages whose types aren't committed, so every revision needs them built, and entry points that export nothing.
 
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -123,18 +123,20 @@ fn matches(pattern: &str, specifier: &str) -> bool {
 }
 
 /// What the package in `directory` (its manifest `manifest`), read with `tsconfig`, needs built first: each package of
-/// the repository (`workspace`) it depends on whose types, for a specifier its sources import, aren't there to read
-/// because none of the files that import reaches exist yet (build output that isn't committed). An import that
-/// `compilerOptions.paths` maps, or of a package whose project the tsconfig references (which the extractor reads from
-/// its sources), needs nothing.
+/// the repository (`workspace`) it depends on whose types, for a specifier its sources (among `files`) import, aren't
+/// there to read at every revision because none of the files that import reaches is `tracked` (build output that
+/// isn't committed, though it may be built in the working tree). An import that `compilerOptions.paths` maps, or of a
+/// package whose project the tsconfig references (which the extractor reads from its sources), needs nothing.
 pub(super) fn unbuilt(
     project: &Path,
     files: &[String],
+    tracked: &[String],
     workspace: &BTreeMap<String, Workspace>,
     directory: &str,
     manifest: &Value,
     tsconfig: Option<&str>,
 ) -> Vec<Value> {
+    let listed: std::collections::BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
     let config = tsconfig
         .and_then(|path| tsconfig::Tsconfig::read(project, path))
         .unwrap_or_default();
@@ -155,7 +157,8 @@ pub(super) fn unbuilt(
     if dependencies.is_empty() {
         return Vec::new();
     }
-    let mut needed: BTreeMap<&str, String> = BTreeMap::new();
+    // Each import's first target, and whether the working tree has it built.
+    let mut needed: BTreeMap<&str, (String, bool)> = BTreeMap::new();
     for text in files
         .iter()
         .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
@@ -172,25 +175,37 @@ pub(super) fn unbuilt(
                 continue;
             }
             let targets = package.targets(&subpath);
-            let built = targets
+            let reached: Vec<String> = targets
                 .iter()
                 .flat_map(|target| std::iter::once(target.clone()).chain(entries::discoverable(target)))
-                .any(|file| project.join(file).is_file());
-            if let Some(first) = targets.first().filter(|_| !built) {
-                needed.insert(name, first.clone());
+                .collect();
+            // Built in the working tree only, it is still missing at every other revision a sweep or comparison reads.
+            if let Some(first) = targets
+                .first()
+                .filter(|_| !reached.iter().any(|file| listed.contains(file.as_str())))
+            {
+                let local = reached.iter().any(|file| project.join(file).is_file());
+                needed.insert(name, (first.clone(), local));
             }
         }
     }
     needed
         .into_iter()
-        .map(|(name, target)| {
+        .map(|(name, (target, local))| {
             let package = dependencies[name];
+            let built = if local { ", built only in this working tree" } else { "" };
             json!({"kind": "build", "message": format!(
-                "its sources import {name}, a package of this repository whose types aren't built ({target} doesn't exist yet): build {} first, or map {name} to its sources with compilerOptions.paths in {}",
+                "its sources import {name}, a package of this repository whose types aren't committed ({target} is build output{built}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust), or map {name} to its sources with compilerOptions.paths in {}",
                 if package.directory.is_empty() { "it" } else { package.directory.as_str() },
+                environment_file(),
                 tsconfig.unwrap_or("its tsconfig"))})
         })
         .collect()
+}
+
+/// The project's environment file, where prepare steps are declared.
+fn environment_file() -> String {
+    format!("{}/{}", crate::project::directories()[0], crate::environment::FILE)
 }
 
 /// A line comment or block comment.

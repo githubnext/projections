@@ -1,0 +1,77 @@
+// The card grid page's script (card-grid.spec.ts bundles it): a `CardGrid` of job cards in a `Group`, a workflow that
+// drops 14 jobs and keeps 2, or keeps 14 and adds 1, in the mode asked for, under the Changes scope or not.
+import {createElement as h} from 'react'
+import {flushSync} from 'react-dom'
+import {createRoot} from 'react-dom/client'
+import {CardGrid, ContentView, EntityCard, Group, RelationshipItem, RelationshipList} from '../src/react/layout-components.js'
+import '../react.css'
+
+export interface GridMode {
+  diff: boolean
+  emphasis: number
+  /** `removed`: 14 jobs dropped, 2 kept; `unchanged`: 14 kept, then 1 added. */
+  rows: 'removed' | 'unchanged'
+  /** Under the Changes scope (`data-scope="changes"` on the kit's root). */
+  scoped?: boolean
+  /** The first removed job has already gone (presence 0) while the others are halfway (0.5). */
+  staggered?: boolean
+  /** The seventh unchanged step draws a changed relationship (marked in the diff). */
+  touched?: boolean
+}
+
+declare global {
+  var showGrid: (mode: GridMode) => void
+  var selected: string[]
+}
+
+const job = (id: string) => ({id, kind: 'job', label: id})
+const numbered = (prefix: string) => Array.from({length: 14}, (_, index) => `${prefix}-${String(index + 1).padStart(2, '0')}`)
+const kept = (id: string) => ({id, before: job(id), after: job(id), status: 'unchanged' as const})
+const sets = {
+  removed: [...['build', 'test'].map(kept), ...numbered('legacy').map(id => ({id, before: job(id), status: 'removed' as const}))],
+  unchanged: [...numbered('step').map(kept), {id: 'deploy', after: job('deploy'), status: 'added' as const}],
+}
+
+const container = document.getElementById('root')
+if (!container) throw new Error('The page has no #root')
+const root = createRoot(container)
+globalThis.selected = []
+globalThis.showGrid = ({diff, emphasis, rows, scoped = false, staggered = false, touched = false}) => {
+  const cards = sets[rows].map(row =>
+    h(EntityCard, {
+      key: row.id,
+      id: row.id,
+      label: row.id,
+      kind: 'Job',
+      selected: false,
+      onSelect: (id: string) => {
+        globalThis.selected.push(id)
+      },
+      change: row,
+      emphasis: row.status === 'unchanged' ? 0 : emphasis,
+      ...(diff && row.status !== 'unchanged' ? {mark: row} : {}),
+      ...(staggered && row.status === 'removed' ? {presence: row.id === 'legacy-01' ? 0 : 0.5} : {}),
+      // Each job draws what it needs, a relationship of its own.
+      children: h(
+        RelationshipList,
+        null,
+        h(RelationshipItem, {
+          id: `${row.id}:needs`,
+          selected: false,
+          onSelect: () => undefined,
+          ...(touched && row.id === 'step-07' ? {mark: {status: 'added' as const}} : {}),
+          children: 'needs → setup',
+        }),
+      ),
+    }),
+  )
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison', ...(scoped ? {'data-scope': 'changes'} : {})},
+        h(ContentView, {children: h(Group, {title: 'Jobs', children: h(CardGrid, {label: 'Jobs', children: cards})})}),
+      ),
+    )
+  })
+}

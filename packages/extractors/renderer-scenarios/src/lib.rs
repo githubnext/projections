@@ -89,6 +89,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
     });
     let mut result = extraction("graph/v0", entities, relationships, Some(metadata));
     result["vocabularies"] = json!([VOCABULARY]);
+    // The repository is what it describes, so it is always present.
+    result["presence"] = json!("present");
     Ok(result)
 }
 

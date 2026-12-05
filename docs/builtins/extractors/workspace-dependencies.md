@@ -82,6 +82,10 @@ a single modified package rather than a removal and an addition.
 
 Unchanged transitive dependencies collapse into summary cards ("12 more
 packages") to keep the diff focused; toggle **All packages** to expand them.
+Transitive packages that only change with a direct dependency that changes, or
+that only move to another version, fold the same way, into the card of the
+package that pulls them in. A bundler migration, a major upgrade or a removed
+workspace member then leads with its direct changes.
 
 ## Start from this definition
 
@@ -114,9 +118,10 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
 
 - [`graph`](../renderers/graph.md) — draws this graph using its `dependencies`
   presentation.
-- [`cargo-dependencies`](cargo-dependencies.md) and
-  [`nuget-dependencies`](nuget-dependencies.md) — the same dependency graph for
-  Rust and .NET.
+- [`cargo-dependencies`](cargo-dependencies.md),
+  [`nuget-dependencies`](nuget-dependencies.md) and
+  [`python-dependencies`](python-dependencies.md) — the same dependency graph
+  for Rust, .NET and Python.
 - [The default comparator](../comparators/default.md) — supports ordering steps
   by dependent count (`order.by: dependents`).
 

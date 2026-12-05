@@ -603,6 +603,7 @@
     ],
     "workflows": 4
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

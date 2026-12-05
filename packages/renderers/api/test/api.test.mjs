@@ -354,7 +354,7 @@ test('without highlighting the diff keeps its content and footers and drops only
   )
 })
 
-test('side-by-side panes list each revision; with highlighting each marks its side of the changes', async () => {
+test("side-by-side panes list each revision; with highlighting each marks its side's changes in their hue", async () => {
   const model = await comparison()
   const alone = extraction => render(props(extractionModel(extraction), {comparing: false, highlighting: 0}))
   const pane = (progress, highlighting) => render(props(model, {progress, highlighting}))
@@ -369,14 +369,16 @@ test('side-by-side panes list each revision; with highlighting each marks its si
   assert.equal(statusOf(end.added), 'Added')
   assert.match(start.legacy, /class="api-signature pk-label removed"/u)
   assert.match(end.added, /class="api-signature pk-label added"/u)
+  // A changed signature is in the modified hue in both panes, with no sign: each its side's own, marking what it adds.
   assert.match(
     start.greet,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*<span>greet\(<\/span><span>\): string<\/span>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span>greet\(<\/span><span>\): string<\/span>/u,
   )
   assert.match(
     end.greet,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*<mark>name: string<\/mark>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier="">.*<mark>name: string<\/mark>/u,
   )
+  assert.ok(![start.greet, end.greet, start.legacy, end.added].some(row => row.includes('api-line-mark')), 'a pane draws no sign')
   assert.ok(!start.parse.includes('<mark'), 'a rewrite is not marked run by run')
   assert.ok(!start.stable.includes('pk-status') && !end.stable.includes('<mark'))
 })

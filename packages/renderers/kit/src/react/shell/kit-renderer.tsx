@@ -1,8 +1,13 @@
-import {useCallback, useEffect, useMemo, useRef, type ComponentType, type KeyboardEvent} from 'react'
+import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
+import {sideAbsent, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import {AbsentDomain} from '../absent.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
+import {KindNouns, TouchedRows} from '../kind-nouns.js'
+import {isChanged} from '../../emphasis.js'
+import {kindNoun} from '../../summary.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
@@ -11,11 +16,13 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  HeldPane,
   DiffEmphasis,
   StageCover,
   StageInset,
   StageMaxHeight,
   stageInsetOf,
+  useFrameFill,
   StageInsetBottom,
   StageInsetTop,
 } from './frame.js'
@@ -95,6 +102,25 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     controls,
   })
   const pane = renderer.environment ? renderer.environment.pane : init?.pane
+  // A kind's words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its count.
+  const definitionKinds = init?.projection.kinds
+  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, options.nouns), [definitionKinds, options.nouns])
+  // The entity rows each changed relationship starts or ends at, so a card grid keeps their cards out of its bands.
+  const touched = useMemo(() => {
+    const rows = new Set<string>()
+    for (const row of resolved?.relationships ?? []) {
+      if (!isChanged(row)) continue
+      for (const side of ['before', 'after'] as const) {
+        const item = row[side]
+        if (!item || !resolved) continue
+        for (const end of [item.from, item.to]) {
+          const id = resolved.entityRow[side].get(end)
+          if (id !== undefined) rows.add(id)
+        }
+      }
+    }
+    return rows
+  }, [resolved])
   const environment = useMemo(() => {
     const source = renderer.environment ?? init
     if (!source) return undefined
@@ -118,19 +144,36 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const automatic = (options.steps ?? 'schedule') === 'schedule'
   const filter = useHostFilter(renderer.filter)
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer)
-  const {comparing, diff, position, schedule, highlighting, emphasis} = useTimeline(
+  const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
     {progress: renderer.progress, pane},
     automatic,
     reportSteps,
   )
+  // A held pane is a static comparison of its own revision: the kit's change marks draw it so (`HeldPane`).
+  const held = comparing && !diff ? pane : undefined
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
   const focus = useMemo(() => focusRequest(init, filter), [init, filter])
   const focused = useMemo(() => focusedIds(resolved, focus, diff), [resolved, focus, diff])
   useOpeningReveal(root, focused, resolved)
+
+  const presence = useMemo(
+    () =>
+      init &&
+      (init.mode === 'comparison' ? subjectPresence({before: init.before, after: init.after}) : subjectPresence({after: init.extraction})),
+    [init],
+  )
+  // A held pane (`held`) or an extraction of a revision without what the projection describes says so rather than
+  // drawing it empty. It draws `AbsentDomain` in place of the renderer, so it takes none of the pane's change marks.
+  const absentSide = init?.mode === 'comparison' ? held : undefined
+  const absent =
+    presence !== undefined &&
+    options.absent !== 'renderer' &&
+    (init?.mode === 'extraction' || held !== undefined) &&
+    sideAbsent(presence, absentSide)
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || selected === null) return
@@ -139,8 +182,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   }
   const content = () => {
     if (renderer.failure) return <Failure title="Renderer not connected" message={renderer.failure} />
-    if (!init || !model) return <div className="pk-waiting" aria-busy="true" />
+    if (!init || !model || !presence) return <div className="pk-waiting" aria-busy="true" />
     if (model.model instanceof Error) return <Failure title="This comparison could not be presented" message={model.model.message} />
+    if (absent) {
+      return (
+        <FrameFill value={fill}>
+          <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} />
+        </FrameFill>
+      )
+    }
     return (
       <ContentAspect value={reportAspect}>
         <FrameFill value={fill}>
@@ -152,41 +202,47 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                     <PaintGate value={hold}>
                       <RendererBoundary resetKey={init} onError={onError}>
                         <LegendContext value={reportLegend}>
-                          <Renderer
-                            init={init}
-                            model={document!.model as ComparisonModel}
-                            comparing={comparing}
-                            diff={diff}
-                            comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                            pane={pane}
-                            focusRequest={focus}
-                            scope={scope}
-                            filtered={filter !== undefined}
-                            progress={position.progress}
-                            highlighting={highlighting}
-                            emphasis={emphasis}
-                            direction={position.direction}
-                            schedule={schedule}
-                            rendererName={init.projection.renderer}
-                            selectedId={selected}
-                            hoveredId={renderer.hovered}
-                            onSelect={onSelect}
-                            onOpen={onOpen}
-                            reportSteps={reportSteps}
-                            controls={controls}
-                            declareControls={declareControls}
-                            setControl={setControl}
-                            onAction={onAction}
-                            reportLegend={reportLegend}
-                            declareNouns={declareNouns}
-                            options={renderer.options}
-                            viewport={renderer.viewport}
-                            reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                            locale={renderer.environment?.locale ?? init.locale}
-                            colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                            environment={environment!}
-                            requestDocument={requestDocument}
-                          />
+                          <KindNouns value={nouns}>
+                            <TouchedRows value={touched}>
+                              <Renderer
+                                init={init}
+                                model={document!.model as ComparisonModel}
+                                comparing={comparing}
+                                diff={diff}
+                                comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                                pane={pane}
+                                focusRequest={focus}
+                                scope={scope}
+                                filtered={filter !== undefined}
+                                presence={presence}
+                                progress={position.progress}
+                                highlighting={highlighting}
+                                emphasis={emphasis}
+                                sign={sign}
+                                direction={position.direction}
+                                schedule={schedule}
+                                rendererName={init.projection.renderer}
+                                selectedId={selected}
+                                hoveredId={renderer.hovered}
+                                onSelect={onSelect}
+                                onOpen={onOpen}
+                                reportSteps={reportSteps}
+                                controls={controls}
+                                declareControls={declareControls}
+                                setControl={setControl}
+                                onAction={onAction}
+                                reportLegend={reportLegend}
+                                declareNouns={declareNouns}
+                                options={renderer.options}
+                                viewport={renderer.viewport}
+                                reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                                locale={renderer.environment?.locale ?? init.locale}
+                                colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                                environment={environment!}
+                                requestDocument={requestDocument}
+                              />
+                            </TouchedRows>
+                          </KindNouns>
                         </LegendContext>
                       </RendererBoundary>
                     </PaintGate>
@@ -208,6 +264,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       data-fill={filling ? '' : undefined}
       data-mode={init?.mode}
       data-comparison-mode={diff ? 'diff' : undefined}
+      data-pane={held}
       data-progress={init ? position.progress : undefined}
       data-highlighting={init ? position.highlighting : undefined}
       data-scope={scope ? 'changes' : undefined}
@@ -218,12 +275,23 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <DiffEmphasis value={diff ? highlighting : undefined}>{content()}</DiffEmphasis>
+            <HeldPane value={held}>
+              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
+            </HeldPane>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>
     </div>
   )
+}
+
+/** The height an absent revision's state asks a host that sizes its frame to the content for, CSS px. */
+const absentHeight = 320
+
+/** An absent revision's state, filling the frame so it sits centred in a pane as tall as the other. */
+function AbsentPane(props: ComponentProps<typeof AbsentDomain>) {
+  useFrameFill(absentHeight)
+  return <AbsentDomain {...props} />
 }
 
 function Failure({title, message}: {title: string; message: string}) {

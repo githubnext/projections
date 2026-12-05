@@ -17,7 +17,7 @@ fn case(name: &str, side: &str) -> Value {
     let inputs: Value = serde_json::from_str(&fs::read_to_string(directory.join("inputs.json")).unwrap()).unwrap();
     let root = directory.join(side).canonicalize().unwrap();
     let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
-    let extraction = collect(&testing::context(&root, definition)).unwrap();
+    let extraction = testing::extract(&testing::context(&root, definition), collect).unwrap();
     golden(&directory.join(format!("{side}.expected.json")), &extraction);
     let request = json!({"version": 0, "operation": "normalize", "extraction": extraction});
     let response = projections_engine::handle(request.to_string().as_bytes());
@@ -142,6 +142,17 @@ fn a_release_matrix_lists_its_targets_by_include_alone() {
 }
 
 #[test]
+fn an_include_entry_beside_a_grid_adds_a_run_of_its_own() {
+    case("include", "before");
+    let after = case("include", "after");
+    let runs = entity(&after, "job:test")["data"]["matrix"]["runs"].as_array().unwrap().clone();
+    assert_eq!(runs.len(), 5);
+    let added: Vec<&Value> = runs.iter().filter(|run| run["added"] == true).collect();
+    assert_eq!(added.len(), 1, "{runs:?}");
+    assert_eq!(added[0]["values"]["node"], 24);
+}
+
+#[test]
 fn a_wide_workflow_loses_two_of_its_parallel_jobs() {
     let before = case("wide", "before");
     let after = case("wide", "after");
@@ -167,4 +178,18 @@ fn a_workflow_of_many_jobs_gains_one() {
             .count()
     };
     assert_eq!((jobs("before"), jobs("after")), (21, 22));
+}
+
+#[test]
+fn a_revision_without_the_workflow_has_no_jobs_and_names_it_missing() {
+    // The fixtures directory has no `.github`: a revision from before the workflow was added.
+    let inputs = json!({"workflowPath": ".github/workflows/delivery.yml"});
+    let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
+    let extraction = testing::extract(&testing::context(&fixtures().canonicalize().unwrap(), definition), collect).unwrap();
+    golden(&fixtures().join("delivery/absent.expected.json"), &extraction);
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["entities"], json!([]));
+    assert_eq!(extraction["missingInputs"], json!([".github/workflows/delivery.yml"]));
+    let request = json!({"version": 0, "operation": "normalize", "extraction": extraction});
+    assert_eq!(projections_engine::handle(request.to_string().as_bytes())["ok"], true);
 }

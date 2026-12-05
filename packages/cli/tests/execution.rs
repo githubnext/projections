@@ -1204,7 +1204,8 @@ fn a_comparison_across_the_commit_that_adds_a_declared_input_shows_it_added_with
     assert!(output.status.success(), "{output:?}");
     let document: Value = serde_json::from_slice(&output.stdout).unwrap();
     let notice = format!(
-        "`packages/api/prisma/schema.prisma` doesn't exist at `{}`, so its contents show as added.",
+        "`packages/api/prisma/schema.prisma` is new at `{}`: it doesn't exist at `{}`, so everything in it shows as added.",
+        short(&second),
         short(&first)
     );
     assert_eq!(document["notices"], json!([notice]));
@@ -1224,8 +1225,9 @@ fn a_comparison_across_the_commit_that_adds_a_declared_input_shows_it_added_with
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(
         text.contains(&format!(
-            "Note: `packages/api/prisma/schema.prisma` doesn't exist at `{}`, so its contents show as removed.",
-            short(&first)
+            "Note: `packages/api/prisma/schema.prisma` is removed at `{}`: it exists at `{}`, so everything in it shows as removed.",
+            short(&first),
+            short(&second)
         )),
         "{text}"
     );

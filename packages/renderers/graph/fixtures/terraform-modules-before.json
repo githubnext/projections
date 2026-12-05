@@ -1037,6 +1037,7 @@
     "source": "Terraform configuration (.tf files)",
     "unresolvedReferences": 0
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

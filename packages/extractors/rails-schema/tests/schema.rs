@@ -633,7 +633,11 @@ fn follows_the_applications_schema_format_when_it_keeps_both_files() {
     let sources = |files: &[&str]| {
         let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
         let cx = testing::context(root.path(), definition).with_files(files.iter().map(|f| f.to_string()).collect());
-        collect(&cx).unwrap()["metadata"]["sources"].clone()
+        // Discovered schema files are the subject; the format the application doesn't use isn't missing.
+        let extraction = testing::extract(&cx, collect).unwrap();
+        assert_eq!(extraction["presence"], "present");
+        assert!(extraction.get("missingInputs").is_none(), "{extraction}");
+        extraction["metadata"]["sources"].clone()
     };
     let both = ["config/application.rb", "db/schema.rb", "db/structure.sql"];
     // Without a format it can read, schema.rb.

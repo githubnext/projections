@@ -63,7 +63,8 @@ projections explore [OPTIONS]
 |---|---|
 | `--list` | Print only the candidates. |
 | `--sweep` | Try the candidates (and the projections already adopted) on recent changes and print what each shows. |
-| `-p, --projection <ID>` | With --sweep, the projections to try. Default: the candidates and adopted projections. Repeatable. |
+| `-p, --projection <ID>` | With --sweep, the projections to try. Default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates. Repeatable. |
+| `--all` | With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the swept changes touched most. |
 | `--last <N>` | The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100). Default: `20`. |
 | `--since <DATE\|DURATION>` | Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 changes may span only hours. |
 | `--concurrency <N>` | Extractor processes to run at once. Default: `2`. |
@@ -242,14 +243,14 @@ projections show [OPTIONS] [REVISION]
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
 | `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
 | `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
-| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
+| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |
-| `--width <WIDTH>` | Viewport width in CSS pixels. Default: `1280`. |
+| `--width <WIDTH>` | Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off. |
 | `--height <HEIGHT>` | Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card whose content is taller grows to fit it, up to 4096 CSS and 8192 device pixels. |
 | `--scale <SCALE>` | Device pixels per CSS pixel; 2 for high-density displays. Default: `1`. |
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
-| `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; `all` — Everything. |
+| `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
 | `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
@@ -403,7 +404,7 @@ projections view screenshot [OPTIONS] --out <FILE>
 | `--theme <THEME>` | . Default: the page's. One of `light`, `dark`. |
 | `--width <WIDTH>` | Viewport width in CSS pixels. Default: the page's, else 1280. |
 | `--height <HEIGHT>` | Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content. Default: the page's, else 800. |
-| `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice. One of: `changes` — A comparison's changed items and the relationships between them; `all` — Everything. |
+| `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
 | `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--scenario <ID>` | A scenario from the projection's renderer scenarios, rendered instead of revisions. Default: the viewer's, when it shows one and no revisions are given. |
@@ -497,14 +498,14 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
 | `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
 | `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
-| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
+| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |
-| `--width <WIDTH>` | Viewport width in CSS pixels. Default: `1280`. |
+| `--width <WIDTH>` | Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off. |
 | `--height <HEIGHT>` | Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card whose content is taller grows to fit it, up to 4096 CSS and 8192 device pixels. |
 | `--scale <SCALE>` | Device pixels per CSS pixel; 2 for high-density displays. Default: `1`. |
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
-| `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; `all` — Everything. |
+| `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
 | `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |

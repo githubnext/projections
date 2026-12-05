@@ -69,7 +69,7 @@ fn extract(cx: &Context) -> Result<Value> {
     let (root, definition) = (cx.root(), cx.definition());
     let document = if definition["inputs"].get("planJsonPath").is_some() {
         let file = input(definition, "planJsonPath", None)?;
-        if !cx.input_exists(file)? {
+        if !cx.subject_exists(file)? {
             return infrastructure(&ABSENT);
         }
         read_json(root, file)?

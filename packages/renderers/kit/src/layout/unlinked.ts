@@ -61,8 +61,8 @@ interface Place {
  * while its relationships come and go. The rest, like the sources they are, go in the earliest layer (beside the
  * roots), next to a card: each later layer costs a third of growing the layout by a row of cards, so they fill the
  * first layer's room, or grow it a little, and many form a block up to three layers wide past the end across the
- * flow. A card a little off the column of a card in another layer moves onto it where it fits (`alignColumns`). They
- * take their places in reading order. Returns where each unlinked card goes and the layout's new size.
+ * flow; laid out by depth (`GraphLayoutOptions.layering`), only the first layer. A card a little off the column of a
+ * card in another layer moves onto it where it fits (`alignColumns`). They take their places in reading order. Returns where each unlinked card goes and the layout's new size.
  */
 export function placeUnlinked(
   input: ElkInput,
@@ -90,13 +90,16 @@ export function placeUnlinked(
   const placed = new Map<string, Box>()
   const own = new Map<string, Block>()
   const target = relativeHints(input, boxes)
+  // By depth, a card with no relationships is a source: in the first layer, unless a hint places it.
+  const sources = input.layering === 'depth' ? slots.slice(0, 1) : slots
   // With nothing else laid out, the cards make a grid as many layers wide as it has lines.
-  const grid = !input.laid.length && !hinted.length ? slots.length : 0
+  const grid = !input.laid.length && !hinted.length ? sources.length : 0
   for (const [index, id] of [...hinted, ...rest].entries()) {
     const card = sizes.get(id)!
+    const hint = target(id)
     const best = grid
       ? gridPlace(axes, slots, placed, rest, index, grid, columns)
-      : bestPlace(input, axes, slots, blocks, extent, card, target(id), columns)
+      : bestPlace(input, axes, hint ? slots : sources, blocks, extent, card, hint, columns)
     const box = {...card, [flow]: best.flow, [across]: best.across} as Box
     placed.set(id, box)
     const block = {flow: span(box[flow], box[flow] + box[depth]), across: span(box[across], box[across] + box[breadth]), card: true}

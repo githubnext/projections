@@ -82,6 +82,12 @@ fn native_django_registry_includes_implicit_objects_stable_moves_and_meaningful_
     );
     let mut wrong = input.clone();
     wrong["settings"] = json!("not_real_settings");
-    let error = collect(&wrong).unwrap_err();
-    assert!(format!("{error:#}").contains("not_real_settings"), "{error:#}");
+    // A settings module the revision has no file for: the schema is absent, and Python never runs.
+    let absent = collect(&wrong).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert_eq!(absent["entities"], json!([]));
+    assert_eq!(
+        absent["missingInputs"],
+        json!(["**/not_real_settings.py", "**/not_real_settings/__init__.py"])
+    );
 }

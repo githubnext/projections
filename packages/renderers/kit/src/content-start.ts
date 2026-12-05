@@ -32,6 +32,12 @@ export interface ContentBox {
  * side of the content (cards placed beside it, or another moment of a transition, widen the bounds). A row too wide
  * for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left.
  *
+ * `align: 'top-left'` opens on the drawing's top left instead: the leftmost box's left side and the top of the topmost
+ * box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
+ * column across (a graph laid out left to right), whose top row is usually in a middle column: `'left'` would open
+ * on that row with the first columns past the view's left edge. So a first column far down a tall drawing never
+ * opens on empty canvas above it. Neither edge cuts a box the view reaches, as none starts before them.
+ *
  * `clear` keeps that many more CSS px clear at the view's left, beside `margin`, reaching into the padding: content
  * drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
  * the view's edge, on the host's column.
@@ -41,13 +47,24 @@ export function contentStart(
   bounds: ContentBox,
   inset: number | {x: number; y: number; top?: number} = 0,
   margin = 12,
-  align: 'left' | 'centre' = 'left',
+  align: 'left' | 'centre' | 'top-left' = 'left',
   clear = 0,
 ): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {
   if (!boxes.length) return () => ({left: 0, top: 0})
   const pad = typeof inset === 'number' ? {x: inset, y: inset} : inset
   const above = typeof inset === 'number' ? inset : (inset.top ?? inset.y)
   const top = Math.min(...boxes.map(box => box.y))
+  if (align === 'top-left') {
+    const leftmost = Math.min(...boxes.map(box => box.x))
+    return ({scale, width = 0}) => {
+      if (!scale) return {left: 0, top: 0}
+      const x = Math.max(bounds.x - Math.min(pad.x, clear) / scale, leftmost - margin - clear / scale)
+      const span = width ? width / scale : Infinity
+      const reached = boxes.filter(box => box.x < x + span && box.x + box.width > x)
+      const y = Math.max(bounds.y, Math.min(...(reached.length ? reached : boxes).map(box => box.y)) - margin)
+      return {left: (x - bounds.x) * scale + pad.x, top: (y - bounds.y) * scale + above}
+    }
+  }
   const band = Math.min(...boxes.map(box => box.height))
   const row = boxes.filter(box => box.y <= top + band)
   const first = row.reduce((leftmost, box) => (box.x < leftmost.x ? box : leftmost))

@@ -22,7 +22,8 @@ async function open(page: Page, request: {comparison: Comparison; mode: 'diff' |
     ...(request.view ? {options: {view: request.view}} : {}),
     ...(request.mode === 'diff'
       ? {comparisonMode: 'diff' as const}
-      : {comparisonMode: 'side-by-side' as const, progress: request.mode === 'before' ? 0 : 1}),
+      : // As a host presents side by side: a held pane at its endpoint.
+        {comparisonMode: 'side-by-side' as const, progress: request.mode === 'before' ? 0 : 1, pane: request.mode}),
   })
 }
 

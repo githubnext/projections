@@ -55,6 +55,7 @@ impl Runner {
             check: None,
             prepared: Vec::new(),
             build_outputs: Vec::new(),
+            install_failed: false,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

@@ -87,11 +87,14 @@ pub fn collect(cx: &Context) -> Result<Value> {
         nodes.push(json!({"id":format!("output:{id}"),"kind":"output","label":label,
             "data":{"text":output,"presentation":presentation},"confidence":"authoritative"}));
     }
-    Ok(extraction(
+    let mut extraction = extraction(
         "graph/v0",
         nodes,
         vec![],
         Some(json!({"source":"CLI stdout",
         "limitations":["Command output may depend on external state or tool versions; run in a pinned, trusted environment."]})),
-    ))
+    );
+    // What the commands print is what it describes: always present, even when empty.
+    extraction["presence"] = json!("present");
+    Ok(extraction)
 }

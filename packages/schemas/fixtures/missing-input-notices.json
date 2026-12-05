@@ -1,0 +1,872 @@
+{
+  "version": 0,
+  "description": "The notices for declared inputs a revision lacks (`missingInputs`), which the CLI (packages/cli/src/artifact/comparison.rs) and the Inspector (packages/host/inspector/src/notices.ts) word alike, reading presence through the engine's `presence_change` and its TypeScript mirror `presenceChange`. A reported `presence` wins; an extraction that omits it is inferred absent when it records missing inputs and holds no items. Absent before and present after, the change adds the subject; present before and absent after, it removes it. Each comparison expects its presence change and notices; each extraction its presence and notice (null for none).",
+  "comparisons": [
+    {
+      "id": "workflow-added",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`.github/workflows/v2-router.yml` is new at `d0c4770e`: it doesn't exist at `2749e6e7`, so everything in it shows as added."
+      ]
+    },
+    {
+      "id": "workflow-removed",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "5b1e0c2a9988776655443322110099887766aabb",
+            "commit": "5b1e0c2a9988776655443322110099887766aabb",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "removed",
+      "notices": [
+        "`.github/workflows/v2-router.yml` is removed at `5b1e0c2a`: it exists at `d0c4770e`, so everything in it shows as removed."
+      ]
+    },
+    {
+      "id": "absent-on-both",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "5b1e0c2a9988776655443322110099887766aabb",
+            "commit": "5b1e0c2a9988776655443322110099887766aabb",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "absent",
+      "notices": [
+        "`.github/workflows/v2-router.yml` doesn't exist at `2749e6e7` or `5b1e0c2a`, so there is nothing of it to compare."
+      ]
+    },
+    {
+      "id": "several-added",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "a.yml",
+            "b.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`a.yml` and `b.yml` are new at `d0c4770e`: they don't exist at `2749e6e7`, so everything in them shows as added."
+      ]
+    },
+    {
+      "id": "added-and-missing-on-both",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "a.yml",
+            "b.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": [],
+          "missingInputs": [
+            "b.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`a.yml` is new at `d0c4770e`: it doesn't exist at `2749e6e7`, so everything in it shows as added.",
+        "`b.yml` doesn't exist at `2749e6e7` or `d0c4770e`, so there is nothing of it to compare."
+      ]
+    },
+    {
+      "id": "auxiliary-missing-before",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": [],
+          "missingInputs": [
+            "values.yaml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notices": [
+        "`values.yaml` doesn't exist at `2749e6e7`, so its contents show as added."
+      ]
+    },
+    {
+      "id": "auxiliary-missing-after",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": [],
+          "missingInputs": [
+            "values.yaml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notices": [
+        "`values.yaml` doesn't exist at `d0c4770e`, so its contents show as removed."
+      ]
+    },
+    {
+      "id": "absent-before-and-auxiliary-missing-after",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": [],
+          "missingInputs": [
+            "values.yaml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`.github/workflows/v2-router.yml` is new at `d0c4770e`: it doesn't exist at `2749e6e7`, so everything in it shows as added.",
+        "`values.yaml` doesn't exist at `d0c4770e`, so its contents show as removed."
+      ]
+    },
+    {
+      "id": "added-in-the-working-tree",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "working-tree"
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`.github/workflows/v2-router.yml` is new at the working tree: it doesn't exist at `2749e6e7`, so everything in it shows as added."
+      ]
+    },
+    {
+      "id": "reported-presence-wins",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "policies/*.yaml"
+          ],
+          "presence": "present"
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notices": [
+        "`policies/*.yaml` doesn't exist at `2749e6e7`, so its contents show as added."
+      ]
+    },
+    {
+      "id": "reported-absent-before",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ],
+          "presence": "absent"
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": [],
+          "presence": "present"
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`.github/workflows/v2-router.yml` is new at `d0c4770e`: it doesn't exist at `2749e6e7`, so everything in it shows as added."
+      ]
+    },
+    {
+      "id": "empty-and-unreported",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "unknown",
+      "notices": []
+    },
+    {
+      "id": "nothing-missing",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notices": []
+    }
+  ],
+  "extractions": [
+    {
+      "id": "absent",
+      "document": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "absent",
+      "notice": "Projection `ci` has nothing to show at `2749e6e7`: `.github/workflows/v2-router.yml` doesn't exist there."
+    },
+    {
+      "id": "auxiliary-missing",
+      "document": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": [],
+          "missingInputs": [
+            "values.yaml"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notice": "`values.yaml` doesn't exist at `2749e6e7`, so its contents aren't shown."
+    },
+    {
+      "id": "many-missing",
+      "document": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f"
+          ]
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "absent",
+      "notice": "Projection `ci` has nothing to show at `2749e6e7`: `a`, `b`, `c`, `d`, `e` and 1 more don't exist there."
+    },
+    {
+      "id": "reported-absent",
+      "document": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ],
+          "presence": "absent"
+        },
+        "provenance": {
+          "revision": {
+            "kind": "working-tree"
+          }
+        }
+      },
+      "presence": "absent",
+      "notice": "Projection `ci` has nothing to show at the working tree: `.github/workflows/v2-router.yml` doesn't exist there."
+    },
+    {
+      "id": "nothing-missing",
+      "document": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "present",
+      "notice": null
+    }
+  ]
+}

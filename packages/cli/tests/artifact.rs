@@ -610,3 +610,39 @@ fn rules_comparators_run_in_the_embedded_interpreter_and_are_validated() {
     );
     error_contains(compare_extractions_with(&before, &after, Some(b"format: \xff")), "UTF-8");
 }
+
+#[test]
+fn missing_input_notices_and_presence_match_the_shared_cases() {
+    let cases: Value = serde_json::from_str(include_str!("../../schemas/fixtures/missing-input-notices.json")).unwrap();
+    for case in cases["comparisons"].as_array().unwrap() {
+        let (before, after) = (&case["before"], &case["after"]);
+        let presence = projections_engine::presence_change(&before["extraction"], &after["extraction"])
+            .unwrap()
+            .change
+            .name();
+        assert_eq!(presence, case["presence"], "{}", case["id"]);
+        assert_eq!(
+            json!(projections_cli::artifact::missing_input_notices(before, after)),
+            case["notices"],
+            "{}",
+            case["id"]
+        );
+    }
+    for case in cases["extractions"].as_array().unwrap() {
+        let document = &case["document"];
+        let side = projections_engine::presence::read_side(&document["extraction"], "/extraction").unwrap();
+        assert_eq!(side.presence.name(), case["presence"], "{}", case["id"]);
+        let presence = if projections_cli::artifact::subject_absent(document) {
+            "absent"
+        } else {
+            side.presence.name()
+        };
+        assert_eq!(presence, case["presence"], "{}", case["id"]);
+        assert_eq!(
+            json!(projections_cli::artifact::missing_input_notice(document)),
+            case["notice"],
+            "{}",
+            case["id"]
+        );
+    }
+}

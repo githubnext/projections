@@ -81,7 +81,10 @@ pub fn collect(cx: &Context) -> Result<Value> {
             "repository-map exceeds the 10,000-node state limit; narrow it with inputs.include or inputs.exclude globs"
         );
     }
-    Ok(extraction("graph/v0", nodes, edges, None))
+    let mut extraction = extraction("graph/v0", nodes, edges, None);
+    // The repository is what it describes, so it is always present.
+    extraction["presence"] = json!("present");
+    Ok(extraction)
 }
 
 /// Lines in a text file: newline-terminated lines plus a final unterminated one.

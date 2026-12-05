@@ -80,6 +80,41 @@ export const ConformanceSchema = Closed({
   ),
 })
 
+const NoticeDocument = Type.Object(
+  {projection: Type.Object({id: Id}), extraction: Type.Object({}), provenance: Type.Object({revision: Type.Object({})})},
+  {description: "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."},
+)
+
+/**
+ * `packages/schemas/fixtures/missing-input-notices.json`: the notices for declared inputs a revision lacks, and where
+ * what the projection describes exists, which the CLI (`artifact::missing_input_notices`) and the Inspector
+ * (`notices.ts`, with `presenceChange` from this package) must word and infer alike. A comparison expects its
+ * `presence` change and `notices`; one extraction its `presence` and `notice`, or `null` for none.
+ */
+export const MissingInputNoticesSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  comparisons: Type.Array(
+    Closed({
+      id: Id,
+      before: NoticeDocument,
+      after: NoticeDocument,
+      presence: Type.Enum(['added', 'removed', 'absent', 'present', 'unknown']),
+      notices: Type.Array(Text),
+    }),
+    {minItems: 1},
+  ),
+  extractions: Type.Array(
+    Closed({
+      id: Id,
+      document: NoticeDocument,
+      presence: Type.Enum(['absent', 'present', 'unknown']),
+      notice: Type.Union([Text, Type.Null()]),
+    }),
+    {minItems: 1},
+  ),
+})
+
 /**
  * `packages/schemas/fixtures/extractor-helpers.json`: the cases the Python and Node extractor helpers must agree on.
  * Each reads `stdin` (deliberately any JSON, valid requests or not) or `stdinText`, with `files` written to a fresh

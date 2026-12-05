@@ -46,6 +46,7 @@ registry!(
     projections_extractor_nuget_dependencies,
     projections_extractor_bundler_dependencies,
     projections_extractor_go_dependencies,
+    projections_extractor_mix_dependencies,
     projections_extractor_terraform_infrastructure,
     projections_extractor_terraform_modules,
     projections_extractor_azure_what_if,

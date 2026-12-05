@@ -1573,6 +1573,7 @@ dependencies = [
  "projections-extractor-github-agentic-workflows",
  "projections-extractor-go-dependencies",
  "projections-extractor-go-public-api",
+ "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
  "projections-extractor-openrewrite-data-tables",
@@ -1708,6 +1709,15 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-support"
+version = "0.3.3"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-mix-dependencies"
 version = "0.3.3"
 dependencies = [
  "anyhow",

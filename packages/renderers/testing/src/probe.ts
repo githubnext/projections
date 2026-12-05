@@ -3,7 +3,9 @@
  * every renderer document it serves, so the checks can measure what the
  * renderer painted. The host connects with `{projectionsProbe: 0, type:
  * 'connect'}` and a transferred MessagePort; requests and replies travel only
- * on that port, never on the window the renderer protocol uses.
+ * on that port, never on the window the renderer protocol uses. A host that
+ * connects with `layouts: true` also keeps the layouts the renderer shares
+ * (`SharedLayouts`), so a check run lays out each picture once.
  */
 import {
   affordanceFailures,
@@ -41,7 +43,7 @@ import {
   styleSystem,
   visibleEntities,
 } from './measure.js'
-import type {ProbeCall} from './types.js'
+import type {ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 
 const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   samples: () => entitySamples(),
@@ -81,10 +83,42 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   paneMarks: () => paneMarks(),
 }
 
+declare global {
+  var projectionsLayouts: SharedLayouts | undefined
+}
+
+/** Asks the host for the layouts it keeps, over the probe's port, and answers `get`s with what it sends back. */
+function shareLayouts(port: MessagePort): (answer: ProbeLayoutAnswer) => void {
+  const waiting = new Map<number, (value: unknown) => void>()
+  let next = 1
+  const send = (request: ProbeLayoutRequest) => port.postMessage(request)
+  const layouts: SharedLayouts = {
+    get: key =>
+      new Promise(resolve => {
+        const id = next++
+        waiting.set(id, resolve)
+        send({layouts: 'get', id, key})
+      }),
+    set: (key, value) => {
+      try {
+        send({layouts: 'set', key, value})
+      } catch {
+        // A layout that can't be copied is not shared; the renderer still has it.
+      }
+    },
+  }
+  globalThis.projectionsLayouts = layouts
+  return answer => {
+    waiting.get(answer.id)?.(answer.value)
+    waiting.delete(answer.id)
+  }
+}
+
 addEventListener('message', event => {
-  const data = event.data as {projectionsProbe?: unknown; type?: unknown} | null
+  const data = event.data as {projectionsProbe?: unknown; type?: unknown; layouts?: unknown} | null
   if (event.source !== parent || data?.projectionsProbe !== 0 || data.type !== 'connect' || !event.ports[0]) return
   const port = event.ports[0]
+  const answered = data.layouts === true ? shareLayouts(port) : undefined
   const answer = async (request: {id: number; call: unknown; args?: unknown}) => {
     try {
       const call =
@@ -95,8 +129,9 @@ addEventListener('message', event => {
       port.postMessage({id: request.id, error: error instanceof Error ? error.message : String(error)})
     }
   }
-  port.addEventListener('message', ({data: request}: MessageEvent<{id: number; call: unknown; args?: unknown}>) => {
-    void answer(request)
+  port.addEventListener('message', ({data: request}: MessageEvent<{id: number; call: unknown; args?: unknown} | ProbeLayoutAnswer>) => {
+    if ('layouts' in request) answered?.(request)
+    else void answer(request)
   })
   // Listening with addEventListener, unlike onmessage, needs the port started.
   port.start()

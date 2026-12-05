@@ -14,18 +14,21 @@ use std::path::Path;
 use super::{EXAMPLES, candidate, slug};
 
 mod entries;
+mod group;
 mod imports;
 mod plan;
 pub(super) mod tsconfig;
 mod versions;
 
+use group::{Proposed, group};
 use imports::{placeholder_module, unbuilt, workspace_packages};
 use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
 /// The proposals for `files` (paths relative to the project in the repository at `root`), which the descriptor's
-/// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too.
+/// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too. The
+/// packages' proposals, those that can share one picture as one ([`group`]).
 pub(super) fn candidates(
     root: &Path,
     descriptor: &Value,
@@ -35,6 +38,32 @@ pub(super) fn candidates(
     pattern: &str,
     count: usize,
 ) -> Vec<Value> {
+    let project = crate::project::directory(root);
+    let (proposed, empty) = packages(root, descriptor, files, tracked, authored);
+    let mut found = group(descriptor, proposed);
+    if found.is_empty() && empty == 0 {
+        let basis = json!({
+            "pattern": pattern,
+            "count": count,
+            "examples": files
+                .iter()
+                .filter(|file| file.rsplit('/').next().is_some_and(|name| name.starts_with("tsconfig") && name.ends_with(".json")))
+                .take(EXAMPLES)
+                .collect::<Vec<_>>(),
+        });
+        let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
+        let mut needs = vec![json!({"kind": "configuration", "message":
+            "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"})];
+        needs.extend(installed(&project, ""));
+        proposal["needs"] = json!(needs);
+        found.push(proposal);
+    }
+    found
+}
+
+/// Each package's own proposal: one per package that declares its public API beside a tsconfig; and how many packages
+/// were left out because their entry points export nothing.
+fn packages(root: &Path, descriptor: &Value, files: &[String], tracked: &[String], authored: &[&Value]) -> (Vec<Proposed>, usize) {
     let project = crate::project::directory(root);
     let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
@@ -46,7 +75,7 @@ pub(super) fn candidates(
     let workspace = workspace_packages(&project, &manifests);
     // Packages left out because their entry points export nothing: the repository has an API, just none to read.
     let mut empty = 0;
-    let mut found: Vec<Value> = manifests
+    let found: Vec<Proposed> = manifests
         .into_iter()
         .filter_map(|manifest| {
             let directory = manifest.strip_suffix("package.json").unwrap_or_default().trim_end_matches('/');
@@ -85,37 +114,24 @@ pub(super) fn candidates(
             definition["inputs"] = plan.inputs;
             definition["execution"]["timeoutMs"] = json!(timeout(plan.sources));
             let tsconfig = definition["inputs"]["tsconfig"].clone();
-            let adopted = authored
-                .iter()
-                .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && item["inputs"]["tsconfig"] == tsconfig))
-                .and_then(|item| item["id"].as_str());
-            let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest});
+            // As `named::recount` counts it, before grouping, so an adopted package keeps its own proposal.
+            let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
+            let adopted = adopted.as_str();
+            let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest, "project": directory});
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory));
             needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
             proposal["needs"] = json!(needs);
-            Some(proposal)
+            Some(Proposed {
+                proposal,
+                name: name.to_owned(),
+                entries: plan.subpaths,
+                sources: plan.sources,
+            })
         })
         .collect();
-    if found.is_empty() && empty == 0 {
-        let basis = json!({
-            "pattern": pattern,
-            "count": count,
-            "examples": files
-                .iter()
-                .filter(|file| file.rsplit('/').next().is_some_and(|name| name.starts_with("tsconfig") && name.ends_with(".json")))
-                .take(EXAMPLES)
-                .collect::<Vec<_>>(),
-        });
-        let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
-        let mut needs = vec![json!({"kind": "configuration", "message":
-            "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"})];
-        needs.extend(installed(&project, ""));
-        proposal["needs"] = json!(needs);
-        found.push(proposal);
-    }
-    found
+    (found, empty)
 }
 
 /// The repository's packages that another of its packages depends on, in any kind of dependency: names a workspace
@@ -352,7 +368,7 @@ mod tests {
     }
 
     /// A repository of `files` (path and text) in a temporary directory, with TypeScript installed.
-    fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, Vec<String>) {
+    pub(super) fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, Vec<String>) {
         let root = tempfile::tempdir().unwrap();
         for (path, text) in files
             .iter()
@@ -366,15 +382,24 @@ mod tests {
         (root, listed)
     }
 
-    fn proposals(root: &Path, files: &[String]) -> Vec<Value> {
-        let descriptor = crate::extractors::catalog()["extractors"]
+    pub(super) fn descriptor() -> Value {
+        crate::extractors::catalog()["extractors"]
             .as_array()
             .unwrap()
             .iter()
             .find(|item| item["id"] == EXTRACTOR)
             .unwrap()
-            .clone();
-        candidates(root, &descriptor, files, files, &[], "**/tsconfig.json", 1)
+            .clone()
+    }
+
+    /// Each package's own proposal, before [`group`] makes those that can share one picture one; else the extractor's
+    /// own proposal, as [`candidates`] makes it.
+    fn proposals(root: &Path, files: &[String]) -> Vec<Value> {
+        let (proposed, empty) = packages(root, &descriptor(), files, files, &[]);
+        if proposed.is_empty() && empty == 0 {
+            return candidates(root, &descriptor(), files, files, &[], "**/tsconfig.json", 1);
+        }
+        proposed.into_iter().map(|item| item.proposal).collect()
     }
 
     #[test]
@@ -870,15 +895,8 @@ mod tests {
         let mut committed = files.clone();
         committed.push("packages/core/dist/index.d.ts".to_owned());
         assert_eq!(sdk(proposals(root.path(), &committed))["needs"], json!([]));
-        let descriptor = crate::extractors::catalog()["extractors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|item| item["id"] == EXTRACTOR)
-            .unwrap()
-            .clone();
-        let generated = candidates(root.path(), &descriptor, &files, &committed, &[], "**/tsconfig.json", 1);
-        assert_eq!(sdk(generated)["needs"], json!([]));
+        let (generated, _) = packages(root.path(), &descriptor(), &files, &committed, &[]);
+        assert_eq!(sdk(generated.into_iter().map(|item| item.proposal).collect())["needs"], json!([]));
     }
 
     #[test]

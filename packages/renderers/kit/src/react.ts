@@ -23,6 +23,7 @@ export {
 } from './react/shell/frame.js'
 export * from './react/select-control.js'
 export * from './react/components.js'
+export * from './react/absent.js'
 export * from './react/shared-scale.js'
 export * from './react/categories.js'
 export * from './react/chip.js'

@@ -22,6 +22,10 @@
       "types": "./dist/playwright/workbench.d.ts",
       "import": "./dist/playwright/workbench.js"
     },
+    "./webkit-wasm": {
+      "types": "./dist/playwright/webkit-wasm.d.ts",
+      "import": "./dist/playwright/webkit-wasm.js"
+    },
     "./probe": "./dist/probe.js",
     "./package.json": "./package.json"
   },

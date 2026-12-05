@@ -133,6 +133,7 @@
     ],
     "workflows": 1
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [],
   "schema": "architecture/v0",

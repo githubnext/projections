@@ -12,6 +12,7 @@ import {
   type LayoutNode,
 } from '@githubnext/projections-renderer-kit'
 import {
+  AbsentDomain,
   EmptyDomain,
   useCoveredPadding,
   useFitScale,
@@ -22,7 +23,7 @@ import {
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {sideAbsent, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
@@ -32,6 +33,9 @@ import {Arrows, linkChange, type Link} from './arrows.js'
 import {useCardSizes, useStagePadding, type Size, type Style} from './stage.js'
 import {straighten} from './straighten.js'
 import {changesFirst} from './order.js'
+
+/** What the projection describes, for a revision without it (`AbsentDomain`). */
+export const subjectNoun = 'workflow'
 
 /** Whether a row is drawn on this side: the diff draws both revisions. */
 const present = (row: EntityChange<unknown>, side: Side) =>
@@ -159,7 +163,14 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   }, [ready, drawnPadding, model, focus, side])
   const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
-  if (!graph.nodes.length) return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
+  if (!graph.nodes.length) {
+    // A side without the workflow file says the change adds or removes it: it isn't a workflow without jobs.
+    const shown = comparing ? (side === 'diff' ? undefined : side) : undefined
+    if (side !== 'diff' && sideAbsent(props.presence, shown)) {
+      return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
+    }
+    return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
+  }
   const place = (id: string): CSSProperties => {
     const point = ready?.layout.points.get(id)
     const size = sizes?.get(id)

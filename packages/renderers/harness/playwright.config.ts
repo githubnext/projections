@@ -1,4 +1,6 @@
+import {fileURLToPath} from 'node:url'
 import {defineConfig, devices} from '@playwright/test'
+import {webkitWasmAffected, webkitWasmRetries} from '@githubnext/projections-renderer-testing/webkit-wasm'
 
 /**
  * Runs every renderer package's browser suite: `packages/renderers/<package>/browser/*.spec.ts`.
@@ -23,11 +25,19 @@ export default defineConfig({
   // Traces only in CI: on macOS each traced WebKit run leaks about 2 GB of IOSurfaces into the kernel until reboot.
   // Locally, pass `--trace on` to one Chromium run when you need a trace.
   use: {screenshot: 'only-on-failure', trace: process.env.CI ? 'retain-on-failure' : 'off'},
+  reporter: [
+    [process.env.CI ? 'dot' : 'list'],
+    // By path: Playwright resolves a reporter with require.resolve, and the package exports it for import alone.
+    ...(webkitWasmAffected
+      ? [[fileURLToPath(import.meta.resolve('@githubnext/projections-renderer-testing/webkit-wasm'))] as [string]]
+      : []),
+  ],
   outputDir: './test-results',
   projects: [
     {name: 'chromium-desktop', use: {...devices['Desktop Chrome']}},
-    {name: 'webkit-desktop', use: {...devices['Desktop Safari'], ...webkitTrace}},
+    // WebKit on Apple silicon retries a test once, for its Wasm tier-up crash alone (webkit-wasm in the testing package).
+    {name: 'webkit-desktop', retries: webkitWasmRetries, use: {...devices['Desktop Safari'], ...webkitTrace}},
     {name: 'chromium-mobile', use: {...devices['Pixel 7']}},
-    {name: 'webkit-mobile', use: {...devices['iPhone 13'], ...webkitTrace}},
+    {name: 'webkit-mobile', retries: webkitWasmRetries, use: {...devices['iPhone 13'], ...webkitTrace}},
   ],
 })

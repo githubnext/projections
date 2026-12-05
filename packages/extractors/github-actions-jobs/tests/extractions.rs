@@ -17,7 +17,7 @@ fn case(name: &str, side: &str) -> Value {
     let inputs: Value = serde_json::from_str(&fs::read_to_string(directory.join("inputs.json")).unwrap()).unwrap();
     let root = directory.join(side).canonicalize().unwrap();
     let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
-    let extraction = collect(&testing::context(&root, definition)).unwrap();
+    let extraction = testing::extract(&testing::context(&root, definition), collect).unwrap();
     golden(&directory.join(format!("{side}.expected.json")), &extraction);
     let request = json!({"version": 0, "operation": "normalize", "extraction": extraction});
     let response = projections_engine::handle(request.to_string().as_bytes());
@@ -178,4 +178,18 @@ fn a_workflow_of_many_jobs_gains_one() {
             .count()
     };
     assert_eq!((jobs("before"), jobs("after")), (21, 22));
+}
+
+#[test]
+fn a_revision_without_the_workflow_has_no_jobs_and_names_it_missing() {
+    // The fixtures directory has no `.github`: a revision from before the workflow was added.
+    let inputs = json!({"workflowPath": ".github/workflows/delivery.yml"});
+    let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
+    let extraction = testing::extract(&testing::context(&fixtures().canonicalize().unwrap(), definition), collect).unwrap();
+    golden(&fixtures().join("delivery/absent.expected.json"), &extraction);
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["entities"], json!([]));
+    assert_eq!(extraction["missingInputs"], json!([".github/workflows/delivery.yml"]));
+    let request = json!({"version": 0, "operation": "normalize", "extraction": extraction});
+    assert_eq!(projections_engine::handle(request.to_string().as_bytes())["ok"], true);
 }

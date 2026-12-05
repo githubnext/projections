@@ -3,13 +3,39 @@ import type {LayoutEdge, GraphLayout, GraphLayoutOptions, LayoutNode} from './mo
 import {boundaryKinds} from './groups.js'
 import {layerGap, layerGapAttempts, layerGapGrowth} from './placement.js'
 import {layOut} from './lay-out.js'
+import type {Redone} from './routing.js'
 
 /** Above this many cards, a graph with boundaries grows its layer gap only once (see `layOutFitting`). */
 const compoundGrowthLimit = 80
+/** Crowding, in pixels, a layout lets be rather than grow its layer gap for. */
+const redoneAbove = 0.5
 
 // Recent layouts by input: a new step order or direction reuses them instead of laying out again.
 const recent = new Map<string, Promise<GraphLayout>>()
 const recentLimit = 24
+
+/**
+ * Layouts a host keeps across frames: the check stage's, which the check probe offers as `projectionsLayouts` so a
+ * check run lays out each picture once however many frames it loads (the renderer testing package's `SharedLayouts`).
+ * Hosts offer none.
+ */
+interface SharedLayouts {
+  get: (key: string) => Promise<GraphLayout | undefined>
+  set: (key: string, layout: GraphLayout) => void
+}
+
+declare global {
+  var projectionsLayouts: SharedLayouts | undefined
+}
+
+/** Takes the layout the host's shared layouts keep for `key`, or lays out with `fresh` and gives them it to keep. */
+async function shared(layouts: SharedLayouts, key: string, fresh: () => Promise<GraphLayout>): Promise<GraphLayout> {
+  const kept = await layouts.get(`graph-layout:${key}`)
+  if (kept) return kept
+  const layout = await fresh()
+  layouts.set(`graph-layout:${key}`, layout)
+  return layout
+}
 
 /**
  * Lays out a graph with ELK's layered algorithm: cards in layers (top to
@@ -38,7 +64,8 @@ export function layoutGraph(
   let result = recent.get(key)
   if (result) recent.delete(key)
   else {
-    result = layOutFitting(nodes, edges, options)
+    const layouts = globalThis.projectionsLayouts
+    result = layouts ? shared(layouts, key, () => layOutFitting(nodes, edges, options)) : layOutFitting(nodes, edges, options)
     // A failed layout is not remembered.
     result.catch(() => {
       if (recent.get(key) === result) recent.delete(key)
@@ -63,12 +90,15 @@ async function layOutFitting(
   // fit and whose every layout is costly, grow once; smaller ones grow as others do, so routes converging on a hub
   // each keep a track of their own rather than one shared run.
   const attempts = boundaryKinds(options.compound).length && nodes.length > compoundGrowthLimit ? 1 : layerGapAttempts
-  // A first try crowded enough to grow the gap to its widest is redone at that width whatever else its routing finds,
-  // so its routing stops there (a hub's converging routes cost most in the steps after).
-  let laid = await layOut(nodes, edges, options, gap, undefined, widest - gap)
-  for (let attempt = 0; attempt < attempts && laid.crowding > 0.5 && gap < widest; attempt++) {
+  // A try is redone, wider, when its crowding is over `redoneAbove` and there are tries and growth left. Routing stops as
+  // soon as that is certain (see `Redone`): only the try that is kept settles its hubs' converging routes, which cost
+  // most. A redone try's order, alignment and crowding, all the next one takes from it, are known by then.
+  const redone = (attempt: number): Redone | undefined =>
+    attempt < attempts && gap < widest ? {widest: widest - gap, above: redoneAbove} : undefined
+  let laid = await layOut(nodes, edges, options, gap, undefined, redone(0))
+  for (let attempt = 0; attempt < attempts && laid.crowding > redoneAbove && gap < widest; attempt++) {
     gap = Math.min(widest, gap + Math.ceil(laid.crowding / 2) * 2)
-    laid = await layOut(nodes, edges, options, gap, {...laid.plan, alignment: laid.alignment})
+    laid = await layOut(nodes, edges, options, gap, {...laid.plan, alignment: laid.alignment}, redone(attempt + 1))
   }
   if (!laid.layout) throw new Error('Graph layout stopped routing without growing its layer gap.')
   return laid.layout

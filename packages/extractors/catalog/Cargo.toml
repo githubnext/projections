@@ -41,3 +41,7 @@ projections-extractor-xcode-modules = { path = "../xcode-modules" }
 projections-extractor-typescript-public-api = { path = "../typescript-public-api" }
 projections-extractor-workspace-dependencies = { path = "../workspace-dependencies" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
+tempfile = "3"

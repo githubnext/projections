@@ -363,10 +363,22 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
   `setOptions`, `action(id)`, `setEnvironment`, `setWidth(px | null)`,
   `measure(call)` (a probe measurement in the renderer document) and `state()`
   (`{bundle, capabilities, progress, rendered, steps, selection, selections, controls, errors, rejected, …}`).
-- `checkScenario(page, inspector, key, {checks?})` returns the results;
+- `checkScenario(page, inspector, key, {checks?, shareLayouts?})` returns the
+  results. The frames a check run loads share their graph layouts through the
+  check probe, so each picture is laid out once and the frames are the same as
+  when each lays out its own; `shareLayouts: false` lays out in every frame.
   `expectScenarioToPass` asserts that none failed; `checkFailures(results)`
   formats failures. `scenarioKeys(path)` lists a file's keys, and
   `samples(n, {roundTrip})` makes evenly spaced progress values.
+
+`./webkit-wasm` works around a WebKit crash on Apple silicon: Playwright's
+WebKit sometimes runs a WebAssembly function's new optimized tier while
+JavaScriptCore is still publishing it, so the web process dies of `SIGILL` or a
+module traps where its code can't. WebKit changed that publication upstream
+after the latest build Playwright has released. `webkitWasmRetries` (1 there,
+else 0) is a WebKit project's `retries`, and its default export, a reporter,
+fails the run when a test passed only on a retry after failing any other way.
+Remove both once Playwright's WebKit includes the fix.
 
 Inside this repository, the internal workspace's browser-safe entry
 (`@githubnext/projections-renderer-testing`, which the Inspector uses) exports

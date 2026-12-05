@@ -12,7 +12,7 @@ pub(crate) fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Valu
     let terraform = input(d, "terraformPath", Some("terraform"))?.to_owned();
     if d["inputs"].get("planPath").is_some() {
         let relative = input(d, "planPath", None)?;
-        if !cx.input_exists(relative)? {
+        if !cx.subject_exists(relative)? {
             return Ok(None);
         }
         let plan = path(root, relative, false, false)?;
@@ -20,7 +20,7 @@ pub(crate) fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Valu
     }
     cx.require_trust()?;
     let relative = input(d, "directory", Some("."))?;
-    if !cx.input_exists(relative)? {
+    if !cx.subject_exists(relative)? {
         return Ok(None);
     }
     let directory = path(root, relative, false, false)?;

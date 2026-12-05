@@ -15,6 +15,7 @@ export * from './presentation/filter.js'
 export * from './presentation/context.js'
 export * from './presentation/keys.js'
 export * from './presentation/review.js'
+export * from './presentation/presence.js'
 
 /**
  * Marks an element whose text is a code identifier or symbol (a function,

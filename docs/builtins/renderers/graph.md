@@ -44,6 +44,9 @@ Built-in extractors that use it by default:
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
+| [`bundler-dependencies`](../extractors/bundler-dependencies.md)             | `dependencies`         |
+| [`go-dependencies`](../extractors/go-dependencies.md)                       | `dependencies`         |
+| [`mix-dependencies`](../extractors/mix-dependencies.md)                     | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
@@ -414,8 +417,11 @@ inside the `invoicing` module along with its new dependencies.
 
 - Default extractors:
   [`workspace-dependencies`](../extractors/workspace-dependencies.md),
-  [`cargo-dependencies`](../extractors/cargo-dependencies.md), and
-  [`nuget-dependencies`](../extractors/nuget-dependencies.md) (`dependencies`);
+  [`cargo-dependencies`](../extractors/cargo-dependencies.md),
+  [`nuget-dependencies`](../extractors/nuget-dependencies.md),
+  [`bundler-dependencies`](../extractors/bundler-dependencies.md),
+  [`go-dependencies`](../extractors/go-dependencies.md) and
+  [`mix-dependencies`](../extractors/mix-dependencies.md) (`dependencies`);
   [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
   [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);

@@ -1,7 +1,7 @@
 import type {Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {isRootEntity, membershipKinds, sideOf} from './kinds.js'
+import {isIndirect, isRootEntity, membershipKinds, sideOf} from './kinds.js'
 
 /**
  * The dependency graph of both revisions at once, by row: its dependency edges, roots and direct dependencies, and
@@ -21,10 +21,16 @@ export function dependencyGraph(model: ComparisonModel) {
   const endpoints = (row: EntityChange<Relationship>) => [...sideEndpoints(row, 'before'), ...sideEndpoints(row, 'after')]
   const out = new Map<string, Set<string>>(ids.map(id => [id, new Set()]))
   const incoming = new Set<string>()
+  // Each row's children that some revision declares, not only needs (see `isIndirect`).
+  const declared = new Map<string, Set<string>>()
   for (const row of edges) {
     for (const {from, to} of endpoints(row)) {
       out.get(from)?.add(to)
       incoming.add(to)
+    }
+    for (const side of ['before', 'after'] as const) {
+      if (!row[side] || isIndirect(row[side])) continue
+      for (const {from, to} of sideEndpoints(row, side)) declared.set(from, (declared.get(from) ?? new Set()).add(to))
     }
   }
   const children = (id: string) => [...(out.get(id) ?? [])].toSorted(compareIds)
@@ -44,7 +50,7 @@ export function dependencyGraph(model: ComparisonModel) {
   // A graph without declared roots starts from what nothing depends on.
   if (!roots.length) roots = ids.filter(id => !incoming.has(id))
   const rootSet = new Set(roots)
-  const direct = new Set(roots.flatMap(children).filter(id => !rootSet.has(id)))
+  const direct = new Set(roots.flatMap(id => children(id).filter(child => declared.get(id)?.has(child))).filter(id => !rootSet.has(id)))
 
   // Breadth-first from the roots, in ID order: each row's depth and the row that first pulls it in.
   const depth = new Map<string, number>(roots.map(id => [id, 0]))

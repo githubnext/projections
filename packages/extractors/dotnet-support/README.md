@@ -192,8 +192,9 @@ extraction. So that concurrent extractions (a sweep's, or several projections')
 see each other's locks rather than deleting each other's half-extracted
 packages, every extraction uses one scratch folder, `.nuget/projections-scratch`
 under the same NuGet home, unless `NUGET_SCRATCH` is granted through
-`execution.environment`. Without a home, packages go to a private folder and
-there is nothing to share.
+`execution.environment`. Without a home, a granted `NUGET_PACKAGES` folder holds
+it (`.projections-scratch`, which no package ID can name); without either,
+packages go to a private folder and there is nothing to share.
 
 ### Helper location
 

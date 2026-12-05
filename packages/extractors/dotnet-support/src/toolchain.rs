@@ -68,13 +68,22 @@ impl Dotnet {
     }
 
     /// Restores of the project in `directory` use the granted `NUGET_PACKAGES`,
-    /// else the folder [`packages`] chooses.
+    /// else the folder [`packages`] chooses, and share NuGet's locks with every
+    /// other extraction using it ([`nuget_scratch`]).
     pub fn use_packages(&mut self, cx: &Context, directory: &Path, scratch: &Path) -> Result<()> {
         let packages = match self.granted.get("NUGET_PACKAGES") {
             Some(packages) => Some(PathBuf::from(packages)),
             None => packages(cx, directory, &self.executable, &self.env, scratch)?,
         };
         if let Some(packages) = packages {
+            // Without a home for the shared scratch folder, an explicit packages folder, which other extractions may
+            // share, keeps it, so they still see each other's locks. A private one has nothing to share.
+            if !self.env.contains_key("NUGET_SCRATCH") && !scratch_granted(cx) && !packages.starts_with(scratch) {
+                self.env.insert(
+                    "NUGET_SCRATCH".into(),
+                    packages.join(".projections-scratch").to_string_lossy().into_owned(),
+                );
+            }
             self.env.insert("NUGET_PACKAGES".into(), packages.to_string_lossy().into_owned());
         }
         Ok(())
@@ -127,16 +136,19 @@ fn nuget_home(cx: &Context) -> Option<PathBuf> {
 /// directory (or, on Linux, the NuGet home under `DOTNET_CLI_HOME`), both private
 /// to each extraction, so parallel extractions (a sweep's) would never see each
 /// other's locks and would delete each other's half-extracted packages. Without a
-/// home, packages go to a private folder and there is nothing to share.
+/// home, [`Dotnet::use_packages`] puts it in an explicit packages folder.
 fn nuget_scratch(cx: &Context) -> Option<PathBuf> {
-    if cx
-        .environment(&["NUGET_SCRATCH".into()])
-        .get("NUGET_SCRATCH")
-        .is_some_and(|value| !value.is_empty())
-    {
+    if scratch_granted(cx) {
         return None;
     }
     Some(nuget_home(cx)?.join("projections-scratch"))
+}
+
+/// Whether the definition grants a `NUGET_SCRATCH`, which then applies as it is.
+fn scratch_granted(cx: &Context) -> bool {
+    cx.environment(&["NUGET_SCRATCH".into()])
+        .get("NUGET_SCRATCH")
+        .is_some_and(|value| !value.is_empty())
 }
 
 /// Asks NuGet, from the project directory and without user-level configuration,

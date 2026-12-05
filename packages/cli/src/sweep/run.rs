@@ -20,8 +20,8 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?}`,
-/// `stderr` being the end of a failed extractor's stderr.
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, reason?, stderr?}`,
+/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<()> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
@@ -332,12 +332,14 @@ fn masked(item: &Value) -> Value {
     }
 }
 
-/// A failed cell: `error`, and `stderr` when the extractor wrote some.
+/// A failed cell: `error`, and `reason` and `stderr` when the extractor wrote some.
 fn failed(mut value: Value, failure: Value) -> Cell {
     value["status"] = json!("failed");
     value["error"] = failure["error"].clone();
-    if failure["stderr"].is_string() {
-        value["stderr"] = failure["stderr"].clone();
+    for field in ["reason", "stderr"] {
+        if failure[field].is_string() {
+            value[field] = failure[field].clone();
+        }
     }
     Cell { value, comparison: None }
 }
@@ -345,12 +347,12 @@ fn failed(mut value: Value, failure: Value) -> Cell {
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.
 pub(super) const STDERR_TAIL: usize = 2048;
 
-/// Why an extraction failed: `{error, stderr?}`, with the tail of the
-/// extractor's stderr. When the extractor exited unsuccessfully, `error` is
+/// Why an extraction failed: `{error, reason?, stderr?}`, with the tail of the
+/// extractor's stderr and the reason a summary gives. When the extractor exited unsuccessfully, `error` is
 /// in its own words if it said any (a traceback's last line, say) rather than
 /// only how it exited; a timeout, cancellation or output limit keeps the
 /// runner's reason, which stderr written before it doesn't explain.
-fn failure(error: &anyhow::Error) -> Value {
+pub(super) fn failure(error: &anyhow::Error) -> Value {
     let report = crate::diagnostics::report(error);
     let exited = error
         .chain()
@@ -363,6 +365,13 @@ fn failure(error: &anyhow::Error) -> Value {
     };
     let mut failure = json!({"error": reason});
     if let Some(stderr) = report["stderr"].as_str().map(str::trim_end).filter(|stderr| !stderr.is_empty()) {
+        // The first error can come before the tail a cell keeps, so the reason is chosen from all of it; a timeout,
+        // cancellation or output limit is the reason itself.
+        failure["reason"] = if exited {
+            json!(super::failure_reason(&json!({"error": failure["error"], "stderr": stderr})))
+        } else {
+            failure["error"].clone()
+        };
         failure["stderr"] = json!(tail(stderr, STDERR_TAIL));
     }
     failure

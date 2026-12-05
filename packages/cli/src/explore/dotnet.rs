@@ -112,8 +112,30 @@ fn project_above<'a>(file: &str, files: &'a [String]) -> Option<&'a String> {
 
 /// Whether a project is a test, fuzzing harness or benchmark, by the words of its directories and name.
 fn harness(project: &str) -> bool {
-    let project = project.strip_suffix(".csproj").unwrap_or(project).to_ascii_lowercase();
-    project.split(['/', '.', '-', '_']).any(|word| HARNESSES.contains(&word))
+    let project = project.strip_suffix(".csproj").unwrap_or(project);
+    project
+        .split(['/', '.', '-', '_'])
+        .flat_map(words)
+        .any(|word| HARNESSES.contains(&word.to_ascii_lowercase().as_str()))
+}
+
+/// The words of a PascalCase or camelCase name: `ApiTests` is `Api` and `Tests`, `HTTPFuzz` is `HTTP` and `Fuzz`.
+fn words(name: &str) -> Vec<&str> {
+    let characters: Vec<(usize, char)> = name.char_indices().collect();
+    let mut words = vec![];
+    let mut start = 0;
+    for (index, &(at, character)) in characters.iter().enumerate().skip(1) {
+        let previous = characters[index - 1].1;
+        let next = characters.get(index + 1).map(|(_, next)| *next);
+        let boundary = character.is_uppercase()
+            && (previous.is_lowercase() || previous.is_ascii_digit() || (previous.is_uppercase() && next.is_some_and(char::is_lowercase)));
+        if boundary {
+            words.push(&name[start..at]);
+            start = at;
+        }
+    }
+    words.push(&name[start..]);
+    words
 }
 
 /// Whether the entry point `file` builds a host or service collection, or its `project` references what one needs
@@ -218,6 +240,14 @@ mod tests {
             ("perf/Api.Benchmarks/Program.cs", "Host.CreateDefaultBuilder(args);"),
             ("src/Api.Tests/Api.Tests.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
             ("src/Api.Tests/Program.cs", "new ServiceCollection();"),
+            // Words run together in PascalCase are words too.
+            ("src/ApiTests/ApiTests.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
+            ("src/ApiTests/Program.cs", "new ServiceCollection();"),
+            ("src/HTTPFuzz/HTTPFuzz.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
+            ("src/HTTPFuzz/Program.cs", "new ServiceCollection();"),
+            // A word that merely contains one isn't one.
+            ("src/Contest/Contest.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
+            ("src/Contest/Program.cs", "new ServiceCollection();"),
         ]);
         let programs: Vec<_> = files
             .iter()
@@ -225,7 +255,7 @@ mod tests {
             .map(|file| ("**/Program.cs", file))
             .collect();
         let di = candidates(root.path(), &descriptor("dotnet-di"), &programs, &files, &[]).unwrap();
-        assert_eq!(projects(&di), ["src/Worker/Worker.csproj"]);
+        assert_eq!(projects(&di), ["src/Worker/Worker.csproj", "src/Contest/Contest.csproj"]);
     }
 
     #[test]

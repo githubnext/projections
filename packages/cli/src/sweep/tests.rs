@@ -248,6 +248,38 @@ fn a_failure_is_its_first_error_not_the_advice_after_it() {
 }
 
 #[test]
+fn the_first_error_is_kept_though_stderr_is_cut_to_its_end() {
+    let stderr = format!(
+        "Extractor dotnet-public-api: Extractor tool dotnet failed: dotnet exited with exit status: 1\n\
+         /repo/App.csproj : error NU1101: Unable to find package Missing.Package\n{}\
+         /repo/Program.cs(3,1): error CS0246: The type or namespace name 'Missing' could not be found\n",
+        "/repo/App.csproj : warning NU1603: App depends on Other (>= 1.0.0) but Other 1.0.0 was not found\n".repeat(40)
+    );
+    let exited = |timed_out| {
+        anyhow::Error::from(crate::runtime::ProcessFailure::exited(
+            "projections",
+            if timed_out {
+                "projections timed out after 30000 ms"
+            } else {
+                "projections exited with exit status: 1"
+            },
+            &stderr,
+            timed_out,
+        ))
+    };
+    let failure = super::run::failure(&exited(false));
+    assert!(!failure["stderr"].as_str().unwrap().contains("NU1101"), "the kept end lacks it");
+    let cell = json!({"status": "failed", "error": failure["error"], "reason": failure["reason"], "stderr": failure["stderr"]});
+    assert_eq!(
+        super::failure_reason(&cell),
+        "/repo/App.csproj : error NU1101: Unable to find package Missing.Package"
+    );
+    // A timeout is the reason, whatever was written before it.
+    let failure = super::run::failure(&exited(true));
+    assert!(failure["reason"].as_str().unwrap().contains("timed out"), "{failure}");
+}
+
+#[test]
 fn an_input_no_revision_or_working_tree_has_fails_the_change() {
     let project = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(project.path().join("src/Added")).unwrap();

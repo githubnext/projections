@@ -301,7 +301,12 @@ fn concurrent_extractions_share_nugets_locks() {
         Some("/ci/scratch".into()),
         "a granted scratch folder wins"
     );
-    // Without a home, packages are private, so there are no locks to share.
+    // Without a home, an explicit packages folder, which others may share, holds it.
+    assert_eq!(
+        scratch(&[("NUGET_PACKAGES", "/ci/nuget")]),
+        Some(Path::new("/ci/nuget").join(".projections-scratch").to_string_lossy().into_owned())
+    );
+    // Without either, packages are private, so there are no locks to share.
     assert_eq!(scratch(&[]), None);
 }
 

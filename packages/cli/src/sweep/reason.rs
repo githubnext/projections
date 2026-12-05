@@ -36,8 +36,13 @@ fn said(cell: &Value) -> Vec<&str> {
 /// Why a swept cell failed, in the extractor's own words when it said any: its first error line (`error CS0246: …`,
 /// `System.InvalidOperationException: …`, `… : error NU1101: …`), skipping one that only introduces the next; else the
 /// runner's reason when it says more than how the extractor exited (the extractor's own report comes first); else the
-/// last line it said. The first error is the cause; later lines are its consequences, advice or links.
+/// last line it said. The first error is the cause; later lines are its consequences, advice or links. A cell's
+/// `reason`, chosen this way from the whole stderr when it failed, wins over its kept end.
 pub fn failure_reason(cell: &Value) -> String {
+    // Chosen when the cell failed, from all of stderr rather than the end it keeps.
+    if let Some(reason) = cell["reason"].as_str() {
+        return reason.to_owned();
+    }
     let lines = said(cell);
     let errors: Vec<&str> = lines.iter().copied().filter(|line| error_line(line)).collect();
     if let Some(error) = errors.iter().find(|line| !line.ends_with(':')).or(errors.first()) {

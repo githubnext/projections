@@ -1,6 +1,7 @@
 import path from 'node:path'
 import {lstat, readdir, readFile} from 'node:fs/promises'
 import {containedIn, containedPath, type ExtractorContext} from '../shared.js'
+import {withoutBom} from '../json/parse.js'
 import {absent, code, slash} from './model.js'
 
 /**
@@ -109,7 +110,8 @@ export class SourceFiles {
       return false
     }
     if (stat.size > 32 * 1024 * 1024) throw new Error(`Input must be a regular file under 32 MiB: ${code(relative)}`)
-    const text = this.texts.get(key) ?? (await readFile(read, 'utf8'))
+    // The compiler's own `sys.readFile` drops a byte order mark too, so manifests and sources read as `tsc` reads them.
+    const text = this.texts.get(key) ?? withoutBom(await readFile(read, 'utf8'))
     this.texts.set(file, text)
     if (key !== file) {
       this.aliases.set(file, key)

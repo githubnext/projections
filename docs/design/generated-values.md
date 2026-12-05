@@ -285,10 +285,10 @@ string, that boils down to UTF-16-sorted keys, `JSON.stringify`-style string
 escaping, and no whitespace.
 
 The SDK provides helpers for this. In JavaScript, they live at
-`@githubnext/projections/extractor`:
+`@githubnext/projections-sdk/extractor`:
 
 ```js
-import {basis, generations, readRequest} from '@githubnext/projections/extractor'
+import {basis, generations, readRequest} from '@githubnext/projections-sdk/extractor'
 
 const request = await readRequest()
 const store = await generations(request)
@@ -516,7 +516,7 @@ TypeScript classes with a deterministic stub model (`fake-summarizer@1`) via
 `typescript-common`, making zero network or paid calls. The stub picks among
 several phrasings by hashing the input with `FAKE_SUMMARIZER_SAMPLE`, letting
 tests exercise equal-basis rewording without randomness. It uses
-`@githubnext/projections/extractor` for `basis()` and the store, declaring:
+`@githubnext/projections-sdk/extractor` for `basis()` and the store, declaring:
 
 ```json
 {"kinds": ["class"], "path": "/data/summary", "generated": true, "basis": "/data/summaryBasis"}
@@ -611,7 +611,7 @@ These were open in the first draft and decided before implementation:
 | Engine `vary`            | `within` and `beyond` entries gain `generated` and `because`                                                |
 | Rules                    | `Varied.generated`, `Varied.because`, `generated.because`, `generated.only`                                 |
 | Renderer SDK and kit     | The `generated` icon, `generatedPaths`, `generatedWords` and `GeneratedText`                                |
-| Package                  | `@githubnext/projections/extractor`: `basis`, `basisDigest`, `generations`, `readRequest`                   |
+| Package                  | `@githubnext/projections-sdk/extractor`: `basis`, `basisDigest`, `generations`, `readRequest`               |
 | CLI                      | The generation store, harvesting, `--regenerate` and `PROJECTIONS_GENERATION_CACHE_BYTES`                   |
 | Agent tools              | `compare`, `current_view` and `check` mention generated values                                              |
 

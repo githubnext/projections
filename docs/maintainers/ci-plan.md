@@ -7,7 +7,40 @@ what a pull request of that change runs. A case of several files planned one at
 a time shows its first. [What CI runs](../../CONTRIBUTING.md#what-ci-runs)
 explains the rules, and `npm run tools -- ci explain <files>` explains any
 change. Every pull request also runs `changes`, `dollarlint`,
-`dependency-review`, `advisories` and `ci-ok`.
+`dependency-review` and `ci-ok`; `advisories` runs on `main`, nightly and
+manually.
+
+## The merge queue
+
+Pull requests merge into `main` through a merge queue. A merge group (the
+`merge_group` event) runs a fixed, fast subset, whatever it merges: the rules'
+`queue` (`.github/ci-rules.json`). Each queued pull request already ran what its
+change reaches, and `main` runs everything once the group merges, so the queue
+checks that the combined commit still builds and passes its fast checks, in
+about 10 minutes of wall time:
+
+- `merge-queue (checks)`: The static checks (boundaries, file standards, format,
+  icons, the versions gate, TSDoc and the changelog), the build, types and lint,
+  without the self-projection.
+- `merge-queue (Node)`: The Node suites, the installed CLI proofs and the
+  generated reference docs.
+- `merge-queue (Rust)`: The workspace's Rust build and suites (cargo-nextest and
+  the doctests), without the native tool suites.
+- `merge-queue (Rust checks)`: The rules comparators' coverage gate, rustfmt and
+  Clippy over the workspace.
+- `merge-queue (browser)`: The CLI's browser suite in Chromium: the view server,
+  viewer documents, the starter renderer and the Inspector.
+
+Beside them run `changes`, `dollarlint` (every data file against its schema) and
+`ci-ok`, which aggregates them as it does for a pull request. No macOS, Windows
+or WebKit job runs in the queue, and no other browser suite; neither do the
+self-projection, the native tool suites, the container proof, the GitHub Action
+end to end, `package`, coverage, mutation testing or Verus. A merge group never
+cancels, and is never cancelled by, another run: it has a concurrency group of
+its own. The Changelog workflow's `fragment` passes at once, since every queued
+pull request passed it.
+
+## Pull requests
 
 <!-- prettier-ignore -->
 | Case | Example | Runs |
@@ -22,6 +55,7 @@ change. Every pull request also runs `changes`, `dollarlint`,
 | CI, toolchain, lockfile, tooling and rules changes, and unrecognised files, run every job | `.github/workflows/ci.yml`, and each of the others | Everything |
 | The ci:full label runs everything | `README.md` (labels ci:full, documentation) | Everything |
 | Pushes, the nightly run and manual runs run everything | no files (push) | Everything |
+| The merge queue runs its fast Linux subset alone: no macOS, Windows or WebKit job, and the CLI's browser suite in Chromium | no files (merge_group) | `merge-queue (checks)`, `merge-queue (Node)`, `merge-queue (Rust)`, `merge-queue (Rust checks)`, `merge-queue (browser)` |
 | A file a crate's sources read by path is that crate's change, though no manifest says so | `packages/schemas/fixtures/conformance.json`, and each of the others | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `verus`, `windows`, `windows-node`, `windows-integration (browser)`, `windows-integration (VS Code)`, `package`, `coverage`; browser: host/core ×3, storybook ×3, renderers/harness ×12, host/inspector ×2, rest (examples/renderers/minimal, cli, comparators/runtime/js, engine/js, host/vscode-ui), 2 on macOS |
 | A file only a crate's tests read runs its suites without changing what depends on it | `packages/schemas/fixtures/conformance.json` | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `verus`, `windows`, `windows-node`, `windows-integration (browser)`, `windows-integration (VS Code)`, `package`, `coverage`; browser: host/core ×3, storybook ×3, renderers/harness ×12, host/inspector ×2, rest (examples/renderers/minimal, cli, comparators/runtime/js, engine/js, host/vscode-ui), 2 on macOS |
 | Any file of a crate is a Rust change, and Markdown test data is not documentation | `packages/extractors/github-agentic-workflows/vendor/gh-aw/fields.json`, and each of the others | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `windows`, `windows-node`, `windows-integration (browser)`, `windows-integration (VS Code)`, `package`; browser: host/inspector ×2, rest (examples/renderers/minimal, cli) |

@@ -5,7 +5,7 @@ name: Release proof
 # .sha256. Beside it, the VS Code extension is packaged with that executable
 # inside, installed by VS Code's own CLI, and published as
 # projections-vscode-<version>-<target>.vsix (not on the Marketplace), with its
-# .sha256. The package job packs @githubnext/projections, which renderers depend
+# .sha256. The package job packs @githubnext/projections-sdk, which renderers depend
 # on by the release asset's URL until npm publishing is approved
 # (docs/contracts/packages.md), and proves it with the release's Linux executable;
 # it too is attached with its .sha256. dist hosts and announces the release only

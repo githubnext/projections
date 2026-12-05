@@ -305,7 +305,7 @@ any nested `document-request`s through your client, and passes every child
 message back to you:
 
 ```ts
-import {connectRenderer, embedRenderer} from '@githubnext/projections/renderer'
+import {connectRenderer, embedRenderer} from '@githubnext/projections-sdk/renderer'
 
 const client = connectRenderer(handlers, {capabilities: {changeHighlighting: 'supported'}})
 const nested = embedRenderer(client, card, {
@@ -375,7 +375,10 @@ and keeps change colors and the categorical palette consistent:
 - **Type** — `font-family`, `font-family-mono`, `font-size-xs`, `font-size-sm`,
   `font-size`, `font-size-lg`, `font-size-xl`,
   `font-weight-{normal,medium,semibold,bold}`, `line-height-tight`,
-  `line-height`, and `line-height-relaxed`.
+  `line-height`, and `line-height-relaxed`. The default families start with
+  Projector Sans and Projector Mono, fonts the SDK bundles (`fonts.css`, which
+  the kit's `base.css` imports), so text looks the same on every machine; see
+  [Fonts](../../packages/renderers/sdk/README.md#fonts).
 - **Spacing** — `space-1` (4px) … `space-8` (48px).
 - **Shape** — `radius-sm`, `radius`, `radius-lg`, `radius-full`, `border-width`,
   and `border-width-thick`.
@@ -447,8 +450,8 @@ browser suite (`packages/renderers/kit/browser/badges.spec.ts`) verifies in
 pixels.
 
 To render an icon inside a frame, put `data-icon="<name>"` on an element and
-include `@githubnext/projections/renderer/icons.css` (already bundled with the
-kit's styles). It masks `--projections-icon-<name>` in `currentColor` at 1em
+include `@githubnext/projections-sdk/renderer/icons.css` (already bundled with
+the kit's styles). It masks `--projections-icon-<name>` in `currentColor` at 1em
 square so the icon automatically inherits the adjacent text's size and color.
 Always set `aria-hidden="true"` and pair the icon with visible text—never rely
 on an icon alone to convey meaning. The renderer CSP already permits `data:`

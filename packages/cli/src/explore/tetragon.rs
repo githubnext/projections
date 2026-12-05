@@ -36,7 +36,7 @@ pub(super) fn holds_policy(text: &str) -> bool {
 
 /// The start of a regular file, never following a symbolic link: a FIFO or
 /// device in the checkout would block discovery.
-fn read(path: &Path) -> Option<String> {
+pub(super) fn read(path: &Path) -> Option<String> {
     use std::io::Read;
     if !std::fs::symlink_metadata(path).ok()?.file_type().is_file() {
         return None;

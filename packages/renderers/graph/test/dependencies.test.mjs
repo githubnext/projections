@@ -361,6 +361,41 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
   assert.ok(primary <= every * 0.75, `${primary} of ${every} edges drawn`)
 })
 
+test("primary paths keep a package's edges when leaving them out would leave it with none", async () => {
+  // Two workspace members use one package: the second's only edge isn't on the package's primary path.
+  const workspace = id => ({id, kind: 'workspace', label: id, data: {workspaceMember: true}})
+  const uses = (from, to) => ({id: `${from}>${to}`, kind: 'depends-on', from, to})
+  const entities = [...['workspace:a', 'workspace:b'].map(workspace), {id: 'package:shared', kind: 'external-package', label: 'shared'}]
+  const relationships = [uses('workspace:a', 'package:shared'), uses('workspace:b', 'package:shared')]
+  const view = dependencyView(extractionModel({protocolVersion: 0, schema: 'graph/v0', entities, relationships}), [], new Set(), 'primary')
+  assert.deepEqual(
+    view.model.relationships.map(row => row.id).toSorted(),
+    relationships.map(row => row.id),
+  )
+  assert.equal(view.otherDependents.size, 0, 'no package counts a dependent whose edge is drawn')
+  // Each revision on its own: an edge the second member gains (or loses) in one revision never stands in for the edge
+  // it needs in the other.
+  const graph = edges => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [...entities, {id: 'package:new', kind: 'external-package', label: 'new'}],
+    relationships: edges,
+  })
+  const gained = [...relationships, uses('workspace:b', 'package:new')]
+  for (const [from, to] of [
+    [relationships, gained],
+    [gained, relationships],
+  ]) {
+    const model = await compare(graph(from), graph(to))
+    const compared = dependencyView(model, scheduleSteps(model), new Set(), 'primary')
+    assert.ok(
+      compared.model.relationships.some(row => row.id === 'workspace:b>package:shared'),
+      'the edge the second member needs where it has no other is kept',
+    )
+    assert.equal(compared.otherDependents.size, 0)
+  }
+})
+
 test("the Changes scope of an added dependency draws the path to the package that declares it, not the target's other dependents", () => {
   // A monorepo: the workspace has a renderer and an integration, which both use linkedom; fixtures use the integration.
   const workspace = id => ({id, kind: 'workspace', label: id, data: {workspaceMember: true}})

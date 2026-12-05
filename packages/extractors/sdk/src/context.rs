@@ -62,6 +62,18 @@ pub struct Context {
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
     missing: Mutex<BTreeSet<String>>,
+    subject: Mutex<Subject>,
+}
+
+/// The anchors of an extraction's subject checked during a run.
+#[derive(Default)]
+struct Subject {
+    /// Whether any was checked.
+    checked: bool,
+    /// Whether any of those exists.
+    found: bool,
+    /// Those that don't, in byte order.
+    missing: BTreeSet<String>,
 }
 
 impl Context {
@@ -137,6 +149,7 @@ impl Context {
             comparisons: None,
             diagnostics: Mutex::default(),
             missing: Mutex::default(),
+            subject: Mutex::default(),
         })
     }
 
@@ -362,6 +375,45 @@ impl Context {
         Ok(exists)
     }
 
+    /// Whether `relative`, an anchor of what the projection describes (its
+    /// subject: a workflow, a manifest, a schema file), exists at the examined
+    /// revision. One that doesn't is recorded as a missing input, as
+    /// [`Context::input_exists`] records it; when every anchor checked is
+    /// missing, [`Context::finish`] marks the extraction absent, and present
+    /// when any exists. Check auxiliary inputs, whose absence leaves the
+    /// subject in place, with [`Context::input_exists`].
+    pub fn subject_exists(&self, relative: &str) -> Result<bool> {
+        let exists = self.input_exists(relative)?;
+        self.anchor(relative, exists);
+        Ok(exists)
+    }
+
+    /// [`Context::subject_exists`] for a glob anchor (in the grammar of
+    /// [`crate::glob`]): whether it matches one of `files`, as the extractor
+    /// lists them. One that matches none is recorded as a missing input.
+    pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
+        let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
+        ensure!(!pattern.is_empty(), "An anchor of the subject is a nonempty project-relative glob");
+        let glob = crate::glob(pattern)?;
+        let matches = files.iter().any(|file| glob.is_match(file));
+        if !matches {
+            self.missing_input(pattern);
+        }
+        self.anchor(pattern, matches);
+        Ok(matches)
+    }
+
+    fn anchor(&self, input: &str, exists: bool) {
+        let mut subject = self.subject.lock().expect("subject lock");
+        subject.checked = true;
+        subject.found |= exists;
+        if !exists {
+            subject
+                .missing
+                .insert(input.trim_start_matches("./").trim_end_matches('/').to_owned());
+        }
+    }
+
     /// Records a declared input the examined revision lacks: a path that doesn't
     /// exist, or a glob that matches no file.
     pub fn missing_input(&self, input: &str) {
@@ -375,13 +427,36 @@ impl Context {
     }
 
     /// `extraction` with the missing inputs recorded during the run, as its
-    /// `missingInputs`. [`crate::serve`] applies it to what an extractor returns.
-    pub fn finish(&self, mut extraction: Value) -> Value {
+    /// `missingInputs`, and, when the extractor checked its subject's anchors
+    /// ([`Context::subject_exists`]) and doesn't report `presence` itself, its
+    /// `presence`: `absent` when none exists, else `present`. Fails when none
+    /// exists but the extractor returned items: an absent subject has none.
+    /// [`crate::serve`] applies it to what an extractor returns.
+    pub fn finish(&self, mut extraction: Value) -> Result<Value> {
         let missing = self.missing_inputs();
-        if !missing.is_empty() && extraction.is_object() {
-            extraction["missingInputs"] = Value::from(missing);
+        let Some(object) = extraction.as_object_mut() else {
+            return Ok(extraction);
+        };
+        if !missing.is_empty() {
+            object.insert("missingInputs".to_owned(), Value::from(missing));
         }
-        extraction
+        let subject = self.subject.lock().expect("subject lock");
+        if subject.checked && !object.contains_key("presence") {
+            if !subject.found {
+                let items = ["entities", "relationships"]
+                    .iter()
+                    .any(|key| object.get(*key).and_then(Value::as_array).is_some_and(|items| !items.is_empty()));
+                ensure!(
+                    !items,
+                    "{} found none of its subject ({}) but returned items; return none when its subject is absent",
+                    self.extractor,
+                    subject.missing.iter().cloned().collect::<Vec<_>>().join(", ")
+                );
+            }
+            let presence = if subject.found { "present" } else { "absent" };
+            object.insert("presence".to_owned(), Value::from(presence));
+        }
+        Ok(extraction)
     }
 
     /// One of the revision's files: whether it is a symlink, and its size.

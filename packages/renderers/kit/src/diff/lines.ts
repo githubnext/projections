@@ -17,6 +17,56 @@ export interface FieldLine {
   summary?: true
   /** `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. */
   prose?: true
+  /**
+   * A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members
+   * rather than the two lists whole, where one changed item hides among the rest.
+   */
+  members?: ListMembers
+}
+
+/** The members a list gained and lost (see `listMembers`), each as written (`formatValue`), in list order. */
+export interface ListMembers {
+  /** Members the After list has more of than the Before one. */
+  added: readonly string[]
+  /** Members the Before list has more of than the After one. */
+  removed: readonly string[]
+}
+
+type Scalar = string | number | boolean | null
+const isScalar = (value: unknown): value is Scalar =>
+  value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+
+/**
+ * What a list of strings, numbers or booleans gained and lost between two revisions, counting repeats: `['a', 'b']`
+ * to `['a', 'c', 'b']` added `c`. Undefined unless both are such lists, when the members both keep changed order (or
+ * only the order changed), and when a member gained reads the same as one lost.
+ */
+export function listMembers(before: unknown, after: unknown): ListMembers | undefined {
+  if (!Array.isArray(before) || !Array.isArray(after) || !before.every(isScalar) || !after.every(isScalar)) return undefined
+  const key = (value: Scalar) => JSON.stringify(value)
+  // Each list's members the other has as many of (`kept`), in order, and the rest (`extra`).
+  const split = (from: readonly Scalar[], other: readonly Scalar[]) => {
+    const left = new Map<string, number>()
+    for (const value of other) left.set(key(value), (left.get(key(value)) ?? 0) + 1)
+    const kept: string[] = [],
+      extra: string[] = []
+    for (const value of from) {
+      const count = left.get(key(value)) ?? 0
+      if (count) {
+        left.set(key(value), count - 1)
+        kept.push(key(value))
+      } else extra.push(formatValue(value))
+    }
+    return {kept, extra}
+  }
+  const was = split(before, after),
+    now = split(after, before)
+  // Members both keep in another order: the order changed too, which members alone wouldn't say.
+  if (was.kept.join('\u0000') !== now.kept.join('\u0000')) return undefined
+  // Members that read alike (`"1"` and `1`) would hide the change: the lists show whole instead.
+  const lost = new Set(was.extra)
+  if (now.extra.some(member => lost.has(member))) return undefined
+  return now.extra.length || was.extra.length ? {added: now.extra, removed: was.extra} : undefined
 }
 
 /** An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`. */
@@ -49,7 +99,8 @@ export function leafChanges(a: unknown, b: unknown, path: string): {key: string;
 /**
  * Field changes between two versions as text lines (see `fieldChanges`),
  * `data` fields only unless `fields` names others; values verbatim
- * (`formatValue`). Pass `object` to compare the fields of one object-valued
+ * (`formatValue`), and a list of strings, numbers or booleans with the
+ * members it gained and lost (`listMembers`). Pass `object` to compare the fields of one object-valued
  * `data` field instead, such as a resource's `values`, down to the leaves
  * that changed (see `leafChanges`), so a nested setting reads as its own path
  * (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
@@ -73,5 +124,8 @@ export function fieldLines(
   const fields = options.fields ?? [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()
   return fieldChanges(before, after, {fields})
     .filter(change => !exclude.has(change.key))
-    .map(change => ({key: change.key, before: formatValue(change.before), after: formatValue(change.after)}))
+    .map(change => {
+      const members = listMembers(change.before, change.after)
+      return {key: change.key, before: formatValue(change.before), after: formatValue(change.after), ...(members ? {members} : {})}
+    })
 }

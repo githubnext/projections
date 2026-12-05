@@ -1,4 +1,4 @@
-import {expect, expectScenarioToPass, openStage, samples, scenarioKeys, test} from '@githubnext/projections/testing'
+import {expect, expectScenarioToPass, openStage, samples, scenarioKeys, test} from '@githubnext/projections-sdk/testing'
 
 // One Inspector in fixtures mode per worker, serving this package's bundle (dist/) and scenarios.
 test.use({projections: {fixtures: 'scenarios.json', renderers: '.'}})

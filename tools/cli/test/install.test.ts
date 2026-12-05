@@ -32,29 +32,29 @@ test(
 test('pointAtTarball: sets the dependency where it is, and removes only a conflicting override', () => {
   const spec = 'file:../p.tgz'
   const scaffolded = {
-    dependencies: {'@githubnext/projections': '^0.0.0', react: '^19.1.0'},
-    overrides: {'@githubnext/projections': 'file:/old/p.tgz'},
+    dependencies: {'@githubnext/projections-sdk': '^0.0.0', react: '^19.1.0'},
+    overrides: {'@githubnext/projections-sdk': 'file:/old/p.tgz'},
   }
   const {manifest, changes} = pointAtTarball(scaffolded, spec)
-  assert.deepEqual(manifest, {dependencies: {'@githubnext/projections': spec, react: '^19.1.0'}})
+  assert.deepEqual(manifest, {dependencies: {'@githubnext/projections-sdk': spec, react: '^19.1.0'}})
   assert.equal(changes.length, 2)
-  assert.equal(scaffolded.dependencies['@githubnext/projections'], '^0.0.0', 'the input is not modified')
+  assert.equal(scaffolded.dependencies['@githubnext/projections-sdk'], '^0.0.0', 'the input is not modified')
 
   const kept = pointAtTarball(
-    {devDependencies: {'@githubnext/projections': '1.0.0'}, overrides: {'@githubnext/projections': spec, x: '1'}},
+    {devDependencies: {'@githubnext/projections-sdk': '1.0.0'}, overrides: {'@githubnext/projections-sdk': spec, x: '1'}},
     spec,
   )
   assert.deepEqual(kept.manifest, {
-    devDependencies: {'@githubnext/projections': spec},
-    overrides: {'@githubnext/projections': spec, x: '1'},
+    devDependencies: {'@githubnext/projections-sdk': spec},
+    overrides: {'@githubnext/projections-sdk': spec, x: '1'},
   })
 
-  assert.deepEqual(pointAtTarball({name: 'empty'}, spec).manifest, {name: 'empty', dependencies: {'@githubnext/projections': spec}})
+  assert.deepEqual(pointAtTarball({name: 'empty'}, spec).manifest, {name: 'empty', dependencies: {'@githubnext/projections-sdk': spec}})
   assert.deepEqual(pointAtTarball(manifest, spec).changes, [], 'running it again changes nothing')
   // npm saves file: specifiers relative; the same file is the same dependency.
   const saved = {
-    dependencies: {'@githubnext/projections': 'file:../work/p.tgz'},
-    overrides: {'@githubnext/projections': 'file:../work/p.tgz'},
+    dependencies: {'@githubnext/projections-sdk': 'file:../work/p.tgz'},
+    overrides: {'@githubnext/projections-sdk': 'file:../work/p.tgz'},
   }
   assert.deepEqual(pointAtTarball(saved, 'file:/work/p.tgz', '/site').changes, [])
 })

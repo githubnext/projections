@@ -1,14 +1,16 @@
 //! `projections doctor`: what this checkout needs to run its projections,
 //! without running any of them. It reads definitions and looks up programs
-//! (asking a Python launcher only for its version), and never executes
-//! repository code, installs anything or changes files.
+//! (asking a Python launcher only for its version, and `dotnet` only for the
+//! SDKs it has), and never executes repository code, installs anything or
+//! changes files.
 
 use crate::{browser, dev_server, extractors, runtime::Runner, scaffold, workspace};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
+pub(crate) mod dotnet;
 mod paths;
-mod toolchains;
+pub(crate) mod toolchains;
 
 fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
     json!({"status": status, "title": title, "message": message.into()})
@@ -59,6 +61,7 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
         toolchains::pinned_toolchain(&project),
         toolchains::granted(definition, variable),
     ));
+    items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));
         if let Some(message) = renderer_package(root, definition) {
@@ -190,7 +193,7 @@ fn custom_renderer(root: &Path, definition: &Value, bundle: &str) -> Value {
 }
 
 /// Why the custom renderer's package needs updating, when the
-/// `@githubnext/projections` it uses isn't this CLI's version.
+/// `@githubnext/projections-sdk` it uses isn't this CLI's version.
 fn renderer_package(root: &Path, definition: &Value) -> Option<String> {
     let package = dev_server::package(root, definition)?;
     let shown = package.strip_prefix(root).unwrap_or(&package).display().to_string();

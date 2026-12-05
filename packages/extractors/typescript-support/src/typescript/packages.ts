@@ -7,35 +7,51 @@ import type {SourceFiles} from './files.js'
 
 const deepestFirst = (a: Package, b: Package): number => b.directory.length - a.directory.length || compareIds(a.name, b.name)
 
-/** Every loaded repository package manifest, deepest first. */
-function manifests(files: SourceFiles): Package[] {
+/** A loaded repository package manifest, not yet parsed. */
+interface Manifest {
+  file: string
+  directory: string
+  text: string
+}
+
+/**
+ * Every loaded repository package manifest, deepest first. Owning a file takes only the manifest's directory, so
+ * none is parsed here: an unrelated fixture's manifest that isn't JSON can't fail the extraction of another package.
+ */
+function manifests(files: SourceFiles): Manifest[] {
   const {root, texts, aliases} = files
-  const candidates: Package[] = []
+  const found: Manifest[] = []
   for (const [file, text] of texts) {
     if (path.basename(file) !== 'package.json' || aliases.has(file) || file.includes(`${path.sep}node_modules${path.sep}`)) continue
-    let manifest: Record<string, unknown>
-    try {
-      manifest = record(JSON.parse(text), slash(path.relative(root, file)))
-    } catch (error) {
-      throw new Error(`Invalid package manifest ${code(slash(path.relative(root, file)))}: ${String(error)}`, {cause: error})
-    }
-    const directory = slash(path.relative(root, path.dirname(file)))
-    const name = typeof manifest.name === 'string' && manifest.name.trim() ? manifest.name : directory || '(root)'
-    candidates.push({name, directory, manifest})
+    found.push({file, directory: slash(path.relative(root, path.dirname(file))), text})
   }
-  return candidates.toSorted(deepestFirst)
+  return found.toSorted((a, b) => b.directory.length - a.directory.length || compareIds(a.directory, b.directory))
+}
+
+/** The package an API package's manifest declares; a manifest that isn't a JSON object fails the extraction. */
+function parse(files: SourceFiles, {file, directory, text}: Manifest): Package {
+  const relative = slash(path.relative(files.root, file))
+  let manifest: Record<string, unknown>
+  try {
+    manifest = record(JSON.parse(text), relative)
+  } catch (error) {
+    throw new Error(`Invalid package manifest ${code(relative)}: ${String(error)}`, {cause: error})
+  }
+  const name = typeof manifest.name === 'string' && manifest.name.trim() ? manifest.name : directory || '(root)'
+  return {name, directory, manifest}
 }
 
 /**
  * The API packages are those owning the selected program's root files (the
  * tsconfig's files or the entry points), not every manifest in the tree: a
  * monorepo's unrelated packages and fixtures neither contribute exports nor
- * need unique names. Without entry points, a package's own tsconfig selects
- * only that package, even when it includes another's sources.
+ * need unique names, and only the API packages' manifests are parsed. Without
+ * entry points, a package's own tsconfig selects only that package, even when
+ * it includes another's sources.
  */
 export function apiPackages(files: SourceFiles, programs: ts.Program[], entryFiles: string[], configs: string[]): Package[] {
   const candidates = manifests(files)
-  const ownerOf = (relative: string): Package | undefined =>
+  const ownerOf = (relative: string): Manifest | undefined =>
     candidates.find(item => !item.directory || relative === item.directory || relative.startsWith(`${item.directory}/`))
   const configured = configs.map(config => ownerOf(slash(path.dirname(path.normalize(config)))))
   const only = !entryFiles.length && configured.length && configured.every(pkg => pkg?.directory) ? new Set(configured) : undefined
@@ -47,10 +63,12 @@ export function apiPackages(files: SourceFiles, programs: ts.Program[], entryFil
   const owners = [...rootFiles].map(file => ownerOf(slash(path.relative(files.root, file))))
   const selected = only && owners.some(pkg => pkg && only.has(pkg)) ? only : undefined
   const packages: Package[] = []
+  const parsed = new Set<Manifest>()
   for (const file of [...rootFiles].toSorted()) {
-    const relative = slash(path.relative(files.root, file))
-    const pkg = ownerOf(relative)
-    if (pkg && !packages.includes(pkg) && (!selected || selected.has(pkg))) {
+    const owner = ownerOf(slash(path.relative(files.root, file)))
+    if (owner && !parsed.has(owner) && (!selected || selected.has(owner))) {
+      parsed.add(owner)
+      const pkg = parse(files, owner)
       if (packages.some(other => other.name === pkg.name)) {
         throw new Error(`Duplicate package name ${code(pkg.name)}; package identities must be unique`)
       }

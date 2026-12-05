@@ -13,8 +13,15 @@
 //   revision, which can't see that configuration, so it publishes nothing here: an npm job that waits for approval is
 //   no npm release. Turning publishing on in the workflow (an unconditional step, a dist `publish-jobs` entry) shows it.
 
+// npm options that take a value, which may follow them after a space (`npm -w sdk publish`). Any other option before
+// `publish` is a flag or carries its value after `=`, so `npm --silent run publish` isn't read as a publish.
+const npmValueOptions = '--workspace|-w|--registry|--tag|--access|--otp|--userconfig|--prefix|-C|--cache|--loglevel'
 const registries = [
-  {pattern: /\bnpm\s+publish\b(.*)$/u, registry: 'npm', option: /(?:--workspace|-w)[ =](\S+)/u},
+  {
+    pattern: new RegExp(`\\bnpm\\s+((?:(?:(?:${npmValueOptions})\\s+[^-\\s]\\S*|-[\\w-]+(?:=\\S*)?)\\s+)*publish\\b.*)$`, 'u'),
+    registry: 'npm',
+    option: /(?:--workspace|-w)[ =](\S+)/u,
+  },
   {pattern: /\b(?:@vscode\/)?vsce\s+publish\b(.*)$/u, registry: 'Marketplace', option: /(?:--packagePath|-i)[ =](\S+)/u, vscode: true},
   {pattern: /\bovsx\s+publish\b(.*)$/u, registry: 'Open VSX', option: /(?:--packagePath|-i)[ =](\S+)/u, vscode: true},
   {pattern: /\bcargo\s+publish\b(.*)$/u, registry: 'crates.io', option: /(?:--package|-p)[ =](\S+)/u, crate: true},

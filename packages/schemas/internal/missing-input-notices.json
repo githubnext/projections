@@ -50,7 +50,7 @@
             },
             "description": "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."
           },
-          "presence": {"enum": ["added", "removed", "absent", "present"]},
+          "presence": {"enum": ["added", "removed", "absent", "present", "unknown"]},
           "notices": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}}
         },
         "additionalProperties": false
@@ -82,7 +82,7 @@
             },
             "description": "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."
           },
-          "presence": {"enum": ["absent", "present"]},
+          "presence": {"enum": ["absent", "present", "unknown"]},
           "notice": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]}
         },
         "additionalProperties": false

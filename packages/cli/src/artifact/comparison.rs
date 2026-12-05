@@ -311,20 +311,14 @@ pub fn revision_name(document: &Value) -> String {
 }
 
 /// Whether what an extraction document describes (a workflow, a manifest, a
-/// schema file) exists at its revision. An extraction that reports its
-/// `presence` is taken at its word; one that doesn't is inferred absent when it
-/// records missing inputs and holds no items. Mirrors the TypeScript
-/// `extractionPresence`; `packages/schemas/fixtures/notices.json` holds both to it.
+/// schema file) is absent at its revision, as the engine reads it
+/// ([`projections_engine::presence`]): a reported `presence` wins, and only an
+/// extraction that omits it is inferred absent, when it names missing inputs
+/// and has no items. `packages/schemas/fixtures/missing-input-notices.json`
+/// holds these notices to the Inspector's.
 pub fn subject_absent(document: &Value) -> bool {
-    let extraction = &document["extraction"];
-    match extraction["presence"].as_str() {
-        Some("absent") => true,
-        Some("present") => false,
-        _ => {
-            let empty = |key: &str| extraction[key].as_array().is_none_or(Vec::is_empty);
-            !missing_inputs(document).is_empty() && empty("entities") && empty("relationships")
-        }
-    }
+    projections_engine::presence::read_side(&document["extraction"], "/extraction")
+        .is_ok_and(|side| side.presence == projections_engine::SidePresence::Absent)
 }
 
 /// How notices name the inputs they list, with the words that agree with them.
@@ -380,17 +374,19 @@ fn named_inputs(paths: &[String]) -> Named {
 
 /// Notices for the declared inputs either side of a comparison lacks: missing
 /// before, their contents show as added; missing after, as removed. When what
-/// the projection describes is absent on one side only ([`subject_absent`]), the change
+/// the projection describes is absent on one side only ([`projections_engine::presence_change`]), the change
 /// adds or removes it, and the notice says so.
 pub fn missing_input_notices(before: &Value, after: &Value) -> Vec<String> {
     let (missing_before, missing_after) = (missing_inputs(before), missing_inputs(after));
     let both: Vec<String> = missing_before.iter().filter(|path| missing_after.contains(path)).cloned().collect();
     let only = |paths: &[String]| -> Vec<String> { paths.iter().filter(|path| !both.contains(path)).cloned().collect() };
-    let (added, removed) = match (subject_absent(before), subject_absent(after)) {
-        (true, false) => (true, false),
-        (false, true) => (false, true),
-        _ => (false, false),
-    };
+    let change = projections_engine::presence_change(&before["extraction"], &after["extraction"])
+        .ok()
+        .map(|pair| pair.change);
+    let (added, removed) = (
+        change == Some(projections_engine::Transition::Added),
+        change == Some(projections_engine::Transition::Removed),
+    );
     let (from, to) = (revision_name(before), revision_name(after));
     let mut notices = vec![];
     for (paths, side, shown) in [(only(&missing_before), before, "added"), (only(&missing_after), after, "removed")] {

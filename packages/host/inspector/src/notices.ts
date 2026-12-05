@@ -1,5 +1,4 @@
-import type {ExtractionDocument} from '@githubnext/projections-schemas'
-import {extractionPresence, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import {extractionPresence, presenceChange, type ExtractionDocument} from '@githubnext/projections-schemas'
 
 /**
  * Notices for declared inputs a revision lacks (an extraction's `missingInputs`), worded exactly as the CLI words them
@@ -52,14 +51,14 @@ function named(paths: readonly string[]): Named {
 
 /**
  * Missing before, their contents show as added; missing after, as removed; missing on both, nothing to compare. When
- * what the projection describes is absent on one side only (`subjectPresence`), the change adds or removes it, and the
+ * what the projection describes is absent on one side only (`presenceChange`), the change adds or removes it, and the
  * notice says so.
  */
 export function missingInputNotices(before: ExtractionDocument, after: ExtractionDocument): string[] {
   const missingBefore = missingInputs(before)
   const missingAfter = missingInputs(after)
   const both = missingBefore.filter(path => missingAfter.includes(path))
-  const {change} = subjectPresence({before: before.extraction, after: after.extraction})
+  const {change} = presenceChange(before.extraction, after.extraction)
   const notices: string[] = []
   for (const [paths, side, shown] of [
     [missingBefore.filter(path => !both.includes(path)), before, 'added'],

@@ -19,6 +19,7 @@ import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {databaseFacts} from '../node_modules/.cache/test/facts.js'
 import {analyse, mergeValues} from '../node_modules/.cache/test/diff-states.js'
 import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
+import {tablesStart} from '../node_modules/.cache/test/diff-start.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
 import {databaseContext} from '../node_modules/.cache/test/scope.js'
 
@@ -349,6 +350,43 @@ test('a column that only gains or loses a key role reads as modified, with the r
   }
 })
 
+test('a foreign-key column added to an existing table is filled as added, its key part of its change', async () => {
+  // Order gains a shipping address: its column and the foreign key over it arrive together.
+  const model = await modelOf('prisma-shop')
+  const id = 'column:table%3A%2FOrder/shippingAddressId'
+  assert.equal(row(model, id).status, 'added')
+  const html = render(model, true)
+  const start = html.lastIndexOf('<div', html.indexOf(`data-entity-id="${id}"`))
+  const own = html.slice(start, html.indexOf('</div>', start))
+  assert.match(own.slice(0, own.indexOf('>')), /data-change="added"/u)
+  assert.match(own.slice(0, own.indexOf('>')), /pk-region/u)
+  // Its FK marker arrives with it, as a part of its change: a change mark of its own would make the row one holding
+  // changes, drawn neutral.
+  assert.match(own, /class="database-key database-marker database-marker-part"/u)
+  assert.doesNotMatch(own.slice(own.indexOf('>') + 1), /data-change=/u)
+})
+
+test('a foreign key changed beside its changed column keeps its own mark', async () => {
+  // Order.customerId is made optional while its foreign key gains an on-delete action: two changes, each marked.
+  const before = load(scenarios.find(item => item.id === 'prisma-shop').after)
+  const columnId = 'column:table%3A%2FOrder/customerId'
+  const keyId = 'constraint:table%3A%2FOrder/foreign-key/%5B%22customerId%22%5D/table%3A%2FCustomer'
+  const after = {
+    ...before,
+    entities: before.entities.map(item =>
+      item.id === columnId
+        ? {...item, data: {...item.data, nullable: true}}
+        : item.id === keyId
+          ? {...item, data: {...item.data, onDelete: 'Cascade'}}
+          : item,
+    ),
+  }
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  assert.deepEqual([row(model, columnId).status, row(model, keyId).status], ['modified', 'modified'])
+  const html = render(model, true)
+  assert.match(html, new RegExp(`class="database-key database-marker"[^>]*data-entity-id="${keyId}"[^>]*data-change="modified"`, 'u'))
+})
+
 test('a composite primary key over existing columns: each is part of it, each role its own line, in the animation too', async () => {
   // At Before, OrderLine has no primary key and productId no foreign key; at After both arrive over the same columns.
   const after = load(scenarios.find(item => item.id === 'prisma-shop').before)
@@ -392,4 +430,53 @@ test('a composite primary key over existing columns: each is part of it, each ro
   assert.ok(statuses.has('modified'), 'modified in its step')
   assert.ok(!statuses.has('added'), "never the key's own arrival")
   for (const progress of [0, 1]) assert.equal(glyphAt(progress, 0), undefined, `plain at ${progress}`)
+})
+
+/** A schema of `count` tables, each with an Id key, two columns and foreign keys to up to two earlier tables. */
+function largeSchema(count) {
+  let seed = 7
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+  const entities = [],
+    relationships = []
+  for (let index = 0; index < count; index++) {
+    const table = `Table${index}`
+    const targets = index ? [...new Set(Array.from({length: Math.floor(random() * 3)}, () => `Table${Math.floor(random() * index)}`))] : []
+    entities.push({id: `table:${table}`, kind: 'table', label: table})
+    for (const name of ['Id', 'Name', 'CreatedAt', ...targets.map(target => `${target}Id`)]) {
+      entities.push({id: `column:${table}.${name}`, kind: 'column', label: name, data: {type: 'uuid', nullable: name !== 'Id'}})
+      relationships.push({id: `contains:${table}.${name}`, kind: 'contains', from: `table:${table}`, to: `column:${table}.${name}`})
+    }
+    entities.push({id: `key:PK_${table}`, kind: 'primary-key', label: `PK_${table}`, data: {columns: ['Id']}})
+    relationships.push(
+      {id: `constraint:PK_${table}`, kind: 'constraint', from: `table:${table}`, to: `key:PK_${table}`},
+      {id: `key-column:PK_${table}`, kind: 'key-column', from: `key:PK_${table}`, to: `column:${table}.Id`},
+    )
+    for (const target of targets) {
+      const name = `FK_${table}_${target}`
+      relationships.push({
+        id: `relation:${name}`,
+        kind: 'relation',
+        from: `table:${table}`,
+        to: `table:${target}`,
+        data: {columns: [`${target}Id`], principalColumns: ['Id'], name},
+      })
+    }
+  }
+  return {protocolVersion: 0, schema: 'database/v0', entities, relationships}
+}
+
+test('a large schema stacked at phone width opens on its first table, not on the gutter its links run in', () => {
+  // 157 tables at a 390 px phone's width: the links' lanes make a gutter wider than the view, left of every table.
+  const available = 366
+  const {frame} = createDatabaseDiff(extractionModel(largeSchema(157)), {available})
+  assert.equal(frame.mode, 'stack')
+  const boxes = frame.tables.map(table => table.box)
+  const first = boxes.reduce((best, box) => (box.y < best.y || (box.y === best.y && box.x < best.x) ? box : best))
+  // Opened at the text floor, the schema is drawn larger than it fits: at its top left, no table is in view.
+  const view = {scale: 0.75, width: available, height: 676}
+  assert.ok(first.x * view.scale > view.width, `the gutter is ${first.x} wide`)
+  const start = tablesStart(null, boxes, {x: 0, y: 0, width: frame.width, height: frame.height})(view)
+  assert.ok(first.x * view.scale >= start.left, 'the first table starts in view')
+  assert.ok((first.x + first.width) * view.scale <= start.left + view.width, 'the first table is whole in view')
+  assert.ok(first.y * view.scale >= start.top && first.y * view.scale < start.top + view.height)
 })

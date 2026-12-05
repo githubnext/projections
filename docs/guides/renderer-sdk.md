@@ -305,7 +305,7 @@ any nested `document-request`s through your client, and passes every child
 message back to you:
 
 ```ts
-import {connectRenderer, embedRenderer} from '@githubnext/projections/renderer'
+import {connectRenderer, embedRenderer} from '@githubnext/projections-sdk/renderer'
 
 const client = connectRenderer(handlers, {capabilities: {changeHighlighting: 'supported'}})
 const nested = embedRenderer(client, card, {
@@ -330,12 +330,14 @@ paint.
 
 A revision may not have what a projection describes at all: the workflow a
 change adds, or a schema file it deletes. Its extraction is then empty and names
-the missing input in `missingInputs`. `subjectPresence({before, after})` (from
-`/renderer/presentation`) says where the subject exists: `added` (absent before,
-present after), `removed`, `absent` (on both sides, or in the one extraction) or
-`present`, with the missing inputs. Until extractions report presence
-themselves, it infers absence from missing inputs and no items, so an empty
-extraction that lacks only an auxiliary input also reads as absent.
+the missing input in `missingInputs`, and reports `presence: "absent"` (see
+[presence](../contracts/extractions.md#presence)).
+`subjectPresence({before, after})` (from `/renderer/presentation`) says where
+the subject exists: `added` (absent before, present after), `removed`, `absent`
+(on both sides, or in the one extraction), `present` or `unknown`, with the
+missing inputs. It reads each side with `presenceChange` from `/schemas`, the
+engine's rule: a reported `presence` wins, and an extraction that omits it is
+inferred absent when it names missing inputs and has no items.
 
 Kit renderers receive it as `RendererProps.presence`. In a held pane (side by
 side or swipe) and for one extraction, the shell draws `AbsentDomain` for an
@@ -398,7 +400,10 @@ and keeps change colors and the categorical palette consistent:
 - **Type** — `font-family`, `font-family-mono`, `font-size-xs`, `font-size-sm`,
   `font-size`, `font-size-lg`, `font-size-xl`,
   `font-weight-{normal,medium,semibold,bold}`, `line-height-tight`,
-  `line-height`, and `line-height-relaxed`.
+  `line-height`, and `line-height-relaxed`. The default families start with
+  Projector Sans and Projector Mono, fonts the SDK bundles (`fonts.css`, which
+  the kit's `base.css` imports), so text looks the same on every machine; see
+  [Fonts](../../packages/renderers/sdk/README.md#fonts).
 - **Spacing** — `space-1` (4px) … `space-8` (48px).
 - **Shape** — `radius-sm`, `radius`, `radius-lg`, `radius-full`, `border-width`,
   and `border-width-thick`.
@@ -470,8 +475,8 @@ browser suite (`packages/renderers/kit/browser/badges.spec.ts`) verifies in
 pixels.
 
 To render an icon inside a frame, put `data-icon="<name>"` on an element and
-include `@githubnext/projections/renderer/icons.css` (already bundled with the
-kit's styles). It masks `--projections-icon-<name>` in `currentColor` at 1em
+include `@githubnext/projections-sdk/renderer/icons.css` (already bundled with
+the kit's styles). It masks `--projections-icon-<name>` in `currentColor` at 1em
 square so the icon automatically inherits the adjacent text's size and color.
 Always set `aria-hidden="true"` and pair the icon with visible text—never rely
 on an icon alone to convey meaning. The renderer CSP already permits `data:`

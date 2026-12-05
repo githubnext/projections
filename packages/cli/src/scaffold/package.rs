@@ -1,4 +1,4 @@
-//! Where a custom renderer's `@githubnext/projections` comes from: the GitHub
+//! Where a custom renderer's `@githubnext/projections-sdk` comes from: the GitHub
 //! release of this CLI's version, a directory of `npm pack` tarballs, or the
 //! source checkout of a development build; and whether a renderer package's
 //! version is this CLI's.
@@ -11,20 +11,20 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// A directory holding an `npm pack` tarball of `@githubnext/projections`
+/// A directory holding an `npm pack` tarball of `@githubnext/projections-sdk`
 /// (such as one built from a Git submodule), which custom renderers then
 /// install from instead of the release.
 pub const RENDERER_PACKAGES_VARIABLE: &str = "PROJECTIONS_RENDERER_PACKAGES";
 /// The one npm package custom renderers depend on, released with the same
 /// version as this CLI. Until npm publishing is approved, each GitHub release
 /// attaches its `npm pack` tarball, which renderers depend on by URL.
-pub const RENDERER_PACKAGE: &str = "@githubnext/projections";
+pub const RENDERER_PACKAGE: &str = "@githubnext/projections-sdk";
 /// Where GitHub releases' assets download from.
 const RELEASES: &str = "https://github.com/githubnext/projections/releases/download";
-/// Where `npm run tools -- install` packs `@githubnext/projections` in a source
+/// Where `npm run tools -- install` packs `@githubnext/projections-sdk` in a source
 /// checkout, relative to it. The name never changes, so `file:` references to it
 /// stay valid across updates.
-pub const CHECKOUT_TARBALL: &str = "dist/dogfood/githubnext-projections.tgz";
+pub const CHECKOUT_TARBALL: &str = "dist/dogfood/githubnext-projections-sdk.tgz";
 
 /// The source checkout a development build runs from: the checkout this
 /// executable was built from (`packages/cli/`'s grandparent at compile time), when the running
@@ -77,18 +77,18 @@ fn without_verbatim_prefix(path: &Path) -> PathBuf {
     }
 }
 
-/// `npm pack`'s file name for `@githubnext/projections` at `version`.
+/// `npm pack`'s file name for `@githubnext/projections-sdk` at `version`.
 fn tarball_name(version: &str) -> String {
     format!("{}-{version}.tgz", RENDERER_PACKAGE.trim_start_matches('@').replace('/', "-"))
 }
 
-/// The URL of `@githubnext/projections`'s tarball attached to the release of
+/// The URL of `@githubnext/projections-sdk`'s tarball attached to the release of
 /// `version`: what a renderer's `package.json` depends on.
 pub fn release_tarball(version: &str) -> String {
     format!("{RELEASES}/v{version}/{}", tarball_name(version))
 }
 
-/// Where a custom renderer's `@githubnext/projections` comes from.
+/// Where a custom renderer's `@githubnext/projections-sdk` comes from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum PackageSource {
     /// The tarball attached to this CLI's release.
@@ -101,7 +101,7 @@ pub enum PackageSource {
     Checkout { tarball: PathBuf, specifier: String },
 }
 
-/// The custom renderer's `package.json`, installing `@githubnext/projections`
+/// The custom renderer's `package.json`, installing `@githubnext/projections-sdk`
 /// from a local tarball when `PROJECTIONS_RENDERER_PACKAGES` names a directory
 /// holding it, else from a development build's source checkout (`package` is the
 /// renderer package's directory), else from this CLI's release (the template's
@@ -137,7 +137,7 @@ pub(super) fn renderer_manifest(template: &str, checkout: Option<&Path>, package
     crate::json_text::render(&manifest, Some(template), &["dependencies", "overrides"])
 }
 
-/// The `@githubnext/projections` version the renderer package in `package`
+/// The `@githubnext/projections-sdk` version the renderer package in `package`
 /// uses: the one installed in its `node_modules`, else the one its dependency
 /// names (a versioned tarball, such as a release's, or a version range).
 /// `None` when it has no such dependency, or depends on an unversioned tarball
@@ -173,7 +173,7 @@ fn released(version: &str) -> &str {
 }
 
 /// Why the renderer package in `package` (shown as `shown`) needs updating,
-/// when its `@githubnext/projections` isn't this CLI's version: the two
+/// when its `@githubnext/projections-sdk` isn't this CLI's version: the two
 /// release together.
 pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
     let version = renderer_package_version(package)?;

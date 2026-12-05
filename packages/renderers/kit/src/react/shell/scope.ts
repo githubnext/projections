@@ -4,6 +4,7 @@ import {useCallback, useMemo, useState} from 'react'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from '../../model.js'
 import {changesScope, isFold, scopedModel, type ScopeView} from '../../scope.js'
+import {placingContext} from '../../scope-context.js'
 import type {DocumentModel} from './document.js'
 import type {MountOptions} from './props.js'
 
@@ -21,15 +22,19 @@ export function useScopeView(
   options: MountOptions['scope'],
   renderer = '',
 ): {scope: ScopeView | undefined; document: DocumentModel | undefined} {
+  const subsetLayout = options?.layout === 'subset'
   const more = options?.layout === 'subset' ? options.context : undefined
   const hostScope = useMemo(() => {
     const scope = changesScope(resolved, filter)
-    if (!scope || !resolved || !more) return scope
+    if (!scope || !resolved || !subsetLayout) return scope
     // What the renderer needs to place the changes, beyond their endpoints and containers: shown as context.
-    const extra = [...more(resolved, scope.changes, renderer)].filter(id => !scope.shown.has(id))
+    const named = more ? [...more(resolved, scope.changes, renderer)].filter(id => !scope.shown.has(id)) : []
+    const shown = named.length ? new Set([...scope.shown, ...named]) : scope.shown
+    // Each change's owner, and the containers of everything shown, so nothing laid out floats without its container.
+    const extra = [...named, ...placingContext(resolved, scope.changes, shown)]
     if (!extra.length) return scope
     return {changes: scope.changes, context: new Set([...scope.context, ...extra]), shown: new Set([...scope.shown, ...extra])}
-  }, [resolved, filter, more, renderer])
+  }, [resolved, filter, subsetLayout, more, renderer])
   const key = hostScope ? [...hostScope.shown].toSorted().join('\n') : ''
   // What the person opened since the host last changed the scope: items, and folds (which keep their place).
   const [opened, setOpened] = useState<{key: string; ids: ReadonlySet<string>}>({key, ids: none})

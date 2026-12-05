@@ -210,10 +210,15 @@
     --pj-lens-face: linear-gradient(to bottom, color-mix(in oklch, var(--pj-primary) 82%, white), var(--pj-primary));
     --pj-lens-face-playing: linear-gradient(to bottom, color-mix(in oklch, var(--pj-lens) 22%, var(--pj-primary)), var(--pj-primary));
     --pj-lens-highlight: inset 0 1px 0 oklch(1 0 0 / 0.16);
+    /*
+     * Projector Sans and Projector Mono, the renderer SDK's fonts (its fonts.css, which an app imports to load
+     * them), so the chrome draws text as its renderers do on every machine; system families where they aren't loaded.
+     */
     --pj-font-family:
-      ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-      'Noto Color Emoji';
-    --pj-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+      'Projector Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+      'Segoe UI Symbol', 'Noto Color Emoji';
+    --pj-font-family-mono:
+      'Projector Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
     /* The core's `LoadingStatus` in this UI's muted text, also outside a view (the explorer's comparison). */
     --pj-loading-color: var(--pj-muted-foreground);
     --pj-loading-font-size: 0.875rem;

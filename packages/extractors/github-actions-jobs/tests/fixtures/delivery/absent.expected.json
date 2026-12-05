@@ -10,6 +10,7 @@
   "missingInputs": [
     ".github/workflows/delivery.yml"
   ],
+  "presence": "absent",
   "protocolVersion": 0,
   "relationships": [],
   "schema": "dag/v0"

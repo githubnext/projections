@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/prepare/v0.json",
+  "title": "CLI prepare",
+  "description": "The environment's prepare steps, run in the working tree or a commit's workspace (`projections prepare --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "target", "environment", "root", "steps"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.prepare"},
+    "version": {"type": "number", "const": 0},
+    "target": {"description": "`working-tree`, or the commit whose workspace was prepared.", "type": "string"},
+    "environment": {"description": "The environment file.", "type": "string"},
+    "root": {"description": "Where the steps ran.", "type": "string"},
+    "strategy": {"description": "The workspace's strategy, for a commit.", "enum": ["worktree", "clone", "sparse"]},
+    "notes": {"type": "array", "items": {"type": "string"}},
+    "steps": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/currentStep"}, {"$ref": "#/$defs/ranStep"}]}}
+  },
+  "$defs": {
+    "currentStep": {
+      "description": "Unchanged keys: not run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "key", "status"],
+      "properties": {"id": {"type": "string"}, "key": {"type": "string"}, "status": {"type": "string", "const": "current"}}
+    },
+    "ranStep": {
+      "description": "A step that ran and succeeded; a failed step fails the command.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "key", "status", "durationMs", "log"],
+      "properties": {
+        "id": {"type": "string"},
+        "key": {"type": "string"},
+        "status": {"type": "string", "const": "succeeded"},
+        "durationMs": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "log": {"type": "string"}
+      }
+    }
+  }
+}

@@ -39,8 +39,28 @@
                   }
                 }
               },
-              {"type": "object", "required": ["result"], "properties": {"result": {}}}
+              {"type": "object", "required": ["result"], "properties": {"result": {}}},
+              {
+                "type": "object",
+                "required": ["checks"],
+                "properties": {
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "prefixItems": [{"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"}, {}],
+                      "items": false,
+                      "minItems": 2
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
             ]
+          },
+          {
+            "type": "object",
+            "properties": {"files": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}}
           },
           {
             "anyOf": [

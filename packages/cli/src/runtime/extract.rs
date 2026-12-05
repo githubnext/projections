@@ -242,7 +242,7 @@ impl Runner {
             Self::add_git_installation(&mut environment);
         }
         // A custom extractor finds the `projections` Python module and, run with
-        // `node`, `@githubnext/projections/extractor`; built-ins run their own
+        // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
         let python = custom.then(|| self.python_module()).flatten();
@@ -304,7 +304,7 @@ impl Runner {
         crate::python::directory_in(&self.cache_base().ok()?).ok()
     }
 
-    /// The directory of `@githubnext/projections/extractor` for Node, unpacked
+    /// The directory of `@githubnext/projections-sdk/extractor` for Node, unpacked
     /// in this runner's cache; like [`Self::python_module`], never a failure.
     fn node_module(&self) -> Option<PathBuf> {
         crate::node::directory_in(&self.cache_base().ok()?).ok()

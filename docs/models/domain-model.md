@@ -273,10 +273,11 @@ This design has three practical consequences:
 - Built-in renderers use the exact same protocol and nothing else. Each ships as
   a static bundle built with the public renderer SDK and kit, loads into the
   same `sandbox="allow-scripts"` frame under the same CSP, receives the same
-  messages, and is tested via `@githubnext/projections/testing` — no in-process
-  shortcuts. The only difference is provenance: a built-in ships with the host,
-  so it needs no trust, can serve as a schema fallback, and is the only kind
-  hosted views run (since hosted views never execute code from artifacts).
+  messages, and is tested via `@githubnext/projections-sdk/testing` — no
+  in-process shortcuts. The only difference is provenance: a built-in ships with
+  the host, so it needs no trust, can serve as a schema fallback, and is the
+  only kind hosted views run (since hosted views never execute code from
+  artifacts).
 - Rendering is asynchronous. Progress updates are tiny and extractions are sent
   once so scrubbing stays smooth, while tests wait for the renderer to
   acknowledge rendered progress.
@@ -420,7 +421,7 @@ packages/
     catalog/      the registry of built-in extractors
   comparators/    default comparator, the rules interpreter and its sandboxed runtime, first-party rules
   renderers/      one package per built-in renderer, plus renderers/sdk and renderers/testing for authors
-  sdk/            @githubnext/projections, the npm package renderer authors install
+  sdk/            @githubnext/projections-sdk, the npm package renderer authors install
   host/core/      browser host: renderer frames, playback, selection, built-in table and text views
   host/vscode-ui/ the host's VS Code UI
   host/inspector/ the Inspector UI, a mountable package whose assets the CLI embeds

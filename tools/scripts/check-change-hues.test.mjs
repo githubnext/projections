@@ -32,7 +32,7 @@ test('only renderers built on the kit are read, and only their source', () => {
   const kit = {dependencies: {'@githubnext/projections-renderer-kit': '0.2.0'}}
   assert.equal(kitRenderer('packages/renderers/database', kit), true)
   assert.equal(kitRenderer('packages/renderers/kit', kit), false)
-  assert.equal(kitRenderer('examples/renderers/minimal', {dependencies: {'@githubnext/projections': '0.2.0'}}), false)
+  assert.equal(kitRenderer('examples/renderers/minimal', {dependencies: {'@githubnext/projections-sdk': '0.2.0'}}), false)
   assert.equal(read('src/styles.css'), true)
   assert.equal(read('src/view.tsx'), true)
   assert.equal(read('test/view.test.mjs'), false)

@@ -171,8 +171,50 @@ function changedExcerpt(before: string, after: string, budget: number): [string,
   return [cut(was), cut(now)]
 }
 
+/**
+ * A list's change as its members: each one lost (struck) then each one gained, on lines of their own, at most
+ * `valueLineLimit` lines, then how many more there are.
+ */
+function writeMembers(card: CardLines, {added, removed}: NonNullable<FieldLine['members']>): void {
+  const limit = diffCardMetrics.valueLineLimit
+  const members = [...removed.map(text => ({text, tone: 'was' as const})), ...added.map(text => ({text, tone: 'now' as const}))]
+  const lines = members.map(({text, tone}) =>
+    wrapText(text, Math.max(1, card.room - 2)).map((part, index): DiffCardSpan[] => [
+      {text: index ? '  ' : tone === 'now' ? '+ ' : '− ', tone: 'arrow'},
+      {text: part, tone},
+    ]),
+  )
+  // Whole members only, each that fits in turn (a long one left out doesn't hide the short ones after it); when they
+  // don't all fit, the last line says how many are left.
+  const total = lines.reduce((sum, member) => sum + member.length, 0)
+  const room = total <= limit ? limit : limit - 1
+  let used = 0
+  const shown = lines.filter(member => {
+    if (used + member.length > room) return false
+    used += member.length
+    return true
+  })
+  for (const spans of shown.flat()) {
+    card.lines.push({x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
+  }
+  const more = members.length - shown.length
+  if (more) {
+    card.lines.push({
+      x: card.left,
+      y: nextLine(card),
+      className: 'node-field-value',
+      identifier: false,
+      spans: [{text: `and ${more} more`, tone: 'note'}],
+    })
+  }
+}
+
 /** A field's change on one line where it fits, wrapped otherwise, and only the part that differs when even that is too long. */
 function writeFieldValue(card: CardLines, field: FieldLine): void {
+  if (field.members) {
+    writeMembers(card, field.members)
+    return
+  }
   const value = (spans: DiffCardSpan[]) =>
     card.lines.push({x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
   const limit = diffCardMetrics.valueLineLimit

@@ -1,6 +1,6 @@
 {
   "version": 0,
-  "description": "The notices for declared inputs a revision lacks (`missingInputs`), and where what the projection describes exists, as the CLI (packages/cli/src/artifact/comparison.rs) and the Inspector (packages/host/inspector/src/notices.ts, with the renderer SDK's `subjectPresence`) word and infer them alike. An extraction that reports its `presence` is taken at its word; one that doesn't is absent when it records missing inputs and holds no items. Absent before and present after, the change adds the subject; present before and absent after, it removes it. Each comparison expects its presence change and notices; each extraction its presence and notice (null for none).",
+  "description": "The notices for declared inputs a revision lacks (`missingInputs`), which the CLI (packages/cli/src/artifact/comparison.rs) and the Inspector (packages/host/inspector/src/notices.ts) word alike, reading presence through the engine's `presence_change` and its TypeScript mirror `presenceChange`. A reported `presence` wins; an extraction that omits it is inferred absent when it records missing inputs and holds no items. Absent before and present after, the change adds the subject; present before and absent after, it removes it. Each comparison expects its presence change and notices; each extraction its presence and notice (null for none).",
   "comparisons": [
     {
       "id": "workflow-added",
@@ -558,6 +558,111 @@
       "notices": [
         "`policies/*.yaml` doesn't exist at `2749e6e7`, so its contents show as added."
       ]
+    },
+    {
+      "id": "reported-absent-before",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": [],
+          "missingInputs": [
+            ".github/workflows/v2-router.yml"
+          ],
+          "presence": "absent"
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": [],
+          "presence": "present"
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "added",
+      "notices": [
+        "`.github/workflows/v2-router.yml` is new at `d0c4770e`: it doesn't exist at `2749e6e7`, so everything in it shows as added."
+      ]
+    },
+    {
+      "id": "empty-and-unreported",
+      "before": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "commit": "2749e6e7a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "dirty": false
+          }
+        }
+      },
+      "after": {
+        "projection": {
+          "id": "ci"
+        },
+        "extraction": {
+          "protocolVersion": 0,
+          "schema": "dag/v0",
+          "entities": [
+            {
+              "id": "job:build",
+              "kind": "job",
+              "label": "build"
+            }
+          ],
+          "relationships": []
+        },
+        "provenance": {
+          "revision": {
+            "kind": "commit",
+            "ref": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "commit": "d0c4770e0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+            "dirty": false
+          }
+        }
+      },
+      "presence": "unknown",
+      "notices": []
     },
     {
       "id": "nothing-missing",

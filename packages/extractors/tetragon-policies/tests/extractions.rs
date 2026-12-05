@@ -322,7 +322,7 @@ fn declared_inputs_the_revision_lacks_are_missing_not_errors() {
             &root,
             json!({"id":"runtime-policies","extractor":"tetragon-policies","inputs":inputs}),
         );
-        cx.finish(collect(&cx).unwrap())
+        cx.finish(collect(&cx).unwrap()).unwrap()
     };
     // None of the policies exist yet: an empty extraction naming what's missing.
     let absent = run(json!({

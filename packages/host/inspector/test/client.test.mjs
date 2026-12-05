@@ -285,6 +285,27 @@ test('sweep columns summarize how often a projection changed and order by signal
     hint: 'Only versions changed here (dependency or action bumps)',
   })
   assert.equal(signalCounts({cells: bumped, projections: [{projection: 'actions', status: 'ready'}]}).size, 0)
+  // Any failure reads as partial or failed, with its count: never quiet or unknown.
+  const twenty = Array.from({length: 20}, (_, index) => `c${index}`)
+  const failing = [
+    ...twenty.map((after, index) => cell('routes', after, index < 13 ? null : 0)),
+    ...twenty.map(after => cell('models', after, null)),
+  ]
+  assert.deepEqual(columnStats('routes', failing), {swept: 20, changed: 0, versionOnly: 0, failed: 13, median: 0, signal: 'partial'})
+  assert.deepEqual(statsText(columnStats('routes', failing)), {
+    summary: 'Failed 13/20 · changed in 0 of the 7 it ran on',
+    hint: "Failed on some changes, so it isn't judged; a failed cell says why",
+  })
+  assert.deepEqual(statsText(columnStats('models', failing)), {
+    summary: 'Failed 20/20',
+    hint: 'Failed on every change; a failed cell says why',
+  })
+  assert.equal(columnStats('models', failing.slice(-2)).signal, 'failed', 'too few to judge, but failed')
+  const failingRows = [...rows, {projection: 'routes', status: 'ready'}, {projection: 'models', status: 'ready'}]
+  assert.deepEqual(
+    bySignal(failingRows, [...cells, ...failing]).map(row => row.projection),
+    ['schema', 'deps', 'routes', 'files', 'quiet', 'models', 'skipped'],
+  )
 })
 
 test('choices are named for people: the ref, the commit subject and age, never a bare commit when the runner knows it', async () => {

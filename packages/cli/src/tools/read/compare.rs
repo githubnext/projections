@@ -91,7 +91,11 @@ pub(in crate::tools) fn summarize_comparison(
         let _ = writeln!(out, "Note: {notice}");
     }
     let counts = status_counts(&changes);
-    if changes.is_empty() {
+    // A change that adds or removes what the projection describes changes every item: said once, not counted.
+    let presence = crate::artifact::presence_summary(document);
+    if let Some(presence) = &presence {
+        let _ = writeln!(out, "{presence}");
+    } else if changes.is_empty() {
         let _ = writeln!(out, "No changes: the projection is the same on both sides.");
     } else {
         let _ = writeln!(
@@ -133,6 +137,9 @@ pub(in crate::tools) fn summarize_comparison(
     });
     if let Some(label) = label {
         structured["pair"] = json!(label);
+    }
+    if let Some(presence) = crate::sweep::presence::of(old, new) {
+        structured["presence"] = json!(presence);
     }
     if compatibility.is_object() {
         structured["compatibility"] = json!({"rules": compatibility["rules"], "counts": compatibility["counts"]});

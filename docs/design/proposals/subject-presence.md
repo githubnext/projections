@@ -185,10 +185,10 @@ shows every item as added.
 
 - **Phase 0**: fix #373 without a schema change. The kit and viewer use the
   heuristic.
-- **Phase 1**: the contract. Add the schema field, Engine parsing,
-  validation, encoding, the rerun check, and the pair-state function (native,
-  Wasm, and the TypeScript mirror). Add the SDK helpers in Rust, Node, and
-  Python, plus documentation. Existing extractions keep their digests.
+- **Phase 1**: the contract. Add the schema field, Engine parsing, validation,
+  encoding, the rerun check, and the pair-state function (native, Wasm, and the
+  TypeScript mirror). Add the SDK helpers in Rust, Node, and Python, plus
+  documentation. Existing extractions keep their digests.
 - **Phase 2**: built-in extractors write `presence` on every extraction, both
   values. Anchors switch from `input_exists` to `subject_exists`; auxiliary
   inputs keep `input_exists`. Repository-wide extractors write `present`.

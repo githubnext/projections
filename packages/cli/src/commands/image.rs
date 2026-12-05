@@ -49,7 +49,7 @@ pub enum ImageFrame {
 
 #[derive(Clone, Copy, ValueEnum)]
 pub enum FocusOn {
-    /// A comparison's changed items and the relationships between them
+    /// A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context
     Changes,
     /// Everything
     All,

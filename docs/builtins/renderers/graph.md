@@ -71,7 +71,10 @@ at the top-left changed card. Hosts can also request a specific opening focus
 via `RendererFocus` (changes fitted at 8 px–100%, a single item with its
 neighbors, or the full graph), and image exports can force-fit everything
 regardless of text size (`projections compare --png … --focus changes --fit`).
-At most 500 entities are drawn, with a notice if more exist.
+In the Changes scope, a focus on changes frames the changed cards and the cards
+next to them, not the rest of the scope's context, so a change at the end of a
+long dependency path stays in view. At most 500 entities are drawn, with a
+notice if more exist.
 
 When many arrows converge on a single hub card, each gets its own port: the card
 widens (up to four times its base width) so arrowheads stay at least 12 units

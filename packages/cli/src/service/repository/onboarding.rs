@@ -65,20 +65,27 @@ fn adopt(
             .filter(|count| *count <= 20)
             .ok_or_else(|| invalid("bookmarks must be 0-20"))? as usize,
     };
-    // Bookmarks come from the latest sweep's most-changed cells.
-    let highlights: Vec<crate::onboard::bookmarks::Highlight> = {
+    // Bookmarks come from the latest sweep's most-changed cells, passing over those too large to read.
+    let found: Vec<crate::onboard::bookmarks::Highlights> = {
         let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
         match sweep.as_ref() {
             Some(sweep) if count > 0 => ids
                 .iter()
-                .flat_map(|id| crate::onboard::bookmarks::highlights(id, &sweep.swept, &sweep.cells, count))
+                .map(|id| crate::onboard::bookmarks::highlights(id, &sweep.swept, &sweep.cells, count))
                 .collect(),
             _ => Vec::new(),
         }
     };
+    let highlights: Vec<_> = found.iter().flat_map(|found| found.found.clone()).collect();
+    let skipped: Vec<Value> = found
+        .iter()
+        .flat_map(|found| found.skipped.iter().map(crate::onboard::bookmarks::Skipped::json))
+        .collect();
     Ok(tokio::task::spawn_blocking(move || {
         let root = runner.repository_root()?;
         let candidates = crate::explore::adoptable(&runner, &root, &ids)?;
-        crate::onboard::adopt(&root, &candidates, &ids, &highlights, expected.as_deref(), dry_run)
+        let mut result = crate::onboard::adopt(&root, &candidates, &ids, &highlights, expected.as_deref(), dry_run)?;
+        result["skipped"] = Value::Array(skipped);
+        Ok(result)
     }))
 }

@@ -1,11 +1,13 @@
 # One model for infrastructure
 
-Status: **adopted**. Two built-in extractors produce this model —
+Status: **adopted**. Three built-in extractors produce this model —
 [`terraform-infrastructure`](../../packages/extractors/terraform-infrastructure/README.md)
-for Terraform and OpenTofu, and
+for Terraform and OpenTofu plans,
+[`terraform-modules`](../../packages/extractors/terraform-modules/README.md) for
+what Terraform modules declare, without a plan, and
 [`azure-what-if`](../../packages/extractors/azure-what-if/README.md) for Azure
 Resource Manager templates and Bicep. The `infrastructure` presentation of the
-[graph renderer](../../packages/renderers/graph/README.md) renders either one.
+[graph renderer](../../packages/renderers/graph/README.md) renders any of them.
 
 Plenty of pull request tools already handle infrastructure diffs. Atlantis,
 Terraform Cloud, Spacelift, and tfcmt post `terraform plan` output as a comment,
@@ -30,8 +32,8 @@ represented honestly.
 
 ## Ground rules
 
-Both extractors read **the deployment tool's own prediction**, never raw
-configuration source text:
+The plan extractors read **the deployment tool's own prediction**, never raw
+configuration source text (`terraform-modules` is the exception, below):
 
 - `terraform-infrastructure` reads `terraform show -json` from a saved plan:
   `planned_values` for the resulting resources, `resource_changes` for the
@@ -109,6 +111,7 @@ all other fields are documented here and left open.
 | `data-source` | Something the configuration reads but doesn't manage (Terraform `data` blocks) | Its name |
 | `module` | A reusable configuration boundary (a Terraform module call) | The module name |
 | `resource-group` | A deployment scope that contains resources (an Azure resource group) | The group name |
+| `variable`, `output`, `local` | A module's input variables, outputs and local values, which only configuration extractions (`terraform-modules`) draw | The name |
 
 Notice that `provider` is deliberately **not** an entity. In both ecosystems a
 provider is how a resource is managed rather than a thing in the system, so it
@@ -258,6 +261,30 @@ ARM will redeploy without knowing if properties changed, usually due to a
 runtime value) and _Ignore_ (an existing resource the template doesn't mention).
 Ignored resources are still included with `managed: false`, since they live in
 the deployment scope and managed resources frequently reference them.
+
+## Configuration without a plan
+
+A reusable module library (a module published to the Terraform Registry, say)
+has no root configuration to plan, no state and no credentials, so
+`terraform-infrastructure` has nothing to read there.
+[`terraform-modules`](../../packages/extractors/terraform-modules/README.md)
+reads the `.tf` files themselves, with an HCL parser, and describes **what the
+code declares** in the same vocabulary:
+
+- Every directory with `.tf` files is a `module` boundary (the root,
+  `modules/*`, examples, wrappers) around its `resource`, `data-source`,
+  `module` (calls), `variable`, `output` and `local` entities. Root declarations
+  keep Terraform's addresses, so they match a plan's IDs; others are prefixed
+  with their directory (`modules/flow-log:aws_flow_log.this`).
+- `values` are the arguments as written, one canonical line each, not computed
+  values; `count` and `for_each` aren't evaluated, so a block is one entity.
+- `references` connect declarations to the variables, locals, module calls, data
+  sources and resources their expressions name, and follow a call to a local
+  module into its variables and outputs. `moved` blocks become `previousIds`.
+- No entity has an `action`, and the extraction says so:
+  `metadata.planned: false`. The renderer then words changes as edits to the
+  code (Added, Removed, Modified), never as plan actions (Create, Destroy,
+  Replace), since nothing about what Terraform would do is known.
 
 ## What doesn't fit
 

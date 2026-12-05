@@ -44,7 +44,9 @@ registry!(
     projections_extractor_swift_package_dependencies,
     projections_extractor_xcode_modules,
     projections_extractor_nuget_dependencies,
+    projections_extractor_python_dependencies,
     projections_extractor_terraform_infrastructure,
+    projections_extractor_terraform_modules,
     projections_extractor_azure_what_if,
     projections_extractor_github_actions_jobs,
     projections_extractor_github_agentic_workflows,
@@ -60,6 +62,7 @@ registry!(
     projections_extractor_prisma_schema,
     projections_extractor_rails_schema,
     projections_extractor_rails_routes,
+    projections_extractor_openapi_spec,
     projections_extractor_renderer_scenarios,
     projections_extractor_scip_file_references,
     projections_extractor_command_output,
@@ -123,6 +126,13 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
+/// Whether the built-in extractor `id` reads the project's installed Node
+/// packages (its own TypeScript compiler and the types it resolves), so a
+/// revision whose JavaScript lockfile differs needs its own install.
+pub fn reads_node_packages(id: &str) -> bool {
+    matches!(id, "typescript-public-api" | "nestjs-di")
+}
+
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
 /// exists: the one it declares, or `environmental` when a `pure` extractor's
 /// inputs make it run a tool, whose output depends on the toolchain.
@@ -157,18 +167,50 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
             .find_map(|name| inputs.get(*name).and_then(paths)),
         "nuget-dependencies" => paths(&inputs["assetsPaths"]),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
+        "openapi-spec" => paths(&inputs["document"]),
+        _ => None,
+    }
+}
+
+/// How long the built-in extractor `id` may run when its definition sets no
+/// `execution.timeoutMs`, if it needs longer than the runner's default.
+pub fn default_timeout_ms(id: &str) -> Option<u64> {
+    match id {
+        projections_extractor_spring_di::ID => Some(projections_extractor_spring_di::DEFAULT_TIMEOUT_MS),
         _ => None,
     }
 }
 
 /// The input of the built-in extractor `id` that names one detected file, when
-/// it reads one file of several the repository may hold (a workflow): explore
-/// then proposes it once per file, with that input set.
+/// it reads one file of several the repository may hold (a workflow, a
+/// committed SCIP index, an API document): explore then proposes it once per
+/// file, with that input set.
 pub fn per_file_input(id: &str) -> Option<&'static str> {
     match id {
         "github-actions-jobs" => Some("workflowPath"),
+        "scip-file-references" => Some("index"),
+        "openapi-spec" => Some("document"),
         _ => None,
     }
+}
+
+/// Whether a Terraform file configures a root module a plan runs in (a backend,
+/// HCP Terraform or a provider), read as `terraform-modules` reads it: explore
+/// proposes `terraform-infrastructure` where one exists and `terraform-modules`
+/// where none does.
+pub fn configures_terraform_root(source: &str) -> bool {
+    projections_extractor_terraform_modules::configures_root(source)
+}
+
+/// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as
+/// `scip-file-references` reads them: explore sets it as the proposal's `inputs.root`.
+pub fn scip_document_root<'a>(
+    bytes: &[u8],
+    candidates: &[&'a str],
+    files: &std::collections::BTreeSet<&str>,
+    listed: impl Fn(&str) -> bool,
+) -> Option<&'a str> {
+    projections_extractor_scip_file_references::document_root(bytes, candidates, files, listed)
 }
 
 /// Runs the built-in extractor `id` and returns its extraction before Engine

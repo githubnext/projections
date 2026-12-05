@@ -1,5 +1,5 @@
 import type {ComparisonModel, StatusPart, SummaryFactItem} from '@githubnext/projections-renderer-kit'
-import {actionPart, infrastructureStatus, plannedAction} from './resources.js'
+import {actionPart, infrastructureStatus, plannedAction, presentsPlan} from './resources.js'
 
 /** The words of a plan summary for each planned action, in Terraform's plan order. */
 const planWords: {label: string; words: string}[] = [
@@ -49,4 +49,9 @@ export function planFacts(model: ComparisonModel): SummaryFactItem[] {
       noun: {singular: words, plural: words},
       ids,
     }))
+}
+
+/** The summary bar's facts for infrastructure: the plan, or none for configuration (see `presentsPlan`), whose kind counts say it all. */
+export function infrastructureFacts(model: ComparisonModel): SummaryFactItem[] {
+  return presentsPlan(model) ? planFacts(model) : []
 }

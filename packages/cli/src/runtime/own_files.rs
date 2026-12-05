@@ -57,6 +57,7 @@ impl Runner {
             prepared: Vec::new(),
             build_outputs: Vec::new(),
             files: Some(super::placement::files_list(&own_working)?),
+            install_failed: false,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

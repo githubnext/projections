@@ -41,7 +41,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         "limitations":["Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."]
     });
     // A revision without the workflow (before it was added) has no jobs.
-    if !cx.input_exists(path)? {
+    if !cx.subject_exists(path)? {
         return Ok(extraction("dag/v0", vec![], vec![], Some(metadata)));
     }
     let yaml = cx.read_source(path)?;

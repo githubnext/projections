@@ -368,6 +368,7 @@
     "source": "GitHub Actions workflow declaration",
     "workflow": ".github/workflows/release.yml"
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

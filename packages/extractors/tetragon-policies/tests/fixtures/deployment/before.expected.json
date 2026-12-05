@@ -800,6 +800,7 @@
       "deploy/tetragon/protect-credentials.yaml"
     ]
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

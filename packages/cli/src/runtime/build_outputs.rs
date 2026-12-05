@@ -124,6 +124,16 @@ pub(super) fn find(root: &Path, globs: &[String]) -> Result<(Vec<String>, Vec<St
     Ok((found.into_iter().collect(), missing))
 }
 
+/// The files under `root` `definition`'s declared build outputs match now,
+/// repository-relative; none when it declares none or they can't be listed.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "listing fails only past MAX_FILES, which extracting reports; a watcher fingerprints the rest of the tree all the same"
+)]
+pub fn matching(root: &Path, definition: &Value) -> Vec<String> {
+    find(root, &declared(definition)).map(|(files, _)| files).unwrap_or_default()
+}
+
 /// Each file's `{path, sha256}`, reading it from `root`.
 pub(super) fn digests(root: &Path, files: &[String]) -> Result<Vec<Value>> {
     files
@@ -135,6 +145,13 @@ pub(super) fn digests(root: &Path, files: &[String]) -> Result<Vec<Value>> {
             Ok(json!({"path": file, "sha256": format!("{:x}", hasher.finalize())}))
         })
         .collect()
+}
+
+/// The build outputs `definition` declares as they are under `root` now,
+/// `{path, sha256}` each; a glob that matches nothing adds none.
+pub(super) fn current(root: &Path, definition: &Value) -> Result<Vec<Value>> {
+    let (files, _) = find(root, &declared(definition))?;
+    digests(root, &files)
 }
 
 /// Copies the build outputs `outputs` names (`{path, sha256}`) from `from` to
@@ -206,27 +223,6 @@ impl Runner {
             globs.join(", ")
         ));
         digests(&root, &files)
-    }
-
-    /// Labels the extraction `stale` when the build outputs its extractor was
-    /// given no longer hold what they did when it started.
-    pub(super) fn check_build_outputs(&self, placement: &mut Placement) -> Result<()> {
-        let Some(root) = &placement.root else { return Ok(()) };
-        if placement.build_outputs.is_empty() {
-            return Ok(());
-        }
-        let files: Vec<String> = placement
-            .build_outputs
-            .iter()
-            .filter_map(|file| file["path"].as_str().map(str::to_owned))
-            .collect();
-        if !digests(root, &files).is_ok_and(|now| now == placement.build_outputs) {
-            placement.fidelity = "stale";
-            placement.limitations.push(
-                "Build outputs changed while the extractor ran, so this extraction may describe neither version; extract again.".into(),
-            );
-        }
-        Ok(())
     }
 }
 

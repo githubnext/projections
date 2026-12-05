@@ -44,7 +44,9 @@ Built-in extractors that use it by default:
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
+| [`python-dependencies`](../extractors/python-dependencies.md)               | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
+| [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
 | [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
@@ -70,7 +72,12 @@ at the top-left changed card. Hosts can also request a specific opening focus
 via `RendererFocus` (changes fitted at 8 px–100%, a single item with its
 neighbors, or the full graph), and image exports can force-fit everything
 regardless of text size (`projections compare --png … --focus changes --fit`).
-At most 500 entities are drawn, with a notice if more exist.
+In the Changes scope, a focus on changes frames the changed cards and the cards
+next to them, not the rest of the scope's context, so a change at the end of a
+long dependency path stays in view. At most 500 entities are drawn. Past that,
+the graph keeps every change first, then the most connected entities (its hubs)
+with the relationships among them, and a notice says how many entities, changes
+and relationships it left out.
 
 When many arrows converge on a single hub card, each gets its own port: the card
 widens (up to four times its base width) so arrowheads stay at least 12 units
@@ -131,12 +138,16 @@ component** to expand all boundaries at once.
 
 Draws cloud resources following the
 [infrastructure model](../../models/infrastructure-model.md) used by
-[`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+[`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+[`terraform-modules`](../extractors/terraform-modules.md) and
 [`azure-what-if`](../extractors/azure-what-if.md). Each card's kind line shows
 its resource type (`aws_db_instance`, `virtualNetworks/subnets`, or
 `data.<type>` for data sources), and its label shows the resource name. Modules,
 resource groups, and parent resources with containment-only relationships (such
-as a virtual network around its subnets) render as boundaries.
+as a virtual network around its subnets) render as boundaries. An extraction of
+what configuration declares rather than a plan (`metadata.planned: false`, as
+`terraform-modules` writes) keeps the plain change words (Added, Removed,
+Modified) and states no plan in the summary bar.
 
 Changes use planned-action icons and labels directly on each card—**Create**,
 **Destroy**, **Replace** (**Replace, create first** when the replacement is
@@ -165,6 +176,16 @@ what explains a change and summarizes the rest:
 - **Always visible.** Roots, their direct dependencies, every changed package,
   both ends of every changed dependency, and the shortest path from a root to
   each of them stay expanded.
+- **Churn folded.** A changed transitive package folds into the summary card of
+  the package that pulls it in when it only changes with a direct dependency
+  that changes (arrives, leaves or moves to another version), or when it only
+  moves to another version itself (a bump, or npm installing it under another
+  key). The card counts it in each revision and presents it, so selecting or
+  finding the package lands there. Replacing webpack with Rspack then reads as
+  eight direct dependency changes rather than 150 transitive packages, even
+  across a pull request that also refreshes the lockfile. A transitive package
+  new to the dependency tree, or gone from it, under an unchanged dependency
+  stays visible.
 - **Collapsed subtrees.** Remaining packages group under the first visible
   package that pulls them in as a single summary card ("12 more packages").
   Selecting it expands that package by one level and turns the card into
@@ -205,7 +226,7 @@ The host provides these controls; set their starting values by ID in
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Tags (offered with Badges) | `tags` | `none`, or a field (`/data/runs`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Color by | `colorBy` | `none`, `kind`, or a field of strings, numbers or booleans (`/data/scope`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationships (offered when two or more relationship kinds are drawn) | `relationships` | `all`, or one relationship kind (`depends-on`) | `all` |
-| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `false` |
+| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds, otherwise `false` |
 | `infrastructure` | Dependents | `dependents` | `true`, `false` | `true` |
 | `dependencies` | All packages | `transitive` | `true`, `false` | `false` |
 | `dependencies` | Every dependency | `paths` | `true`, `false` | `false` |
@@ -278,6 +299,8 @@ rest.
 - **Relationships** filters the canvas to a single relationship kind (while
   always keeping containment boundaries), which helps untangle dense graphs.
 - **Relationship colors** gives each relationship kind its own distinct color.
+  It starts on when two cards are linked by relationships of different kinds,
+  which would otherwise look the same.
 
 Colors come from the theme's categorical palette—never from change colors—and
 card values never collide with relationship colors. If every value in a field is
@@ -371,9 +394,9 @@ inside the `invoicing` module along with its new dependencies.
 
 ## Limitations
 
-- At most 500 entities are drawn. For larger graphs, filter at the extractor
-  (using its include/exclude inputs where available) or inspect everything in
-  the host's table.
+- At most 500 entities are drawn: changes first, then the most connected. For
+  larger graphs, filter at the extractor (using its include/exclude inputs where
+  available) or inspect everything in the host's table.
 - Layout is automatic—you can't pin cards or assign custom layers, and grouping
   is limited to containment-only `module`s in `architecture` and the boundary
   kinds in `infrastructure`.
@@ -392,9 +415,12 @@ inside the `invoicing` module along with its new dependencies.
 
 - Default extractors:
   [`workspace-dependencies`](../extractors/workspace-dependencies.md),
-  [`cargo-dependencies`](../extractors/cargo-dependencies.md), and
-  [`nuget-dependencies`](../extractors/nuget-dependencies.md) (`dependencies`);
-  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+  [`cargo-dependencies`](../extractors/cargo-dependencies.md),
+  [`nuget-dependencies`](../extractors/nuget-dependencies.md), and
+  [`python-dependencies`](../extractors/python-dependencies.md)
+  (`dependencies`);
+  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+  [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);
   [`github-actions-jobs`](../extractors/github-actions-jobs.md) (`dag`); and
   [`scip-file-references`](../extractors/scip-file-references.md) (`graph`).

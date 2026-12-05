@@ -171,7 +171,11 @@ pub fn workspace(directory: &Path, command: Workspace) -> Result<()> {
         Workspace::Clean { json } => {
             let removed = crate::workspaces::clean(&runner)?;
             if json {
-                return output(&json!({"removed": removed}), None, 1024 * 1024);
+                return output(
+                    &json!({"format": "projections.workspace-clean", "version": 0, "removed": removed}),
+                    None,
+                    1024 * 1024,
+                );
             }
             println!(
                 "Removed {} workspace{}{}",

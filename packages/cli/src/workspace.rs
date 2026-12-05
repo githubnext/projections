@@ -4,9 +4,10 @@
 //!
 //! Every poll fingerprints (size, modification time and content) the definition files,
 //! each definition's declared extractor, renderer and comparator files, a custom
-//! renderer's development server record, and the files `git status` reports as
+//! renderer's development server record, the files `git status` reports as
 //! changed or untracked, which is what an extractor examining the working tree
-//! sees beyond `HEAD`.
+//! sees beyond `HEAD`, and the files each definition's `execution.buildOutputs`
+//! matches, which it reads though Git usually ignores them.
 //!
 //! Editors don't save atomically: many truncate and then write, some in chunks.
 //! A change is reported, and a run reads the files, only once they have been
@@ -177,7 +178,21 @@ pub fn state(runner: &Runner, root: &Path) -> State {
             changed.push(root.join(path));
         }
     }
+    // And the build outputs each definition declares, which Git usually ignores.
+    let outputs: std::collections::BTreeSet<String> = definitions
+        .iter()
+        .flat_map(|definition| crate::runtime::build_output_files(root, definition))
+        .collect();
+    changed.extend(outputs.iter().map(|path| root.join(path)));
     let mut fingerprint = fixtures::fingerprint(&changed);
+    fingerprint.push(Some((
+        outputs
+            .iter()
+            .flat_map(|path| path.bytes().chain([0]))
+            .fold(0u64, |hash, byte| hash.wrapping_mul(31).wrapping_add(u64::from(byte))),
+        None,
+        0,
+    )));
     fingerprint.push(Some((status.len() as u64, None, 0)));
     fingerprint.push(Some((
         status

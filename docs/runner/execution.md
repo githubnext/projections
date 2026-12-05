@@ -291,11 +291,14 @@ the Inspector. Django `inputs.env` is rejected in favor of the per-invocation
 environment plus allowlist.
 
 Extractors have a 30-second default timeout (up to 300 seconds maximum), an 8
-MiB stdout limit, and a 64 KiB stderr limit. Because the timeout covers the
+MiB stdout limit, and a 64 KiB stderr limit. A built-in extractor that always
+runs a build can default to longer: `spring-di`, which runs a Gradle or Maven
+build and then the application, defaults to 180 seconds. A definition's
+`execution.timeoutMs` always takes precedence. Because the timeout covers the
 extractor and every tool it spawns, built-in extractors that invoke a build
-(.NET, Spring, Go) or run the TypeScript compiler on a large codebase typically
-need a higher `execution.timeoutMs`—and declaring a scope helps keep them fast
-by limiting what they read. If an extractor times out, the error names
+(.NET, Go) or run the TypeScript compiler on a large codebase typically need a
+higher `execution.timeoutMs`—and declaring a scope helps keep them fast by
+limiting what they read. If an extractor times out, the error names
 `execution.timeoutMs`.
 
 Executables are always spawned directly without a shell. Timeouts, aborts,
@@ -391,9 +394,13 @@ extraction a commit's CI run made in place.
 The files a run reads go to the extractor in `repository.buildOutputs`, and the
 SDKs list them with the revision's other files. They're recorded, with their
 SHA-256 digests, in `provenance.execution.buildOutputs`, so the extraction says
-what it read beyond the examined tree. If they change while the extractor runs,
-the extraction is labelled `stale`. Because the tree doesn't identify them,
-extractions that read build outputs aren't kept in the local extraction cache.
+what it read beyond the examined tree. If they change while the extractor runs
+(the globs match other files, or the same files hold other bytes), or while an
+`extractor.upstream` extraction runs before it, the extraction is labelled
+`stale`. Because the tree doesn't identify them, extractions that read build
+outputs aren't kept in the local extraction cache, and the Inspector and VS Code
+watch the files they match: rebuilding, adding or removing one makes a result
+that read them in place out of date.
 
 Build outputs are untrusted data, like the repository's tracked files: reading
 one runs nothing, so declaring them doesn't change what needs `--trust`. They

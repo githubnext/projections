@@ -53,6 +53,9 @@ pub(super) struct Placement {
     /// the file `repository.files` names. `None` in `git-objects` mode, where
     /// the tree is the list.
     pub(super) files: Option<tempfile::NamedTempFile>,
+    /// Whether installing the commit's Node packages failed, so its
+    /// dependencies were borrowed instead: not cached, so a later run installs again.
+    pub(super) install_failed: bool,
     /// The workspace, locked until the run is recorded.
     pub(super) _lease: Option<crate::workspaces::Lease>,
     /// Temporary directories kept until the run is recorded.
@@ -119,6 +122,7 @@ impl Runner {
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
                 files,
+                install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: [Some(copy), definition].into_iter().flatten().collect(),
@@ -147,6 +151,7 @@ impl Runner {
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
                 files: None,
+                install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: Vec::new(),
@@ -201,6 +206,7 @@ impl Runner {
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
                 files,
+                install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: held,
@@ -264,6 +270,7 @@ impl Runner {
         // borrowed from the user's checkout.
         let mut fidelity = "exact";
         let mut prepared = Vec::new();
+        let mut install_failed = false;
         let checkout = match &environment {
             Some(environment) if !environment.prepare.is_empty() && self.trust => {
                 let keys = self.prepare_keys(examined, environment)?;
@@ -284,17 +291,64 @@ impl Runner {
             }
             _ => {
                 let differing = self.borrowed_lockfiles(examined)?;
-                if !differing.is_empty() {
-                    fidelity = "approximate";
-                    limitations.push(format!(
-                        "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's ({}). Declare prepare steps in {} so a workspace installs this commit's own.",
-                        named_paths(&differing),
-                        ".github/projections/environment.json"
-                    ));
-                } else {
-                    limitations.push("Dependencies were borrowed from the working tree, whose lockfiles match this commit's.".into());
+                let install = self.node_install(examined, definition, &differing);
+                let mut checkout = repository.clone();
+                let mut failure = None;
+                if let Some(install) = install.as_ref().filter(|_| self.trust) {
+                    let keys = self.prepare_keys(examined, &install.environment)?;
+                    match crate::environment::prepare(
+                        self,
+                        &root,
+                        &install.environment,
+                        &keys,
+                        &records,
+                        &crate::environment::Options::default(),
+                        &|event| self.progress(event),
+                    ) {
+                        Ok(outcomes) => {
+                            prepared = outcomes
+                                .iter()
+                                .map(|outcome| json!({"id": outcome["id"], "key": outcome["key"]}))
+                                .collect();
+                            limitations.push(format!(
+                                "The workspace installed this commit's own Node packages with scripts disabled ({}), because its lockfiles differ from the working tree's ({}).",
+                                install.commands(),
+                                named_paths(&install.differing)
+                            ));
+                            checkout = root.clone();
+                        }
+                        Err(error) => {
+                            self.check_cancelled()?;
+                            let error = format!("{error:#}");
+                            failure = Some(error.lines().next().unwrap_or_default().trim_end_matches(':').to_owned());
+                        }
+                    }
                 }
-                repository.clone()
+                if checkout == repository {
+                    if let Some(reason) = failure {
+                        fidelity = "approximate";
+                        install_failed = true;
+                        limitations.push(format!(
+                            "Approximate: this commit's lockfiles differ from the working tree's ({}), and installing its own Node packages failed: {reason}. Dependencies were borrowed from the working tree instead.",
+                            named_paths(&differing)
+                        ));
+                    } else if !differing.is_empty() {
+                        fidelity = "approximate";
+                        let remedy = if install.is_some() {
+                            "Pass --trust to install this commit's own Node packages with scripts disabled, or declare prepare steps in"
+                        } else {
+                            "Declare prepare steps in"
+                        };
+                        limitations.push(format!(
+                            "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's ({}). {remedy} {} so a workspace installs this commit's own.",
+                            named_paths(&differing),
+                            ".github/projections/environment.json"
+                        ));
+                    } else {
+                        limitations.push("Dependencies were borrowed from the working tree, whose lockfiles match this commit's.".into());
+                    }
+                }
+                checkout
             }
         };
         let mut cwd = program_directory(&mut held, &mut notes)?;
@@ -317,6 +371,7 @@ impl Runner {
             prepared,
             build_outputs: Vec::new(),
             files,
+            install_failed,
             _lease: lease,
             _scratch: scratches,
             _held: held,

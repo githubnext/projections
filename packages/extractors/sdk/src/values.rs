@@ -159,10 +159,11 @@ pub fn database_extraction(value: Value) -> Result<Value> {
 
 /// Reads `inputs.snapshot` as a pre-exported `database/v0` extraction. A
 /// revision without the snapshot (before it was added) has an empty schema, and
-/// the snapshot is recorded as a missing input.
+/// the snapshot is recorded as a missing input that makes the subject absent
+/// ([`crate::Context::subject_exists`]).
 pub fn pre_exported_schema(cx: &crate::Context, definition: &Value) -> Result<Value> {
     let filename = input(definition, "snapshot", None)?;
-    let mut value = if cx.input_exists(filename)? {
+    let mut value = if cx.subject_exists(filename)? {
         database_extraction(cx.read_json(filename)?)?
     } else {
         extraction("database/v0", vec![], vec![], None)

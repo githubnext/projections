@@ -54,6 +54,16 @@ source, up to five minutes. Proposals also note when TypeScript isn't installed
 or when the repository uses TypeScript 7's native compiler without
 `@typescript/typescript6`.
 
+When a package's sources import another package of the repository whose types
+are build output Git doesn't track (such as `dist/index.d.ts`), the proposal
+needs a build. Building it once in your working tree doesn't change that: every
+other revision a sweep or comparison reads lacks the output too. Declare a
+prepare step that builds it in `.github/projections/environment.json` (see
+[Environments](../../runner/environments.md)), which runs in each revision's
+workspace with `--trust`, or map the package to its sources with
+`compilerOptions.paths`. The need stays listed while the types aren't committed,
+since explore can't tell which packages a prepare step builds.
+
 If Node runs out of memory checking the program, the error reports it. Narrow
 the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
 set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
@@ -63,14 +73,19 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
 
 - **Entry points.** If `inputs.entrypoints` is set, it reads either an array of
   source files (exposed together under `.`) or a map of public subpaths to
-  source files (`{".": "src/index.ts", "./testing": "src/testing.ts"}`).
-  Otherwise it reads each package's `package.json` `exports` field (including
-  subpaths, conditions prioritizing `types`, and wildcards), falling back to
-  `types` and `typings` if `exports` is absent. Subpaths exporting only data or
-  styles (like `./package.json`) are skipped. Unbuilt output targets such as
-  `dist/index.d.mts` map back to source files via `outDir` (or `declarationDir`)
-  and `rootDir`, or `typesVersions`. When nothing maps a target, set
-  `entrypoints` to the source files.
+  source files (`{".": "src/index.ts", "./testing": "src/testing.ts"}`). A
+  subpath pattern maps to a source pattern (`{"./*": "src/*.ts"}`), one entry
+  for every module it matches. Otherwise it reads each package's `package.json`
+  `exports` field (including subpaths, conditions prioritizing `types`, and
+  wildcards), falling back to `types` and `typings` if `exports` is absent.
+  Subpaths exporting only data or styles (like `./package.json`) are skipped. A
+  wildcard leaves out tests and tooling directories under its pattern, and
+  reports each declaration once, however many of the modules it matches
+  re-export it. See [Export conditions](#export-conditions) for how conditions
+  become entries. Unbuilt output targets such as `dist/index.d.mts` map back to
+  source files via `outDir` (or `declarationDir`) and `rootDir`, or
+  `typesVersions`. When nothing maps a target, set `entrypoints` to the source
+  files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
   a list). Without one, each entry point is checked under the nearest
   `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
@@ -81,12 +96,18 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   projects read their sources without a build; a solution tsconfig
   (`"files": []` with `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
-  or 6.x; TypeScript 7 projects also install `@typescript/typescript6`),
-  resolved upward from the tsconfig directory in `node_modules`, along with
-  Node.js 20+ on `PATH`. Projections doesn't bundle a compiler, so run your
-  package manager install (`npm ci`) first. Third-party declarations come from
-  your checkout's installed packages, while workspace source files always come
-  from the revision being extracted.
+  or 6.x, or an npm alias to one such as
+  `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
+  install `@typescript/typescript6`), resolved upward from the tsconfig
+  directory in `node_modules`, along with Node.js 20+ on `PATH`. Projections
+  doesn't bundle a compiler, so run your package manager install (`npm ci`)
+  first. Third-party declarations come from your checkout's installed packages,
+  while workspace source files always come from the revision being extracted.
+  With `--trust`, a past commit whose JavaScript lockfile differs from your
+  checkout's installs its own packages in a workspace, with scripts disabled, so
+  a package it imports that you no longer install still resolves; if that
+  install fails, it borrows your checkout's and is labelled approximate (see
+  [Node packages a commit installs itself](../../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 Each export becomes an `export` entity (or `type` for interfaces and type
 aliases) with `member` children for public or protected instance and static
@@ -113,15 +134,50 @@ unresolved types reaching a signature, fail extraction rather than emitting
 affect the API's types. Extraction still succeeds, printing a warning and
 listing them in its limitations.
 
+### Export conditions
+
+Format conditions (`import`, `require`, `module`, `module-sync`, and `default`)
+and type conditions (`types` and `types@<range>`) never create entries of their
+own: their sources are combined under the subpath, with `types` taking
+precedence where present. Any other condition, such as `react-server`, `node`,
+or `browser`, gets its own entry when it resolves to a different source file
+than the default, labelled with the condition, for example
+`./query (react-server)`. Nested conditions are listed in order, as in
+`. (react-server, node)`. A condition that resolves to the same source as the
+default (or as the condition enclosing it) adds nothing, and when every
+condition of a subpath resolves to the same sources they form its one entry.
+Because TypeScript takes the first matching condition whose target resolves, a
+condition listed after a `types` or `default` that always resolves (a path, or
+conditions with a `types` or `default` of their own) is never reached and adds
+nothing, and neither do the conditions nested in it. A `types` or `default`
+whose nested conditions can all fail to match falls through to the conditions
+after it, which then count.
+
+```json
+{
+  "exports": {
+    "./query": {
+      "react-server": "./dist/query/server.js",
+      "default": "./dist/query/index.js"
+    }
+  }
+}
+```
+
+This package has two entries, `./query` from `src/query/index.ts` and
+`./query (react-server)` from `src/query/server.ts`, so the API that server
+components import is compared too. When explore names entry points, it names
+these labelled subpaths as well, and `inputs.entrypoints` accepts them as keys.
+
 ## Options
 
 <!-- generated: inputs -->
 
-| Input         | Meaning                                           |
-| ------------- | ------------------------------------------------- |
-| `entrypoints` | Source paths or export subpath-to-source map.     |
-| `tsconfig`    | tsconfig.json path.                               |
-| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig. |
+| Input         | Meaning                                                                               |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
+| `tsconfig`    | tsconfig.json path.                                                                   |
+| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig.                                     |
 
 <!-- end generated: inputs -->
 
@@ -217,13 +273,16 @@ for the complete rule list.
   generic instantiations, or conditional, mapped, and template literal types;
   those come back as `unknown`. Function overloads are matched pairwise by
   position.
-- Both revisions in a comparison use the same installed TypeScript compiler, so
-  bumping TypeScript in a PR won't create false diffs. Comparing saved
+- Both revisions in a comparison use the same installed TypeScript compiler
+  while their lockfiles match your checkout's, so bumping TypeScript in a PR
+  won't create false diffs. A commit that installs its own packages uses its own
+  compiler, which can print an unchanged type differently. Comparing saved
   extractions produced by different TypeScript versions can add formatting
   noise, since compiler versions print some types differently.
 - Project references aren't built; the extractor reads their sources instead.
-- Conflicting definitions for the same export across export conditions fail
-  rather than arbitrarily picking one—give them distinct subpaths instead.
+- Conflicting definitions for the same export across format conditions (an
+  `import` and a `require` source) fail rather than arbitrarily picking one—give
+  them distinct subpaths instead.
 - Yarn Plug'n'Play has no `node_modules` directory; set
   `nodeLinker: node-modules` to use this extractor.
 

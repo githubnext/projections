@@ -19,6 +19,7 @@ import type {
 } from '@githubnext/projections-renderer-testing'
 import {recordEvent} from './stage-events.js'
 import {StageProbe} from './stage-probe.js'
+import type {LayoutStore} from './layout-store.js'
 import {blank, frameEnvironment, presentation, sizeContainer, stageHighlighting, type PresentedEnvironment} from './stage-presentation.js'
 
 /**
@@ -54,7 +55,12 @@ export class Stage {
   private filtered = false
   /** The control values last sent, which a renderer's `control` message updates as a host's settings would. */
   private options: RendererOptions = {}
-  private readonly probe = new StageProbe(() => (this.current.status === 'ready' ? this.frame?.iframe.contentWindow : undefined))
+  /** The layouts the frames share while a check run lasts (see `shareLayouts`). */
+  private layouts: LayoutStore | undefined
+  private readonly probe = new StageProbe(
+    () => (this.current.status === 'ready' ? this.frame?.iframe.contentWindow : undefined),
+    () => this.layouts,
+  )
 
   constructor(
     private readonly container: HTMLElement,
@@ -70,6 +76,14 @@ export class Stage {
   subject(): StageSubject {
     if (!this.presented) throw new Error('Load a renderer first')
     return this.presented
+  }
+
+  /**
+   * Shares layouts among the frames loaded from now on, through `store` (see `SharedLayouts`), or stops with
+   * `undefined`. A check run shares them, so each picture is laid out once however many frames show it.
+   */
+  shareLayouts(store: LayoutStore | undefined): void {
+    this.layouts = store
   }
 
   dispose(): void {
@@ -113,6 +127,8 @@ export class Stage {
         state.status = 'ready'
         state.capabilities = event.capabilities
         state.controls = event.capabilities.controls ?? []
+        // Before the frame is sent its documents: the probe offers the shared layouts by the time it lays them out.
+        if (this.layouts) this.probe.open()
         this.readiness?.resolve()
         this.readiness = undefined
         break

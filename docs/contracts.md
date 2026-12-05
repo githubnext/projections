@@ -75,10 +75,11 @@ details. CI verifies that every `$id` and `$ref` points to the schemas host and
 that the published set is complete.
 
 TypeScript types for every document are available publicly from
-`@githubnext/projections/schemas` (see [Packages](contracts/packages.md)). These
-are the static types of the TypeBox definitions that generate the schemas, while
-the source definitions and generated `packages/schemas/<name>/v<version>.json`
-files stay in this repository's internal `packages/schemas/` workspace.
+`@githubnext/projections-sdk/schemas` (see [Packages](contracts/packages.md)).
+These are the static types of the TypeBox definitions that generate the schemas,
+while the source definitions and generated
+`packages/schemas/<name>/v<version>.json` files stay in this repository's
+internal `packages/schemas/` workspace.
 
 Editors backed by [SchemaStore](https://www.schemastore.org) match schemas by
 file path. Once the URLs are public, a catalog entry for projection definitions
@@ -121,7 +122,11 @@ the runtime validator together, so a hand-written type never stands in for a
 checked one.
 
 - **Published contracts** (`src/typebox`): the versioned documents listed above,
-  along with their `$id`s and reference pages.
+  along with their `$id`s and reference pages. They include every document the
+  CLI prints with `--json` or writes with `--output` (`cli/<name>/v0.json`, such
+  as `cli/sweep/v0.json` for `projections.sweep`), and
+  `packages/cli/test/json-output.test.mjs` validates the CLI's real output
+  against them, so a document's shape changes only with its schema.
 - **The local runner's API** (`src/runner`, exported as
   `@githubnext/projections-schemas/runner`): the responses from the Inspector
   service (`projections view` and [`serve --stdio`](runner/stdio-backend.md))
@@ -203,7 +208,7 @@ Viewers render code spans in monospace and the surrounding prose in the body
 font (via the renderer kit's `Prose` component and the host's table and text
 views). Plain-text attributes like tooltips and accessible labels strip the
 backtick markers using `plainProse`, while plain-text outputs like the CLI's
-text view keep them. `@githubnext/projections/schemas` exports `proseSpans`,
+text view keep them. `@githubnext/projections-sdk/schemas` exports `proseSpans`,
 `plainProse`, and `codeSpan` (which escapes a string into a single span).
 
 ## Trust
@@ -253,9 +258,9 @@ explaining why. Hosted views never load artifact-supplied renderers.
 ## One implementation, native and browser
 
 Both the native and browser Engines implement the same request/response contract
-(engine ABI version 0), exposing eight operations: `parse-json`, `decode`,
-`normalize`, `canonicalize`, `validate-comparison`, `vary`, `pair`, and
-`review`.
+(engine ABI version 0), exposing nine operations: `parse-json`, `decode`,
+`normalize`, `canonicalize`, `validate-comparison`, `vary`, `pair`, `review`,
+and `presence`.
 
 - `review` (`{comparison}`, reading only each change's `status`,
   `correspondence`, and `varied` fields on an engine-validated comparison)
@@ -288,6 +293,20 @@ Both the native and browser Engines implement the same request/response contract
   Wasm. Code outside the engine never compares digests or definitions on its
   own; the `no-restricted-syntax` rules in `tools/scripts/engine-contracts.mjs`
   flag any attempt to do so.
+- `presence` (`{before, after}`, reading only `presence`, `missingInputs`, and
+  whether `entities` or `relationships` has an item) says whether what two
+  extractions describe exists on each side and what the change did to it:
+  `{before, after, change, inferred}`. Each side is `present`, `absent`, or
+  `unknown`. `change` is `added`, `removed`, `absent` (on both sides),
+  `present`, or `unknown`. A side that omits `presence` is inferred `present`
+  when it has items and `absent` when it has none and names missing inputs, and
+  is otherwise unknown; `inferred` is true when either side was inferred (see
+  [presence](contracts/extractions.md#presence)). The CLI calls
+  `projections_engine::presence_change`, JavaScript hosts call
+  `engine.presence(before, after)`, and `presenceChange` in
+  `@githubnext/projections-schemas` mirrors it for callers that can't wait on
+  the engine; the shared conformance corpus holds all of them to the same
+  answers.
 
 - `vary` (`{before, after}`) compares two extractions of the same revision—such
   as a rerun—item by item by ID without matching. It returns

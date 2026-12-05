@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Missing input notice cases (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/missing-input-notices.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["version", "description", "comparisons", "extractions"],
+  "properties": {
+    "version": {"type": "number", "const": 0},
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "comparisons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "before", "after", "presence", "notices"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+          "before": {
+            "type": "object",
+            "required": ["projection", "extraction", "provenance"],
+            "properties": {
+              "projection": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {"id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}}
+              },
+              "extraction": {"type": "object", "properties": {}},
+              "provenance": {
+                "type": "object",
+                "required": ["revision"],
+                "properties": {"revision": {"type": "object", "properties": {}}}
+              }
+            },
+            "description": "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."
+          },
+          "after": {
+            "type": "object",
+            "required": ["projection", "extraction", "provenance"],
+            "properties": {
+              "projection": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {"id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}}
+              },
+              "extraction": {"type": "object", "properties": {}},
+              "provenance": {
+                "type": "object",
+                "required": ["revision"],
+                "properties": {"revision": {"type": "object", "properties": {}}}
+              }
+            },
+            "description": "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."
+          },
+          "presence": {"enum": ["added", "removed", "absent", "present", "unknown"]},
+          "notices": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "extractions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "document", "presence", "notice"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+          "document": {
+            "type": "object",
+            "required": ["projection", "extraction", "provenance"],
+            "properties": {
+              "projection": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {"id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}}
+              },
+              "extraction": {"type": "object", "properties": {}},
+              "provenance": {
+                "type": "object",
+                "required": ["revision"],
+                "properties": {"revision": {"type": "object", "properties": {}}}
+              }
+            },
+            "description": "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."
+          },
+          "presence": {"enum": ["absent", "present", "unknown"]},
+          "notice": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

@@ -57,11 +57,24 @@ export function paneBleed(mode: ComparisonMode, stacked: boolean, side: Side | '
   return side === 'before' ? {start: bleed, end: 0} : {start: 0, end: bleed}
 }
 
+/** Whether this engine rounds lengths in CSS (`round()`); without it the panes share their space in fractions. */
+const roundsLengths = typeof CSS !== 'undefined' && CSS.supports('width', 'round(down, 10.5px, 1px)')
+
+/**
+ * Two grid tracks sharing the grid's space less `gap`: the first a whole number of pixels, the second the rest. CSS
+ * works it out in the same layout pass that sizes the grid, so the split never trails a resize by a render (a split
+ * from a measured size did, and a stage that grew drew its panes twice, after its renderer had acknowledged painting).
+ */
+export const wholeHalves = (gap: number) =>
+  roundsLengths ? `round(down, calc((100% - ${gap}px) / 2), 1px) minmax(0, 1fr)` : 'repeat(2, minmax(0, 1fr))'
+
 /**
  * The stage body's layout for a mode: one section (animated or diff), side by side's grid of two cards (left and
  * right, or stacked beside the connector gutter), or swipe's two stacked layers clipped at the divider (`percent`).
  * When filling, every section passes the height on to its pane. With `bleed`, sections no longer clip their frames,
- * and swipe's layers clip at the divider but `bleed` past the stage's outer edges.
+ * and swipe's layers clip at the divider but `bleed` past the stage's outer edges. Side by side's first pane takes a
+ * whole number of pixels of what the two share and the second the rest (`wholeHalves`), so the second pane, its edge
+ * and what floats over it start on a whole pixel even when that space is odd.
  */
 export function stageLayout({
   mode,
@@ -78,6 +91,7 @@ export function stageLayout({
   paneEdge: PaneEdge
   bleed?: number
 }) {
+  const gap = paneEdge.between ? 0 : stacked ? paneGeometry.rowGap : paneGeometry.columnGap
   const filled: CSSProperties = fill ? {display: 'flex', flexDirection: 'column', minHeight: 0} : {}
   const layer: CSSProperties = {position: 'relative', gridArea: '1 / 1', minWidth: 0, ...filled}
   const paneStyle: CSSProperties = fill
@@ -105,7 +119,7 @@ export function stageLayout({
   const sectionClass = (side: Side) =>
     mode === 'swipe' ? `ph-swipe-layer ph-swipe-${side}` : mode === 'side-by-side' ? 'ph-pane' : 'ph-single'
   const fillBody: CSSProperties = fill
-    ? {flex: '1 1 0', minHeight: 0, gridTemplateRows: mode === 'side-by-side' && stacked ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)'}
+    ? {flex: '1 1 0', minHeight: 0, gridTemplateRows: mode === 'side-by-side' && stacked ? wholeHalves(gap) : 'minmax(0, 1fr)'}
     : {}
   const bodyStyle: CSSProperties =
     mode === 'swipe'
@@ -123,8 +137,8 @@ export function stageLayout({
             position: 'relative',
             display: 'grid',
             minWidth: 0,
-            gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))',
-            gap: paneEdge.between ? 0 : stacked ? paneGeometry.rowGap : paneGeometry.columnGap,
+            gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : wholeHalves(gap),
+            gap,
             paddingLeft: stacked ? stackedGapsOf(paneEdge).gutter : 0,
             ...fillBody,
           }

@@ -7,7 +7,7 @@ import {cardTextMetrics, cardTextWidth, cardWidthRange, cutText} from '../card-t
  * A pill around one line of card text at the type scale's default size (12), aligned optically rather than by its box:
  * the space above a capital E's top, below its baseline, left of its stem and right of a last capital H's right stem is
  * about the same (to within a card unit: the pill is a whole number of them wide), with every edge on a whole card unit. The text's baseline is `baseline` under the
- * pill's top: the sans fonts' cap height is about 8.6 card units, which leaves about 4.4 above it and 4 below. Its
+ * pill's top: Projector Sans's cap height is about 8.75 card units, which leaves about 4.25 above it and 4 below. Its
  * `padding` beyond the text's advance on each side is 3, which the glyphs' own side bearings (about 1 card unit) make
  * about 4 to their stems. Measured from rendered pixels with the renderer testing package's `opticalInsets`. See
  * `textPill`.

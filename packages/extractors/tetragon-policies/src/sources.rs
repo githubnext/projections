@@ -36,14 +36,14 @@ fn rendered(root: &Path, definition: &Value, cx: &Context) -> Result<Vec<Source>
         cx.require_trust()?;
         let chart = field(helm, "chart", "inputs.helm")?.context("inputs.helm.chart is required")?;
         // A revision without the chart (before it was added) renders nothing from it.
-        if cx.input_exists(&chart)? {
+        if cx.subject_exists(&chart)? {
             sources.push(helm_template(cx, root, helm, &chart, &field, &inside)?);
         }
     }
     if let Some(kustomize) = inputs.get("kustomize").filter(|v| !v.is_null()) {
         cx.require_trust()?;
         let directory = field(kustomize, "path", "inputs.kustomize")?.context("inputs.kustomize.path is required")?;
-        if cx.input_exists(&directory)? {
+        if cx.subject_exists(&directory)? {
             let directory = inside(&directory)?;
             let argv = vec![
                 field(kustomize, "kustomizePath", "inputs.kustomize")?.unwrap_or_else(|| "kustomize".into()),
@@ -93,50 +93,78 @@ fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &F
 }
 
 /// The declared globs that match some file of the revision. One that matches
-/// none (the revision predates what it selects) is recorded as missing.
-pub(crate) fn matching(cx: &Context, files: &[String], patterns: &Value, label: &str) -> Result<Value> {
+/// none (the revision predates what it selects) is recorded as missing; when
+/// they select the policies themselves (`subject`), they are the anchors of the
+/// extraction's subject ([`Context::subject_matches`]).
+pub(crate) fn matching(cx: &Context, files: &[String], patterns: &Value, label: &str, subject: bool) -> Result<Value> {
     let mut present = vec![];
     for pattern in strings(patterns, label)? {
-        let glob = projections_extractor_sdk::glob(&pattern)?;
-        if files.iter().any(|file| glob.is_match(file)) {
-            present.push(pattern);
+        let matches = if subject {
+            cx.subject_matches(&pattern, files)?
         } else {
-            cx.missing_input(&pattern);
+            let glob = projections_extractor_sdk::glob(&pattern)?;
+            let matches = files.iter().any(|file| glob.is_match(file));
+            if !matches {
+                cx.missing_input(&pattern);
+            }
+            matches
+        };
+        if matches {
+            present.push(pattern);
         }
     }
     Ok(json!(present))
 }
 
-pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) -> Result<Vec<Source>> {
+/// The manifests to read, and whether the policy set is present: whether any of
+/// what selects it (rendered manifests, a chart, a kustomization, `paths` or the
+/// default globs) exists at the revision.
+pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) -> Result<(Vec<Source>, bool)> {
     let inputs = &definition["inputs"];
     if let Some(path) = inputs.get("renderedManifestsPath").filter(|v| !v.is_null()) {
         let path = text(path, "inputs.renderedManifestsPath")?;
-        if !cx.input_exists(path)? {
-            return Ok(vec![]);
+        if !cx.subject_exists(path)? {
+            return Ok((vec![], false));
         }
-        return Ok(vec![Source {
+        let source = Source {
             label: path.to_owned(),
             text: read_source(root, path)?,
             globbed: false,
-        }]);
+        };
+        return Ok((vec![source], true));
     }
+    let renders = ["helm", "kustomize"]
+        .iter()
+        .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()));
     let mut sources = rendered(root, definition, cx)?;
+    // A source is rendered only from a chart or kustomization the revision has.
+    let rendered = !sources.is_empty();
     let explicit = inputs
         .get("paths")
         .filter(|v| !v.is_null())
-        .map(|paths| matching(cx, files, paths, "inputs.paths"))
+        .map(|paths| {
+            anyhow::ensure!(
+                paths.as_array().is_none_or(|paths| !paths.is_empty()),
+                "inputs.paths must name at least one glob"
+            );
+            matching(cx, files, paths, "inputs.paths", true)
+        })
         .transpose()?;
-    if !sources.is_empty() && explicit.is_none() {
-        return Ok(sources);
+    // With a chart or kustomization, files are read only when `paths` selects them.
+    if renders && explicit.is_none() {
+        return Ok((sources, rendered));
     }
     // Every declared glob matches nothing: the revision has none of the policies yet.
     if explicit.as_ref().is_some_and(|paths| paths == &json!([])) {
-        return Ok(sources);
+        return Ok((sources, rendered));
     }
     let explicit = explicit.as_ref();
-    let include = match explicit {
-        Some(paths) => globs(Some(paths), "inputs.paths")?,
-        None => globs(Some(&json!(DEFAULT_PATHS)), "paths")?,
+    let (include, globbed) = match explicit {
+        Some(paths) => (globs(Some(paths), "inputs.paths")?, true),
+        None => (
+            globs(Some(&json!(DEFAULT_PATHS)), "paths")?,
+            cx.subject_matches_any(DEFAULT_PATHS, files)?,
+        ),
     };
     let exclude = globs(inputs.get("exclude").filter(|v| !v.is_null()), "inputs.exclude")?;
     let mut matched: Vec<&String> = files
@@ -155,5 +183,5 @@ pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Co
             });
         }
     }
-    Ok(sources)
+    Ok((sources, rendered || globbed))
 }

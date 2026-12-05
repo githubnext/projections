@@ -1,0 +1,115 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Inventory", "version": "3.2.0"},
+  "host": "inventory.example.com",
+  "basePath": "/api",
+  "schemes": ["https"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "securityDefinitions": {
+    "basic": {"type": "basic"},
+    "oauth": {
+      "type": "oauth2",
+      "flow": "accessCode",
+      "authorizationUrl": "https://inventory.example.com/oauth/authorize",
+      "tokenUrl": "https://inventory.example.com/oauth/token",
+      "scopes": {"inventory:write": "Change stock", "inventory:read": "Read stock"}
+    }
+  },
+  "security": [{"basic": []}],
+  "parameters": {
+    "itemId": {"name": "itemId", "in": "path", "required": true, "type": "string", "pattern": "^[A-Z]{3}-[0-9]+$"}
+  },
+  "responses": {
+    "NotFound": {"description": "No such item.", "schema": {"$ref": "#/definitions/Problem"}}
+  },
+  "paths": {
+    "/items": {
+      "get": {
+        "operationId": "Items_List",
+        "tags": ["items"],
+        "parameters": [
+          {"name": "tags", "in": "query", "type": "array", "items": {"type": "string"}, "collectionFormat": "csv"},
+          {"name": "page", "in": "query", "type": "integer", "minimum": 1, "default": 1}
+        ],
+        "responses": {
+          "200": {"description": "Items.", "schema": {"type": "array", "items": {"$ref": "#/definitions/Item"}}}
+        }
+      },
+      "post": {
+        "operationId": "Items_Create",
+        "tags": ["items"],
+        "security": [{"oauth": ["inventory:write"]}],
+        "parameters": [{"name": "item", "in": "body", "required": true, "schema": {"$ref": "#/definitions/Item"}}],
+        "responses": {
+          "201": {"description": "Created.", "schema": {"$ref": "#/definitions/Item"}},
+          "400": {"description": "Invalid.", "schema": {"$ref": "#/definitions/Problem"}}
+        }
+      }
+    },
+    "/items/{itemId}": {
+      "parameters": [{"$ref": "#/parameters/itemId"}],
+      "get": {
+        "operationId": "Items_Get",
+        "tags": ["items"],
+        "produces": ["application/json", "application/xml"],
+        "responses": {
+          "200": {"description": "The item.", "schema": {"$ref": "#/definitions/Item"}},
+          "404": {"$ref": "#/responses/NotFound"}
+        }
+      },
+      "delete": {
+        "operationId": "Items_Delete",
+        "deprecated": true,
+        "tags": ["items"],
+        "responses": {"204": {"description": "Deleted."}}
+      }
+    },
+    "/items/{itemId}/image": {
+      "parameters": [{"$ref": "#/parameters/itemId"}],
+      "put": {
+        "operationId": "Items_SetImage",
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          {"name": "image", "in": "formData", "type": "file", "required": true},
+          {"name": "alt", "in": "formData", "type": "string"}
+        ],
+        "responses": {"204": {"description": "Stored."}}
+      }
+    }
+  },
+  "definitions": {
+    "Item": {
+      "type": "object",
+      "required": ["sku", "quantity"],
+      "properties": {
+        "sku": {"type": "string", "readOnly": true},
+        "quantity": {"type": "integer", "format": "int32", "minimum": 0},
+        "location": {"$ref": "#/definitions/Location"},
+        "attributes": {"type": "object", "additionalProperties": {"type": "string"}},
+        "discontinued": {"type": "boolean", "x-nullable": true}
+      }
+    },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "warehouse": {"type": "string", "enum": ["north", "south"]},
+        "bin": {"type": "string"}
+      }
+    },
+    "Problem": {
+      "type": "object",
+      "required": ["code"],
+      "properties": {
+        "code": {"type": "string"},
+        "detail": {"type": "string"}
+      }
+    },
+    "Perishable": {
+      "allOf": [
+        {"$ref": "#/definitions/Item"},
+        {"type": "object", "required": ["expires"], "properties": {"expires": {"type": "string", "format": "date"}}}
+      ]
+    }
+  }
+}

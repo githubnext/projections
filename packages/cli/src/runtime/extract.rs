@@ -83,7 +83,7 @@ impl Runner {
             return Ok(document);
         }
         // Upstream extractions run (or come from the cache) before this extractor is placed.
-        let upstream = self.upstream(examined, definition, program)?;
+        let (upstream, upstream_runs) = self.upstream_runs(examined, definition, program)?;
         let mut placement = self.place(examined, program, definition, files_only)?;
         placement.build_outputs = self.build_outputs(examined, definition, &mut placement)?;
         let argv = self.extractor_argv(definition, program, &placement)?;
@@ -102,15 +102,7 @@ impl Runner {
         }
         let extraction = self.run_request(definition, &argv, request, &placement)?;
         drop(snapshot);
-        if let Some(check) = &placement.check
-            && !self.unchanged(check)?
-        {
-            placement.fidelity = "stale";
-            placement.limitations.push(
-                "The working tree changed while the extractor ran, so this extraction may describe neither version; extract again.".into(),
-            );
-        }
-        self.check_build_outputs(&mut placement)?;
+        self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
             examined,
             program,
@@ -123,6 +115,7 @@ impl Runner {
             document = record_generations(store, &placement, document)?;
         }
         if placement.fidelity != "stale"
+            && !placement.install_failed
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.
@@ -246,14 +239,14 @@ impl Runner {
             Self::add_git_installation(&mut environment);
         }
         // A custom extractor finds the `projections` Python module and, run with
-        // `node`, `@githubnext/projections/extractor`; built-ins run their own
+        // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
         let python = custom.then(|| self.python_module()).flatten();
         let node = (custom && argv.first().is_some_and(|program| program == "node"))
             .then(|| self.node_module())
             .flatten();
-        let timeout = definition["execution"]["timeoutMs"].as_u64().unwrap_or(30_000);
+        let timeout = timeout_ms(definition);
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
                 engine,
@@ -308,7 +301,7 @@ impl Runner {
         crate::python::directory_in(&self.cache_base().ok()?).ok()
     }
 
-    /// The directory of `@githubnext/projections/extractor` for Node, unpacked
+    /// The directory of `@githubnext/projections-sdk/extractor` for Node, unpacked
     /// in this runner's cache; like [`Self::python_module`], never a failure.
     fn node_module(&self) -> Option<PathBuf> {
         crate::node::directory_in(&self.cache_base().ok()?).ok()
@@ -407,6 +400,19 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
 /// The longest `execution.timeoutMs` a definition may set.
 pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
 
+/// How long an extractor may run when neither its definition nor its built-in
+/// extractor says otherwise.
+const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+
+/// How long a definition's extractor may run: its `execution.timeoutMs`, else
+/// its built-in extractor's own default, else [`DEFAULT_TIMEOUT_MS`].
+fn timeout_ms(definition: &Value) -> u64 {
+    definition["execution"]["timeoutMs"]
+        .as_u64()
+        .or_else(|| definition["extractor"].as_str().and_then(extractors::default_timeout_ms))
+        .unwrap_or(DEFAULT_TIMEOUT_MS)
+}
+
 /// The determinism class that applies to a definition: a custom extractor's
 /// declared class (default `environmental`); a built-in's declared class, or a
 /// less reproducible one the definition declares.
@@ -478,4 +484,20 @@ fn record_generations(store: &crate::generation_store::GenerationStore, placemen
         document = artifact::validate_extraction(&document)?;
     }
     Ok(document)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extractors_run_for_their_definitions_timeout_else_their_own_default() {
+        let spring = json!({"id":"beans","extractor":"spring-di"});
+        assert_eq!(timeout_ms(&spring), 180_000);
+        let mut shorter = spring.clone();
+        shorter["execution"] = json!({"timeoutMs": 45_000});
+        assert_eq!(timeout_ms(&shorter), 45_000);
+        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 30_000);
+        assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+    }
 }

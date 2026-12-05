@@ -960,6 +960,7 @@
   "metadata": {
     "ecosystem": "swift"
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

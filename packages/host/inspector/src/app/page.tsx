@@ -3,7 +3,7 @@ import type {Definition, ExtractionDocument} from '@githubnext/projections-schem
 import {ComparisonError, type ComparisonPair, type LoadingStatusProps, type ViewSubject} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
-import {CircleAlert, Inbox, Square, X} from 'lucide-react'
+import {CircleAlert, Inbox, Info, Square, X} from 'lucide-react'
 import type {InspectorApi} from '../client/api.js'
 import type {ControllerStore} from '../details.js'
 import type {InspectorRunning} from '../control.js'
@@ -13,7 +13,7 @@ import type {Artifact} from './artifacts.js'
 import {TrustPrompt} from './cards.js'
 import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
-import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {keyed, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
 
@@ -67,6 +67,38 @@ export function PlainMessage({text}: {text: string}) {
     <div className="pi-plain pj:m-auto pj:flex pj:max-w-md pj:flex-col pj:items-center pj:gap-2 pj:p-6 pj:text-center">
       <p className="pj:text-sm pj:text-muted-foreground">{text}</p>
     </div>
+  )
+}
+
+/**
+ * What a change does to what the projection describes, in words that name no file, so the viewer, which leaves paths
+ * to the agent (`mentionsPath`), still says it: undefined while it exists throughout.
+ */
+export function presenceWords(presence: SubjectPresence | undefined): {title: string; text: string} | undefined {
+  const described = "What this projection describes doesn't exist"
+  const change = presence?.change
+  if (change === 'added') {
+    return {title: 'Added in this change', text: `${described} before this change, so everything in it shows as added.`}
+  }
+  if (change === 'removed') {
+    return {title: 'Removed in this change', text: `${described} after this change, so everything in it shows as removed.`}
+  }
+  if (change !== 'absent') return undefined
+  return presence?.before
+    ? {title: 'Not in either revision', text: `${described} at either revision, so there is nothing to compare.`}
+    : {title: 'Not in this revision', text: `${described} at this revision, so there is nothing to show.`}
+}
+
+/** The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or nothing. */
+export function PresenceBanner({presence}: {presence: SubjectPresence | undefined}) {
+  const words = presenceWords(presence)
+  if (!words) return null
+  return (
+    <Alert role="status" className="pi-presence pj:py-2" data-presence={presence?.change}>
+      <Info className="pj:h-4 pj:w-4" />
+      <AlertTitle>{words.title}</AlertTitle>
+      <AlertDescription>{words.text}</AlertDescription>
+    </Alert>
   )
 }
 

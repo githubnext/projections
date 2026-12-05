@@ -3,6 +3,10 @@
 import ts from 'typescript'
 import type {UntypedModule} from './untyped.js'
 
+/** What the checker gives an unresolved name or module, which is never published as if it were `any`. */
+export const unresolvedType = (value: ts.Type): boolean =>
+  Boolean(value.flags & ts.TypeFlags.Any) && Reflect.get(value, 'intrinsicName') === 'error'
+
 /** The module specifier an alias imports from: `import`, `import x = require()`, or a JavaScript `require()`. */
 function importedFrom(declaration: ts.Node): ts.StringLiteralLike | undefined {
   for (let node = declaration; !ts.isSourceFile(node); node = node.parent) {
@@ -121,7 +125,15 @@ export function implicitDeclaration(checker: ts.TypeChecker, frame: ts.Node, unt
   }
   if (ts.isShorthandPropertyAssignment(frame)) return untypedName(checker, frame.name, untyped, seen)
   if (!ts.isFunctionLike(frame)) return false
-  if (frame.type && frame.parameters.every(parameter => parameter.type !== undefined || parameter.initializer === undefined)) return true
+  // A parameter's type inferred from its default is its own unless the checker couldn't give it.
+  const parameters = frame.parameters.every(
+    parameter =>
+      parameter.type !== undefined ||
+      parameter.initializer === undefined ||
+      !unresolvedType(checker.getTypeAtLocation(parameter)) ||
+      untypedValue(checker, parameter.initializer, untyped, seen),
+  )
+  if (!parameters || frame.type) return parameters
   const body = 'body' in frame ? frame.body : undefined
   if (!body) return false
   if (!ts.isBlock(body)) return untypedValue(checker, body, untyped, seen)

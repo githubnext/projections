@@ -645,6 +645,7 @@ test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`
       'export function create(): untyped.Thing { return make(); }',
       'export const made = make();',
       'export function read(value: import("untyped").Value, count): string { return String(value) + count; }',
+      'export function counted(count = 0): untyped.Thing { return {count}; }',
     ].join('\n'),
     'node_modules/untyped/package.json': '{"name":"untyped","main":"index.js"}',
     'node_modules/untyped/index.js': 'exports.make = function () { return {}; };',
@@ -656,6 +657,7 @@ test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`
   }
   assert.deepEqual((await collect(files)).entities.map(node => `${node.label}: ${stringData(node, 'signature')}`).toSorted(), [
     // The return type as written: the checker types it `any`.
+    'counted: counted(count?: number): Thing',
     'create: create(): Thing',
     'made: made: any',
     'read: read(value: any, count: any): string',
@@ -753,8 +755,9 @@ test('a wildcard subpath reports each declaration once, and leaves out tests and
       .toSorted()
   const expected = ['. Button', '. Reexported', './a a', './internal/deep deep']
   assert.deepEqual(await labels(), expected)
-  // The same pattern in `inputs.entrypoints` is one entry for every module it matches.
+  // The same pattern in `inputs.entrypoints` is one entry for every module it matches, written as any path to it.
   assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './*': 'src/*.ts'}}), expected)
+  assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './*': './src/./*.ts'}}), expected)
   await assert.rejects(
     collectTypeScript(await fixture(t, files, 'typescript-public-api', {entrypoints: ['src/*.ts']})),
     /pattern \x60src\/\*\.ts\x60 needs a subpath key with exactly one \x60\*\x60/u,

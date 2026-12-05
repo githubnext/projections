@@ -1,6 +1,6 @@
 import path from 'node:path'
 import ts from 'typescript'
-import {implicitAny} from './implicit.js'
+import {implicitAny, unresolvedType} from './implicit.js'
 import type {UntypedModule} from './untyped.js'
 
 /** A type the public API uses that didn't resolve: its name as the source writes it, and where (a compiler file name). */
@@ -15,9 +15,7 @@ export interface Unresolved {
   implicit?: boolean
 }
 
-/** What the checker gives an unresolved name or module, which is never published as if it were `any`. */
-export const unresolvedType = (value: ts.Type): boolean =>
-  Boolean(value.flags & ts.TypeFlags.Any) && Reflect.get(value, 'intrinsicName') === 'error'
+export {unresolvedType}
 
 /** Whether an identifier names what its parent declares or accesses, rather than referring to something by itself. */
 function naming(identifier: ts.Identifier): boolean {

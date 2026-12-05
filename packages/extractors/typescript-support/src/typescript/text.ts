@@ -61,8 +61,10 @@ export function typeText(
       scanned.set(frame, names)
       if (!names.length) continue
       const genuine = names.filter(item => !item.implicit)
-      if (!genuine.length && untyped && implicitDeclaration(checker, frame, untyped)) return
-      for (const {implicit: _, ...item} of genuine.length ? genuine : [whole(frame)]) {
+      // Only the innermost declaration's own names explain it: one around a declaration that names nothing doesn't.
+      const innermost = frames.at(-1)
+      if (!genuine.length && frame === innermost && untyped && implicitDeclaration(checker, frame, untyped)) return
+      for (const {implicit: _, ...item} of genuine.length ? genuine : [whole(innermost)]) {
         unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
       }
       return

@@ -48,7 +48,8 @@ function nearestConfigs(files: SourceFiles, entryFiles: string[]): {configs: str
 
 /** The tracked sources a pattern in `inputs.entrypoints` (`src/*.ts`) matches that its package exposes. */
 function patternFiles(tracked: readonly string[], pattern: string): string[] {
-  const normalized = pattern.replace(/^\.\//u, '')
+  // As a path is: `./src/./*.ts` is `src/*.ts`, as the entries it gives are resolved.
+  const normalized = slash(path.normalize(pattern))
   return tracked.filter(file => {
     if (!sourceExtension.test(file) || file.split('/').includes('node_modules')) return false
     const star = patternMatch(normalized, file)

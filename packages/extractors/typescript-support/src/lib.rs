@@ -136,6 +136,12 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
 /// when it matches none. It is normalized as a path is (`./src/./*.ts` is `src/*.ts`, and `..` reaches a sibling
 /// project), as the extractor resolves it.
 fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
+    // The directory it names before its first `*` must be one the extractor may examine: outside a declared scope
+    // that's an error, as it is for a path, not absence.
+    let fixed = &pattern[..pattern.find('*').unwrap_or(pattern.len())];
+    if let Some((directory, _)) = fixed.rsplit_once('/') {
+        cx.exists(directory)?;
+    }
     let normalized = cx.repository_path(pattern)?;
     let exists = cx.repository_files()?.iter().any(|file| pattern_matches(&normalized, file));
     if !exists {
@@ -206,6 +212,18 @@ mod tests {
             json!({".": "src/index.ts", "./*": "./src/./*.ts"})
         );
         assert_eq!(cx.missing_inputs(), ["components/*.tsx"]);
+        // Outside a declared scope, a pattern can't be examined: that's an error, as it is for a path.
+        let mut request = projections_extractor_sdk::testing::request(
+            root.path(),
+            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": {".": "src/index.ts", "./*": "other/*.ts"}}}),
+            false,
+        );
+        request["repository"]["scope"] = json!(["src"]);
+        std::fs::create_dir_all(root.path().join("other")).unwrap();
+        std::fs::write(root.path().join("other/one.ts"), "export {};").unwrap();
+        let scoped = Context::new("typescript-public-api", request).unwrap();
+        let error = present_inputs(&scoped).unwrap_err();
+        assert!(format!("{error:#}").contains("outside its declared scope"), "{error:#}");
         assert!(pattern_matches("src/*/*.ts", "src/one/one.ts"));
         assert!(!pattern_matches("src/*/*.ts", "src/one/two.ts"));
         assert!(!pattern_matches("src/*.ts", "src/.ts"));

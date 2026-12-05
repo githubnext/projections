@@ -25,7 +25,7 @@ pub(super) struct Tsconfig {
 }
 
 /// `text` without comments and trailing commas, parsed: tsconfig files are JSON with both.
-pub(super) fn jsonc(text: &str) -> Option<Value> {
+pub(crate) fn jsonc(text: &str) -> Option<Value> {
     let mut plain = String::with_capacity(text.len());
     let mut characters = text.chars().peekable();
     let mut string = false;

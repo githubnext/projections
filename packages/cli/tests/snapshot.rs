@@ -607,8 +607,8 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
 }
 
 /// Without `--width`, a card whose content its renderer cuts off at 1280 px is drawn again as wide as the content, and
-/// content wider than the widest image is scaled down to fit it, with a warning that names the projection; content
-/// that fits stays 1280 px wide. With `--width`, the image keeps that width and warns when it cuts the content off.
+/// content wider than the widest image is scaled down to fit it, with a warning that names the projection, and content
+/// wider than the widest page fitted to it by its renderer; content that fits stays 1280 px wide. With `--width`, the image keeps that width and warns when it cuts the content off.
 #[test]
 fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     let Some(browser) = prerequisites("snapshot of wide content") else {
@@ -677,6 +677,12 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
             && notes.contains("warning: The image draws the Stages projection (stages) at")
             && notes.contains("too small to read; --entity ID or --focus changes"),
         "{scaled} px: {notes}"
+    );
+    // Wider than the widest page even at its smallest readable text: its renderer is asked to fit it to that page.
+    let (fitted, notes) = draw(200, &[]);
+    assert!(
+        fitted == 4000 && notes.contains("at 20% of its size or less to fit 4000 px of width"),
+        "{fitted} px: {notes}"
     );
 }
 

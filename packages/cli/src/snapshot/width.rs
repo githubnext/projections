@@ -6,11 +6,14 @@
 //! `requestedWidth`) tells whether it may have been cut off. The estimate can overstate it (a renderer can keep a frame
 //! taller than its content), so the page is then laid out wider, where its renderer draws the content whole at its own
 //! size, and the content's drawn box measured from the page's pixels there and at the first width (`measure`): its
-//! height gives the scale it opened at, and so the width it had, which says whether its frame cut it off. With an
+//! height gives the scale it opened at, and so the width it had, which says whether its frame cut it off. A frame can
+//! cut off the tallest of the content too, which makes that scale too small, so the page is also opened at the first
+//! width asking its renderers to fit the content whole (`fitted`): content drawn otherwise there was cut off. With an
 //! explicit width, a warning says so; without one (`Capture::fit_width`), the page is opened again, fresh, as wide as
 //! the content at its own size, up to `WIDEST_PAGE`, and a page wider than the image may be (`widest`) is drawn at a
 //! lower density so the image is that wide: the content scaled down rather than cut off, with a warning below
-//! `READABLE`.
+//! `READABLE`. Content that fills even `WIDEST_PAGE`, where its renderer opens at its smallest readable text and cuts
+//! off the rest, is opened fitted to it.
 
 use std::{
     sync::atomic::Ordering,
@@ -20,7 +23,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, pause};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, pause};
 
 /// The narrowest a fitted snapshot is, in CSS pixels: the width `--png` draws at when the content is narrower.
 pub const NARROWEST: u32 = 1280;
@@ -84,11 +87,26 @@ fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec
     serde_json::from_str(&text).context("The snapshot page described its frames wrongly")
 }
 
-/// The content's drawn box in each frame, `[width, height]` in CSS px, from a capture of the page: the columns and rows
+/// The page's URL asking its renderers to fit the content whole, whatever size that draws its text at: everything, or
+/// what the request focuses on.
+fn fitted(options: &Capture) -> String {
+    if options.focusable {
+        // A comparison asked only to fit opens on its changes.
+        format!("{}&focus=all&fit=1", options.url)
+    } else if options.url.contains("&fit=1") {
+        options.url.clone()
+    } else {
+        format!("{}&fit=1", options.url)
+    }
+}
+
+/// The renderers' frames on the page (`frames`) and the content's drawn box in each, `[width, height]` in CSS px, from
+/// a capture of the page: the columns and rows
 /// that differ from the frame's background (the colour most of its left edge has), leaving out a band 16 px wide along
 /// its edges for the columns' and rows' far ends, which a card's rounded corners clip. The capture is at most
 /// `PROBE_PIXELS` wide; its pixels are read in the page, from the capture's own bytes.
-fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Vec<[f64; 2]>>> {
+#[allow(clippy::type_complexity)]
+fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<(Vec<[f64; 4]>, Vec<[f64; 2]>)>> {
     let frames = frames(browser, session, deadline)?;
     if frames.is_empty() {
         return Ok(None);
@@ -149,11 +167,18 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
     )?;
     let boxes: Vec<Option<[f64; 2]>> = serde_json::from_str(result["result"]["value"].as_str().unwrap_or("[]"))
         .context("The snapshot page measured its content wrongly")?;
-    Ok(boxes.into_iter().collect())
+    Ok(boxes.into_iter().collect::<Option<Vec<_>>>().map(|boxes| (frames, boxes)))
 }
 
 /// Lays the page out `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and measures its content there.
-fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width: u32, deadline: Instant) -> Result<Option<Vec<[f64; 2]>>> {
+#[allow(clippy::type_complexity)]
+fn measure_at(
+    browser: &mut Browser,
+    session: &str,
+    options: &mut Capture,
+    width: u32,
+    deadline: Instant,
+) -> Result<Option<(Vec<[f64; 4]>, Vec<[f64; 2]>)>> {
     options.width = width;
     options.zoom = (PROBE_PIXELS / f64::from(width) / options.scale).min(1.0);
     hugging::resize(browser, session, options, deadline)?;
@@ -163,35 +188,71 @@ fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width
     measure(browser, session, options, deadline)
 }
 
-/// What a hugging card's content needs, once captured (see the module): the page width that shows it whole, as its
-/// renderer opened on it, and the page width that draws it at its own size, when it was cut off. Lays the page out
-/// wider to tell, which the captured image no longer depends on.
-fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<[f64; 2]>> {
+/// What a hugging card's content needs, when its frame cut it off (see `needed`).
+struct Needed {
+    /// The page width that shows the content whole, as its renderer opened on it.
+    whole: f64,
+    /// The page width that draws it at its own size.
+    full: f64,
+    /// Whether it fills even `WIDEST_PAGE`, which cuts it off unless its renderer is asked to fit it (`fitted`).
+    fills: bool,
+}
+
+/// Whether two drawn boxes of the content, `[width, height]`, are the same within a little.
+fn same(a: [f64; 2], b: [f64; 2]) -> bool {
+    a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= (SLACK * a.max(*b)).max(4.0))
+}
+
+/// What a hugging card's content needs, once captured (see the module), when it was cut off. Lays the page out wider,
+/// and opens it again fitted, to tell, which the captured image no longer depends on.
+fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Needed>> {
     let start = options.width;
     let page = f64::from(start);
-    if !estimate(browser, session, deadline)?.is_some_and(|estimate| estimate > page * (1.0 + SLACK)) {
-        return Ok(None);
-    }
-    let frames = frames(browser, session, deadline)?;
-    let Some(opened) = measure(browser, session, options, deadline)?.filter(|boxes| boxes.len() == frames.len()) else {
+    let Some(estimate) = estimate(browser, session, deadline)?.filter(|estimate| *estimate > page * (1.0 + SLACK)) else {
         return Ok(None);
     };
-    // Its own size: on the widest page its renderer fits it to that, at most at full size; then measured again on a
-    // page just wider than that, drawn at a higher density, for a finer measure of its height.
-    let Some(widest) = measure_at(browser, session, options, WIDEST_PAGE, deadline)?.filter(|boxes| boxes.len() == frames.len()) else {
+    let Some((frames, opened)) = measure(browser, session, options, deadline)? else {
         return Ok(None);
     };
-    let room = widest.iter().map(|[width, _]| *width).fold(0.0, f64::max) + 4.0 * PADDING;
-    let probe = (room.ceil() as u32).clamp(start, WIDEST_PAGE);
-    let Some(own) = measure_at(browser, session, options, probe, deadline)?.filter(|boxes| boxes.len() == frames.len()) else {
-        return Ok(None);
-    };
+    let count = frames.len();
     // Panes side by side each get half of what the page grows by; stacked panes and swipe's layers all of it.
-    let columns = if frames.len() == 2 && (frames[0][0] - frames[1][0]).abs() > 1.0 {
+    let columns = if count == 2 && (frames[0][0] - frames[1][0]).abs() > 1.0 {
         2.0
     } else {
         1.0
     };
+    // Its own size: on the widest page its renderer fits it to that, at most at full size; then measured again on a
+    // page just wide enough for every pane's, drawn at a higher density, for a finer measure of its height.
+    let Some((widest_frames, widest)) =
+        measure_at(browser, session, options, WIDEST_PAGE, deadline)?.filter(|(_, boxes)| boxes.len() == count)
+    else {
+        return Ok(None);
+    };
+    let fills = widest_frames
+        .iter()
+        .zip(&widest)
+        .any(|(frame, [width, _])| width + 2.0 * PADDING >= frame[2] - 2.0);
+    let lack = frames
+        .iter()
+        .zip(&widest)
+        .map(|(frame, [width, _])| width + 4.0 * PADDING - frame[2])
+        .fold(0.0, f64::max);
+    let probe = ((page + columns * lack).ceil() as u32).clamp(start, WIDEST_PAGE);
+    let Some((_, probed)) = measure_at(browser, session, options, probe, deadline)?.filter(|(_, boxes)| boxes.len() == count) else {
+        return Ok(None);
+    };
+    // Where the probe still cuts a pane off or fits it smaller, the widest page's coarser measure stands.
+    let own: Vec<[f64; 2]> = probed
+        .iter()
+        .zip(&widest)
+        .map(|(probed, widest)| {
+            if (probed[0] - widest[0]).abs() <= (SLACK * widest[0]).max(4.0) {
+                *probed
+            } else {
+                *widest
+            }
+        })
+        .collect();
     let (mut whole, mut full, mut cut) = (f64::NEG_INFINITY, f64::NEG_INFINITY, false);
     for ((frame, [_, opened_height]), [own_width, own_height]) in frames.iter().zip(&opened).zip(&own) {
         if *own_height <= 0.0 || *own_width <= 0.0 {
@@ -204,7 +265,28 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
         whole = whole.max(opened_width + 2.0 * PADDING - frame[2]);
         full = full.max(own_width + 2.0 * PADDING - frame[2]);
     }
-    Ok(cut.then(|| [page + columns * whole.max(0.0), page + columns * full.max(0.0)]))
+    let mut whole = page + columns * whole.max(0.0);
+    if !cut {
+        // The frame can cut off the content's tallest parts too, which leaves too little height for that scale: opened
+        // at the first width asking its renderers to fit it whole, content drawn other than it opened was cut off, as
+        // wide as the page's estimate says.
+        options.width = start;
+        options.zoom = 1.0;
+        hugging::resize(browser, session, options, deadline)?;
+        navigate(browser, session, &fitted(options), deadline)?;
+        pause(&options.cancel, Duration::from_millis(300))?;
+        hugging::settle(browser, session, options, deadline)?;
+        let Some((_, whole_boxes)) = measure(browser, session, options, deadline)?.filter(|(_, boxes)| boxes.len() == count) else {
+            return Ok(None);
+        };
+        cut = opened.iter().zip(&whole_boxes).any(|(opened, fitted)| !same(*opened, *fitted));
+        whole = whole.max(estimate);
+    }
+    Ok(cut.then(|| Needed {
+        whole,
+        full: page + columns * full.max(0.0),
+        fills,
+    }))
 }
 
 /// After a hugging card is captured at the width asked for, when its content was cut off: with an explicit width, a
@@ -216,7 +298,7 @@ fn widen(browser: &mut Browser, session: &str, options: &mut Capture, height: u3
         return Ok((false, None));
     }
     let given = options.width;
-    let Some([whole, full]) = needed(browser, session, options, deadline)? else {
+    let Some(Needed { whole, full, fills }) = needed(browser, session, options, deadline)? else {
         return Ok((false, None));
     };
     let projection = &options.projection;
@@ -230,8 +312,12 @@ fn widen(browser: &mut Browser, session: &str, options: &mut Capture, height: u3
             )),
         ));
     }
-    // At its own size, which a page wider than the image may be draws smaller.
+    // At its own size, which a page wider than the image may be draws smaller; content that fills even the widest
+    // page, fitted to it by its renderer, smaller still.
     options.width = (full.ceil() as u32).clamp(given, WIDEST_PAGE);
+    if fills {
+        options.url = fitted(options);
+    }
     let widest = widest(options.scale);
     options.zoom = if options.width > widest {
         f64::from(widest) / f64::from(options.width)
@@ -242,9 +328,10 @@ fn widen(browser: &mut Browser, session: &str, options: &mut Capture, height: u3
     options.height = ((f64::from(height) / options.zoom).ceil() as u32).min(WIDEST_PAGE);
     let warning = (options.zoom < READABLE).then(|| {
         format!(
-            "The image draws {projection} at {}% of its size to fit {widest} px of width, so its text may be too small \
+            "The image draws {projection} at {}% of its size{} to fit {widest} px of width, so its text may be too small \
              to read; {NARROW}",
-            (options.zoom * 100.0).round()
+            (options.zoom * 100.0).round(),
+            if fills { " or less" } else { "" }
         )
     });
     Ok((true, warning))

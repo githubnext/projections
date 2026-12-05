@@ -144,7 +144,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const automatic = (options.steps ?? 'schedule') === 'schedule'
   const filter = useHostFilter(renderer.filter)
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer)
-  const {comparing, diff, position, schedule, highlighting, emphasis} = useTimeline(
+  const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
     {progress: renderer.progress, pane},
@@ -218,6 +218,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                                 progress={position.progress}
                                 highlighting={highlighting}
                                 emphasis={emphasis}
+                                sign={sign}
                                 direction={position.direction}
                                 schedule={schedule}
                                 rendererName={init.projection.renderer}

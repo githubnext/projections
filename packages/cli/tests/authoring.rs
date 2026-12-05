@@ -1405,6 +1405,157 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
 }
 
+/// A linear history of seven revisions, and two projections: `slow`, whose
+/// extractor outlives its timeout on the revisions `slow` marks (the oldest
+/// first), and `fast`, which never does. The second directory lists the slow
+/// revisions, outside the repository.
+#[cfg(unix)]
+fn timing_out_repository(slow: [bool; 7]) -> (tempfile::TempDir, tempfile::TempDir) {
+    let repo = repository(None);
+    let root = repo.path();
+    let listed = tempfile::tempdir().unwrap();
+    let list = listed.path().join("slow");
+    fs::write(&list, "").unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let wait = format!(
+        "request=$(cat); if printf '%s' \"$request\" | grep -qFf '{}'; then sleep 5; fi; ",
+        list.display()
+    );
+    for (id, wait) in [("slow", wait.as_str()), ("fast", "")] {
+        fs::write(
+            root.join(format!(".github/projections/{id}.json")),
+            serde_json::to_vec(&json!({"id": id, "renderer": "graph", "execution": {"timeoutMs": 300},
+                "extractor": {"command": ["/bin/sh", "-c", format!("{wait}printf '%s' '{extraction}'")]}}))
+            .unwrap(),
+        )
+        .unwrap();
+    }
+    let mut revisions = String::new();
+    for (number, slow) in slow.into_iter().enumerate() {
+        fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Change (#{number})")]);
+        if slow {
+            let head = Command::new("git").args(["rev-parse", "HEAD"]).current_dir(root).output().unwrap();
+            revisions.push_str(&String::from_utf8_lossy(&head.stdout));
+        }
+    }
+    fs::write(&list, revisions).unwrap();
+    (repo, listed)
+}
+
+/// A projection whose extraction times out on three consecutive revisions has
+/// the rest skipped, and says it timed out rather than looking quiet; the
+/// others sweep as before.
+#[test]
+#[cfg(unix)]
+fn a_sweep_skips_the_rest_of_a_projection_that_times_out_three_times_running() {
+    let (repo, _listed) = timing_out_repository([true; 7]);
+    let root = repo.path();
+    let sweep = [
+        "explore",
+        "--sweep",
+        "--trust",
+        "--concurrency",
+        "1",
+        "--last",
+        "6",
+        "-p",
+        "slow",
+        "-p",
+        "fast",
+    ];
+    let output = cli(root, &[&sweep[..], &["--json"]].concat());
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let rows = swept["projections"].as_array().unwrap();
+    let slow = rows.iter().find(|row| row["projection"] == "slow").unwrap();
+    // The 3 newest of its 7 revisions timed out, so the other 4 were skipped.
+    assert_eq!(slow["status"], "timedOut", "{slow}");
+    assert_eq!((slow["timeouts"].as_u64(), slow["skipped"].as_u64()), (Some(3), Some(4)), "{slow}");
+    assert!(slow["signal"].is_null(), "not judged quiet: {slow}");
+    let error = slow["error"].as_str().unwrap();
+    assert!(
+        error.starts_with("It timed out on 3 consecutive revisions, so its other 4 were skipped. The first: ")
+            && error.contains("execution.timeoutMs"),
+        "{error}"
+    );
+    let cells: Vec<&Value> = swept["cells"].as_array().unwrap().iter().collect();
+    let mine: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == "slow").collect();
+    assert_eq!(mine.len(), 6);
+    assert!(mine.iter().all(|cell| cell["status"] == "failed"), "{mine:?}");
+    // Changes 6 and 5 compare revisions that timed out; 4 to 1 one that was skipped.
+    assert_eq!(mine.iter().filter(|cell| cell["skipped"] == true).count(), 4, "{mine:?}");
+    assert!(
+        stderr.contains(
+            "projections: warning: slow timed out on 3 consecutive revisions, so the sweep skipped its other 4: raise its execution.timeoutMs to sweep it"
+        ),
+        "{stderr}"
+    );
+    // A projection that never times out sweeps as it would alone.
+    let fast = rows.iter().find(|row| row["projection"] == "fast").unwrap();
+    assert_eq!(
+        (fast["status"].as_str(), fast["signal"].as_str()),
+        (Some("ready"), Some("quiet")),
+        "{fast}"
+    );
+    assert!(fast.get("skipped").is_none(), "{fast}");
+    let theirs: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == "fast").collect();
+    assert_eq!(theirs.len(), 6);
+    assert!(
+        theirs
+            .iter()
+            .all(|cell| cell["status"] == "unchanged" && cell.get("skipped").is_none()),
+        "{theirs:?}"
+    );
+
+    let output = cli(root, &sweep);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("slow timed out on 3 consecutive revisions"));
+    let text = succeed(output);
+    assert!(
+        text.contains("  slow: timed out. It timed out on 3 consecutive revisions, so its other 4 were skipped."),
+        "{text}"
+    );
+    assert!(
+        text.contains("Never changed here: fast.") && !text.contains("Never changed here: fast, slow"),
+        "{text}"
+    );
+}
+
+/// Timeouts on revisions that aren't three in a row skip nothing.
+#[test]
+#[cfg(unix)]
+fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
+    // Newest first, the revisions time out, time out, don't, time out, time out, don't, don't.
+    let (repo, _listed) = timing_out_repository([false, false, true, true, false, true, true]);
+    let root = repo.path();
+    let output = cli(
+        root,
+        &[
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--concurrency",
+            "1",
+            "--last",
+            "6",
+            "-p",
+            "slow",
+        ],
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let row = &swept["projections"][0];
+    assert_eq!((row["status"].as_str(), row["failed"].as_u64()), (Some("ready"), Some(5)), "{row}");
+    let cells = swept["cells"].as_array().unwrap();
+    assert!(cells.iter().all(|cell| cell.get("skipped").is_none()), "{cells:?}");
+    assert_eq!(cells.iter().filter(|cell| cell["status"] == "unchanged").count(), 1, "{cells:?}");
+    assert!(!stderr.contains("timed out on 3 consecutive"), "{stderr}");
+}
+
 #[test]
 fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
     let repo = repository(None);

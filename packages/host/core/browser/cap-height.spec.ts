@@ -213,3 +213,14 @@ test("a notice's icon is centred on the row it explains: its text and, without c
     expect(rects.top % 1, `${notice}: icon top`).toBe(0)
   }
 })
+
+test("a capital E sits optically centred in a pane chip's side and in its revision", async ({page}) => {
+  await page.goto(story('harness-default-ui--core-only', 'paneLabels=chips&labels=revisions'))
+  await expect(page.getByLabel('Custom status')).toHaveText('ready')
+  for (const side of ['before', 'after']) {
+    const chip = page.locator(`section[data-side="${side}"] [data-pane-chip]`)
+    // Each follows another part of the chip, so only its top and bottom gaps meet.
+    expectCentred(await capGaps(page, chip, chip.locator('[data-pane-side]'), true), `${side} side`, true)
+    expectCentred(await capGaps(page, chip, chip.locator('[data-pane-revision] > span').first(), true), `${side} name`, true)
+  }
+})

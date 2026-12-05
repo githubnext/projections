@@ -203,10 +203,15 @@ adopt.
    one change; `--last N`), with the working
    tree's definitions. The tool summarizes it per projection; the command's
    result lists the `changes` (pull request `number`, `title`, `before`,
-   `after`), each projection's row (`status` `ready`, or `trust` when it runs
-   repository code and needs `--trust`: ask before passing it), and a cell
-   per projection and change (`status` `changed`, `unchanged` or `failed`,
-   with `changes`, `steps` and `counts` by kind). Ready rows come best first,
+   `after`), each projection's row (`status` `ready`; `trust` when it runs
+   repository code and needs `--trust`: ask before passing it; or `timedOut`
+   when its extraction timed out on 3 consecutive revisions, so the sweep
+   skipped the rest and says how many in `skipped`), and a cell per
+   projection and change (`status` `changed`, `unchanged` or `failed`, with
+   `changes`, `steps` and `counts` by kind; a failed cell marked `skipped`
+   was never extracted). A timed-out projection isn't quiet: it showed
+   nothing because it never finished, so raise its `execution.timeoutMs` or
+   leave it out. Ready rows come best first,
    each with its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never), `unknown` (fewer than four changes swept),

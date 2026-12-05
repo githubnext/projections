@@ -320,159 +320,111 @@ test('a matrix diff says in words which runs and values leave', async () => {
   )
 })
 
-/** A laid-out graph: a trigger over job `a` (the arrow's end at 200, off the trigger's middle), and `b` beside it. */
+/** A point given across then along the layers: the layout runs left to right, so along is `x` and across is `y`. */
+const at = (across, along) => ({x: along, y: across})
+/** A route of points given as `at` takes them. */
+const path = (...points) => points.map(([across, along]) => at(across, along))
+
+/** A laid-out graph: a trigger left of job `a` (the arrow's end at 200, off the trigger's middle), and `b` in its column. */
 function jogging(b) {
-  const points = new Map([['trigger', {x: 300, y: 40}], ['a', {x: 200, y: 200}], ...(b ? [['b', b]] : [])])
+  const points = new Map([['trigger', at(300, 40)], ['a', at(200, 200)], ...(b ? [['b', at(...b)]] : [])])
   const sizes = new Map([
-    ['trigger', {width: 120, height: 60}],
-    ['a', {width: 300, height: 100}],
-    ['b', {width: 120, height: 60}],
+    ['trigger', {width: 60, height: 120}],
+    ['a', {width: 100, height: 300}],
+    ['b', {width: 60, height: 120}],
   ])
-  const route = [
-    {x: 300, y: 70},
-    {x: 300, y: 110},
-    {x: 200, y: 110},
-    {x: 200, y: 150},
-  ]
-  const layout = {points, routes: new Map([['t', route]]), shared: new Set(), junctions: [], width: 500, height: 300}
+  const route = path([300, 70], [300, 110], [200, 110], [200, 150])
+  const layout = {points, routes: new Map([['t', route]]), shared: new Set(), junctions: [], width: 300, height: 500}
   return {layout, sizes, edges: [{id: 't', from: 'trigger', to: 'a'}]}
 }
 
 test('a card with one arrow slides into line with its other end, and the arrow runs straight', () => {
   const {layout, sizes, edges} = jogging()
   const out = straighten(layout, edges, sizes)
-  assert.deepEqual(out.points.get('trigger'), {x: 200, y: 40})
+  assert.deepEqual(out.points.get('trigger'), at(200, 40))
   assert.deepEqual(
-    out.routes.get('t').map(point => point.x),
+    out.routes.get('t').map(point => point.y),
     [200, 200, 200, 200],
   )
   // Two cards competing for one place: whichever edge comes first in ID order wins, whatever the input order.
-  const competing = jogging({x: 420, y: 40})
-  competing.sizes.set('b', {width: 120, height: 60})
-  competing.layout.routes.set('s', [
-    {x: 420, y: 70},
-    {x: 420, y: 110},
-    {x: 220, y: 110},
-    {x: 220, y: 150},
-  ])
+  const competing = jogging([420, 40])
+  competing.sizes.set('b', {width: 60, height: 120})
+  competing.layout.routes.set('s', path([420, 70], [420, 110], [220, 110], [220, 150]))
   const both = [...competing.edges, {id: 's', from: 'b', to: 'c'}]
   competing.sizes.set('c', {width: 10, height: 10})
-  competing.layout.points.set('c', {x: 220, y: 155})
+  competing.layout.points.set('c', at(220, 155))
   const places = [both, both.toReversed()].map(order => {
     const placed = straighten(competing.layout, order, competing.sizes)
     return [placed.points.get('trigger'), placed.points.get('b')]
   })
   assert.deepEqual(places[0], places[1])
   // The layout is shared: the original is untouched.
-  assert.deepEqual(layout.points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(layout.points.get('trigger'), at(300, 40))
 })
 
-test('a card stays put where sliding would crowd a neighbour in its row or leave the drawing', () => {
-  const crowded = jogging({x: 90, y: 40})
-  for (const {layout, sizes, edges} of [crowded, {...jogging(), layout: {...jogging().layout, width: 250}}]) {
+test('a card stays put where sliding would crowd a neighbour in its column or leave the drawing', () => {
+  const crowded = jogging([90, 40])
+  for (const {layout, sizes, edges} of [crowded, {...jogging(), layout: {...jogging().layout, height: 250}}]) {
     const out = straighten(layout, edges, sizes)
-    assert.deepEqual(out.points.get('trigger'), {x: 300, y: 40})
+    assert.deepEqual(out.points.get('trigger'), at(300, 40))
     assert.equal(out.routes.get('t'), layout.routes.get('t'))
   }
   // A card that has more than one arrow, or an arrow sharing a junction, isn't moved either.
   const shared = jogging()
   shared.layout.shared.add('t')
-  assert.deepEqual(straighten(shared.layout, shared.edges, shared.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(shared.layout, shared.edges, shared.sizes).points.get('trigger'), at(300, 40))
   // An unrelated arrow running down through where the card would go.
   const crossed = jogging()
-  crossed.layout.routes.set('v', [
-    {x: 180, y: 0},
-    {x: 180, y: 20},
-    {x: 180, y: 60},
-    {x: 180, y: 80},
-  ])
+  crossed.layout.routes.set('v', path([180, 0], [180, 20], [180, 60], [180, 80]))
   crossed.edges.push({id: 'v', from: 'x', to: 'y'})
-  assert.deepEqual(straighten(crossed.layout, crossed.edges, crossed.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(crossed.layout, crossed.edges, crossed.sizes).points.get('trigger'), at(300, 40))
   // A card between the two ends that the straight arrow would run through.
-  const between = jogging({x: 200, y: 115})
-  between.sizes.set('b', {width: 40, height: 10})
-  assert.deepEqual(straighten(between.layout, between.edges, between.sizes).points.get('trigger'), {x: 300, y: 40})
+  const between = jogging([200, 115])
+  between.sizes.set('b', {width: 10, height: 40})
+  assert.deepEqual(straighten(between.layout, between.edges, between.sizes).points.get('trigger'), at(300, 40))
   // An arrow crossing the straight one between the cards, and one running along it before turning away.
-  for (const route of [
-    [
-      {x: 150, y: 110},
-      {x: 180, y: 110},
-      {x: 220, y: 110},
-      {x: 250, y: 110},
-    ],
-    [
-      {x: 200, y: 80},
-      {x: 200, y: 110},
-      {x: 230, y: 120},
-      {x: 260, y: 140},
-    ],
-  ]) {
+  for (const route of [path([150, 110], [180, 110], [220, 110], [250, 110]), path([200, 80], [200, 110], [230, 120], [260, 140])]) {
     const along = jogging()
     along.layout.routes.set('w', route)
     along.edges.push({id: 'w', from: 'x', to: 'y'})
-    assert.deepEqual(straighten(along.layout, along.edges, along.sizes).points.get('trigger'), {x: 300, y: 40})
+    assert.deepEqual(straighten(along.layout, along.edges, along.sizes).points.get('trigger'), at(300, 40))
   }
   // An unrelated arrow crossing near the straight one's end, just beyond the card's clearance, also blocks it.
   const unrelated = jogging()
-  unrelated.layout.routes.set('w', [
-    {x: 150, y: 79},
-    {x: 180, y: 79},
-    {x: 220, y: 79},
-    {x: 250, y: 79},
-  ])
+  unrelated.layout.routes.set('w', path([150, 79], [180, 79], [220, 79], [250, 79]))
   unrelated.edges.push({id: 'w', from: 'x', to: 'y'})
-  assert.deepEqual(straighten(unrelated.layout, unrelated.edges, unrelated.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(unrelated.layout, unrelated.edges, unrelated.sizes).points.get('trigger'), at(300, 40))
   // Another arrow meeting the straight one only where both reach job a still lets the trigger slide.
   const meeting = jogging()
-  meeting.layout.routes.set('w', [
-    {x: 120, y: 120},
-    {x: 160, y: 130},
-    {x: 195, y: 140},
-    {x: 200, y: 150},
-  ])
+  meeting.layout.routes.set('w', path([120, 120], [160, 130], [195, 140], [200, 150]))
   meeting.edges.push({id: 'w', from: 'x', to: 'a'})
-  assert.deepEqual(straighten(meeting.layout, meeting.edges, meeting.sizes).points.get('trigger'), {x: 200, y: 40})
-  const forked = jogging({x: 420, y: 200})
+  assert.deepEqual(straighten(meeting.layout, meeting.edges, meeting.sizes).points.get('trigger'), at(200, 40))
+  const forked = jogging([420, 200])
   forked.edges.push({id: 'u', from: 'trigger', to: 'b'})
-  assert.deepEqual(straighten(forked.layout, forked.edges, forked.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(forked.layout, forked.edges, forked.sizes).points.get('trigger'), at(300, 40))
 })
 
-test('changed jobs taken out of a block keep its reading order, across its lines', () => {
-  const ids = ['a', 'b', 'c', 'd', 'e', 'f']
-  const row = (id, status) => ({id, before: {id}, after: {id}, status})
-  const rows = ids.map(id => row(id, ['c', 'd'].includes(id) ? 'modified' : 'unchanged'))
-  // Three columns of two lines: c ends the first line and d starts the second, left of it.
-  const points = new Map(ids.map((id, index) => [id, {x: 100 + (index % 3) * 100, y: index < 3 ? 100 : 200}]))
-  const layout = {points, blocks: new Map([['block', {x: 200, y: 150, width: 300, height: 200, members: ids}]])}
-  const sizes = new Map(ids.map(id => [id, {width: 80, height: 80}]))
-  const ordered = changesFirst(layout, rows, sizes)
-  const across = id => ordered.hints.get(id).x
-  assert.ok(across('c') < across('d'), 'c reads before d')
-  assert.ok(across('d') < across('a'), 'the changed jobs come first')
-  assert.deepEqual(ordered.blocks.get('block'), ['a', 'b', 'e', 'f'])
-})
-
-test('the hints keep each layer on one centre line and the layers apart, whatever the jobs’ heights', () => {
+test('the hints keep each layer on one centre line and the layers apart, whatever the jobs’ widths', () => {
   const ids = ['a', 'b', 'c', 'd']
   const rows = ids.map(id => ({id, before: {id}, after: {id}, status: id === 'b' ? 'modified' : 'unchanged'}))
-  // Two jobs of different heights in a layer, and a layer one card below.
+  // Two jobs of different widths in a layer (a column), and a layer one card to the right.
   const points = new Map([
-    ['a', {x: 100, y: 140}],
-    ['b', {x: 300, y: 100}],
-    ['c', {x: 100, y: 300}],
+    ['a', {x: 140, y: 100}],
+    ['b', {x: 100, y: 300}],
+    ['c', {x: 300, y: 100}],
     ['d', {x: 300, y: 300}],
   ])
   const sizes = new Map([
-    ['a', {width: 80, height: 160}],
+    ['a', {width: 160, height: 80}],
     ['b', {width: 80, height: 80}],
     ['c', {width: 80, height: 80}],
     ['d', {width: 80, height: 80}],
   ])
-  const {hints} = changesFirst({points, blocks: new Map()}, rows, sizes)
-  assert.equal(hints.get('a').y, hints.get('b').y)
-  assert.ok(hints.get('b').x < hints.get('a').x, 'the changed job comes first')
-  assert.equal(hints.get('c').y, hints.get('d').y)
-  assert.ok(hints.get('c').y - hints.get('a').y > 100, 'the layers stay apart')
+  const {hints} = changesFirst({points}, rows, sizes)
+  assert.equal(hints.get('a').x, hints.get('b').x)
+  assert.ok(hints.get('b').y < hints.get('a').y, 'the changed job comes first, at the top')
+  assert.equal(hints.get('c').x, hints.get('d').x)
+  assert.ok(hints.get('c').x - hints.get('a').x > 100, 'the layers stay apart')
 })
 
 test('a matrix value that is an object reads as its keys and values, not JSON', () => {

@@ -23,6 +23,7 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("swift-package-dependencies", json!({}), "absent"),
         ("xcode-modules", json!({}), "absent"),
         ("nuget-dependencies", json!({}), "absent"),
+        ("python-dependencies", json!({}), "absent"),
         ("terraform-infrastructure", json!({"planJsonPath": "plan.json"}), "absent"),
         ("terraform-modules", json!({}), "present"),
         ("azure-what-if", json!({"whatIfJsonPath": "what-if.json"}), "absent"),

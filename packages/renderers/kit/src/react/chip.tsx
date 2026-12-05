@@ -1,12 +1,14 @@
 // A chip: one small item as a pill (a category dot, a label, trailing content), its change painted, signed or said in a
-// status tab under it, and `Chips`, a wrapping list of them that keeps room for those tabs.
-import {Children, type ReactNode} from 'react'
+// status tab under it.
+import {Children, use, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, describeChange, paneChange, paneShows, statusLabels, type ChangeClassification} from '../emphasis.js'
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
+import {ChipsContext} from './chips-context.js'
+import {useGrowSlack} from './grow-slack.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -23,8 +25,13 @@ export interface ChipProps {
    * leaves with an item already marked around it, so change colors never nest; its sign and words still say it.
    */
   paint?: boolean | undefined
-  /** Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. */
-  sign?: boolean | undefined
+  /**
+   * Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. `true` draws it whole, for a static
+   * comparison. A number from 0 to 1 grows it in place on the progress clock: pass `props.sign(row)` (`stepSigns`), 0
+   * at both endpoints, where the chip is drawn exactly as an unchanged one, with no sign and no room for it. A growing
+   * chip changes width; the lines, rows and cards around it keep the size of its widest state (see `Chips`).
+   */
+  sign?: boolean | number | undefined
   /**
    * How strongly the change is shown (`RendererProps.emphasis`), 0 to 1: the hue and the status tab fade with it. Left
    * out, the chip follows the `--emphasis` of the item around it (fully shown when there is none).
@@ -80,7 +87,7 @@ export function Chip({
   font = 'code',
   change: own = 'unchanged',
   paint = true,
-  sign: signed = false,
+  sign: given = false,
   emphasis,
   status,
   dot,
@@ -96,21 +103,33 @@ export function Chip({
 }: ChipProps) {
   const pane = useHeldPane()
   const change = paneChange(own, pane)
-  const sign = signed && !pane
+  const sign = pane ? false : given
   const changed = change !== 'unchanged'
   // The status the tab shows: in a held pane, only a change on its side (`status` still reserves the tab's width).
   const shownStatus = status && pane && !paneShows(status, pane) ? undefined : status
+  // A sign that grows: its share, 0 to 1 in 64ths (see chips.css), as `--projections-grow`, which the stable-layout
+  // check sets to 1.
+  const signed = sign !== false && changed && signs[change] !== undefined
+  const growth =
+    signed && typeof sign === 'number' ? (Number.isFinite(sign) ? Math.round(64 * Math.max(0, Math.min(1, sign))) / 64 : 0) : undefined
+  const listed = use(ChipsContext)
+  const slack = useGrowSlack(growth !== undefined)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
   const said =
     shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus) : changed ? statusLabels[change] : undefined
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.
-  const style: Record<string, number> | undefined = emphasis === undefined ? undefined : {'--emphasis': emphasis}
+  const style: Record<string, number> | undefined =
+    emphasis === undefined && growth === undefined
+      ? undefined
+      : {...(emphasis === undefined ? {} : {'--emphasis': emphasis}), ...(growth === undefined ? {} : {'--projections-grow': growth})}
   const attributes = {
     className: classes,
     ...(painted ? {'data-change': change} : {}),
     ...(changed ? {'data-chip-change': change} : {}),
+    // Outside a chip list, a growing chip keeps the room it hasn't taken after it; in one, its line keeps it (`Chips`).
+    ...(growth === undefined ? {} : {'data-projections-grows': '', ...(listed ? {} : {'data-chip-alone': ''})}),
     // A held pane shows one revision: what it marks is in its hue, never struck through (chips.css).
     ...(pane ? {'data-pane': pane} : {}),
     ...(id !== undefined ? {'data-entity-id': id} : {}),
@@ -118,6 +137,7 @@ export function Chip({
     // Without its own emphasis, a chip's status tab fades with the item's around it, as its paint does.
     ...(status && emphasis === undefined ? {'data-chip-inherits': ''} : {}),
     style,
+    ref: slack,
   }
   // Where nothing can be selected, a chip is text, not a button.
   const selectable = useSelectable()
@@ -132,7 +152,7 @@ export function Chip({
         {dot !== undefined && (
           <span className="pk-chip-dot" data-projections-category={category ?? dot} style={{background: dot}} aria-hidden="true" />
         )}
-        {sign && signs[change] && (
+        {signed && (
           <span className="pk-chip-sign pk-label" aria-hidden="true">
             {signs[change]}
           </span>
@@ -163,29 +183,4 @@ export function Chip({
     )
   }
   return <span {...attributes}>{content}</span>
-}
-
-/**
- * Chips in a wrapping list, each a list item. `tabs` keeps a status tab's room under every line, so nothing moves
- * when a chip's status appears.
- */
-export function Chips({
-  children,
-  label,
-  tabs = false,
-  className,
-}: {
-  children: ReactNode
-  /** The list's accessible name. */
-  label: string
-  tabs?: boolean | undefined
-  className?: string | undefined
-}) {
-  return (
-    <ul className={['pk-chips', className].filter(Boolean).join(' ')} aria-label={label} {...(tabs ? {'data-tabs': ''} : {})}>
-      {Children.map(children, child =>
-        child === null || child === undefined || child === false ? null : <li className="pk-chip-item">{child}</li>,
-      )}
-    </ul>
-  )
 }

@@ -36,6 +36,7 @@ mod hugging;
 mod page;
 mod recording;
 mod settings;
+mod subjects;
 mod width;
 
 pub use page::{PageRequest, page};
@@ -271,6 +272,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
     if request.focus.fit {
         parameters += "&fit=1";
     }
+    parameters += &subjects::parameters(&request.repo, &request.document).await?;
     let bundle = definition(&request.document)["renderer"]["bundle"].as_str().map(str::to_owned);
     // A bundle directory serves the document's own renderer, whatever revision the page names.
     if bundle.is_some() && request.renderer_bundle.is_some() {

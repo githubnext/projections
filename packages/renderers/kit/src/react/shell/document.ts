@@ -3,7 +3,7 @@
 import {useEffect, useMemo, useState} from 'react'
 import type {InitPayload, ProgressPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {isDiff} from '@githubnext/projections-renderer-sdk/react'
-import {stepEmphasis, type EmphasisOf} from '../../emphasis.js'
+import {stepEmphasis, stepSigns, type EmphasisOf} from '../../emphasis.js'
 import {createModel, type ComparisonModel} from '../../model.js'
 import {DirectionLatch, scheduleSteps, stepEnds, timelineSlots, type ScheduledStep} from '../../timeline.js'
 
@@ -40,6 +40,7 @@ export interface Timeline {
   highlighting: number
   pane: 'before' | 'after' | undefined
   emphasis: EmphasisOf
+  sign: EmphasisOf
 }
 
 /**
@@ -70,8 +71,12 @@ export function useTimeline(
     () => stepEmphasis(schedule, position.progress, highlighting, pane),
     [schedule, position.progress, highlighting, pane],
   )
+  const sign = useMemo(
+    () => (comparing ? stepSigns(schedule, position.progress, diff ? 'diff' : pane) : () => 0),
+    [comparing, schedule, position.progress, diff, pane],
+  )
   useEffect(() => {
     if (automatic && resolved) reportSteps(comparing ? stepEnds(schedule, direction) : [], comparing ? timelineSlots(schedule) : undefined)
   }, [automatic, resolved, comparing, schedule, direction, reportSteps])
-  return {comparing, diff, position, schedule, highlighting, pane, emphasis}
+  return {comparing, diff, position, schedule, highlighting, pane, emphasis, sign}
 }

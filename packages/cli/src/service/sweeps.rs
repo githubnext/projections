@@ -209,6 +209,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     changes,
                     cache: &cache,
                     concurrency: crate::sweep::DEFAULT_CONCURRENCY,
+                    stop_on_timeouts: false,
                     reuse: None,
                 },
                 &|row| update(&|sweep| sweep.rows.push(row.clone())),

@@ -49,18 +49,19 @@ Several props tailor how cards look and behave:
 default, it scales the graph down (never above 1×) and centers it to fit both
 dimensions. If that fit would shrink text below the 8 px opening floor
 (`openingFloorPx`), it opens at the floor instead, anchored to the top row
-(`contentStart`)—centered horizontally for top-to-bottom graphs or aligned to
-the leftmost card for left-to-right graphs—and scrolls. When a focus request
-arrives (`RendererProps.focusRequest`, from the host's `InitPayload.focus` or
-its "changes only" filter), the canvas opens on that region (`focusArea`):
-fitted at up to 1× and never below the floor unless the request specifies `fit`,
-centered or anchored to its reading start when it overflows. A focus on changes
-frames the changed cards and relationships with the cards at their ends; in the
-Changes scope, it adds the context cards one relationship away from a changed
-card, not the rest of the scope's context, which can be far wider than the
-change (a long path that pulls in a dependency, say). In diff mode, if the whole
-graph does not fit at the floor, the view opens on the changed region at the
-floor so a content-sized frame still matches the content's height.
+(`contentStart`)—centered horizontally for top-to-bottom graphs, or at the
+drawing's top-left corner for left-to-right graphs (`'top-left'`) so the first
+layer is never past the left edge—and scrolls. When a focus request arrives
+(`RendererProps.focusRequest`, from the host's `InitPayload.focus` or its
+"changes only" filter), the canvas opens on that region (`focusArea`): fitted at
+up to 1× and never below the floor unless the request specifies `fit`, centered
+or anchored to its reading start when it overflows. A focus on changes frames
+the changed cards and relationships with the cards at their ends; in the Changes
+scope, it adds the context cards one relationship away from a changed card, not
+the rest of the scope's context, which can be far wider than the change (a long
+path that pulls in a dependency, say). In diff mode, if the whole graph does not
+fit at the floor, the view opens on the changed region at the floor so a
+content-sized frame still matches the content's height.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once
@@ -98,7 +99,13 @@ turning containment-only modules—or the kinds specified by `compound` (see
 `boundaryKinds`)—into compound boundaries (`moduleGroups`). Disconnected
 subgraphs share layers, and cards within a layer align along the edge where
 their incoming relationships arrive (top or left) so each layer forms a clean
-baseline.
+baseline. By default ELK picks each card's layer to keep relationships short, so
+a card can sit next to the cards it leads to rather than right after the ones it
+follows. `layering: 'depth'` instead puts every card in the layer of its longest
+chain from a card with no incoming relationships, so each layer is a stage, the
+way github.com draws a workflow run's jobs by `needs`. Cards with no
+relationships go in the first layer, and `junctions` is ignored, since each
+junction would take a layer of its own.
 
 **Mass changes.** In a comparison, a dozen or more sibling cards
 (`massFoldMinimum`, twice `blockMinimum`) removed together fold into one card

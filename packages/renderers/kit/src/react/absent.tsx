@@ -49,7 +49,8 @@ export function AbsentDomain({
         : noun
           ? `No ${noun} at this revision`
           : 'Not in this revision'
-  const {missing} = presence
+  // Only what this revision lacks: the other side may lack other inputs.
+  const missing = presence.missing[side ?? 'after'] ?? []
   const named = missing.slice(0, absentNamed).map(path => ({
     key: path,
     content: (

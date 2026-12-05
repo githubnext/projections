@@ -5,7 +5,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 import {InspectorBody} from '../dist/ui/app/inspector-body.js'
-import {viewNotices} from '../dist/ui/app/projection-status.js'
+import {shownPresence, viewNotices} from '../dist/ui/app/projection-status.js'
 
 const noop = () => undefined
 const cases = JSON.parse(readFileSync(new URL('../../../schemas/fixtures/missing-input-notices.json', import.meta.url), 'utf8'))
@@ -56,4 +56,13 @@ test('the viewer says a change adds or removes what the projection describes, th
   const inspector = stage(added, false)
   assert.match(inspector, /v2-router\.yml/u)
   assert.doesNotMatch(inspector, /data-presence/u)
+})
+
+test("the viewer's presence follows the pair the view shows, not one still computing", () => {
+  // Reversing an added comparison: until the reversed one computes, the view still shows the added one.
+  const {before, after} = shared('workflow-added')
+  const shown = {mode: 'comparison', before: before.extraction, after: after.extraction}
+  assert.equal(shownPresence(shown)?.change, 'added')
+  assert.equal(shownPresence({mode: 'extraction', extraction: before.extraction})?.change, 'absent')
+  assert.equal(shownPresence(undefined), undefined)
 })

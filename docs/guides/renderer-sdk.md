@@ -334,10 +334,10 @@ the missing input in `missingInputs`, and reports `presence: "absent"` (see
 [presence](../contracts/extractions.md#presence)).
 `subjectPresence({before, after})` (from `/renderer/presentation`) says where
 the subject exists: `added` (absent before, present after), `removed`, `absent`
-(on both sides, or in the one extraction), `present` or `unknown`, with the
-missing inputs. It reads each side with `presenceChange` from `/schemas`, the
-engine's rule: a reported `presence` wins, and an extraction that omits it is
-inferred absent when it names missing inputs and has no items.
+(on both sides, or in the one extraction), `present` or `unknown`, with each
+absent side's missing inputs. It reads each side with `presenceChange` from
+`/schemas`, the engine's rule: a reported `presence` wins, and an extraction
+that omits it is inferred absent when it names missing inputs and has no items.
 
 Kit renderers receive it as `RendererProps.presence`. In a held pane (side by
 side or swipe) and for one extraction, the shell draws `AbsentDomain` for an

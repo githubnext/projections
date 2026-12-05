@@ -1,6 +1,5 @@
 import {useCallback, useMemo, useState} from 'react'
 import {LoadingStatus, ProjectionView} from '@githubnext/projections-host/ui'
-import {subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 import {createControllerStore} from '../details.js'
 import {useInspectorHost} from '../host.js'
 import type {PartOverrides} from '../parts/model.js'
@@ -12,7 +11,16 @@ import {InspectorBody} from './inspector-body.js'
 import {mentionsPath, shownCatalogFailure} from './page.js'
 import type {Marks} from './pairs.js'
 import {inspectorPanelTabs} from './panel-tabs.js'
-import {pairRunning, pairSides, projectionStatus, switcherModel, switcherStatusOf, trustStateOf, viewNotices} from './projection-status.js'
+import {
+  pairRunning,
+  pairSides,
+  projectionStatus,
+  shownPresence,
+  switcherModel,
+  switcherStatusOf,
+  trustStateOf,
+  viewNotices,
+} from './projection-status.js'
 import type {InspectorAppProps} from './props.js'
 import {limitations, workingTree} from './revisions.js'
 import {InspectorStatus} from './status-items.js'
@@ -459,7 +467,7 @@ export function InspectorApp({
         ...(bare && toolbarStart !== undefined ? {toolbarStart} : {}),
         ...(bare && utilityArea ? {utilityArea} : {}),
       }}
-      presence={shownAfter && subjectPresence({before: shownBefore?.extraction, after: shownAfter.extraction})}
+      presence={shownPresence(pair.subject)}
       empty={{
         Loading,
         api,

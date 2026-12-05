@@ -134,6 +134,12 @@ export const SweepCellSchema = define(
         Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
       ),
       error: Type.Optional(Type.String()),
+      reason: Type.Optional(
+        Type.String({
+          description:
+            "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
+        }),
+      ),
       stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
       skipped: Type.Optional(
         Type.Literal(true, {

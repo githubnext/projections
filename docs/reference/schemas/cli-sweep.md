@@ -76,6 +76,7 @@ One projection on one change: its comparison counts, or why it failed.
 | `items` | integer |  | The items the comparison's picture draws: those of either side, each once. At least 0. At most 9007199254740991. |
 | `versionOnly` | `true` |  | Changed, but only version strings moved (a dependency or action bump). |
 | `error` | string |  |  |
+| `reason` | string |  | Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit. |
 | `stderr` | string |  | The end of a failed extractor's stderr. |
 | `skipped` | `true` |  | Failed because a revision it compares was skipped once its projection timed out 3 times in a row. |
 

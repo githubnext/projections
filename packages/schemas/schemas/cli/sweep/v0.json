@@ -111,6 +111,10 @@
           "const": true
         },
         "error": {"type": "string"},
+        "reason": {
+          "description": "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
+          "type": "string"
+        },
         "stderr": {"description": "The end of a failed extractor's stderr.", "type": "string"},
         "skipped": {
           "description": "Failed because a revision it compares was skipped once its projection timed out 3 times in a row.",

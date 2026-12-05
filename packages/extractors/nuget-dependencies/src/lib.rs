@@ -116,12 +116,9 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
                 .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
                 .cloned()
                 .collect();
-            // The languages it has are the anchors, or, with none, every one is missing.
-            for extension in PROJECT_EXTENSIONS {
-                if found.is_empty() || found.iter().any(|file| file.ends_with(extension)) {
-                    cx.subject_matches(&format!("**/*{extension}"), &found)?;
-                }
-            }
+            // A revision without any (before the first was added) has no packages.
+            let patterns = PROJECT_EXTENSIONS.map(|extension| format!("**/*{extension}"));
+            cx.subject_matches_any(&patterns.each_ref().map(String::as_str), &found)?;
             found
         }
     };

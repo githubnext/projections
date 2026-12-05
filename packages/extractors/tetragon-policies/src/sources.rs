@@ -146,15 +146,7 @@ pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Co
     let include = match explicit {
         Some(paths) => globs(Some(paths), "inputs.paths")?,
         None => {
-            // The default globs that match are the anchors, or, with none matching, both are missing.
-            let matched: Vec<&str> = DEFAULT_PATHS
-                .iter()
-                .copied()
-                .filter(|pattern| projections_extractor_sdk::glob(pattern).is_ok_and(|glob| files.iter().any(|file| glob.is_match(file))))
-                .collect();
-            for pattern in if matched.is_empty() { DEFAULT_PATHS } else { &matched[..] } {
-                cx.subject_matches(pattern, files)?;
-            }
+            cx.subject_matches_any(DEFAULT_PATHS, files)?;
             globs(Some(&json!(DEFAULT_PATHS)), "paths")?
         }
     };

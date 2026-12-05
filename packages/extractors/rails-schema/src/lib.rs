@@ -178,15 +178,9 @@ fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
         Some(v) => strings(v, "Rails schemas")?,
         None => {
             let found: Vec<&String> = files.iter().filter(|f| !ignored(f) && schema_file(f).is_some()).collect();
-            // A revision without any (before the application was added) has no tables:
-            // the formats it has are the anchors, or, with neither, both are missing.
+            // A revision without any (before the application was added) has no tables.
             let listed: Vec<String> = found.iter().map(|f| (*f).clone()).collect();
-            for pattern in DISCOVERED {
-                let glob = projections_extractor_sdk::glob(pattern)?;
-                if listed.is_empty() || listed.iter().any(|f| glob.is_match(f)) {
-                    cx.subject_matches(pattern, &listed)?;
-                }
-            }
+            cx.subject_matches_any(&DISCOVERED, &listed)?;
             let mut roots: Vec<&str> = found.iter().filter_map(|f| schema_file(f).map(|(root, _)| root)).collect();
             roots.sort();
             roots.dedup();

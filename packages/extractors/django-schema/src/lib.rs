@@ -80,21 +80,11 @@ pub fn collect(cx: &Context) -> Result<Value> {
 }
 
 /// Whether the revision has a file that could be the settings `module`: a
-/// `<module path>.py` or `<module path>/__init__.py` at any depth. Those that
-/// match are the anchors; with neither, both are missing.
+/// `<module path>.py` or `<module path>/__init__.py` at any depth.
 fn settings_exist(cx: &Context, module: &str) -> Result<bool> {
     let path = module.replace('.', "/");
     let patterns = [format!("**/{path}.py"), format!("**/{path}/__init__.py")];
-    let files = cx.files()?;
-    let matching: Vec<&String> = patterns
-        .iter()
-        .filter(|pattern| projections_extractor_sdk::glob(pattern).is_ok_and(|glob| files.iter().any(|file| glob.is_match(file))))
-        .collect();
-    let mut found = false;
-    for pattern in if matching.is_empty() { patterns.iter().collect() } else { matching } {
-        found |= cx.subject_matches(pattern, files)?;
-    }
-    Ok(found)
+    cx.subject_matches_any(&patterns.each_ref().map(String::as_str), cx.files()?)
 }
 
 #[cfg(test)]

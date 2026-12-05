@@ -77,9 +77,12 @@ example with tests.
     added extracts as empty rather than failing;
   - `subject_exists(path)` and `subject_matches(glob, files)`: the same for an
     anchor of what the projection describes; `serve` writes `presence`, `absent`
-    when no anchor checked exists and `present` otherwise. Built-ins check their
-    subject with these, keep `input_exists` for auxiliary inputs, and write
-    `presence` themselves on paths that check no anchor;
+    when no anchor checked exists and `present` otherwise.
+    `subject_matches_any(globs, files)` checks alternative discovery globs
+    (`**/*.csproj`, `**/*.fsproj`), anchoring those that match, or every one
+    when none does. Built-ins check their subject with these, keep
+    `input_exists` for auxiliary inputs, and write `presence` themselves on
+    paths that check no anchor;
   - `scope()`: the scope the runner enforces, if any;
   - `checkout()`: where the project's installed packages are for this run
     (absent under container isolation and for Git objects);

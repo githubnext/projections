@@ -403,6 +403,26 @@ impl Context {
         Ok(matches)
     }
 
+    /// [`Context::subject_matches`] for alternative globs an extractor discovers
+    /// its subject with when its inputs don't name it, such as `**/*.csproj` and
+    /// `**/*.fsproj`: whether any matches one of `files`. Those that match are the
+    /// anchors, so an alternative the revision doesn't use isn't recorded as
+    /// missing; when none matches, every one is.
+    pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool> {
+        let mut matching = vec![];
+        for pattern in patterns {
+            let glob = crate::glob(pattern)?;
+            if files.iter().any(|file| glob.is_match(file)) {
+                matching.push(*pattern);
+            }
+        }
+        let anchors = if matching.is_empty() { patterns } else { &matching[..] };
+        for pattern in anchors {
+            self.subject_matches(pattern, files)?;
+        }
+        Ok(!matching.is_empty())
+    }
+
     fn anchor(&self, input: &str, exists: bool) {
         let mut subject = self.subject.lock().expect("subject lock");
         subject.checked = true;

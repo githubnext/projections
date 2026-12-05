@@ -143,7 +143,12 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
     parts.push(
       ...checker
         .getIndexInfosOfType(value)
-        .map(info => `${info.isReadonly ? 'readonly ' : ''}[key: ${type(info.keyType, next)}]: ${type(info.type, next)}`),
+        .map(info =>
+          within(
+            info.declaration,
+            () => `${info.isReadonly ? 'readonly ' : ''}[key: ${type(info.keyType, next)}]: ${type(info.type, next)}`,
+          ),
+        ),
     )
     // Property order is irrelevant, but overload order controls resolution and inference.
     const calls = value.getCallSignatures().map(call => signature(call, next))

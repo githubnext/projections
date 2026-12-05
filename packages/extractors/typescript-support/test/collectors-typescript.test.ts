@@ -1171,6 +1171,38 @@ test('an unresolved type TypeScript reports no error for is named, with where it
     assert.match(error.message, /\x60Gone\x60 \(shape\.d\.ts:1\)/u)
     return true
   })
+  // Each is named where it is written: an inherited index signature in its base, never a private member or an
+  // implementation, and an import type by its file's name rather than a host path.
+  const named = collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': JSON.stringify({name: 'library', types: './index.d.ts'}),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+          include: ['index.d.ts', 'base.d.ts', 'arrow.ts'],
+        }),
+        'base.d.ts': 'export interface Base { [key: string]: Lost }',
+        'arrow.ts': 'export const arrow = (): Wanted => implementationOnly;',
+        'index.d.ts': [
+          'import type {Base} from "./base.js";',
+          'export interface Child extends Base { name: string }',
+          'export declare class Box<T extends Absent> { private hidden: Gone; #secret: Gone; }',
+          'export declare const remote: import("/nonexistent/private/types").Far;',
+          'export {arrow} from "./arrow.js";',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  await assert.rejects(named, (error: Error) => {
+    const listed = /didn't resolve: (.*?)\. Install/u.exec(error.message)?.[1] ?? ''
+    assert.equal(
+      listed,
+      '\x60Wanted\x60 (arrow.ts:1), \x60Lost\x60 (base.d.ts:1), \x60Absent\x60 (index.d.ts:3), \x60import("types").Far\x60 (index.d.ts:4)',
+    )
+    return true
+  })
 })
 test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
   const context = await fixture(

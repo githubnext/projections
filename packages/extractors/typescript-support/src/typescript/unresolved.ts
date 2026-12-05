@@ -1,3 +1,4 @@
+import path from 'node:path'
 import ts from 'typescript'
 
 /** A type the public API uses that didn't resolve: its name as the source writes it, and where (a compiler file name). */
@@ -21,11 +22,26 @@ function naming(identifier: ts.Identifier): boolean {
   )
 }
 
-/** A type node's name as written: `Missing`, `ns.Missing`, `import("pkg").Missing`, `typeof missing`. */
+/**
+ * A type node's name as written: `Missing`, `ns.Missing`, `import("pkg").Missing`, `typeof missing`. An absolute module
+ * path in an import type is its file's name alone, as the type printer writes it, so no host path is reported.
+ */
 function written(node: ts.TypeNode, source: ts.SourceFile): string {
   if (ts.isTypeReferenceNode(node)) return node.typeName.getText(source)
   if (ts.isExpressionWithTypeArguments(node)) return node.expression.getText(source)
+  if (ts.isImportTypeNode(node)) {
+    const argument = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) ? node.argument.literal.text : ''
+    const module = path.isAbsolute(argument) ? path.basename(argument).replace(/\.[cm]?[jt]sx?$/u, '') : argument
+    return `${node.isTypeOf ? 'typeof ' : ''}import(${JSON.stringify(module)})${node.qualifier ? `.${node.qualifier.getText(source)}` : ''}`
+  }
   return node.getText(source)
+}
+
+/** Whether a node is a class member the API leaves out: `private`, or named `#private`. */
+function hidden(node: ts.Node): boolean {
+  if (!ts.isClassElement(node)) return false
+  const isPrivate = ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some(item => item.kind === ts.SyntaxKind.PrivateKeyword)
+  return isPrivate || (node.name !== undefined && ts.isPrivateIdentifier(node.name))
 }
 
 /**
@@ -41,8 +57,11 @@ export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node): Unresolved
   const visit = (child: ts.Node): void => {
     const reference =
       ts.isTypeReferenceNode(child) || ts.isExpressionWithTypeArguments(child) || ts.isImportTypeNode(child) || ts.isTypeQueryNode(child)
-    if (ts.isBlock(child)) {
-      // A function body isn't the API.
+    if (ts.isBlock(child) || hidden(child)) {
+      // A function body or a private member isn't the API.
+    } else if (ts.isArrowFunction(child)) {
+      // Nor is an arrow function's expression body.
+      ts.forEachChild(child, part => (part === child.body ? undefined : visit(part)))
     } else if (reference && unresolvedType(checker.getTypeFromTypeNode(child))) {
       at(child, written(child, source))
     } else if (!reference && ts.isIdentifier(child) && !naming(child) && unresolvedType(checker.getTypeAtLocation(child))) {

@@ -1,5 +1,5 @@
 {
-  "name": "@githubnext/projections",
+  "name": "@githubnext/projections-sdk",
   "version": "0.3.3",
   "description": "Write Projections renderers: the frame protocol client, the renderer kit (framework-free, React and CSS), the Vite build, renderer checks and the document types; and helpers for extractors",
   "license": "MIT",

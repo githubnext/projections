@@ -95,7 +95,7 @@ pub(super) fn renderer_step(root: &Path, definition: &Value) -> (Value, Option<P
     (value, Some(directory))
 }
 
-/// A warning when the custom renderer's `@githubnext/projections` isn't this
+/// A warning when the custom renderer's `@githubnext/projections-sdk` isn't this
 /// CLI's version; `None` when it is, or can't be told.
 pub(super) fn renderer_package_step(root: &Path, definition: &Value) -> Option<Value> {
     let package = dev_server::package(root, definition)?;

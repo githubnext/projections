@@ -1,4 +1,4 @@
-// Checks `@githubnext/projections` as it would be published: `npm pack`s it (or takes the tarball --tarball names, such
+// Checks `@githubnext/projections-sdk` as it would be published: `npm pack`s it (or takes the tarball --tarball names, such
 // as the one a release attaches), then
 //
 // 1. the tarball holds only the built entries, their declarations and styles, the vendored data with its license,
@@ -121,7 +121,8 @@ try {
   const unpacked = join(scratch, 'unpacked')
   mkdirSync(unpacked)
   execFileSync(tar, ['-xzf', tarball, '-C', unpacked])
-  const internal = /@githubnext\/projections-[a-z]/u
+  // Any `@githubnext/projections-*` name but this package's own.
+  const internal = /@githubnext\/projections-(?!sdk(?![-\w]))[a-z]/u
   const machine = [workspace, resolve(workspace, '..'), process.env.HOME].filter(path => path && path.length > 1)
   for (const file of files) {
     const text = readFileSync(join(unpacked, 'package', file), 'utf8')

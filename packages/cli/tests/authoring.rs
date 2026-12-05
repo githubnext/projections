@@ -274,11 +274,11 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     ));
     let path = ".github/projections/flags/renderer/package.json";
     let mut manifest = read(root, path);
-    manifest["dependencies"]["@githubnext/projections"] =
-        json!("https://github.com/githubnext/projections/releases/download/v9.9.9/githubnext-projections-9.9.9.tgz");
+    manifest["dependencies"]["@githubnext/projections-sdk"] =
+        json!("https://github.com/githubnext/projections/releases/download/v9.9.9/githubnext-projections-sdk-9.9.9.tgz");
     fs::write(root.join(path), manifest.to_string()).unwrap();
     let expected = format!(
-        ".github/projections/flags/renderer uses @githubnext/projections 9.9.9, but this projections is {}",
+        ".github/projections/flags/renderer uses @githubnext/projections-sdk 9.9.9, but this projections is {}",
         env!("CARGO_PKG_VERSION")
     );
 
@@ -302,8 +302,8 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
 
     // At this CLI's version, neither says anything.
     let version = env!("CARGO_PKG_VERSION");
-    manifest["dependencies"]["@githubnext/projections"] = json!(format!(
-        "https://github.com/githubnext/projections/releases/download/v{version}/githubnext-projections-{version}.tgz"
+    manifest["dependencies"]["@githubnext/projections-sdk"] = json!(format!(
+        "https://github.com/githubnext/projections/releases/download/v{version}/githubnext-projections-sdk-{version}.tgz"
     ));
     fs::write(root.join(path), manifest.to_string()).unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();

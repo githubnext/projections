@@ -43,7 +43,7 @@ The release notes list sections in this order:
 | `intro`             | (none)                            | Opening paragraphs under the version heading, usually written at release time                             |
 | `security`          | Security in _version_             | Security fixes and what users need to do                                                                  |
 | `behaviour-changes` | Behaviour changes in _version_    | Anything that might make a passing check, command or workflow fail or act differently, and what to adjust |
-| `renderer-authors`  | For renderer authors in _version_ | Required or optional changes for custom renderers using `@githubnext/projections`                         |
+| `renderer-authors`  | For renderer authors in _version_ | Required or optional changes for custom renderers using `@githubnext/projections-sdk`                     |
 | `highlights`        | Highlights                        | The release's biggest features                                                                            |
 | `built-ins`         | New built-ins                     | New built-in extractors, renderers, comparators and themes                                                |
 | `viewer`            | Viewer and hosts                  | The viewer, the Inspector, VS Code and the Copilot canvas                                                 |

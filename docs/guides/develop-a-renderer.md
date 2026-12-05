@@ -288,6 +288,18 @@ what broke and where), or skipped:
   whole pixel and icons are even squares, so a bar sized by them centres them on
   whole pixels; size any other bar so its room around a centred box is whole and
   even.
+- **Lines break between words** — A line of text breaks only after a space or
+  one of `, . _ / - :`, or before a capital that starts a word inside a
+  camelCase name (`order|Service`), never inside a word; a word longer than its
+  line is cut with an ellipsis, and the tooltip or details have it whole. SVG
+  text you wrap yourself: lay it out with the kit's `wrapText` and mark each
+  line of one value with the same `wrapped(key)` (`data-projections-wrap`), as
+  the kit's cards do. HTML identifiers: put them in the kit's `Identifier` or
+  `BreakableText`, which adds a break opportunity where a line may break.
+- **Kind labels cut at their end, after their note** — A card's kind label
+  (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
+  the note gives way first, and a kind still too long is cut at its end, never
+  at its start (`…dency`). The kit's graph cards draw them so.
 - **Legend shown once** — Render at most one legend, and omit it altogether when
   the host already draws one.
 - **No horizontal overflow at phone width** — The page must never scroll

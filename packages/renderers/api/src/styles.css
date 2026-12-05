@@ -100,7 +100,8 @@
   display: block;
   color: var(--muted);
   font-size: var(--projections-font-size-xs);
-  overflow-wrap: anywhere;
+  /* It breaks only between words and separators (`BreakableText`), never inside a name. */
+  overflow-wrap: normal;
 }
 .api-declaration-signature {
   min-width: 0;
@@ -123,7 +124,8 @@
   --pk-label-inset: calc(var(--projections-space-1) / 2);
   font-size: var(--projections-font-size-xs);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* It breaks only between words and separators (`BreakableText`), never inside a name. */
+  overflow-wrap: normal;
   border-radius: var(--projections-radius-sm);
 }
 .api-signature + .api-signature {

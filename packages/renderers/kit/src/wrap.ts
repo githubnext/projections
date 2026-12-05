@@ -119,34 +119,81 @@ function breakSets(widths: readonly number[], gap: number, count: number, limit:
   return heavy ?? any
 }
 
-/** Characters a long identifier or value breaks after first, in order of preference: `_ . / - , :`, then spaces. */
-const breakAfter = /[_./\-,:\s]/u
+/** Characters a line may break after: separators inside identifiers and values, and spaces. */
+const separators = /[_./\-,:\s]/u
+const lowerOrDigit = /[\p{Ll}\p{N}]/u
+const lowerLetter = /\p{Ll}/u
+const upper = /\p{Lu}/u
 
 /**
- * Data text shown whole on lines of at most `limit` characters: words fill
- * each line, and a word longer than a line breaks after the last `_ . / - , :`
- * that fits (so `aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_` then
- * `metric_alarm`), or, with none, at the limit. Nothing is dropped: joining
- * the lines gives the text back (spaces at a break are kept at the end of
- * their line). An empty text is one empty line.
+ * Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
+ * `, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
+ * camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
+ * The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+ */
+export function textBreaks(text: string): number[] {
+  const breaks: number[] = []
+  for (let index = 1; index < text.length; index++) {
+    const previous = text.charAt(index - 1),
+      current = text.charAt(index)
+    const afterSeparator = separators.test(previous) && !separators.test(current)
+    // A capital after a lowercase letter or digit, or the last capital of an acronym of two or more before a word
+    // (`HTTP|Server`, but `IClock` whole).
+    const acronym = upper.test(previous) && upper.test(text.charAt(index - 2)) && lowerLetter.test(text.charAt(index + 1))
+    const camel = upper.test(current) && (lowerOrDigit.test(previous) || acronym)
+    if (afterSeparator || camel) breaks.push(index)
+  }
+  return breaks
+}
+
+/** `text` split at its break opportunities (`textBreaks`): joined, the segments are `text`. Empty text is no segments. */
+export function textSegments(text: string): string[] {
+  const segments: string[] = []
+  let start = 0
+  for (const index of textBreaks(text)) {
+    segments.push(text.slice(start, index))
+    start = index
+  }
+  if (start < text.length) segments.push(text.slice(start))
+  return segments
+}
+
+/**
+ * Data text on lines of at most `limit` characters, broken only where `textBreaks` allows: words and identifier
+ * segments fill each line (`aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_metric_` then `alarm`, and
+ * `OrderFulfillmentService` `OrderFulfillment` then `Service`), and spaces at a break stay at the end of their line,
+ * not counted against the limit. A line never breaks inside a word: a segment longer than a whole line is cut there
+ * with an ellipsis and the text ends, so show the whole text where the reader can find it (a tooltip, the details).
+ * Otherwise nothing is dropped and joining the lines gives the text back (`wrapCut` says which). An empty text is one
+ * empty line.
  */
 export function wrapText(text: string, limit: number): string[] {
   const room = Math.max(1, Math.floor(limit))
+  const breaks = textBreaks(text)
   const lines: string[] = []
-  let rest = text
-  while (rest.length > room) {
+  let start = 0
+  // The next break to look at: each line resumes where the last stopped, so every break is visited about once.
+  let next = 0
+  while (text.slice(start).trimEnd().length > room) {
+    // The last break whose line, less the spaces it ends in, fits.
     let cut = -1
-    for (let index = room; index > 0; index--) {
-      if (breakAfter.test(rest[index - 1]!)) {
-        cut = index
-        break
-      }
+    for (let at = breaks[next]; at !== undefined; at = breaks[next]) {
+      if (at > start && text.slice(start, at).trimEnd().length > room) break
+      if (at > start) cut = at
+      next++
     }
-    // A break too near the start would leave a sliver: break at the limit instead.
-    if (cut < Math.ceil(room / 3)) cut = room
-    lines.push(rest.slice(0, cut))
-    rest = rest.slice(cut)
+    if (cut < 0) {
+      lines.push(`${text.slice(start, start + Math.max(1, room - 1))}…`)
+      return lines
+    }
+    lines.push(text.slice(start, cut))
+    start = cut
   }
-  lines.push(rest)
+  lines.push(text.slice(start))
   return lines
+}
+
+/** Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back. */
+export function wrapCut(text: string, lines: readonly string[]): boolean {
+  return lines.join('') !== text
 }

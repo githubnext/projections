@@ -77,17 +77,19 @@ impl Declared<'_> {
         } = *self;
         let package = &workspace.packages[index];
         let target_name = target(key, range)?;
-        let workspace_target = workspace
-            .ids
-            .get(&target_name)
-            .copied()
-            .or_else(|| workspace.namesake(&target_name, range));
+        let shared = workspace.duplicates.contains_key(&target_name);
+        let named = workspace.ids.get(&target_name).copied();
         ensure!(
-            !range.starts_with("workspace:") || workspace_target.is_some(),
+            !range.starts_with("workspace:") || named.is_some() || shared,
             "{}: {kind}.{key} uses the workspace: protocol, but no workspace package is named {target_name}",
             package.manifest_path
         );
-        let resolution = lockfile.and_then(|l| l.resolve(&package.directory, key, range, workspace_target.is_some()));
+        let resolution = lockfile.and_then(|l| l.resolve(&package.directory, key, range, named.is_some() || shared));
+        // A name members share is one of them unless the lockfile installed it from a registry instead.
+        let workspace_target = match resolution {
+            Some(Target::Package(_)) if shared => None,
+            _ => named.or_else(|| workspace.namesake(&target_name, range)),
+        };
         let (to, resolved, missing) = destination(workspace, lockfile, &target_name, workspace_target, resolution);
         if missing && lockfile.is_some() && kind != "peerDependencies" {
             unresolved.push(json!([owner, kind, key]));

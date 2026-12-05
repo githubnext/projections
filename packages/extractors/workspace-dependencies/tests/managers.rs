@@ -514,16 +514,32 @@ importers:
   fixtures/a: {}
 
   fixtures/b: {}
+
+  tool:
+    dependencies:
+      mylib:
+        specifier: ^3.0.0
+        version: 3.0.0
+
+packages:
+
+  mylib@3.0.0:
+    resolution: {integrity: sha512-NcdALwpXkTm5Zvvbk7owOUSvVvBKDgKP5/ewfXEznmQFfs4ZRmanOeKBTjRVjka3QFoN6XJ+9F3USqfHqTaU5w==}
+
+snapshots:
+
+  mylib@3.0.0: {}
 ";
     let files = [
         ("package.json", r#"{"name":"root","private":true}"#),
-        ("pnpm-workspace.yaml", "packages:\n  - app\n  - fixtures/*\n"),
+        ("pnpm-workspace.yaml", "packages:\n  - app\n  - tool\n  - fixtures/*\n"),
         ("app/package.json", r#"{"name":"app","dependencies":{"mylib":"workspace:*"}}"#),
         (
             "fixtures/a/package.json",
             r#"{"name":"mylib","version":"1.0.0","private":true,"dependencies":{"left-pad":"^1"}}"#,
         ),
         ("fixtures/b/package.json", r#"{"name":"mylib","version":"2.0.0","private":true}"#),
+        ("tool/package.json", r#"{"name":"tool","dependencies":{"mylib":"^3.0.0"}}"#),
         ("pnpm-lock.yaml", LOCK),
     ];
     let root = Scratch::new("pnpm-duplicate-names", &files);
@@ -540,17 +556,24 @@ importers:
         ids(&extraction, "relationships").contains(&r#"dependency:["./fixtures/a","dependencies","left-pad"]"#.to_owned()),
         "{extraction}"
     );
-    let link = |extraction: &Value| {
+    let from = |extraction: &Value, member: &str| {
         extraction["relationships"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|item| item["from"] == "workspace:app")
-            .unwrap()["to"]
+            .find(|item| item["from"] == member)
+            .unwrap()
             .clone()
     };
+    let link = |extraction: &Value| from(extraction, "workspace:app")["to"].clone();
     // The lockfile links the lower version, so that is the one.
     assert_eq!(link(&extraction), "workspace:./fixtures/a");
+    // A version the lockfile installs from the registry is that package, not a member.
+    let installed = from(&extraction, "workspace:tool");
+    assert_eq!(
+        (installed["to"].as_str(), installed["data"]["resolved"].as_str()),
+        (Some("package:mylib"), Some("3.0.0"))
+    );
     let limitations = extraction["metadata"]["limitations"].to_string();
     assert!(limitations.contains(r#"\"mylib\" (fixtures/a, fixtures/b)"#), "{limitations}");
 

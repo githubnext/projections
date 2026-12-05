@@ -146,7 +146,7 @@ impl Workspace {
             })
             .collect();
         Some(format!(
-            "Several workspace packages share a name, which pnpm accepts for packages that aren't published, such as test fixtures, so each is identified by its directory: {}. A dependency on a shared name points at the package the lockfile links; without a link, at the one whose version it names, else the highest version for any version, else the first by directory.",
+            "Several workspace packages share a name, which pnpm accepts for packages that aren't published, such as test fixtures, so each is identified by its directory: {}. A dependency on a shared name points at the package the lockfile links or installs; without either, at the one whose version it names, else the highest version for any version, else the first by directory.",
             names.join("; ")
         ))
     }

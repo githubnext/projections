@@ -197,6 +197,33 @@ test('unsupported TypeScript versions fail with the supported range and the Type
   assert.equal(compatible.status, 0, compatible.stderr)
 })
 
+test('an npm alias installing the TypeScript 6 API as `typescript` is that package, at its own version', async t => {
+  // `"typescript": "npm:@typescript/typescript6@^6"`, as a pnpm workspace pinning TypeScript 6 writes it.
+  const root = await checkout(t, {
+    ...source,
+    'package.json': JSON.stringify({
+      name: '@example/app',
+      types: './index.ts',
+      devDependencies: {typescript: 'npm:@typescript/typescript6@^6.0.2'},
+    }),
+  })
+  const aliased = path.join(root, 'node_modules/typescript')
+  await mkdir(path.dirname(aliased), {recursive: true})
+  await cp(path.join(await toolchain(), 'node_modules/typescript'), aliased, {recursive: true})
+  await writeFile(
+    path.join(aliased, 'package.json'),
+    JSON.stringify({name: '@typescript/typescript6', version: '6.0.2', main: './lib/typescript.js'}),
+  )
+  const result = await runHelper('typescript-public-api', request('typescript-public-api', root), root)
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /"label":\s*"greet"/u)
+  // One that isn't a package at all is still rejected.
+  await writeFile(path.join(aliased, 'package.json'), JSON.stringify({version: '6.0.2'}))
+  const invalid = await runHelper('typescript-public-api', request('typescript-public-api', root), root)
+  assert.equal(invalid.status, 1)
+  assert.match(invalid.stderr, /Invalid installed typescript package manifest/u)
+})
+
 test('the helper requires Node.js 20 or newer and says so', async t => {
   const root = await checkout(t, source)
   // Report an older release to the helper, as Node.js 18 would.

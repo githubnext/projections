@@ -1,6 +1,0 @@
----
-section: fixes
----
-
-- **`show --from FILE --png` draws a saved document's custom renderer instead of timing out** (#322). Snapshot rendering previously loaded the renderer from the document's recorded commit, which fails in a replay repository or when projections were never committed, leaving the renderer frame unable to load until it timed out after 10 seconds. It now resolves the renderer from the recorded commit first, then the working tree, and finally the built bundle in the new `--projections DIR` flag or a `projections` folder beside the document's `documents/` folder. If it still cannot find the renderer, it falls back to the schema's built-in renderer with a note explaining why when `--trust` is not set, or fails immediately with that reason when `--trust` is set.
-- **Saved comparisons from another CLI version, or a custom comparator, open** (#322). Comparisons saved by a CLI with a different default comparator were rejected ("produced by a different comparator"), and the Inspector refused any custom comparator's comparison without its comparator file. `show --from`, the viewer, and VS Code's **Open Artifact** now check the saved changes against the extractions and show the comparison as saved, with a notice when another build of the default comparator made it.

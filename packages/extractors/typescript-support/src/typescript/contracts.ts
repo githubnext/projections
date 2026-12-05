@@ -58,8 +58,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
       ...(parameter.default ? {default: type(checker.getTypeFromTypeNode(parameter.default), new Set())} : {}),
     }))
   /** One call signature's parameters and return type, for callers. */
-  const signatureFact = (value: ts.Signature): Json => {
-    const declaration = signatureDeclaration(value)
+  const declaredSignatureFact = (value: ts.Signature, declaration: ts.SignatureDeclaration | undefined): Json => {
     const predicate = checker.getTypePredicateOfSignature(value)
     const generics = typeParameterFacts(declaration?.typeParameters)
     return {
@@ -68,7 +67,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
         const parameterDeclaration = at && ts.isParameter(at) ? at : undefined
         return {
           name: parameter.name,
-          type: at ? fact(checker.getTypeOfSymbolAtLocation(parameter, at)) : textFact('unknown'),
+          type: at ? text.within(at, () => fact(checker.getTypeOfSymbolAtLocation(parameter, at))) : textFact('unknown'),
           optional:
             (parameter.flags & ts.SymbolFlags.Optional) !== 0 ||
             parameterDeclaration?.questionToken !== undefined ||
@@ -80,6 +79,10 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
       returns: predicate ? textFact(returns(value)) : fact(checker.getReturnTypeOfSignature(value)),
       ...(generics.length ? {typeParameters: generics} : {}),
     }
+  }
+  const signatureFact = (value: ts.Signature): Json => {
+    const declaration = signatureDeclaration(value)
+    return text.within(declaration, () => declaredSignatureFact(value, declaration))
   }
   return {fact, textFact, signatureFact}
 }

@@ -1,5 +1,6 @@
 // Context a renderer adds to the Changes scope to place its changes (`MountOptions.scope` `context`), by following the
 // relationships its domain draws them along.
+import {isContainment} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from './model.js'
 import {sides} from './scope-parts.js'
 
@@ -56,6 +57,59 @@ export function followContext(model: ComparisonModel, changes: ReadonlySet<strin
       found.add(step.entity)
       stack.push(step.entity)
     }
+  }
+  return found
+}
+
+/**
+ * What a subset canvas needs to place what a scope shows, beyond the host's scope: each changed entity's owner, and the
+ * containers of everything shown. An entity's owner, in either revision, is the one entity it is related to when that
+ * entity points to it, whatever the relationship's kind (a command its flags', a table its columns'), so a changed part
+ * never floats without the item it belongs to. An entity related to more than one (a package its dependents, a
+ * parameter a policy reads and a database uses) has none. Containers
+ * (`isContainment`) are followed transitively, in either revision. Returns the entity row IDs `shown` doesn't hold.
+ */
+export function placingContext(model: ComparisonModel, changes: ReadonlySet<string>, shown: ReadonlySet<string>): Set<string> {
+  const sources = new Map<string, Set<string>>()
+  const containers = new Map<string, Set<string>>()
+  const add = (map: Map<string, Set<string>>, key: string, value: string) => {
+    const set = map.get(key) ?? new Set<string>()
+    set.add(value)
+    map.set(key, set)
+  }
+  for (const side of sides) {
+    const contains = isContainment(model[side])
+    const rowOf = model.entityRow[side]
+    const into = new Map<string, Set<string>>()
+    const neighbours = new Map<string, Set<string>>()
+    for (const relationship of model[side].relationships) {
+      const from = rowOf.get(relationship.from)
+      const to = rowOf.get(relationship.to)
+      if (from === undefined || to === undefined || from === to) continue
+      add(into, to, from)
+      add(neighbours, to, from)
+      add(neighbours, from, to)
+      if (contains(relationship)) add(containers, to, from)
+    }
+    // An owner: the entity's only neighbour, pointing to it.
+    for (const [to, from] of into) {
+      if (from.size === 1 && neighbours.get(to)?.size === 1) for (const id of from) add(sources, `${side}\n${to}`, id)
+    }
+  }
+  const found = new Set<string>()
+  const stack = model.entities.filter(row => shown.has(row.id)).map(row => row.id)
+  for (const row of model.entities) {
+    if (!changes.has(row.id)) continue
+    for (const side of sides) {
+      stack.push(...(sources.get(`${side}\n${row.id}`) ?? []))
+    }
+  }
+  for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
+    if (!shown.has(id)) {
+      if (found.has(id)) continue
+      found.add(id)
+    }
+    for (const parent of containers.get(id) ?? []) if (!shown.has(parent) && !found.has(parent)) stack.push(parent)
   }
   return found
 }

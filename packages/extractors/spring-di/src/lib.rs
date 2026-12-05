@@ -20,9 +20,39 @@ pub const ID: &str = "spring-di";
 
 const SCHEMA: &str = "architecture/v0";
 
+/// How long an extraction may run when its definition sets no
+/// `execution.timeoutMs`: long enough for a Gradle or Maven build and a JVM
+/// start, which together outlast the 30 seconds other extractors get.
+pub const DEFAULT_TIMEOUT_MS: u64 = 180_000;
+
+/// Spring properties every extraction starts the application with, so it
+/// starts without the services it would otherwise start or connect to. Each is
+/// a value Spring binds, not a condition, so the same beans are created;
+/// `inputs.properties` overrides them.
+const WITHOUT_SERVICES: [(&str, &str); 11] = [
+    // Spring Boot's Docker Compose support would start the compose file's services.
+    ("spring.docker.compose.enabled", "false"),
+    // Hibernate creates, updates or drops no tables.
+    ("spring.jpa.properties.hibernate.hbm2ddl.auto", "none"),
+    (
+        "spring.jpa.properties.jakarta.persistence.schema-generation.database.action",
+        "none",
+    ),
+    // Kafka creates no topics, and no message listener, stream or scheduler starts.
+    ("spring.kafka.admin.auto-create", "false"),
+    ("spring.kafka.listener.auto-startup", "false"),
+    ("spring.kafka.streams.auto-startup", "false"),
+    ("spring.rabbitmq.listener.simple.auto-startup", "false"),
+    ("spring.rabbitmq.listener.direct.auto-startup", "false"),
+    ("spring.rabbitmq.listener.stream.auto-startup", "false"),
+    ("spring.jms.listener.auto-startup", "false"),
+    ("spring.quartz.auto-startup", "false"),
+];
+
 /// The helper's sources, relative to the helper directory.
-const SOURCES: [&str; 12] = [
+const SOURCES: [&str; 13] = [
     "projections/spring/Extractor.java",
+    "projections/spring/MissingService.java",
     "projections/spring/MainClass.java",
     "projections/spring/Composition.java",
     "projections/spring/BootReports.java",
@@ -174,7 +204,10 @@ fn unavailable(error: anyhow::Error, executable: &str, requirement: &str) -> any
 }
 
 fn properties(d: &Value) -> Result<BTreeMap<String, String>> {
-    let mut properties = BTreeMap::new();
+    let mut properties: BTreeMap<String, String> = WITHOUT_SERVICES
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect();
     if let Some(value) = d["inputs"].get("properties") {
         for (name, value) in object(value, "inputs.properties")? {
             let value = value
@@ -321,17 +354,18 @@ fn extract(cx: &Context) -> Result<Value> {
     if d["inputs"].get("mainClass").is_some() {
         arguments.extend(["--main-class".into(), input(d, "mainClass", None)?.into()]);
     }
-    if !properties.is_empty() {
-        let file = scratch.0.join("properties.txt");
-        fs::write(
-            &file,
-            properties
-                .iter()
-                .map(|(name, value)| format!("{name}={value}\n"))
-                .collect::<String>(),
-        )?;
-        arguments.extend(["--properties".into(), file.to_string_lossy().into_owned()]);
-    }
+    let lines =
+        |pairs: &mut dyn Iterator<Item = (&str, &str)>| -> String { pairs.map(|(name, value)| format!("{name}={value}\n")).collect() };
+    let file = scratch.0.join("properties.txt");
+    fs::write(
+        &file,
+        lines(&mut properties.iter().map(|(name, value)| (name.as_str(), value.as_str()))),
+    )?;
+    arguments.extend(["--properties".into(), file.to_string_lossy().into_owned()]);
+    // The defaults, so the helper's limitations say which ones the definition overrode.
+    let defaults = scratch.0.join("without-services.txt");
+    fs::write(&defaults, lines(&mut WITHOUT_SERVICES.iter().copied()))?;
+    arguments.extend(["--without-services".into(), defaults.to_string_lossy().into_owned()]);
     let launch = scratch.0.join("java.args");
     fs::write(&launch, argument_file(&arguments))?;
     let state = execute(cx, &project, vec![java.clone(), format!("@{}", launch.display())], None, env, true)
@@ -411,7 +445,7 @@ fn maven(
         project.join("pom.xml").to_string_lossy().into_owned(),
         "-Dmaven.test.skip=true".into(),
         format!("-Dmdep.outputFile={}", report.display()),
-        "-Dmdep.includeScope=runtime".into(),
+        "-DincludeScope=runtime".into(),
         "process-classes".into(),
         "dependency:build-classpath".into(),
     ];

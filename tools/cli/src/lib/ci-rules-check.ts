@@ -1,5 +1,6 @@
-// Checks what .github/ci-rules.json's schema can't: that the groups and conditions its rules refer to, and the browser
-// suites it configures, exist. The planner refuses rules that fail it, and the tools package's tests run it on the file.
+// Checks what .github/ci-rules.json's schema can't: that the groups, conditions and jobs its rules refer to, and the
+// browser suites it configures, exist. The planner refuses rules that fail it, and the tools package's tests run it on
+// the file.
 import type {CiRules, When} from './ci-rules.schema.ts'
 
 /** References the schema can't check: groups, conditions and browser suites that don't exist. */
@@ -25,6 +26,10 @@ export function ruleProblems(rules: CiRules, suites: readonly string[]): string[
   for (const [job, definition] of Object.entries(rules.jobs)) {
     if ('when' in definition) visit(definition.when, `jobs.${job}`)
     else definition.matrix.forEach((item, index) => visit(item.when, `jobs.${job}.matrix[${index}]`))
+  }
+  for (const job of rules.queue?.jobs ?? []) name('job', rules.jobs, job, 'queue.jobs')
+  for (const event of rules.queue?.events ?? []) {
+    if (rules.full.events.includes(event)) problems.push(`queue.events: ${event} is also a full run's event`)
   }
   for (const [suite, definition] of Object.entries(rules.browser.suites)) {
     if (!suites.includes(suite)) problems.push(`browser.suites: ${suite} has no test:browser script`)

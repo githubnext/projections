@@ -22,6 +22,7 @@ const rendererPackages = [
 
 const workerDirectory = new URL('./', import.meta.resolve('@githubnext/projections-engine/worker'))
 const comparatorDirectory = new URL('./', import.meta.resolve('@githubnext/projections-comparator-runtime/browser'))
+const fontsStylesheet = import.meta.resolve('@githubnext/projections-renderer-sdk/fonts.css')
 const assets = new Map([
   ...['worker-entry.js', 'wasm-transport.js', 'comparator-transport.js', 'transport.js'].map(
     name => [`/engine/${name}`, {type: 'text/javascript', path: new URL(name, workerDirectory)}] as const,
@@ -90,6 +91,7 @@ export default defineConfig({
               new URL('./THIRD_PARTY_NOTICES.txt', import.meta.resolve('@githubnext/projections-engine/engine.wasm')),
               new URL('./LICENSE.schemasafe.txt', import.meta.resolve('@githubnext/projections-engine/artifacts')),
               new URL('LICENSE.rules-interpreter.txt', comparatorDirectory),
+              ...['Sans', 'Mono'].map(face => new URL(`./vendor/fonts/LICENSE-Projector-${face}.txt`, fontsStylesheet)),
             ])) + (await hostUiNotices())
           }\n${await rendererNotices({packages: rendererPackages, from: import.meta.url, exclude: browserNoticePackages})}`,
         })

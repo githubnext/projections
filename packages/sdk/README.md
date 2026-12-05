@@ -3,7 +3,7 @@ description: The one npm package for renderer authors
 icon: package
 ---
 
-# @githubnext/projections
+# @githubnext/projections-sdk
 
 Write [Projections](https://github.com/githubnext/projections) renderers: the
 renderer side of the frame protocol, the renderer kit, the Vite build, the
@@ -27,17 +27,17 @@ npm test             # builds, then runs the renderer checks on every scenario
 <!-- prettier-ignore -->
 | Entry | Contents |
 |---|---|
-| `@githubnext/projections/kit` | The renderer kit, framework-free: the comparison model, step timeline and staged motion, graph layout, diff mode, change status, palettes and presentation helpers. It imports no React |
-| `@githubnext/projections/kit/react` | The kit's React half, the default path: `mountRenderer`, React components for cards, names, identifiers, change marks and the diff view, the graph canvas, layout components and hooks |
-| `@githubnext/projections/kit/base.css` | The kit's base styles, plain CSS for any renderer under a `.pk` root (they include the icon tokens) |
-| `@githubnext/projections/kit/react.css` | The base styles and the kit's React components' styles |
-| `@githubnext/projections/renderer` | The frame protocol client (`connectRenderer`, `applyEnvironment`, `afterPaint`), presentation and interpolation helpers, interactions and rings, and GitHub Linguist languages. It imports no React |
-| `@githubnext/projections/renderer/react` | The React hooks (`useRenderer`, `useInteractions`) |
-| `@githubnext/projections/renderer/icons.css` | Icon tokens, for a renderer that doesn't use the kit's styles |
-| `@githubnext/projections/vite` | `rendererConfig` and `rendererBundlePlugin`: from your view module (`view: 'src/view.tsx'`), generate the entry that mounts it and build one self-contained `index.html`, `renderer.json` and `THIRD_PARTY_NOTICES.txt` (Node, build time) |
-| `@githubnext/projections/testing` | Playwright fixtures and the built-in renderer checks in the real host frame (`expectScenarioToPass`, `checkScenario`, `openStage`), driving the fixtures workbench, `projections serve --stdio --fixtures` behind a loopback page (Node, test time) |
-| `@githubnext/projections/schemas` | Types of every Projections document (`Extraction`, `Comparison`, `Definition`, …) and the constants and helpers that go with them |
-| `@githubnext/projections/extractor` | For extractors (Node; Projections provides it to those it runs with `node`): `request`, with accessors such as `root` and `inputs`; `result` writes the extraction, items sorted; for [generated values](../../docs/design/generated-values.md), `basis`, `basisDigest` and `generations` |
+| `@githubnext/projections-sdk/kit` | The renderer kit, framework-free: the comparison model, step timeline and staged motion, graph layout, diff mode, change status, palettes and presentation helpers. It imports no React |
+| `@githubnext/projections-sdk/kit/react` | The kit's React half, the default path: `mountRenderer`, React components for cards, names, identifiers, change marks and the diff view, the graph canvas, layout components and hooks |
+| `@githubnext/projections-sdk/kit/base.css` | The kit's base styles, plain CSS for any renderer under a `.pk` root (they include the icon tokens) |
+| `@githubnext/projections-sdk/kit/react.css` | The base styles and the kit's React components' styles |
+| `@githubnext/projections-sdk/renderer` | The frame protocol client (`connectRenderer`, `applyEnvironment`, `afterPaint`), presentation and interpolation helpers, interactions and rings, and GitHub Linguist languages. It imports no React |
+| `@githubnext/projections-sdk/renderer/react` | The React hooks (`useRenderer`, `useInteractions`) |
+| `@githubnext/projections-sdk/renderer/icons.css` | Icon tokens, for a renderer that doesn't use the kit's styles |
+| `@githubnext/projections-sdk/vite` | `rendererConfig` and `rendererBundlePlugin`: from your view module (`view: 'src/view.tsx'`), generate the entry that mounts it and build one self-contained `index.html`, `renderer.json` and `THIRD_PARTY_NOTICES.txt` (Node, build time) |
+| `@githubnext/projections-sdk/testing` | Playwright fixtures and the built-in renderer checks in the real host frame (`expectScenarioToPass`, `checkScenario`, `openStage`), driving the fixtures workbench, `projections serve --stdio --fixtures` behind a loopback page (Node, test time) |
+| `@githubnext/projections-sdk/schemas` | Types of every Projections document (`Extraction`, `Comparison`, `Definition`, …) and the constants and helpers that go with them |
+| `@githubnext/projections-sdk/extractor` | For extractors (Node; Projections provides it to those it runs with `node`): `request`, with accessors such as `root` and `inputs`; `result` writes the extraction, items sorted; for [generated values](../../docs/design/generated-values.md), `basis`, `basisDigest` and `generations` |
 
 React and react-dom are optional peer dependencies, for `/kit/react` and
 `/renderer/react`: a renderer without React installs the package with Vite alone
@@ -51,10 +51,10 @@ CLI: put it on `PATH` or set `PROJECTIONS_CLI`.
 The package is released with the CLI and has the same version. Install the
 version that matches your `projections --version`. It isn't on npm yet: each
 [GitHub release](https://github.com/githubnext/projections/releases) attaches it
-as `githubnext-projections-<version>.tgz`, and a renderer depends on that URL,
-as `projections init` writes it. If you can't download release assets, build it
-from a Git submodule; see
-[Install @githubnext/projections](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections).
+as `githubnext-projections-sdk-<version>.tgz`, and a renderer depends on that
+URL, as `projections init` writes it. If you can't download release assets,
+build it from a Git submodule; see
+[Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk).
 
 Documentation, from guide to API:
 [develop a renderer](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md)

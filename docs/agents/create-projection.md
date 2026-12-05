@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.2/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.3/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -199,7 +199,8 @@ adopt.
    Nothing runs.
 2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json`,
    runs each candidate, and every projection already defined, on the last 20
-   merges into this branch (else commits; `--last N`), with the working
+   changes into this branch (its first-parent commits, each merge or squash
+   one change; `--last N`), with the working
    tree's definitions. The tool summarizes it per projection; the command's
    result lists the `changes` (pull request `number`, `title`, `before`,
    `after`), each projection's row (`status` `ready`, or `trust` when it runs
@@ -208,9 +209,11 @@ adopt.
    with `changes`, `steps` and `counts` by kind). Ready rows come best first,
    each with its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never) or `unknown` (fewer than four changes swept). A
+   more), `quiet` (never), `unknown` (fewer than four changes swept),
+   `partial` (failed on some changes, so not judged) or `failed` (failed on
+   every change); any failure is counted (`failed 13/20`). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. On a busy repository, the last 20 merges may span only hours, leaving every
+   action bump) and doesn't count as a change. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
@@ -234,7 +237,8 @@ adopt.
 5. **Adopt** what they chose: the `adopt` tool, or `projections adopt
    <id>... --dry-run`, previews the files, then `projections adopt <id>...`
    writes each definition (never over a file) and bookmarks the pull requests
-   it changed most on; `projections bookmark run` replays them.
+   it changed most on, passing over any too large to read (its `skipped` says
+   which and why); `projections bookmark run` replays them.
 6. **Show** them each adopted projection in the viewer ([Show the
    person](#show-the-person)) on the pull request it says the most about (a
    bookmark adopt wrote, as the choice `bookmark:<id>`; `projections bookmark
@@ -475,7 +479,8 @@ in the examined revision, `request.checkout` where its dependencies are,
 files in the revision, project-relative), and
 `result(entities=..., relationships=...)` writes the extraction, items as lists
 with an `id` or as dicts keyed by ID, sorted, `graph/v0` unless
-`schema="..."`, with optional `metadata`, `volatile` and `missing_inputs`:
+`schema="..."`, with optional `metadata`, `volatile`, `presence` and
+`missing_inputs`:
 
 ```python
 from projections import request, result
@@ -486,20 +491,30 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections/extractor` (nothing to
-install; install the `@githubnext/projections` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
+install; install the `@githubnext/projections-sdk` package only for its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
 `missingInputs`:
 
 ```js
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 result({entities: {'service:payments': {kind: 'service', label: 'Payments'}}})
 ```
 
-In other languages, write the JSON above.
+When what the projection describes may not exist at a revision (a workflow,
+a manifest the revision predates), check it before reading it:
+`request.subject_exists("flags.yaml")` in Python,
+`request.subjectExists('flags.json')` in JavaScript, or `subject_matches` /
+`subjectMatches` for a glob. If none of the anchors you checked exists, return
+no items. `result()` then writes `presence: "absent"` with the path in
+`missingInputs`, and hosts show the subject as added or removed rather than
+empty. Don't fail, and don't return a bare empty extraction.
+
+In other languages, write the JSON above, with `"presence": "absent"` and the
+missing path in `missingInputs` when the subject doesn't exist.
 
 - `graph/v0`: entities and directed relationships between them; the general choice. Built-in extractors present it with `architecture`, `dependencies`, `file-packing`, `gallery`, `graph`, `text-diff`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/graph.md).
@@ -572,7 +587,7 @@ In other languages, write the JSON above.
   a model upgrade should count, the pinned model ID (`model`, verbatim). Never
   seeds, timestamps or credentials. Equal bases make a rewording unchanged;
   a moved part makes the item modified, saying which part. In JavaScript,
-  `basis()` and `generations()` from `@githubnext/projections/extractor` hash
+  `basis()` and `generations()` from `@githubnext/projections-sdk/extractor` hash
   the basis and reuse the generation store's text for an equal one, so reruns
   are identical. Such an extractor needs `execution.network`, its credential
   variables in `execution.environment`, `--trust`, and `environmental`
@@ -617,9 +632,9 @@ view, with a notice.
 ### Custom renderer
 
 A custom renderer is web development: an npm package in `<id>/renderer/`
-written in TypeScript and React with one dependency, `@githubnext/projections`.
+written in TypeScript and React with one dependency, `@githubnext/projections-sdk`.
 Build on the renderer kit (the shell, comparison model, step timeline, layout
-and status components the built-in renderers use): `@githubnext/projections/kit`
+and status components the built-in renderers use): `@githubnext/projections-sdk/kit`
 is its framework-free half, `/kit/react` its React components and hooks, and
 `/kit/react.css` their styles. Use it rather than your own markup and CSS: the
 kit already meets the checks the host holds every renderer to. The starter has
@@ -641,12 +656,12 @@ token, and name the token to use. `/renderer` is the host protocol client
 underneath it (`/renderer/react` its React hooks), `/vite` the build,
 `/testing` the checks and `/schemas` the document types. It needs Node and npm,
 like any front end. (npm 11 may warn that esbuild's install script isn't covered by
-`allowScripts`; the build doesn't need it.) `@githubnext/projections` isn't on
+`allowScripts`; the build doesn't need it.) `@githubnext/projections-sdk` isn't on
 npm yet: `package.json` depends on the tarball attached to the CLI's GitHub
 release, by URL, at `projections --version`; keep the two at one version
 (`projections doctor` warns when they differ). If `npm install` can't download
 it, the person can build it from a Git submodule
-([Install @githubnext/projections](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections));
+([Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk));
 never replace it with a `file:` link to a package directory.
 
 **Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:

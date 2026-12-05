@@ -2,12 +2,12 @@
 
 # Renderer SDK API
 
-The public API of the renderer SDK: `@githubnext/projections/renderer` (the frame protocol client, presentation
-helpers, interactions, rings and languages), `@githubnext/projections/renderer/react` (the React hooks) and
-`@githubnext/projections/vite` (the build), by the SDK module that defines each export. Read with the `typescript-public-api` extractor, the same one that shows your own packages'
+The public API of the renderer SDK: `@githubnext/projections-sdk/renderer` (the frame protocol client, presentation
+helpers, interactions, rings and languages), `@githubnext/projections-sdk/renderer/react` (the React hooks) and
+`@githubnext/projections-sdk/vite` (the build), by the SDK module that defines each export. Read with the `typescript-public-api` extractor, the same one that shows your own packages'
 APIs; descriptions are the sources' documentation comments. Start with [the renderer SDK guide](../../packages/renderers/sdk/README.md).
 
-## Client (`@githubnext/projections/renderer`)
+## Client (`@githubnext/projections-sdk/renderer`)
 
 ### `afterPaint`
 
@@ -182,7 +182,7 @@ Handlers for host messages. Each is optional; unknown or foreign messages never 
 | `select` | `"select"?: { (message: { path?: string; id: string \| null; }): void }` | The host's selection: an item ID or `null`, and optionally a property of it (`path`, an RFC 6901 pointer). |
 | `viewport` | `"viewport"?: { (message: { height: number; width: number; }): void }` | The frame's size in CSS px, on load and whenever it changes. |
 
-## Interactions (`@githubnext/projections/renderer`)
+## Interactions (`@githubnext/projections-sdk/renderer`)
 
 ### `annotatedAttribute`
 
@@ -357,7 +357,7 @@ Marks the entity element that is one visual unit (a card, a table) when
 entity elements nest inside it. The SDK rings units (see `rings.ts`);
 nested parts are tinted by the renderer, never ringed.
 
-## Languages (`@githubnext/projections/renderer`)
+## Languages (`@githubnext/projections-sdk/renderer`)
 
 ### `Language`
 
@@ -417,7 +417,7 @@ linguistRelease: string
 
 The Linguist release the language table was generated from, for example `v9.7.0`.
 
-## Presentation (`@githubnext/projections/renderer`)
+## Presentation (`@githubnext/projections-sdk/renderer`)
 
 ### `adjectivalKind`
 
@@ -1716,7 +1716,7 @@ One run of a word diff: text both passages share, or text only one has.
 | `op` | `"op": "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
 | `text` | `"text": string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
 
-## Protocol (`@githubnext/projections/renderer`)
+## Protocol (`@githubnext/projections-sdk/renderer`)
 
 ### `AcceptedExtraction`
 
@@ -2794,7 +2794,7 @@ tokenVar(name: ThemeTokenName): string
 
 `var(--projections-<name>)`: a theme token as a CSS value, for the rare inline style.
 
-## React (`@githubnext/projections/renderer/react`)
+## React (`@githubnext/projections-sdk/renderer/react`)
 
 ### `ExtractionAccepted`
 
@@ -2894,7 +2894,7 @@ What `useRenderer` declares and how it behaves.
 | `capabilities` | `"capabilities": RendererCapabilities` | What the renderer supports, posted in `ready`. Read once on mount: later changes are ignored. |
 | `onAction` | `"onAction"?: { (id: string): void }` | Called when the person activates one of the declared `action` controls. |
 
-## Renderer (`@githubnext/projections/renderer`)
+## Renderer (`@githubnext/projections-sdk/renderer`)
 
 ### `withFragment`
 
@@ -2906,7 +2906,7 @@ The document with its URL fragment set first thing, before its own scripts: a `s
 to carry the channel, so it sets the fragment from inside, as a host's frame URL would have it. A host whose policy
 admits scripts by nonce (an editor webview) supplies documents whose scripts carry it, and this one carries it too.
 
-## Rings (`@githubnext/projections/renderer`)
+## Rings (`@githubnext/projections-sdk/renderer`)
 
 ### `connectRings`
 
@@ -3035,7 +3035,7 @@ unitSelector(attribute?: string): string
 
 The units' selector, for an entity attribute.
 
-## Vite build (`@githubnext/projections/vite`)
+## Vite build (`@githubnext/projections-sdk/vite`)
 
 ### `lintRendererStyles`
 
@@ -3068,7 +3068,7 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 | `comparisonModes` | `"comparisonModes"?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
 | `entry` | `"entry"?: string` | Script entry of your own, for example `src/main.tsx`, in place of `view`. |
 | `handles` | `"handles"?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
-| `kit` | `"kit"?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
+| `kit` | `"kit"?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `"name": string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
 | `outDir` | `"outDir"?: string` | Output directory (default `dist`). |
 | `title` | `"title": string` | Human-readable title the host shows when this renderer is active. |
@@ -3104,7 +3104,7 @@ the generated entry both take them from these options.
 ```ts
 // vite.config.ts
 import {defineConfig} from 'vite'
-import {rendererConfig} from '@githubnext/projections/vite'
+import {rendererConfig} from '@githubnext/projections-sdk/vite'
 export default defineConfig(
   rendererConfig({view: 'src/view.tsx', name: 'flags', title: 'Feature flags', comparisonModes: ['diff', 'side-by-side']}),
 )

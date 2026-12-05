@@ -11,7 +11,7 @@ pub(super) fn toolchains(root: &Path, candidates: &mut [Value]) {
     let project = crate::project::directory(root);
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     for candidate in candidates {
-        let found = of(&project, &candidate["definition"], variable);
+        let found = of(root, &project, &candidate["definition"], variable);
         if found.is_empty() {
             continue;
         }
@@ -23,9 +23,10 @@ pub(super) fn toolchains(root: &Path, candidates: &mut [Value]) {
     }
 }
 
-/// What the `definition` of the project at `project` needs installed; `variable` reads this process's environment.
-fn of(project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
-    let mut found: Vec<String> = dotnet::need(project, definition).into_iter().collect();
+/// What the `definition` of the project at `project`, in the checkout at `root`, needs installed; `variable` reads
+/// this process's environment.
+fn of(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
+    let mut found: Vec<String> = dotnet::need(root, project, definition).into_iter().collect();
     // rustup reads the pin from where Cargo runs: the manifest's directory, or above it.
     let manifest = definition["inputs"]["manifestPath"]
         .as_str()
@@ -52,15 +53,15 @@ mod tests {
         let home = rustup.path().to_string_lossy().into_owned();
         let variable = |name: &str| (name == "RUSTUP_HOME").then(|| home.clone());
         let deps = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies", "execution": {"environment": ["RUSTUP_HOME"]}});
-        let found = super::of(project.path(), &deps, &variable);
+        let found = super::of(project.path(), project.path(), &deps, &variable);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("rustup toolchain install 1.91.0"), "{found:?}");
         std::fs::write(project.path().join("rust-toolchain.toml"), "[toolchain]\nchannel = \"1.90.0\"\n").unwrap();
-        assert!(super::of(project.path(), &deps, &variable).is_empty());
+        assert!(super::of(project.path(), project.path(), &deps, &variable).is_empty());
 
         // A .NET proposal whose dotnet isn't there needs it.
         let api = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": "/nonexistent/dotnet"}});
-        let found = super::of(project.path(), &api, &variable);
+        let found = super::of(project.path(), project.path(), &api, &variable);
         assert!(found[0].contains("/nonexistent/dotnet"), "{found:?}");
     }
 }

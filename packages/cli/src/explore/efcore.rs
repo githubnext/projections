@@ -32,7 +32,82 @@ fn declaration() -> regex::Regex {
 }
 
 fn declares_context(class: &regex::Regex, text: &str) -> bool {
-    text.contains("Context") && class.is_match(text)
+    text.contains("Context") && class.is_match(&code(text))
+}
+
+/// C# `text` with its comments and string and character literals (regular, verbatim, interpolated and raw) blanked,
+/// so only declarations are left to match.
+fn code(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let at = |index: usize| chars.get(index).copied();
+    let mut code = String::with_capacity(text.len());
+    let mut index = 0;
+    while let Some(character) = at(index) {
+        // The index just past a comment or literal starting here.
+        let skipped = match (character, at(index + 1)) {
+            ('/', Some('/')) => Some((index..chars.len()).find(|&end| chars[end] == '\n').unwrap_or(chars.len())),
+            ('/', Some('*')) => Some(
+                (index + 3..chars.len())
+                    .find(|&end| chars[end - 1] == '*' && chars[end] == '/')
+                    .map_or(chars.len(), |end| end + 1),
+            ),
+            ('"', _) => Some(string(
+                &chars,
+                index,
+                chars[..index].iter().rev().take(2).any(|&before| before == '@'),
+            )),
+            ('\'', _) => {
+                // The quote, an escape's backslash, the character, then on to the closing quote (`'\u0041'`).
+                let mut end = index + 2 + usize::from(at(index + 1) == Some('\\'));
+                while at(end).is_some_and(|next| next != '\'' && next != '\n') {
+                    end += 1;
+                }
+                Some(end + 1)
+            }
+            _ => None,
+        };
+        match skipped {
+            Some(end) => {
+                code.push(' ');
+                index = end;
+            }
+            None => {
+                code.push(character);
+                index += 1;
+            }
+        }
+    }
+    code
+}
+
+/// The index just past the string literal whose first quote is at `start`.
+fn string(chars: &[char], start: usize, verbatim: bool) -> usize {
+    let quotes = chars[start..].iter().take_while(|&&quote| quote == '"').count();
+    // `""` is an empty string; three or more quotes open a raw string, closed by as many.
+    if quotes == 2 {
+        return start + 2;
+    }
+    if quotes >= 3 {
+        let mut index = start + quotes;
+        while index < chars.len() {
+            let run = chars[index..].iter().take_while(|&&quote| quote == '"').count();
+            if run >= quotes {
+                return index + run;
+            }
+            index += run.max(1);
+        }
+        return chars.len();
+    }
+    let mut index = start + 1;
+    while index < chars.len() {
+        match chars[index] {
+            '\\' if !verbatim => index += 2,
+            '"' if verbatim && chars.get(index + 1) == Some(&'"') => index += 2,
+            '"' => return index + 1,
+            _ => index += 1,
+        }
+    }
+    chars.len()
 }
 
 #[cfg(test)]
@@ -49,6 +124,7 @@ mod tests {
             "class Db : Microsoft.EntityFrameworkCore.DbContext, IDisposable {}",
             "internal class Tenants<TKey> : global::Microsoft.EntityFrameworkCore.DbContext {}",
             "public class Users : IdentityDbContext {}",
+            "/* a context */ public class Db /* ours */ : DbContext { string s = \"}\"; char c = '\\''; }",
         ] {
             assert!(declares_context(&class, text), "{text}");
         }
@@ -58,6 +134,10 @@ mod tests {
             "services.AddDbContext<DatabaseContext>();",
             "public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext> {}",
             "public partial class Initial : Migration {}",
+            "// class DatabaseContext : DbContext {}\npublic class Users {}",
+            "/* public class DatabaseContext : DbContext {} */",
+            "const string Example = \"class DatabaseContext : DbContext {}\";",
+            "var example = @\"class \"\"A\"\" : DbContext\" + $\"\"\"\n  class B : DbContext\n  \"\"\";",
         ] {
             assert!(!declares_context(&class, text), "{text}");
         }

@@ -61,7 +61,7 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
         toolchains::pinned_toolchain(&project),
         toolchains::granted(definition, variable),
     ));
-    items.extend(dotnet::need(&project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));
         if let Some(message) = renderer_package(root, definition) {

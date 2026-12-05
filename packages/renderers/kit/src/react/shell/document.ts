@@ -64,7 +64,8 @@ export function useTimeline(
     [resolved, comparing, diff, direction],
   )
   const highlighting = comparing ? position.highlighting : 0
-  const pane = host.pane
+  // A held pane marks its side's changes; the diff, which has no panes, marks every change.
+  const pane = comparing && !diff ? host.pane : undefined
   const emphasis = useMemo(
     () => stepEmphasis(schedule, position.progress, highlighting, pane),
     [schedule, position.progress, highlighting, pane],

@@ -31,6 +31,7 @@ export class SourceFiles {
   // the examined revision, so its source is the revision's, never the checkout's.
   private readonly checkout: string
   private readonly fromCheckout = new Map<string, boolean>()
+  private listed: Set<string> | undefined
 
   private readonly context: ExtractorContext
   readonly root: string
@@ -46,6 +47,9 @@ export class SourceFiles {
     const index = segments.indexOf('node_modules')
     if (index < 0 || this.checkout === this.root) return false
     const prefix = segments.slice(0, index + 1).join('/')
+    // A workspace keeps ignored packages from earlier installs; only those the
+    // revision itself lists are its own, the rest come from the checkout.
+    if (this.context.input.repository.mode === 'workspace') return !this.listedModules().has(prefix)
     if (!this.fromCheckout.has(prefix)) {
       let missing = false
       try {
@@ -57,6 +61,18 @@ export class SourceFiles {
       this.fromCheckout.set(prefix, missing)
     }
     return this.fromCheckout.get(prefix)!
+  }
+
+  /** The `node_modules` directories holding files the revision lists (committed packages). */
+  private listedModules(): Set<string> {
+    this.listed ??= new Set(
+      this.context.files.flatMap(file => {
+        const segments = file.split('/')
+        const index = segments.indexOf('node_modules')
+        return index < 0 ? [] : [segments.slice(0, index + 1).join('/')]
+      }),
+    )
+    return this.listed
   }
 
   /** Where a root-relative path is read (`read`), and the path under the root it is known by (`key`). */

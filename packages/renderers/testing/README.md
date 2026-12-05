@@ -43,8 +43,8 @@ for (const key of scenarioKeys('scenarios.json')) {
 package whose `package.json` names one in `"projections": {"renderer": "dist"}`.
 Build the bundle before the tests. The checks:
 
-- `neutral-endpoints`: At progress 0 and 1, every entity is painted as in an
-  unchanged comparison of that revision. Parts marked
+- `neutral-endpoints`: In animated mode, at progress 0 and 1, every entity is
+  painted as in an unchanged comparison of that revision. Parts marked
   `data-projections-category="<key>"` paint a categorical colour: a palette
   ranked over both revisions is allowed, as long as each key keeps one colour
   from Before to After.
@@ -90,10 +90,17 @@ Build the bundle before the tests. The checks:
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
   entity has the same box with highlighting on and off.
 - `status-text`: While a change is emphasized (in the diff, after its step, or
-  in its endpoint pane), its entity states its status as text (Added, Removed,
-  Modified, Renamed or Moved), visibly or for assistive technology.
-- `quiet-endpoints`: At both endpoints, with the default highlighting, no entity
-  shows status text.
+  in a pane that shows it: Before its removals and changes, After its additions
+  and changes), its entity states its status as text (Added, Removed, Modified,
+  Renamed or Moved), visibly or for assistive technology.
+- `pane-marks`: In each held pane of side by side or swipe, with highlighting,
+  the pane marks only its side's changes (nothing in Before marked added,
+  nothing in After removed), and a changed card's edge (anything taller than a
+  chip or tag), all the way round, and the band behind its status words share
+  one change hue: never a tinted band on a neutral edge, or a stripe beside the
+  edge for one.
+- `quiet-endpoints`: In animated mode, at both endpoints, with the default
+  highlighting, no entity shows status text.
 - `content-top`: The renderer draws no header of its own (the host owns title,
   schema and counts): its first entity, outermost SVG canvas or region marked
   `data-projections-content` (content that isn't an entity: an axis, a table
@@ -239,12 +246,12 @@ its reason, so a review sees it. The SDK's style lint
 own CSS at build time.
 
 Checks follow the comparison modes the renderer declares
-(`capabilities.comparisonModes`): `neutral-endpoints` runs when it declares a
-progress mode (`animated`, `side-by-side` or `swipe`), `step-holds` and
-`highlight-scope` only with `animated`, and the `diff-*` checks only with
-`diff`. `affordances`, `rings`, `legend`, `summary` and `selection` present a
-comparison in the renderer's default (first) mode; `phone-overflow` checks every
-declared mode.
+(`capabilities.comparisonModes`): `neutral-endpoints`, `quiet-endpoints`,
+`step-holds` and `highlight-scope` run only with `animated` (a held pane is a
+static comparison, with no endpoints), `pane-marks` with `side-by-side` or
+`swipe`, and the `diff-*` checks only with `diff`. `affordances`, `rings`,
+`legend`, `summary` and `selection` present a comparison in the renderer's
+default (first) mode; `phone-overflow` checks every declared mode.
 
 Entities are elements with `data-entity-id`; emphasis is measured by comparing
 painted styles, so the checks need no knowledge of your class names. A check

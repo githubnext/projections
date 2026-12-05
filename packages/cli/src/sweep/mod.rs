@@ -22,6 +22,8 @@ use std::{
 };
 
 mod reason;
+pub mod results;
+mod reuse;
 mod run;
 pub mod signal;
 mod titles;
@@ -32,6 +34,8 @@ use titles::{number, subject_of, title};
 
 use reason::context;
 pub use reason::failure_reason;
+pub use results::Results;
+pub use reuse::Swept;
 pub use run::run;
 pub use window::{shallow_window_note, since, spread, window_note};
 
@@ -234,6 +238,8 @@ pub struct Request<'a> {
     pub changes: Vec<Change>,
     pub cache: &'a Cache,
     pub concurrency: usize,
+    /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
+    pub reuse: Option<&'a Results>,
 }
 
 /// A finished cell: one projection on one change.

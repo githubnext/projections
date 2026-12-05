@@ -66,7 +66,8 @@ export function DependencyGraph(props: RendererProps) {
     [view.schedule, progress, highlighting, props.pane],
   )
   const {diff, locale} = props
-  // A project folded into its framework's card is that card: selected, focused and found by the host there.
+  // A row drawn on another's card (a project on its framework's, churn on its owner's) is that card: selected,
+  // focused and found by the host there.
   const onCard = (id: string) => view.folded.get(id) ?? id
   const selectedId = props.selectedId && onCard(props.selectedId)
   // A new request only when the host's or the fold changes: the canvas frames a focus once per request.

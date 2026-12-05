@@ -45,6 +45,18 @@ export function useFrameSizing(): RendererEnvironment['sizing'] {
 export const Selectable = createContext(true)
 
 /**
+ * The held pane of side by side or swipe this frame shows (`RendererProps.pane`), undefined in the diff, an animated
+ * transition or a single extraction. The kit's change marks read it, so a pane marks only its side's changes, each
+ * value as that side has it, in its change's hue, with no signs and nothing struck through.
+ */
+export const HeldPane = createContext<'before' | 'after' | undefined>(undefined)
+
+/** The held pane this frame shows (`HeldPane`), or undefined. */
+export function useHeldPane(): 'before' | 'after' | undefined {
+  return use(HeldPane)
+}
+
+/**
  * Whether anything can be selected in the host's view (`RendererEnvironment.selectable`): `false` in a read-only view,
  * an embed or a picture, where nothing should keep room for what a selection would show.
  */
@@ -55,9 +67,10 @@ export function useSelectable(): boolean {
 export const DiffEmphasis = createContext<number | undefined>(undefined)
 
 /**
- * In diff mode, the host's change emphasis (its highlighting: 1 unless turned off); undefined in every other mode. A
- * part that marks its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an
- * unchanged card's emphasis is 0, yet a changed part inside it is still marked.
+ * In a static comparison, the diff or a held pane of side by side or swipe, the host's change emphasis (its
+ * highlighting: 1 unless turned off); undefined in an animated transition and a single extraction. A part that marks
+ * its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an unchanged card's
+ * emphasis is 0, yet a changed part inside it is still marked (in a held pane, only on its side).
  */
 export function useDiffEmphasis(): number | undefined {
   return use(DiffEmphasis)

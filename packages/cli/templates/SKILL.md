@@ -440,9 +440,14 @@ for another commit installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ. `projections prepare --trust`
-runs the steps in the working tree; `projections doctor` shows what is
-prepared.
+labelled approximate when the lockfiles differ, except that an extractor Node or
+Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
+own packages when its JavaScript lockfile differs: with `--trust`, the runner
+installs them with scripts disabled (`npm ci --ignore-scripts` or the package
+manager's equivalent), and a failed install is a limitation that borrows the
+working tree's instead. Declare prepare steps when the install needs its
+scripts or a build. `projections prepare --trust` runs the steps in the working
+tree; `projections doctor` shows what is prepared.
 
 ```json
 {"protocolVersion": 0, "schema": "graph/v0",

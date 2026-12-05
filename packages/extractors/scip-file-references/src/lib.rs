@@ -77,6 +77,36 @@ pub fn collect(cx: &Context) -> Result<Value> {
     references(index, files, &prefix, &source, generated)
 }
 
+/// Of `candidates` (directories, `""` for the root), the first that a committed index's document paths are relative
+/// to: every one of its first documents that `listed` would hold, joined to it, is among `files`. `None` when the
+/// index isn't valid, has no such documents, or no candidate holds them.
+pub fn document_root<'a>(bytes: &[u8], candidates: &[&'a str], files: &BTreeSet<&str>, listed: impl Fn(&str) -> bool) -> Option<&'a str> {
+    const SAMPLE: usize = 20;
+    let index = Index::parse_from_bytes(bytes).ok()?;
+    let documents: Vec<String> = index
+        .documents
+        .iter()
+        .filter_map(|document| repository_path(&document.relative_path).ok())
+        .filter(|relative| !relative.is_empty())
+        .take(SAMPLE)
+        .collect();
+    let join = |prefix: &str, relative: &str| {
+        if prefix.is_empty() {
+            relative.to_owned()
+        } else {
+            format!("{prefix}/{relative}")
+        }
+    };
+    candidates.iter().copied().find(|prefix| {
+        let shown: Vec<String> = documents
+            .iter()
+            .map(|relative| join(prefix, relative))
+            .filter(|file| listed(file))
+            .collect();
+        !shown.is_empty() && shown.iter().all(|file| files.contains(file.as_str()))
+    })
+}
+
 /// Runs the configured indexer in the revision and returns the index it wrote.
 fn index(root: &Path, files: &[String], prefix: &str, definition: &Value, cx: &Context) -> Result<Vec<u8>> {
     let argv = strings(&definition["inputs"]["indexer"], "inputs.indexer")?;

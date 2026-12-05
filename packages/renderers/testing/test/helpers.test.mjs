@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 36)
+  assert.equal(allChecks.length, 37)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -237,7 +237,8 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
     },
   }
   const run = async drawn => {
-    const driver = fakeDriver(['side-by-side']).driver
+    // Endpoints are an animated transition's: a held pane is a static comparison, which quiet-endpoints skips.
+    const driver = fakeDriver(['animated']).driver
     driver.measure = async call =>
       call === 'samples'
         ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, ...sample}))

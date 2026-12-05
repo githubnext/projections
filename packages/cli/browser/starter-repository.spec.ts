@@ -27,7 +27,7 @@ test('the repository Inspector presents the renderer package scenarios beside th
     await page.goto(harness.url)
     // The Explorer's Compare section lists them as "Renderer scenarios", beside the Before → After pair.
     const scenarios = page.getByRole('list', {name: 'Renderer scenarios'})
-    await expect(scenarios.getByRole('button')).toHaveCount(2)
+    await expect(scenarios.getByRole('button')).toHaveCount(3)
     await expect(scenarios.getByRole('button', {name: /^Checkout splits out payments/u})).toHaveAttribute('aria-pressed', 'false')
     await scenarios.getByRole('button', {name: /^Checkout splits out payments/u}).click()
     await expect(scenarios.getByRole('button', {name: /^Checkout splits out payments/u})).toHaveAttribute('aria-pressed', 'true')

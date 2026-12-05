@@ -51,6 +51,13 @@
       "description": "A CI workflow of 22 jobs, 15 of them started by the trigger, with three matrix jobs and publish jobs that need most of the rest, gains a fuzzing job and moves its matrices to newer Go versions.",
       "before": "../../extractors/github-actions-jobs/tests/fixtures/many/before.expected.json",
       "after": "../../extractors/github-actions-jobs/tests/fixtures/many/after.expected.json"
+    },
+    {
+      "id": "include",
+      "title": "Move checkout to v5 beside an experimental run",
+      "description": "A test job whose matrix crosses two operating systems with two Node.js versions, and whose include entry adds an experimental Node.js 24 run on Linux beside the grid; checkout moves to v5 and the runs stay the same.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/include/before.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/include/after.expected.json"
     }
   ]
 }

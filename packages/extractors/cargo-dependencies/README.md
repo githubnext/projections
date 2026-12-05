@@ -15,18 +15,29 @@ renderer's
   `cargo metadata --format-version 1 --manifest-path <validated manifest>`.
 
 Requires metadata version 1 with a populated `resolve` graph; `--no-deps`
-metadata is rejected. Nodes identify resolved packages by name and source
+metadata is rejected. Nodes identify resolved packages by name, source
 (registry, Git repository without its requested revision or resolved commit, or
-`local`), never by version or Cargo's absolute path IDs, so a version bump is
-one modified package. The version and full source are package data. When a graph
-resolves one package to several versions at once (for example `syn` 1 and 2),
-each ID adds the semver-compatible line Cargo unifies within (`@1`, `@2`,
-`@0.4`), or the full version if those coincide. Workspace membership and
-dependency aliases, kinds, and target conditions are preserved. This is Cargo's
-resolved graph, not a single-target build graph. Local (path) packages that
-share a name are told apart by their workspace-relative directory
-(`cargo:util:local@crates%2Fa%2Futil`), never merged. Cargo may update a
-lockfile during resolution.
+`local`) and the semver-compatible line Cargo unifies versions within (`@1`,
+`@0.4`), never by full version or Cargo's absolute path IDs. A compatible update
+is one modified package, and an ID never depends on which other versions the
+graph holds; a new major line is another package, as it is to Cargo. Two
+versions of one line resolved at once (from two Git revisions) are told apart by
+their full version. The version and full source are package data. Workspace
+membership and dependency aliases, kinds, and target conditions are preserved.
+This is Cargo's resolved graph, not a single-target build graph. Local (path)
+packages are identified by name, and those that share a name by their
+workspace-relative directory (`cargo:util:local@crates%2Fa%2Futil`), never
+merged.
+
+The extraction is a function of the revision, whether it is extracted in place
+or in a workspace: Cargo reads the workspace's `Cargo.lock` only when the
+revision holds it, never one Git ignores (a developer's, or one an earlier
+extraction left in a reused workspace). With Cargo 1.97 or later it resolves
+against a scratch copy, so the checkout is never written; without a lockfile, or
+with one that doesn't match the manifests, the versions Cargo had to choose
+follow the registry at extraction time, and the extraction says so. An older
+Cargo reads and may update the workspace's own lockfile, and in place it can't
+ignore one Git ignores: that extraction is marked approximate.
 
 Shared input, path and trust rules for native ecosystem extractors are in
 [the extractors overview](../README.md#ecosystem-extractors).

@@ -1,4 +1,4 @@
-import {summaryItems, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import {humanizeKind, summaryItems, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   rendererLimits,
   type ControlValue,
@@ -7,6 +7,7 @@ import {
   type RendererSummary,
   type SummaryItem,
   type SummaryFactItem,
+  type SummaryNoun,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from './model.js'
 import {boundaryKinds, moduleGroups} from './layout/groups.js'
@@ -57,6 +58,19 @@ function boundedFacts(facts: readonly SummaryFactItem[], counted: number): Summa
 
 function withoutIds({ids: _ids, ...fact}: SummaryFactItem): SummaryFactItem {
   return fact
+}
+
+/**
+ * A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
+ * the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
+ */
+export function kindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun {
+  const defined = kinds !== undefined && Object.hasOwn(kinds, kind) ? kinds[kind]?.noun : undefined
+  if (defined !== undefined) return {singular: defined.singular, plural: defined.plural}
+  const entry =
+    typeof nouns === 'function' ? nouns(kind, 'entities') : nouns !== undefined && Object.hasOwn(nouns, kind) ? nouns[kind] : undefined
+  const words = typeof entry === 'object' ? ('distinct' in entry ? entry.noun : entry) : undefined
+  return words ? {singular: words.singular, plural: words.plural} : humanizeKind(kind)
 }
 
 /**

@@ -38,16 +38,27 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
     const failures: string[] = []
     for (const change of changes) {
       const ids = new Set([change.id, ...change.before, ...change.after])
-      const drawn = shown.filter(sample => ids.has(sample.id))
+      // Drawn by its own element, or by a card that presents it (`data-entity-aliases`).
+      const drawn = shown.filter(sample => ids.has(sample.id) || (sample.aliases ?? []).some(alias => ids.has(alias)))
       const describe = `${change.status}${change.before.join(',') !== change.after.join(',') && change.before.length && change.after.length ? ' (renamed)' : ''} "${change.id}"`
       if (!drawn.length) {
         failures.push(
-          `The ${describe} change isn't drawn: no visible element has data-entity-id ${[...ids].map(id => `"${id}"`).join(' or ')}.`,
+          `The ${describe} change isn't drawn: no visible element has data-entity-id ${[...ids].map(id => `"${id}"`).join(' or ')}, or presents it in data-entity-aliases.`,
         )
       } else {
         const side = change.after.length ? references.after : references.before
-        const reference = [...side.values()].find(sample => (change.after.length ? change.after : change.before).includes(sample.id))
-        if (reference && drawn.every(sample => looks(sample) === looks(reference))) {
+        const own = change.after.length ? change.after : change.before
+        // Each drawing compared with how an unchanged comparison draws the same element: its own, or for a card that
+        // presents it, that card, which may present nothing there.
+        const neutral = (sample: EntitySample) =>
+          ids.has(sample.id)
+            ? [...side.values()].find(reference => own.includes(reference.id))
+            : (side.get(sample.key) ?? [...side.values()].find(reference => reference.id === sample.id))
+        const compared = drawn.flatMap(sample => {
+          const reference = neutral(sample)
+          return reference ? [{sample, reference}] : []
+        })
+        if (compared.length && compared.every(({sample, reference}) => looks(sample) === looks(reference))) {
           failures.push(`The ${describe} change is drawn exactly as an unchanged comparison draws it, so nothing marks it as changed.`)
         }
       }
@@ -68,7 +79,14 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
     const failures: string[] = []
     let compared = 0
     for (const [key, sample] of shown) {
-      if (touches.has(sample.id) || sample.parts.some(part => touches.has(part))) continue
+      // A card presenting a changed item (`data-entity-aliases`) is touched by its change.
+      if (
+        touches.has(sample.id) ||
+        sample.parts.some(part => touches.has(part)) ||
+        (sample.aliases ?? []).some(alias => touches.has(alias))
+      ) {
+        continue
+      }
       const neutral = reference.get(key)
       if (!neutral) continue
       compared++

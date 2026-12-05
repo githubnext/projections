@@ -17,6 +17,10 @@
   fill: var(--muted);
   text-decoration: line-through;
 }
+/* A fold of removed cards says so in words ("16 reports removed"): its count isn't struck as a removed name is. */
+.pk .graph-node[data-fold] .pk-diff-text {
+  text-decoration: none;
+}
 
 /* Replace is neutral, neither added nor removed: its badge is gray beside any status word. */
 .pk [data-icon='replace'] {

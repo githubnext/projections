@@ -56,7 +56,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let present: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let root_file = format!("{base}package.json");
     // A revision without the workspace (before it was added) has no packages.
-    if !cx.input_exists(&root_file)? {
+    if !cx.subject_exists(&root_file)? {
         return Ok(extraction("graph/v0", vec![], vec![], None));
     }
     let root_manifest = cx.read_json(&root_file)?;

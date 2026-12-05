@@ -58,6 +58,9 @@ const LIMITATIONS: [&str; 5] = [
 const IGNORED: [&str; 8] = ["test", "tests", "spec", "fixtures", "examples", "vendor", "node_modules", "tmp"];
 
 /// The application root of a routes file: `web/` for `web/config/routes.rb`.
+/// The routes files discovered without `inputs.routes`, outside ignored folders.
+const DISCOVERED: &str = "**/config/routes.rb";
+
 fn application_root(path: &str) -> Option<&str> {
     let root = path.strip_suffix("config/routes.rb")?;
     (root.is_empty() || root.ends_with('/')).then_some(root)
@@ -161,17 +164,20 @@ fn routes_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
         Some(Value::String(path)) => vec![path.clone()],
         Some(value) => strings(value, "inputs.routes")?,
         None => {
-            return Ok(files
+            let found: Vec<String> = files
                 .iter()
                 .filter(|f| !ignored(f) && application_root(f).is_some())
                 .cloned()
-                .collect());
+                .collect();
+            // A revision without any (before the application was added) has no routes.
+            cx.subject_matches(DISCOVERED, &found)?;
+            return Ok(found);
         }
     };
     let mut present = Vec::new();
     for path in selected {
         // A revision before the routes file existed has no routes.
-        if cx.input_exists(&path)? {
+        if cx.subject_exists(&path)? {
             present.push(path);
         }
     }

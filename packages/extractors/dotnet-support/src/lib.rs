@@ -82,7 +82,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
     let absent = || parse(extraction(contract.schema, vec![], vec![], None));
     if d["inputs"].get("snapshot").is_some() {
         let snapshot = input(d, "snapshot", None)?;
-        if !cx.input_exists(snapshot)? {
+        if !cx.subject_exists(snapshot)? {
             return absent();
         }
         return parse(read_json(root, snapshot)?);
@@ -91,7 +91,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
     // Validates inputs.dotnet before anything else runs.
     Dotnet::executable(cx)?;
     let configuration = input(d, "configuration", Some("Release"))?;
-    if d["inputs"].get("project").is_some() && !cx.input_exists(input(d, "project", None)?)? {
+    if d["inputs"].get("project").is_some() && !cx.subject_exists(input(d, "project", None)?)? {
         return absent();
     }
     let project = d["inputs"]
@@ -106,7 +106,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
             if project.is_some() {
                 relative_path(assembly)?;
             } else {
-                if !cx.input_exists(assembly)? {
+                if !cx.subject_exists(assembly)? {
                     return absent();
                 }
                 path(root, assembly, false, false)?;

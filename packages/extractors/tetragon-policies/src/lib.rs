@@ -103,7 +103,7 @@ fn extract(cx: &Context) -> Result<Value> {
         }
     }
     if let Some(patterns) = inputs.get("workloadPaths").filter(|v| !v.is_null()) {
-        let patterns = matching(cx, files, patterns, "inputs.workloadPaths")?;
+        let patterns = matching(cx, files, patterns, "inputs.workloadPaths", false)?;
         if patterns != json!([]) {
             enrich::workloads(&mut model, root, files, &patterns, namespace)?;
         }

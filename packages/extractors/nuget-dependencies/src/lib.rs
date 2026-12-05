@@ -69,7 +69,7 @@ fn imported(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
     let mut assets = vec![];
     for filename in strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")? {
         // A revision without a declared assets file (before its project was added) has no packages there.
-        if cx.input_exists(&filename)? {
+        if cx.subject_exists(&filename)? {
             assets.push((filename.clone(), cx.read_json(&filename)?));
         } else if ignored(cx, &filename) {
             bail!(
@@ -103,18 +103,27 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
         Some(value) => {
             let mut present = vec![];
             for project in strings(value, "inputs.projects")? {
-                if cx.input_exists(&project)? {
+                if cx.subject_exists(&project)? {
                     present.push(project);
                 }
             }
             present
         }
-        None => cx
-            .files()?
-            .iter()
-            .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
-            .cloned()
-            .collect(),
+        None => {
+            let found: Vec<String> = cx
+                .files()?
+                .iter()
+                .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
+                .cloned()
+                .collect();
+            // The languages it has are the anchors, or, with none, every one is missing.
+            for extension in PROJECT_EXTENSIONS {
+                if found.is_empty() || found.iter().any(|file| file.ends_with(extension)) {
+                    cx.subject_matches(&format!("**/*{extension}"), &found)?;
+                }
+            }
+            found
+        }
     };
     // A revision without projects (before the first was added) has no packages.
     if projects.is_empty() {

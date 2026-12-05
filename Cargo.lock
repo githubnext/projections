@@ -1582,6 +1582,7 @@ dependencies = [
  "projections-extractor-workspace-dependencies",
  "projections-extractor-xcode-modules",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1612,6 +1613,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

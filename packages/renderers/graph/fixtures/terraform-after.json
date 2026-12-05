@@ -427,6 +427,7 @@
     "terraformVersion": "1.9.8",
     "unresolvedReferences": 0
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

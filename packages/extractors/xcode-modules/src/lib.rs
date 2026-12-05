@@ -129,14 +129,16 @@ fn paths(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
                 path.ends_with(".xcodeproj"),
                 "`inputs.projects` names .xcodeproj directories, not {path}"
             );
-            if cx.input_exists(&join(&path, "project.pbxproj"))? {
+            if cx.subject_exists(&join(&path, "project.pbxproj"))? {
                 found.push(path);
             }
         }
         return Ok(found);
     }
-    Ok(cx
-        .files()?
+    let files = cx.files()?;
+    // A revision without any (before the app was added) has no modules.
+    cx.subject_matches("**/*.xcodeproj/project.pbxproj", files)?;
+    Ok(files
         .iter()
         .filter_map(|file| file.strip_suffix("/project.pbxproj"))
         .filter(|dir| dir.ends_with(".xcodeproj"))

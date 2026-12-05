@@ -13,16 +13,16 @@ always offers its own table and text views beside the renderer and labels which
 one is active.
 
 Renderer authors outside this repository install one package,
-[`@githubnext/projections`](../sdk/README.md), which bundles the SDK, kit,
+[`@githubnext/projections-sdk`](../sdk/README.md), which bundles the SDK, kit,
 testing and schemas workspaces below into `/renderer`, `/vite`, `/kit` (and
 `/kit/react`), `/testing` and `/schemas`
 ([Packages](../../docs/contracts/packages.md)). Every workspace here is private.
 
 - `sdk/`, `@githubnext/projections-renderer-sdk` (published as
-  `@githubnext/projections/renderer` and `/vite`): Protocol, renderer client,
-  React binding, Vite build helper, presentation helpers.
+  `@githubnext/projections-sdk/renderer` and `/vite`): Protocol, renderer
+  client, React binding, Vite build helper, presentation helpers.
 - `kit/`, `@githubnext/projections-renderer-kit` (published as
-  `@githubnext/projections/kit`, `/kit/react`, `/kit/base.css` and
+  `@githubnext/projections-sdk/kit`, `/kit/react`, `/kit/base.css` and
   `/kit/react.css`): Shared kit for built-in and custom renderers: a
   framework-free entry (comparison model, step timeline, staged graph motion,
   ELK graph layout, diff mode), a React entry (shell, graph canvas, components,
@@ -39,7 +39,7 @@ testing and schemas workspaces below into `/renderer`, `/vite`, `/kit` (and
   weighted hierarchies (`treemap`); inspired by Repo Visualization (GitHub Next,
   2021).
 - `testing/`, `@githubnext/projections-renderer-testing` (published as
-  `@githubnext/projections/testing`): The built-in renderer checks and
+  `@githubnext/projections-sdk/testing`): The built-in renderer checks and
   Playwright helpers that test a bundle and its `scenarios.json` in the real
   host frame.
 - `harness/` (private): Runs the built-in renderers' browser suites
@@ -116,18 +116,18 @@ renderers.
 ## Writing a renderer
 
 1. Start with `projections init <id> --renderer custom`: a kit renderer that
-   depends on `@githubnext/projections` and runs the built-in checks with
+   depends on `@githubnext/projections-sdk` and runs the built-in checks with
    `npm test`. Build on the kit; it meets the checks already. For a renderer
    without React, copy
    [`examples/renderers/minimal`](../../examples/renderers/minimal), rename the
    package and set `name`, `title` and `handles` in `vite.config.ts`; it can
-   still use the framework-free kit (`@githubnext/projections/kit` and
+   still use the framework-free kit (`@githubnext/projections-sdk/kit` and
    `/kit/base.css`). The steps below are what the kit's React shell does for
    you, and what such a renderer does itself.
 2. Connect once on load and declare capabilities. Without React:
 
    ```ts
-   import {afterPaint, applyEnvironment, connectRenderer} from '@githubnext/projections/renderer'
+   import {afterPaint, applyEnvironment, connectRenderer} from '@githubnext/projections-sdk/renderer'
 
    const client = connectRenderer({
      init(init) {          // documents arrive once (again if they change)
@@ -145,7 +145,7 @@ renderers.
    ```
 
    With React, `useRenderer({capabilities})` from
-   `@githubnext/projections/renderer` returns
+   `@githubnext/projections-sdk/renderer` returns
    `{init, progress, selection, options, viewport, environment, client}` and
    acknowledges every painted progress automatically.
 
@@ -170,7 +170,7 @@ renderers.
 6. Never insert document text as HTML. Extractions describe untrusted code.
 7. Put `data-entity-id="<selection ID>"` on every element that presents an
    entity or relationship, and call `connectInteractions(client, root)` from
-   `@githubnext/projections/renderer` (React: `useInteractions`) with
+   `@githubnext/projections-sdk/renderer` (React: `useInteractions`) with
    `interactionCapabilities` declared, so side-by-side and swipe comparisons can
    sync hover, draw connectors between panes and mirror scrolling, and so the
    host's filter and annotations work. Name main scroll containers with

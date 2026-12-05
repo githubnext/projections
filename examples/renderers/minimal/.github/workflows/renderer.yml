@@ -14,7 +14,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       # The checks run the native `projections` CLI, which isn't on npm: install the release whose version matches
-      # @githubnext/projections (docs/setup/install.md) and put it on PATH, or set PROJECTIONS_CLI to its path.
+      # @githubnext/projections-sdk (docs/setup/install.md) and put it on PATH, or set PROJECTIONS_CLI to its path.
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - uses: actions/upload-artifact@v4

@@ -2,13 +2,13 @@
 
 # Renderer kit API
 
-The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections/kit`,
+The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections-sdk/kit`,
 framework-free (the comparison model, step timeline, staged motion, graph layout, diff mode, status and colors), and
-`@githubnext/projections/kit/react` (the shell, graph canvas, components and hooks). Read with the
+`@githubnext/projections-sdk/kit/react` (the shell, graph canvas, components and hooks). Read with the
 `typescript-public-api` extractor; descriptions are the sources' documentation comments. Start with
 [the kit's guide](../guides/renderer-kit.md).
 
-## Framework-free (`@githubnext/projections/kit`)
+## Framework-free (`@githubnext/projections-sdk/kit`)
 
 ### `ArrowBox`
 
@@ -515,7 +515,7 @@ Colors for categories of files and languages, shared by every built-in
 renderer so a language is the same color everywhere:
 
 - Programming and markup languages take their GitHub Linguist color
-  (`@githubnext/projections/renderer`), adjusted per theme
+  (`@githubnext/projections-sdk/renderer`), adjusted per theme
   for contrast. TypeScript is Linguist's blue in file packing and in code
   statistics alike. Two languages whose colors look alike (TSX is drawn as
   TypeScript) don't share it: the heavier keeps it and the other takes a
@@ -4004,7 +4004,7 @@ the most is `max` times the fit or `readable` (CSS px per content unit),
 whichever is larger, so a fit too small to read can always be zoomed to a
 legible size.
 
-## React (`@githubnext/projections/kit/react`)
+## React (`@githubnext/projections-sdk/kit/react`)
 
 ### `Badge`
 

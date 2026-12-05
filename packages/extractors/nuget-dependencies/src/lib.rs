@@ -67,7 +67,9 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// ignores isn't part of the revision, so it is named rather than treated as missing.
 fn imported(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
     let mut assets = vec![];
-    for filename in strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")? {
+    let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")?;
+    ensure!(!declared.is_empty(), "inputs.assetsPaths must name at least one assets file");
+    for filename in declared {
         // A revision without a declared assets file (before its project was added) has no packages there.
         if cx.subject_exists(&filename)? {
             assets.push((filename.clone(), cx.read_json(&filename)?));
@@ -102,7 +104,9 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     let projects = match d["inputs"].get("projects") {
         Some(value) => {
             let mut present = vec![];
-            for project in strings(value, "inputs.projects")? {
+            let declared = strings(value, "inputs.projects")?;
+            ensure!(!declared.is_empty(), "inputs.projects must name at least one project file");
+            for project in declared {
                 if cx.subject_exists(&project)? {
                     present.push(project);
                 }

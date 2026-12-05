@@ -745,3 +745,27 @@ fn fixtures_validate_against_tetragons_published_crds() {
         )]
     );
 }
+
+#[test]
+fn an_absent_policy_set_is_not_enriched_by_auxiliary_inputs_the_revision_has() {
+    let scratch = Scratch::new("absent-enriched");
+    fs::create_dir_all(scratch.0.join("deploy")).unwrap();
+    fs::write(scratch.0.join("deploy/tetragon-values.yaml"), "tetragon:\n  enabled: true\n").unwrap();
+    let root = scratch.0.canonicalize().unwrap();
+    let run = |cx: projections_extractor_sdk::Context| testing::extract(&cx, collect).unwrap();
+    let definition = |inputs: Value| json!({"id":"runtime-policies","extractor":"tetragon-policies","inputs":inputs});
+    // The agent's values exist, but none of the policies do: absent, with nothing added.
+    let absent = run(testing::context(
+        &root,
+        definition(json!({"paths": ["deploy/tetragon/*.yaml"], "agentValuesPath": "deploy/tetragon-values.yaml"})),
+    ));
+    assert_eq!(
+        (absent["presence"].as_str(), absent["entities"].clone()),
+        (Some("absent"), json!([]))
+    );
+    normalize(&absent);
+    // A chart the revision lacks is absent too, without reading unrelated YAML by the default globs.
+    let chart = run(testing::trusted(&root, definition(json!({"helm": {"chart": "charts/policies"}}))));
+    assert_eq!(chart["presence"], "absent");
+    assert_eq!(chart["missingInputs"], json!(["charts/policies"]));
+}

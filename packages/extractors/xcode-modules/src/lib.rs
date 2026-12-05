@@ -123,7 +123,12 @@ pub fn collect(cx: &Context) -> Result<Value> {
 fn paths(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
     if let Some(declared) = inputs.get("projects") {
         let mut found = Vec::new();
-        for path in strings(declared, "inputs.projects")? {
+        let declared = strings(declared, "inputs.projects")?;
+        ensure!(
+            !declared.is_empty(),
+            "`inputs.projects` must name at least one .xcodeproj directory"
+        );
+        for path in declared {
             let path = path.trim_end_matches('/').to_owned();
             ensure!(
                 path.ends_with(".xcodeproj"),

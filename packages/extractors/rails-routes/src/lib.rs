@@ -15,7 +15,7 @@ mod scope;
 pub use build::signature;
 pub use mapper::{Route, Unresolved};
 
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use projections_extractor_ruby_support::{Stmt, inflect::Inflections, parse};
 use projections_extractor_sdk::{Context, Descriptor, Trust, strings};
 use serde_json::{Value, json};
@@ -174,6 +174,7 @@ fn routes_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
             return Ok(found);
         }
     };
+    ensure!(!selected.is_empty(), "inputs.routes must name at least one routes file");
     let mut present = Vec::new();
     for path in selected {
         // A revision before the routes file existed has no routes.

@@ -219,7 +219,7 @@ fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_
     let (root, _) = repository();
     let cx = checkout(root.path());
     let files = cx.files().unwrap().to_vec();
-    assert!(cx.subject_matches_any(&["**/*.json", "**/*.yaml"], &files).unwrap());
+    assert!(cx.subject_matches_any(&["./src/*.json", "**/*.yaml"], &files).unwrap());
     let present = cx.finish(empty()).unwrap();
     assert_eq!(present["presence"], "present");
     assert!(present.get("missingInputs").is_none());

@@ -119,3 +119,27 @@ fn every_golden_extraction_of_a_built_in_reports_presence() {
     }
     assert!(extractions >= 30, "found only {extractions} golden extractions");
 }
+
+#[test]
+fn an_empty_selection_is_an_error_rather_than_an_unreported_presence() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    fs::write(root.join("policy.yaml"), "kind: ConfigMap\n").unwrap();
+    let process = Process {
+        trusted: true,
+        checkout: root.clone(),
+        runner: None,
+    };
+    for (id, inputs) in [
+        ("nuget-dependencies", json!({"assetsPaths": []})),
+        ("nuget-dependencies", json!({"projects": []})),
+        ("rails-routes", json!({"routes": []})),
+        ("xcode-modules", json!({"projects": []})),
+        ("tetragon-policies", json!({"paths": []})),
+        ("github-agentic-workflows", json!({"paths": []})),
+    ] {
+        let cx = process.context(&root, json!({"id": "subject", "extractor": id, "inputs": inputs}));
+        let error = collect(id, &cx).map_err(|error| format!("{error:#}")).unwrap_err();
+        assert!(error.contains("at least one"), "{id} {inputs}: {error}");
+    }
+}

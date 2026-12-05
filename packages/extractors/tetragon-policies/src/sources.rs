@@ -116,39 +116,55 @@ pub(crate) fn matching(cx: &Context, files: &[String], patterns: &Value, label: 
     Ok(json!(present))
 }
 
-pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) -> Result<Vec<Source>> {
+/// The manifests to read, and whether the policy set is present: whether any of
+/// what selects it (rendered manifests, a chart, a kustomization, `paths` or the
+/// default globs) exists at the revision.
+pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) -> Result<(Vec<Source>, bool)> {
     let inputs = &definition["inputs"];
     if let Some(path) = inputs.get("renderedManifestsPath").filter(|v| !v.is_null()) {
         let path = text(path, "inputs.renderedManifestsPath")?;
         if !cx.subject_exists(path)? {
-            return Ok(vec![]);
+            return Ok((vec![], false));
         }
-        return Ok(vec![Source {
+        let source = Source {
             label: path.to_owned(),
             text: read_source(root, path)?,
             globbed: false,
-        }]);
+        };
+        return Ok((vec![source], true));
     }
+    let renders = ["helm", "kustomize"]
+        .iter()
+        .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()));
     let mut sources = rendered(root, definition, cx)?;
+    // A source is rendered only from a chart or kustomization the revision has.
+    let rendered = !sources.is_empty();
     let explicit = inputs
         .get("paths")
         .filter(|v| !v.is_null())
-        .map(|paths| matching(cx, files, paths, "inputs.paths", true))
+        .map(|paths| {
+            anyhow::ensure!(
+                paths.as_array().is_none_or(|paths| !paths.is_empty()),
+                "inputs.paths must name at least one glob"
+            );
+            matching(cx, files, paths, "inputs.paths", true)
+        })
         .transpose()?;
-    if !sources.is_empty() && explicit.is_none() {
-        return Ok(sources);
+    // With a chart or kustomization, files are read only when `paths` selects them.
+    if renders && explicit.is_none() {
+        return Ok((sources, rendered));
     }
     // Every declared glob matches nothing: the revision has none of the policies yet.
     if explicit.as_ref().is_some_and(|paths| paths == &json!([])) {
-        return Ok(sources);
+        return Ok((sources, rendered));
     }
     let explicit = explicit.as_ref();
-    let include = match explicit {
-        Some(paths) => globs(Some(paths), "inputs.paths")?,
-        None => {
-            cx.subject_matches_any(DEFAULT_PATHS, files)?;
-            globs(Some(&json!(DEFAULT_PATHS)), "paths")?
-        }
+    let (include, globbed) = match explicit {
+        Some(paths) => (globs(Some(paths), "inputs.paths")?, true),
+        None => (
+            globs(Some(&json!(DEFAULT_PATHS)), "paths")?,
+            cx.subject_matches_any(DEFAULT_PATHS, files)?,
+        ),
     };
     let exclude = globs(inputs.get("exclude").filter(|v| !v.is_null()), "inputs.exclude")?;
     let mut matched: Vec<&String> = files
@@ -167,5 +183,5 @@ pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Co
             });
         }
     }
-    Ok(sources)
+    Ok((sources, rendered || globbed))
 }

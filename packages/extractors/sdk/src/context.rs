@@ -409,14 +409,19 @@ impl Context {
     /// anchors, so an alternative the revision doesn't use isn't recorded as
     /// missing; when none matches, every one is.
     pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool> {
+        // As subject_matches normalizes them, so an alternative is matched as it is anchored.
+        let patterns: Vec<&str> = patterns
+            .iter()
+            .map(|pattern| pattern.trim_start_matches("./").trim_end_matches('/'))
+            .collect();
         let mut matching = vec![];
-        for pattern in patterns {
+        for pattern in &patterns {
             let glob = crate::glob(pattern)?;
             if files.iter().any(|file| glob.is_match(file)) {
                 matching.push(*pattern);
             }
         }
-        let anchors = if matching.is_empty() { patterns } else { &matching[..] };
+        let anchors = if matching.is_empty() { &patterns[..] } else { &matching[..] };
         for pattern in anchors {
             self.subject_matches(pattern, files)?;
         }

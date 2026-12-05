@@ -91,7 +91,7 @@ test('collapsing an expanded package hides what it showed, and expanding it agai
   assert.deepEqual(ids(dependencyView(model, [], new Set(['package:body-parser', 'package:express']))), ids(nested))
 })
 
-test('every change and the path that pulls it in stays visible; summaries change only with their owner', async () => {
+test('every change is drawn or presented by the card of the package that brings it', async () => {
   for (const [from, to] of [
     ['npm-workspace-v2', 'npm-workspace-v3'],
     ['npm-workspace-v1', 'npm-workspace-v2'],
@@ -99,22 +99,222 @@ test('every change and the path that pulls it in stays visible; summaries change
     const model = await compare(fixture(from), fixture(to))
     const view = dependencyView(model, [], new Set())
     const shown = new Set(ids(view))
-    for (const change of model.entities.filter(isChanged)) assert.ok(shown.has(change.id), `${from}: ${change.id}`)
-    for (const change of model.relationships.filter(isChanged)) {
-      assert.ok(
-        view.model.relationships.some(edge => edge.id === change.id),
-        `${from}: relationship ${change.id}`,
-      )
+    for (const change of model.entities.filter(isChanged)) {
+      assert.ok(shown.has(change.id) || shown.has(view.folded.get(change.id)), `${from}: ${change.id}`)
     }
-    for (const summary of summaries(view)) {
-      if (summary.status === 'unchanged') continue
-      assert.equal(summary.status, model.entities.find(item => item.id === ownerOf(summary)).status, summary.id)
+    // Every direct dependency change is drawn.
+    for (const change of model.entities.filter(isChanged)) {
+      if (view.direct.has(change.id)) assert.ok(shown.has(change.id), `${from}: ${change.id}`)
     }
   }
-  // React DOM's scheduler is transitive, so the path that pulls it in is shown.
+  // React DOM moves to 19.2 and its scheduler with it: React DOM's card presents the scheduler.
   const small = dependencyView(await compare(fixture('npm-workspace-v2'), fixture('npm-workspace-v3')), [], new Set())
-  for (const id of ['workspace:@shop/web', 'package:react-dom', 'package:scheduler', 'package:clsx']) assert.ok(ids(small).includes(id), id)
+  for (const id of ['workspace:@shop/web', 'package:react-dom', 'package:clsx']) assert.ok(ids(small).includes(id), id)
+  assert.ok(!ids(small).includes('package:scheduler'))
+  assert.equal(small.folded.get('package:scheduler'), 'package:react-dom')
   assert.ok(ids(small).includes('transitive:package:express'), 'unchanged subgraphs stay collapsed')
+  // Express 5's packages fold into its card: the graph is its direct dependencies.
+  const express = dependencyView(await compare(fixture('npm-workspace-v1'), fixture('npm-workspace-v2')), [], new Set())
+  assert.ok(
+    ids(express)
+      .filter(id => !id.startsWith('transitive:'))
+      .every(id => express.roots.has(id) || express.direct.has(id)),
+  )
+})
+
+test('packages that come and go only with a direct dependency that comes or goes fold into its summary card', async () => {
+  // A bundler migration: webpack and its plugins leave the web app and Rspack arrives, with about 150 packages between them.
+  const model = await compare(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
+  const view = dependencyView(model, scheduleSteps(model), new Set())
+  const shown = new Set(ids(view))
+  const direct = [
+    '@rspack/cli',
+    '@rspack/core',
+    '@rspack/plugin-react-refresh',
+    'babel-loader',
+    'css-loader',
+    'html-webpack-plugin',
+    'webpack',
+    'webpack-cli',
+  ]
+  for (const name of direct) assert.ok(shown.has(`package:${name}`), name)
+  assert.equal(viewRow(view, 'workspace:@shop/web').status, 'modified')
+  // What each brought or took is counted on its card, not drawn.
+  for (const name of ['acorn', 'terser', 'enhanced-resolve', '@rspack/binding', 'yargs']) assert.ok(!shown.has(`package:${name}`), name)
+  assert.equal(viewRow(view, 'transitive:package:webpack').status, 'removed')
+  assert.equal(viewRow(view, 'transitive:package:@rspack/core').status, 'added')
+  // The card of the package that brought it presents it, so the host finds it there.
+  assert.equal(view.folded.get('package:enhanced-resolve'), 'package:webpack')
+  assert.equal(view.folded.get('package:@rspack/binding'), 'package:@rspack/core')
+  // browserslist leaves with webpack but stays for autoprefixer: unchanged, so it stays folded too.
+  assert.ok(!shown.has('package:browserslist'))
+  assert.ok(view.model.entities.length < 50, `${view.model.entities.length} cards`)
+  const changed = model.entities.filter(isChanged).length
+  assert.ok(changed > 140, `${changed} changed packages`)
+  // Every step names only cards that are drawn: a folded package is its owner's card.
+  for (const step of view.schedule) for (const id of step.entities) assert.ok(shown.has(id), `step names ${id}`)
+  assert.ok(view.schedule.some(step => step.entities.includes('transitive:package:webpack')))
+
+  // A workspace member leaving takes the packages only it used, which fold into the cards of its direct dependencies.
+  const cleanup = dependencyView(await compare(fixture('npm-bundler-rspack'), fixture('npm-bundler-cleanup')), [], new Set())
+  for (const id of ['workspace:@shop/admin', 'package:react-admin', 'package:chart.js', 'package:lodash']) {
+    assert.equal(viewRow(cleanup, id)?.status, 'removed', id)
+  }
+  for (const id of ['package:@mui/material', 'package:ra-core', 'package:@kurkle/color']) assert.ok(!ids(cleanup).includes(id), id)
+  assert.equal(viewRow(cleanup, 'transitive:package:react-admin').status, 'removed')
+  // react stays for the web app: a shared package of a removed member is unchanged.
+  assert.equal(viewRow(cleanup, 'package:react').status, 'unchanged')
+})
+
+test('a folded package always has a card to count it in every revision it is in, and each card one step', async () => {
+  const workspace = {id: 'workspace:w', kind: 'package', label: 'w', data: {workspaceMember: true}}
+  const pkg = id => ({id: `package:${id}`, kind: 'external-package', label: id, data: {version: '1.0.0'}})
+  const edge = (from, to) => ({id: `${from}>${to}`, kind: 'dependencies', from, to})
+  // Before: w → a → shared. After: w → b → shared → fresh. a leaves, b arrives; shared stays.
+  const before = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [workspace, pkg('a'), pkg('shared')],
+    relationships: [edge('workspace:w', 'package:a'), edge('package:a', 'package:shared')],
+  }
+  const after = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [workspace, pkg('b'), pkg('shared'), pkg('fresh')],
+    relationships: [edge('workspace:w', 'package:b'), edge('package:b', 'package:shared'), edge('package:shared', 'package:fresh')],
+  }
+  // Every hidden package is counted once in each revision it's in, on a card that revision has.
+  const counted = (from, to) =>
+    compare(from, to).then(model => {
+      const view = dependencyView(model, scheduleSteps(model), new Set())
+      const shown = new Set(ids(view))
+      for (const side of ['before', 'after']) {
+        const hidden = model.entities.filter(row => row[side] && !shown.has(row.id)).length
+        const total = summaries(view).reduce((sum, card) => sum + (card[side]?.data?.count ?? 0), 0)
+        assert.equal(total, hidden, `${side}: ${total} counted, ${hidden} hidden`)
+      }
+      return view
+    })
+  const view = await counted(before, after)
+  // shared stays folded: in a's card Before and b's After, where fresh joins it.
+  assert.ok(!ids(view).includes('package:shared'))
+  assert.equal(viewRow(view, 'transitive:package:a').before.data.count, 1)
+  assert.equal(viewRow(view, 'transitive:package:b').after.data.count, 2)
+  assert.equal(view.folded.get('package:fresh'), 'package:b')
+  // Expanding b shows shared and keeps a card to collapse it again.
+  const open = dependencyView(await compare(before, after), [], new Set(['package:b']))
+  assert.ok(ids(open).includes('package:shared'))
+  assert.equal(viewRow(open, 'transitive:package:b')?.after?.data?.expanded, true)
+  // a leaves, so the package it shared with b moves to b's card: that change is in a's step.
+  const shared = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [workspace, pkg('a'), pkg('b'), pkg('shared'), pkg('base')],
+    relationships: [
+      edge('workspace:w', 'package:a'),
+      edge('workspace:w', 'package:b'),
+      edge('package:a', 'package:shared'),
+      edge('package:b', 'package:shared'),
+      edge('package:b', 'package:base'),
+    ],
+  }
+  const left = {
+    ...shared,
+    entities: shared.entities.filter(row => row.id !== 'package:a'),
+    relationships: shared.relationships.filter(row => !row.id.includes('package:a')),
+  }
+  const transfer = await compare(shared, left)
+  const moved = dependencyView(transfer, scheduleSteps(transfer), new Set())
+  assert.equal(viewRow(moved, 'transitive:package:b').status, 'modified')
+  const holding = moved.schedule.filter(step => step.entities.includes('transitive:package:b'))
+  assert.equal(holding.length, 1)
+  assert.ok(holding[0].entities.includes('package:a'))
+  // z gains packages from removed a and c: its card joins the same change, and draws its edge there, both ways round.
+  const three = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [workspace, pkg('a'), pkg('c'), pkg('z'), pkg('p'), pkg('q'), pkg('base')],
+    relationships: [
+      edge('workspace:w', 'package:a'),
+      edge('workspace:w', 'package:c'),
+      edge('workspace:w', 'package:z'),
+      edge('package:a', 'package:p'),
+      edge('package:c', 'package:q'),
+      edge('package:z', 'package:p'),
+      edge('package:z', 'package:q'),
+      edge('package:z', 'package:base'),
+    ],
+  }
+  const one = {
+    ...three,
+    entities: three.entities.filter(row => !['package:a', 'package:c'].includes(row.id)),
+    relationships: three.relationships.filter(row => !row.id.includes('package:a') && !row.id.includes('package:c')),
+  }
+  for (const [from, to] of [
+    [three, one],
+    [one, three],
+  ]) {
+    const comparison = await compare(from, to)
+    const steps = dependencyView(comparison, scheduleSteps(comparison), new Set()).schedule
+    const at = steps.filter(step => step.entities.includes('transitive:package:z'))
+    assert.equal(at.length, 1)
+    assert.ok(at[0].entities.includes('package:a'), 'with a, the first cause by ID')
+    assert.ok(at[0].relationships.includes('transitive-edge:package:z'))
+  }
+  // Only a transitive package moves to another version: the card that presents it carries the change.
+  const versioned = (id, version) => ({...pkg(id), data: {version}})
+  const bumped = await compare(
+    {
+      ...before,
+      entities: [workspace, pkg('a'), versioned('deep', '1.0.0')],
+      relationships: [edge('workspace:w', 'package:a'), edge('package:a', 'package:deep')],
+    },
+    {
+      ...before,
+      entities: [workspace, pkg('a'), versioned('deep', '1.1.0')],
+      relationships: [edge('workspace:w', 'package:a'), edge('package:a', 'package:deep')],
+    },
+  )
+  const bump = dependencyView(bumped, scheduleSteps(bumped), new Set())
+  assert.ok(!ids(bump).includes('package:deep'))
+  assert.equal(bump.folded.get('package:deep'), 'package:a')
+  assert.equal(viewRow(bump, 'package:a').status, 'modified')
+  assert.equal(viewRow(bump, 'transitive:package:a').status, 'modified')
+  const marking = bump.schedule.filter(step => step.entities.includes('package:a'))
+  assert.equal(marking.length, 1)
+  assert.ok(marking[0].entities.includes('transitive:package:a'))
+  // An expanded card follows each revision's members: a stops pulling shared in, which b still does.
+  const both = {
+    ...before,
+    entities: [workspace, pkg('a'), pkg('b'), pkg('shared')],
+    relationships: [
+      edge('workspace:w', 'package:a'),
+      edge('workspace:w', 'package:b'),
+      edge('package:a', 'package:shared'),
+      edge('package:b', 'package:shared'),
+    ],
+  }
+  const dropped = {
+    ...both,
+    entities: [workspace, versioned('a', '2.0.0'), pkg('b'), pkg('shared')],
+    relationships: both.relationships.filter(row => row.id !== 'package:a>package:shared'),
+  }
+  const expanded = dependencyView(await compare(both, dropped), [], new Set(['package:a']))
+  const card = viewRow(expanded, 'transitive:package:a')
+  assert.equal(card?.before?.data?.expanded, true)
+  assert.equal(card?.after, undefined, 'After, a counts nothing to collapse')
+  await counted(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
+  await counted(fixture('npm-bundler-rspack'), fixture('npm-bundler-cleanup'))
+  for (const summary of summaries(view)) {
+    const steps = view.schedule.filter(step => step.entities.includes(summary.id))
+    assert.ok(steps.length <= 1, `${summary.id} is in ${steps.length} steps`)
+  }
+  // The bundler migration's cards too.
+  const migration = await compare(fixture('npm-bundler-webpack'), fixture('npm-bundler-rspack'))
+  const big = dependencyView(migration, scheduleSteps(migration), new Set())
+  for (const summary of summaries(big)) {
+    assert.ok(big.schedule.filter(step => step.entities.includes(summary.id)).length <= 1, summary.id)
+  }
 })
 
 test('summary cards arrive and leave in the step of the package that owns them', async () => {
@@ -438,10 +638,10 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
       }
     }
   }
-  // Express 5 shares many packages: a third of the edges go, all of them range updates.
+  // With every package shown, Express 5 shares many: a third of the edges go, all of them range updates.
   const model = await compare(fixture('npm-workspace-v1'), fixture('npm-workspace-v2'))
-  const every = dependencyView(model, scheduleSteps(model), new Set(), 'all').model.relationships.length
-  const primary = dependencyView(model, scheduleSteps(model), new Set(), 'primary').model.relationships.length
+  const every = dependencyView(model, scheduleSteps(model), 'all', 'all').model.relationships.length
+  const primary = dependencyView(model, scheduleSteps(model), 'all', 'primary').model.relationships.length
   assert.ok(primary <= every * 0.75, `${primary} of ${every} edges drawn`)
 })
 

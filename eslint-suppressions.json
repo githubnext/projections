@@ -2056,7 +2056,7 @@
   },
   "packages/renderers/graph/src/dependencies/collapse.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 3
     }
   },
   "packages/renderers/graph/src/dependencies/facts.ts": {
@@ -2070,11 +2070,6 @@
     }
   },
   "packages/renderers/graph/src/dependencies/kinds.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/renderers/graph/src/dependencies/model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }

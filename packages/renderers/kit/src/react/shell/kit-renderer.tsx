@@ -14,6 +14,7 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  HeldPane,
   DiffEmphasis,
   StageCover,
   StageInset,
@@ -147,6 +148,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     automatic,
     reportSteps,
   )
+  // A held pane is a static comparison of its own revision: the kit's change marks draw it so (`HeldPane`).
+  const held = comparing && !diff ? pane : undefined
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
@@ -234,6 +237,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       data-fill={filling ? '' : undefined}
       data-mode={init?.mode}
       data-comparison-mode={diff ? 'diff' : undefined}
+      data-pane={held}
       data-progress={init ? position.progress : undefined}
       data-highlighting={init ? position.highlighting : undefined}
       data-scope={scope ? 'changes' : undefined}
@@ -244,7 +248,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <DiffEmphasis value={diff ? highlighting : undefined}>{content()}</DiffEmphasis>
+            <HeldPane value={held}>
+              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
+            </HeldPane>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>

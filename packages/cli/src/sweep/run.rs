@@ -41,7 +41,11 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         .map(|(id, definition)| (id.clone(), definition.digest.clone()))
         .collect();
     let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, on_cell);
-    let swept = Swept { digests, reuse };
+    let mut swept = Swept {
+        digests,
+        reuse,
+        notes: Vec::new(),
+    };
     // With no projection prepared, none needs a change.
     let changes = plan.changes(&request.changes);
     if changes.is_empty() {
@@ -77,6 +81,8 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
     })
     .context("The sweep failed")?;
     sweep.timeouts.report(&sweep.prepared, on_row);
+    // Said once for the whole sweep, however many revisions couldn't install their packages.
+    swept.notes = crate::runtime::install_notices(&runner.take_install_failures());
     Ok(swept)
 }
 

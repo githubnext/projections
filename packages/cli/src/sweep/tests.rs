@@ -147,7 +147,15 @@ fn merges_and_squashes_are_each_one_change_with_or_without_a_window() {
     ];
     assert_eq!(swept(super::changes(&runner, root, 20, None).unwrap()), expected, "--last");
     assert_eq!(
-        swept(super::changes(&runner, root, 20, Some("2000-01-01")).unwrap()),
+        swept(
+            super::changes(
+                &runner,
+                root,
+                20,
+                Some(&super::Window::resolve(&runner, root, "2000-01-01").unwrap())
+            )
+            .unwrap()
+        ),
         expected,
         "--since"
     );
@@ -634,13 +642,22 @@ fn a_window_is_swept_at_evenly_spaced_changes_newest_and_oldest_included() {
     assert_eq!(picked(101, 100).len(), 100);
 }
 
+/// The range of a sweep of the last `last` changes.
+#[cfg(unix)]
+fn range(last: usize) -> super::Range {
+    super::Range {
+        last,
+        ..Default::default()
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn recording_a_sweep_keeps_the_cache_private() {
     use std::os::unix::fs::PermissionsExt;
     let home = tempfile::tempdir().unwrap();
     let base = home.path().join("projections");
-    super::record_at(&base.join("sweeps").join("repository.json"), 20, None).unwrap();
+    super::range::record_at(&base.join("sweeps").join("repository.json"), &range(20)).unwrap();
     for directory in [&base, &base.join("sweeps")] {
         let mode = std::fs::metadata(directory).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o700, "{}", directory.display());
@@ -656,15 +673,16 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     let home = tempfile::tempdir().unwrap();
     let sweeps = home.path().join("projections").join("sweeps");
     let record = sweeps.join("repository.json");
-    super::record_at(&record, 20, None).unwrap();
+    super::range::record_at(&record, &range(20)).unwrap();
     // As a sweep under umask 002 left it before records were private.
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o775)).unwrap();
-    let error = format!("{:#}", super::record_at(&record, 50, None).unwrap_err());
+    let error = format!("{:#}", super::range::record_at(&record, &range(50)).unwrap_err());
     assert!(error.contains("Cannot record this sweep's range for `adopt`"), "{error}");
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
-    super::record_at(&record, 50, None).unwrap();
-    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50,"since":null}"#);
+    super::range::record_at(&record, &range(50)).unwrap();
+    let kept: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    assert_eq!(super::Range::from_json(&kept), Some(range(50)));
 }
 
 #[test]
@@ -891,4 +909,28 @@ fn a_picture_draws_the_items_of_either_side_once() {
     });
     assert_eq!(super::run::drawn(&comparison), 4);
     assert_eq!(super::run::drawn(&json!({})), 0);
+}
+
+#[test]
+fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
+    let cells = |range: std::ops::Range<usize>, status: &str| -> Vec<serde_json::Value> {
+        range
+            .map(|index| json!({"projection": "a", "before": format!("{index}"), "after": format!("{}", index + 1), "status": status}))
+            .collect()
+    };
+    let digests = [("a".to_owned(), "d".to_owned())];
+    let swept = super::Results::new(&digests, &cells(0..super::MAX_LAST, "unchanged"));
+    let adopted = super::Results::new(&digests, &cells(super::MAX_LAST - 1..super::MAX_LAST + 9, "changed"));
+    let kept = &swept.with(adopted).projections["a"].cells;
+    assert_eq!(kept.len(), super::MAX_LAST);
+    // What adopt swept is all there, the newest; the sweep's fill the rest.
+    assert_eq!(kept.values().filter(|cell| cell["status"] == "changed").count(), 10);
+    // Another definition's results are replaced, not joined.
+    let other = super::Results::new(&[("a".to_owned(), "e".to_owned())], &cells(0..1, "changed"));
+    assert_eq!(
+        super::Results::new(&digests, &cells(0..5, "unchanged")).with(other).projections["a"]
+            .cells
+            .len(),
+        1
+    );
 }

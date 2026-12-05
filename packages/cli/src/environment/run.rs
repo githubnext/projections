@@ -37,15 +37,24 @@ const PREPARE_VARIABLES: [&str; 16] = [
     "SSL_CERT_FILE",
 ];
 
-/// Where a directory's prepare runs are recorded: `prepare.json` and `logs/`.
+/// Where a directory's prepare runs are recorded: `prepare.json` and, unless
+/// they are kept elsewhere, `logs/`.
 #[derive(Clone, Debug)]
 pub struct Records {
     pub directory: PathBuf,
+    logs: PathBuf,
 }
 
 impl Records {
     pub fn new(directory: PathBuf) -> Self {
-        Self { directory }
+        let logs = directory.join("logs");
+        Self { directory, logs }
+    }
+
+    /// Records in `directory` whose logs are kept in `logs`: a fresh copy's
+    /// records are temporary, but the logs its failures name must outlive it.
+    pub fn with_logs(directory: PathBuf, logs: PathBuf) -> Self {
+        Self { directory, logs }
     }
 
     fn file(&self) -> PathBuf {
@@ -73,7 +82,7 @@ impl Records {
 
     /// The log a step's latest run wrote.
     pub fn log(&self, id: &str) -> PathBuf {
-        self.directory.join("logs").join(format!("{id}.log"))
+        self.logs.join(format!("{id}.log"))
     }
 }
 
@@ -239,31 +248,99 @@ pub fn prepare(
         }
         records.record(&step.id, record)?;
         if let Some(failure) = failure {
-            progress(json!({"step": step.id, "event": "failed", "error": failure, "log": log}));
             #[expect(
                 clippy::disallowed_methods,
-                reason = "the log's tail only adds to a failure already reported; an unreadable log adds nothing"
+                reason = "the log only adds to a failure already reported; an unreadable log adds nothing"
             )]
-            let tail = fs::read(&log)
-                .map(|bytes| {
-                    let text = String::from_utf8_lossy(&bytes).into_owned();
-                    let lines: Vec<&str> = text.lines().collect();
-                    lines[lines.len().saturating_sub(20)..].join("\n")
-                })
+            let mut said = fs::read(&log)
+                .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
                 .unwrap_or_default();
-            bail!(
-                "Prepare step {} ({}) failed: {failure}. Its log is {}{}",
-                step.id,
-                step.run.join(" "),
-                log.display(),
-                if tail.is_empty() { String::new() } else { format!(":\n{tail}") }
-            );
+            if said.trim().is_empty() {
+                // It never started (its program isn't on PATH, say), so it wrote nothing: the log says why instead.
+                said = format!("{failure}\n");
+                let _ = fs::write(&log, &said);
+            }
+            let failure = StepFailure {
+                id: step.id.clone(),
+                run: step.run.join(" "),
+                failure,
+                said: error_first(&said),
+                log: log.clone(),
+            };
+            progress(json!({"step": step.id, "event": "failed", "error": failure.failure, "said": failure.said, "log": log}));
+            return Err(failure.into());
         }
         progress(json!({"step": step.id, "event": "succeeded", "durationMs": duration}));
         outcomes.push(json!({"id": step.id, "key": key, "status": "succeeded",
             "durationMs": duration, "log": log}));
     }
     Ok(outcomes)
+}
+
+/// A prepare step that failed: which, how, what it said first about why, and its log.
+#[derive(Debug)]
+pub struct StepFailure {
+    pub id: String,
+    /// Its command, as one line.
+    pub run: String,
+    /// How it failed: `exited with exit status: 1`, a timeout, or why it couldn't start.
+    pub failure: String,
+    /// Its output's first error line and the lines after it ([`error_first`]).
+    pub said: Vec<String>,
+    pub log: PathBuf,
+}
+
+impl std::fmt::Display for StepFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "Prepare step {} ({}) failed: {}. Its log is {}",
+            self.id,
+            self.run,
+            self.failure,
+            self.log.display()
+        )?;
+        if !self.said.is_empty() {
+            write!(formatter, ":\n{}", self.said.join("\n"))?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for StepFailure {}
+
+/// Lines of a failed step's output shown after its first error line, at most.
+const CONTEXT_LINES: usize = 3;
+
+/// What a failed step said about why, error first: its first error line (`npm error …`, Yarn's
+/// `➤ YN0028: …`, `error …`, pnpm's `ERR_PNPM_…`, `fatal: …`) and the lines after it, skipping blank ones and npm's
+/// empty `npm error` lines; or, when no line reads as an error, its last lines. Installs print progress first and the
+/// cause later, then advice and a pointer to another log, so the first error is the one to show.
+pub fn error_first(output: &str) -> Vec<String> {
+    static ERROR: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?i)^(?:npm (?:error|err!)\s|error\b|err_pnpm_|fatal:|uncaught\b)|^➤ YN0*[1-9][0-9]*:|\berror(?:\s+[A-Z]+[0-9]+)?\s?:",
+        )
+        .expect("a valid pattern")
+    });
+    static NOISE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        // npm's bare `npm error` lines, its error code (the message follows) and its pointer to its own debug log.
+        regex::Regex::new(r"^npm (?:error|ERR!)(?:$|\s+code\s+\S+$|\s+A complete log of this run can be found in)")
+            .expect("a valid pattern")
+    });
+    let mut lines: Vec<&str> = output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !NOISE.is_match(line))
+        .collect();
+    lines.dedup();
+    match lines.iter().position(|line| ERROR.is_match(line)) {
+        Some(at) => lines[at..].iter().take(CONTEXT_LINES + 1).map(|line| (*line).to_owned()).collect(),
+        None => lines[lines.len().saturating_sub(CONTEXT_LINES + 1)..]
+            .iter()
+            .map(|line| (*line).to_owned())
+            .collect(),
+    }
 }
 
 /// Preparing runs repository code, which needs explicit trust.

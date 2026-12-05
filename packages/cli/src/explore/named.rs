@@ -77,8 +77,11 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
             inputs.get("package")
         ]));
     }
-    if id == super::go::EXTRACTOR {
+    if super::go::EXTRACTORS.contains(&id) {
         return Some(json!(super::go::module(inputs)));
+    }
+    if let Some(target) = super::lockfiles::target(id, inputs) {
+        return Some(json!(target));
     }
     let input = extractors::per_file_input(id)
         .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;

@@ -165,7 +165,10 @@
       "expect": {
         "full": true,
         "docsOnly": false,
-        "allBrowserJobs": true
+        "allBrowserJobs": true,
+        "jobs": {
+          "merge-queue": []
+        }
       }
     },
     {
@@ -176,7 +179,33 @@
         "full": true,
         "allBrowserJobs": true,
         "jobs": {
-          "actions-lock": true
+          "actions-lock": true,
+          "merge-queue": []
+        }
+      }
+    },
+    {
+      "name": "The merge queue runs its fast Linux subset alone: no macOS, Windows or WebKit job, and the CLI's browser suite in Chromium",
+      "files": [],
+      "events": ["merge_group"],
+      "expect": {
+        "full": false,
+        "docsOnly": false,
+        "browser": [],
+        "macos": [],
+        "jobs": {
+          "merge-queue": ["checks", "Node", "Rust", "Rust checks", "browser"],
+          "docs": false,
+          "public-product": [],
+          "verus": false,
+          "windows": false,
+          "windows-node": false,
+          "windows-integration": [],
+          "package": false,
+          "release-config": false,
+          "coverage": false,
+          "mutants-diff": false,
+          "actions-lock": false
         }
       }
     },

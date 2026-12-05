@@ -233,7 +233,9 @@ pub(crate) fn identifier<'a>(value: &'a Value, label: &str) -> Result<&'a str> {
     let value = text(value, label)?;
     ensure!(
         filename_safe(value, 100, true),
-        "{label} must be 1-100 filename-safe ASCII characters"
+        "{label} must be 1-100 filename-safe ASCII characters, but {:?} is {} characters",
+        value.chars().take(120).collect::<String>(),
+        value.chars().count()
     );
     Ok(value)
 }

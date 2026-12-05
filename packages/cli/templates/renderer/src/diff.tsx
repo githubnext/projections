@@ -1,8 +1,8 @@
 import {useMemo} from 'react'
-import {diffModel, formatValue, isChanged} from '@githubnext/projections/kit'
-import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList, ValueChange} from '@githubnext/projections/kit/react'
-import type {DiffRelationship} from '@githubnext/projections/kit'
-import type {RendererProps} from '@githubnext/projections/kit/react'
+import {diffModel, formatValue, isChanged} from '@githubnext/projections-sdk/kit'
+import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList, ValueChange} from '@githubnext/projections-sdk/kit/react'
+import type {DiffRelationship} from '@githubnext/projections-sdk/kit'
+import type {RendererProps} from '@githubnext/projections-sdk/kit/react'
 
 /**
  * Diff mode, the view a comparison opens in: one static picture of the union

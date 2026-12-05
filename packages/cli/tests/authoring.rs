@@ -274,11 +274,11 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     ));
     let path = ".github/projections/flags/renderer/package.json";
     let mut manifest = read(root, path);
-    manifest["dependencies"]["@githubnext/projections"] =
-        json!("https://github.com/githubnext/projections/releases/download/v9.9.9/githubnext-projections-9.9.9.tgz");
+    manifest["dependencies"]["@githubnext/projections-sdk"] =
+        json!("https://github.com/githubnext/projections/releases/download/v9.9.9/githubnext-projections-sdk-9.9.9.tgz");
     fs::write(root.join(path), manifest.to_string()).unwrap();
     let expected = format!(
-        ".github/projections/flags/renderer uses @githubnext/projections 9.9.9, but this projections is {}",
+        ".github/projections/flags/renderer uses @githubnext/projections-sdk 9.9.9, but this projections is {}",
         env!("CARGO_PKG_VERSION")
     );
 
@@ -302,13 +302,87 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
 
     // At this CLI's version, neither says anything.
     let version = env!("CARGO_PKG_VERSION");
-    manifest["dependencies"]["@githubnext/projections"] = json!(format!(
-        "https://github.com/githubnext/projections/releases/download/v{version}/githubnext-projections-{version}.tgz"
+    manifest["dependencies"]["@githubnext/projections-sdk"] = json!(format!(
+        "https://github.com/githubnext/projections/releases/download/v{version}/githubnext-projections-sdk-{version}.tgz"
     ));
     fs::write(root.join(path), manifest.to_string()).unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
     let items = doctor["projections"][0]["items"].as_array().unwrap();
     assert!(items.iter().all(|item| item["title"] != "Renderer package"), "{items:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src/App")).unwrap();
+    fs::write(root.join("src/App/App.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />\n").unwrap();
+    fs::write(
+        root.join("global.json"),
+        r#"{"sdk": {"version": "10.0.100", "rollForward": "latestFeature"}}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/app-api.json"),
+        r#"{"id": "app-api", "title": "App API", "extractor": "dotnet-public-api", "renderer": "api", "inputs": {"project": "src/App/App.csproj"}}"#,
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // Only SDK 11 is installed.
+    let tools = tempfile::tempdir().unwrap();
+    let dotnet = tools.path().join("dotnet");
+    fs::write(&dotnet, "#!/bin/sh\necho '11.0.100 [/opt/dotnet/sdk]'\n").unwrap();
+    fs::set_permissions(&dotnet, fs::Permissions::from_mode(0o755)).unwrap();
+    let path =
+        std::env::join_paths(std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())))
+            .unwrap();
+    let run = |args: &[&str]| -> Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PATH", &path)
+            .output()
+            .unwrap();
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    let missing = "pins .NET SDK 10.0.100 (rollForward latestFeature: 10.0.100 or a later 10.0 SDK)";
+
+    let doctor = run(&["doctor", "--json", "-p", "app-api"]);
+    assert_eq!(doctor["ok"], false, "{doctor}");
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let sdk = items
+        .iter()
+        .find(|item| item["title"] == ".NET SDK")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    assert_eq!(sdk["status"], "fail");
+    assert!(sdk["message"].as_str().unwrap().contains(missing), "{sdk}");
+    assert!(sdk["message"].as_str().unwrap().contains("has only 11.0.100"), "{sdk}");
+    assert!(sdk["message"].as_str().unwrap().starts_with("global.json pins"), "{sdk}");
+
+    let listed = run(&["explore", "--list", "--json"]);
+    let candidates = listed["candidates"].as_array().unwrap();
+    let api = candidates.iter().find(|item| item["extractor"] == "dotnet-public-api").unwrap();
+    assert_eq!(api["needs"][0]["kind"], "install", "{api}");
+    assert!(api["needs"][0]["message"].as_str().unwrap().contains(missing), "{api}");
+
+    // With an SDK it accepts, neither says anything.
+    fs::write(root.join("global.json"), r#"{"sdk": {"version": "11.0.100"}}"#).unwrap();
+    let doctor = run(&["doctor", "--json", "-p", "app-api"]);
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    assert!(items.iter().all(|item| item["title"] != ".NET SDK"), "{items:?}");
+    let listed = run(&["explore", "--list", "--json"]);
+    let api = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["extractor"] == "dotnet-public-api")
+        .unwrap();
+    assert!(api.get("needs").is_none(), "{api}");
 }
 
 #[test]
@@ -580,6 +654,7 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     assert!(ids.contains(&"prisma-schema"), "{ids:?}");
     // Fixtures describe other systems.
     assert!(!ids.contains(&"terraform-infrastructure"), "{ids:?}");
+    assert!(!ids.contains(&"terraform-modules"), "{ids:?}");
     // Demonstrations that apply to every repository are never proposed.
     assert!(!ids.contains(&"repository-map") && !ids.contains(&"code-statistics"), "{ids:?}");
     let prisma = candidates.iter().find(|item| item["id"] == "prisma-schema").unwrap();
@@ -614,6 +689,43 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
         .unwrap()
         .clone();
     assert_eq!(prisma["adopted"], "data");
+}
+
+#[test]
+fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("db")).unwrap();
+    fs::write(
+        root.join("db/structure.sql"),
+        "CREATE TABLE public.users (id bigint NOT NULL);\nALTER TABLE ONLY public.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let schema = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "rails-schema")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(schema["basis"]["examples"], json!(["db/structure.sql"]));
+    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_trials(vec![schema["definition"].clone()])
+        .unwrap();
+    let shown = runner.show("rails-schema", "HEAD", None).unwrap();
+    let ids: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entity| entity["id"].as_str().unwrap())
+        .collect();
+    assert!(
+        ids.contains(&"table:/users") && ids.contains(&"column:table%3A%2Fusers/id"),
+        "{ids:?}"
+    );
 }
 
 #[test]
@@ -655,6 +767,68 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
         json!(["GOMODCACHE", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE"]),
         "{mine}"
     );
+}
+
+#[test]
+fn explore_proposes_go_public_api_for_a_module_below_the_root() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("samples/golang-api")).unwrap();
+    fs::write(root.join("samples/golang-api/go.mod"), "module example.com/api\n\ngo 1.24\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let go = |root: &Path| -> Vec<Value> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["extractor"] == "go-public-api")
+            .cloned()
+            .collect()
+    };
+    let found = go(root);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["id"], "go-public-api-golang-api");
+    assert_eq!(found[0]["definition"]["inputs"], json!({"module": "samples/golang-api"}));
+    assert!(found[0]["adopted"].is_null());
+    succeed(cli(root, &["adopt", "go-public-api-golang-api", "--bookmarks", "0"]));
+    let written: Value =
+        serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api-golang-api.json")).unwrap()).unwrap();
+    assert_eq!(written["inputs"]["module"], "samples/golang-api");
+    assert_eq!(go(root)[0]["adopted"], "go-public-api-golang-api");
+}
+
+#[test]
+fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
+    let repo = repository(None);
+    let root = repo.path();
+    let deep = "src/installer/managed/Microsoft.NET.HostModel/templates/application-host/apphost-native/App.csproj";
+    for project in ["a/App.csproj", "b/App.csproj", deep] {
+        fs::create_dir_all(root.join(project).parent().unwrap()).unwrap();
+        fs::write(root.join(project), "<Project Sdk=\"Microsoft.NET.Sdk\" />\n").unwrap();
+    }
+    fs::create_dir_all(root.join("db")).unwrap();
+    fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n  name String\n}\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Name users"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let ids: Vec<&str> = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["id"].as_str())
+        .collect();
+    let long = *ids
+        .iter()
+        .find(|id| id.starts_with("dotnet-public-api-src-installer"))
+        .unwrap_or_else(|| panic!("{ids:?}"));
+    assert!(long.len() <= 100, "{long}");
+    // Trying another candidate sweeps with every candidate as a trial, the shortened one included.
+    succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--last", "1"]));
+    succeed(cli(root, &["adopt", long, "--dry-run", "--bookmarks", "0"]));
 }
 
 #[test]
@@ -703,6 +877,54 @@ fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_tree
     };
     assert_eq!(adopted("github-actions-jobs-ci"), "github-actions-jobs-ci");
     assert!(adopted("github-actions-jobs-release").is_null());
+}
+
+#[test]
+fn explore_proposes_generated_subjects_and_contexts_by_their_base_class() {
+    let repo = repository(None);
+    let root = repo.path();
+    // Rails marks the schema dump generated in every new application; it is still the schema rails-schema reads.
+    fs::create_dir_all(root.join("db")).unwrap();
+    fs::write(
+        root.join("db/schema.rb"),
+        "ActiveRecord::Schema[7.1].define(version: 1) do\n  create_table \"users\" do |t|\n  end\nend\n",
+    )
+    .unwrap();
+    // A context in a file not named *DbContext.cs.
+    fs::create_dir_all(root.join("src/Data")).unwrap();
+    fs::write(root.join("src/Data/Data.csproj"), "<Project />\n").unwrap();
+    fs::write(
+        root.join("src/Data/DatabaseContext.cs"),
+        "public class DatabaseContext(DbContextOptions<DatabaseContext> options) : DbContext(options) {}\n",
+    )
+    .unwrap();
+    fs::write(root.join("src/Data/Users.cs"), "public class Users {}\n").unwrap();
+    // Vendored code still proposes nothing, generated or not.
+    fs::create_dir_all(root.join("engines/upstream/db")).unwrap();
+    fs::write(root.join("engines/upstream/db/structure.sql"), "CREATE TABLE t (id int);\n").unwrap();
+    fs::write(
+        root.join(".gitattributes"),
+        "db/schema.rb linguist-generated\nengines/** linguist-vendored linguist-generated\n",
+    )
+    .unwrap();
+    // A scaffolding template's Xcode project proposes nothing: its name is an unrendered placeholder.
+    let template = root.join("templates/plugin/ios-xcode/tauri-plugin-{{ plugin_name }}.xcodeproj");
+    fs::create_dir_all(&template).unwrap();
+    fs::write(template.join("project.pbxproj"), "// !$*UTF8*$!\n{\n}\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap();
+    let by = |extractor: &str| candidates.iter().find(|item| item["extractor"] == extractor);
+    assert!(by("xcode-modules").is_none(), "{candidates:?}");
+    let schema = by("rails-schema").unwrap_or_else(|| panic!("{candidates:?}"));
+    assert_eq!(schema["basis"]["examples"], json!(["db/schema.rb"]));
+    assert_eq!(schema["basis"]["count"], 1);
+    let context = by("efcore-schema").unwrap_or_else(|| panic!("{candidates:?}"));
+    // Proposed per project (#416): the context's project is the example.
+    assert_eq!(context["basis"]["examples"], json!(["src/Data/Data.csproj"]));
+    assert_eq!(context["basis"]["count"], 1);
 }
 
 #[test]
@@ -1186,6 +1408,49 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
 }
 
 #[test]
+fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let schema = "model User {\n  id Int @id\n}\n";
+    fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "posts", 7, "Add posts", || {
+        fs::write(
+            root.join("prisma/schema.prisma"),
+            format!("{schema}model Post {{\n  id Int @id\n}}\n"),
+        )
+        .unwrap();
+    });
+    // A generated schema: far more models than a picture can show readably.
+    merge(root, "generated", 8, "Generate tables", || {
+        let generated: String = (0..250).map(|index| format!("model Table{index} {{\n  id Int @id\n}}\n")).collect();
+        let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
+        fs::write(root.join("prisma/schema.prisma"), format!("{current}{generated}")).unwrap();
+    });
+
+    let output = cli(root, &["adopt", "prisma-schema", "--bookmarks", "1", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    // The most-changed readable change is bookmarked instead.
+    assert_eq!(adopted["bookmarked"][0]["id"], "prisma-schema-pr-7", "{adopted}");
+    assert_eq!(adopted["bookmarked"].as_array().unwrap().len(), 1);
+    let skipped = &adopted["skipped"][0];
+    assert_eq!(
+        (
+            skipped["projection"].as_str(),
+            skipped["change"]["number"].as_u64(),
+            skipped["reason"].as_str()
+        ),
+        (Some("prisma-schema"), Some(8), Some("changes")),
+        "{adopted}"
+    );
+    assert!(skipped["changes"].as_u64().unwrap() > 200, "{adopted}");
+    assert!(stderr.contains("skipped #8 for prisma-schema: it changed "), "{stderr}");
+}
+
+#[test]
 fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     let repo = repository(None);
     let root = repo.path();
@@ -1208,6 +1473,7 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--json"]))).unwrap();
     assert_eq!(adopted["written"], true);
     assert_eq!(adopted["bookmarked"][0]["id"], "prisma-schema-pr-7");
+    assert!(adopted["skipped"].as_array().unwrap().is_empty(), "{adopted}");
     let definition = read(root, ".github/projections/prisma-schema.json");
     assert_eq!(definition["extractor"], "prisma-schema");
     // The bookmark runs like any other.
@@ -1259,10 +1525,11 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     .unwrap();
     let error = fail(cli(root, &["adopt", "dotnet-public-api", "--bookmarks", "0", "--dry-run"]));
     assert!(error.contains("already adopted"), "{error}");
-    // Explore's own candidates match the same way: with a DbContext and a root tsconfig.json present, so explore
-    // proposes efcore-schema and the TypeScript fallback, other projects' definitions don't block them.
+    // Explore's own candidates match the same way: with a DbContext in its project and a root tsconfig.json present,
+    // so explore proposes efcore-schema and the TypeScript fallback, other projects' definitions don't block them.
     fs::create_dir_all(root.join("src/App")).unwrap();
-    fs::write(root.join("src/App/AppDbContext.cs"), "class AppDbContext {}\n").unwrap();
+    fs::write(root.join("src/App/App.csproj"), "<Project />\n").unwrap();
+    fs::write(root.join("src/App/AppDbContext.cs"), "class AppDbContext : DbContext {}\n").unwrap();
     fs::write(root.join("tsconfig.json"), "{}\n").unwrap();
     fs::write(
         root.join(".github/projections/library.json"),

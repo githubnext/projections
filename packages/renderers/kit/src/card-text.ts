@@ -31,8 +31,8 @@ export function entityKindLine(kind: string): KindLineText {
 
 /**
  * Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
- * the advances (`textScale`, its size over 12). Advances are rounded up from monospace's 0.6 em and the sans fonts'
- * average, so text never needs more room than a card makes for it.
+ * the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
+ * Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
  */
 export const cardTextMetrics = {
   /** Space between a card's sides and its text. */
@@ -47,7 +47,7 @@ export const cardTextMetrics = {
   /** Space between the baselines of a label wrapped onto more lines (see `GraphCanvasProps.labelLines`). */
   labelLine: 16,
   /** Advance of a character of code (identifiers, versions, paths), of human text, and of a semibold label in sans. */
-  monoAdvance: 7.4,
+  monoAdvance: 7.5,
   proseAdvance: 6.6,
   labelAdvance: 7,
   /** Space between a kind line (and its note) and the detail at the card's right. */

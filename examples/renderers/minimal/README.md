@@ -25,8 +25,8 @@ A renderer is a static web bundle. The host loads its `index.html` into
 `<iframe sandbox="allow-scripts">` with a content security policy that forbids
 all network access (`connect-src 'none'`). The renderer and host talk only
 through `postMessage`, using the renderer SDK
-(`@githubnext/projections/renderer`, from the one npm package
-[`@githubnext/projections`](../../../packages/sdk/README.md)).
+(`@githubnext/projections-sdk/renderer`, from the one npm package
+[`@githubnext/projections-sdk`](../../../packages/sdk/README.md)).
 
 ## Walkthrough of `src/main.ts`
 
@@ -76,9 +76,9 @@ Give the root element `data-renderer="<name>"` and give selectable items
 npm run build --workspace @githubnext/projections-example-renderer-minimal
 ```
 
-`vite.config.ts` uses `rendererConfig` from `@githubnext/projections/vite`. It
-writes `dist/index.html`, one self-contained document with the script and styles
-inline and the renderer content security policy, and the `renderer.json`
+`vite.config.ts` uses `rendererConfig` from `@githubnext/projections-sdk/vite`.
+It writes `dist/index.html`, one self-contained document with the script and
+styles inline and the renderer content security policy, and the `renderer.json`
 manifest:
 
 ```json
@@ -103,12 +103,13 @@ PROJECTIONS_CLI=packages/cli/dist/projections node packages/sdk/dist/workbench.j
 ```
 
 In this repository the workbench runs from the SDK's build and the CLI's. In
-your own renderer, with `@githubnext/projections` installed and `projections` on
-`PATH`, it's `npx projections-renderer-workbench --fixtures . --renderer .`.
+your own renderer, with `@githubnext/projections-sdk` installed and
+`projections` on `PATH`, it's
+`npx projections-renderer-workbench --fixtures . --renderer .`.
 
 `browser/renderer.spec.ts` runs the built-in renderer checks on every scenario
-with `@githubnext/projections/testing`, plus one assertion of its own at exact
-painted frames:
+with `@githubnext/projections-sdk/testing`, plus one assertion of its own at
+exact painted frames:
 
 ```sh
 npm run test:browser --workspace @githubnext/projections-example-renderer-minimal
@@ -123,15 +124,15 @@ workflow template that runs the same tests in CI. See
 
 - Rename the package and change `name`, `title` and `handles` in
   `vite.config.ts`.
-- Import what you use from `@githubnext/projections/renderer`; a bundler leaves
-  out the rest, so the bundle stays small (this one is about 46 kB, 16 kB
+- Import what you use from `@githubnext/projections-sdk/renderer`; a bundler
+  leaves out the rest, so the bundle stays small (this one is about 46 kB, 16 kB
   gzipped): the client, protocol types, comparison helpers such as
   `presentComparison` and `createFrame` (for React, the `useRenderer` hook is in
-  `@githubnext/projections/renderer/react`). For most renderers, start from
+  `@githubnext/projections-sdk/renderer/react`). For most renderers, start from
   `projections init <id> --renderer custom` instead: the kit meets the host's
-  checks already. Its framework-free half (`@githubnext/projections/kit`, with
-  `/kit/base.css`) works here too: the comparison model, timeline, layout, diff
-  mode, change status and colors, without React.
+  checks already. Its framework-free half (`@githubnext/projections-sdk/kit`,
+  with `/kit/base.css`) works here too: the comparison model, timeline, layout,
+  diff mode, change status and colors, without React.
 - Style only with the theme's tokens (`var(--projections-…)`, as
   `src/styles.css` does): the renderer checks fail on a color, font size,
   spacing or radius that isn't one, in light or dark mode, and the build's style

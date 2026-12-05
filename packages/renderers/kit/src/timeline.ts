@@ -1,5 +1,5 @@
 /*
- * The step timeline lives in the renderer SDK (`@githubnext/projections/renderer`)
+ * The step timeline lives in the renderer SDK (`@githubnext/projections-sdk/renderer`)
  * so that renderers built without the kit follow comparison steps and the same
  * hold policy. The kit re-exports it unchanged.
  */

@@ -108,7 +108,7 @@ Next, before making the repository public:
 - Publish an Agent Plugins 1.0 plugin (bundling the skill with an `mcp.json`
   that runs `projections mcp`) and list it in a marketplace once the CLI is
   publicly installable.
-- Ship a renderer-authoring skill inside `@githubnext/projections` once npm
+- Ship a renderer-authoring skill inside `@githubnext/projections-sdk` once npm
   skill sync stabilizes.
 
 ## Open questions

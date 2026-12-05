@@ -1,0 +1,12 @@
+# A copy of deploy/protect-shadow.yaml that only observes; the first by path is kept.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: protect-shadow
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file

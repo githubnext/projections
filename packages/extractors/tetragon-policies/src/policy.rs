@@ -51,10 +51,44 @@ pub struct Model {
     pub subjects: BTreeMap<String, Value>,
     pub relationships: Vec<Value>,
     pub limitations: BTreeSet<String>,
-    pub identities: BTreeSet<String>,
+    /// Each policy's identity and the source that declared it.
+    pub identities: BTreeMap<String, String>,
     /// Each policy's workload scope, for agent and workload checks.
     pub scopes: Vec<(String, Workloads)>,
     pub sites: Vec<Site>,
+}
+
+impl Model {
+    /// An empty model to add one policy to, checking its identity against this
+    /// model's; [`Model::commit`] keeps it, dropping it discards the policy.
+    pub fn stage(&mut self) -> Model {
+        Model {
+            identities: std::mem::take(&mut self.identities),
+            ..Model::default()
+        }
+    }
+
+    /// Adds a staged policy's entities, hooks and the rest; [`add`] only
+    /// appends and inserts, so this is the same as adding it here.
+    pub fn commit(&mut self, staged: Model) {
+        self.identities = staged.identities;
+        self.entities.extend(staged.entities);
+        for (key, hook) in staged.hooks {
+            self.hooks.entry(key).or_insert(hook);
+        }
+        for (key, subject) in staged.subjects {
+            self.subjects.entry(key).or_insert(subject);
+        }
+        self.relationships.extend(staged.relationships);
+        self.limitations.extend(staged.limitations);
+        self.scopes.extend(staged.scopes);
+        self.sites.extend(staged.sites);
+    }
+
+    /// Discards a staged policy, keeping only the identities it borrowed.
+    pub fn discard(&mut self, staged: Model) {
+        self.identities = staged.identities;
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]

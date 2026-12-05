@@ -31,6 +31,7 @@ Every input is optional.
 | `hosted-url` |  | Origin of a hosted view of the uploaded artifact, such as https://projections.example, to link from the summary and the comment. Empty links none. |
 | `snapshots` |  | Projection IDs (separated by commas, spaces or newlines) to render as PNG snapshots, light and dark, with the real renderer in the runner's installed Chrome, Chromium or Edge (GitHub-hosted runners have Chrome). On pull requests both the merge base and the head are rendered. The images are uploaded as the <artifact-name>-snapshots artifact. Empty renders none. |
 | `browser` |  | Chrome, Chromium or Edge executable for snapshots. Empty finds one on PATH or in its usual install location. |
+| `browser-no-sandbox` | `false` | Draw snapshots with the browser's sandbox off, for a job that runs as root (in a container, say), where Chrome won't start with it. Custom renderers from the repository then run without the browser's process isolation, so turn it on only where the job itself is isolated. 'true' turns it off; anything else keeps it. |
 | `snapshots-commit` | `false` | On pushes to the default branch, commit the snapshots to snapshots-path, for example to embed them in a README. Skipped when they are unchanged or the branch moved on. Needs contents: write. |
 | `snapshots-path` | `.github/projections/snapshots` | Repository directory for committed snapshots (<id>.light.png and <id>.dark.png). |
 | `snapshots-commit-message` | `Update Projections snapshots` | Commit message for snapshots-commit. |

@@ -91,6 +91,7 @@ pub(super) async fn check(service: &Service, input: &Value) -> Answer {
         scenarios: strings("scenarios"),
         only: strings("checks"),
         browser: None,
+        sandbox: crate::browser::Sandbox::from_environment(),
         png: None,
         from: None,
         timeout: Duration::from_secs(60),

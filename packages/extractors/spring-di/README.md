@@ -16,8 +16,8 @@ for the
   "id": "beans",
   "extractor": "spring-di",
   "renderer": "dependency-injection",
-  "inputs": {"project": "services/orders"},
-  "execution": {"timeoutMs": 300000, "network": true}
+  "inputs": { "project": "services/orders" },
+  "execution": { "timeoutMs": 300000, "network": true }
 }
 ```
 
@@ -27,13 +27,16 @@ for the
 | `project` | The Spring Boot application's project directory (a Gradle project applying the `java` plugin, or a Maven module); default the repository root |
 | `build` | `gradle` or `maven`; default detected from `build.gradle(.kts)`/`settings.gradle(.kts)` or `pom.xml` |
 | `mainClass` | The main class; default the one `@SpringBootApplication` class with a `main` method in the project's own classes |
-| `profiles` | Spring profiles to activate (`spring.profiles.active`) |
-| `properties` | Extra Spring properties, name to value; they take precedence over the application's own configuration |
+| `profiles` | Spring profiles to activate (`spring.profiles.active`), including their profile-specific configuration files |
+| `properties` | Extra Spring properties, name to value; they take precedence over the application's own configuration and over the [properties spring-di sets](#without-services) |
 | `include` | `application` (default): beans defined in the application's packages, plus the beans they inject. `all`: every bean, including Spring's infrastructure |
 | `snapshot` | A pre-exported `architecture/v0` state to import instead (no trust or JDK needed) |
 
 Builds download dependencies the first time, as the project's own builds do, so
-grant `execution.network` and a generous `execution.timeoutMs`.
+grant `execution.network`. A build and a JVM start outlast the 30 seconds other
+extractors get, so `spring-di` runs for up to three minutes (180000 ms) unless
+the definition sets `execution.timeoutMs` (at most 300000); give a first run,
+which downloads dependencies, the most.
 
 ## How it works
 
@@ -44,7 +47,9 @@ Spring and no third-party Java code:
    `gradlew`, else `gradle` on PATH) runs `classes` through a first-party init
    script that redirects every project's build directory into a scratch
    directory. Maven (`mvnw`, else `mvn`) runs `process-classes` and
-   `dependency:build-classpath`; Maven writes `target/` as its own build would.
+   `dependency:build-classpath` with the runtime scope; Maven writes `target/`
+   as its own build would. Test dependencies (Testcontainers, Spring Boot's
+   Docker Compose support declared for tests) are never on the classpath.
    Dependencies resolve from the user's usual Gradle or Maven caches.
 2. **The helper** (`helper/`, about 1,000 lines of first-party Java) is compiled
    from source with the project's own `javac` against that classpath, so it uses
@@ -65,6 +70,46 @@ Spring and no third-party Java code:
    from their constructor, factory method and `@Autowired` members with the bean
    factory's own candidate selection, without creating them; those edges are
    `derived`, the recorded ones `authoritative`.
+
+### Without services
+
+The application starts without the services it would start or connect to, so
+extraction needs no Docker, database or broker. Only settings that keep every
+bean are changed, and a definition's `inputs.properties` overrides any of the
+properties (the extraction's `metadata.limitations` lists the ones it overrode):
+
+<!-- prettier-ignore -->
+| Turned off | How | The beans |
+| --- | --- | --- |
+| Spring Boot's Docker Compose support | `spring.docker.compose.enabled=false` | Unchanged, except the connection details Docker Compose would register for its running services |
+| Hibernate's schema management (create, update, validate or drop) | `spring.jpa.properties.hibernate.hbm2ddl.auto=none` and `spring.jpa.properties.jakarta.persistence.schema-generation.database.action=none` | Unchanged |
+| Flyway migrations, Liquibase changelogs and Spring Boot's SQL scripts (`schema.sql`, `data.sql`, and Spring Batch's, Session's, Quartz's and Integration's) | The recording bean factory creates each initializer with its dependencies but skips its initialization; `metadata.limitations` names the beans | Unchanged |
+| Kafka topic creation | `spring.kafka.admin.auto-create=false` | Unchanged |
+| Kafka, RabbitMQ and JMS message listeners, Kafka Streams, and the Quartz scheduler | `spring.kafka.listener.auto-startup`, `spring.kafka.streams.auto-startup`, `spring.rabbitmq.listener.{simple,direct,stream}.auto-startup`, `spring.jms.listener.auto-startup` and `spring.quartz.auto-startup` set to `false` | Unchanged; they are created but not started |
+
+Auto-configuration is never excluded: excluding the datasource, JPA, Flyway or
+Liquibase auto-configuration removes beans, and an application whose
+repositories need JPA no longer starts. On
+[spring-petclinic](https://github.com/spring-projects/spring-petclinic),
+excluding the datasource and JPA auto-configuration fails with
+`No qualifying bean of type 'OwnerRepository'`, while with the settings above
+its 1,011 entities and 820 relationships (`include: all`) are exactly those it
+has without them.
+
+This doesn't make extraction read-only. Every bean is still created and
+initialized, apart from the database initializers above, so an application that
+can reach a database or broker (through its configuration, a profile or
+`inputs.properties`) can still write to it while it starts. For example, Quartz
+with a JDBC job store (`spring.quartz.job-store-type=jdbc`) stores its jobs and
+triggers when its scheduler is created, even though the scheduler doesn't start.
+Extract against no services, or ones you can discard.
+
+When the application context can't start without a service anyway (a JPA
+application whose database Hibernate must reach to choose a dialect, or a bean
+that connects while it is created), extraction fails at once, saying which
+connection failed and what to set: a profile that uses an embedded database, the
+dialect (`spring.jpa.database-platform`), or properties that reach a running
+service.
 
 Running `main` and refreshing the context run application code (constructors,
 `@PostConstruct`, `@Bean` methods, auto-configuration), so the extractor
@@ -107,6 +152,11 @@ package by default).
 
 ## Limitations
 
+- The application starts without its services (see
+  [Without services](#without-services)); an application context that can't
+  start without one fails, as does one that reads its database while it starts,
+  since migrations and SQL scripts don't run. Initialization that reaches a
+  configured service can still write to it.
 - Web-only auto-configuration is absent (the context is not a web application
   context), so the composition shows the application's beans, not an embedded
   server's.
@@ -123,13 +173,16 @@ package by default).
 `tests/fixtures/app` is one sample application with a Gradle build on Spring
 Boot 4 and a Maven build on Spring Boot 3; the `after` overlay adds a service,
 makes a prototype bean a singleton and swaps the implementation a `@Bean` method
-returns. The opt-in native suite builds and runs both:
+returns. Its embedded H2 database has a `schema.sql` that fails if it runs, so
+the suite fails unless the script initializer is skipped. The opt-in native
+suite builds and runs both:
 
 ```sh
 PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-cli --test native_tools native_spring
 ```
 
-It passed on macOS arm64 with Temurin JDK 21.0.13, Gradle 9.8.2 and Maven 3.9.16
+It passed on macOS arm64 with Temurin JDK 21.0.13, Gradle 9.8.2 and Maven
+3.9.16, and on Linux x64 with Temurin JDK 27.0.1, Gradle 9.9.3 and Maven 3.9.11
 (Spring Boot 4.1.2 and 3.5.16). `tests/fixtures/spring.json` is the Gradle
 build's extraction, imported by the Rust tests.
 

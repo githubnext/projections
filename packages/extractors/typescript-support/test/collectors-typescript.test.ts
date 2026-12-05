@@ -1142,6 +1142,36 @@ test("errors outside the public API's declarations are recorded; ones in it, or 
     /src\/index\.ts:1: TS2322/u,
   )
 })
+test('an unresolved type TypeScript reports no error for is named, with where it is written', async t => {
+  // `skipLibCheck` skips declaration files, so the compiler reports nothing for these names.
+  const failure = collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': JSON.stringify({name: 'library', types: './index.d.ts'}),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+          include: ['index.d.ts', 'shape.d.ts'],
+        }),
+        'index.d.ts': [
+          'import type {Thing} from "not-installed";',
+          'export {shape} from "./shape.js";',
+          'export declare function make(options: Missing): {thing: Thing};',
+        ].join('\n'),
+        'shape.d.ts': 'export declare const shape: {inner: Gone};',
+      },
+      'typescript-public-api',
+    ),
+  )
+  await assert.rejects(failure, (error: Error) => {
+    assert.match(error.message, /TypeScript analysis failed/u)
+    assert.match(error.message, /Types the public API uses didn't resolve: .*\x60Missing\x60 \(index\.d\.ts:3\)/u)
+    assert.match(error.message, /\x60Thing\x60 \(index\.d\.ts:3\)/u)
+    // A re-exported declaration's is named where that declaration is written.
+    assert.match(error.message, /\x60Gone\x60 \(shape\.d\.ts:1\)/u)
+    return true
+  })
+})
 test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
   const context = await fixture(
     t,

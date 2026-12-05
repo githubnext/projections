@@ -543,3 +543,39 @@ export function escapeProse(text: string): string {
 export function codeSpan(text: string): string {
   return `\`${escapeProse(text)}\``
 }
+
+/**
+ * The documents the CLI prints with `--json` (or writes with `--output`), as their published schemas
+ * (`cli/<name>/v0.json`) type them.
+ */
+export type {
+  BatchResult,
+  Candidate,
+  CheckStep,
+  CliAdopt,
+  CliBatch,
+  CliCheck,
+  CliDiagnostic,
+  CliDoctor,
+  CliError,
+  CliErrorReport,
+  CliExplore,
+  CliExtractor,
+  CliExtractors,
+  CliList,
+  CliPrepare,
+  CliPullRequest,
+  CliScreenshot,
+  CliSweep,
+  CliValidation,
+  CliView,
+  CliWorkspaceClean,
+  CliWorkspaces,
+  EnvironmentReport,
+  ExtractorDescriptor,
+  InvalidDefinition,
+  SweepCell,
+  SweepChange,
+  SweepProjection,
+  Workspace,
+} from './typebox/cli.js'

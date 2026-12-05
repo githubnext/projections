@@ -122,7 +122,11 @@ the runtime validator together, so a hand-written type never stands in for a
 checked one.
 
 - **Published contracts** (`src/typebox`): the versioned documents listed above,
-  along with their `$id`s and reference pages.
+  along with their `$id`s and reference pages. They include every document the
+  CLI prints with `--json` or writes with `--output` (`cli/<name>/v0.json`, such
+  as `cli/sweep/v0.json` for `projections.sweep`), and
+  `packages/cli/test/json-output.test.mjs` validates the CLI's real output
+  against them, so a document's shape changes only with its schema.
 - **The local runner's API** (`src/runner`, exported as
   `@githubnext/projections-schemas/runner`): the responses from the Inspector
   service (`projections view` and [`serve --stdio`](runner/stdio-backend.md))

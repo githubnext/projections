@@ -169,6 +169,12 @@ export interface EntitySample {
   opacity: number
   paint: string
   text: string
+  /**
+   * The visible text of each part that states a change's status (`data-change-status`, or the kit's badges, status
+   * lines and tabs); also in `text`. `quiet-endpoints` reads a status word here as status, and one elsewhere in
+   * `text` as status only when the item's own ID, label and data don't hold it.
+   */
+  status?: string[]
   /** IDs of entity elements nested inside it (a unit's parts), whose emphasis it may show. */
   parts: string[]
   /**

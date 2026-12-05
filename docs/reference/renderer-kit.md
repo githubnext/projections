@@ -2494,9 +2494,10 @@ placingContext(model: ComparisonModel<Extraction>, changes: ReadonlySet<string>,
 ```
 
 What a subset canvas needs to place what a scope shows, beyond the host's scope: each changed entity's owner, and the
-containers of everything shown. An entity's owner is the one entity every relationship into it comes from, in either
-revision, whatever the relationship's kind (a command its flags', a table its columns'), so a changed part never
-floats without the item it belongs to; an entity many items point to (a package its dependents) has none. Containers
+containers of everything shown. An entity's owner, in either revision, is the one entity it is related to when that
+entity points to it, whatever the relationship's kind (a command its flags', a table its columns'), so a changed part
+never floats without the item it belongs to. An entity related to more than one (a package its dependents, a
+parameter a policy reads and a database uses) has none. Containers
 (`isContainment`) are followed transitively, in either revision. Returns the entity row IDs `shown` doesn't hold.
 
 ### `plainCategory`

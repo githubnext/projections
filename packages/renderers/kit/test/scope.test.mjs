@@ -221,23 +221,29 @@ test("a subset's changes bring their owner, whatever the relationship's kind, bu
         entity('command:build'),
         ...flags.map(([id]) => ({id, kind: 'flag', label: id})),
         entity('lib'),
+        entity('policy'),
+        entity('param'),
+        entity('db'),
         ...dependents.map(entity),
       ],
       [
         {id: 'deploy-force', kind: 'flag', from: 'command:deploy', to: 'flag:force'},
         {id: 'build-watch', kind: 'flag', from: 'command:build', to: 'flag:watch'},
         ...dependents.map(id => ({id: `${id}-lib`, kind: 'depends', from: id, to: 'lib'})),
+        // A parameter a policy reads, which a database uses: related to two, so neither owns it.
+        {id: 'reads', kind: 'reads', from: 'policy', to: 'param'},
+        {id: 'uses', kind: 'uses', from: 'param', to: 'db'},
       ],
     )
   const flags = [['flag:force'], ['flag:watch']]
   const modified = id => ({id, collection: 'entities', before: [id], after: [id], status: 'modified', correspondence: 'exact'})
   const all = comparisonModel(cli(flags, ['app', 'tool']), cli(flags, ['app', 'tool']), {
     protocolVersion: 0,
-    changes: [modified('flag:force'), modified('lib')],
-    steps: [{changes: ['flag:force', 'lib']}],
+    changes: [modified('flag:force'), modified('lib'), modified('param')],
+    steps: [{changes: ['flag:force', 'lib', 'param']}],
   })
-  const changes = new Set(['flag:force', 'lib'])
-  // The flag's command, through an unchanged `flag` relationship; `lib` has two dependents, so no owner.
+  const changes = new Set(['flag:force', 'lib', 'param'])
+  // The flag's command, through an unchanged `flag` relationship; `lib` has two dependents, and `param` two neighbours, so no owner.
   assert.deepEqual([...placingContext(all, changes, changes)], ['command:deploy'])
   const scoped = scopedModel(all, new Set([...changes, 'command:deploy'])).model
   assert.deepEqual(

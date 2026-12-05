@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "The Projections GitHub Action's dependency-free scripts (action.yml is at the repository root)",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
     "@githubnext/projections-cli": "0.3.3",

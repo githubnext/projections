@@ -106,6 +106,7 @@
     "limitations": [
       "Imports are read from the Swift sources' text: imports inside `#if` count whichever branch they're in (marked `conditional`), and `canImport` isn't evaluated."
     ],
+    "missingSources": [],
     "projects": [
       {
         "objectVersion": "77",

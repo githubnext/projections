@@ -130,7 +130,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     'Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off.',
   'status-text':
     'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
-  'quiet-endpoints': "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text.",
+  'quiet-endpoints':
+    "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless its own ID, label or data holds the word, as a route /Movies/Added does.",
   'pane-marks':
     "In each held pane of side by side or swipe, with highlighting, the pane marks only its side's changes: Before its removals and changes, After its additions and changes, so nothing in Before is marked added and nothing in After removed (in status words shown or said to assistive technology, edge or band). A changed card (taller than a chip or tag) carries its status the diff's way: its edge all the way round and the band behind its status words (and its tint) in one change hue, or all neutral when it holds changes; never a tinted band on a neutral edge, or a stripe beside the edge for one. Use the kit's `EntityCard` (or a graph card), which draws a pane so. Skipped for a renderer without side-by-side or swipe mode.",
   'content-top':
@@ -165,7 +166,7 @@ export const checkDescriptions: Record<CheckId, string> = {
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:
-    "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
+    "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap, and none sits less than 1.5px inside the frame of the unit holding it (a card edged on all four sides, or filled and rounded): inset chips from a card's border. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
   'repeated-headers':
     "A table's cells say what their headings don't. Fails when more than half of a table's cells (in a table with a row of column headings and a heading cell on each row) contain both their row's and their column's heading, as a matrix cell reading `windows-latest · TransparentCompiler` under and beside those headings does. Show a mark, or only what differs, instead.",
   'status-bands':

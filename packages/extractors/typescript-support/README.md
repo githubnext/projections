@@ -27,7 +27,9 @@ toolchain** and nothing else:
   (the TypeScript 6 API package published for this purpose); the helper uses it
   when `typescript` is 7 or newer. So does a project that has only the native
   compiler's preview package (`@typescript/native-preview`, `tsgo`) and no
-  `typescript`.
+  `typescript`. A `typescript` installed through an npm alias
+  (`"typescript": "npm:@typescript/typescript6@^6"`) is the aliased package, at
+  its own version.
 
 The helper imports only Node.js built-ins. Projections bundles no compiler and
 no npm packages, never installs dependencies, and never falls back to an

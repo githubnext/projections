@@ -64,6 +64,18 @@ export function useSelectable(): boolean {
   return use(Selectable)
 }
 
+export const DiffEmphasis = createContext<number | undefined>(undefined)
+
+/**
+ * In a static comparison, the diff or a held pane of side by side or swipe, the host's change emphasis (its
+ * highlighting: 1 unless turned off); undefined in an animated transition and a single extraction. A part that marks
+ * its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an unchanged card's
+ * emphasis is 0, yet a changed part inside it is still marked (in a held pane, only on its side).
+ */
+export function useDiffEmphasis(): number | undefined {
+  return use(DiffEmphasis)
+}
+
 export const FrameViewport = createContext<{width: number; height: number} | undefined>(undefined)
 
 /**

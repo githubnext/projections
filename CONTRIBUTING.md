@@ -267,10 +267,10 @@ the workflow's gating and every case. A rules change runs everything.
 To run everything on a pull request, add the `ci:full` label, then push or
 re-run the workflow so the plan sees it (**Run workflow** runs everything too).
 
-`ci-ok` is the single required check. It passes when `changes` succeeds and
-every other job either passes or is skipped by the plan; any failed, cancelled,
-or timed-out job fails it. `dollarlint` runs on every change, outside the plan;
-see below.
+`ci-ok`, the single required check, passes when `changes` succeeds and every
+other job passes or is skipped by the plan. A merge group in the
+[merge queue](docs/maintainers/ci-plan.md#the-merge-queue) runs the `queue` jobs
+alone, a fast subset. `dollarlint` runs on every change, outside the plan.
 
 ### Schemas for data files
 

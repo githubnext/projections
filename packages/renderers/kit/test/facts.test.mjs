@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {Chip, EntityCard, Fact, Facts, Field, Fields, HeldPane, ValueChange, ValueList, ValueMark} from '../dist/react.js'
+import {DiffEmphasis} from '../dist/react/shell/frame.js'
 import {plain} from './markup.mjs'
 
 const html = element => renderToStaticMarkup(element)
@@ -68,6 +69,33 @@ test('a value list follows the emphasis around it unless given its own, and can 
   assert.match(chips, /class="pk-chip" data-change="modified" data-chip-change="modified" style="--emphasis:0.5"/u)
   assert.match(chips, /pk-value-change/u)
   assert.match(chips, /data-projections-identifier/u)
+})
+
+test("in the diff a value list marks its items at the host's emphasis, even inside an unchanged card", () => {
+  const modified = [{key: 'a', label: 'b', was: 'a', change: 'modified'}]
+  // An unchanged card sets its emphasis to 0; the list sets the host's own, so its modified item is marked.
+  const inCard = html(
+    createElement(
+      DiffEmphasis,
+      {value: 1},
+      createElement('li', {className: 'pk-entity-card', style: {'--emphasis': 0}}, createElement(ValueList, {label: 'x', items: modified})),
+    ),
+  )
+  assert.match(inCard, /<ul class="pk-value-list"[^>]*style="--emphasis:1"/u)
+  assert.match(inCard, /data-change="removed"[\s\S]*data-change="added"/u)
+  // Highlighting off draws it plain; a list's own emphasis wins; chips take it too.
+  assert.match(
+    html(createElement(DiffEmphasis, {value: 0}, createElement(ValueList, {label: 'x', items: modified}))),
+    /style="--emphasis:0"/u,
+  )
+  assert.match(
+    html(createElement(DiffEmphasis, {value: 1}, createElement(ValueList, {label: 'x', emphasis: 0.5, items: modified}))),
+    /style="--emphasis:0.5"/u,
+  )
+  assert.match(
+    html(createElement(DiffEmphasis, {value: 1}, createElement(ValueList, {label: 'x', display: 'chips', items: modified}))),
+    /class="pk-chip" data-change="modified"[^>]*style="--emphasis:1"/u,
+  )
 })
 
 test('a selectable value is a part of its unit', () => {
@@ -178,4 +206,28 @@ test('a changed card is a change region in every mode: the diff, a transition an
   assert.match(removed, /class="pk-entity-card-foot"/u)
   assert.doesNotMatch(plain(removed), /Removed/u)
   assert.match(plain(card({status: 'removed'}, 'before')), /Removed/u)
+})
+
+test("a held pane marks a value list's items as the diff does, even inside an unchanged card, on its side only", () => {
+  const items = [
+    {key: 'a', label: 'b', was: 'a', change: 'modified'},
+    {key: 'c', label: 'c', change: 'added'},
+  ]
+  // The shell gives a held pane the host's emphasis, as it gives the diff; the card around the list is unchanged (0).
+  const inPane = pane =>
+    html(
+      createElement(
+        HeldPane,
+        {value: pane},
+        createElement(
+          DiffEmphasis,
+          {value: 1},
+          createElement('li', {className: 'pk-entity-card', style: {'--emphasis': 0}}, createElement(ValueList, {label: 'x', items})),
+        ),
+      ),
+    )
+  const before = inPane('before')
+  assert.match(before, /<ul class="pk-value-list"[^>]*style="--emphasis:1"/u)
+  assert.equal(plain(before), 'Modified: ac')
+  assert.equal(plain(inPane('after')), 'Modified: bAdded: c')
 })

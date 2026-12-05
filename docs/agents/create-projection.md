@@ -199,7 +199,8 @@ adopt.
    Nothing runs.
 2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json`,
    runs each candidate, and every projection already defined, on the last 20
-   merges into this branch (else commits; `--last N`), with the working
+   changes into this branch (its first-parent commits, each merge or squash
+   one change; `--last N`), with the working
    tree's definitions. The tool summarizes it per projection; the command's
    result lists the `changes` (pull request `number`, `title`, `before`,
    `after`), each projection's row (`status` `ready`, or `trust` when it runs
@@ -208,9 +209,11 @@ adopt.
    with `changes`, `steps` and `counts` by kind). Ready rows come best first,
    each with its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never) or `unknown` (fewer than four changes swept). A
+   more), `quiet` (never), `unknown` (fewer than four changes swept),
+   `partial` (failed on some changes, so not judged) or `failed` (failed on
+   every change); any failure is counted (`failed 13/20`). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. On a busy repository, the last 20 merges may span only hours, leaving every
+   action bump) and doesn't count as a change. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
@@ -471,7 +474,8 @@ in the examined revision, `request.checkout` where its dependencies are,
 files in the revision, project-relative), and
 `result(entities=..., relationships=...)` writes the extraction, items as lists
 with an `id` or as dicts keyed by ID, sorted, `graph/v0` unless
-`schema="..."`, with optional `metadata`, `volatile` and `missing_inputs`:
+`schema="..."`, with optional `metadata`, `volatile`, `presence` and
+`missing_inputs`:
 
 ```python
 from projections import request, result
@@ -495,7 +499,17 @@ import {request, result} from '@githubnext/projections-sdk/extractor'
 result({entities: {'service:payments': {kind: 'service', label: 'Payments'}}})
 ```
 
-In other languages, write the JSON above.
+When what the projection describes may not exist at a revision (a workflow,
+a manifest the revision predates), check it before reading it:
+`request.subject_exists("flags.yaml")` in Python,
+`request.subjectExists('flags.json')` in JavaScript, or `subject_matches` /
+`subjectMatches` for a glob. If none of the anchors you checked exists, return
+no items. `result()` then writes `presence: "absent"` with the path in
+`missingInputs`, and hosts show the subject as added or removed rather than
+empty. Don't fail, and don't return a bare empty extraction.
+
+In other languages, write the JSON above, with `"presence": "absent"` and the
+missing path in `missingInputs` when the subject doesn't exist.
 
 - `graph/v0`: entities and directed relationships between them; the general choice. Built-in extractors present it with `architecture`, `dependencies`, `file-packing`, `gallery`, `graph`, `text-diff`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/graph.md).

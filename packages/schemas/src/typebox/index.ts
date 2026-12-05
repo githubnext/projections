@@ -1,5 +1,6 @@
 import type {TSchema} from 'typebox'
 import * as bookmarks from './bookmarks.js'
+import {cliSchemaDocuments} from './cli.js'
 import * as comparison from './comparison.js'
 import * as comparatorFile from './comparator.js'
 import * as comparatorTests from './comparator-tests.js'
@@ -12,6 +13,7 @@ import * as renderer from './renderer.js'
 import * as scenarios from './scenarios.js'
 
 export * from './bookmarks.js'
+export * from './cli.js'
 export * from './comparison.js'
 export * from './comparator.js'
 export * from './comparator-tests.js'
@@ -48,4 +50,5 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'bookmarks', title: 'Projections bookmarks', schema: bookmarks.BookmarksSchema},
   {name: 'renderer', title: 'Projections renderer manifest', schema: renderer.RendererManifestSchema},
   ...domainSchemaDocuments,
+  ...cliSchemaDocuments,
 ]

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/pull-request/v0.json",
+  "title": "CLI pull request review",
+  "description": "A pull request reviewed without running its code, with the base's definitions (`projections pr --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "repository",
+    "number",
+    "url",
+    "base",
+    "head",
+    "mergeBase",
+    "fork",
+    "execution",
+    "definition",
+    "changedProjections",
+    "comparisons"
+  ],
+  "properties": {
+    "format": {"type": "string", "const": "projections.pull-request"},
+    "version": {"type": "number", "const": 0},
+    "repository": {"description": "`owner/name`.", "type": "string"},
+    "number": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "url": {"type": "string"},
+    "base": {"type": "string"},
+    "head": {"type": "string"},
+    "mergeBase": {"type": "string"},
+    "fork": {"type": "boolean"},
+    "execution": {"type": "string", "const": "untrusted"},
+    "definition": {"type": "string", "const": "base"},
+    "changedProjections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "notices"],
+        "properties": {
+          "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+          "notices": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "comparisons": {"$ref": "https://schemas.projections.githubnext.com/cli/batch/v0.json"}
+  }
+}

@@ -134,6 +134,16 @@ test('a graph whose routes into one card include some with their ends in line, w
   assert.equal(layout.routes.size, trunks.relationships.length)
 })
 
+test('a graph whose run lost its turn while its bundles took tracks, its hubs grown for their fan-in, lays out', async () => {
+  // 37 components and 170 requirements, each card as wide as the canvas sizes it (`data.width`, hubs grown, see
+  // `fanInWidths`): a run given a track it couldn't turn on went round the cards instead, and moving the trunks read the
+  // turn it no longer had.
+  const graph = JSON.parse(await readFile(new URL('fixtures/fan-in-trunks.json', import.meta.url), 'utf8'))
+  const nodes = graph.entities.map(node => ({...node, width: node.data.width}))
+  const layout = await layoutGraph(nodes, graph.relationships, {})
+  assert.equal(layout.routes.size, graph.relationships.length)
+})
+
 test('layout is deterministic: the same graph in any input order produces the same geometry', async () => {
   for (const graph of await scenarioGraphs()) {
     const shuffled = {
@@ -314,6 +324,27 @@ test('comparison layouts keep each relationship around the cards at Before, at A
       assert.deepEqual(layoutIssues(layout, edges, graph.options.orientation ?? 'vertical'), [], `${graph.name} layout ${index}`)
     }
   }
+})
+
+test('relationships a renderer draws differently between the same two cards leave from ports of their own', async () => {
+  // `api` both calls `queue` and publishes to it: in their kinds' colors, one route on the other would hide it.
+  const revision = extraction(
+    'graph/v0',
+    ['api', 'queue'].map(id => entity(id, 'service')),
+    [
+      relationship('calls', 'api', 'queue', 'calls'),
+      relationship('publishes', 'api', 'queue', 'publishes'),
+      relationship('reads', 'api', 'db', 'calls'),
+    ],
+  )
+  const starts = async drawn => {
+    const {diff} = await createGraphTransition(extractionModel(revision), [], {...(drawn ? {drawn} : {}), diffOnly: {}})
+    return new Map(diff.edges.map(edge => [edge.id, `${Math.round(edge.points[0].x)},${Math.round(edge.points[0].y)}`]))
+  }
+  const plain = await starts()
+  assert.equal(plain.get('calls'), plain.get('publishes'), 'drawn alike, they leave as one trunk')
+  const colored = await starts(edge => edge.kind)
+  assert.notEqual(colored.get('calls'), colored.get('publishes'))
 })
 
 test('extractions lay out once and never move', async () => {

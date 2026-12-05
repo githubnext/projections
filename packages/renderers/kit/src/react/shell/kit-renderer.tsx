@@ -12,6 +12,7 @@ import {
   PaintGate,
   Selectable,
   HeldPane,
+  DiffEmphasis,
   StageCover,
   StageInset,
   StageMaxHeight,
@@ -221,7 +222,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <HeldPane value={held}>{content()}</HeldPane>
+            <HeldPane value={held}>
+              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
+            </HeldPane>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>

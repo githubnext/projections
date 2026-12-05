@@ -94,12 +94,26 @@ pub fn collect(cx: &Context) -> Result<Value> {
         .map(|target| target.id.as_str())
         .collect();
     let unread: Vec<&Value> = found.iter().flat_map(|target| &target.unread).collect();
-    let mut metadata =
-        json!({"projects": described, "unresolvedModules": unnamed, "unresolved": graph.unresolved, "unreadSources": unread});
+    let missing: std::collections::BTreeSet<&String> = found.iter().flat_map(|target| &target.missing).collect();
+    let mut metadata = json!({
+        "projects": described, "unresolvedModules": unnamed, "unresolved": graph.unresolved, "unreadSources": unread,
+        "missingSources": missing,
+    });
     if imports {
-        metadata["limitations"] = json!([
-            "Imports are read from the Swift sources' text: imports inside `#if` count whichever branch they're in (marked `conditional`), and `canImport` isn't evaluated."
-        ]);
+        let mut limitations = vec![
+            "Imports are read from the Swift sources' text: imports inside `#if` count whichever branch they're in (marked `conditional`), and `canImport` isn't evaluated.".to_owned(),
+        ];
+        if !missing.is_empty() {
+            limitations.push(format!(
+                "{} Swift source{} the projects list {} in the revision (generated at build time, or ignored by Git), so {} imports aren't read; `missingSources` lists {}.",
+                missing.len(),
+                if missing.len() == 1 { "" } else { "s" },
+                if missing.len() == 1 { "isn't" } else { "aren't" },
+                if missing.len() == 1 { "its" } else { "their" },
+                if missing.len() == 1 { "it" } else { "them" },
+            ));
+        }
+        metadata["limitations"] = json!(limitations);
     }
     Ok(extraction("graph/v0", graph.entities, graph.relationships, Some(metadata)))
 }

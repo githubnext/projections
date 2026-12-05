@@ -2,11 +2,12 @@
 
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{
-    Context, Descriptor, Trust, array, extraction, input, key, object, path, percent, read_json, relationship, run, stable, strings, text,
-    unique_relationships,
+    Context, Descriptor, Trust, array, canonical, execute, extraction, input, key, object, parse_json, path, percent, read_json,
+    relationship, stable, strings, text, unique_relationships,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::Path;
 
 pub const ID: &str = "cargo-dependencies";
@@ -51,35 +52,21 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
             Some(json!({"source":"cargo metadata","effective":true})),
         ));
     }
+    let mut limitations = vec![json!(
+        "Cargo resolve includes target-specific dependency conditions; it is not a single-target build graph."
+    )];
     let model = if d["inputs"].get("metadataPath").is_some() {
         read_json(root, declared)?
     } else {
         let manifest = path(root, declared, false, false)?;
-        run(
+        let cargo = Cargo {
             cx,
             root,
-            vec![
-                input(d, "cargoPath", Some("cargo"))?.into(),
-                "metadata".into(),
-                "--format-version".into(),
-                "1".into(),
-                "--manifest-path".into(),
-                manifest.to_string_lossy().into_owned(),
-            ],
-            None,
-            // Never a toolchain install mid-extraction (a pinned `rust-toolchain.toml`'s, say): concurrent extractions
-            // would each start one into whatever rustup home they find, and race.
-            BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]),
-        )
-        .map_err(|error| {
-            if format!("{error:#}").contains("is not installed") {
-                error.context(
-                    "cargo-dependencies uses an installed rustup toolchain and never installs one: install the toolchain the project pins with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory",
-                )
-            } else {
-                error
-            }
-        })?
+            program: input(d, "cargoPath", Some("cargo"))?,
+        };
+        let (model, limitation) = resolve(&cargo, &manifest)?;
+        limitations.extend(limitation.map(Value::from));
+        model
     };
     ensure!(model["version"] == 1, "Unsupported Cargo metadata version; expected version 1");
     let workspace = text(&model["workspace_root"], "workspace_root")?;
@@ -168,11 +155,139 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
         "graph/v0",
         nodes,
         unique_relationships(edges),
-        Some(json!({
-            "source":"cargo metadata","effective":true,
-            "limitations":["Cargo resolve includes target-specific dependency conditions; it is not a single-target build graph."]
-        })),
+        Some(json!({"source":"cargo metadata","effective":true,"limitations":limitations})),
     ))
+}
+
+/// The Cargo executable, run in `root` without installing a toolchain.
+struct Cargo<'a> {
+    cx: &'a Context,
+    root: &'a Path,
+    program: &'a str,
+}
+
+impl Cargo<'_> {
+    fn run(&self, arguments: &[&str]) -> Result<String> {
+        let argv = std::iter::once(self.program)
+            .chain(arguments.iter().copied())
+            .map(str::to_owned)
+            .collect();
+        // Never a toolchain install mid-extraction (a pinned `rust-toolchain.toml`'s, say): concurrent extractions
+        // would each start one into whatever rustup home they find, and race.
+        let environment = BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]);
+        execute(self.cx, self.root, argv, None, environment, true).map_err(|error| {
+            if format!("{error:#}").contains("is not installed") {
+                error.context(
+                    "cargo-dependencies uses an installed rustup toolchain and never installs one: install the toolchain the project pins with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory",
+                )
+            } else {
+                error
+            }
+        })
+    }
+
+    fn json(&self, arguments: &[&str]) -> Result<Value> {
+        parse_json(&self.run(arguments)?).context("Extractor tool did not produce valid JSON")
+    }
+}
+
+/// The Cargo release that reads `resolver.lockfile-path`, stable since 1.97.
+const LOCKFILE_PATH_SINCE: (u64, u64) = (1, 97);
+
+/// `cargo --version`'s `(major, minor)`: `cargo 1.97.1 (c980f4866 2026-06-30)`.
+fn cargo_release(version: &str) -> Option<(u64, u64)> {
+    let mut parts = version.split_whitespace().nth(1)?.split(['.', '-']);
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+}
+
+/// Cargo's resolved metadata for `manifest`, a function of the revision: Cargo
+/// reads the workspace's `Cargo.lock` only when the revision holds it, never one
+/// Git ignores (a developer's, in place, or one an earlier extraction left in a
+/// reused workspace). From Cargo 1.97 it resolves against a scratch copy, so the
+/// checkout is never written either. Returns a limitation when the result also
+/// depends on the registry at extraction time.
+fn resolve(cargo: &Cargo, manifest: &Path) -> Result<(Value, Option<String>)> {
+    let manifest_arg = manifest.to_string_lossy().into_owned();
+    let release = cargo_release(&cargo.run(&["--version"])?);
+    let located = cargo.json(&[
+        "locate-project",
+        "--workspace",
+        "--message-format",
+        "json",
+        "--manifest-path",
+        &manifest_arg,
+    ])?;
+    let workspace = Path::new(text(&located["root"], "locate-project root")?)
+        .parent()
+        .context("Cargo located a workspace manifest without a directory")?;
+    let on_disk = workspace.join("Cargo.lock");
+    let tracked = revision_lockfile(cargo.cx, workspace)?;
+    let mut metadata = vec!["metadata", "--format-version", "1", "--manifest-path", &manifest_arg];
+    let unlocked = "This revision has no Cargo.lock, so Cargo chose each version from the registry as it was at extraction time.";
+    if release.is_some_and(|release| release >= LOCKFILE_PATH_SINCE) {
+        let scratch = tempfile::Builder::new().prefix("projections-cargo-lock-").tempdir()?;
+        let lockfile = scratch.path().join("Cargo.lock");
+        let seed = match &tracked {
+            Some(_) => Some(fs::read(&on_disk).with_context(|| format!("Cannot read {}", on_disk.display()))?),
+            None => None,
+        };
+        if let Some(seed) = &seed {
+            fs::write(&lockfile, seed)?;
+        }
+        let setting = format!(
+            "resolver.lockfile-path={}",
+            serde_json::to_string(lockfile.to_str().context("Non-UTF-8 temporary directory")?)?
+        );
+        metadata.extend(["--config", &setting]);
+        let model = cargo.json(&metadata)?;
+        let limitation = match (&tracked, seed) {
+            (None, _) => Some(unlocked.to_owned()),
+            (Some(path), Some(seed)) if fs::read(&lockfile).ok().as_ref() != Some(&seed) => Some(format!(
+                "{path} doesn't match its manifests at this revision; Cargo updated a copy, choosing the versions it had to from the registry as it was at extraction time."
+            )),
+            _ => None,
+        };
+        return Ok((model, limitation));
+    }
+    // An older Cargo reads and writes the workspace's own lockfile.
+    if tracked.is_some() {
+        return Ok((cargo.json(&metadata)?, None));
+    }
+    let leftover = on_disk.exists();
+    if leftover && cargo.cx.mode() != "in-place" {
+        // A lockfile Git ignores in a copy Projections owns is left from an earlier extraction.
+        fs::remove_file(&on_disk).with_context(|| format!("Cannot remove {}", on_disk.display()))?;
+    }
+    let model = cargo.json(&metadata);
+    if !leftover || cargo.cx.mode() != "in-place" {
+        // Cargo wrote it; no later extraction should read it.
+        let _ = fs::remove_file(&on_disk);
+    }
+    let limitation = if leftover && cargo.cx.mode() == "in-place" {
+        "Approximate: this revision has no Cargo.lock, but Cargo older than 1.97 read the one Git ignores in the working tree, so versions follow it rather than the revision; Cargo 1.97 or later resolves without it."
+    } else {
+        unlocked
+    };
+    Ok((model?, Some(limitation.to_owned())))
+}
+
+/// The repository-relative path of `workspace`'s `Cargo.lock` when the examined
+/// revision holds it: a file Git lists there (not one it ignores) in the scope.
+fn revision_lockfile(cx: &Context, workspace: &Path) -> Result<Option<String>> {
+    let Some(repository) = cx.repository_root() else {
+        return Ok(None);
+    };
+    let workspace = canonical(workspace).with_context(|| format!("Cannot resolve {}", workspace.display()))?;
+    let Ok(relative) = workspace.strip_prefix(repository) else {
+        return Ok(None);
+    };
+    let mut parts: Vec<String> = relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    parts.push("Cargo.lock".into());
+    let lockfile = parts.join("/");
+    Ok(cx.repository_files()?.binary_search(&lockfile).is_ok().then_some(lockfile))
 }
 
 /// Where a package comes from, without what selects its version: a Git source's
@@ -194,9 +309,6 @@ fn compatible_line(version: &str) -> String {
     }
 }
 
-/// Stable package IDs that leave the version out, so a version bump is one
-/// modified package. Packages that resolve to several versions at once are told
-/// apart by their semver-compatible line, then by their full version.
 /// One resolved package. `place` is a local package's workspace-relative directory.
 struct Package<'a> {
     id: &'a str,
@@ -221,33 +333,40 @@ fn workspace_relative(workspace: &str, directory: &Path) -> String {
     if parts.is_empty() { ".".into() } else { parts.join("/") }
 }
 
+/// Stable package IDs, a function of each package alone: its name, its source
+/// without a Git revision, and the semver-compatible line Cargo unifies versions
+/// within (`@1`, `@0.4`), so a compatible update is one modified package and the
+/// ID never depends on which other versions the graph holds. A new major line is
+/// another package, as it is to Cargo. Two resolved versions of one line (from
+/// two Git revisions) are told apart by their full version. Local packages are
+/// identified by name, and by their directory when several share it.
 fn package_identities(packages: &[Package]) -> Result<Vec<String>> {
     let base = |p: &Package| key(&["cargo", p.name, source_identity(p.source)]);
+    let line = |p: &Package| format!("{}@{}", base(p), percent(&compatible_line(p.version)));
     let mut groups: BTreeMap<String, usize> = BTreeMap::new();
     for package in packages {
-        *groups.entry(base(package)).or_default() += 1;
+        let group = if package.source == "local" { base(package) } else { line(package) };
+        *groups.entry(group).or_default() += 1;
     }
-    let lines: BTreeMap<String, BTreeSet<String>> =
-        packages
-            .iter()
-            .filter(|p| groups[&base(p)] > 1)
-            .fold(BTreeMap::new(), |mut lines, p| {
-                lines.entry(base(p)).or_default().insert(compatible_line(p.version));
-                lines
-            });
     let mut seen = BTreeSet::new();
     let mut result = vec![];
     for package @ Package { name, version, source, .. } in packages {
-        let id = base(package);
-        let id = match lines.get(&id) {
-            None => id,
+        let id = if *source == "local" {
+            let id = base(package);
             // Local packages that share a name are told apart by where they live,
             // which, unlike their versions, is how the workspace distinguishes them.
-            Some(_) if *source == "local" => format!("{id}@{}", percent(&package.place)),
-            Some(distinct) if distinct.len() == groups[&id] => {
-                format!("{id}@{}", percent(&compatible_line(version)))
+            if groups[&id] > 1 {
+                format!("{id}@{}", percent(&package.place))
+            } else {
+                id
             }
-            Some(_) => format!("{id}@{}", percent(version)),
+        } else {
+            let id = line(package);
+            if groups[&id] > 1 {
+                format!("{}@{}", base(package), percent(version))
+            } else {
+                id
+            }
         };
         ensure!(
             seen.insert(id.clone()),
@@ -283,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn ids_leave_out_versions_and_git_revisions() {
+    fn ids_leave_out_git_revisions_and_keep_the_compatible_line_whatever_else_resolved() {
         let crates = "registry+https://github.com/rust-lang/crates.io-index";
         let ids = package_identities(&[
             pkg("serde", "1.0.200", crates),
@@ -299,17 +418,19 @@ mod tests {
         assert_eq!(
             ids,
             [
-                format!("cargo:serde:{registry}"),
+                format!("cargo:serde:{registry}@1"),
                 format!("cargo:syn:{registry}@1"),
                 format!("cargo:syn:{registry}@2"),
                 format!("cargo:rand:{registry}@0.8"),
                 format!("cargo:rand:{registry}@0.9"),
-                format!("cargo:tool:{}", percent("git+https://github.com/o/tool")),
+                format!("cargo:tool:{}@0.1", percent("git+https://github.com/o/tool")),
                 "cargo:app:local".to_owned(),
             ]
         );
-        let bumped = package_identities(&[pkg("serde", "2.0.0", crates)]).unwrap();
-        assert_eq!(bumped[0], ids[0]);
+        // A compatible update keeps the ID, and so does a second line appearing or going.
+        assert_eq!(package_identities(&[pkg("serde", "1.0.210", crates)]).unwrap()[0], ids[0]);
+        assert_eq!(package_identities(&[pkg("syn", "2.0.61", crates)]).unwrap()[0], ids[2]);
+        assert_eq!(package_identities(&[pkg("rand", "0.8.5", crates)]).unwrap()[0], ids[3]);
         let same_line = package_identities(&[
             pkg("x", "1.0.0", "git+https://e/x?rev=1#1"),
             pkg("x", "1.2.0", "git+https://e/x?rev=2#2"),
@@ -339,6 +460,63 @@ mod tests {
         assert_eq!(workspace_relative("/w", Path::new("/w/crates/a")), "crates/a");
         assert_eq!(workspace_relative("/w", Path::new("/w")), ".");
         assert_eq!(workspace_relative("/w/ws", Path::new("/w/vendor/x")), "../vendor/x");
+    }
+
+    /// Runs the extractor on `root` holding `files` with a stand-in Cargo of `version`,
+    /// returning the lockfile Cargo was pointed at, if any, as it was when Cargo ran.
+    fn lockfile_seen(root: &Path, files: &[&str], version: &str) -> (Option<Option<String>>, Value) {
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let recorded = seen.clone();
+        let (workspace, version) = (root.to_string_lossy().into_owned(), version.to_owned());
+        let cx = projections_extractor_sdk::testing::trusted(root, json!({"id": "deps", "extractor": "cargo-dependencies"}))
+            .with_files(files.iter().map(|file| (*file).to_owned()).collect())
+            .with_tools(move |call| {
+                let stdout = match call.argv[1].as_str() {
+                    "--version" => version.clone(),
+                    "locate-project" => json!({"root": format!("{workspace}/Cargo.toml")}).to_string(),
+                    _ => {
+                        let setting = call.argv.iter().find_map(|argument| argument.strip_prefix("resolver.lockfile-path="));
+                        *recorded.lock().unwrap() = Some(setting.map(|setting| {
+                            let lockfile: String = serde_json::from_str(setting).unwrap();
+                            std::fs::read_to_string(lockfile).unwrap_or_else(|_| "absent".into())
+                        }));
+                        json!({"version": 1, "workspace_root": workspace, "packages": [], "workspace_members": [], "resolve": {"nodes": []}})
+                            .to_string()
+                    }
+                };
+                Ok(projections_extractor_sdk::Output { stdout, stderr: String::new() })
+            });
+        let extraction = collect(&cx).unwrap();
+        let seen = seen.lock().unwrap().clone();
+        (seen, extraction)
+    }
+
+    #[test]
+    fn cargo_reads_only_the_lockfile_the_revision_holds() {
+        let scratch = tempfile::tempdir().unwrap();
+        let root = canonical(scratch.path()).unwrap();
+        std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"fixture\"\n").unwrap();
+        std::fs::write(root.join("Cargo.lock"), "# locked\n").unwrap();
+        let limitations = |extraction: &Value| extraction["metadata"]["limitations"].to_string();
+        // A tracked lockfile: Cargo 1.97 resolves against a copy of it, so the checkout is never written.
+        let (seen, extraction) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.97.1 (c980f4866 2026-06-30)");
+        assert_eq!(seen, Some(Some("# locked\n".into())));
+        assert!(!limitations(&extraction).contains("registry"), "{extraction}");
+        // One Git ignores (a developer's, or an earlier extraction's): Cargo resolves without it.
+        let (seen, extraction) = lockfile_seen(&root, &["Cargo.toml"], "cargo 1.97.1 (c980f4866 2026-06-30)");
+        assert_eq!(seen, Some(Some("absent".into())));
+        assert!(limitations(&extraction).contains("has no Cargo.lock"), "{extraction}");
+        assert_eq!(std::fs::read_to_string(root.join("Cargo.lock")).unwrap(), "# locked\n");
+        // An older Cargo reads the workspace's own: a tracked one is the revision's...
+        let (seen, _) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)");
+        assert_eq!(seen, Some(None));
+        assert!(root.join("Cargo.lock").exists());
+        // ...and an ignored one in a copy Projections owns is left over, so it's removed first.
+        let (seen, extraction) = lockfile_seen(&root, &["Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)");
+        assert_eq!(seen, Some(None));
+        assert!(!root.join("Cargo.lock").exists());
+        assert!(limitations(&extraction).contains("has no Cargo.lock"), "{extraction}");
+        assert_eq!(cargo_release("cargo 1.100.0-nightly (abc 2027-01-01)"), Some((1, 100)));
     }
 
     #[test]

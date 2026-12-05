@@ -45,11 +45,21 @@ export function corridorAttempt(ctx: RoutingContext, segment: Segment, own: read
   const others = ctx
     .sharingAnEnd(segment)
     .flatMap(other => (other !== segment && other.route && other.end ? [{segment: other, route: other.route, end: other.end}] : []))
-  // Other routes' runs across the layers, which this one's runs keep a track away from.
-  const runs = ctx.all().flatMap(other => (other !== segment && other.route ? crossRuns(other.route) : []))
+  // Other routes' runs across the layers, which this one's runs keep a track away from; except, before the next layer,
+  // those of routes leaving this one's port (drawn alike, as ports are), which leave the same way as one trunk.
+  const firstFace = ctx.firstGap(segment.from)
+  const runs = ctx.all().flatMap(other => {
+    if (other === segment || !other.route) return []
+    const mate = Math.hypot(other.start.x - start.x, other.start.y - start.y) < 0.5
+    return crossRuns(other.route).map(run => ({
+      ...run,
+      trunk: mate && run.along < firstFace ? Math.sign((run.low + run.high) / 2 - across(start)) : 0,
+    }))
+  })
   const crowded = (position: number, from: number, to: number) =>
     runs.filter(
       run =>
+        (run.trunk === 0 || run.trunk !== Math.sign(to - from) || from !== across(start)) &&
         Math.abs(run.along - position) < trackSpacing - 0.01 &&
         Math.min(run.high, Math.max(from, to)) - Math.max(run.low, Math.min(from, to)) > 2,
     ).length

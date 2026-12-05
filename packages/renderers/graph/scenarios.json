@@ -665,6 +665,14 @@
       }
     },
     {
+      "renderer": "dag",
+      "id": "parallel-jobs",
+      "title": "Trade one of 22 parallel jobs",
+      "description": "A CI pipeline of 22 jobs that all start on push, and four gate jobs that each need up to five of them, drops its Python 3.9 tests for Python 3.14 tests, which release now needs too. The jobs wrap into rows six wide rather than one row thousands of pixels across, each keeping its cell in both revisions.",
+      "before": "fixtures/parallel-jobs-before.json",
+      "after": "fixtures/parallel-jobs-after.json"
+    },
+    {
       "renderer": "architecture",
       "id": "platform-worker",
       "title": "Platform gains a worker",

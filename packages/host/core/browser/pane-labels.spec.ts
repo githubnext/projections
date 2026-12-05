@@ -355,3 +355,43 @@ test('a chip measures itself again when a font loads after it was laid out', asy
     })
     .toBe(true)
 })
+
+for (const [arrangement, width] of [
+  ['stacked', 390],
+  ['columns', 801],
+] as const) {
+  test(`${arrangement} panes sharing an odd number of pixels each start on a whole pixel, and so do their chips`, async ({page}) => {
+    await page.setViewportSize({width, height: 900})
+    await page.goto(story('harness-default-ui--core-only', 'paneLabels=chips&fill'))
+    await expect(page.getByLabel('Custom status')).toHaveText('ready')
+    // An odd height for stacked panes to share.
+    await page.locator('.core-fill').evaluate(element => {
+      if (element instanceof HTMLElement) element.style.height = '521px'
+    })
+    await expect(page.locator('.ph-panes[data-stacked]')).toHaveCount(arrangement === 'stacked' ? 1 : 0)
+    const body = page.locator('.ph-stage-body')
+    const size = await body.boundingBox()
+    if (!size) throw new Error('The stage has no box')
+    expect(arrangement === 'stacked' ? size.height % 2 : size.width % 2, JSON.stringify(size)).toBe(1)
+    // Each pane starts a whole number of pixels into the stage, so both chips need the same nudge (the stage's own).
+    await expect
+      .poll(() =>
+        body.evaluate(element => {
+          const stage = element.getBoundingClientRect()
+          const panes = [...element.querySelectorAll('section[data-side]')].map(section => {
+            const box = section.getBoundingClientRect()
+            return {left: (box.left - stage.left) % 1, top: (box.top - stage.top) % 1}
+          })
+          const nudges = new Set([...element.querySelectorAll<HTMLElement>('[data-pane-chip]')].map(chip => chip.style.translate))
+          return {panes, nudges: nudges.size}
+        }),
+      )
+      .toEqual({
+        panes: [
+          {left: 0, top: 0},
+          {left: 0, top: 0},
+        ],
+        nudges: 1,
+      })
+  })
+}

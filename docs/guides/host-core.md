@@ -133,9 +133,9 @@ Pass `legend={false}` to render `projection.legend` yourself, or reuse
 `ProjectionLegend`.
 
 **Filling a container.** Pass `fill` so the stage fills its container's definite
-height; side-by-side panes share that height (stacking on narrow widths) and
-frames scroll internally rather than expanding to the renderer's reported
-height.
+height; side-by-side panes share that height (stacking on narrow widths), split
+on whole pixels, and frames scroll internally rather than expanding to the
+renderer's reported height.
 
 Because the stage is styled inline with theme tokens, the core needs no
 stylesheet. You supply revision labels from the consumer and choose how they

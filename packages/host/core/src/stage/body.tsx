@@ -217,7 +217,7 @@ export function StageBody({
   const position = projection.swipePosition
   const percent = `${Math.round(position * 1000) / 10}%`
   const set = projection.setSwipePosition
-  const {sectionStyle, sectionClass, bodyStyle} = stageLayout({mode, fill, stacked, percent, paneEdge, bleed})
+  const {sectionStyle, sectionClass, bodyStyle} = stageLayout({mode, fill, stacked, percent, paneEdge, bleed, size: {width, height}})
 
   // Keys keep the after section (and its frame) in place when the before section and mode extras come and go.
   return (

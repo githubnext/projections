@@ -307,14 +307,16 @@ card order and alignment. Transitions reuse the union's gap across every step
 
 Converging routes are prevented from crossing: one turns earlier or later in its
 band, shifts to a later gap, or routes around via a card corridor or ELK's
-course. Corridors are re-solved after sibling moves, crossing trunks swap runs,
-and ports swap only as a last resort; routes leaving the same card never cross
-either (`routesCross` and `routeCrossings` treat routes sharing a start or end
-point as touching only there). A card with one incoming route that cannot arrive
-straight takes it at the center. `GraphLayout.ports` stores each edge's ports
-and, for a single S, its band and track (`RoutePorts`), while `tidyRoute` strips
-floating-point slivers. Diff mode renders its union layout with the same routing
-pipeline.
+course. Corridor routes leaving one port the same way jog as one trunk, as
+direct routes do, so routes drawn differently out of the same card keep tracks
+of their own. Corridors are re-solved after sibling moves, crossing trunks swap
+runs, and ports swap only as a last resort; routes leaving the same card never
+cross either (`routesCross` and `routeCrossings` treat routes sharing a start or
+end point as touching only there). A card with one incoming route that cannot
+arrive straight takes it at the center. `GraphLayout.ports` stores each edge's
+ports and, for a single S, its band and track (`RoutePorts`), while `tidyRoute`
+strips floating-point slivers. Diff mode renders its union layout with the same
+routing pipeline.
 
 **Splines and transition morphing.** The spline utilities—`splinePath`,
 `interpolateSpline`, `withSegments`, `followEndpoints`, `arrowEnding`,

@@ -124,6 +124,8 @@ test('22 parallel jobs wrap into rows six wide, each job in the same cell in bot
     expect(Math.abs(to.x - from.x), `${id} keeps its column`).toBeLessThan(0.5)
     expect(Math.abs(to.y - from.y), `${id} keeps its row`).toBeLessThan(0.5)
   }
-  // Python 3.14's tests take the cell Python 3.9's leave.
-  expect(now.get('test-py314')).toEqual(was.get('test-py39'))
+  // Both panes keep the union's cells: Python 3.14's tests arrive in a cell of their own, and Python 3.9's leave theirs empty.
+  const cells = new Set([...was.values(), ...now.values()].map(centre => `${Math.round(centre.x)},${Math.round(centre.y)}`))
+  expect(now.get('test-py314')).not.toEqual(was.get('test-py39'))
+  expect(cells.size, 'the 23 jobs of either revision and the push and gate cards, each in a cell of its own').toBe(28)
 })

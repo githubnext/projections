@@ -1525,6 +1525,44 @@ test('held side-by-side panes keep the union’s cells, so when one of seven wra
   }
 })
 
+test('routes out of one card into a wrapped layer share a trunk when drawn alike, leaving tracks for those drawn differently', async () => {
+  // 22 jobs that all start on push, one traded for another: push's unchanged routes, and its added and removed one, all
+  // jog in the gap below it, which holds four tracks.
+  const fixture = async name => JSON.parse(await readFile(new URL(`graph/fixtures/${name}.json`, renderers), 'utf8'))
+  const [before, after] = [await fixture('parallel-jobs-before'), await fixture('parallel-jobs-after')]
+  const model = comparisonModel(before, after, await compare(before, after))
+  const {diff} = await createGraphTransition(model, scheduleSteps(model), {widths: await cardWidths(model.entities, true), diffOnly: {}})
+  // Each route's straight runs, and how it is drawn.
+  const runs = diff.edges.map(edge => {
+    const points = sampleSpline(edge.points, 2)
+    const straight = points.slice(1).flatMap((point, index) => {
+      const last = points[index]
+      if (Math.abs(point.y - last.y) < 0.5 && Math.abs(point.x - last.x) > 0.5) {
+        return [{flat: true, at: point.y, low: Math.min(point.x, last.x), high: Math.max(point.x, last.x)}]
+      }
+      if (Math.abs(point.x - last.x) < 0.5 && Math.abs(point.y - last.y) > 0.5) {
+        return [{flat: false, at: point.x, low: Math.min(point.y, last.y), high: Math.max(point.y, last.y)}]
+      }
+      return []
+    })
+    return {key: edge.key, drawn: edge.part ?? edge.status, straight}
+  })
+  const hidden = []
+  for (const [index, a] of runs.entries()) {
+    for (const b of runs.slice(index + 1)) {
+      if (a.drawn === b.drawn) continue
+      let length = 0
+      for (const p of a.straight) {
+        for (const q of b.straight) {
+          if (p.flat === q.flat && Math.abs(p.at - q.at) < 3) length += Math.max(0, Math.min(p.high, q.high) - Math.max(p.low, q.low))
+        }
+      }
+      if (length > 12) hidden.push(`${a.key} on ${b.key}, ${Math.round(length)}`)
+    }
+  }
+  assert.deepEqual(hidden, [])
+})
+
 test('type roles carry their class; code is an identifier; plain Text keeps the body size', async () => {
   const {Text, Code, Slot, Tag} = await import('../dist/react.js')
   const {typeRoleClass} = await import('../dist/index.js')

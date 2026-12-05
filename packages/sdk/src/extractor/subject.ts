@@ -34,17 +34,17 @@ export function anchorName(anchor: unknown, {glob = false} = {}): string {
 }
 
 /** Records that the anchor `name` of the subject exists, or doesn't. */
-export function anchor(name: string, exists: boolean): void {
+export function recordAnchor(name: string, exists: boolean): void {
   subject.checked = true
   subject.found ||= exists
   if (!exists) subject.missing.add(name)
 }
 
 /** `pattern`, in the Rust SDK's glob grammar: `*` within a segment, `**` across them, `**\/` any folders, `?` one character. */
-export function glob(pattern: string): RegExp {
+export function globExpression(pattern: string): RegExp {
   let source = '^'
   for (let index = 0; index < pattern.length; index++) {
-    const character = pattern[index]!
+    const character = pattern.charAt(index)
     if (character === '*' && pattern[index + 1] === '*') {
       index++
       if (pattern[index + 1] === '/') {

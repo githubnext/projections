@@ -9,7 +9,7 @@ import {isatty} from 'node:tty'
 import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted} from './messages.ts'
 import {PROTOCOL_VERSION} from './result.ts'
-import {anchor, anchorName, byBytes, glob} from './subject.ts'
+import {anchorName, byBytes, globExpression, recordAnchor} from './subject.ts'
 
 /** The project's directory under `directory`, as Python's `os.path.join` makes it, so both helpers agree. */
 function within(directory: string, project: string): string {
@@ -134,6 +134,12 @@ export class Request {
     return [...new Set(files)].toSorted(byBytes)
   }
 
+  /** `files()`, listed once for the subject checks. */
+  #listing(): string[] {
+    this.#files ??= this.files()
+    return this.#files
+  }
+
   /**
    * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
    * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
@@ -150,9 +156,9 @@ export class Request {
         `The anchor ${quoted(repositoryPath)} is outside the declared scope (${scope.join(', ')}); declare it in the definition's scope`,
       )
     }
-    const files = (this.#files ??= this.files())
+    const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
-    anchor(name, exists)
+    recordAnchor(name, exists)
     return exists
   }
 
@@ -162,10 +168,10 @@ export class Request {
    */
   subjectMatches(pattern: string): boolean {
     const name = anchorName(pattern, {glob: true})
-    const files = (this.#files ??= this.files())
-    const expression = glob(name)
+    const files = this.#listing()
+    const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
-    anchor(name, matches)
+    recordAnchor(name, matches)
     return matches
   }
 

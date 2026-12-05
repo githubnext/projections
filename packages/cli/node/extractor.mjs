@@ -53,16 +53,16 @@ function anchorName(anchor, {glob = false} = {}) {
   return name
 }
 /** Records that the anchor `name` of the subject exists, or doesn't. */
-function anchor(name, exists) {
+function recordAnchor(name, exists) {
   subject.checked = true
   subject.found ||= exists
   if (!exists) subject.missing.add(name)
 }
 /** `pattern`, in the Rust SDK's glob grammar: `*` within a segment, `**` across them, `**\/` any folders, `?` one character. */
-function glob(pattern) {
+function globExpression(pattern) {
   let source = '^'
   for (let index = 0; index < pattern.length; index++) {
-    const character = pattern[index]
+    const character = pattern.charAt(index)
     if (character === '*' && pattern[index + 1] === '*') {
       index++
       if (pattern[index + 1] === '/') {
@@ -301,6 +301,11 @@ var Request = class {
     const files = names.filter(path => path.startsWith(prefix) && inScope(path)).map(path => path.slice(prefix.length))
     return [...new Set(files)].toSorted(byBytes)
   }
+  /** `files()`, listed once for the subject checks. */
+  #listing() {
+    this.#files ??= this.files()
+    return this.#files
+  }
   /**
    * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
    * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
@@ -315,9 +320,9 @@ var Request = class {
       throw new RangeError(
         `The anchor ${quoted(repositoryPath)} is outside the declared scope (${scope.join(', ')}); declare it in the definition's scope`,
       )
-    const files = (this.#files ??= this.files())
+    const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
-    anchor(name, exists)
+    recordAnchor(name, exists)
     return exists
   }
   /**
@@ -326,10 +331,10 @@ var Request = class {
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
-    const files = (this.#files ??= this.files())
-    const expression = glob(name)
+    const files = this.#listing()
+    const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
-    anchor(name, matches)
+    recordAnchor(name, matches)
     return matches
   }
   /** The project's directory where its dependencies (`node_modules`, a virtualenv) are installed, if anywhere. */

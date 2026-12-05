@@ -173,8 +173,8 @@ The summary bar then groups counts by severity, breaking changes first
 (`2 breaking changes · 5 additive changes`), with each count acting as a filter.
 The diff puts breaking changes at the top with their reasons, and you can hide
 everything else with the **Breaking only** control (`breakingOnly` in
-`presentation.rendererOptions`). CI workflows can also fail a pull request based
-on `metadata.compatibility.counts.breaking`. See
+`presentation.rendererOptions`). The counts are also in
+`metadata.compatibility.counts.breaking` for tools that report on them. See
 [API compatibility](../../models/api-compatibility.md#rust-the-cargo-semver-reference)
 for the complete rule list.
 

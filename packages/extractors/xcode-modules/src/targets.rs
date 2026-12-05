@@ -10,7 +10,6 @@ use anyhow::Result;
 use projections_extractor_sdk::{Context, key};
 use projections_extractor_swift_support::{Import, imports};
 use serde_json::{Map, Value, json};
-use std::collections::HashSet;
 
 pub(crate) struct Target {
     pub id: String,
@@ -44,7 +43,6 @@ pub(crate) struct Options<'a> {
 
 pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> Result<Vec<Target>> {
     let files = cx.files()?;
-    let present: HashSet<&str> = files.iter().map(String::as_str).collect();
     let mut found = Vec::new();
     for (index, project) in projects.iter().enumerate() {
         let locals = local_products(cx, project)?;
@@ -59,7 +57,8 @@ pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> 
             let (mut imported, mut unread, mut missing) = (Vec::new(), Vec::new(), Vec::new());
             if options.imports {
                 for file in swift_files(project, object_id, target, files) {
-                    if !present.contains(file.as_str()) {
+                    // Absent from the revision, not merely outside a declared scope, which stays an error.
+                    if !cx.exists(&file)? {
                         missing.push(file);
                         continue;
                     }

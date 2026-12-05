@@ -234,3 +234,29 @@ test('at a narrow width the figures that do not fit move into a popover', async 
   await popover.locator('[data-summary-total]').first().click()
   await expect(popover.locator('[data-summary-total]').first()).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('a change that adds what the projection describes says so before the figures, which count no changes', async ({page}) => {
+  // The host draws the bar whether or not this Storybook bundles the workflow's renderer.
+  await page.goto(story('default-ui-projection-view--summary-bar-added'))
+  await expect(bar(page)).toHaveAttribute('data-sentence', /^Added in this change · 3 jobs · /u, {timeout: 30_000})
+  const lead = bar(page).locator('[data-summary-presence="added"]')
+  await expect(lead).toHaveText('Added in this change')
+  await expect(bar(page).locator('[data-summary-delta]')).toHaveCount(0)
+  // In the added color, before the first figure.
+  const [color, added] = await lead.evaluate(element => {
+    const span = document.createElement('span')
+    span.style.color = 'var(--pj-added)'
+    element.append(span)
+    const expected = getComputedStyle(span).color
+    span.remove()
+    return [getComputedStyle(element.firstElementChild!).color, expected]
+  })
+  expect(color).toBe(added)
+  const [leadBox, first] = await Promise.all([lead.boundingBox(), figures(page).first().boundingBox()])
+  expect(leadBox!.x + leadBox!.width).toBeLessThanOrEqual(first!.x + 1)
+  // At a narrow width it stays in the bar, and nothing overflows it.
+  await page.setViewportSize({width: 340, height: 700})
+  await expect(lead).toBeVisible()
+  const overflow = await bar(page).evaluate(element => element.scrollWidth - element.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+})

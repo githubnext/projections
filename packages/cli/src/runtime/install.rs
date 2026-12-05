@@ -354,10 +354,13 @@ mod tests {
     #[test]
     fn yarn_berry_is_told_by_its_lockfile_or_declared_version() {
         let definition = json!({"extractor": "typescript-public-api"});
+        // On Windows the program is resolved to its full path; compare its name.
         let run = |files: &[(&str, &str)]| {
-            install(files, definition.clone(), &["yarn.lock"]).unwrap().environment.prepare[0]
+            let mut run = install(files, definition.clone(), &["yarn.lock"]).unwrap().environment.prepare[0]
                 .run
-                .join(" ")
+                .clone();
+            run[0] = Path::new(&run[0]).file_stem().unwrap().to_string_lossy().into_owned();
+            run.join(" ")
         };
         let berry = "yarn install --immutable --mode=skip-build";
         assert_eq!(run(&[("yarn.lock", "__metadata:\n  version: 8\n")]), berry);

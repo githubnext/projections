@@ -4198,6 +4198,24 @@ legible size.
 
 ## React (`@githubnext/projections-sdk/kit/react`)
 
+### `AbsentDomain`
+
+```ts
+AbsentDomain(__0: { "noun"?: string | undefined; "presence": Pick<SubjectPresence, "change" | "missing">; "side": "after" | "before" | undefined }): Element
+```
+
+The state of a pane whose revision doesn't have what the projection describes (`SubjectPresence`), in place of an
+empty state that would say it is empty. `side` is the pane's revision (`before` or `after`; undefined for one
+extraction) and `noun` what the projection describes (`MountOptions.subjectNoun`, for example `workflow`):
+
+- Before a change that adds it: "Workflow not added yet", "`v2-router.yml` doesn't exist at this revision. This
+  change adds it."
+- After a change that removes it: "Workflow removed", "… This change removes it."
+- Otherwise (absent on both sides, or one extraction): "No workflow at this revision".
+
+Without a noun the titles are "Not added yet", "Removed" and "Not in this revision". It names the missing inputs by
+their file names, each with its full path as a tooltip.
+
 ### `Badge`
 
 ```ts
@@ -4696,6 +4714,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `options` | `"options": RendererOptions` | The host's latest `options`, such as `showRelationships`; empty until it sends any. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
 | `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
+| `presence` | `"presence": SubjectPresence` | Where what the projection describes exists: in the extraction, or on each side of the comparison and how the comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for an absent side where it would say it is empty. |
 | `progress` | `"progress": number` | 0 (before) to 1 (after); always 1 for an extraction. |
 | `prose` | `"prose"?: undefined \| { (entity: Entity): false \| true }` | Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. |
 | `reducedMotion` | `"reducedMotion": false \| true` | Whether the person prefers reduced motion: present each frame without decorative movement. |
@@ -4897,6 +4916,7 @@ How `mountRenderer` connects a renderer component to its host.
 
 | Member | Signature | Description |
 |---|---|---|
+| `absent` | `"absent"?: "renderer" \| "shell"` | Who draws a revision without what the projection describes (`RendererProps.presence`) in a held pane or an extraction: `shell` (the default) draws `AbsentDomain` in place of the component; `renderer` leaves it to the component, for one whose empty state already says why. |
 | `accepts` | `"accepts"?: Array<RendererAccepts>` | The extractions the renderer presents, the same list its `vite.config.ts` passes to `rendererConfig`. An extraction outside it shows a failure naming what the renderer accepts. Omit it to accept any. |
 | `capabilities` | `"capabilities": RendererCapabilities` | What the renderer supports, declared to the host in `ready` (see `RendererCapabilities`); the shell adds the interaction capabilities unless `interactions` is `false`. |
 | `controls` | `"controls"?: Array<RendererControl>` | Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). |
@@ -4906,6 +4926,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `nouns` | `"nouns"?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `declareNouns` for words that depend on the document. |
 | `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `"steps"?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
+| `subjectNoun` | `"subjectNoun"?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". |
 
 ### `mountRenderer`
 
@@ -5060,6 +5081,7 @@ Everything a kit renderer component receives for one host state.
 | `onSelect` | `"onSelect": { (id: null \| string): void }` | Selects an item, as the person activating it: activating the selected item again clears the selection, as an `aria-pressed` toggle does, and `null` clears it. The shell also clears the selection when the person clicks the renderer's background, and toggles an item when they click its element anywhere outside a control. |
 | `options` | `"options": RendererOptions` | The host's latest `options`, such as `showRelationships`; empty until it sends any. |
 | `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
+| `presence` | `"presence": SubjectPresence` | Where what the projection describes exists: in the extraction, or on each side of the comparison and how the comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for an absent side where it would say it is empty. |
 | `progress` | `"progress": number` | 0 (before) to 1 (after); always 1 for an extraction. |
 | `reducedMotion` | `"reducedMotion": false \| true` | Whether the person prefers reduced motion: present each frame without decorative movement. |
 | `rendererName` | `"rendererName": string` | Definition renderer name the host matched, for example `graph-horizontal`. |
@@ -5687,7 +5709,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; nouns?: SummaryNouns; facts?: SummaryFacts; interactions?: false; }
+type ViewOptions = { absent?: "renderer" | "shell"; steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; nouns?: SummaryNouns; subjectNoun?: string; facts?: SummaryFacts; interactions?: false; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

@@ -1,5 +1,6 @@
 import {useCallback, useMemo, useState} from 'react'
 import {LoadingStatus, ProjectionView} from '@githubnext/projections-host/ui'
+import {subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 import {createControllerStore} from '../details.js'
 import {useInspectorHost} from '../host.js'
 import type {PartOverrides} from '../parts/model.js'
@@ -279,15 +280,18 @@ export function InspectorApp({
     upload,
   })
   const viewer = chrome === 'viewer'
+  const shownBefore = pair.subject?.mode === 'comparison' ? choices.find(choice => choice.key === before)?.document : undefined
+  const shownAfter = choices.find(choice => choice.key === after)?.document
   const notices = viewNotices({
     reported:
       showing === 'artifact' && artifact?.notices?.length !== undefined && artifact.notices.length > 0
         ? artifact.notices
         : (job?.notices ?? []),
-    shownBefore: pair.subject?.mode === 'comparison' ? choices.find(choice => choice.key === before)?.document : undefined,
-    shownAfter: choices.find(choice => choice.key === after)?.document,
+    shownBefore,
+    shownAfter,
     viewer,
   })
+  const presence = shownAfter ? subjectPresence({before: shownBefore?.extraction, after: shownAfter.extraction}) : undefined
   useInspectorHandle({
     handleRef,
     controllers,
@@ -456,6 +460,7 @@ export function InspectorApp({
         ...(bare && toolbarStart !== undefined ? {toolbarStart} : {}),
         ...(bare && utilityArea ? {utilityArea} : {}),
       }}
+      presence={presence}
       empty={{
         Loading,
         api,

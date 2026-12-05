@@ -1,8 +1,9 @@
 import type {ComponentProps, ComponentType, Dispatch, SetStateAction} from 'react'
 import type {ComparisonPair, LoadingStatusProps} from '@githubnext/projections-host'
+import type {SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 import type {InspectorInvalidDefinition, InspectorJob} from '../types.js'
 import {FailureCard, InvalidDefinitions} from './cards.js'
-import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, PresentedView} from './page.js'
+import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, PresenceBanner, PresentedView} from './page.js'
 import {refName, type RowState} from './revisions.js'
 
 interface Side {
@@ -62,6 +63,11 @@ export interface InspectorBodyProps {
   Loading: ComponentType<LoadingStatusProps>
   presented: Omit<ComponentProps<typeof PresentedView>, 'subject' | 'pair' | 'document' | 'bare' | 'banner'>
   empty: ComponentProps<typeof EmptyState>
+  /**
+   * Where what the shown projection describes exists (`subjectPresence`). The viewer says when the change adds or
+   * removes it, in a line of its own: its notices name the files, so the viewer doesn't show them.
+   */
+  presence?: SubjectPresence | undefined
 }
 
 /** What goes wrong before the view: an error, invalid definitions, and (for an agent's page) a side that didn't run. */
@@ -90,6 +96,7 @@ export function InspectorBody(props: InspectorBodyProps) {
   const viewShown = Boolean(status !== 'failed' && pair.subject && document)
   // A failed side, with the other side shown, sits in the view under its toolbar; with nothing shown, on its own.
   const failureCards = !viewer && failures.failedSides.length ? <FailureCards {...failures} /> : undefined
+  const banner = viewer && props.presence ? <PresenceBanner presence={props.presence} /> : failureCards
   return (
     <>
       <Problems {...props} />
@@ -100,7 +107,7 @@ export function InspectorBody(props: InspectorBodyProps) {
         <Loading className="ph-computing" label="Computing the comparison in this browser…" />
       )}
       {status !== 'failed' && pair.subject && document ? (
-        <PresentedView {...presented} subject={pair.subject} pair={pair} document={document} bare={bare} banner={failureCards} />
+        <PresentedView {...presented} subject={pair.subject} pair={pair} document={document} bare={bare} banner={banner} />
       ) : (
         (!chosen || (status !== 'computing' && status !== 'failed')) && <EmptyState {...empty} />
       )}

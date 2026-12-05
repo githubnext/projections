@@ -26,6 +26,20 @@
       "after": "../../extractors/github-actions-jobs/tests/fixtures/delivery/after.expected.json"
     },
     {
+      "id": "added",
+      "title": "Add a delivery workflow",
+      "description": "A change that adds the delivery workflow: the Before revision doesn't have it, so its pane says the workflow isn't added yet, rather than that it declares no jobs, and everything in it shows as added.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/delivery/absent.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/delivery/after.expected.json"
+    },
+    {
+      "id": "removed",
+      "title": "Remove the delivery workflow",
+      "description": "A change that removes the delivery workflow: the After revision doesn't have it, so its pane says the workflow was removed, and everything in it shows as removed.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/delivery/before.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/delivery/absent.expected.json"
+    },
+    {
       "id": "build",
       "title": "A build and test workflow",
       "description": "One revision: what starts the workflow, its two jobs side by side, and the build matrix as a grid of six named runs.",

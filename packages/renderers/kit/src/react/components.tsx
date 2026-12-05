@@ -12,7 +12,14 @@ import {
 } from 'react'
 import {type ChangeStatus, proseSpans} from '@githubnext/projections-schemas'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {identifier, keyed, variedBeyond, variedBeyondLabel, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  identifier,
+  keyed,
+  variedBeyond,
+  variedBeyondLabel,
+  type EntityChange,
+  type SubjectPresence,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {statusLabels, statusParts, type StatusPart} from '../emphasis.js'
@@ -352,6 +359,78 @@ export function EmptyDomain({title = 'No visible entities', children}: {title?: 
     <div className="empty-state" role="status">
       <h3>{title}</h3>
       <p>{children}</p>
+    </div>
+  )
+}
+
+/** At most this many missing inputs are named in an absent state. */
+const absentNamed = 3
+
+/** A missing input's last segment, which the absent state names: `v2-router.yml` for `.github/workflows/v2-router.yml`. */
+const baseName = (path: string) => path.replace(/[\\/]+$/u, '').split(/[\\/]/u).at(-1) || path
+
+/**
+ * The state of a pane whose revision doesn't have what the projection describes (`SubjectPresence`), in place of an
+ * empty state that would say it is empty. `side` is the pane's revision (`before` or `after`; undefined for one
+ * extraction) and `noun` what the projection describes (`MountOptions.subjectNoun`, for example `workflow`):
+ *
+ * - Before a change that adds it: "Workflow not added yet", "`v2-router.yml` doesn't exist at this revision. This
+ *   change adds it."
+ * - After a change that removes it: "Workflow removed", "… This change removes it."
+ * - Otherwise (absent on both sides, or one extraction): "No workflow at this revision".
+ *
+ * Without a noun the titles are "Not added yet", "Removed" and "Not in this revision". It names the missing inputs by
+ * their file names, each with its full path as a tooltip.
+ */
+export function AbsentDomain({
+  presence,
+  side,
+  noun,
+}: {
+  presence: Pick<SubjectPresence, 'change' | 'missing'>
+  side: 'before' | 'after' | undefined
+  noun?: string | undefined
+}) {
+  const Noun = noun ? `${noun[0]!.toUpperCase()}${noun.slice(1)}` : undefined
+  const transition =
+    side === 'before' && presence.change === 'added' ? 'adds' : side === 'after' && presence.change === 'removed' ? 'removes' : undefined
+  const title =
+    transition === 'adds'
+      ? Noun
+        ? `${Noun} not added yet`
+        : 'Not added yet'
+      : transition === 'removes'
+        ? Noun
+          ? `${Noun} removed`
+          : 'Removed'
+        : noun
+          ? `No ${noun} at this revision`
+          : 'Not in this revision'
+  const {missing} = presence
+  const names = missing.slice(0, absentNamed).map(path => (
+    <code key={path} className="pk-code" title={path} {...identifier}>
+      {baseName(path)}
+    </code>
+  ))
+  if (missing.length > absentNamed) names.push(<Fragment key="more">{missing.length - absentNamed} more</Fragment>)
+  const listed = names.flatMap((name, index) => [
+    ...(index === 0 ? [] : [<Fragment key={`and-${index}`}>{index === names.length - 1 ? ' and ' : ', '}</Fragment>]),
+    name,
+  ])
+  const one = missing.length === 1
+  return (
+    <div className="empty-state" role="status" data-presence={presence.change}>
+      <h3>{title}</h3>
+      <p>
+        {missing.length ? (
+          <>
+            {listed} {one ? "doesn't" : "don't"} exist at this revision.
+          </>
+        ) : (
+          <>What this projection describes doesn&apos;t exist at this revision.</>
+        )}
+        {transition && ` This change ${transition} ${one || !missing.length ? 'it' : 'them'}.`}
+      </p>
     </div>
   )
 }

@@ -77,7 +77,10 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &fixtures("bundler-dependencies").join("rails-app/v2/Gemfile.lock.fixture"),
         &root.join("bundler/Gemfile.lock"),
     );
-    copy(&fixtures("go-dependencies").join("go-cli/v2/go.mod.fixture"), &root.join("go/go.mod"));
+    copy(
+        &fixtures("go-dependencies").join("go-cli/v2/go.mod.fixture"),
+        &root.join("go/go.mod"),
+    );
     copy(&fixtures("mix-dependencies").join("phoenix-app/v2"), &root.join("mix"));
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),

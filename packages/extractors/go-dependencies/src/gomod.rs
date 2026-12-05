@@ -175,7 +175,32 @@ mod tests {
     #[test]
     fn reads_directives_alone_and_in_blocks() {
         let gomod = parse(
-            "// Command tool.\nmodule \"example.com/tool\" // Deprecated: use v2\n\ngo 1.24\ntoolchain go1.24.2\n\nrequire github.com/spf13/cobra v1.9.1\n\nrequire (\n\tgolang.org/x/sys v0.33.0 // indirect\n\t`example.com/quoted` v0.1.0 // indirect; for tests\n\texample.com/kept v1.0.0 // not indirect\n)\n\nreplace example.com/kept v1.0.0 => ../kept\nreplace (\n\tgolang.org/x/sys => golang.org/x/sys v0.34.0\n)\n\nexclude golang.org/x/net v0.1.0\nretract [v1.0.0, v1.0.5]\nretract (\n\tv0.9.0 // broken\n)\ntool golang.org/x/tools/cmd/stringer\n",
+            r#"// Command tool.
+module "example.com/tool" // Deprecated: use v2
+
+go 1.24
+toolchain go1.24.2
+
+require github.com/spf13/cobra v1.9.1
+
+require (
+	golang.org/x/sys v0.33.0 // indirect
+	`example.com/quoted` v0.1.0 // indirect; for tests
+	example.com/kept v1.0.0 // not indirect
+)
+
+replace example.com/kept v1.0.0 => ../kept
+replace (
+	golang.org/x/sys => golang.org/x/sys v0.34.0
+)
+
+exclude golang.org/x/net v0.1.0
+retract [v1.0.0, v1.0.5]
+retract (
+	v0.9.0 // broken
+)
+tool golang.org/x/tools/cmd/stringer
+"#,
         )
         .unwrap();
         assert_eq!(gomod.module.as_deref(), Some("example.com/tool"));

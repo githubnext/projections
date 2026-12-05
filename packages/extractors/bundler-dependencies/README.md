@@ -69,8 +69,7 @@ Entities and relationships are sorted by ID; evidence names the lockfile line.
 release apart, each read by Bundler's own `Bundler::LockfileParser`. They are
 committed as `Gemfile.lock.fixture` so GitHub's dependency graph doesn't read
 their old pins as this repository's dependencies; the tests copy them in as
-`Gemfile.lock`. `tests/lockfile.rs` compares `v2` with
-`rails-app.expected.json` (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites it), checks
-direct and transitive dependencies, Git and path sources, an upgrade across the
-two revisions, a gem library's `gems.locked`, and a revision without the
-lockfile.
+`Gemfile.lock`. `tests/lockfile.rs` compares `v2` with `rails-app.expected.json`
+(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites it), checks direct and transitive
+dependencies, Git and path sources, an upgrade across the two revisions, a gem
+library's `gems.locked`, and a revision without the lockfile.

@@ -158,24 +158,8 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
         data
     };
 
-    // Without a readable deps list, the root depends on what no locked package does: those, at least, Mix only locks
-    // because a project declares them.
-    if projects[0].dependencies.is_none() && !locked.is_empty() {
-        let needed: BTreeSet<&str> = locked.iter().flat_map(|l| &l.dependencies).map(|d| d.name.as_str()).collect();
-        projects[0].dependencies = Some(
-            locked
-                .iter()
-                .filter(|l| !needed.contains(l.name.as_str()))
-                .map(|l| Dependency {
-                    name: l.name.clone(),
-                    ..Default::default()
-                })
-                .collect(),
-        );
-        limitations.push(format!(
-            "{}'s dependencies are built by code that reading can't follow, so the project depends on the locked packages no other package depends on.",
-            projects[0].manifest.as_deref().unwrap_or("mix.exs")
-        ));
+    if let Some(limitation) = guess_root_dependencies(&mut projects, locked) {
+        limitations.push(limitation);
     }
     let mut queue: VecDeque<usize> = VecDeque::new();
     for project in &projects {
@@ -271,33 +255,8 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
         }
     }
     for package in locked {
-        let mut data = json!({});
-        if let Some(version) = &package.version {
-            data["version"] = json!(version);
-        }
-        if let Some(source) = &package.source {
-            data["source"] = json!(source);
-        }
-        if let Some(revision) = &package.revision {
-            data["revision"] = json!(revision);
-        }
-        for (option, value) in &package.git {
-            data[option] = json!(value);
-        }
-        if let Some(name) = &package.package {
-            data["package"] = json!(name);
-        }
-        if !matches!(package.scm.as_str(), "hex" | "git") {
-            data["scm"] = json!(package.scm);
-        }
-        if !package.managers.is_empty() {
-            data["managers"] = json!(package.managers);
-        }
-        let id = package_id(&package.name);
-        entities.insert(
-            id.clone(),
-            json!({"id": id, "kind": "package", "label": package.name, "data": data, "confidence": "authoritative", "evidence": lock_evidence(package.line)}),
-        );
+        let entity = locked_entity(package, lock_evidence(package.line));
+        entities.insert(entity["id"].as_str().unwrap_or_default().to_owned(), entity);
     }
     // An umbrella's root that declares nothing of its own is only where its applications live.
     let root_used = unreached || relationships.values().any(|r| r["from"] == ROOT || r["to"] == ROOT);
@@ -305,14 +264,7 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
         if index == 0 && projects.len() > 1 && !root_used {
             continue;
         }
-        let mut data = json!({"path": project.directory});
-        if let Some(version) = &project.version {
-            data["version"] = json!(version);
-        }
-        let mut entity = json!({"id": project.id, "kind": "project", "label": project.label, "data": data, "confidence": "authoritative"});
-        if let Some(manifest) = &project.manifest {
-            entity["evidence"] = json!([{"kind": "manifest", "source": manifest}]);
-        }
+        let entity = project_entity(project);
         entities.insert(project.id.clone(), entity);
     }
     for project in projects.iter().skip(1).filter(|p| p.dependencies.is_none()) {
@@ -341,6 +293,68 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
         relationships.into_values().collect(),
         Some(metadata),
     )
+}
+
+/// Without a readable deps list, the root depends on what no locked package does: those, at least, Mix only locks
+/// because a project declares them. Returns the limitation that says so.
+fn guess_root_dependencies(projects: &mut [Project], locked: &[Locked]) -> Option<String> {
+    if projects[0].dependencies.is_some() || locked.is_empty() {
+        return None;
+    }
+    let needed: BTreeSet<&str> = locked.iter().flat_map(|l| &l.dependencies).map(|d| d.name.as_str()).collect();
+    projects[0].dependencies = Some(
+        locked
+            .iter()
+            .filter(|l| !needed.contains(l.name.as_str()))
+            .map(|l| Dependency {
+                name: l.name.clone(),
+                ..Default::default()
+            })
+            .collect(),
+    );
+    Some(format!(
+        "{}'s dependencies are built by code that reading can't follow, so the project depends on the locked packages no other package depends on.",
+        projects[0].manifest.as_deref().unwrap_or("mix.exs")
+    ))
+}
+
+/// A locked package's entity: its version, source, Git commit and how it was asked for, Hex package and managers.
+fn locked_entity(package: &Locked, evidence: Value) -> Value {
+    let mut data = json!({});
+    if let Some(version) = &package.version {
+        data["version"] = json!(version);
+    }
+    if let Some(source) = &package.source {
+        data["source"] = json!(source);
+    }
+    if let Some(revision) = &package.revision {
+        data["revision"] = json!(revision);
+    }
+    for (option, value) in &package.git {
+        data[option] = json!(value);
+    }
+    if let Some(name) = &package.package {
+        data["package"] = json!(name);
+    }
+    if !matches!(package.scm.as_str(), "hex" | "git") {
+        data["scm"] = json!(package.scm);
+    }
+    if !package.managers.is_empty() {
+        data["managers"] = json!(package.managers);
+    }
+    json!({"id": key(&["package", &package.name]), "kind": "package", "label": package.name, "data": data, "confidence": "authoritative", "evidence": evidence})
+}
+
+fn project_entity(project: &Project) -> Value {
+    let mut data = json!({"path": project.directory});
+    if let Some(version) = &project.version {
+        data["version"] = json!(version);
+    }
+    let mut entity = json!({"id": project.id, "kind": "project", "label": project.label, "data": data, "confidence": "authoritative"});
+    if let Some(manifest) = &project.manifest {
+        entity["evidence"] = json!([{"kind": "manifest", "source": manifest}]);
+    }
+    entity
 }
 
 /// The directory relative to the root that a path dependency of the project in `directory` names, when it's inside.

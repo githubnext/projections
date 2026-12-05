@@ -44,6 +44,9 @@ Built-in extractors that use it by default:
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
+| [`bundler-dependencies`](../extractors/bundler-dependencies.md)             | `dependencies`         |
+| [`go-dependencies`](../extractors/go-dependencies.md)                       | `dependencies`         |
+| [`mix-dependencies`](../extractors/mix-dependencies.md)                     | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |

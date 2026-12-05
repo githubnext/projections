@@ -42,9 +42,7 @@ export function dependencyGraph(model: ComparisonModel) {
   // A graph without declared roots starts from what nothing depends on.
   if (!roots.length) roots = ids.filter(id => !incoming.has(id))
   const rootSet = new Set(roots)
-  const direct = new Set(
-    roots.flatMap(id => children(id).filter(child => declared.get(id)?.has(child))).filter(id => !rootSet.has(id)),
-  )
+  const direct = new Set(roots.flatMap(id => children(id).filter(child => declared.get(id)?.has(child))).filter(id => !rootSet.has(id)))
 
   // Breadth-first from the roots, in ID order: each row's depth and the row that first pulls it in.
   const depth = new Map<string, number>(roots.map(id => [id, 0]))

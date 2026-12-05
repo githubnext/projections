@@ -6,6 +6,13 @@ exclusions. Compared across a pull request, it shows which modules were added,
 removed, upgraded or downgraded.
 
 <!-- generated: facts -->
+
+- ID: `go-dependencies`
+- Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
+- Drawn by default with: [`dependencies`](../renderers/graph.md)
+- Needs `--trust`: No (`none`)
+- Suggested when the repository has: `go.mod`, `**/go.mod`
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -36,6 +43,11 @@ update within one is one modified package.
 ## Options
 
 <!-- generated: inputs -->
+
+| Input    | Meaning                                                   |
+| -------- | --------------------------------------------------------- |
+| `module` | Repository-relative directory of the go.mod; default ".". |
+
 <!-- end generated: inputs -->
 
 ## What a comparison shows
@@ -55,6 +67,16 @@ unless they changed; toggle **All packages** to expand them.
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "extractor": "go-dependencies",
+  "id": "go-dependencies",
+  "renderer": "dependencies",
+  "title": "Go dependencies"
+}
+```
+
 <!-- end generated: definition -->
 
 For a module outside the repository root, set `module` to its directory.

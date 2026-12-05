@@ -6,6 +6,14 @@ pull in. Compared across a pull request, it shows which gems were added,
 removed, upgraded or downgraded, and what pulls them in.
 
 <!-- generated: facts -->
+
+- ID: `bundler-dependencies`
+- Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
+- Drawn by default with: [`dependencies`](../renderers/graph.md)
+- Needs `--trust`: No (`none`)
+- Suggested when the repository has: `Gemfile.lock`, `gems.locked`,
+  `**/Gemfile.lock`, `**/gems.locked`
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -33,18 +41,22 @@ they lock and what it depends on, `DEPENDENCIES` (what the Gemfile declares),
 `PLATFORMS`, `RUBY VERSION` and `BUNDLED WITH`. The Gemfile itself is Ruby code
 and isn't read.
 
-The project is a `project` card named after its Gemfile, carrying its
-platforms, Ruby and Bundler versions. Each locked gem is a `package` with its
-`version` and source: the gem server, `git+<url>` with the locked `revision`
-and branch or tag, or a `PATH` directory. A `PATH` gem inside the repository
-(the gem's own gemspec, or an engine) is drawn as a workspace member. A gem
-locked for several platforms is one package. Bundler locks one version of each
-gem, so a gem's name is its identity and an upgrade, even a major one, is one
-modified package.
+The project is a `project` card named after its Gemfile, carrying its platforms,
+Ruby and Bundler versions. Each locked gem is a `package` with its `version` and
+source: the gem server, `git+<url>` with the locked `revision` and branch or
+tag, or a `PATH` directory. A `PATH` gem inside the repository (the gem's own
+gemspec, or an engine) is drawn as a workspace member. A gem locked for several
+platforms is one package. Bundler locks one version of each gem, so a gem's name
+is its identity and an upgrade, even a major one, is one modified package.
 
 ## Options
 
 <!-- generated: inputs -->
+
+| Input      | Meaning                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists. |
+
 <!-- end generated: inputs -->
 
 ## What a comparison shows
@@ -58,8 +70,7 @@ modified package.
 - **A Git gem's new commit**, even when its version stays the same.
 - **Requirement changes**, such as `rails (~> 7.1.3)` becoming `(~> 7.1.4)` in
   `DEPENDENCIES` or a gem's own requirement on another.
-- **The project's platforms, Ruby and Bundler versions**, as a modified
-  project.
+- **The project's platforms, Ruby and Bundler versions**, as a modified project.
 
 Unchanged transitive gems collapse into summary cards ("12 more packages");
 toggle **All packages** to expand them.
@@ -67,6 +78,16 @@ toggle **All packages** to expand them.
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "extractor": "bundler-dependencies",
+  "id": "bundler-dependencies",
+  "renderer": "dependencies",
+  "title": "Bundler dependencies"
+}
+```
+
 <!-- end generated: definition -->
 
 For a lockfile outside the repository root, set `lockfile`;
@@ -94,8 +115,8 @@ root has none.
 ## How it works
 
 See the
-[package README](../../../packages/extractors/bundler-dependencies/README.md) for
-the reading rules and the extraction model.
+[package README](../../../packages/extractors/bundler-dependencies/README.md)
+for the reading rules and the extraction model.
 
 ## Build your own
 

@@ -6,6 +6,13 @@ each pulls in. Compared across a pull request, it shows which packages were
 added, removed, upgraded or downgraded, and what pulls them in.
 
 <!-- generated: facts -->
+
+- ID: `mix-dependencies`
+- Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
+- Drawn by default with: [`dependencies`](../renderers/graph.md)
+- Needs `--trust`: No (`none`)
+- Suggested when the repository has: `mix.lock`, `**/mix.lock`
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -31,12 +38,17 @@ Each project (the root, or each umbrella application) is a `project` card named
 by its `app`. Each locked package is a `package` with its `version` (Hex) or
 locked `revision` and tag or branch (Git). Mix locks one version of each
 package, so a package's name is its identity and an upgrade, even across a major
-version (LiveView 0.20 to 1.0), is one modified package. An umbrella
-application that depends on another (`in_umbrella: true`) points at its card.
+version (LiveView 0.20 to 1.0), is one modified package. An umbrella application
+that depends on another (`in_umbrella: true`) points at its card.
 
 ## Options
 
 <!-- generated: inputs -->
+
+| Input  | Meaning                                                                                      |
+| ------ | -------------------------------------------------------------------------------------------- |
+| `root` | Repository-relative project or umbrella directory holding mix.exs and mix.lock; default ".". |
+
 <!-- end generated: inputs -->
 
 ## What a comparison shows
@@ -57,6 +69,16 @@ toggle **All packages** to expand them.
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "extractor": "mix-dependencies",
+  "id": "mix-dependencies",
+  "renderer": "dependencies",
+  "title": "Mix dependencies"
+}
+```
+
 <!-- end generated: definition -->
 
 For a project outside the repository root, set `root` to its directory;
@@ -65,9 +87,9 @@ root has none.
 
 ## Limitations
 
-- `mix.exs` is read, never run. A `deps` list built by code (`base() ++ extra()`)
-  can't be read: the project then depends on the locked packages no other
-  package depends on, and the extraction says so.
+- `mix.exs` is read, never run. A `deps` list built by code
+  (`base() ++ extra()`) can't be read: the project then depends on the locked
+  packages no other package depends on, and the extraction says so.
 - `mix.lock` doesn't record what a Git dependency depends on, so packages only
   it needs are drawn from the root project, marked indirect, and fold into its
   summary card.
@@ -83,8 +105,9 @@ root has none.
 
 ## How it works
 
-See the [package README](../../../packages/extractors/mix-dependencies/README.md)
-for the reading rules and the extraction model.
+See the
+[package README](../../../packages/extractors/mix-dependencies/README.md) for
+the reading rules and the extraction model.
 
 ## Build your own
 

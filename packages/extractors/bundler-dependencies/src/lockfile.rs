@@ -191,7 +191,34 @@ mod tests {
     #[test]
     fn reads_sources_specs_platform_variants_and_declarations() {
         let lockfile = parse(
-            "GIT\n  remote: https://github.com/rails/rails.git\n  revision: 0123abc\n  branch: main\n  specs:\n    rails (8.1.0.alpha)\n      actionpack (= 8.1.0.alpha)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    nokogiri (1.16.5-x86_64-linux)\n      racc (~> 1.4)\n    racc (1.8.1)\n\nPLATFORMS\n  x86_64-linux\n\nDEPENDENCIES\n  nokogiri (>= 1.16, < 2)\n  rails!\n\nRUBY VERSION\n   ruby 3.3.4p94\n\nBUNDLED WITH\n   2.5.16\n",
+            r"GIT
+  remote: https://github.com/rails/rails.git
+  revision: 0123abc
+  branch: main
+  specs:
+    rails (8.1.0.alpha)
+      actionpack (= 8.1.0.alpha)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    nokogiri (1.16.5-x86_64-linux)
+      racc (~> 1.4)
+    racc (1.8.1)
+
+PLATFORMS
+  x86_64-linux
+
+DEPENDENCIES
+  nokogiri (>= 1.16, < 2)
+  rails!
+
+RUBY VERSION
+   ruby 3.3.4p94
+
+BUNDLED WITH
+   2.5.16
+",
         )
         .unwrap();
         assert_eq!(lockfile.sources.len(), 2);

@@ -5,7 +5,10 @@ use std::fmt::Write as _;
 use serde_json::{Value, json};
 
 use super::super::{Answer, Failure, OnDrop, Outcome, POLL, get, plural, post, text};
-use crate::{service::Service, sweep::signal};
+use crate::{
+    service::Service,
+    sweep::{self, signal},
+};
 
 /// A swept change in words: `#12 Add posts`, else its short commit and title.
 fn change_label(change: &Value) -> String {
@@ -130,7 +133,7 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
     let mut changed: Vec<&&Value> = mine
         .iter()
         .copied()
-        .filter(|cell| cell["status"] == "changed" && !signal::outside(cell))
+        .filter(|cell| cell["status"] == "changed" && !sweep::presence::outside(cell))
         .collect();
     let failed: Vec<&&Value> = mine.iter().copied().filter(|cell| cell["status"] == "failed").collect();
     let mut sizes: Vec<u64> = changed.iter().filter_map(|cell| cell["changes"].as_u64()).collect();
@@ -180,9 +183,7 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
     }
     let mut projection = json!({"projection": id, "status": "ready", "changed": changed.len(), "of": total,
         "failed": failed.len(), "median": median, "top": top, "signal": tally.signal.name()});
-    if let Some(presence) = signal::presence_json(tally) {
-        projection["presence"] = presence;
-    }
+    sweep::presence::annotate(&mut projection, tally);
     if let Some(stderr) = failed.first().map(|cell| &cell["stderr"]).filter(|stderr| stderr.is_string()) {
         projection["firstFailure"] = json!({"error": failed[0]["error"], "stderr": stderr});
     }
@@ -205,7 +206,7 @@ fn busiest<'a>(changes: &[&'a Value], cells: &[&Value]) -> Vec<(usize, &'a Value
         .map(|change| {
             let count = cells
                 .iter()
-                .filter(|cell| cell["after"] == change["after"] && cell["status"] == "changed" && !signal::outside(cell))
+                .filter(|cell| cell["after"] == change["after"] && cell["status"] == "changed" && !sweep::presence::outside(cell))
                 .count();
             (count, *change)
         })

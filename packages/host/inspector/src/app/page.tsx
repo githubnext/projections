@@ -78,14 +78,11 @@ export function presenceWords(presence: SubjectPresence | undefined): {title: st
   const described = "What this projection describes doesn't exist"
   const title = presenceLabel(presence)
   if (!title) return undefined
-  const text = {
-    added: `${described} before this change, so everything in it shows as added.`,
-    removed: `${described} after this change, so everything in it shows as removed.`,
-    absent: presence?.before
-      ? `${described} at either revision, so there is nothing to compare.`
-      : `${described} at this revision, so there is nothing to show.`,
-  }[presence?.change as 'added' | 'removed' | 'absent']
-  return {title, text}
+  if (presence?.change === 'added') return {title, text: `${described} before this change, so everything in it shows as added.`}
+  if (presence?.change === 'removed') return {title, text: `${described} after this change, so everything in it shows as removed.`}
+  return presence?.before
+    ? {title, text: `${described} at either revision, so there is nothing to compare.`}
+    : {title, text: `${described} at this revision, so there is nothing to show.`}
 }
 
 /** The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or nothing. */

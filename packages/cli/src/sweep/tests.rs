@@ -318,12 +318,11 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
     assert_eq!(tally.signal, Signal::Unknown);
     assert_eq!(
         super::signal::note(&tally).as_deref(),
-        Some("what it describes isn't on both sides of most of these changes (added on 1, absent on 9), so it isn't judged: --last N sweeps more")
+        Some(
+            "what it describes isn't on both sides of most of these changes (added on 1, absent on 9), so it isn't judged: --last N sweeps more"
+        )
     );
-    assert_eq!(
-        super::signal::presence_json(&tally),
-        Some(json!({"added": 1, "removed": 0, "absent": 9}))
-    );
+    assert_eq!(super::presence::json(&tally), Some(json!({"added": 1, "removed": 0, "absent": 9})));
     let rows = vec![json!({"projection": "ci", "status": "ready"})];
     let text = super::text(&changes, &rows, &cells);
     assert!(
@@ -360,15 +359,15 @@ fn a_cell_says_whether_its_change_added_or_removed_the_subject() {
     };
     let job = json!([{"id": "job:build", "kind": "job", "label": "build"}]);
     let (absent, present) = (side(Some("absent"), json!([])), side(Some("present"), job.clone()));
-    assert_eq!(super::run::presence(&absent, &present), Some("added"));
-    assert_eq!(super::run::presence(&present, &absent), Some("removed"));
-    assert_eq!(super::run::presence(&absent, &absent), Some("absent"));
-    assert_eq!(super::run::presence(&present, &present), None);
+    assert_eq!(super::presence::of(&absent, &present), Some("added"));
+    assert_eq!(super::presence::of(&present, &absent), Some("removed"));
+    assert_eq!(super::presence::of(&absent, &absent), Some("absent"));
+    assert_eq!(super::presence::of(&present, &present), None);
     // Reported presence wins: a present, empty extraction that lacks an auxiliary input isn't absent.
     let empty = side(Some("present"), json!([]));
-    assert_eq!(super::run::presence(&empty, &present), None);
+    assert_eq!(super::presence::of(&empty, &present), None);
     // Omitted, it is inferred as before: empty with missing inputs is absent.
-    assert_eq!(super::run::presence(&side(None, json!([])), &present), Some("added"));
+    assert_eq!(super::presence::of(&side(None, json!([])), &present), Some("added"));
 }
 
 #[test]

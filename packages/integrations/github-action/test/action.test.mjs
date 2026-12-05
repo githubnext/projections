@@ -1150,8 +1150,19 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
 test("the summary says a pull request added or removed a projection's subject, not that every item changed", () => {
   const job = id => ({id, kind: 'job', label: id})
   const absent = {presence: 'absent', entities: [], relationships: [], missingInputs: ['.github/workflows/ci.yml']}
-  const present = {presence: 'present', entities: [job('build'), job('test')], relationships: [{id: 'r', kind: 'needs', from: 'test', to: 'build'}]}
-  const changes = ['build', 'test'].map(id => ({id, collection: 'entities', before: [], after: [id], status: 'added', correspondence: 'none'}))
+  const present = {
+    presence: 'present',
+    entities: [job('build'), job('test')],
+    relationships: [{id: 'r', kind: 'needs', from: 'test', to: 'build'}],
+  }
+  const changes = ['build', 'test'].map(id => ({
+    id,
+    collection: 'entities',
+    before: [],
+    after: [id],
+    status: 'added',
+    correspondence: 'none',
+  }))
   const manifest = {
     repository: {owner: 'octo-org', name: 'delivery'},
     subject: {kind: 'pull-request', number: 7, mergeBase: repeatedSha('c'), head: repeatedSha('b')},
@@ -1171,7 +1182,10 @@ test("the summary says a pull request added or removed a projection's subject, n
     ['ci', {before: {extraction: absent}, after: {extraction: present}, comparison: {changes, steps: [{changes: ['build', 'test']}]}}],
     ['old', {before: {extraction: present}, after: {extraction: absent}, comparison: {changes: [], steps: []}}],
     ['none', {before: {extraction: absent}, after: {extraction: absent}, comparison: {changes: [], steps: []}}],
-    ['legacy', {before: {extraction: inferred}, after: {extraction: present}, comparison: {changes, steps: [{changes: ['build', 'test']}]}}],
+    [
+      'legacy',
+      {before: {extraction: inferred}, after: {extraction: present}, comparison: {changes, steps: [{changes: ['build', 'test']}]}},
+    ],
     [
       'aux',
       {

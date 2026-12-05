@@ -65,8 +65,8 @@ export {
   summaryToggle,
   summaryToggleTitle,
   useSummaryFit,
-  viewPresence,
 } from './summary.js'
+export {presenceFigures, presenceSentence, viewPresence} from './presence.js'
 export type {SummaryFigure, SummaryFilter, SummaryKind} from './summary.js'
 export {chooseFitPlan, fitWidth, toolbarHysteresis, useFitPlan} from './fit-plan.js'
 export type {FitChoice, FitHysteresis, FitPlanOptions} from './fit-plan.js'

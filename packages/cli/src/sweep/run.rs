@@ -25,7 +25,7 @@ use std::{
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?, error?, reason?, stderr?}`,
 /// `presence` saying whether the change added or removed what the projection describes, or it is absent on both sides
-/// ([`presence`]), `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
+/// ([`super::presence::of`]), `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
 /// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
 /// that need them.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
@@ -258,7 +258,7 @@ impl Sweep<'_> {
                 if versions {
                     cell.value["versionOnly"] = json!(true);
                 }
-                if let Some(presence) = presence(&before, &after) {
+                if let Some(presence) = super::presence::of(&before, &after) {
                     cell.value["presence"] = json!(presence);
                 }
                 cell
@@ -266,16 +266,6 @@ impl Sweep<'_> {
             Err(error) => failed(base, json!({"error": format!("{error:#}")})),
         }
     }
-}
-
-/// What a change did to what the projection describes, when it isn't there throughout: `added`, `removed`, or
-/// `absent` on both sides ([`projections_engine::presence_change`]: reported presence, or the legacy inference for an
-/// extraction that omits it). None while it is present on both sides or a side's presence is unknown. Such a change
-/// says nothing about how often the projection's subject changes, so a sweep doesn't judge it (`signal::tally`).
-pub(super) fn presence(before: &Value, after: &Value) -> Option<&'static str> {
-    use projections_engine::Transition;
-    let change = projections_engine::presence_change(&before["extraction"], &after["extraction"]).ok()?.change;
-    matches!(change, Transition::Added | Transition::Removed | Transition::Absent).then(|| change.name())
 }
 
 /// Why a change can't show a projection whose declared inputs exist at neither of its revisions nor in `project`, the

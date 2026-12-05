@@ -88,19 +88,6 @@ impl Tally {
     }
 }
 
-/// Whether a cell's change added or removed what the projection describes, or it is absent on both sides (its
-/// `presence`): such a change isn't one in what it shows, so it isn't judged, counted as changed or ranked as large.
-pub fn outside(cell: &Value) -> bool {
-    cell["presence"].is_string()
-}
-
-/// The `presence` field of a ready row of `projections explore --sweep --json`: how many changes added or removed
-/// what it describes, or lacked it on both sides; none when every change had it on both sides.
-pub fn presence_json(tally: &Tally) -> Option<Value> {
-    (tally.outside() > 0)
-        .then(|| serde_json::json!({"added": tally.added, "removed": tally.removed, "absent": tally.absent}))
-}
-
 /// The tally of `projection`'s cells.
 pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -> Tally {
     let (mut changed, mut versions, mut judged, mut failed) = (0, 0, 0, 0);

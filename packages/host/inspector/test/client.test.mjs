@@ -252,7 +252,17 @@ test('sweep columns summarize how often a projection changed and order by signal
     ...changes.map((after, index) => cell('deps', after, index < 2 ? 1 + index : 0)),
     ...changes.map(after => cell('quiet', after, 0)),
   ]
-  assert.deepEqual(columnStats('files', cells), {swept: 5, changed: 5, versionOnly: 0, failed: 0, added: 0, removed: 0, absent: 0, median: 2, signal: 'noisy'})
+  assert.deepEqual(columnStats('files', cells), {
+    swept: 5,
+    changed: 5,
+    versionOnly: 0,
+    failed: 0,
+    added: 0,
+    removed: 0,
+    absent: 0,
+    median: 2,
+    signal: 'noisy',
+  })
   assert.equal(columnStats('schema', cells).signal, 'rare')
   assert.equal(columnStats('deps', cells).median, 1.5)
   assert.equal(columnStats('deps', cells).signal, 'steady')
@@ -279,7 +289,17 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.equal(counts.get('c'), undefined)
   // A change that only moved versions (a dependency or action bump) isn't a change in what it shows.
   const bumped = changes.map((after, index) => ({...cell('actions', after, index < 2 ? 1 : 0), versionOnly: index < 2}))
-  assert.deepEqual(columnStats('actions', bumped), {swept: 5, changed: 0, versionOnly: 2, failed: 0, added: 0, removed: 0, absent: 0, median: 0, signal: 'quiet'})
+  assert.deepEqual(columnStats('actions', bumped), {
+    swept: 5,
+    changed: 0,
+    versionOnly: 2,
+    failed: 0,
+    added: 0,
+    removed: 0,
+    absent: 0,
+    median: 0,
+    signal: 'quiet',
+  })
   assert.deepEqual(statsText(columnStats('actions', bumped)), {
     summary: 'Changed in 0 of 5 changes · only versions on 2',
     hint: 'Only versions changed here (dependency or action bumps)',
@@ -314,7 +334,17 @@ test('sweep columns summarize how often a projection changed and order by signal
     ...twenty.map((after, index) => cell('routes', after, index < 13 ? null : 0)),
     ...twenty.map(after => cell('models', after, null)),
   ]
-  assert.deepEqual(columnStats('routes', failing), {swept: 20, changed: 0, versionOnly: 0, failed: 13, added: 0, removed: 0, absent: 0, median: 0, signal: 'partial'})
+  assert.deepEqual(columnStats('routes', failing), {
+    swept: 20,
+    changed: 0,
+    versionOnly: 0,
+    failed: 13,
+    added: 0,
+    removed: 0,
+    absent: 0,
+    median: 0,
+    signal: 'partial',
+  })
   assert.deepEqual(statsText(columnStats('routes', failing)), {
     summary: 'Failed 13/20 · changed in 0 of the 7 it ran on',
     hint: "Failed on some changes, so it isn't judged; a failed cell says why",

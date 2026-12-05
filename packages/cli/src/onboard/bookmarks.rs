@@ -105,7 +105,7 @@ pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], 
                 change: change.clone(),
                 changes: cell["changes"].as_u64().unwrap_or(0),
             };
-            Some((index, sweep::signal::outside(cell), highlight, oversized(cell)))
+            Some((index, sweep::presence::outside(cell), highlight, oversized(cell)))
         })
         .collect();
     // A change that added or removed what it describes counts every item as changed, which says nothing about its

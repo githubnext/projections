@@ -1,7 +1,5 @@
 import {useLayoutEffect, useState, type RefObject} from 'react'
 import {
-  presenceLabel,
-  subjectPresence,
   summaryCounts,
   summaryDeltas,
   summaryItems,
@@ -12,6 +10,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFactTone, SummaryItem, SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Row, ViewSubject} from './model.js'
+import {presenceFigures, presenceSentence} from './presence.js'
 
 /** An extraction kind a summary figure counts; without `collection`, the kind in both. */
 export interface SummaryKind {
@@ -60,18 +59,11 @@ export interface SummaryFilter {
 const matchesKind = (counted: SummaryCount, kind: SummaryKind) =>
   counted.kind === kind.kind && (kind.collection === undefined || counted.collection === kind.collection)
 
-/** Where a view's subject is (`subjectPresence`): one extraction's, or across a comparison's two. */
-export function viewPresence(subject: ViewSubject): SubjectPresence {
-  return subjectPresence(subject.mode === 'comparison' ? subject : {after: subject.extraction})
-}
-
 /**
  * The summary bar's figures for a subject: the renderer's `items` (its words, order and kinds) when it sent any, else
  * every kind in the host's words (`humanizeKind`). Counts are always the host's own (`summaryCounts`), whatever the
  * renderer reported. Figures with the same noun are one figure, so a renderer may name several kinds alike. A
- * comparison that adds or removes what the projection describes (`viewPresence`) changes every item of it, which the
- * bar says once (`presenceLabel`, before the figures) rather than as each count's change: its count figures total the
- * side that has it, with no changes.
+ * comparison that adds or removes what the projection describes counts it once (`presenceFigures`).
  */
 export function summaryFigures(subject: ViewSubject, items?: readonly SummaryItem[]): SummaryFigure[] {
   const counts = summaryCounts(subject)
@@ -107,13 +99,7 @@ export function summaryFigures(subject: ViewSubject, items?: readonly SummaryIte
       for (const delta of summaryDeltas) figure[delta] += counted[delta] ?? 0
     }
   }
-  const change = subject.mode === 'comparison' ? viewPresence(subject).change : undefined
-  if (change !== 'added' && change !== 'removed') return [...figures.values()]
-  return [...figures.values()].map(figure =>
-    figure.type === 'count'
-      ? {...figure, count: change === 'removed' ? figure.removed : figure.count, added: 0, removed: 0, modified: 0}
-      : figure,
-  )
+  return presenceFigures(subject, [...figures.values()])
 }
 
 /** Whether a row is one of a filter's items. */
@@ -183,8 +169,7 @@ export function figuresSentence(
     figures.map(figure => (comparing ? figure : {noun: figure.noun, count: figure.count})),
     locale,
   )
-  const lead = presenceLabel(presence)
-  return lead ? [lead, sentence].filter(Boolean).join(' · ') : sentence
+  return presenceSentence(sentence, presence)
 }
 
 /**

@@ -8,6 +8,12 @@ import {kindNoun} from '../summary.js'
  */
 export const KindNouns = createContext<(kind: string) => SummaryNoun>(kind => kindNoun(kind))
 
+/**
+ * The entity rows a changed relationship starts or ends at, though the row itself may be unchanged: a card grid
+ * doesn't fold one into a band of unchanged cards, which would hide the change. Empty outside a kit renderer.
+ */
+export const TouchedRows = createContext<ReadonlySet<string>>(new Set())
+
 /** A kind's words in this frame, as the summary bar words it (see `KindNouns`). */
 export function useKindNoun(): (kind: string) => SummaryNoun {
   return use(KindNouns)

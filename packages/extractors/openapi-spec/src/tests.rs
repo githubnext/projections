@@ -1,0 +1,101 @@
+use crate::document::{Document, Specification};
+use crate::types::type_of;
+use serde_json::json;
+
+#[test]
+fn references_resolve_locally_and_name_schemas() {
+    let root = json!({
+        "openapi": "3.1.0",
+        "components": {
+            "schemas": {"Pet": {"type": "object"}, "a/b": {"type": "string"}},
+            "parameters": {"limit": {"$ref": "#/components/parameters/max"}, "max": {"name": "max", "in": "query"}},
+        },
+    });
+    let document = Document::new(&root, "openapi.json").unwrap();
+    assert_eq!(document.specification, Specification::OpenApi3);
+    assert_eq!(document.schema_name("#/components/schemas/Pet"), "Pet");
+    assert_eq!(document.schema_name("#/components/schemas/a~1b"), "a/b");
+    assert_eq!(document.schema_name("common.yaml#/components/schemas/Error"), "Error");
+    assert_eq!(document.schema_name("#/components/schemas/Missing"), "Missing");
+    let limit = json!({"$ref": "#/components/parameters/limit"});
+    assert_eq!(document.resolve(&limit).unwrap()["name"], "max");
+    let cycle = json!({"$ref": "#/components/parameters/cycle"});
+    let cyclic = json!({"openapi": "3.0.0", "components": {"parameters": {"cycle": {"$ref": "#/components/parameters/cycle"}}}});
+    let looping = Document::new(&cyclic, "openapi.json").unwrap();
+    assert!(looping.resolve(&cycle).is_none());
+    assert_eq!(
+        document.notes(),
+        [
+            "$ref #/components/schemas/Missing points at nothing in the document",
+            "$ref common.yaml#/components/schemas/Error names another file, which isn't read",
+        ]
+    );
+
+    // YAML's unquoted `swagger: 2.0` is a number.
+    let swagger = json!({"swagger": 2.0});
+    assert_eq!(Document::new(&swagger, "swagger.yaml").unwrap().version, "2.0");
+    assert!(Document::new(&json!({"openapi": "4.0.0"}), "a.json").is_err());
+    assert!(Document::new(&json!({"name": "pkg"}), "package.json").is_err());
+}
+
+#[test]
+fn schemas_read_as_type_expressions() {
+    let root = json!({"openapi": "3.1.0"});
+    let document = Document::new(&root, "openapi.yaml").unwrap();
+    let read = |schema: serde_json::Value| type_of(&document, &schema, 1);
+    assert_eq!(read(json!({"$ref": "#/components/schemas/Pet", "description": "ignored"})), "Pet");
+    assert_eq!(
+        read(json!({"type": "string", "format": "uuid", "maxLength": 36})),
+        "string($uuid, maxLength: 36)"
+    );
+    // 3.0's boolean exclusiveMinimum makes minimum exclusive; 3.1's is the bound itself.
+    assert_eq!(
+        read(json!({"type": "integer", "minimum": 0, "exclusiveMinimum": true, "maximum": 10})),
+        "integer(exclusiveMinimum: 0, maximum: 10)"
+    );
+    assert_eq!(
+        read(json!({"type": "number", "exclusiveMinimum": 0})),
+        "number(exclusiveMinimum: 0)"
+    );
+    assert_eq!(read(json!({"type": ["string", "null"]})), "string | null");
+    assert_eq!(read(json!({"type": "string", "nullable": true})), "string | null");
+    assert_eq!(read(json!({"const": "cat"})), "\"cat\"");
+    assert_eq!(
+        read(json!({"enum": ["available", "sold", null]})),
+        "\"available\" | \"sold\" | null"
+    );
+    assert_eq!(
+        read(
+            json!({"type": "array", "items": {"oneOf": [{"$ref": "#/components/schemas/Cat"}, {"$ref": "#/components/schemas/Dog"}]}, "uniqueItems": true})
+        ),
+        "(Cat | Dog)[](uniqueItems)"
+    );
+    assert_eq!(
+        read(json!({"anyOf": [{"$ref": "#/components/schemas/Pet"}, {"type": "null"}]})),
+        "Pet | null"
+    );
+    assert_eq!(
+        read(json!({"anyOf": [{"$ref": "#/components/schemas/Cat"}, {"$ref": "#/components/schemas/Dog"}]})),
+        "anyOf(Cat, Dog)"
+    );
+    assert_eq!(
+        read(json!({"type": "object", "allOf": [{"$ref": "#/components/schemas/Pet"}, {"$ref": "#/components/schemas/Named"}]})),
+        "Pet & Named"
+    );
+    assert_eq!(
+        read(
+            json!({"type": "object", "required": ["id"], "properties": {"id": {"type": "integer", "readOnly": true}, "first name": {"type": "string", "default": "x"}}})
+        ),
+        "{ \"first name\"?: string = \"x\", readonly id: integer }"
+    );
+    assert_eq!(
+        read(json!({"type": "object", "additionalProperties": {"type": "integer"}})),
+        "{[key: string]: integer}"
+    );
+    assert_eq!(read(json!({"type": "object"})), "object");
+    assert_eq!(read(json!({})), "any");
+    assert_eq!(read(json!({"not": {"type": "string"}})), "not string");
+    // Deep inline objects are elided.
+    let deep = json!({"properties": {"a": {"properties": {"b": {"properties": {"c": {"type": "string"}}}}}}});
+    assert_eq!(read(deep), "{ a?: { b?: {…} } }");
+}

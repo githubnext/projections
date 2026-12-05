@@ -310,9 +310,36 @@ pub fn revision_name(document: &Value) -> String {
     crate::runtime::code(&commit[..commit.len().min(8)])
 }
 
+/// Whether what an extraction document describes (a workflow, a manifest, a
+/// schema file) is absent at its revision, as the engine reads it
+/// ([`projections_engine::presence`]): a reported `presence` wins, and only an
+/// extraction that omits it is inferred absent, when it names missing inputs
+/// and has no items. `packages/schemas/fixtures/missing-input-notices.json`
+/// holds these notices to the Inspector's.
+pub fn subject_absent(document: &Value) -> bool {
+    projections_engine::presence::read_side(&document["extraction"], "/extraction")
+        .is_ok_and(|side| side.presence == projections_engine::SidePresence::Absent)
+}
+
+/// How notices name the inputs they list, with the words that agree with them.
+struct Named {
+    text: String,
+    /// `doesn't` or `don't`.
+    verb: &'static str,
+    /// `its` or `their`.
+    pronoun: &'static str,
+    /// `is` or `are`.
+    be: &'static str,
+    /// `it` or `they`, and `it` or `them`.
+    subject: &'static str,
+    object: &'static str,
+    /// `exists` or `exist`.
+    exists: &'static str,
+}
+
 /// `paths` as code spans in a sentence: `` `a` ``, `` `a` and `b` ``, `` `a`, `b` and `c` ``,
-/// and how many more past [`MAX_NAMED_INPUTS`]; with the verb agreeing.
-fn named_inputs(paths: &[String]) -> (String, &'static str, &'static str) {
+/// and how many more past [`MAX_NAMED_INPUTS`]; with the words agreeing.
+fn named_inputs(paths: &[String]) -> Named {
     let mut named: Vec<String> = paths.iter().take(MAX_NAMED_INPUTS).map(|path| crate::runtime::code(path)).collect();
     if paths.len() > MAX_NAMED_INPUTS {
         named.push(format!("{} more", paths.len() - MAX_NAMED_INPUTS));
@@ -323,57 +350,98 @@ fn named_inputs(paths: &[String]) -> (String, &'static str, &'static str) {
         None => String::new(),
     };
     if paths.len() == 1 {
-        (text, "doesn't", "its")
+        Named {
+            text,
+            verb: "doesn't",
+            pronoun: "its",
+            be: "is",
+            subject: "it",
+            object: "it",
+            exists: "exists",
+        }
     } else {
-        (text, "don't", "their")
+        Named {
+            text,
+            verb: "don't",
+            pronoun: "their",
+            be: "are",
+            subject: "they",
+            object: "them",
+            exists: "exist",
+        }
     }
 }
 
 /// Notices for the declared inputs either side of a comparison lacks: missing
-/// before, their contents show as added; missing after, as removed.
+/// before, their contents show as added; missing after, as removed. When what
+/// the projection describes is absent on one side only ([`projections_engine::presence_change`]), the change
+/// adds or removes it, and the notice says so.
 pub fn missing_input_notices(before: &Value, after: &Value) -> Vec<String> {
     let (missing_before, missing_after) = (missing_inputs(before), missing_inputs(after));
     let both: Vec<String> = missing_before.iter().filter(|path| missing_after.contains(path)).cloned().collect();
     let only = |paths: &[String]| -> Vec<String> { paths.iter().filter(|path| !both.contains(path)).cloned().collect() };
+    let change = projections_engine::presence_change(&before["extraction"], &after["extraction"])
+        .ok()
+        .map(|pair| pair.change);
+    let (added, removed) = (
+        change == Some(projections_engine::Transition::Added),
+        change == Some(projections_engine::Transition::Removed),
+    );
+    let (from, to) = (revision_name(before), revision_name(after));
     let mut notices = vec![];
     for (paths, side, shown) in [(only(&missing_before), before, "added"), (only(&missing_after), after, "removed")] {
-        if !paths.is_empty() {
-            let (named, verb, pronoun) = named_inputs(&paths);
-            notices.push(format!(
-                "{named} {verb} exist at {}, so {pronoun} contents show as {shown}.",
-                revision_name(side)
-            ));
+        if paths.is_empty() {
+            continue;
         }
+        let Named {
+            text,
+            verb,
+            pronoun,
+            be,
+            subject,
+            object,
+            exists,
+        } = named_inputs(&paths);
+        notices.push(match shown {
+            "added" if added => {
+                format!("{text} {be} new at {to}: {subject} {verb} exist at {from}, so everything in {object} shows as added.")
+            }
+            "removed" if removed => {
+                format!("{text} {be} removed at {to}: {subject} {exists} at {from}, so everything in {object} shows as removed.")
+            }
+            _ => format!(
+                "{text} {verb} exist at {}, so {pronoun} contents show as {shown}.",
+                revision_name(side)
+            ),
+        });
     }
     if !both.is_empty() {
-        let (named, verb, _) = named_inputs(&both);
+        let Named { text, verb, .. } = named_inputs(&both);
         notices.push(format!(
-            "{named} {verb} exist at {} or {}, so there is nothing of {} to compare.",
-            revision_name(before),
-            revision_name(after),
+            "{text} {verb} exist at {from} or {to}, so there is nothing of {} to compare.",
             if both.len() == 1 { "it" } else { "them" }
         ));
     }
     notices
 }
 
-/// The notice for an extraction whose revision lacks declared inputs: when it
-/// has nothing to show, that the projection has nothing to show there.
+/// The notice for an extraction whose revision lacks declared inputs: when
+/// what it describes is absent ([`subject_absent`]), that the projection has nothing
+/// to show there.
 pub fn missing_input_notice(document: &Value) -> Option<String> {
     let missing = missing_inputs(document);
     if missing.is_empty() {
         return None;
     }
-    let (named, verb, pronoun) = named_inputs(&missing);
+    let Named { text, verb, pronoun, .. } = named_inputs(&missing);
     let revision = revision_name(document);
-    let empty = document["extraction"]["entities"].as_array().is_none_or(Vec::is_empty);
-    Some(if empty {
+    Some(if subject_absent(document) {
         format!(
-            "Projection {} has nothing to show at {revision}: {named} {verb} exist there.",
+            "Projection {} has nothing to show at {revision}: {text} {verb} exist there.",
             crate::runtime::code(document["projection"]["id"].as_str().unwrap_or_default())
         )
     } else {
-        format!("{named} {verb} exist at {revision}, so {pronoun} contents aren't shown.")
+        format!("{text} {verb} exist at {revision}, so {pronoun} contents aren't shown.")
     })
 }
 

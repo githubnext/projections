@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react'
-import type {ComparisonPair} from '@githubnext/projections-host'
+import {subjectPresence, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import type {ComparisonPair, ViewSubject} from '@githubnext/projections-host'
 import type {ExtractionDocument} from '@githubnext/projections-schemas'
 import {CircleAlert, CircleCheck, LoaderCircle} from 'lucide-react'
 import type {InspectorRunning} from '../control.js'
@@ -78,6 +79,15 @@ export function viewNotices({
   const lacking = (document: ExtractionDocument) => [missingInputNotice(document)].filter((notice): notice is string => Boolean(notice))
   const missing = shownBefore && shownAfter ? missingInputNotices(shownBefore, shownAfter) : shownAfter ? lacking(shownAfter) : []
   return [...new Set([...reported, ...missing])].filter(notice => !viewer || !mentionsPath(notice))
+}
+
+/**
+ * Where what the shown projection describes exists, read from what the view presents (`ComparisonPair.subject`): while
+ * a newly chosen pair computes, the view still shows the last one, and so does this.
+ */
+export function shownPresence(subject: ViewSubject | undefined): SubjectPresence | undefined {
+  if (!subject) return undefined
+  return subjectPresence(subject.mode === 'comparison' ? subject : {after: subject.extraction})
 }
 
 export type TrustState = 'offline' | 'unknown' | 'not-needed' | 'granted' | 'unauthorized'

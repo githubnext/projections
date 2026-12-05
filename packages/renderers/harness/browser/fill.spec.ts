@@ -1,6 +1,7 @@
 import {expect, test} from '@playwright/test'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
+import {settled} from './settled.js'
 
 /**
  * Spatial renderers use a tall frame: a host that sizes the frame itself
@@ -79,13 +80,7 @@ for (const {key, content, stage: stageSelector, fit} of cases) {
       )
     await expect.poll(async () => (await measure()).frame).toBe(height)
     // Resizes settle before measuring: two readings 250ms apart agree.
-    let m = await measure()
-    for (let attempt = 0; attempt < 20; attempt++) {
-      await page.waitForTimeout(250)
-      const next = await measure()
-      if (JSON.stringify(next) === JSON.stringify(m)) break
-      m = next
-    }
+    const m = await settled(measure)
     expect(m.root.height, 'the renderer takes the frame height').toBeGreaterThanOrEqual(height - 1)
     expect(m.stage.height, 'the canvas takes most of the frame').toBeGreaterThan(height * 0.7)
     // No renderer header above the canvas: the host owns title, schema and counts.
@@ -132,13 +127,7 @@ test('graph zoom enlarges the opening view and Fit shows everything', async ({pa
   // The opening view is fitted to the taller frame: wait for the resize to reach the frame and settle.
   await expect.poll(() => stage.frame.locator('.pk').evaluate(() => innerHeight)).toBe(700)
   await expect.poll(scale).toBeGreaterThan(0)
-  let reading = `${await scale()} ${await zoom()}`
-  for (let attempt = 0; attempt < 20; attempt++) {
-    await page.waitForTimeout(250)
-    const next = `${await scale()} ${await zoom()}`
-    if (next === reading) break
-    reading = next
-  }
+  await settled(async () => `${await scale()} ${await zoom()}`)
   const opening = await scale()
   const fitted = opening / (await zoom())
   // The dot grid scrolls with the graph (`local`), is spaced by its scale, and keeps a dot on the drawing's origin.

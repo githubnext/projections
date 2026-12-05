@@ -17,7 +17,7 @@ fn fixtures() -> PathBuf {
 /// The extraction of `{graphs}.symbols` in a fixture, which the Engine must accept.
 fn import(fixture: &Path, graphs: &str, module: &str) -> Value {
     let definition = json!({"id": "api", "extractor": ID, "inputs": {"symbolGraphPath": format!("{graphs}.symbols"), "modules": [module]}});
-    let extraction = collect(&testing::context(fixture, definition)).unwrap();
+    let extraction = testing::extract(&testing::context(fixture, definition), collect).unwrap();
     if let Err(error) = normalize_extraction(&extraction) {
         panic!("{}/{graphs}.symbols: {error:#}", fixture.display());
     }

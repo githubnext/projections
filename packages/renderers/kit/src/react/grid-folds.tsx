@@ -1,24 +1,43 @@
 // A card grid's folds: a dozen or more of its cards removed (or added) together, of one kind, drawn as one card that
 // counts them and opens in place, as a graph canvas folds them (`foldMassChanges`); and a run of a dozen or more
 // unchanged cards drawn as one band across the grid, the Changes scope's `Fold`.
-import {createContext, use, useCallback, useMemo, useState} from 'react'
+import {createContext, use, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
+import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {massFoldLabel, massFoldMinimum, massFoldPrefix, type MassStatus} from '../mass-fold.js'
 import {foldPrefix} from '../scope-parts.js'
 import {changeMark} from '../diff/model.js'
+import {cardMarks} from './card-marks.js'
+import {useHeldPane} from './shell/frame.js'
 import {ChangeFooter} from './components.js'
 import {Fold, FoldGlyph} from './fold.js'
-import {useKindNoun} from './kind-nouns.js'
+import {TouchedRows, useKindNoun} from './kind-nouns.js'
 
-/** A card's slot in its grid (`gridSlot`): its ID, status and kind, kept in place (hidden) while a fold takes it. */
+/**
+ * A card's slot in its grid (`useGridSlot`): its ID, status, kind, presence and emphasis, on the card's element, which
+ * stays in place (hidden) while a fold takes it, its parts with it.
+ */
 const slotAttribute = 'data-pk-grid-card'
 const statusAttribute = 'data-pk-grid-status'
 const kindAttribute = 'data-pk-grid-kind'
+const presenceAttribute = 'data-pk-grid-presence'
+const emphasisAttribute = 'data-pk-grid-emphasis'
 /** The grid's own folds, which stand in a run rather than break it. */
 const ownFolds = '.pk-mass-fold, .pk-grid-band'
 
-/** One of a grid's children in order: a card's slot, or anything else (a Changes scope fold, a note), which breaks a run. */
-type GridEntry = {id: string; status: string; kind: string} | null
+/** A card in a grid, as drawn: what folds it, and what a fold of it presents and shows. */
+interface GridCard {
+  id: string
+  status: string
+  kind: string
+  presence: number
+  emphasis: number
+  /** Its ID and every item drawn in it (its parts, such as relationships), with their aliases. */
+  ids: string[]
+}
+
+/** One of a grid's children in order: a card, or anything else (a Changes scope fold, a note), which breaks a run. */
+type GridEntry = GridCard | null
 
 /** One fold of a grid's cards. */
 export interface GridFold {
@@ -29,12 +48,19 @@ export interface GridFold {
   id: string
   /** `mass`: cards removed (or added) together, in their style; `unchanged`: a run of unchanged cards, as a band. */
   type: 'mass' | 'unchanged'
+  /** Whether its cards were removed, added or left unchanged. */
   status: MassStatus | 'unchanged'
-  /** The cards it folds, in the grid's order: their IDs are its `data-entity-aliases` while it is closed. */
+  /** The cards it folds, in the grid's order. */
   members: readonly string[]
+  /** What it presents while closed (`data-entity-aliases`): its cards and every item drawn in them. */
+  presents: readonly string[]
   /** A mass fold's label (`48 jobs removed`); a band's plural noun (`jobs`), which `Fold` counts as unchanged. */
   label: string
   open: boolean
+  /** How present its cards are: the most present of them, so it shows from the first step that brings one. */
+  presence: number
+  /** Its cards' emphasis: the strongest of them. */
+  emphasis: number
 }
 
 interface GridFolds {
@@ -47,9 +73,31 @@ const GridFoldsContext = createContext<GridFolds | undefined>(undefined)
 /** Provides a grid's folds to its cards. */
 export const GridFoldsProvider = GridFoldsContext
 
+const number = (value: string | null) => {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : 1
+}
+
+/** The items drawn in a card, its own ID first, with the aliases of each. */
+function drawnIds(card: Element): string[] {
+  const ids: string[] = []
+  for (const element of [card, ...card.querySelectorAll('[data-entity-id]')]) {
+    const id = element.getAttribute('data-entity-id')
+    if (id !== null) ids.push(id)
+    try {
+      const aliases: unknown = JSON.parse(element.getAttribute(entityAliasesAttribute) ?? '[]')
+      if (Array.isArray(aliases)) ids.push(...aliases.filter((alias): alias is string => typeof alias === 'string'))
+    } catch {
+      // An unreadable alias list presents nothing more.
+    }
+  }
+  return [...new Set(ids)]
+}
+
 /**
  * What a grid's children say, in order (`GridEntry`), and whether the Changes scope is shown. A single revision (the
- * kit shell's `data-mode`) folds nothing: its cards have no change, however a renderer passes its rows.
+ * kit shell's `data-mode`) folds nothing: its cards have no change, however a renderer passes its rows. An unchanged
+ * card that draws a change inside it (`data-change`) is no unchanged card: a band would hide that change.
  */
 function readGrid(element: Element): {key: string; entries: readonly GridEntry[]; scoped: boolean} {
   const scoped = element.closest('[data-scope="changes"]') !== null
@@ -58,36 +106,99 @@ function readGrid(element: Element): {key: string; entries: readonly GridEntry[]
   const entries = children.flatMap((child): GridEntry[] => {
     if (child.matches(ownFolds)) return []
     const id = child.getAttribute(slotAttribute)
-    return [id === null ? null : {id, status: child.getAttribute(statusAttribute) ?? '', kind: child.getAttribute(kindAttribute) ?? ''}]
+    if (id === null) return [null]
+    const status = child.getAttribute(statusAttribute) ?? ''
+    const marked = status === 'unchanged' && child.querySelector('[data-change]') !== null
+    return [
+      {
+        id,
+        status: marked ? 'touched' : status,
+        kind: child.getAttribute(kindAttribute) ?? '',
+        presence: number(child.getAttribute(presenceAttribute)),
+        emphasis: number(child.getAttribute(emphasisAttribute)),
+        ids: drawnIds(child),
+      },
+    ]
   })
   return {key: JSON.stringify([scoped, entries]), entries, scoped}
 }
 
+/** Each card's fold: a dozen or more cards of one kind removed (or added), and runs of a dozen or more unchanged ones. */
+function gridFolds(
+  read: {entries: readonly GridEntry[]; scoped: boolean},
+  open: ReadonlySet<string>,
+  noun: (kind: string) => SummaryNoun,
+): Map<string, GridFold> {
+  const byCard = new Map<string, GridFold>()
+  const fold = (id: string, type: GridFold['type'], status: GridFold['status'], cards: readonly GridCard[], label: string) => {
+    const result: GridFold = {
+      id,
+      type,
+      status,
+      members: cards.map(card => card.id),
+      presents: [...new Set(cards.flatMap(card => card.ids))],
+      label,
+      open: open.has(id),
+      presence: Math.max(0, ...cards.map(card => card.presence)),
+      emphasis: Math.max(0, ...cards.map(card => card.emphasis)),
+    }
+    for (const card of cards) byCard.set(card.id, result)
+  }
+  const groups = new Map<string, {status: MassStatus; kind: string; cards: GridCard[]}>()
+  for (const entry of read.entries) {
+    if (entry?.status !== 'removed' && entry?.status !== 'added') continue
+    const key = `${entry.status}\n${entry.kind}`
+    const group = groups.get(key) ?? {status: entry.status, kind: entry.kind, cards: []}
+    group.cards.push(entry)
+    groups.set(key, group)
+  }
+  for (const {status, kind, cards} of groups.values()) {
+    const [first] = cards
+    if (first === undefined || cards.length < massFoldMinimum) continue
+    const id = `${massFoldPrefix}${status}:${kind}:${first.id}`
+    fold(id, 'mass', status, cards, massFoldLabel(cards.length, status, noun(kind), open.has(id)))
+  }
+  if (read.scoped) return byCard
+  let run: GridCard[] = []
+  const flush = () => {
+    const [first] = run
+    if (first !== undefined && run.length >= massFoldMinimum) {
+      const kinds = new Set(run.map(card => card.kind))
+      fold(`${foldPrefix}grid:${first.id}`, 'unchanged', 'unchanged', run, kinds.size === 1 ? noun(first.kind).plural : 'items')
+    }
+    run = []
+  }
+  for (const entry of read.entries) {
+    if (entry?.status === 'unchanged') run.push(entry)
+    else flush()
+  }
+  flush()
+  return byCard
+}
+
 /**
- * A grid's folds, read from its children in order as they are drawn (`attach` is the grid element's `ref`): a dozen or
+ * A grid's folds, read from its children in order as they are drawn, after every render and before it is painted, so
+ * a fold's presence and emphasis follow its cards' on the same frame (`attach` is the grid element's `ref`): a dozen or
  * more cards of one kind removed (or added) fold into one card in the place of the first (`GridFoldCard`); a run of a
  * dozen or more unchanged cards, nothing else between them, folds into a band across the grid (`GridBand`), except
  * under the Changes scope, which shows its unchanged cards as context. What the person opened stays open.
  */
-export function useGridFolds(): {folds: GridFolds; attach: (element: HTMLElement | null) => (() => void) | undefined} {
+export function useGridFolds(): {folds: GridFolds; attach: RefObject<HTMLUListElement | null>} {
   const noun = useKindNoun()
+  const attach = useRef<HTMLUListElement>(null)
   const [read, setRead] = useState<{key: string; entries: readonly GridEntry[]; scoped: boolean}>({key: '', entries: [], scoped: false})
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
-  // The cards as drawn, read once the grid is attached and again whenever its cards change, before the next paint: a
-  // folded grid never draws its cards first.
-  const attach = useCallback((element: HTMLElement | null) => {
-    if (!element) return undefined
-    const update = () => {
-      const next = readGrid(element)
-      setRead(previous => (previous.key === next.key ? previous : next))
-    }
-    update()
-    const observer = new MutationObserver(update)
-    observer.observe(element, {childList: true, subtree: true, attributeFilter: [slotAttribute, statusAttribute, kindAttribute]})
-    const root = element.closest('.pk')
-    if (root) observer.observe(root, {attributeFilter: ['data-scope', 'data-mode']})
-    return () => observer.disconnect()
-  }, [])
+  // After every render, as the grid's cards may have changed with it: the read settles at once, as an unchanged grid
+  // keeps its state.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no dependencies: it reads the DOM this render committed
+  useLayoutEffect(() => {
+    const element = attach.current
+    if (!element) return
+    const next = readGrid(element)
+    // What the grid draws decides its folds: reading it before the paint draws the folds on the same frame.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the grid's own DOM is the input, read before paint
+    setRead(previous => (previous.key === next.key ? previous : next))
+  })
   const toggle = useCallback(
     (fold: string) =>
       setOpen(previous => {
@@ -98,52 +209,7 @@ export function useGridFolds(): {folds: GridFolds; attach: (element: HTMLElement
       }),
     [],
   )
-  const byId = useMemo(() => {
-    const byCard = new Map<string, GridFold>()
-    const groups = new Map<string, {status: MassStatus; kind: string; members: string[]}>()
-    for (const entry of read.entries) {
-      if (entry?.status !== 'removed' && entry?.status !== 'added') continue
-      const key = `${entry.status}\n${entry.kind}`
-      const group = groups.get(key) ?? {status: entry.status, kind: entry.kind, members: []}
-      group.members.push(entry.id)
-      groups.set(key, group)
-    }
-    for (const {status, kind, members} of groups.values()) {
-      const [first] = members
-      if (first === undefined || members.length < massFoldMinimum) continue
-      const id = `${massFoldPrefix}${status}:${kind}:${first}`
-      const opened = open.has(id)
-      const fold: GridFold = {
-        id,
-        type: 'mass',
-        status,
-        members,
-        open: opened,
-        label: massFoldLabel(members.length, status, noun(kind), opened),
-      }
-      for (const member of members) byCard.set(member, fold)
-    }
-    if (!read.scoped) {
-      let run: {id: string; kind: string}[] = []
-      const flush = () => {
-        const [first] = run
-        if (first !== undefined && run.length >= massFoldMinimum) {
-          const id = `${foldPrefix}grid:${first.id}`
-          const kinds = new Set(run.map(card => card.kind))
-          const label = kinds.size === 1 ? noun(first.kind).plural : 'items'
-          const fold: GridFold = {id, type: 'unchanged', status: 'unchanged', members: run.map(card => card.id), open: open.has(id), label}
-          for (const card of run) byCard.set(card.id, fold)
-        }
-        run = []
-      }
-      for (const entry of read.entries) {
-        if (entry?.status === 'unchanged') run.push(entry)
-        else flush()
-      }
-      flush()
-    }
-    return byCard
-  }, [read, open, noun])
+  const byId = useMemo(() => gridFolds(read, open, noun), [read, open, noun])
   const foldOf = useCallback((id: string) => byId.get(id), [byId])
   const folds = useMemo(() => ({foldOf, toggle}), [foldOf, toggle])
   return {folds, attach}
@@ -166,12 +232,23 @@ export interface GridSlot {
 export function useGridSlot(
   id: string,
   row: {status?: string; before?: {kind?: unknown}; after?: {kind?: unknown}} | undefined,
+  presence: number,
+  emphasis: number,
 ): GridSlot | undefined {
   const grid = use(GridFoldsContext)
+  const touched = use(TouchedRows)
   if (!grid) return undefined
   const entity = row?.status === 'removed' ? row.before : (row?.after ?? row?.before)
   const kind = typeof entity?.kind === 'string' ? entity.kind : ''
-  const slot = {[slotAttribute]: id, [statusAttribute]: row?.status ?? '', [kindAttribute]: kind}
+  // An unchanged card whose relationships change isn't unchanged to a band.
+  const status = row?.status === 'unchanged' && touched.has(id) ? 'touched' : (row?.status ?? '')
+  const slot = {
+    [slotAttribute]: id,
+    [statusAttribute]: status,
+    [kindAttribute]: kind,
+    [presenceAttribute]: String(Math.round(presence * 1000) / 1000),
+    [emphasisAttribute]: String(Math.round(emphasis * 1000) / 1000),
+  }
   const fold = grid.foldOf(id)
   const toggle = () => {
     if (fold) grid.toggle(fold.id)
@@ -190,7 +267,7 @@ export function GridBand({fold, onToggle}: {fold: GridFold; onToggle: () => void
       open={fold.open}
       onToggle={onToggle}
       id={fold.id}
-      presents={fold.members}
+      presents={fold.presents}
     />
   )
 }
@@ -203,31 +280,30 @@ export function GridBand({fold, onToggle}: {fold: GridFold; onToggle: () => void
 export function GridFoldCard({
   fold,
   onToggle,
-  emphasis,
   mark,
-  presence,
 }: {
   fold: GridFold
   onToggle: () => void
-  emphasis: number
   mark: Parameters<typeof changeMark>[0] | undefined
-  presence: number
 }) {
+  const {presence, emphasis} = fold
   const style = {
     '--emphasis': emphasis,
     ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? ('visible' as const) : ('hidden' as const)} : {}),
   }
   const change = {status: fold.status}
+  // As `EntityCard` marks one card: a change region while emphasized, in a held pane only for a change on its side.
+  const {region, footerEmphasis} = cardMarks(change, mark, emphasis, useHeldPane())
   return (
     <li
-      className={`pk-entity-card pk-frame pk-mass-fold${mark !== undefined ? ' pk-region' : ''}`}
+      className={`pk-entity-card pk-frame pk-mass-fold${region !== undefined ? ' pk-region' : ''}`}
       data-entity-id={fold.id}
-      {...(fold.open ? {} : {[entityAliasesAttribute]: JSON.stringify(fold.members)})}
+      {...(fold.open ? {} : {[entityAliasesAttribute]: JSON.stringify(fold.presents)})}
       data-projections-unit=""
       data-fold={fold.open ? 'open' : 'closed'}
       data-projections-action=""
-      data-status={mark === undefined && emphasis > 0 ? fold.status : undefined}
-      {...(mark !== undefined ? changeMark(mark) : {})}
+      data-status={mark === undefined && region !== undefined ? fold.status : undefined}
+      {...(region !== undefined ? changeMark(region) : {})}
       style={style}
     >
       <button
@@ -243,7 +319,7 @@ export function GridFoldCard({
         </span>
       </button>
       <div className="pk-entity-card-foot">
-        <ChangeFooter change={change} emphasis={emphasis} />
+        <ChangeFooter change={change} emphasis={footerEmphasis} />
       </div>
     </li>
   )

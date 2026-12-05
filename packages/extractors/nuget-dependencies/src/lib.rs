@@ -11,8 +11,24 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const ID: &str = "nuget-dependencies";
 
+/// Assets files as `(name, assets)` pairs, the name for errors.
+type Assets = Vec<(String, Value)>;
+
 /// The project files a restore covers by default: every one in the revision.
 const PROJECT_EXTENSIONS: [&str; 3] = [".csproj", ".fsproj", ".vbproj"];
+
+/// The .NET SDK errors that say a project needs a workload (MAUI, Android, iOS
+/// and the like) this installation lacks: NETSDK1147 names the missing workloads,
+/// NETSDK1139 a target platform no installed workload provides.
+const MISSING_WORKLOAD: [&str; 2] = ["NETSDK1147", "NETSDK1139"];
+
+/// The NuGet errors that say a package feed couldn't be reached or refused
+/// access: NU1301 (a source's service index can't be loaded) and NU1801 (the
+/// same as a warning, an error under TreatWarningsAsErrors).
+const UNREACHABLE_FEED: [&str; 2] = ["NU1301", "NU1801"];
+
+/// HTTP statuses a feed refuses access with, as NuGet reports them.
+const REFUSED: [&str; 3] = ["401 (Unauthorized)", "403 (Forbidden)", "407 (Proxy Authentication Required)"];
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -42,22 +58,20 @@ pub fn requires_trust(inputs: &Value) -> bool {
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let d = cx.definition();
-    let assets = if d["inputs"].get("assetsPaths").is_some() {
-        imported(cx, d)?
-    } else {
-        restored(cx, d)?
-    };
     let restore = d["inputs"].get("assetsPaths").is_none();
-    graph(assets, restore)
+    let (assets, skipped) = if restore { restored(cx, d)? } else { (imported(cx, d)?, vec![]) };
+    graph(assets, restore, &skipped)
 }
 
 /// The declared assets files of the revision. One a checkout has on disk but Git
 /// ignores isn't part of the revision, so it is named rather than treated as missing.
 fn imported(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
     let mut assets = vec![];
-    for filename in strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")? {
+    let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")?;
+    ensure!(!declared.is_empty(), "inputs.assetsPaths must name at least one assets file");
+    for filename in declared {
         // A revision without a declared assets file (before its project was added) has no packages there.
-        if cx.input_exists(&filename)? {
+        if cx.subject_exists(&filename)? {
             assets.push((filename.clone(), cx.read_json(&filename)?));
         } else if ignored(cx, &filename) {
             bail!(
@@ -81,38 +95,51 @@ fn ignored(cx: &Context, relative: &str) -> bool {
 /// its assets to a private folder rather than the project's `obj/`. Each restore
 /// covers only its project (`RestoreRecursive=false`): referenced projects are
 /// restored as projects of their own, and their assets never overwrite another's.
-fn restored(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
+/// A project that needs a workload this .NET installation lacks, or restores from
+/// a package feed that can't be reached or refuses access (a docs sample's
+/// private feed, say), is skipped and returned as a limitation saying why,
+/// rather than failing every other project's restore.
+fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     cx.require_trust()?;
     let projects = match d["inputs"].get("projects") {
         Some(value) => {
             let mut present = vec![];
-            for project in strings(value, "inputs.projects")? {
-                if cx.input_exists(&project)? {
+            let declared = strings(value, "inputs.projects")?;
+            ensure!(!declared.is_empty(), "inputs.projects must name at least one project file");
+            for project in declared {
+                if cx.subject_exists(&project)? {
                     present.push(project);
                 }
             }
             present
         }
-        None => cx
-            .files()?
-            .iter()
-            .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
-            .cloned()
-            .collect(),
+        None => {
+            let found: Vec<String> = cx
+                .files()?
+                .iter()
+                .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
+                .cloned()
+                .collect();
+            // A revision without any (before the first was added) has no packages.
+            let patterns = PROJECT_EXTENSIONS.map(|extension| format!("**/*{extension}"));
+            cx.subject_matches_any(&patterns.each_ref().map(String::as_str), &found)?;
+            found
+        }
     };
     // A revision without projects (before the first was added) has no packages.
     if projects.is_empty() {
-        return Ok(vec![]);
+        return Ok((vec![], vec![]));
     }
     let root = cx.root();
     let scratch = Scratch::temporary("nuget")?;
     let mut dotnet = Dotnet::new(cx, &scratch.0)?;
-    let mut assets = vec![];
+    let (mut assets, mut skipped) = (vec![], vec![]);
     for (index, project) in projects.iter().enumerate() {
         let file = path(root, project, false, false)?;
         dotnet.use_packages(cx, file.parent().unwrap_or(root), &scratch.0)?;
         let output = scratch.0.join("assets").join(index.to_string());
-        dotnet.run(
+        // Why a restore failed is told from all it said; only then is its report abridged.
+        let restore = dotnet.run_unabridged(
             cx,
             root,
             vec![
@@ -129,15 +156,82 @@ fn restored(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
                 "quiet".into(),
             ],
             None,
-        )?;
+        );
+        if let Err(error) = &restore
+            && let Some(limitation) = skip(project, error)
+        {
+            skipped.push(limitation);
+            continue;
+        }
+        restore.map_err(projections_extractor_dotnet_support::abridged)?;
         let model = read_json(&output, "project.assets.json").with_context(|| format!("dotnet restore wrote no assets for {project}"))?;
         assets.push((project.clone(), model));
     }
-    Ok(assets)
+    ensure!(
+        !assets.is_empty() || skipped.is_empty(),
+        "Every project needs a .NET workload this installation lacks or a package feed it can't reach, so none could be restored: {}. Install the workloads (dotnet workload restore), grant the restore access to the feeds, or list the projects to restore in inputs.projects",
+        skipped.join(" ")
+    );
+    Ok((assets, skipped))
 }
 
-/// The resolved graph of every assets file: `(name, assets)` pairs, named in errors.
-fn graph(assets: Vec<(String, Value)>, restore: bool) -> Result<Value> {
+/// The limitation that skips `project`, when its failed restore needs a workload
+/// this installation lacks or a feed that can't be reached or refuses access.
+fn skip(project: &str, error: &anyhow::Error) -> Option<String> {
+    let said = projections_extractor_dotnet_support::said_in_full(error);
+    let errors: Vec<&str> = said.lines().filter(|line| line.contains("error")).collect();
+    if let Some(workload) = errors.iter().find_map(|line| coded(line, &MISSING_WORKLOAD)) {
+        return Some(format!(
+            "Skipped {project} ({workload}): it needs a .NET workload this installation lacks."
+        ));
+    }
+    // A feed NuGet ignored after failing to reach it is a warning (NU1801), and the
+    // package it would have provided then can't be found (NU1101): that feed is why.
+    let diagnostics: Vec<&str> = said
+        .lines()
+        .filter(|line| line.contains("error") || line.contains("warning"))
+        .collect();
+    let feed = diagnostics.iter().find_map(|line| coded(line, &UNREACHABLE_FEED)).or_else(|| {
+        diagnostics
+            .iter()
+            .find(|line| REFUSED.iter().any(|status| line.contains(status)))
+            .map(|line| {
+                message(
+                    line.rsplit_once("error : ")
+                        .or_else(|| line.rsplit_once("error: "))
+                        .map_or(*line, |(_, said)| said),
+                )
+            })
+    })?;
+    Some(format!(
+        "Skipped {project} ({feed}): a package feed it restores from couldn't be reached or refused access."
+    ))
+}
+
+/// The error with one of `codes` that `line` reports, without the paths MSBuild
+/// puts around it (they differ between checkouts): `NETSDK1147: To build this
+/// project, the following workloads must be installed: maui-android`.
+fn coded(line: &str, codes: &[&str]) -> Option<String> {
+    codes.iter().find_map(|code| {
+        let (_, said) = line.split_once(&format!("{code}: "))?;
+        Some(format!("{code}: {}", message(said)))
+    })
+}
+
+/// An error message without MSBuild's trailing `[project]` or a feed URL's
+/// credentials (`https://user:token@host/…`).
+fn message(said: &str) -> String {
+    let said = said.trim();
+    let said = match said.rfind(" [") {
+        Some(at) if said.ends_with(']') => &said[..at],
+        _ => said,
+    };
+    projections_extractor_dotnet_support::without_credentials(said.trim_end())
+}
+
+/// The resolved graph of every assets file: `(name, assets)` pairs, named in
+/// errors. `skipped` are the limitations naming the projects a restore left out, with why.
+fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Result<Value> {
     let (mut nodes, mut edges) = (vec![], vec![]);
     let mut project_names = BTreeSet::new();
     for (filename, model) in assets {
@@ -230,13 +324,20 @@ fn graph(assets: Vec<(String, Value)>, restore: bool) -> Result<Value> {
             edges.push(relationship("references-project", node["id"].as_str().unwrap(), target));
         }
     }
+    let mut limitations = vec![
+        if restore {
+            "Each revision is restored with the repository's NuGet configuration and feeds, so floating versions resolve to what the feeds offer when it is extracted."
+        } else {
+            "Requires an existing successful restore; no restore is executed."
+        }
+        .to_owned(),
+        "Project names must be unique across the restored or supplied assets files.".to_owned(),
+    ];
+    limitations.extend(skipped.iter().cloned());
     Ok(extraction(
         "graph/v0",
         nodes,
         unique_relationships(edges),
-        Some(json!({
-            "source":"NuGet project.assets.json","effective":true,
-            "limitations":[if restore {"Each revision is restored with the repository's NuGet configuration and feeds, so floating versions resolve to what the feeds offer when it is extracted."} else {"Requires an existing successful restore; no restore is executed."},"Project names must be unique across the restored or supplied assets files."]
-        })),
+        Some(json!({"source":"NuGet project.assets.json","effective":true,"limitations":limitations})),
     ))
 }

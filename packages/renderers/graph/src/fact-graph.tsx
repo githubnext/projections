@@ -5,7 +5,7 @@ import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {cardChanges, cardFacts, drawnKinds, factControls, factFields, pointerField, withRelationships} from './facts.js'
+import {cardChanges, cardFacts, drawnKinds, factControls, factFields, parallelKinds, pointerField, withRelationships} from './facts.js'
 
 /**
  * A graph whose cards can show a data field's text as a subtitle, the icon a field names before their kind, and its values as badges or labels, be sized by a
@@ -25,9 +25,11 @@ export function FactGraph(
   const model = document ?? canvas.model
   const fields = useMemo(() => factFields(model), [model])
   const kinds = useMemo(() => drawnKinds(model, rendererName), [model, rendererName])
+  // Two cards linked by relationships of different kinds draw them in their kinds' colors from the start.
+  const parallel = useMemo(() => parallelKinds(model, kinds), [model, kinds])
   const declared = useMemo(
-    () => [...graphCanvasControls, ...(extraControls ?? []), ...factControls(fields, kinds)],
-    [extraControls, fields, kinds],
+    () => [...graphCanvasControls, ...(extraControls ?? []), ...factControls(fields, kinds, parallel)],
+    [extraControls, fields, kinds, parallel],
   )
   useEffect(() => declareControls(declared), [declareControls, declared])
   const option = (id: string, fallback = 'none') => String(controls[id] ?? fallback)
@@ -41,7 +43,7 @@ export function FactGraph(
     tags = option('tags')
   const shown = kinds.length > 1 ? option('relationships', 'all') : 'all'
   const drawn = useMemo(() => (shown === 'all' ? kinds : kinds.filter(kind => kind === shown)), [kinds, shown])
-  const colored = controls.relationshipColors === true && drawn.length > 1
+  const colored = (controls.relationshipColors ?? parallel) === true && drawn.length > 1
   const {locale} = canvas
   const facts = useMemo(
     () =>

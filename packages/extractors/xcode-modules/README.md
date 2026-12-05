@@ -37,7 +37,9 @@ sources import. The user guide is
   logical lines: `//` comments are removed and a trailing `\` continues a line.
 - `sources`: Swift files from the Sources build phase and from synchronized
   folders (`fileSystemSynchronizedGroups`), less the
-  `PBXFileSystemSynchronizedBuildFileExceptionSet` entries for the target.
+  `PBXFileSystemSynchronizedBuildFileExceptionSet` entries for the target. A
+  listed file the revision doesn't have (generated, or ignored by Git) isn't
+  read: it is listed in `missingSources` and noted in `limitations`.
 - `targets`: explicit dependencies (`PBXTargetDependency`, through a container
   proxy into another project read here) and linked products (the Frameworks
   build phase, through a reference proxy for another project's).
@@ -65,8 +67,8 @@ Relationships: `depends-on` between targets (`explicit`, `linked`, `imported`,
 `conditional`, `testable`), `imports` between targets when only imported, and
 `depends-on` to packages (`product`, `imported`). `metadata` lists the
 `projects` (`path`, `objectVersion`, `resolved`), `unresolvedModules`,
-`unresolved` (`[target ID, product]`), `unreadSources` (`{file, reason}`) and
-`limitations`.
+`unresolved` (`[target ID, product]`), `unreadSources` (`{file, reason}`),
+`missingSources` (listed sources the revision lacks) and `limitations`.
 
 ## Tests
 

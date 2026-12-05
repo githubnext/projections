@@ -325,6 +325,17 @@ pub struct ProcessFailure {
 }
 
 impl ProcessFailure {
+    /// A process `program` stopped at its timeout, for tests.
+    #[cfg(test)]
+    pub(crate) fn timeout(program: &str) -> Self {
+        Self {
+            program: program.to_owned(),
+            message: format!("{program} timed out"),
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+            timed_out: true,
+        }
+    }
     /// Whether the process was Git, which the runner runs itself, rather
     /// than an extractor or tool a definition named.
     pub fn is_git(&self) -> bool {
@@ -341,6 +352,18 @@ impl ProcessFailure {
     /// The process's stderr, as text.
     pub fn stderr(&self) -> String {
         String::from_utf8_lossy(&self.stderr).into_owned()
+    }
+
+    /// A process `program` that exited (or timed out) with `message`, having written `stderr`.
+    #[cfg(test)]
+    pub(crate) fn exited(program: &str, message: &str, stderr: &str, timed_out: bool) -> Self {
+        Self {
+            program: program.into(),
+            message: message.into(),
+            stdout: Vec::new(),
+            stderr: stderr.as_bytes().to_vec(),
+            timed_out,
+        }
     }
 }
 impl std::fmt::Display for ProcessFailure {

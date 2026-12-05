@@ -95,6 +95,7 @@ export const checkTitles: Record<CheckId, string> = {
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
   'status-bands': 'Card status in a footer band',
+  'pane-marks': "Each pane marks its own side's changes",
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
 }
@@ -102,7 +103,7 @@ export const checkTitles: Record<CheckId, string> = {
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
 export const checkDescriptions: Record<CheckId, string> = {
   'neutral-endpoints':
-    "At progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order.",
+    "In animated mode, at progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Skipped without animated mode: a held pane marks its side's changes (pane-marks). Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order.",
   'step-holds': 'Around every hold the renderer reports, and while progress stays at it, nothing moves, fades or repaints.',
   'highlight-scope':
     'After each step, only entities that step or an earlier one changed are emphasized; no step pre-tints later changes, and items that varied only within tolerance are never emphasized.',
@@ -126,10 +127,13 @@ export const checkDescriptions: Record<CheckId, string> = {
   'read-only':
     "In a view where nothing can be selected (`RendererEnvironment.selectable: false`, a read-only embed or a picture), hovering or tapping an item changes nothing it paints (no ring, tint or underline, apart from controls in it that still act, such as a fold), and no control that selects an item stays in the tab order: nothing with `aria-pressed`, marked `data-projections-select`, or an item's own button. The kit's `useSelectControl` takes a control out of the tab order there and marks it unavailable; a control that is its own action, such as a toggle, carries `data-projections-action`. Checked in the default mode and the diff.",
   'stable-layout':
-    'Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off.',
+    "Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off. While an animated comparison plays, a growing mark, such as a chip's sign growing in (`data-projections-grows`, its growth 0 to 1 in `--projections-grow`), may change its width and slide what shares its line along it, but the rows, lines and cards holding it keep the box they have with every mark at its widest, and nothing moves up or down.",
   'status-text':
     'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
-  'quiet-endpoints': "At both endpoints, with the host's default highlighting, no entity shows status text.",
+  'quiet-endpoints':
+    "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless its own ID, label or data holds the word, as a route /Movies/Added does.",
+  'pane-marks':
+    "In each held pane of side by side or swipe, with highlighting, the pane marks only its side's changes: Before its removals and changes, After its additions and changes, so nothing in Before is marked added and nothing in After removed (in status words shown or said to assistive technology, edge or band). A changed card (taller than a chip or tag) carries its status the diff's way: its edge all the way round and the band behind its status words (and its tint) in one change hue, or all neutral when it holds changes; never a tinted band on a neutral edge, or a stripe beside the edge for one. Use the kit's `EntityCard` (or a graph card), which draws a pane so. Skipped for a renderer without side-by-side or swipe mode.",
   'content-top':
     "The renderer draws no header of its own (the host shows the title, schema and counts): its first entity, canvas or marked content region (data-projections-content) starts within the stage padding of the frame top (the host's stage-inset, else 12 px, or its stage-inset-top where that is more), at full and phone width. A zoomable canvas (a scroll container marked data-zoom) counts as a whole, since it opens fitted (or at the text floor) and centres what it draws.",
   'stage-insets':
@@ -162,7 +166,7 @@ export const checkDescriptions: Record<CheckId, string> = {
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:
-    "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
+    "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap, and none sits less than 1.5px inside the frame of the unit holding it (a card edged on all four sides, or filled and rounded): inset chips from a card's border. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
   'repeated-headers':
     "A table's cells say what their headings don't. Fails when more than half of a table's cells (in a table with a row of column headings and a heading cell on each row) contain both their row's and their column's heading, as a matrix cell reading `windows-latest · TransparentCompiler` under and beside those headings does. Show a mark, or only what differs, instead.",
   'status-bands':

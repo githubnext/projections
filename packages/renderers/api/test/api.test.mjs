@@ -8,7 +8,10 @@ import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projec
 import {compatibilityOf} from '../node_modules/.cache/test/compatibility.js'
 import {
   changesFirst,
+  comparisonNames,
   comparisonRows,
+  dataChanges,
+  declarationNoun,
   limitEntries,
   limitScope,
   qualifiedNames,
@@ -107,6 +110,72 @@ test('segments merge two signatures, removals before the additions that replace 
     {text: 'a '.repeat(1000), kind: 'removed'},
     {text: 'b '.repeat(1000), kind: 'added'},
   ])
+})
+
+test('a signature of many overloads marks only the overload that changed, matched to its most alike', () => {
+  // A method with 30 overloads, one of which gains a parameter: compared as one text it was one removal and one addition.
+  const overloads = Array.from({length: 30}, (_, index) => `on(event: "event${index}", listener: (payload: Payload${index}) => void): this`)
+  const many = overloads.join('; ')
+  const changed = overloads.with(17, 'on(event: "event17", listener: (payload: Payload17) => void, options?: Options): this')
+  const changedMany = changed.join('; ')
+  const segments = signatureSegments(many, changedMany)
+  assert.deepEqual(
+    segments.filter(segment => segment.kind !== 'same'),
+    [{text: ', options?: Options', kind: 'added'}],
+  )
+  assert.equal(signatureLayout(segments), 'inline')
+  for (const [side, text] of [
+    ['before', many],
+    ['after', changedMany],
+  ]) {
+    assert.equal(
+      signatureTokens(segments, side)
+        .map(token => token.text)
+        .join(''),
+      text,
+    )
+  }
+  // An overload inserted among alike ones is added whole; one removed is removed whole; neither touches the rest.
+  const inserted = signatureSegments(many, overloads.toSpliced(5, 0, 'on(event: "extra", listener: () => void): this').join('; '))
+  assert.deepEqual(
+    inserted.filter(segment => segment.kind !== 'same'),
+    [{text: '; on(event: "extra", listener: () => void): this', kind: 'added'}],
+  )
+  const removed = signatureSegments(many, overloads.toSpliced(29, 1).join('; '))
+  assert.deepEqual(
+    removed.filter(segment => segment.kind !== 'same'),
+    [{text: `; ${overloads[29]}`, kind: 'removed'}],
+  )
+  // A comparison operator's overloads, one per line, are overloads too: its `<` opens no generic.
+  const operators = ['<', '<=', '>', '>='].map(name => `static func ${name} (lhs: Version, rhs: Version) -> Bool`)
+  assert.deepEqual(
+    signatureSegments(operators.join('\n'), operators.with(2, 'static func > (lhs: Version, rhs: Build) -> Bool').join('\n')).filter(
+      segment => segment.kind !== 'same',
+    ),
+    [
+      {text: 'Version', kind: 'removed'},
+      {text: 'Build', kind: 'added'},
+    ],
+  )
+  // An overload too long to compare token by token is still the same when it is unchanged.
+  const long = `f(${Array.from({length: 120}, (_, index) => `p${index}: string`).join(', ')}): void`
+  assert.deepEqual(
+    signatureSegments(`${long}; g(a: A): void`, `${long}; g(b: A): void`).filter(segment => segment.kind !== 'same'),
+    [
+      {text: 'a', kind: 'removed'},
+      {text: 'b', kind: 'added'},
+    ],
+  )
+  // An object type's members are not overloads.
+  assert.deepEqual(
+    signatureSegments('f(options: { a: string; b: number }): void', 'f(options: { a: string; c: number }): void').filter(
+      segment => segment.kind !== 'same',
+    ),
+    [
+      {text: 'b', kind: 'removed'},
+      {text: 'c', kind: 'added'},
+    ],
+  )
 })
 
 test('a mostly surviving signature reads inline; a rewritten one splits into removed and added lines', () => {
@@ -285,7 +354,7 @@ test('without highlighting the diff keeps its content and footers and drops only
   )
 })
 
-test('side-by-side panes list each revision; with highlighting each marks its side of the changes', async () => {
+test("side-by-side panes list each revision; with highlighting each marks its side's changes in their hue", async () => {
   const model = await comparison()
   const alone = extraction => render(props(extractionModel(extraction), {comparing: false, highlighting: 0}))
   const pane = (progress, highlighting) => render(props(model, {progress, highlighting}))
@@ -300,14 +369,16 @@ test('side-by-side panes list each revision; with highlighting each marks its si
   assert.equal(statusOf(end.added), 'Added')
   assert.match(start.legacy, /class="api-signature pk-label removed"/u)
   assert.match(end.added, /class="api-signature pk-label added"/u)
+  // A changed signature is in the modified hue in both panes, with no sign: each its side's own, marking what it adds.
   assert.match(
     start.greet,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*<span>greet\(<\/span><span>\): string<\/span>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span>greet\(<\/span><span>\): string<\/span>/u,
   )
   assert.match(
     end.greet,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*<mark>name: string<\/mark>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier="">.*<mark>name: string<\/mark>/u,
   )
+  assert.ok(![start.greet, end.greet, start.legacy, end.added].some(row => row.includes('api-line-mark')), 'a pane draws no sign')
   assert.ok(!start.parse.includes('<mark'), 'a rewrite is not marked run by run')
   assert.ok(!start.stable.includes('pk-status') && !end.stable.includes('<mark'))
 })
@@ -459,4 +530,70 @@ test('the declaration limit counts what is drawn: declarations outside folds and
   assert.equal(limited.drawn, 3)
   assert.equal(limited.total, 5)
   assert.equal(limitEntries(entries, 10).entries.length, entries.length)
+})
+
+test('a name shared in one revision is the readable ID in both, so it does not read as a rename', async () => {
+  const use = (id, signature) => ({...declaration(id, signature), label: 'use'})
+  const search = {...declaration('tool:search', 'search(): void'), label: 'search'}
+  const a = api([use('ts-api:(root):.:use', 'use(): void'), use('ts-api:(root):.%2Fvanilla:use', 'use(): void'), search])
+  const b = api([use('ts-api:(root):.:use', 'use(force: boolean): void'), {...search, data: {signature: 'search(query: string): void'}}])
+  const names = comparisonNames({before: a, after: b})
+  assert.equal(names.before.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  assert.equal(names.after.get('ts-api:(root):.:use'), 'ts-api:(root):.:use')
+  // A name no other declaration has is its label, in both revisions, and the row shows no ID.
+  assert.equal(names.before.get('tool:search'), 'search')
+  assert.equal(names.after.get('tool:search'), 'search')
+  const rows = rowsOf(render(props(await comparison(a, b), {diff: true})))
+  assert.doesNotMatch(rows['tool:search'], /class="semantic-id"/u)
+  const row = rows['ts-api:(root):.:use']
+  assert.match(row, /class="semantic-id"/u)
+  assert.doesNotMatch(row, /<del>ts-api/u, 'no struck-through name')
+})
+
+test('a modified declaration shows what changed besides its signature', async () => {
+  const tool = (description, attributes, signature = 'search(query: string)') => ({
+    ...declaration('search', signature),
+    data: {signature, description, contract: {declaration: 'function', term: 'function', visibility: 'public', attributes}},
+  })
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds code and issues', ['Obsolete'])), [
+    {path: 'contract.attributes', before: [], after: ['Obsolete']},
+    {path: 'description', before: 'Finds code', after: 'Finds code and issues'},
+  ])
+  // The signature diff shows a changed signature's contract; other fields still list.
+  assert.deepEqual(dataChanges(tool('Finds code', []), tool('Finds all code', ['Obsolete'], 'search(query: string, limit: number)')), [
+    {path: 'description', before: 'Finds code', after: 'Finds all code'},
+  ])
+  const row = rowsOf(
+    render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])])), {diff: true})),
+  ).search
+  assert.match(plain(row), /description.*Finds code.*Finds code and issues/u)
+  // The values are parts of the row's change (`data-change-hue`), not changed items (`data-change`). A changed item
+  // inside the row would make the kit draw the row as one holding changes, its Modified status muted.
+  assert.match(row, /<del class="pk-value-mark" data-change-hue="removed">/u)
+  assert.doesNotMatch(row, /data-change="/u)
+  const same = rowsOf(render(props(await comparison(api([tool('Finds code', [])]), api([tool('Finds code', [])])), {diff: true}))).search
+  assert.doesNotMatch(same, /api-data-changes/u, 'an unchanged row lists nothing more')
+  // Null and empty values still read; the facts fade with the row's emphasis.
+  const cleared = await comparison(api([tool('Finds code', ['Obsolete'])]), api([tool(null, [])]))
+  const text = plain(rowsOf(render(props(cleared, {diff: true}))).search)
+  assert.match(text, /contract\.attributes.*Obsolete.*\[\]/u, text)
+  assert.match(text, /description.*Finds code.*null/u, text)
+  assert.match(rowsOf(render(props(cleared, {diff: true, highlighting: 0}))).search, /--emphasis:0/u)
+  // A row the comparison calls unchanged (its values within a volatile tolerance) lists nothing, whatever its data.
+  const model = await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])]))
+  const unchanged = {...model, entities: model.entities.map(change => ({...change, status: 'unchanged'}))}
+  assert.doesNotMatch(rowsOf(render(props(unchanged, {diff: true}))).search, /api-data-changes/u)
+})
+
+test("folds and notices name declarations with the definition's noun for their kind", () => {
+  const kinds = {function: {noun: {singular: 'tool', plural: 'tools'}}}
+  const fn = declaration('a', 'a()'),
+    type = declaration('T', 'type T', 'type')
+  assert.equal(declarationNoun([fn, fn], kinds, 2), 'tools')
+  assert.equal(declarationNoun([fn], kinds, 1), 'tool')
+  assert.equal(declarationNoun([fn, type], kinds, 2), 'declarations', 'kinds with different nouns')
+  assert.equal(declarationNoun([fn, fn], undefined, 2), 'declarations')
+  const method = declaration('m', 'm()', 'method')
+  const same = {...kinds, method: {noun: {singular: 'tool', plural: 'tools'}}}
+  assert.equal(declarationNoun([fn, method], same, 2), 'tools', 'kinds naming the same noun separately')
 })

@@ -2,10 +2,10 @@
 //! people can see which projections show something on the changes this
 //! repository actually makes before adopting any.
 //!
-//! The changes are the last merges into the current branch (each first-parent
-//! merge compared with its first parent) when merges are how it takes changes,
-//! or, in repositories that squash or rebase (even with a few old merges), the
-//! last first-parent commits. Every
+//! The changes are the current branch's first-parent history: each
+//! first-parent commit, whether a merge or a squash, compared with its first
+//! parent, so a repository that merges, squashes or mixes the two has every
+//! change it took swept. Every
 //! revision is extracted with the working tree's definition, so a sweep tests
 //! the projection being tuned. Extractions are cached by the definition's
 //! digest and the revision's Git tree, each revision is materialized once for
@@ -21,15 +21,24 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+mod reason;
+pub mod results;
+mod reuse;
 mod run;
 pub mod signal;
+mod timeouts;
 mod titles;
 mod window;
 
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
+use reason::context;
+pub use reason::failure_reason;
+pub use results::Results;
+pub use reuse::Swept;
 pub use run::run;
+pub use timeouts::{keep_row, warn_timed_out};
 pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
@@ -40,6 +49,9 @@ pub const MAX_LAST: usize = 100;
 pub const DEFAULT_CONCURRENCY: usize = 2;
 /// Cached extractions kept at most; the oldest are dropped first.
 const MAX_CACHED: usize = 2000;
+/// Consecutive revisions a projection's extraction may time out on before a
+/// sweep that stops on timeouts skips its remaining revisions.
+pub const CONSECUTIVE_TIMEOUTS: usize = 3;
 
 /// One change to sweep: a revision compared with the one before it.
 #[derive(Clone, Debug)]
@@ -93,38 +105,20 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
         .collect()
 }
 
-/// The last `last` changes into `HEAD`. They are the first-parent merges when
-/// merges are how this branch takes changes: at least half of its last `last`
-/// first-parent commits. Otherwise (a repository that squashes or rebases,
-/// perhaps with a few old merges) they are the last first-parent commits
-/// themselves, merges included. With `since` (a Git date, see [`since`]), they
-/// are `last` changes spaced evenly across every change since then, so a busy
-/// repository's sweep covers weeks rather than its last few hours.
+/// The last `last` changes into `HEAD`: its last first-parent commits, each
+/// one change whether it is a merge or a squash (or a rebased or pushed
+/// commit), compared with its first parent. With `since` (a Git date, see
+/// [`since`]), they are `last` changes spaced evenly across every first-parent
+/// commit since then, so a busy repository's sweep covers weeks rather than its
+/// last few hours.
 pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&str>) -> Result<Vec<Change>> {
     let last = last.clamp(1, MAX_LAST);
     if let Some(since) = since {
         return window::changes(runner, root, last, since);
     }
     let count = last.to_string();
-    let log = |merges: bool| -> Result<Vec<Change>> {
-        let mut args = vec!["log", "-z", "--first-parent", "--max-count", &count, LOG_FORMAT];
-        if merges {
-            args.push("--merges");
-        }
-        args.push("HEAD");
-        Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
-    };
-    let recent = log(false)?;
-    if merges_dominate(&recent) {
-        return log(true);
-    }
-    Ok(recent)
-}
-
-/// Whether merges are at least half of a branch's recent first-parent commits.
-fn merges_dominate(recent: &[Change]) -> bool {
-    let merges = recent.iter().filter(|change| change.kind == "merge").count();
-    merges > 0 && merges * 2 >= recent.len()
+    let args = ["log", "-z", "--first-parent", "--max-count", &count, LOG_FORMAT, "HEAD"];
+    Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
 }
 
 /// Why fewer than `last` changes were found, when it is because the clone is
@@ -185,15 +179,20 @@ pub fn recorded(runner: &Runner) -> Option<(usize, Option<String>)> {
 }
 
 /// The projections a sweep tries by default: in a repository that defines its
-/// own, those plus the candidates; otherwise just the candidates.
+/// own, those plus the candidates; otherwise just the candidates. A definition
+/// file that isn't valid is tried too, so its row fails with the validation
+/// error, as it does when `-p` names it, rather than being left out.
 pub fn projections(runner: &Runner, candidates: &[Value]) -> Result<Vec<String>> {
     let root = runner.repository_root()?;
     let authored = crate::workspace::authored(&root);
-    Ok(runner
-        .discover("working-tree")?
-        .into_iter()
+    let (definitions, invalid) = runner.discover_all("working-tree")?;
+    let mut seen = std::collections::BTreeSet::new();
+    Ok(definitions
+        .iter()
         .filter(|definition| authored || candidates.iter().any(|candidate| candidate["id"] == definition["id"]))
-        .filter_map(|definition| definition["id"].as_str().map(str::to_owned))
+        .chain(&invalid)
+        .filter_map(|item| item["id"].as_str().map(str::to_owned))
+        .filter(|id| seen.insert(id.clone()))
         .collect())
 }
 
@@ -244,6 +243,12 @@ pub struct Request<'a> {
     pub changes: Vec<Change>,
     pub cache: &'a Cache,
     pub concurrency: usize,
+    /// Skip a projection's remaining revisions once its extraction has timed
+    /// out on [`CONSECUTIVE_TIMEOUTS`] consecutive ones, and report its row
+    /// again, as `timedOut`, when the sweep ends.
+    pub stop_on_timeouts: bool,
+    /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
+    pub reuse: Option<&'a Results>,
 }
 
 /// A finished cell: one projection on one change.
@@ -266,7 +271,12 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
     for (row, tally) in &ranked {
         let id = row["projection"].as_str().unwrap_or_default();
         let Some(tally) = tally else {
-            text.push_str(&format!("  {id}: skipped. {}\n", row["error"].as_str().unwrap_or_default()));
+            let outcome = match row["status"].as_str() {
+                Some("failed") => "failed",
+                Some("timedOut") => "timed out",
+                _ => "skipped",
+            };
+            text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));
             continue;
         };
         row_text(&mut text, id, tally, changes, cells);
@@ -337,72 +347,43 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         })
         .map(Change::label)
         .collect();
-    text.push_str(&format!(
-        "  {id}: changed in {} of {}{}{}{}\n",
-        changed.len(),
-        changes.len(),
-        if changed.is_empty() {
-            String::new()
-        } else {
-            format!(": {}", changed.join(", "))
-        },
-        if bumped.is_empty() {
-            String::new()
-        } else {
-            format!("; only versions on {}", bumped.join(", "))
-        },
-        match mine.iter().find(|cell| cell["status"] == "failed") {
-            Some(cell) if tally.failed > 0 => format!("; failed on {}: {}", tally.failed, failure_reason(cell)),
-            _ => String::new(),
-        },
-    ));
+    // Failures first, with their count, so a projection that failed is never read as one that showed nothing.
+    let failed = match mine.iter().find(|cell| cell["status"] == "failed") {
+        Some(cell) if tally.signal == signal::Signal::Failed => format!("{}: {}", tally.failed_text(), failure_reason(cell)),
+        Some(cell) => format!("partial, {}: {}; ", tally.failed_text(), failure_reason(cell)),
+        None => String::new(),
+    };
+    let ran = if tally.failed > 0 {
+        format!("the {} it ran on", tally.judged)
+    } else {
+        changes.len().to_string()
+    };
+    text.push_str(&if tally.signal == signal::Signal::Failed {
+        format!("  {id}: {failed}\n")
+    } else {
+        format!(
+            "  {id}: {failed}changed in {} of {ran}{}{}\n",
+            changed.len(),
+            if changed.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", changed.join(", "))
+            },
+            if bumped.is_empty() {
+                String::new()
+            } else {
+                format!("; only versions on {}", bumped.join(", "))
+            },
+        )
+    });
     if let Some(note) = signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }
-    // What the extractor said before the reason the summary line gives.
-    if let Some(stderr) = mine
-        .iter()
-        .find(|cell| cell["status"] == "failed")
-        .and_then(|cell| cell["stderr"].as_str())
-    {
-        let said: Vec<&str> = last_lines(stderr.trim_end(), 5).collect();
-        for line in &said[..said.len().saturating_sub(1)] {
+    if let Some(cell) = mine.iter().find(|cell| cell["status"] == "failed") {
+        for line in context(cell, &failure_reason(cell)) {
             text.push_str(&format!("      {line}\n"));
         }
     }
-}
-
-/// Why a swept cell failed, in the extractor's own words when it said any (its last line of standard error that isn't
-/// part of a stack trace), else the runner's.
-pub fn failure_reason(cell: &Value) -> String {
-    let said = cell["stderr"].as_str().and_then(|stderr| {
-        // A kept tail (`…` and the end of stderr) starts partway through a line, which says nothing whole.
-        let whole = match stderr.strip_prefix('…') {
-            Some(tail) => tail.split_once('\n').map_or("", |(_, rest)| rest),
-            None => stderr,
-        };
-        whole
-            .lines()
-            .rev()
-            .filter(|line| !stack_frame(line))
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-    });
-    said.or(cell["error"].as_str()).unwrap_or("it failed").to_owned()
-}
-
-/// Whether a line is part of a .NET, Java or JavaScript stack trace (`   at Program.Main()`,
-/// `   ... N more`, or `--- End of ...`) rather than an error message.
-fn stack_frame(line: &str) -> bool {
-    let trimmed = line.trim_start();
-    (trimmed.len() < line.len() && (trimmed.starts_with("at ") || trimmed.starts_with("... "))) || trimmed.starts_with("--- End of ")
-}
-
-/// The last `count` lines of `text`.
-fn last_lines(text: &str, count: usize) -> impl Iterator<Item = &str> {
-    let lines: Vec<&str> = text.lines().collect();
-    let start = lines.len().saturating_sub(count);
-    lines.into_iter().skip(start)
 }
 
 #[cfg(test)]

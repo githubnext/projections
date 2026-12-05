@@ -5,7 +5,6 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {statusParts} from '../../emphasis.js'
 import {createGraphTransition} from '../../graph-transition/create.js'
 import type {GraphTransition, TransitionNode} from '../../graph-transition.js'
-import {compareIds} from '../../layout.js'
 import {cardWidthRange, entityKindLine, graphCardWidth} from '../../card-text.js'
 import {hasIcon} from '../../card-icons.js'
 import {usePaintGate} from '../shell/frame.js'
@@ -13,6 +12,7 @@ import {diffCardText} from '../../diff-card/text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
+import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
 import {sameItems} from './same-items.js'
 import {expanderMetrics} from './entity-card.js'
@@ -80,10 +80,9 @@ function Canvas(props: GraphCanvasProps) {
   const source = props.scope?.all ?? props.source
   const orientation = props.orientation ?? 'vertical'
   const compound = props.compound ?? false
-  const {include, count} = useMemo(() => {
-    const ids = model.entities.map(row => row.id).filter(id => !visibleIds || visibleIds.has(id))
-    return {include: new Set(ids.toSorted(compareIds).slice(0, graphEntityLimit)), count: ids.length}
-  }, [model, visibleIds])
+  // Past the limit, the changes and the most connected entities are laid out, with the relationships among them.
+  const cap = useMemo(() => graphCap(model, graphEntityLimit, visibleIds), [model, visibleIds])
+  const {include} = cap
   // Shared prerequisites join and split at one point in a pipeline's own layout (its jobs, and the trigger that starts
   // them); comparisons draw every link.
   const junctions =
@@ -165,9 +164,11 @@ function Canvas(props: GraphCanvasProps) {
     [cards, model, text, widths, textScale],
   )
   const grow = useMemo(() => totalGrowth(badgeRows, labelRows, subtitleRows), [badgeRows, labelRows, subtitleRows])
+  // Routes drawn in different colors (`relationshipColor`) never share a port or a trunk.
+  const {relationshipColor} = props
   const inputs = useMemo(
-    () => [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held],
-    [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held],
+    () => [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held, relationshipColor],
+    [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held, relationshipColor],
   )
   const [laid, setLaid] = useState<Laid>()
   useEffect(() => {
@@ -183,6 +184,7 @@ function Canvas(props: GraphCanvasProps) {
       ...(grow ? {grow} : {}),
       ...(held ? {held} : {}),
       ...(diff ? {diffOnly: {heights}} : {}),
+      ...(relationshipColor ? {drawn: relationshipColor} : {}),
     }).then(
       transition => {
         if (current) setLaid({inputs, source, transition})
@@ -194,7 +196,23 @@ function Canvas(props: GraphCanvasProps) {
     return () => {
       current = false
     }
-  }, [inputs, source, model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, comparing, held])
+  }, [
+    inputs,
+    source,
+    model,
+    schedule,
+    orientation,
+    compound,
+    include,
+    junctions,
+    diff,
+    cards,
+    widths,
+    grow,
+    comparing,
+    held,
+    relationshipColor,
+  ])
   const ready = laid?.inputs === inputs
   usePaintGate(ready)
   if (ready && laid.error) throw laid.error
@@ -218,7 +236,7 @@ function Canvas(props: GraphCanvasProps) {
           props,
           transition,
           orientation,
-          count,
+          cap,
           fields,
           cards,
           textScale,
@@ -235,7 +253,7 @@ function Canvas(props: GraphCanvasProps) {
       {...shown.props}
       transition={shown.transition}
       orientation={shown.orientation}
-      count={shown.count}
+      cap={shown.cap}
       fields={shown.fields}
       cards={shown.cards}
       textScale={shown.textScale}
@@ -260,7 +278,7 @@ interface Drawn {
   props: GraphCanvasProps
   transition: GraphTransition
   orientation: 'vertical' | 'horizontal'
-  count: number
+  cap: GraphCap
   fields: ReadonlyMap<string, readonly FieldLine[]> | undefined
   cards: ReadonlyMap<string, DiffCardText> | undefined
   textScale: number
@@ -277,7 +295,7 @@ const drawnFields = [
   'props',
   'transition',
   'orientation',
-  'count',
+  'cap',
   'fields',
   'cards',
   'textScale',

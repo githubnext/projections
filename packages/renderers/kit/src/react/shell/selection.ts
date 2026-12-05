@@ -2,8 +2,12 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObjec
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import {useInteractions} from '@githubnext/projections-renderer-sdk/react'
 
-/** What a renderer's own controls are; a click on one is that control's (a toggle, a menu, an expander, an item's button). */
+/**
+ * What a renderer's own controls are; a click on one is that control's (a toggle, a menu, an expander, an item's
+ * button), and so is a click anywhere in an element that is its own action (`data-projections-action`, a fold's card).
+ */
 const controls = [
+  '[data-projections-action]',
   'button',
   'a[href]',
   'input',

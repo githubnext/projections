@@ -3,7 +3,8 @@ import {useMemo, useRef, useState, type CSSProperties} from 'react'
 import {entityLabels, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {emphasisInset} from '../../border.js'
-import {graphEntityLimit} from './props.js'
+import {Notice} from '../components.js'
+import type {GraphCap} from '../../graph-canvas/cap.js'
 import {drawing, type LaidOutGraphProps} from './drawing.js'
 import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
@@ -20,7 +21,7 @@ import {useAnchoredScroll} from './anchored-scroll.js'
 import {useSelectable} from '../shell/frame.js'
 
 export function LaidOutGraph(props: LaidOutGraphProps) {
-  const {progress, onSelect, comparing, transition, orientation, count} = props
+  const {progress, onSelect, comparing, transition, orientation, cap} = props
   // Where nothing can be selected, the footer strip is never drawn: every pane of the view keeps the same room.
   const selectable = useSelectable()
   const diff = props.diff && props.comparing
@@ -95,11 +96,6 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const holding = boundariesHoldingChanges(nodes, edges, props.emphasis)
   return (
     <div className="graph-container" data-diff={diff ? '' : undefined}>
-      {count > graphEntityLimit && (
-        <p className="graph-notice" role="status">
-          Showing {graphEntityLimit} of {count} entities. Use a narrower projection or the host's table to see every entity.
-        </p>
-      )}
       <div
         className="graph-scroll pk-dot-grid"
         data-projections-scroll="graph"
@@ -181,6 +177,10 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           </svg>
         )}
       </div>
+      {/* Under the drawing, which starts at the frame's top as every renderer's content does. */}
+      <Notice shown={cap.include.size} total={cap.total} noun="entities">
+        {leftOut(cap)}
+      </Notice>
       <GraphFooter
         caption={caption}
         strip={!selectable ? 'none' : 'focus' in props ? 'reserved' : 'needed'}
@@ -192,4 +192,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
       />
     </div>
   )
+}
+
+/** What a capped graph kept and what it left out, in words. */
+function leftOut(cap: GraphCap): string {
+  const count = (value: number, one: string, many: string) => `${value.toLocaleString()} ${value === 1 ? one : many}`
+  const changes = cap.changesLeftOut ? ` (${count(cap.changesLeftOut, 'change', 'changes')})` : ''
+  const relationships = cap.relationshipsLeftOut ? ` and ${count(cap.relationshipsLeftOut, 'relationship', 'relationships')}` : ''
+  return `Changes come first, then the most connected entities with the relationships among them; left out are ${count(cap.leftOut, 'entity', 'entities')}${changes}${relationships}.`
 }

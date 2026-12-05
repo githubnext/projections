@@ -1,0 +1,239 @@
+//! `openapi-spec` proposals need API documents: its detection patterns match
+//! every JSON and YAML file, so a candidate keeps the files named for one
+//! (`openapi.yaml`, `swagger.json`) and those whose top level declares
+//! `openapi: 3.x` or `swagger: "2.0"`, one candidate per document.
+
+use std::io::Read;
+use std::path::Path;
+
+const EXTRACTOR: &str = "openapi-spec";
+
+/// Bytes of each file read, a chunk at a time, to decide whether to read the rest.
+const HEAD: u64 = 64 * 1024;
+const CHUNK: u64 = 8 * 1024;
+
+/// Bytes of a document read at most: a generated document can be large, and
+/// sorted keys put `openapi` after `components`. A larger file isn't opened.
+const MAX_READ: u64 = 64 * 1024 * 1024;
+
+/// What a document's head holds when it may be one: its version key (quoted,
+/// as JSON writes it, or starting a YAML line), or the references OpenAPI and
+/// Swagger documents make to their own schemas. A lockfile naming an
+/// `openapi-*` package holds none of them.
+const HINTS: [&str; 8] = [
+    "\"openapi\"",
+    "\"swagger\"",
+    "\nopenapi:",
+    "\nswagger:",
+    "#/components/",
+    "#/definitions/",
+    "'#/components/",
+    "'#/definitions/",
+];
+
+/// The files of `matched` that are OpenAPI 3.x or Swagger 2.0 documents when
+/// `extractor` is `openapi-spec`, else `matched` unchanged.
+pub(super) fn documents<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &'a String)>) -> Vec<(&'a str, &'a String)> {
+    if extractor != EXTRACTOR {
+        return matched;
+    }
+    let project = crate::project::directory(root);
+    matched
+        .into_iter()
+        .filter(|(_, file)| named(file) || read(&project.join(file)).is_some_and(|text| declares(file, &text)))
+        .collect()
+}
+
+/// Whether the file is named for a document: `openapi.yaml`, `swagger.json`.
+fn named(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file).to_ascii_lowercase();
+    let Some((stem, extension)) = name.rsplit_once('.') else {
+        return false;
+    };
+    matches!(stem, "openapi" | "swagger") && matches!(extension, "json" | "yaml" | "yml")
+}
+
+/// Whether the text's top level declares an OpenAPI 3.x or Swagger 2.0 version.
+pub(super) fn declares(file: &str, text: &str) -> bool {
+    let version = if file.to_ascii_lowercase().ends_with(".json") {
+        json_version(text)
+    } else {
+        yaml_version(text)
+    };
+    version.is_some_and(|(key, version)| match key {
+        "openapi" => version.starts_with("3."),
+        _ => version == "2.0",
+    })
+}
+
+/// The `openapi` or `swagger` key of a YAML document's top level and its value,
+/// unquoted: a line that starts with the key.
+fn yaml_version(text: &str) -> Option<(&'static str, &str)> {
+    text.lines().find_map(|line| {
+        ["openapi", "swagger"].into_iter().find_map(|key| {
+            let value = line.strip_prefix(key)?.trim_start().strip_prefix(':')?;
+            let value = value.split(" #").next().unwrap_or_default().trim();
+            Some((key, value.trim_matches(|character| character == '"' || character == '\'')))
+        })
+    })
+}
+
+/// The `openapi` or `swagger` key of a JSON object's top level and its value,
+/// found by scanning its tokens without building the document.
+fn json_version(text: &str) -> Option<(&'static str, &str)> {
+    let bytes = text.as_bytes();
+    let mut depth = 0usize;
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                let end = string_end(bytes, index)?;
+                let key = &text[index + 1..end];
+                index = end + 1;
+                if depth != 1 || !matches!(key, "openapi" | "swagger") {
+                    continue;
+                }
+                // A string value (`"title": "openapi"`) is followed by no colon.
+                let Some(rest) = text[index..].trim_start().strip_prefix(':').map(str::trim_start) else {
+                    continue;
+                };
+                if rest.starts_with(['{', '[']) {
+                    continue;
+                }
+                let value = match rest.strip_prefix('"') {
+                    Some(quoted) => &quoted[..quoted.find('"')?],
+                    None => rest.split([',', '}', ' ', '\n', '\r', '\t']).next()?,
+                };
+                return Some((if key == "openapi" { "openapi" } else { "swagger" }, value));
+            }
+            b'{' | b'[' => depth += 1,
+            b'}' | b']' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    None
+}
+
+/// The index of the quote closing the string that opens at `start`.
+fn string_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut index = start + 1;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\\' => index += 2,
+            b'"' => return Some(index),
+            _ => index += 1,
+        }
+    }
+    None
+}
+
+/// A regular file's text when its head may be a document, never following a
+/// symbolic link: a FIFO or device in the checkout would block discovery.
+fn read(path: &Path) -> Option<String> {
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    if !metadata.file_type().is_file() || metadata.len() > MAX_READ {
+        return None;
+    }
+    let mut file = std::fs::File::open(path).ok()?;
+    // A newline first, so a version key on the first line starts a line too.
+    let mut bytes = vec![b'\n'];
+    loop {
+        let read = file.by_ref().take(CHUNK).read_to_end(&mut bytes).ok()?;
+        if hinted(&bytes) {
+            break;
+        }
+        if read == 0 || bytes.len() as u64 > HEAD {
+            return None;
+        }
+    }
+    file.take(MAX_READ).read_to_end(&mut bytes).ok()?;
+    Some(String::from_utf8_lossy(&bytes[1..]).into_owned())
+}
+
+fn hinted(bytes: &[u8]) -> bool {
+    HINTS
+        .iter()
+        .any(|hint| bytes.windows(hint.len()).any(|window| window == hint.as_bytes()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{declares, documents};
+    use std::fs;
+
+    #[test]
+    fn documents_are_found_by_name_or_by_their_top_level_version() {
+        // YAML: a top-level key, quoted or not.
+        assert!(declares("api/spec.yaml", "openapi: 3.0.3\ninfo:\n  title: A\n"));
+        assert!(declares("api/spec.yml", "# API\nopenapi: \"3.1.0\" # current\n"));
+        assert!(declares("legacy.yaml", "swagger: '2.0'\n"));
+        assert!(declares("legacy.yaml", "swagger: 2.0\n"));
+        // Another version, a nested key or prose isn't one.
+        assert!(!declares("old.yaml", "swagger: \"1.2\"\n"));
+        assert!(!declares("next.yaml", "openapi: 4.0.0\n"));
+        assert!(!declares("values.yaml", "generator:\n  openapi: 3.0.0\n"));
+        assert!(!declares("docs.yaml", "description: openapi: 3.0.0 documents\n"));
+        // JSON: the key at the top level, wherever it is, even after a large `components`.
+        let components = format!("{{\"schemas\": {{\"S\": {{\"description\": \"{}\"}}}}}}", "x".repeat(300 * 1024));
+        assert!(declares(
+            "dist/api.json",
+            &format!("{{\"components\": {components}, \"info\": {{\"openapi\": \"no\"}}, \"openapi\": \"3.0.1\"}}")
+        ));
+        assert!(declares("swagger/v1.json", "{\n  \"swagger\": \"2.0\",\n  \"paths\": {}\n}"));
+        assert!(!declares(
+            "package.json",
+            "{\"name\": \"pkg\", \"dependencies\": {\"openapi\": \"3.0.0\"}}"
+        ));
+        assert!(!declares(
+            "schema.json",
+            "{\"definitions\": {\"a\": {\"$ref\": \"#/definitions/b\"}}}"
+        ));
+        assert!(declares("titled.json", "{\"x-name\": \"openapi\", \"openapi\": \"3.0.0\"}"));
+        assert!(!declares("quoted.json", "{\"description\": \"\\\"openapi\\\": \\\"3.0.0\\\"\"}"));
+
+        let root = tempfile::tempdir().unwrap();
+        let write = |file: &str, text: &str| {
+            let path = root.path().join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        write("openapi.yaml", "openapi: 3.0.0\n");
+        write("specs/billing.json", "{\"openapi\": \"3.1.0\", \"paths\": {}}");
+        write("specs/legacy.yml", "swagger: \"2.0\"\npaths: {}\n");
+        write(".github/workflows/ci.yml", "on: push\n");
+        write("package.json", "{\"name\": \"pkg\"}");
+        // A lockfile naming openapi packages has no hint, so only its head is read.
+        write(
+            "package-lock.json",
+            &format!(
+                "{{\"packages\": {{\"node_modules/openapi-types\": {{}}}}, \"padding\": \"{}\"}}",
+                "x".repeat(100 * 1024)
+            ),
+        );
+        // Named for a document, it is proposed as the person named it.
+        write("swagger.json", "{}");
+        let files = [
+            ".github/workflows/ci.yml",
+            "openapi.yaml",
+            "package-lock.json",
+            "package.json",
+            "specs/billing.json",
+            "specs/legacy.yml",
+            "swagger.json",
+        ]
+        .map(str::to_owned);
+        let matched: Vec<(&str, &String)> = files.iter().map(|file| ("**/*", file)).collect();
+        let kept: Vec<&str> = documents("openapi-spec", root.path(), matched.clone())
+            .into_iter()
+            .map(|(_, file)| file.as_str())
+            .collect();
+        assert_eq!(kept, ["openapi.yaml", "specs/billing.json", "specs/legacy.yml", "swagger.json"]);
+        assert_eq!(documents("code-statistics", root.path(), matched.clone()), matched);
+    }
+}

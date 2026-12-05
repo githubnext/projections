@@ -29,6 +29,18 @@ export function foldRelationships<X extends Extraction>(
       return item && [item.from, item.to].some(end => hiddenEntities.has(model.entityRow[side].get(end) ?? '')) ? [{side, item}] : []
     })
     if (!touched.length) kept.push(row)
+    // A revision whose ends all stay keeps the row, with that revision alone (a relationship rewired from a folded
+    // item to one that stays is still drawn where it now goes); the folded revision goes to the fold.
+    const untouched = sides.filter(side => row[side] && !touched.some(each => each.side === side))
+    const [stays] = untouched
+    if (touched.length && stays) {
+      kept.push({
+        id: row.id,
+        [stays]: row[stays],
+        status: stays === 'after' ? 'added' : 'removed',
+        correspondence: row.correspondence ?? 'exact',
+      })
+    }
     for (const {side, item} of touched) {
       const fromRow = model.entityRow[side].get(item.from) ?? ''
       const from = hiddenEntities.get(fromRow)
@@ -41,8 +53,11 @@ export function foldRelationships<X extends Extraction>(
             ? holder.link
             : undefined
       const id = own ?? `${massFoldPrefix}link:${item.kind}:${from ?? item.from}->${to ?? item.to}`
-      folding.hidden.set(row.id, id)
-      present(from ?? to ?? '', row.id)
+      // A row still drawn on its own is no alias of the fold.
+      if (!untouched.length) {
+        folding.hidden.set(row.id, id)
+        present(from ?? to ?? '', row.id)
+      }
       if (own !== undefined) continue
       const link = merged.get(id) ?? {rows: [], ends: {}}
       if (!link.rows.includes(row.id)) link.rows.push(row.id)

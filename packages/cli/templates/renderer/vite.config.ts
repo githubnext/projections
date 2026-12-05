@@ -1,5 +1,5 @@
 import {defineConfig} from 'vite'
-import {rendererConfig} from '@githubnext/projections/vite'
+import {rendererConfig} from '@githubnext/projections-sdk/vite'
 
 // `npm run build` writes dist/index.html, one self-contained page the host runs
 // in a sandboxed frame, and dist/renderer.json. Commit dist/ with the sources.

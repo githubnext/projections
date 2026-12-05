@@ -36,10 +36,15 @@ export interface SiblingGroup {
   items: string[]
 }
 
-/** Entity rows only one revision has, by status, container and kind; a part leaving (or arriving) with its container goes with it. */
+/**
+ * Entity rows only one revision has, by status, container and kind; a part leaving (or arriving) with its container
+ * goes with it. Items with no container are siblings only when they also share their neighbours: the same
+ * relationships, by kind and direction, to the same items outside the group (`neighbourhood`), so removals scattered
+ * through a graph never fold together.
+ */
 export function siblingGroups(model: ComparisonModel, tree: Containment): SiblingGroup[] {
   const statusOf = new Map(model.entities.map(row => [row.id, row.status]))
-  const groups = new Map<string, SiblingGroup>()
+  const candidates = new Map<string, {status: MassStatus; parent: string | undefined; kind: string; id: string}>()
   for (const row of model.entities) {
     if (row.status !== 'removed' && row.status !== 'added') continue
     const status = row.status
@@ -47,12 +52,52 @@ export function siblingGroups(model: ComparisonModel, tree: Containment): Siblin
     const entity = row[side]
     const parent = tree.parentOf[side].get(row.id)
     if (!entity || (parent !== undefined && statusOf.get(parent) === status)) continue
-    const key = `${status}\n${parent ?? ''}\n${entity.kind}`
-    const group = groups.get(key) ?? {status, parent, kind: entity.kind, items: []}
-    group.items.push(row.id)
+    candidates.set(row.id, {status, parent, kind: entity.kind, id: row.id})
+  }
+  const near = neighbourhood(model, candidates)
+  const groups = new Map<string, SiblingGroup>()
+  for (const {status, parent, kind, id} of candidates.values()) {
+    const key = `${status}\n${parent ?? ''}\n${kind}\n${parent === undefined ? (near.get(id) ?? '') : ''}`
+    const group = groups.get(key) ?? {status, parent, kind, items: []}
+    group.items.push(id)
     groups.set(key, group)
   }
   return [...groups.values()]
+}
+
+/**
+ * Each top-level candidate's neighbours outside its own kind and status, as one key: every relationship's direction,
+ * kind and other end, in the revision that has it. Containment is left out: a part goes with its container.
+ */
+function neighbourhood(
+  model: ComparisonModel,
+  candidates: ReadonlyMap<string, {status: MassStatus; parent: string | undefined; kind: string}>,
+): Map<string, string> {
+  const ends = new Map<string, Set<string>>()
+  const group = (id: string) => {
+    const candidate = candidates.get(id)
+    return candidate && candidate.parent === undefined ? `${candidate.status}\n${candidate.kind}` : undefined
+  }
+  for (const side of sides) {
+    const contains = isContainment(model[side])
+    const rowOf = model.entityRow[side]
+    for (const relationship of model[side].relationships) {
+      if (contains(relationship)) continue
+      const from = rowOf.get(relationship.from) ?? ''
+      const to = rowOf.get(relationship.to) ?? ''
+      for (const [own, other, direction] of [
+        [from, to, 'out'],
+        [to, from, 'in'],
+      ] as const) {
+        const mine = group(own)
+        if (mine === undefined || group(other) === mine) continue
+        const set = ends.get(own) ?? new Set<string>()
+        set.add(`${direction}\t${relationship.kind}\t${other}`)
+        ends.set(own, set)
+      }
+    }
+  }
+  return new Map([...ends].map(([id, set]) => [id, [...set].toSorted().join('\n')]))
 }
 
 /** What folding adds and hides, as it is built. */

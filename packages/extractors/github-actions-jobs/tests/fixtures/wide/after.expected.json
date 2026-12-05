@@ -434,6 +434,7 @@
     "source": "GitHub Actions workflow declaration",
     "workflow": ".github/workflows/ci.yml"
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

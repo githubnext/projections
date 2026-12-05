@@ -232,6 +232,7 @@
     "packageManager": "yarn-classic",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

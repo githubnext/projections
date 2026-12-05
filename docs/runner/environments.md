@@ -71,7 +71,9 @@ lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`,
 `go.sum`, `packages.lock.json`, `poetry.lock`, `uv.lock`, `Pipfile.lock`,
 `Gemfile.lock`, `composer.lock`, and similar) differs between that commit and
 your working tree, the extraction is marked `approximate` with a limitation
-listing the differing lockfiles.
+listing the differing lockfiles. Extractors that read the project's Node
+packages install a commit's own instead, when you pass `--trust` (see
+[Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).
 
 **Workspace strategies** control how Projections checks out another commit:
 
@@ -119,6 +121,59 @@ Only one run holds a slot's lock at a time, so no other run uses Git in that
 workspace. If Git stops mid-switch because of a timeout or cancellation,
 Projections clears any `index.lock` left behind. If a later run still finds a
 stale lock, it deletes it and adds a note to the comparison's limitations.
+
+### Node packages a commit installs itself
+
+Extractors that read the project's installed Node packages are the exception:
+the built-in `typescript-public-api` and `nestjs-di`, which use the project's
+own TypeScript compiler and the types it resolves, and custom extractors run by
+`node`, `npx`, `tsx`, `ts-node`, `bun` or `bunx`. When the repository declares
+no prepare steps and you pass `--trust`, Projections looks at the JavaScript
+lockfiles that govern such an extraction: for the project's directory and each
+file or directory its `inputs` name, the nearest `bun.lock`, `bun.lockb`,
+`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json` or `npm-shrinkwrap.json` at
+or above it.
+
+- If they all match your working tree's, the commit borrows your installation,
+  as above, with no install and no cost.
+- If any differs, the commit's workspace installs that commit's own packages
+  before the extractor runs, with scripts disabled, from each governing
+  lockfile's directory, and `request.repository.checkout` points to the
+  workspace:
+
+<!-- prettier-ignore -->
+| Lockfile | Install |
+|---|---|
+| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci --ignore-scripts --prefer-offline --no-audit --no-fund` |
+| `pnpm-lock.yaml` | `pnpm install --frozen-lockfile --ignore-scripts --prefer-offline` |
+| `yarn.lock` | `yarn install --frozen-lockfile --ignore-scripts --prefer-offline --non-interactive`, or with a `.yarnrc.yml` beside it (Yarn 2 and later), `yarn install --immutable --mode=skip-build` |
+| `bun.lock`, `bun.lockb` | `bun install --frozen-lockfile --ignore-scripts` |
+
+Each install is a prepare step (`node-install`, or `node-install-<directory>`
+for a nested lockfile) recorded in the workspace like a declared one, so it runs
+again only when its lockfile changes, appears in
+`provenance.execution.prepared`, and is named in a limitation. Installs use the
+package manager's own cache in your home directory, and also receive the
+registry, cache and certificate settings `NPM_CONFIG_REGISTRY`,
+`NPM_CONFIG_USERCONFIG`, `NPM_CONFIG_CACHE` (and their lowercase forms),
+`YARN_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`,
+`BUN_INSTALL`, `BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and
+`NODE_EXTRA_CA_CERTS`, so repeated installs are cheap. They time out after
+fifteen minutes. The package manager must be on `PATH`.
+
+If an install fails (the package manager is missing, the registry is
+unreachable, the lockfile is out of date), the extraction still runs: it borrows
+your working tree's installation, is marked `approximate`, and its limitation
+names the failure and the install's log. Such an extraction isn't cached, so the
+next run tries the install again.
+
+Installing runs the package manager on the commit's lockfile and fetches what it
+names, so it happens only with `--trust`. Without it, an extraction whose
+lockfile differs borrows your installation and its limitation says to pass
+`--trust`. A commit installed this way uses its own TypeScript, which can print
+an unchanged declaration differently from your working tree's version. Declared
+prepare steps replace this install entirely: declare them when the project needs
+its install scripts, a build, or other setup.
 
 ### A Python virtual environment
 

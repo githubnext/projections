@@ -76,7 +76,7 @@ fn extract(cx: &Context) -> Result<Value> {
         .filter(|v| !v.is_null())
         .map(|v| text(v, "inputs.namespace"))
         .transpose()?;
-    let sources = sources(root, files, definition, cx)?;
+    let (sources, present) = sources(root, files, definition, cx)?;
     let crds = crds(cx, root, inputs)?;
     let mut model = policy::Model::default();
     let read = documents::read(cx, &mut model, &sources, crds.as_ref(), namespace)?;
@@ -92,19 +92,20 @@ fn extract(cx: &Context) -> Result<Value> {
     }
     if let Some(path) = inputs.get("agentValuesPath").filter(|v| !v.is_null()) {
         let path = text(path, "inputs.agentValuesPath")?;
-        if cx.input_exists(path)? {
+        // An absent policy set gains nothing from what describes where it would run.
+        if cx.input_exists(path)? && present {
             enrich::agent(&mut model, root, path)?;
         }
     }
     if let Some(path) = inputs.get("kernelProfilesPath").filter(|v| !v.is_null()) {
         let path = text(path, "inputs.kernelProfilesPath")?;
-        if cx.input_exists(path)? {
+        if cx.input_exists(path)? && present {
             enrich::kernels(&mut model, root, path)?;
         }
     }
     if let Some(patterns) = inputs.get("workloadPaths").filter(|v| !v.is_null()) {
-        let patterns = matching(cx, files, patterns, "inputs.workloadPaths")?;
-        if patterns != json!([]) {
+        let patterns = matching(cx, files, patterns, "inputs.workloadPaths", false)?;
+        if patterns != json!([]) && present {
             enrich::workloads(&mut model, root, files, &patterns, namespace)?;
         }
     }

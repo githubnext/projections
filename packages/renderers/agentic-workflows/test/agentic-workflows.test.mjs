@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {HeldPane} from '@githubnext/projections-renderer-kit/react'
 import {createRulesRuntime} from '@githubnext/projections-comparator-runtime'
 import {buildModel, entries, findingsOf} from '../node_modules/.cache/test/model.js'
 import {agenticWorkflowsFacts} from '../node_modules/.cache/test/summary.js'
@@ -247,13 +248,19 @@ test('a card says what changed beyond its entries: engine, strict mode, lock, de
   for (const text of ['was copilot, now claude', 'was strict mode on, now strict mode off', 'was Lock current, now Lock stale']) {
     assert.ok(meta.replaceAll('→', '').includes(text), `${text} in ${meta}`)
   }
-  // Side by side, an entry changed in place takes its pane's hue while highlighted.
+  // Side by side, an entry changed in place is its pane's own, in the modified hue in both panes, with no sign.
   const pane = progress =>
     renderToStaticMarkup(
-      createElement(AgenticWorkflowsView, props(model, {...init, comparisonMode: 'side-by-side'}, {diff: false, progress})),
+      createElement(
+        HeldPane,
+        {value: progress < 0.5 ? 'before' : 'after'},
+        createElement(AgenticWorkflowsView, props(model, {...init, comparisonMode: 'side-by-side'}, {diff: false, progress})),
+      ),
     )
-  assert.match(pane(0), /data-change="removed"[^>]*>(?:(?!<\/li>).)*timeout/u)
-  assert.match(pane(1), /data-change="added"[^>]*>(?:(?!<\/li>).)*timeout/u)
+  for (const progress of [0, 1]) {
+    assert.match(pane(progress), /data-change="modified"[^>]*>(?:(?!<\/li>).)*timeout/u)
+    assert.doesNotMatch(pane(progress), /pk-value-sign|<del|<ins/u)
+  }
 })
 
 test('every data change is visible: handler settings, custom steps and anything else', async () => {

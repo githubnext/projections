@@ -359,10 +359,10 @@ a **generation store** of previously generated values keyed by path and basis,
 and passes a read-only snapshot to the extractor at `request.generations.file`.
 When an extractor finds a matching basis in the store, it can reuse the stored
 value without calling the model again. In JavaScript,
-`@githubnext/projections/extractor` handles both hashing and lookup:
+`@githubnext/projections-sdk/extractor` handles both hashing and lookup:
 
 ```js
-import {basis, generations, request} from '@githubnext/projections/extractor'
+import {basis, generations, request} from '@githubnext/projections-sdk/extractor'
 
 const store = await generations(request)
 const summaryBasis = basis({input: classSource, prompt: PROMPT, model: 'gpt-4o-2024-08-06'})

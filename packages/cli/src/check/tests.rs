@@ -69,6 +69,7 @@ fn naming_only_renderer_scenarios_skips_extracting() {
         scenarios: scenarios.iter().map(|id| (*id).to_owned()).collect(),
         only: Vec::new(),
         browser: None,
+        sandbox: Default::default(),
         png: None,
         from: None,
         timeout: std::time::Duration::from_secs(1),

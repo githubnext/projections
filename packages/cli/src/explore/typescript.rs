@@ -603,7 +603,8 @@ mod tests {
             by("pattern")["definition"]["inputs"],
             json!({"tsconfig": "pattern/tsconfig.build.json"})
         );
-        assert_eq!(entrypoints("output"), json!({"./one": "output/src/one.ts"}));
+        // A pattern of output is its sources' pattern, which the extractor expands.
+        assert_eq!(entrypoints("output"), json!({"./*": "output/src/*.ts"}));
         assert_eq!(entrypoints("composite"), json!({".": "composite/src/index.ts"}));
         assert!(
             ["versions", "data", "pattern", "output", "composite"]

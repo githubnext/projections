@@ -41,10 +41,11 @@ struct Sources {
 }
 
 /// A pattern export's subpaths: those the extractor finds by itself, from the pattern alone in the tsconfig's program,
-/// or else those its sources' patterns match, which `inputs.entrypoints` must name.
+/// or else those its sources' patterns match, which `inputs.entrypoints` must name; and the pattern that matched them.
 struct Expansion {
     subpaths: Vec<(String, String)>,
     alone: bool,
+    pattern: String,
 }
 
 /// The tsconfig files a package in `directory` may be read with: those beside its manifest, and those they reference
@@ -183,10 +184,14 @@ fn expanded(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, exp
     for target in &export.targets {
         let subpaths = entries::expand(&export.subpath, target, covered.iter().map(|file| file.as_str()));
         if !subpaths.is_empty() {
-            return Expansion { subpaths, alone: true };
+            return Expansion {
+                subpaths,
+                alone: true,
+                pattern: target.clone(),
+            };
         }
     }
-    let subpaths = export
+    export
         .targets
         .iter()
         .flat_map(|target| {
@@ -194,26 +199,21 @@ fn expanded(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, exp
                 .into_iter()
                 .chain(config.sources_of(target, covered))
         })
-        .map(|pattern| entries::expand(&export.subpath, &pattern, listed.iter().copied()))
-        .find(|subpaths| !subpaths.is_empty())
-        .unwrap_or_default();
-    Expansion { subpaths, alone: false }
+        .map(|pattern| (entries::expand(&export.subpath, &pattern, listed.iter().copied()), pattern))
+        .find(|(subpaths, _)| !subpaths.is_empty())
+        .map_or_else(
+            || Expansion {
+                subpaths: Vec::new(),
+                alone: false,
+                pattern: String::new(),
+            },
+            |(subpaths, pattern)| Expansion {
+                subpaths,
+                alone: false,
+                pattern,
+            },
+        )
 }
-
-/// Directories of tests and tooling, which the files explore lists leave out.
-const TOOLING: [&str; 11] = [
-    "test",
-    "tests",
-    "__tests__",
-    "spec",
-    "specs",
-    "e2e",
-    "scripts",
-    "script",
-    "examples",
-    "fixtures",
-    "bench",
-];
 
 /// Whether a tsconfig's program holds more than its entry points need: tests, a tooling directory, or sources outside
 /// the directory the entry points share.
@@ -232,7 +232,7 @@ fn broader(config: &Tsconfig, covered: &[&String], found: &[Sources], expanded: 
     }
     let shared = tsconfig::common_directory(&sources);
     let within = |file: &str| shared.is_empty() || file.starts_with(&format!("{shared}/"));
-    covered.iter().any(|file| test(file) || !within(file)) || config.includes_directory(&TOOLING)
+    covered.iter().any(|file| test(file) || !within(file)) || config.includes_directory(&entries::TOOLING)
 }
 
 /// A configuration need, in words.
@@ -318,14 +318,18 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
                 (export.subpath.as_str(), export.conditions.as_slice(), files)
             })
             .collect();
+        // A pattern export is one entry, its pattern, which the extractor expands as it expands the export's own: a
+        // package exposing every module (`./*`) would otherwise list each, and report each declaration through every
+        // module re-exporting it.
         let patterns: Vec<(&str, &[String], Vec<&str>)> = patterns
             .iter()
             .zip(&expanded)
-            .flat_map(|(export, expansion)| {
-                expansion
-                    .subpaths
-                    .iter()
-                    .map(|(subpath, file)| (subpath.as_str(), export.conditions.as_slice(), vec![file.as_str()]))
+            .map(|(export, expansion)| {
+                (
+                    export.subpath.as_str(),
+                    export.conditions.as_slice(),
+                    vec![expansion.pattern.as_str()],
+                )
             })
             .collect();
         for branches in [fixed, patterns] {

@@ -735,7 +735,9 @@ on All, everything. Pick one way in the first version:
 - Cards or a canvas: `scope: {layout: 'subset'}` in `src/view.tsx`'s
   `options`. In every mode, diff included, the kit gives `View` a `model` of
   only what the scope shows, so the layout shrinks to the change, and declares
-  `changesScope` for you. The starter does this. `parts: 'whole'` keeps a
+  `changesScope` for you. That model also holds each changed entity's owner
+  (the one entity every relationship into it comes from, such as a changed
+  flag's command) and the containers of everything shown. The starter does this. `parts: 'whole'` keeps a
   shown item's contained parts, for a card that draws them inside it.
 - A list: fold each run of items the scope leaves out into one row that opens
   in place, with `useFolds` and `Fold` from `/kit/react`, and declare

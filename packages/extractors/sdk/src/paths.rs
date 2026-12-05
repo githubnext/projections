@@ -199,8 +199,10 @@ pub fn read_json(root: &Path, relative: &str) -> Result<Value> {
 }
 
 /// `text` without a leading UTF-8 byte order mark, which RFC 8259 lets a JSON
-/// parser ignore and some editors write.
-pub(crate) fn without_bom(text: &str) -> &str {
+/// parser ignore and some editors write. [`read_json`] and
+/// [`crate::Context::read_json`] drop it already; use this for JSON (a lockfile,
+/// a package manifest) read another way.
+pub fn without_bom(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 

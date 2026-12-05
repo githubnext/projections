@@ -852,6 +852,30 @@ test('run on a checkout, installed packages and tagged build caches are not prog
     ['value'],
   )
 })
+test('a byte order mark before a manifest is ignored, and only the API packages’ manifests are parsed', async t => {
+  const bom = '\uFEFF'
+  const context = await fixture(
+    t,
+    {
+      'package.json': bom + JSON.stringify({name: '@example/app', types: './index.ts'}),
+      'tsconfig.json': bom + JSON.stringify({compilerOptions: {strict: true, types: [], noEmit: true}, files: ['index.ts']}),
+      'index.ts': 'export const value = 1',
+      // Unrelated fixtures (as in vite's playground): one with a byte order mark, one that isn't JSON.
+      'playground/utf8-bom-package/package.json': bom + JSON.stringify({name: '@example/utf8-bom-package', main: './index.js'}),
+      'fixtures/broken/package.json': '{"name": "broken",',
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json'},
+  )
+  const state = await collectTypeScript(context)
+  assert.deepEqual(
+    state.entities.map(node => [node.label, node.data?.package]),
+    [['value', '@example/app']],
+  )
+  // The API package's own manifest must still be JSON.
+  await writeFile(path.join(context.input.repository.root, 'package.json'), '{"name": "@example/app",')
+  await assert.rejects(collectTypeScript(context), /Invalid package manifest \x60package\.json\x60/u)
+})
 test('a monorepo: workspace symlinks are followed and only the selected packages need unique names', async t => {
   const context = await fixture(
     t,

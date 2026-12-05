@@ -507,3 +507,40 @@ fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
     let extraction = extract(&scratch.0, json!({})).unwrap();
     assert_eq!(entity(&extraction, "workspace:a")["label"], "a");
 }
+
+#[test]
+fn lockfiles_and_workspace_files_with_a_byte_order_mark_read_as_their_managers_read_them() {
+    const BOM: &str = "\u{feff}";
+    let npm = Scratch::new(
+        "bom-npm",
+        &[
+            (
+                "package.json",
+                &format!(r#"{BOM}{{"name":"x","dependencies":{{"is-number":"^7.0.0"}}}}"#),
+            ),
+            (
+                "package-lock.json",
+                &format!(r#"{BOM}{{"lockfileVersion":3,"packages":{{"":{{"name":"x"}},"node_modules/is-number":{{"version":"7.0.0"}}}}}}"#),
+            ),
+        ],
+    );
+    let extraction = extract(&npm.0, json!({})).unwrap();
+    assert_eq!(entity(&extraction, "package:is-number")["data"]["version"], "7.0.0");
+    // A fixture package like vite's `playground/resolve/utf8-bom-package`, a member through pnpm-workspace.yaml.
+    let pnpm = Scratch::new(
+        "bom-pnpm",
+        &[
+            ("package.json", r#"{"name":"x","packageManager":"pnpm@10.0.0"}"#),
+            ("pnpm-workspace.yaml", &format!("{BOM}packages:\n  - playground/**\n")),
+            (
+                "playground/resolve/utf8-bom-package/package.json",
+                &format!(r#"{BOM}{{"name":"@vitejs/test-utf8-bom-package"}}"#),
+            ),
+        ],
+    );
+    let extraction = extract(&pnpm.0, json!({})).unwrap();
+    assert_eq!(
+        entity(&extraction, "workspace:@vitejs/test-utf8-bom-package")["data"]["path"],
+        "playground/resolve/utf8-bom-package"
+    );
+}

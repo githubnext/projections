@@ -2,6 +2,7 @@ import {existsSync, readFileSync, realpathSync, statSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import type * as TypeScript from 'typescript'
+import {withoutBom} from './json/parse.js'
 
 /**
  * The examined repository's own Node packages. Revisions are materialized without
@@ -59,7 +60,7 @@ export function resolvePackage(toolchain: Toolchain, start: string, name: string
             `Install ${name} in the repository itself; Projections never uses global or ancestor installations.`,
         )
       }
-      const parsed = JSON.parse(readFileSync(real, 'utf8')) as {name?: unknown; version?: unknown}
+      const parsed = JSON.parse(withoutBom(readFileSync(real, 'utf8'))) as {name?: unknown; version?: unknown}
       if (parsed.name !== name || typeof parsed.version !== 'string') throw new Error(`Invalid installed ${name} package manifest: ${real}`)
       return {name, version: parsed.version, directory: path.dirname(real)}
     }

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
-import {implicitAny, type UntypedModule} from './untyped.js'
+import {implicitAny} from './implicit.js'
+import type {UntypedModule} from './untyped.js'
 
 /** A type the public API uses that didn't resolve: its name as the source writes it, and where (a compiler file name). */
 export interface Unresolved {

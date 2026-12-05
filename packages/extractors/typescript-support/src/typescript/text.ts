@@ -2,6 +2,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {declarationName, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
+import {implicitDeclaration} from './implicit.js'
 import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
@@ -40,26 +41,33 @@ export function typeText(
       frames.pop()
     }
   }
+  /** An unresolved type no name explains, by the declaration whose type it is. */
+  const whole = (node: ts.Node | undefined): Unresolved => {
+    const source = node?.getSourceFile()
+    return {
+      name: node ? `the type of ${declarationName(node)}` : 'a type',
+      file: source?.fileName ?? '',
+      line: node && source ? source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 : 0,
+    }
+  }
   /**
    * Records an unresolved type by what the innermost declaration around it that names one writes, else by that
-   * declaration. One that names only what it imports from an untyped module is an implicit `any`, as the compiler
-   * types it.
+   * declaration. One whose names all come from untyped modules is an implicit `any`, as the compiler types it, where
+   * nothing else can give its type (`implicitDeclaration`); otherwise it is recorded by the declaration.
    */
   const unresolvedHere = (): void => {
     for (const frame of frames.toReversed()) {
       const names = scanned.get(frame) ?? unresolvedIn(checker, frame, untyped)
       scanned.set(frame, names)
       if (!names.length) continue
-      for (const {implicit, ...item} of names) if (!implicit) unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+      const genuine = names.filter(item => !item.implicit)
+      if (!genuine.length && untyped && implicitDeclaration(checker, frame, untyped)) return
+      for (const {implicit: _, ...item} of genuine.length ? genuine : [whole(frame)]) {
+        unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+      }
       return
     }
-    const innermost = frames.at(-1)
-    const source = innermost?.getSourceFile()
-    const item: Unresolved = {
-      name: innermost ? `the type of ${declarationName(innermost)}` : 'a type',
-      file: source?.fileName ?? '',
-      line: innermost && source ? source.getLineAndCharacterOfPosition(innermost.getStart(source)).line + 1 : 0,
-    }
+    const item = whole(frames.at(-1))
     unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
   }
   const namedFiles = new Set<string>()

@@ -676,6 +676,30 @@ test('without `noImplicitAny`, a name from an untyped JavaScript module is `any`
       return true
     },
   )
+  // An untyped module's name beside an inferred type doesn't hide that type's own failure, here a helper's.
+  await assert.rejects(
+    collect({
+      ...files,
+      'src/index.ts': [
+        'import * as untyped from "untyped";',
+        'import {helper} from "./helper.js";',
+        'export function both(value: untyped.Thing) { return helper(); }',
+      ].join('\n'),
+      'src/helper.ts': 'import type {Thing} from "not-installed"; export const helper = (): Thing => null!;',
+    }),
+    /didn't resolve: \x60the type of both\x60 \(src\/index\.ts:3\)[\s\S]*src\/helper\.ts:1: TS2307/u,
+  )
+  // JavaScript the compiler reads (`allowJs`) is typed: a member it doesn't export is unresolved.
+  await assert.rejects(
+    collect({
+      ...files,
+      'tsconfig.json': JSON.stringify({compilerOptions: {...options, allowJs: true}, include: ['src']}),
+      'src/index.ts': 'export * from "./types.js";',
+      'src/types.d.ts': 'import type {Absent} from "./lib.js"; export declare function use(value: Absent): void;',
+      'src/lib.js': 'export const present = 1;',
+    }),
+    /didn't resolve: \x60Absent\x60 \(src\/types\.d\.ts:1\)/u,
+  )
   // With it, the compiler reports the untyped module.
   await assert.rejects(
     collect({...files, 'tsconfig.json': JSON.stringify({compilerOptions: {...options, noImplicitAny: true}, include: ['src']})}),

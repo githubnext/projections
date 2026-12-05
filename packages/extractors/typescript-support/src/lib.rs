@@ -133,10 +133,11 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
 }
 
 /// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as a missing input
-/// when it matches none.
+/// when it matches none. It is normalized as a path is (`./src/./*.ts` is `src/*.ts`, and `..` reaches a sibling
+/// project), as the extractor resolves it.
 fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
-    let normalized = pattern.trim_start_matches("./");
-    let exists = cx.files()?.iter().any(|file| pattern_matches(normalized, file));
+    let normalized = cx.repository_path(pattern)?;
+    let exists = cx.repository_files()?.iter().any(|file| pattern_matches(&normalized, file));
     if !exists {
         cx.missing_input(pattern);
     }
@@ -194,7 +195,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "export {};").unwrap();
         }
-        let entrypoints = json!({".": "src/index.ts", "./*": "src/*.ts", "./components/*": "components/*.tsx"});
+        let entrypoints = json!({".": "src/index.ts", "./*": "./src/./*.ts", "./components/*": "components/*.tsx"});
         let definition =
             json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "tsconfig.json", "entrypoints": entrypoints}});
         let cx = projections_extractor_sdk::testing::context(root.path(), definition);
@@ -202,7 +203,7 @@ mod tests {
         // A pattern that matches files is kept beside the fixed entry point; one that matches none is missing.
         assert_eq!(
             request["projection"]["definition"]["inputs"]["entrypoints"],
-            json!({".": "src/index.ts", "./*": "src/*.ts"})
+            json!({".": "src/index.ts", "./*": "./src/./*.ts"})
         );
         assert_eq!(cx.missing_inputs(), ["components/*.tsx"]);
         assert!(pattern_matches("src/*/*.ts", "src/one/one.ts"));

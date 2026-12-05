@@ -11,7 +11,7 @@ mod workspace;
 use anyhow::{Context as _, Result};
 use lockfile::Lockfile;
 pub use manager::Manager;
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, repository_path};
+use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, repository_path, without_bom};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use workspace::{Package, Workspace};
@@ -64,7 +64,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let read_text = |name: &str| -> Result<Option<String>> {
         let file = format!("{base}{name}");
         if present.contains(file.as_str()) {
-            Ok(Some(cx.read_source(&file)?))
+            // Lockfiles and pnpm-workspace.yaml read as their package managers read them: a byte order mark is ignored.
+            Ok(Some(without_bom(&cx.read_source(&file)?).to_owned()))
         } else {
             Ok(None)
         }

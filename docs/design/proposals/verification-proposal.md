@@ -161,11 +161,28 @@ A pass has to mean "absent from a model known to be complete for this
 relationship kind", not merely "we didn't spot it." Otherwise the rule offers
 false confidence, which is worse than no rule at all.
 
-**Requirement:** extractors must declare completeness per entity and
-relationship kind (such as `complete`, `partial` with stated limitations, or
-`unknown`), alongside existing per-item `confidence` (`authoritative`,
-`derived`, `inferred`) and provenance `limitations`. Any negative or universal
-rule over data not declared complete returns **inconclusive**, never pass.
+**Requirement:** extractors must declare completeness (such as `complete`,
+`partial` with stated limitations, or `unknown`) per entity kind, per
+relationship kind, and per `data` field of a kind, alongside existing per-item
+`confidence` (`authoritative`, `derived`, `inferred`) and provenance
+`limitations`. Kinds alone are too coarse: a scan can find every package and
+still miss some of what each package does, so `npm-package` can be complete
+while its `data.capabilities` is partial.
+
+A rule's **coverage** is complete when the extraction declares complete
+everything the rule reads: the kinds its selections match and the fields its
+selectors, bodies and lookups read. The type checker records the fields a CEL
+expression reads; an expression that reads `data` it cannot resolve statically
+needs its whole kind complete.
+
+Observed counterexamples and coverage are kept apart:
+
+- A counterexample observed in a partial extraction is still real, as reliable
+  as the extractor's precision, so it is reported and enforced whatever the
+  coverage.
+- Only an absence depends on coverage. A rule with no observed counterexample
+  and partial coverage is **inconclusive**, never pass, and no conclusion that
+  rests on an absence, such as a [stale exception](#matching), is drawn from it.
 
 Execution-based extraction helps here. A constructed container is the ground
 truth of what is registered, including reflective, conditional and
@@ -180,17 +197,19 @@ verdict therefore holds **for a specific set of extraction inputs**. "Holds
 under the `production` profile" and "holds under `development`" are separate
 claims. Determinism still holds (the same pinned inputs yield the same verdict),
 and every verdict records the inputs and provenance it was evaluated against.
+Exceptions are recorded against one of those input sets, the
+[canonical inputs](#canonical-inputs).
 
 ### Outcomes
 
 Enforcing a rule has one of four outcomes:
 
-| Outcome        | Meaning                                                                                                          |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `pass`         | The model supports the rule, and it is complete enough for a negative or universal rule.                         |
-| `violation`    | The model contains a counterexample, which is reported with the IDs of the offending entities and relationships. |
-| `inconclusive` | The rule needs completeness or data the extraction doesn't declare. The result says what's missing.              |
-| `error`        | The rule is invalid for this schema, for example an unknown kind or a type mismatch.                             |
+| Outcome        | Meaning                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `pass`         | The model supports the rule, and it is complete enough for a negative or universal rule.                                         |
+| `violation`    | The model contains a counterexample, which is reported with the IDs of the offending entities and relationships.                 |
+| `inconclusive` | No counterexample was observed, and the rule reads data the extraction doesn't declare complete. The result says what's missing. |
+| `error`        | The rule is invalid for this schema, for example an unknown kind or a type mismatch.                                             |
 
 A violation always comes with a concrete counterexample because it was actually
 observed. A pass on a negative rule is only as strong as the extractor's
@@ -221,7 +240,9 @@ two readers, and saving keystrokes is not a goal:
    diff alone, which constraint moved and which violation was accepted. Rules
    name the sets they constrain, keep shared data in tables a reviewer can scan,
    and state common constraints in a fixed vocabulary (`never`, `only`,
-   `require`) whose meaning does not depend on reading an expression.
+   `require`) whose meaning does not depend on reading an expression. Where one
+   line can move many items (a glob in a selector, a row in a table), the review
+   surfaces list the items it moved (see [Change impact](#change-impact)).
 2. **An agent that must get the rule right.** The format gives an agent
    immediate, specific feedback:
    - a strict schema: every key is known, every reference to a selector, table
@@ -236,15 +257,15 @@ two readers, and saving keystrokes is not a goal:
      catch a mistake in them. Publishing those schemas is a prerequisite for the
      full guarantee;
    - [rule tests](#rule-tests), in the same shape as comparator tests, so an
-     agent can show that a rule fires on a counterexample and stays silent on a
-     conforming extraction;
+     agent can show that a rule fires on a counterexample and holds on a
+     conforming item;
    - self-explaining violations: every violation names its rule, the offending
      items by ID and the reason in words, so the agent (or person) reading a
      failed step knows what to change without opening the rules file.
 
 The constructs below exist only where they make a rule easier to review.
-Anything they cannot express is written in CEL (`where`, `must` and `message`),
-the expression language comparators already use.
+Anything they cannot express is written in CEL, the expression language
+comparators already use.
 
 ### Rule format
 
@@ -255,9 +276,19 @@ selectors: # optional: named sets of entities and relationships
   entities: {}
   relationships: {}
 tables: {} # optional: named data tables
-constants: {} # optional: named values for CEL
 rules: [] # the rules, each with its exceptions
 ```
+
+The YAML subset rules files are read with, like comparators, allows no anchors
+or aliases, so named selectors and tables are the only shared definitions.
+
+#### Field paths
+
+A field path names a field of an item, written from the item: `id`, `kind`, or
+`data.` followed by the field's name, with one more `.name` step for each nested
+object, such as `data.capabilityModules.jsonValue`. Every construct that names a
+field (`field` in `require` and `one-value`, a table's `key`) takes a field path
+as a value; no construct takes one as a YAML key.
 
 #### Selectors
 
@@ -267,146 +298,261 @@ place. A rule refers to a declared selector by name, or writes one inline.
 
 An **entity selector** matches an entity when every field it gives matches:
 
-| Field   | Matches                                                                               |
-| ------- | ------------------------------------------------------------------------------------- |
-| `kind`  | The entity's kind, exactly; a list matches any of its kinds.                          |
-| `id`    | The entity's ID, by glob; a list matches any of its globs.                            |
-| `path`  | The entity's `data.path`, by glob; a list matches any of its globs.                   |
-| `data`  | Each named `data` field: a string by glob, any other value exactly, a list by any-of. |
-| `not`   | An entity the given selector (a name or an inline selector) does **not** match.       |
-| `where` | A CEL predicate over `item`, for anything the fields above cannot say.                |
-| `table` | Only inside `only`: an entity the source's row of the named table lists (see `only`). |
+| Field   | Matches                                                                           |
+| ------- | --------------------------------------------------------------------------------- |
+| `kind`  | The entity's kind, exactly; a list matches any of its kinds.                      |
+| `name`  | `data.name`, by glob; a list matches any of its globs.                            |
+| `path`  | `data.path`, by glob; a list matches any of its globs.                            |
+| `id`    | The entity's ID, by glob; a list matches any of its globs.                        |
+| `data`  | Each named top-level `data` field: a string by glob, a number or Boolean exactly. |
+| `in`    | An entity the named selector also matches.                                        |
+| `not`   | An entity the given selector (a name or an inline selector) does **not** match.   |
+| `where` | A CEL predicate over `item`, for anything the fields above cannot say.            |
 
-A **relationship selector** takes `kind`, `data`, `not` and `where` in the same
-way. Globs have two wildcards only: `*` matches any characters except `/`, and
-`**` matches any characters including `/`. There are no character classes or
-alternations, so a glob means exactly what it shows. Selectors never match
-labels.
+A **relationship selector** takes `kind`, `data`, `in`, `not` and `where` in the
+same way. A **relationship selection** chooses relationships by their ends and
+themselves: `from` and `to` are entity selectors for the source and the target,
+and `via` is a relationship selector; each is optional and, when absent, matches
+anything.
+
+The matching rules are deliberately small:
+
+- Globs have two wildcards only: `*` matches any characters except `/`, and `**`
+  matches any characters including `/`. There are no character classes or
+  alternations, so a glob means exactly what it shows, and whether two globs can
+  match one value is decidable.
+- A list in a selector means any of its values. Comparing a selector field with
+  a `data` field that holds a list or an object is a load error: list fields are
+  judged with `require` or `where`, which say whether they mean any or all.
+- `in` composes selectors: `{in: workspaces, not: skins}` is every workspace
+  that is not a skin, so an exclusion made once (the repository root) carries
+  into every set built from it.
+- Selectors never match labels.
+
+**Names, not encoded IDs.** IDs encode extractor details:
+`workspace-dependencies` writes a second installed version of a package as
+`package:lucide-react@1`, and `cargo-dependencies` writes local crates as
+`cargo:<name>:local`. A selector over IDs has to anticipate every encoding, and
+one it misses lets a violation through unnoticed. Selectors therefore match
+`name` wherever the extractor records one. The worked examples assume that
+`workspace-dependencies` and `cargo-dependencies` record each package's name in
+`data.name`; today it is only the label. Exceptions still name violations by ID,
+since an ID is exact.
+
+**Matched counts.** The verification document reports how many items each named
+selector matched, and warns about each glob in it that matched nothing. A
+selector that matches nothing makes every rule over it pass vacuously, and a
+misspelled glob is otherwise indistinguishable from a constraint that holds.
 
 ```yaml
 selectors:
   entities:
-    renderers:
-      description: Renderer packages, without the test infrastructure beside them.
-      kind: npm-package
-      path: 'packages/renderers/**'
-      not: {path: [packages/renderers/harness, packages/renderers/testing]}
+    workspaces:
+      description: Every workspace but the repository root.
+      kind: package
+      not: {path: '.'}
+    skins:
+      description: Host UI skins.
+      in: workspaces
+      name: '@githubnext/projections-skin-*'
+    non-skins:
+      description: Every workspace that is not a skin.
+      in: workspaces
+      not: skins
   relationships:
     production:
       description: Dependencies a workspace needs at run time.
       kind: [dependencies, peerDependencies, optionalDependencies]
 ```
 
-#### Tables and constants
+#### Tables
 
 A **table** is plain YAML data a reviewer can scan row by row, such as a
-repository's layer table. It declares a `key` (`id`, `path` or `data.<field>`),
-the `columns` its rows may have, and its `rows`. An entity's row is the first
-row whose key glob matches the entity's key; a column absent from a row is
-empty. Every value listed in a column is a glob over the same key, so a table
-names entities the same way throughout. In CEL, `tables.<name>.row(entity)`
-returns the entity's row as an optional value.
+repository's layer table:
 
-A **constant** is a named YAML value for CEL, available as `constants.<name>`,
-for data more than one CEL rule shares. Shorthands take literal lists, so a
-reviewer sees the values in the rule itself.
+```yaml
+tables:
+  layers:
+    description: The npm workspaces' layering, bottom to top.
+    key: data.path
+    precedence: first
+    columns: [production, development]
+    rows:
+      - {key: packages/renderers/sdk, production: [packages/schemas]}
+      - {key: 'packages/renderers/*', production: [packages/schemas, packages/renderers/sdk]}
+```
 
-The YAML subset rules files are read with, like comparators, allows no anchors
-or aliases, so tables and constants are the only way to share data.
+- `key` is the field path rows are matched on, and each row's `key` is a glob
+  over it. Every value in a column is a glob over the same field, so a table
+  names entities the same way throughout. A column a row omits is empty.
+- Two rows **overlap** when one value could match both. Overlapping rows are a
+  load error, unless the table declares `precedence: first`, in which case the
+  first matching row applies, and the order of rows is part of what a reviewer
+  reads. A row that an earlier row entirely covers can never apply, so it is an
+  error even then. Both checks are decidable because globs have only two
+  wildcards.
+
+A rule uses a table through a **lookup**, which states, where it is used, which
+columns it reads and what a missing row means:
+
+```yaml
+to: {table: layers, columns: [production], missing: violation}
+```
+
+- `columns` is always a list; a lookup allows the union of the columns it names.
+- `missing: violation` makes an entity with no row one violation of the rule,
+  and nothing else about it is judged. In `only`, the entity is the source, and
+  every entity the scope's `from` selects is looked up, including one with no
+  relationships in scope, so a workspace with no row is reported even if it has
+  no dependencies.
+- `missing: skip` puts an entity with no row outside the rule.
+
+There is no default: a reviewer sees, at the lookup, whether a new package
+without a row fails or is ignored. In CEL, `tables.<name>.row(entity)` returns
+the entity's row as an optional value.
 
 #### Rules
 
 Every rule has an `id`, a `description`, an `enforcement` level, exactly one
-body, an optional `message` and optional `exceptions`. The bodies are:
+body and optional `exceptions`. A body holds all its parameters. It chooses what
+it judges with `select` (`only` with `scope`, described below), and takes an
+optional `message`, a CEL expression that replaces the generated message.
 
-| Body        | Judges                    | Says                                                                         |
-| ----------- | ------------------------- | ---------------------------------------------------------------------------- |
-| `never`     | relationships, or paths   | No relationship (or path) leads from one set to another.                     |
-| `only`      | relationships             | Relationships from one set lead only to the targets the rule allows.         |
-| `require`   | entities' `data` fields   | Selected entities' list fields contain none of, or only, the listed values.  |
-| `must`      | entities or relationships | A CEL condition holds for each selected item.                                |
-| `cycles`    | the whole document        | No cycle exists among the selected entities over the selected relationships. |
-| `one-value` | the whole document        | The selected entities agree on one value of a `data` field.                  |
+| Body        | Selects                              | Says                                                          |
+| ----------- | ------------------------------------ | ------------------------------------------------------------- |
+| `never`     | a relationship selection             | No selected relationship exists, or no path of them.          |
+| `only`      | a relationship selection             | Every relationship in scope matches one of the allowed forms. |
+| `require`   | entities                             | A list field contains none of, or only, the listed values.    |
+| `must`      | entities or a relationship selection | A CEL expression holds for each selected item.                |
+| `cycles`    | a relationship selection             | The selected relationships form no cycle.                     |
+| `one-value` | entities                             | The selected entities agree on one value of a field.          |
 
-**`never`** forbids relationships from `from` to `to`, optionally only `via`
-relationships of a given selector. With `transitive: true`, it forbids any path
-whose every step matches `via`; the violation's evidence is the shortest such
-path.
+**`never`** forbids the relationships its selection chooses. `reach` is
+required, so a reviewer sees which form a rule takes:
+
+- `reach: direct` makes each selected relationship a violation.
+- `reach: transitive` makes each path a violation that leads from a `from`
+  entity to a `to` entity through relationships `via` selects, whatever the
+  entities in between. The violation names the two ends, and its evidence is the
+  shortest such path.
 
 ```yaml
 - id: ui-never-reaches-db
   description: The UI never depends on the database layer, directly or not.
   enforcement: required
   never:
-    from: {id: 'workspace:@acme/ui'}
-    to: {id: 'workspace:@acme/db'}
-    via: {kind: dependencies}
-    transitive: true
+    select:
+      from: {name: '@acme/ui'}
+      to: {name: '@acme/db'}
+      via: {kind: dependencies}
+    reach: transitive
 ```
 
-**`only`** judges each relationship from `from` to `to` (both optional, meaning
-any entity) that matches `via`, and requires it to match one entry of `allow`.
-Each entry gives a target selector `to` and, optionally, its own `via`. In an
-entry, `to: {table: <name>, column: <column or columns>}` resolves the
-_source's_ row of that table and allows the targets its column lists. A source
-with no row in the table is outside the rule; a separate rule requires rows
-where that matters, so a missing row is reported as a missing row, not as every
-one of the source's dependencies.
+**`only`** separates which relationships it judges from which of those it
+permits:
 
-**`require`** constrains list-valued `data` fields of the entities `select`
-matches, by field path relative to `data`. `none-of` makes each listed value the
-field contains a violation, and `subset-of` makes each value the field contains
-that is not listed a violation. An absent field is an empty list, and, because
-both are negative constraints, the rule is inconclusive unless the extraction
-declares the field complete.
+```yaml
+only:
+  scope: # the relationships the rule judges
+    from: skins
+    to: workspaces
+    via: production
+  allow: # the forms a judged relationship may take
+    - to: primitives
+```
 
-**`must`** is CEL. It names what it judges (`over: entities` or
-`over: relationships`), may narrow it with `select` and `where`, and gives the
-condition each item must meet. Over entities, `select` is an entity selector;
-over relationships, it takes `from`, `to` and `via`, as `never` does. In
-relationship rules, `from` and `to` are the endpoint entities; anywhere,
-`entity(id)` looks one up. A `must` rule requires a `message`, since there is no
-fixed vocabulary to generate one from.
+- `scope` is a relationship selection. A relationship outside it is never
+  judged, whatever it is.
+- Each judged relationship must match at least one entry of `allow`. An entry
+  gives `to` (an entity selector or a lookup) and `via` (a relationship
+  selector), and matches a relationship that satisfies every part it gives. In a
+  lookup, the row is the source's.
 
-**`cycles`** reports each strongly connected component of more than one entity,
-or an entity related to itself, among the entities `among` selects (default:
-all) over the relationships `via` selects. Reporting components rather than
-elementary cycles keeps the result linear in the size of the graph and stable
-when one more edge closes another loop inside the same component.
+The two halves read in opposite directions, which is why they are separate:
+widening `scope` judges more relationships and makes the rule stricter, while
+widening `allow` permits more and makes it looser. A rule with nothing in scope
+passes, which is right (a skin with no first-party dependencies breaks no
+layering) but proves nothing, so [rule tests](#rule-tests) require a judged item
+that conforms.
 
-**`one-value`** reports when the entities `of` selects hold more than one
-distinct value of the `data` field `field` names, for example
-`one-value: {of: released-workspaces, field: version}` for packages released in
-lockstep.
+**`require`** constrains a list field of the entities `select` chooses:
+
+```yaml
+require:
+  select: renderers
+  field: data.capabilities
+  none-of: [fs, network, process]
+```
+
+With `none-of`, each listed value the field contains is a violation; with
+`subset-of`, each value the field contains that is not listed is one. An absent
+field is an empty list. The field must hold a list of strings, numbers or
+Booleans.
+
+**`must`** is CEL, for what the other bodies cannot say:
+
+```yaml
+must:
+  select: {kind: route}
+  expression: item.data.?authenticated.orValue(false)
+  message: "'route ' + prose.code(item.id) + ' is not authenticated'"
+```
+
+`select` is an entity selector or a relationship selection (a map with `from`,
+`to` or `via`). Each selected item is `item`; for a relationship, `from` and
+`to` are its end entities; `entity(id)` looks up any entity, and
+`tables.<name>.row(entity)` any row. `message` is required, since there is no
+fixed vocabulary to generate one from, and it may use the `prose` helpers
+comparator messages use, such as `prose.code`, which formats a value as code.
+
+**`cycles`** judges the graph of the relationships `select` chooses, and reports
+each strongly connected component of more than one entity, and each entity
+related to itself. Reporting components rather than elementary cycles keeps the
+result linear in the size of the graph and stable when one more edge closes
+another loop inside the same component.
+
+**`one-value`** reports when the entities `select` chooses hold more than one
+distinct value of `field`, for example
+`one-value: {select: released-workspaces, field: data.version}` for packages
+released in lockstep.
 
 #### Violations and their messages
 
-A violation is keyed by its rule and by IDs from the extraction:
+A violation is keyed by its rule and by IDs or values from the extraction:
 
-| Body                   | `item`                             | `detail`            |
-| ---------------------- | ---------------------------------- | ------------------- |
-| `never`, `only`        | the relationship's source entity   | the target entity   |
-| `require`              | the entity                         | the offending value |
-| `must` (entities)      | the entity                         | none                |
-| `must` (relationships) | the relationship's source entity   | the target entity   |
-| `cycles`               | the component's member IDs, sorted | none                |
-| `one-value`            | the distinct values found, sorted  | none                |
+| Violation                            | `item`                             | `detail`            |
+| ------------------------------------ | ---------------------------------- | ------------------- |
+| `never`, `only`, relationship `must` | the source entity                  | the target entity   |
+| a missing row (`missing: violation`) | the entity                         | none                |
+| `require`                            | the entity                         | the offending value |
+| entity `must`                        | the entity                         | none                |
+| `cycles`                             | the component's member IDs, sorted | none                |
+| `one-value`                          | the distinct values found, sorted  | none                |
 
-Relationships are keyed by their endpoints rather than by their own IDs because
-endpoint IDs are what a reader recognizes, and because relationship IDs encode
-extractor details (one extractor writes `bundles:a->b`, another a JSON tuple).
-Several relationships between the same pair, such as a dependency and a bundle,
-are one violation with each relationship as evidence. The `detail` lets a rule
-report several violations on one item, each of which can be excepted on its own.
+Relationships are keyed by their ends rather than by their own IDs because end
+IDs are what a reader recognizes, and because relationship IDs encode extractor
+details (one extractor writes `bundles:a->b`, another a JSON tuple). Several
+relationships between the same pair, such as a dependency and a bundle, are one
+violation with each relationship as evidence. The `detail` lets a rule report
+several violations on one item, each of which can be excepted on its own.
 
-Shorthand bodies generate their message from the rule's vocabulary, the
+Bodies other than `must` generate their message from the rule's vocabulary, the
 selectors' names and the items, for example:
 
 > `npm:@githubnext/projections-renderer-gallery` bundles
 > `npm:@githubnext/projections-cli`: `presentation` never reaches `collection`
 > (presentation-never-reaches-collection).
 
-A rule may override the generated message with its own CEL `message`.
+#### Change impact
+
+A one-line change to a selector or a table can move many items in or out of a
+rule. When a pull request changes either, the review surfaces (the pull request
+comment and the viewer) list, for each changed selector or table, the rules that
+use it and the IDs whose selection or row changed, computed by evaluating both
+versions of the definitions against the pull request's extraction. A reviewer
+then sees that a widened glob now also selects `packages/renderers/harness`, not
+only that the glob changed. This is presentation: the verdict still depends only
+on the revision projected.
 
 ### Facts come from the extractor
 
@@ -442,15 +588,15 @@ which escape hatch is needed.
 When a team adopts a new rule, it usually starts with existing violations.
 Rather than leaving the rule `advisory` until everyone learns to ignore it, it
 can be `required` with its existing violations recorded as exceptions. Each
-exception names the violation by ID, says why it is acceptable, and, for a
-counted violation, caps the count, so debt can shrink but never grow. `advisory`
-stays useful for rules being tried out, and for rules whose extraction is only
-partly complete.
+exception names the violation it accepts by ID and says why it is acceptable, so
+debt can shrink but never grow. `advisory` stays useful for rules being tried
+out, and for rules whose extraction is only partly complete.
 
 ### Format
 
 Exceptions are listed under the rule they belong to, so a reviewer sees a rule
-and what it tolerates together, and deleting a rule deletes its exceptions:
+and what it tolerates together, and deleting a rule deletes its exceptions. An
+entry is exact by default: it names one violation.
 
 ```yaml
 rules:
@@ -468,55 +614,93 @@ Each entry has:
 
 - `item`: the violation's item, an ID from the extraction (or, for a document
   rule, the sorted list the table above gives). It is never a file or a line.
-- `detail`: the violation's detail, when the rule reports one. An entry with a
-  `detail` excepts exactly that violation.
-- `via`: for a relationship rule, a relationship selector the excepted
-  violation's relationships must all match. Because a violation is keyed by its
-  endpoints, it collects every relationship between them; `via` keeps an
-  exception granted for one kind of use (a build-time bundle) from also covering
-  another (a run-time load) between the same pair.
-- `max`: instead of `detail`, a cap on how many of the rule's violations on
-  `item` are excepted, whatever their details. It suits debt that is counted
-  rather than named, such as a package's twenty dependencies on a library it is
-  migrating away from.
+- `detail`: the violation's detail, required when the rule's violations carry
+  one, so an exact entry names exactly one violation.
+- `via`: for a relationship rule, a relationship selector every relationship of
+  the violation must match. Because a violation is keyed by its ends, it
+  collects every relationship between them; `via` keeps an exception granted for
+  one kind of use (a build-time bundle) from also covering another (a run-time
+  load) between the same pair.
 - `reason`: why the violation is acceptable, in a sentence a reviewer can judge.
   It is required and may not be empty.
 
-An entry with neither `detail` nor `max` excepts the item's single violation
-without a detail, such as a `must` rule's or a cycle's.
+A **budget** is the explicit alternative to an exact entry: `max` in place of
+`detail` accepts up to that many of the rule's violations on `item`, whatever
+their details. Which violations a budget covers can change with no change to the
+file: a package that drops one excepted library and adopts another still passes.
+A budget therefore suits only debt that is counted rather than named, such as a
+package's seventeen dependencies on a component kit it is migrating away from,
+and its reason should say so. For one rule and item, entries are either exact or
+a single budget; mixing them is a load error, so no violation is covered twice.
+
+A rule with `reach: transitive` takes no exceptions. Its violation names two
+ends, and a path between them is evidence, not a boundary: an exception for the
+pair would also accept every other path between them, including ones added
+later. Until exceptions can name paths, such a violation is fixed, or the rule
+is split into direct rules that can be excepted one relationship at a time.
 
 ### Matching
 
-After evaluation, each violation is matched against its rule's exceptions:
+An entry has a **match condition**, which says which violations it is about (its
+rule, `item` and, for an exact entry, `detail`), and **acceptance**, which says
+whether it accepts them (`via`, and a budget's `max`). After evaluation, each
+violation and entry is classified:
 
-- A violation an entry matches (its rule, `item` and `detail`, and, if the entry
-  gives `via`, every one of its relationships) is **excepted**: it is reported,
-  with the entry's reason, and does not fail the step.
-- A violation no entry matches is **unexcepted**: it fails the step for a
-  `required` rule and is reported as a warning for an `advisory` rule.
-- An entry is **stale** when it matches no violation, or when its `max` exceeds
-  the number of violations it covers. A stale entry fails the step at either
-  enforcement level, because it is a defect in the rules file rather than in the
-  system: the debt it recorded was paid, and the file must say so.
-- An entry can be stale only when the rule's outcome is conclusive. If the
-  extraction does not declare complete the data the rule reads, a missing
-  violation may be a gap in the model rather than paid debt, so the rule is
-  `inconclusive`, its entries are kept as they are, and none is reported stale.
-- When an item has more violations than its entry's `max`, none of them is
-  excepted. Deciding which one is new would need a second revision to compare
-  with, which is exactly what a rule must not depend on.
+| State          | When                                                                        | Effect                                          |
+| -------------- | --------------------------------------------------------------------------- | ----------------------------------------------- |
+| **excepted**   | An entry's match condition matches the violation, and the entry accepts it. | Reported with the entry; doesn't fail the step. |
+| **unexcepted** | No entry matches the violation, or the one that matches does not accept it. | Fails a `required` rule; warns for `advisory`.  |
+| **stale**      | An entry's match condition matches no violation.                            | Fails the step.                                 |
+| **loose**      | A budget's `max` is above the number of violations it matches.              | Fails the step.                                 |
+
+- A violation that an entry matches but does not accept is reported with that
+  entry and why: a relationship outside its `via`, or more violations than its
+  budget. The entry is neither stale nor loose; it still describes real debt.
+- When an item has more violations than its budget, none of them is excepted.
+  Deciding which one is new would need a second revision to compare with, which
+  is exactly what a rule must not depend on.
+- Stale and loose entries fail at either enforcement level, because they are
+  defects in the rules file rather than in the system: the debt they recorded
+  shrank, and the file must say so. They are reported separately, since one is
+  removed and the other lowered.
+
+Stale and loose are conclusions from an absence, so they are drawn only when the
+evaluation can show that the debt is gone:
+
+- **Coverage.** The extraction declares complete everything the rule reads (see
+  [Soundness](#soundness-completeness-and-scope)). Otherwise a missing violation
+  may be a gap in the model.
+- **Inputs.** The extraction was made with the canonical inputs (below).
+  Otherwise a violation that exists only under other inputs may be absent from
+  this one.
+
+When either fails, entries are kept as they are, and neither state is reported.
+Observed violations are still matched and enforced.
+
+### Canonical inputs
+
+Exceptions are recorded against one set of extraction inputs: the inputs the
+projection definition declares, which the CI `project` step extracts with. The
+verification document records whether an extraction used them. A local run with
+a development profile, or with an input overridden, enforces what it observes
+but never finds an exception stale or loose. Changing the canonical inputs is a
+change to the definition, beside the rules file in the same diff, and any
+exception it makes stale fails in that pull request. A constraint that must hold
+under several profiles is enforced through one projection definition per
+profile, each with its own rules file, so each exception belongs to exactly one
+input set.
 
 ### Recording and paying down
 
 Agents record and pay down exceptions through the CLI rather than by editing
 YAML: a command such as `projections enforce --record` rewrites the rules file
-from the current verdict. For rules with a conclusive outcome, it removes stale
-entries and lowers each `max` to the current count; it leaves the entries of an
-inconclusive rule untouched; with `--add`, it also appends an entry for each
-unexcepted violation, with an empty `reason` that the schema rejects until
-someone writes one. Paying down debt is therefore a diff that only deletes or
-lowers, and accepting new debt is a diff that adds a reasoned entry, both of
-which a reviewer can judge at a glance. The command preserves the file's
+from a canonical, fully covered evaluation. It removes stale entries and lowers
+loose budgets to the current count, and it refuses to run on any other
+evaluation. With `--add`, it also appends an exact entry for each unexcepted
+violation, with an empty `reason` that the schema rejects until someone writes
+one; it never adds a budget. Paying down debt is therefore a diff that only
+deletes or lowers, and accepting new debt is a diff that adds a reasoned entry,
+both of which a reviewer can judge at a glance. The command preserves the file's
 comments and order; `considered variance add`, which strips comments from
 `.considered.yaml`, shows why that matters for a file people review.
 
@@ -544,24 +728,29 @@ extraction ID, because rules judge the extracted model.
 
 The CI `project` step runs, for each projection:
 
-1. **Extract.** The extractor produces the extraction. Extractors never see
-   rules or exceptions, so a rule cannot change the facts it judges.
+1. **Extract.** The extractor produces the extraction with the definition's
+   inputs. Extractors never see rules or exceptions, so a rule cannot change the
+   facts it judges.
 2. **Load.** The step loads the rules file, with its exceptions, from the same
    checked-out commit, and validates it against the schema and the extraction's
    schema family.
 3. **Evaluate.** The Engine evaluates every rule against the extraction and
-   produces violations keyed by rule, item and detail, with their messages and
-   evidence.
+   produces, per rule, its observed violations, keyed by rule, item and detail,
+   with their messages and evidence, and its coverage.
 4. **Match.** The step matches violations against exceptions, as
    [Matching](#matching) describes: excepted violations are reported but don't
    fail; unexcepted ones fail for `required` rules and warn for `advisory` ones;
-   stale exceptions fail.
+   stale and loose exceptions fail, when the evaluation is canonical and fully
+   covered.
 5. **Emit.** The step writes a verification document beside the extraction in
    the run's artifact. The CI log, the viewer and opt-in pull request comments
    all show that document.
 
 The verification document has its own schema, format `projections.verification`,
-version 0:
+version 0. Each rule has two results: its **evaluation**, what the rule found in
+the extraction, and its **enforcement**, what that means once the rule's level
+and exceptions apply. A rule whose only violations are excepted has an
+evaluation `outcome` of `violation` and an enforcement `outcome` of `pass`.
 
 ```json
 {
@@ -569,32 +758,51 @@ version 0:
   "version": 0,
   "projection": "self-topology",
   "revision": "4f1c…",
-  "extraction": {"digest": "sha256:…", "inputs": {}},
+  "extraction": {"digest": "sha256:…", "inputs": {}, "canonicalInputs": true},
   "rules": {"path": ".github/projections/self-topology.rules.yaml", "digest": "sha256:…"},
+  "selectors": {"engine": {"matched": 5, "unmatchedGlobs": []}},
   "outcome": "pass",
   "results": [
     {
       "rule": "engine-json-at-the-boundary",
-      "enforcement": "required",
-      "outcome": "violation",
-      "violations": [
-        {
-          "item": "crate:projections-engine",
-          "detail": "src/pairing",
-          "message": "`crate:projections-engine` uses `jsonValue` in `src/pairing`, outside `src/main`, `src/parse`, `src/wasm` (engine-json-at-the-boundary).",
-          "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
-          "excepted": {"reason": "Pairing selects, from a definition read as untyped JSON, …"}
-        }
-      ],
-      "staleExceptions": []
+      "evaluation": {
+        "outcome": "violation",
+        "coverage": "complete",
+        "selected": 1,
+        "violations": [
+          {
+            "item": "crate:projections-engine",
+            "detail": "src/pairing",
+            "message": "`crate:projections-engine` has `src/pairing` in `data.capabilityModules.jsonValue`, outside `src/main`, `src/parse`, `src/wasm` (engine-json-at-the-boundary).",
+            "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
+            "exception": "/rules/1/exceptions/0"
+          }
+        ]
+      },
+      "enforcement": {
+        "level": "required",
+        "outcome": "pass",
+        "excepted": 2,
+        "unexcepted": 0,
+        "staleExceptions": [],
+        "looseExceptions": []
+      }
     }
   ]
 }
 ```
 
-The document's `outcome` is `fail` when a required rule has an unexcepted
-violation, when an exception is stale or when a rule is in `error`, and `pass`
-otherwise; whether `inconclusive` fails is the strictness question below.
+- `evaluation.outcome` is one of the four [outcomes](#outcomes); `coverage` is
+  `complete` or `partial`, and `selected` counts the items the rule judged.
+- `exception` is a JSON pointer to the matched entry in the rules file at the
+  same revision, from which viewers show its reason and line. Stale and loose
+  exceptions are listed by pointer too.
+- `enforcement.outcome` is `fail` for a `required` rule with an unexcepted
+  violation or for any rule with a stale or loose exception, `warn` for an
+  `advisory` rule with an unexcepted violation, and `pass` otherwise.
+- The document's `outcome` is `fail` when any rule's enforcement fails or any
+  rule's evaluation is `error`, and `pass` otherwise; whether `inconclusive`
+  fails is the strictness question below.
 
 ### Why this still judges one revision
 
@@ -620,41 +828,28 @@ line-mapping heuristics.
 Rules are tested the way comparators are. A sibling `<id>.rules.test.yaml`,
 format `projections.rules-tests` version 0, holds cases, and
 `projections check -p <id>` runs them. Each case gives one extraction (rules
-judge one, so there is no before and after) and the violations the rules must
-report: each by `rule`, `item` and, where the rule reports one, `detail`. Every
-case lists every violation, so a rule that fires too often fails as surely as
-one that never fires.
+judge one, so there is no before and after) and what each rule must find in it:
 
-```yaml
-format: projections.rules-tests
-version: 0
-cases:
-  - name: a renderer that uses the network is impure, and test infrastructure is exempt
-    extraction:
-      protocolVersion: 0
-      schema: architecture/v0
-      entities:
-        - id: npm:graph
-          kind: npm-package
-          label: renderers/graph
-          data: {path: packages/renderers/graph, capabilities: [dom, network]}
-        - id: npm:testing
-          kind: npm-package
-          label: renderers/testing
-          data: {path: packages/renderers/testing, capabilities: [fs]}
-      relationships: []
-    expect:
-      violations:
-        - {rule: renderers-stay-pure, item: npm:graph, detail: network}
-```
+- `rules` optionally limits a case to the rules it lists, so a case about one
+  rule needn't account for every other.
+- `expect` gives each rule in the case its evaluation `outcome` and, for a
+  violation, every violation by `item` and, where the rule reports one,
+  `detail`. It may also give `selected`, the number of items the rule judged.
+  Every violation is listed, so a rule that fires too often fails as surely as
+  one that never fires.
+- The extraction is complete for every kind and field unless the case declares
+  `completeness` in the form extractions declare it; a case for an
+  `inconclusive` outcome declares the field the rule reads `partial`.
+- Every case states the extraction's schema, so its expressions are type-checked
+  against the same schema family as the real extraction. For extractor-specific
+  `data` fields that no schema declares, the cases are the only check.
 
 Cases evaluate rules without their exceptions: a rule's tests say what the rule
 means, and its exceptions say what one revision of one repository accepts. Two
-checks keep agents honest: every rule must have at least one case in which it
-reports a violation, so a rule that can never fire is caught, and every case
-must state the extraction's schema, so its expressions are type-checked against
-the same schema family as the real extraction. For extractor-specific `data`
-fields that no schema declares, the cases are the only check.
+checks keep agents honest. Across its cases, every rule must report at least one
+violation, so a rule that can never fire is caught, and must judge at least one
+item it does not report, so a rule that passes only because it selects nothing
+is caught too: an empty selection passes, but it is not a witness.
 
 ## Worked examples
 
@@ -662,7 +857,8 @@ These ten rules for this repository stress-test the format. They come from a
 survey of the invariants this repository documents and of the checks that
 enforce them today; the counts are those on `main` when it was written. Each
 file sits beside its projection's definition. `workspace-dependencies` and
-`cargo-dependencies` need definitions that name those built-in extractors;
+`cargo-dependencies` need definitions that name those built-in extractors, and
+both extractors need to record `data.name` (see [Selectors](#selectors));
 `self-topology` exists.
 
 ### `workspace-dependencies.rules.yaml`
@@ -683,31 +879,26 @@ selectors:
       not: {path: '.'}
     skins:
       description: Host UI skins.
-      kind: package
-      id: 'workspace:@githubnext/projections-skin-*'
+      in: workspaces
+      name: '@githubnext/projections-skin-*'
     primitives:
       description: The host UI primitive contract every skin implements.
-      id: workspace:@githubnext/projections-host-primitives
+      in: workspaces
+      name: '@githubnext/projections-host-primitives'
     non-skins:
       description: Every workspace that is not a skin.
-      kind: package
+      in: workspaces
       not: skins
     component-libraries:
-      description: Component and icon libraries for host UI.
+      description: Component and icon libraries for host UI, at any installed version.
       kind: external-package
-      id:
-        - 'package:@radix-ui/*'
-        - 'package:@vscode-elements/*'
-        # A package installed at several versions also appears as
-        # `package:<name>@<line>`; the scoped globs already match those.
-        - package:@vscode/codicons
-        - 'package:@vscode/codicons@*'
-        - package:lucide-react
-        - 'package:lucide-react@*'
-        - package:cmdk
-        - 'package:cmdk@*'
-        - package:class-variance-authority
-        - 'package:class-variance-authority@*'
+      name:
+        - '@radix-ui/*'
+        - '@vscode-elements/*'
+        - '@vscode/codicons'
+        - lucide-react
+        - cmdk
+        - class-variance-authority
   relationships:
     production:
       description: Dependencies a workspace needs at run time.
@@ -719,58 +910,53 @@ selectors:
 tables:
   layers:
     description: >-
-      The npm workspaces' layering, bottom to top. A workspace's row is the
-      first whose path matches its directory. `production` lists the workspaces
-      it may depend on; `development` lists those it may also use in
-      development only.
-    key: path
+      The npm workspaces' layering, bottom to top. `production` lists the
+      workspaces a workspace may depend on; `development` lists those it may
+      also use in development only. Specific rows come before the globs that
+      cover them, such as `packages/renderers/sdk` before
+      `packages/renderers/*`, so the first matching row applies.
+    key: data.path
+    precedence: first
     columns: [production, development]
     rows:
-      - {path: packages/schemas}
-      - {path: packages/machine}
-      - {path: packages/engine/js, production: [packages/schemas]}
-      - {path: packages/comparators/runtime/js, development: [packages/engine/js]}
-      - {path: packages/renderers/sdk, production: [packages/schemas]}
-      - path: packages/renderers/kit
+      - {key: packages/schemas}
+      - {key: packages/machine}
+      - {key: packages/engine/js, production: [packages/schemas]}
+      - {key: packages/comparators/runtime/js, development: [packages/engine/js]}
+      - {key: packages/renderers/sdk, production: [packages/schemas]}
+      - key: packages/renderers/kit
         production: [packages/schemas, packages/renderers/sdk]
         development: [packages/engine/js]
       # … the remaining rows of today's table, in its order …
-      - {path: tools/cli}
+      - {key: tools/cli}
 
 rules:
   - id: workspaces-depend-downward
     description: >-
-      Workspaces depend strictly downward: each depends only on the workspaces
-      its layer lists.
+      Workspaces depend strictly downward: each has a row in the layer table,
+      and depends only on the workspaces its row lists.
     enforcement: required
     only:
-      from: workspaces
-      to: workspaces
+      scope:
+        from: workspaces
+        to: workspaces
       allow:
         - via: production
-          to: {table: layers, column: production}
+          to: {table: layers, columns: [production], missing: violation}
         - via: development
-          to: {table: layers, column: [production, development]}
-
-  - id: every-workspace-has-a-layer
-    description: Every workspace has a row in the layer table.
-    enforcement: required
-    over: entities
-    select: workspaces
-    must: tables.layers.row(item).hasValue()
-    message: >-
-      prose.code(item.id) + ' at ' + prose.code(item.data.path) + ' has no row
-      in the layer table; add one where it belongs in the layering'
+          to: {table: layers, columns: [production, development], missing: violation}
 
   - id: skins-depend-only-on-primitives
     description: >-
-      A host UI skin implements the primitive contract and theme tokens, and
-      depends in production on no other first-party package.
+      Every production dependency a skin has on a first-party workspace is on
+      the primitive contract. A skin may have none, and its dependencies on
+      external packages, such as its component library, are outside the rule.
     enforcement: required
     only:
-      from: skins
-      to: workspaces
-      via: production
+      scope:
+        from: skins
+        to: workspaces
+        via: production
       allow:
         - to: primitives
 
@@ -781,51 +967,144 @@ rules:
       system.
     enforcement: advisory
     never:
-      from: non-skins
-      to: component-libraries
-      via: production
+      select:
+        from: non-skins
+        to: component-libraries
+        via: production
+      reach: direct
 ```
 
-`workspaces-depend-downward` and `every-workspace-has-a-layer` pass today; the
-root workspace is outside both, as `checkLayers` excludes it today.
-`skins-depend-only-on-primitives` is the structural safeguard of the
-[host UI architecture proposal](host-ui-architecture.md), and the first rule we
-intend to enforce on Projections itself; it passes because no skin exists yet.
-Until enforcement ships, `npm run check:boundaries` holds the line for this
-repository's workspaces, and it keeps checking imports against declarations,
-which no rule over manifests can see. A skin's dependencies on its own component
-library are external packages, so `to: workspaces` leaves them alone, and
-development dependencies are outside `via`, so a skin's tests can use test
-tooling. `component-libraries-only-in-skins` enforces an invariant CONTRIBUTING
-states but this repository does not check ("nothing depends on a design
-system"); plain `lucide`, the renderers' SVG icon data, is not a host component
-library and stays outside the selector. It reports 20 violations today, which
-are the dependencies the skin migration moves, so it starts `advisory`. When the
-skins exist, it becomes `required`, and whatever remains is recorded as counted
-exceptions; recorded today, they would read:
+- `workspaces-depend-downward` passes today. Its lookups' `missing: violation`
+  also does what a separate `every-workspace-has-a-layer` rule did in the
+  survey: a workspace without a row is reported once, as a missing row, rather
+  than once per dependency or not at all. The root workspace is outside it, as
+  `checkLayers` excludes it today.
+- `skins-depend-only-on-primitives` is the structural safeguard of the
+  [host UI architecture proposal](host-ui-architecture.md), and the first rule
+  we intend to enforce on Projections itself. It passes because no skin exists
+  yet, and `skins` reports that it matched nothing, so the pass is visibly
+  vacuous. Until enforcement ships, `npm run check:boundaries` holds the line
+  for this repository's workspaces, and it keeps checking imports against
+  declarations, which no rule over manifests can see.
+- `component-libraries-only-in-skins` enforces an invariant CONTRIBUTING states
+  but this repository does not check ("nothing depends on a design system").
+  Matching by name covers every installed version of each library. Plain
+  `lucide`, the renderers' SVG icon data, is not a host component library and
+  stays outside the selector. It reports 20 violations today, which are the
+  dependencies the skin migration moves, so it starts `advisory`. When the skins
+  exist, it becomes `required`, and whatever remains is recorded as exceptions;
+  recorded today, they would read:
 
 ```yaml
 exceptions:
+  # A budget: which components the core holds changes as they move.
   - item: workspace:@githubnext/projections-host
     max: 17
-    reason: The headless core still holds its shadcn/ui components until they move into a skin.
+    reason: >-
+      The headless core still holds its shadcn/ui components and the Radix
+      primitives under them until they move into a skin; the set changes
+      component by component, so it is counted rather than named.
   - item: workspace:@githubnext/projections-host-vscode
-    max: 2
-    reason: The VS Code views still render with VS Code Elements and Codicons until they move into a skin.
+    detail: package:@vscode-elements/elements
+    reason: The VS Code views still render with VS Code Elements until they move into a skin.
+  - item: workspace:@githubnext/projections-host-vscode
+    detail: package:@vscode/codicons
+    reason: The VS Code views still use Codicons until they move into a skin.
   - item: workspace:@githubnext/projections-inspector
-    max: 1
+    detail: package:lucide-react
     reason: The Inspector still depends on lucide-react directly until it moves onto the primitives.
 ```
 
-Each `max` can only fall as packages move, and the file then shows the
-migration's progress.
+The exact entries end one by one as packages move, and the budget can only fall,
+so the file shows the migration's progress. A swap in the Inspector from
+`lucide-react` to `cmdk` would be a new, unexcepted violation; the same swap
+inside the core's budget would not, which is the trade a budget makes.
+
+The skin rule's tests, in `workspace-dependencies.rules.test.yaml`, cover a
+forbidden first-party target, an ignored external target and an empty skin:
+
+```yaml
+format: projections.rules-tests
+version: 0
+cases:
+  - name: a skin may depend on the primitives, but not on the headless core
+    rules: [skins-depend-only-on-primitives]
+    extraction:
+      protocolVersion: 0
+      schema: graph/v0
+      entities:
+        - id: workspace:@githubnext/projections-skin-example
+          kind: package
+          data: {name: '@githubnext/projections-skin-example', path: packages/skins/example}
+        - id: workspace:@githubnext/projections-host-primitives
+          kind: package
+          data: {name: '@githubnext/projections-host-primitives', path: packages/host/primitives}
+        - id: workspace:@githubnext/projections-host
+          kind: package
+          data: {name: '@githubnext/projections-host', path: packages/host/core}
+      relationships:
+        - id: dependency:skin-primitives
+          kind: dependencies
+          from: workspace:@githubnext/projections-skin-example
+          to: workspace:@githubnext/projections-host-primitives
+        - id: dependency:skin-core
+          kind: dependencies
+          from: workspace:@githubnext/projections-skin-example
+          to: workspace:@githubnext/projections-host
+    expect:
+      skins-depend-only-on-primitives:
+        outcome: violation
+        selected: 2
+        violations:
+          - item: workspace:@githubnext/projections-skin-example
+            detail: workspace:@githubnext/projections-host
+
+  - name: a skin's dependency on its component library is outside the rule
+    rules: [skins-depend-only-on-primitives]
+    extraction:
+      protocolVersion: 0
+      schema: graph/v0
+      entities:
+        - id: workspace:@githubnext/projections-skin-example
+          kind: package
+          data: {name: '@githubnext/projections-skin-example', path: packages/skins/example}
+        - id: package:@radix-ui/react-menu
+          kind: external-package
+          data: {name: '@radix-ui/react-menu'}
+      relationships:
+        - id: dependency:skin-radix
+          kind: dependencies
+          from: workspace:@githubnext/projections-skin-example
+          to: package:@radix-ui/react-menu
+    expect:
+      skins-depend-only-on-primitives: {outcome: pass, selected: 0}
+
+  - name: a skin with no dependencies passes, without witnessing anything
+    rules: [skins-depend-only-on-primitives]
+    extraction:
+      protocolVersion: 0
+      schema: graph/v0
+      entities:
+        - id: workspace:@githubnext/projections-skin-example
+          kind: package
+          data: {name: '@githubnext/projections-skin-example', path: packages/skins/example}
+      relationships: []
+    expect:
+      skins-depend-only-on-primitives: {outcome: pass, selected: 0}
+```
+
+The first case is both the rule's counterexample and its witness: it judges two
+relationships and reports one. The other two pass with nothing selected, which
+is what they assert.
 
 ### `self-topology.rules.yaml`
 
 These rules replace the `violations` bookkeeping in
 `self-topology.comparator.yaml`, which keeps a list of violations in its
 metadata today because there is nowhere to enforce rules on one extraction. The
-comparator keeps only presentation.
+comparator keeps only presentation. Self-topology's IDs are a kind and a package
+name (`crate:projections-engine`), with nothing encoded, so selecting by ID
+reads as plainly as by name.
 
 ```yaml
 format: projections.rules
@@ -856,6 +1135,9 @@ selectors:
     reaches:
       description: Any use of another unit; containment is structure, not use.
       not: {kind: contains}
+    dependencies:
+      description: Declared dependencies between units.
+      kind: depends-on
 
 rules:
   - id: engine-has-no-host-dependencies
@@ -863,19 +1145,19 @@ rules:
       The Engine has no filesystem, process, network, clock, randomness,
       environment or DOM dependencies, directly or through the extractor SDK.
     enforcement: required
-    select: engine
     require:
-      capabilities:
-        none-of: [fs, sdkFs, process, sdkProcess, network, clock, random, environment, dom]
+      select: engine
+      field: data.capabilities
+      none-of: [fs, sdkFs, process, sdkProcess, network, clock, random, environment, dom]
 
   - id: engine-json-at-the-boundary
     description: >-
       Untyped JSON (serde_json::Value) stays in the Engine's boundary modules.
     enforcement: required
-    select: {id: crate:projections-engine}
     require:
-      capabilityModules.jsonValue:
-        subset-of: [src/main, src/parse, src/wasm]
+      select: {id: crate:projections-engine}
+      field: data.capabilityModules.jsonValue
+      subset-of: [src/main, src/parse, src/wasm]
     exceptions:
       - item: crate:projections-engine
         detail: src/pairing
@@ -891,10 +1173,10 @@ rules:
   - id: renderers-stay-pure
     description: Renderers do no filesystem, process or network I/O.
     enforcement: required
-    select: renderers
     require:
-      capabilities:
-        none-of: [fs, network, process]
+      select: renderers
+      field: data.capabilities
+      none-of: [fs, network, process]
 
   - id: presentation-never-reaches-collection
     description: >-
@@ -902,9 +1184,11 @@ rules:
       extractor or the CLI; presentation consumes extractions as data.
     enforcement: required
     never:
-      from: presentation
-      to: collection
-      via: reaches
+      select:
+        from: presentation
+        to: collection
+        via: reaches
+      reach: direct
     exceptions:
       - item: npm:@githubnext/projections-renderer-gallery
         detail: npm:@githubnext/projections-cli
@@ -917,7 +1201,8 @@ rules:
     description: No units depend on each other in a cycle.
     enforcement: required
     cycles:
-      via: {kind: depends-on}
+      select:
+        via: dependencies
 ```
 
 - `engine-has-no-host-dependencies` enforces what docs/contracts.md states and
@@ -936,21 +1221,25 @@ rules:
   records as a bundle. Neither the layer table nor the boundary script records
   this edge today. The exception's `via` accepts only that bundle: a run-time
   `loads`, `spawns` or `messages` relationship between the same pair would make
-  the violation unexcepted.
+  the violation unexcepted, and the report would point at this entry.
 - `no-dependency-cycles` passes. Its violation, if one appeared, would be a
   strongly connected component, keyed by its sorted member IDs.
 
 The three capability rules are negative, so they are only as strong as
-self-topology's capability scan. Their counts above are what the scan reports;
-once completeness metadata ships, they report inconclusive rather than pass
-until the extractor declares capabilities complete (see
-[Soundness](#soundness-completeness-and-scope)).
+self-topology's capability scan. Their counts above are what the scan reports.
+Once completeness metadata ships, a capability rule with no observed violation
+reports inconclusive rather than pass until the extractor declares
+`data.capabilities` complete, and an observed violation is enforced either way
+(see [Soundness](#soundness-completeness-and-scope)).
 
 ### `cargo-dependencies.rules.yaml`
 
-The crate rules move from `crateRules` in `layers.mjs`. The extraction has no
-paths for local crates, so the table is keyed by ID; first-party crate names are
-distinctive enough that the globs read as clearly as the directories did.
+The crate rules move from `crateRules` in `layers.mjs`. `crateRules` has no
+entry for `projections-engine`, `projections-engine-verified` or
+`projections-rules-editor`, so the script never judges their dependencies; the
+table gives each a row with the dependencies they have today, and
+`missing: violation` makes the next crate without a row fail rather than slip
+through the same way.
 
 ```yaml
 format: projections.rules
@@ -961,7 +1250,7 @@ selectors:
     local-crates:
       description: The crates of this workspace.
       kind: package
-      id: 'cargo:*:local'
+      data: {source: local}
   relationships:
     production:
       description: A normal or build dependency.
@@ -975,63 +1264,62 @@ selectors:
 tables:
   crates:
     description: >-
-      The first-party crates each crate may depend on. A crate's row is the
-      first whose ID matches; `development` also applies to development
-      dependencies. Crates without a row are outside the rule.
-    key: id
+      The first-party crates each crate may depend on; `development` also
+      applies to development dependencies. The extractor SDK's row comes before
+      the extractors' glob that covers it, so the first matching row applies.
+    key: data.name
+    precedence: first
     columns: [production, development]
     rows:
-      - id: cargo:projections-extractor-sdk:local
-        production: [cargo:projections-engine:local]
+      - {key: projections-engine, production: [projections-engine-verified]}
+      - {key: projections-engine-verified}
+      - {key: projections-extractor-sdk, production: [projections-engine]}
       # Extractors use only the extractor SDK and each other; their tests may
       # check extractions with the Engine and the default comparator.
-      - id: 'cargo:projections-extractor-*:local'
-        production: ['cargo:projections-extractor-*:local']
-        development: [cargo:projections-engine:local, cargo:projections-comparator-default:local]
-      - id: cargo:projections-comparator-default:local
-        production: [cargo:projections-engine:local]
-      - id: cargo:projections-comparator-rules:local
-        production:
-          - cargo:projections-engine:local
-          - cargo:projections-comparator-default:local
-          - cargo:projections-rules-yaml:local
-        development: ['cargo:projections-*:local']
-      - id: cargo:projections-rules-yaml:local
-        production: [cargo:projections-engine:local]
-      - id: cargo:projections-comparator-runtime:local
-      - id: 'cargo:projections-example-*:local'
-        production: [cargo:projections-extractor-sdk:local]
+      - key: 'projections-extractor-*'
+        production: ['projections-extractor-*']
+        development: [projections-engine, projections-comparator-default]
+      - {key: projections-comparator-default, production: [projections-engine]}
+      - key: projections-comparator-rules
+        production: [projections-engine, projections-comparator-default, projections-rules-yaml]
+        development: ['projections-*']
+      - {key: projections-rules-yaml, production: [projections-engine]}
+      - key: projections-rules-editor
+        production: [projections-engine, projections-comparator-rules, projections-rules-yaml]
+      - {key: projections-comparator-runtime}
+      - {key: 'projections-example-*', production: [projections-extractor-sdk]}
       # The CLI runs extractors only through their public entrypoint, and
       # comparators only in the comparator runtime.
-      - id: cargo:projections-cli:local
+      - key: projections-cli
         production:
-          - cargo:projections-engine:local
-          - cargo:projections-comparator-runtime:local
-          - cargo:projections-extractor-catalog:local
-          - cargo:projections-extractor-sdk:local
-          - cargo:projections-rules-yaml:local
-        development: ['cargo:projections-*:local']
+          - projections-engine
+          - projections-comparator-runtime
+          - projections-extractor-catalog
+          - projections-extractor-sdk
+          - projections-rules-yaml
+        development: ['projections-*']
 
 rules:
   - id: crates-use-public-sdks
     description: >-
-      First-party crates use the same public SDKs as third parties: each
-      depends only on the first-party crates its row lists.
+      First-party crates use the same public SDKs as third parties: each crate
+      has a row, and depends only on the first-party crates its row lists.
     enforcement: required
     only:
-      from: local-crates
-      to: local-crates
+      scope:
+        from: local-crates
+        to: local-crates
       allow:
         - via: production
-          to: {table: crates, column: production}
+          to: {table: crates, columns: [production], missing: violation}
         - via: development
-          to: {table: crates, column: [production, development]}
+          to: {table: crates, columns: [production, development], missing: violation}
 ```
 
 It passes today, across the 105 dependencies between local crates. Cargo records
 whether a dependency is normal, build or development in the relationship's data
 rather than its kind, so the two relationship selectors use one line of CEL
-each; with them named, the rule itself reads like its npm counterpart.
+each; with them named, the rule reads like its npm counterpart.
 
 ### Other rules
 
@@ -1048,12 +1336,15 @@ The examples need four things from the evaluator beyond per-item CEL:
    workspace's path, a unit's area). `only`, `never` and relationship `must`
    rules bind `from` and `to`, and `entity(id)` looks up any entity, in constant
    time.
-2. **Tables.** Row lookup by first matching glob, column membership by glob, and
-   `tables.<name>.row(entity)` in CEL, all checked against the table's declared
-   columns when the file loads.
+2. **Tables.** Row lookup by glob, with overlapping and unreachable rows
+   rejected when the file loads; column membership by glob; the lookup's
+   missing-row behavior; and `tables.<name>.row(entity)` in CEL, all checked
+   against the table's declared columns.
 3. **Document rules.** Reachability for transitive `never`, strongly connected
    components for `cycles` and grouping for `one-value`, each bounded like
-   comparator evaluation and each producing stable keys.
+   comparator evaluation and each producing stable keys. Alongside the verdict,
+   the evaluator reports each rule's coverage from the fields it read, and each
+   named selector's matched count.
 4. **Cross-projection joins (future).** Some rules join two extractions: whether
    extractors that run tools declare trust (the extractor catalog with
    self-topology's process facts), or whether every workflow action is locked (a
@@ -1097,13 +1388,43 @@ An inconclusive rule explains what completeness or data is missing.
 
 ### Outside the view
 
-- In VS Code, a rules section in the sidebar and possibly the Problems panel,
-  linking back to the item.
+- In VS Code, as the next section describes.
 - The agent view tools (`current_view`) include the violations on screen, and
   the authoring skill teaches agents to write rules and their tests alongside
   custom projections.
 - Opt-in pull request comments summarize the verification document: unexcepted
   violations first, then stale exceptions, then excepted violations, collapsed.
+
+### In VS Code
+
+The extension already edits and tests comparators; rules files get the same
+support:
+
+- **Schemas.** `*.rules.yaml` and `*.rules.test.yaml` are registered under
+  `yamlValidation`, beside `*.comparator.yaml` and `*.comparator.test.yaml`.
+- **Language service.** The CEL language service comparator files have today
+  (`src/rules-language.ts`, which runs `rules-editor.wasm`, built from the rules
+  interpreter's own reader and checker) extends to rules files: completion of
+  kinds, field paths, selector names and table columns from the projection's
+  schema and latest extraction; type errors in `where` and `must` expressions;
+  and hovers that show a selector's matched count and the rules that use a
+  selector or table.
+- **Rule tests in Test Explorer.** Rules test files are listed and run through
+  the wiring comparator tests use (`src/comparator-tests/`).
+- **Problems.** Each unexcepted violation is a problem anchored on its rule in
+  the rules file, or on the entry that matched but did not accept it, with
+  related locations at its evidence's source files. Stale and loose exceptions
+  are warnings on their entries. A quick fix adds an exact exception with an
+  empty reason, the same rewrite the recording command makes, so the schema
+  keeps asking until someone writes one.
+- **Agents.** `current_view` and the language model tools include the violations
+  of the projection on screen, with their exception state.
+
+The extension already calls comparator CEL "rules": `rules-language.ts`,
+`rules-service.ts` and the `projections-rules` diagnostic collection all serve
+comparator files. Structural rules need their own diagnostic collection, and the
+existing names should stop implying that comparator rules and structural rules
+are the same thing, whatever name structural rules end up with.
 
 ### Comparisons
 
@@ -1115,16 +1436,18 @@ only on the revision it projected.
 
 ## Plan
 
-1. **Completeness metadata.** Add per-kind completeness to the extraction
-   contract and schemas, and update built-in extractors to declare it honestly
-   (DI containers: complete for registrations; lockfile dependency graphs:
-   complete for resolved packages; convention-based samples: partial). This pays
-   off immediately because renderers and the Inspector can display coverage.
+1. **Completeness metadata.** Add per-kind and per-field completeness to the
+   extraction contract and schemas, and update built-in extractors to declare it
+   honestly (DI containers: complete for registrations; lockfile dependency
+   graphs: complete for resolved packages; convention-based samples: partial).
+   This pays off immediately because renderers and the Inspector can display
+   coverage.
 2. **Rule format and evaluator.** Define the rules schema (selectors, tables,
-   the rule bodies, exceptions) and the rule tests schema, build evaluation into
-   the Engine with the four outcomes, stable violation keys and concrete
-   counterexamples, and add conformance vectors matching the existing Engine
-   test vectors.
+   the rule bodies, exceptions) and the rule tests schema, have
+   `workspace-dependencies` and `cargo-dependencies` record `data.name`, build
+   evaluation into the Engine with the four outcomes, stable violation keys and
+   concrete counterexamples, and add conformance vectors matching the existing
+   Engine test vectors.
 3. **Projection step.** Enforce rules in the projection step, match exceptions,
    write the verification document, report violations from the Action as a
    failed check, and add the command that records and pays down exceptions.
@@ -1138,8 +1461,12 @@ only on the revision it projected.
    renderer and browser manifest rules, and every import check.
 5. **Presentation.** Add violations to the renderer annotations, the summary
    bar, the detail card and a whole-document list in the Inspector and hosted
-   view.
-6. **Escape hatch.** Choose Rego, GQL or Wasm rule modules based on real rules
+   view, and change impact to pull request comments and the viewer.
+6. **VS Code.** Register the rules schemas, extend the CEL language service to
+   rules files, run rule tests in Test Explorer, and report violations and
+   exceptions in the Problems panel and to agents, as [In VS Code](#in-vs-code)
+   describes.
+7. **Escape hatch.** Choose Rego, GQL or Wasm rule modules based on real rules
    users couldn't express with the built-in bodies.
 
 ## Open questions

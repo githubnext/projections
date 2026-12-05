@@ -1,6 +1,6 @@
 // A chip: one small item as a pill (a category dot, a label, trailing content), its change painted, signed or said in a
 // status tab under it, and `Chips`, a wrapping list of them that keeps room for those tabs.
-import {Children, type ReactNode} from 'react'
+import {Children, createContext, isValidElement, use, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, describeChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import type {StatusChange} from '../svg-status.js'
@@ -9,6 +9,12 @@ import {StatusTab} from './status-tab.js'
 import {useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
+
+/** Whether a chip is in a `Chips` list, whose lines keep a growing chip's room instead of the chip itself. */
+const ChipsContext = createContext(false)
+
+/** A chip whose sign grows. */
+const growing = '.pk-chip[data-projections-grows]'
 
 /** Props of `Chip`. */
 export interface ChipProps {
@@ -23,8 +29,13 @@ export interface ChipProps {
    * leaves with an item already marked around it, so change colors never nest; its sign and words still say it.
    */
   paint?: boolean | undefined
-  /** Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does. */
-  sign?: boolean | undefined
+  /**
+   * Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does. `true` draws it whole, for a static
+   * comparison. A number from 0 to 1 grows it in place on the progress clock: pass `props.sign(row)` (`stepSigns`), 0
+   * at both endpoints, where the chip is drawn exactly as an unchanged one, with no sign and no room for it. A growing
+   * chip changes width; the lines, rows and cards around it keep the size of its widest state (see `Chips`).
+   */
+  sign?: boolean | number | undefined
   /**
    * How strongly the change is shown (`RendererProps.emphasis`), 0 to 1: the hue and the status tab fade with it. Left
    * out, the chip follows the `--emphasis` of the item around it (fully shown when there is none).
@@ -94,16 +105,25 @@ export function Chip({
   className,
 }: ChipProps) {
   const changed = change !== 'unchanged'
+  // A sign that grows: its share, 0 to 1, as `--projections-grow`, which the stable-layout check sets to 1.
+  const signed = sign !== false && changed && signs[change] !== undefined
+  const growth = signed && typeof sign === 'number' ? (Number.isFinite(sign) ? Math.max(0, Math.min(1, sign)) : 0) : undefined
+  const listed = use(ChipsContext)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
   const said = status && classifyChange(status) !== 'unchanged' ? describeChange(status) : changed ? statusLabels[change] : undefined
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.
-  const style: Record<string, number> | undefined = emphasis === undefined ? undefined : {'--emphasis': emphasis}
+  const style: Record<string, number> | undefined =
+    emphasis === undefined && growth === undefined
+      ? undefined
+      : {...(emphasis === undefined ? {} : {'--emphasis': emphasis}), ...(growth === undefined ? {} : {'--projections-grow': growth})}
   const attributes = {
     className: classes,
     ...(painted ? {'data-change': change} : {}),
     ...(changed ? {'data-chip-change': change} : {}),
+    // Outside a chip list, a growing chip keeps its widest room after it; in one, its line keeps it (`Chips`).
+    ...(growth === undefined ? {} : {'data-projections-grows': '', ...(listed ? {} : {'data-chip-alone': ''})}),
     ...(id !== undefined ? {'data-entity-id': id} : {}),
     ...(unit ? {'data-projections-unit': ''} : {}),
     // Without its own emphasis, a chip's status tab fades with the item's around it, as its paint does.
@@ -123,7 +143,7 @@ export function Chip({
         {dot !== undefined && (
           <span className="pk-chip-dot" data-projections-category={category ?? dot} style={{background: dot}} aria-hidden="true" />
         )}
-        {sign && signs[change] && (
+        {signed && (
           <span className="pk-chip-sign pk-label" aria-hidden="true">
             {signs[change]}
           </span>
@@ -156,9 +176,51 @@ export function Chip({
   return <span {...attributes}>{content}</span>
 }
 
+/** Where each line of a chip list ends with every sign whole, and how wide it is then, measured for one layout. */
+interface Lines {
+  key: string
+  ends: number[]
+  widths: number[]
+}
+
+/**
+ * The lines of a chip list as they wrap with every growing sign whole (`data-pk-widest`), in one synchronous layout:
+ * the index of each line's last chip and the line's width.
+ */
+function measureLines(list: HTMLElement): Omit<Lines, 'key'> {
+  list.setAttribute('data-pk-widest', '')
+  const left = list.getBoundingClientRect().left + list.clientLeft
+  const range = document.createRange()
+  const boxes = [...list.children]
+    .filter(item => item.classList.contains('pk-chip-item'))
+    .map(item => {
+      range.selectNodeContents(item)
+      return range.getBoundingClientRect()
+    })
+  list.removeAttribute('data-pk-widest')
+  const ends: number[] = [],
+    widths: number[] = []
+  let top = Number.NaN
+  for (const [index, box] of boxes.entries()) {
+    if (!(box.top <= top + 1)) {
+      if (index) ends.push(index - 1)
+      widths.push(0)
+      top = box.top
+    }
+    widths.push(Math.max(widths.pop() ?? 0, box.right - left))
+  }
+  if (boxes.length) ends.push(boxes.length - 1)
+  return {ends, widths}
+}
+
 /**
  * Chips in a wrapping list, each a list item. `tabs` keeps a status tab's room under every line, so nothing moves
  * when a chip's status appears.
+ *
+ * A list whose chips grow their signs (`ChipProps.sign` as a number) keeps the layout of its widest state, measured
+ * once for each width and set of chips: it wraps where it would with every sign whole, each line ends in the room its
+ * signs haven't taken yet, and the list is as wide and tall throughout, so a growing chip slides its neighbours along
+ * its line and moves nothing else.
  */
 export function Chips({
   children,
@@ -172,11 +234,62 @@ export function Chips({
   tabs?: boolean | undefined
   className?: string | undefined
 }) {
+  const items = Children.toArray(children)
+  // What the measured lines hold: a new set of chips (or new text in them) is measured again; growth isn't.
+  const held = items.map((item, index) => (isValidElement(item) ? String(item.key) : `${index}`)).join('\n')
+  const list = useRef<HTMLUListElement>(null)
+  const [lines, setLines] = useState<Lines | null>(null)
+  const measure = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    const element = list.current
+    if (!element) return
+    const holds = () => (element.querySelector(growing) ? `${held}\n${element.textContent}` : null)
+    measure.current = () => {
+      // Only a list whose chips grow keeps its widest layout; any other wraps as it always has.
+      const key = holds()
+      const measured = key === null ? null : {key, ...measureLines(element)}
+      const same = (a: Lines, b: Lines) =>
+        a.key === b.key && a.ends.join(',') === b.ends.join(',') && a.widths.join(',') === b.widths.join(',')
+      setLines(last => (last && measured && same(last, measured) ? last : measured))
+    }
+    if ((lines?.key ?? null) !== holds()) measure.current()
+    // Each line ends in the room its signs haven't taken yet, read from the chips as drawn now, before they paint.
+    const chips = [...element.children].filter(child => child.classList.contains('pk-chip-item'))
+    const ends = [...element.querySelectorAll<HTMLElement>(':scope > .pk-chips-end')]
+    let start = 0
+    for (const [line, end] of (lines?.ends ?? []).entries()) {
+      const marks = chips.slice(start, end + 1).flatMap(chip => [...chip.querySelectorAll<HTMLElement>(growing)])
+      const left = marks.reduce((sum, mark) => sum + 1 - (Number.parseFloat(mark.style.getPropertyValue('--projections-grow')) || 0), 0)
+      ends[line]?.style.setProperty('--pk-chips-signs', String(marks.length))
+      ends[line]?.style.setProperty('--projections-grow', String(marks.length ? 1 - left / marks.length : 1))
+      start = end + 1
+    }
+  })
+  useLayoutEffect(() => {
+    const element = list.current
+    if (!element) return undefined
+    // A new width wraps it anew; its own size never changes while its signs grow.
+    const observer = new ResizeObserver(() => measure.current?.())
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const content: ReactNode[] = []
+  for (const [index, item] of items.entries()) {
+    content.push(
+      <li key={isValidElement(item) && item.key !== null ? item.key : index} className="pk-chip-item">
+        {item}
+      </li>,
+    )
+    const line = lines?.ends.indexOf(index) ?? -1
+    if (!lines || line < 0) continue
+    // The line's end: the room its signs haven't taken yet, and, but for the last line, a break where it wraps.
+    const width = line === lines.ends.length - 1 ? undefined : lines.widths[line]
+    const style: Record<string, string> | undefined = width === undefined ? undefined : {'--pk-chips-line': `${width}px`}
+    content.push(<li key={`pk-chips-end-${index}`} className="pk-chips-end" aria-hidden="true" data-projections-grows="" style={style} />)
+  }
   return (
-    <ul className={['pk-chips', className].filter(Boolean).join(' ')} aria-label={label} {...(tabs ? {'data-tabs': ''} : {})}>
-      {Children.map(children, child =>
-        child === null || child === undefined || child === false ? null : <li className="pk-chip-item">{child}</li>,
-      )}
+    <ul ref={list} className={['pk-chips', className].filter(Boolean).join(' ')} aria-label={label} {...(tabs ? {'data-tabs': ''} : {})}>
+      <ChipsContext value>{content}</ChipsContext>
     </ul>
   )
 }

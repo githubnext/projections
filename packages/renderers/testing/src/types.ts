@@ -158,6 +158,7 @@ export type ProbeCall =
   | 'lines'
   | 'routes'
   | 'craft'
+  | 'growth'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */

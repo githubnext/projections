@@ -20,12 +20,14 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
       // Two loads of one diff that differ: say how each was framed, so a difference the frame makes shows.
       if (moved.length) moved.push(`In the diff, the frame with highlighting ${framedOn}; without it ${await framed(driver)}.`)
       failures.push(...moved)
+      failures.push(...(await grown(driver, 'In the diff')))
     }
     const progresses = progressSamples(modes)
     if (progresses.length) await driver.load(subject, {progress: progresses[0]!})
     for (const progress of progresses) {
       await driver.seek(progress, {highlighting: 1})
       const on = await samples(driver)
+      failures.push(...(await grown(driver, `At ${label(progress)}`)))
       await driver.seek(progress, {highlighting: 0})
       failures.push(...shifted(on, await samples(driver), `At ${label(progress)}`))
       if (failures.length >= limit) break
@@ -107,6 +109,14 @@ async function framed(driver: CheckDriver): Promise<string> {
     canvas => `canvas [${canvas.area.join(', ')}] drawing [${canvas.content?.join(', ') ?? ''}] at zoom ${canvas.zoom}`,
   )
   return `${viewport.width}×${viewport.height}${asked === undefined ? '' : ` (asked for ${asked})`}${areas.length ? `, ${areas.join('; ')}` : ''}`
+}
+
+/**
+ * What growing marks (a chip's sign growing in, `data-projections-grows`) move now: compared with every mark at its
+ * widest, only the marks and what shares their lines may move, along them; whatever holds them keeps its box.
+ */
+async function grown(driver: CheckDriver, where: string): Promise<string[]> {
+  return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
 }
 
 function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {

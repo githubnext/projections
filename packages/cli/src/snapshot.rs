@@ -341,7 +341,7 @@ struct Capture {
     hug: bool,
     /// Grows a hugging card's page to the height its content asks for (see `hugging::fit`).
     grow: bool,
-    /// Whether a card the tallest snapshot cuts off may suggest `--focus changes`: none was asked for, nor `--entity`.
+    /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
     focusable: bool,
     timeout: Duration,
     cancel: Arc<AtomicBool>,

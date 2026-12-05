@@ -596,12 +596,14 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     );
     let (_, notes) = draw(100, &["--mode", "side-by-side"]);
     assert!(notes.contains("--focus changes or --entity ID opens on less of it"), "{notes}");
-    // Asked for already, it isn't suggested again.
-    let (_, notes) = draw(100, &["--mode", "side-by-side", "--focus", "changes"]);
-    assert!(
-        notes.contains("more than the tallest snapshot") && !notes.contains("--focus"),
-        "{notes}"
-    );
+    // Asked for already, it isn't suggested again, nor with `--fit`, which opens on the changes too.
+    for focused in [&["--focus", "changes"][..], &["--fit"]] {
+        let (_, notes) = draw(100, &[&["--mode", "side-by-side"][..], focused].concat());
+        assert!(
+            notes.contains("more than the tallest snapshot") && !notes.contains("--focus"),
+            "{focused:?}: {notes}"
+        );
+    }
 }
 
 /// The default frame is one rounded card, transparent outside its corners; a matte fills them, and `--frame none`

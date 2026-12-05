@@ -61,9 +61,9 @@ update within one is one modified package.
 - **The module's `go` and `toolchain` versions, tools and exclusions**, as a
   modified project.
 
-Indirect requirements fold into the module's summary card ("27 more
-packages"), which carries their upgrades; one added or removed shows on its
-own. Toggle **All packages** to expand them.
+Indirect requirements fold into the module's summary card ("27 more packages"),
+which carries their upgrades; one added or removed shows on its own. Toggle
+**All packages** to expand them.
 
 ## Start from this definition
 

@@ -359,42 +359,78 @@ test('a chip measures itself again when a font loads after it was laid out', asy
     .toBe(true)
 })
 
-for (const [arrangement, width] of [
-  ['stacked', 390],
-  ['columns', 801],
+for (const [arrangement, width, height] of [
+  ['stacked', 390, '521px'],
+  ['stacked, tall,', 390, '4097px'],
+  ['columns', 801, '521px'],
 ] as const) {
-  test(`${arrangement} panes sharing an odd number of pixels each start on a whole pixel, and so do their chips`, async ({page}) => {
+  test(`${arrangement} panes sharing an odd number of pixels each start on a whole pixel in the same layout, and stay put`, async ({
+    page,
+  }) => {
     await page.setViewportSize({width, height: 900})
     await page.goto(story('harness-default-ui--core-only', 'paneLabels=chips&fill'))
     await expect(page.getByLabel('Custom status')).toHaveText('ready')
-    // An odd height for stacked panes to share.
-    await page.locator('.core-fill').evaluate(element => {
-      if (element instanceof HTMLElement) element.style.height = '521px'
-    })
-    await expect(page.locator('.ph-panes[data-stacked]')).toHaveCount(arrangement === 'stacked' ? 1 : 0)
-    const body = page.locator('.ph-stage-body')
-    const size = await body.boundingBox()
-    if (!size) throw new Error('The stage has no box')
-    expect(arrangement === 'stacked' ? size.height % 2 : size.width % 2, JSON.stringify(size)).toBe(1)
-    // Each pane starts a whole number of pixels into the stage, so both chips need the same nudge (the stage's own).
-    await expect
-      .poll(() =>
-        body.evaluate(element => {
-          const stage = element.getBoundingClientRect()
-          const panes = [...element.querySelectorAll('section[data-side]')].map(section => {
+    await expect(page.locator('.ph-panes[data-stacked]')).toHaveCount(arrangement.startsWith('stacked') ? 1 : 0)
+    // The stage takes an odd size, and the panes are measured in that same layout, before any render or frame: the
+    // split is the stage's own layout, not a size measured and set later.
+    const split = await page.locator('.core-fill').evaluate(
+      (element, {size, stacked}) => {
+        if (!(element instanceof HTMLElement)) throw new TypeError('No fill box')
+        element.style.height = size
+        const body = element.querySelector('.ph-stage-body')
+        if (!body) throw new Error('No stage')
+        const stage = body.getBoundingClientRect()
+        return {
+          stage: [stage.width % 2, stage.height % 2],
+          panes: [...body.querySelectorAll('section[data-side]')].map(section => {
             const box = section.getBoundingClientRect()
-            return {left: (box.left - stage.left) % 1, top: (box.top - stage.top) % 1}
+            return [(box.left - stage.left) % 1, (box.top - stage.top) % 1]
+          }),
+          // The second pane less the first: 0, or 1 when the space they share is odd (never a split of the old size).
+          difference: (([first = NaN, second = NaN]) => second - first)(
+            [...body.querySelectorAll('section[data-side]')].map(section => {
+              const box = section.getBoundingClientRect()
+              return stacked ? box.height : box.width
+            }),
+          ),
+        }
+      },
+      {size: height, stacked: arrangement.startsWith('stacked')},
+    )
+    expect(split.stage[arrangement.startsWith('stacked') ? 1 : 0], JSON.stringify(split)).toBe(1)
+    expect(split.panes, JSON.stringify(split)).toEqual([
+      [0, 0],
+      [0, 0],
+    ])
+    expect(split.difference, JSON.stringify(split)).toBe(1)
+    // Settled, the panes keep their size: nothing resizes them again over the next frames.
+    await expect(page.locator('iframe.ph-frame').first().contentFrame().locator('.node-surface').first()).toBeVisible()
+    const resizes = await page.locator('.ph-stage-body').evaluate(
+      body =>
+        new Promise<number>(resolve => {
+          let count = -2
+          const observer = new ResizeObserver(entries => {
+            count += entries.length
           })
-          const nudges = new Set([...element.querySelectorAll<HTMLElement>('[data-pane-chip]')].map(chip => chip.style.translate))
-          return {panes, nudges: nudges.size}
+          for (const section of body.querySelectorAll('section[data-side]')) observer.observe(section)
+          let frames = 30
+          const tick = () => {
+            frames -= 1
+            if (frames > 0) {
+              requestAnimationFrame(tick)
+              return
+            }
+            observer.disconnect()
+            resolve(count)
+          }
+          requestAnimationFrame(tick)
         }),
-      )
-      .toEqual({
-        panes: [
-          {left: 0, top: 0},
-          {left: 0, top: 0},
-        ],
-        nudges: 1,
-      })
+    )
+    expect(resizes, 'pane resizes after settling (an observer reports each pane once as it starts)').toBe(0)
+    // Both chips need the same nudge (the stage's own), so neither lands a pixel from where the other would.
+    const nudges = await page
+      .locator('[data-pane-chip]')
+      .evaluateAll(chips => new Set(chips.map(chip => (chip instanceof HTMLElement ? chip.style.translate : ''))).size)
+    expect(nudges).toBe(1)
   })
 }

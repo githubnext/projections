@@ -1,0 +1,2355 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_eip.nat",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_eip",
+        "values": {
+          "count": "local.nat_gateway_count",
+          "depends_on": "[aws_internet_gateway.this]",
+          "domain": "\"vpc\"",
+          "tags": "local.tags"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 64
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_eip.nat",
+      "kind": "resource",
+      "label": "nat"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_internet_gateway.this",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_internet_gateway",
+        "values": {
+          "count": "local.create_public ? 1 : 0",
+          "tags": "local.tags",
+          "vpc_id": "aws_vpc.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 16
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_internet_gateway.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_nat_gateway.this",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_nat_gateway",
+        "values": {
+          "allocation_id": "aws_eip.nat[count.index].id",
+          "count": "local.nat_gateway_count",
+          "subnet_id": "aws_subnet.public[count.index].id",
+          "tags": "local.tags"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 73
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_nat_gateway.this",
+      "kind": "resource",
+      "label": "this",
+      "previousIds": [
+        "aws_nat_gateway.nat"
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_route_table.private",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_route_table",
+        "values": {
+          "count": "local.create_private ? max(local.nat_gateway_count, 1) : 0",
+          "dynamic.route.content.cidr_block": "\"0.0.0.0/0\"",
+          "dynamic.route.content.nat_gateway_id": "route.value",
+          "dynamic.route.for_each": "try([aws_nat_gateway.this[count.index].id], [])",
+          "tags": "local.tags",
+          "vpc_id": "aws_vpc.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 86
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_route_table.private",
+      "kind": "resource",
+      "label": "private"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_route_table.public",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_route_table",
+        "values": {
+          "count": "local.create_public ? 1 : 0",
+          "route.cidr_block": "\"0.0.0.0/0\"",
+          "route.gateway_id": "aws_internet_gateway.this[0].id",
+          "tags": "local.tags",
+          "vpc_id": "aws_vpc.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 44
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_route_table.public",
+      "kind": "resource",
+      "label": "public"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_route_table_association.private",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_route_table_association",
+        "values": {
+          "count": "length(var.private_subnets)",
+          "route_table_id": "aws_route_table.private[var.one_nat_gateway_per_az ? count.index : 0].id",
+          "subnet_id": "aws_subnet.private[count.index].id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 103
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_route_table_association.private",
+      "kind": "resource",
+      "label": "private"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_route_table_association.public",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_route_table_association",
+        "values": {
+          "count": "length(var.public_subnets)",
+          "route_table_id": "aws_route_table.public[0].id",
+          "subnet_id": "aws_subnet.public[count.index].id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 57
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_route_table_association.public",
+      "kind": "resource",
+      "label": "public"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_subnet.private",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_subnet",
+        "values": {
+          "availability_zone": "element(var.azs, count.index)",
+          "cidr_block": "var.private_subnets[count.index]",
+          "count": "length(var.private_subnets)",
+          "tags": "merge(local.tags, { Name = \"${var.name}-private-${element(var.azs, count.index)}\" })",
+          "vpc_id": "aws_vpc.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 34
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_subnet.private",
+      "kind": "resource",
+      "label": "private"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_subnet.public",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_subnet",
+        "values": {
+          "availability_zone": "element(var.azs, count.index)",
+          "cidr_block": "var.public_subnets[count.index]",
+          "count": "length(var.public_subnets)",
+          "map_public_ip_on_launch": "true",
+          "tags": "merge(local.tags, { Name = \"${var.name}-public-${element(var.azs, count.index)}\" })",
+          "vpc_id": "aws_vpc.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 23
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_subnet.public",
+      "kind": "resource",
+      "label": "public"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_vpc.this",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_vpc",
+        "values": {
+          "cidr_block": "var.cidr",
+          "enable_dns_hostnames": "true",
+          "tags": "merge(local.tags, { Name = var.name })"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 9
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_vpc.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "local.azs",
+        "module": "examples/complete",
+        "values": {
+          "value": "[\"eu-west-1a\", \"eu-west-1b\"]"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 7
+          },
+          "source": "examples/complete/main.tf"
+        }
+      ],
+      "id": "examples/complete:local.azs",
+      "kind": "local",
+      "label": "azs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "local.region",
+        "module": "examples/complete",
+        "values": {
+          "value": "\"eu-west-1\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "examples/complete/main.tf"
+        }
+      ],
+      "id": "examples/complete:local.region",
+      "kind": "local",
+      "label": "region"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.endpoints",
+        "module": "examples/complete",
+        "source": "terraform-aws-modules/vpc/aws//modules/vpc-endpoints",
+        "values": {
+          "source": "\"terraform-aws-modules/vpc/aws//modules/vpc-endpoints\"",
+          "version": "\"~> 5.0\"",
+          "vpc_id": "module.vpc.vpc_id"
+        },
+        "version": "~> 5.0"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 29
+          },
+          "source": "examples/complete/main.tf"
+        }
+      ],
+      "id": "examples/complete:module.endpoints",
+      "kind": "module",
+      "label": "endpoints"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.flow_log",
+        "localModule": "modules/flow-log",
+        "module": "examples/complete",
+        "source": "../../modules/flow-log",
+        "values": {
+          "retention_in_days": "30",
+          "source": "\"../../modules/flow-log\"",
+          "vpc_id": "module.vpc.vpc_id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 22
+          },
+          "source": "examples/complete/main.tf"
+        }
+      ],
+      "id": "examples/complete:module.flow_log",
+      "kind": "module",
+      "label": "flow_log"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.vpc",
+        "localModule": ".",
+        "module": "examples/complete",
+        "source": "../../",
+        "values": {
+          "azs": "local.azs",
+          "enable_nat_gateway": "true",
+          "name": "\"complete\"",
+          "one_nat_gateway_per_az": "true",
+          "private_subnets": "[\"10.0.10.0/24\", \"10.0.11.0/24\"]",
+          "public_subnets": "[\"10.0.0.0/24\", \"10.0.1.0/24\"]",
+          "source": "\"../../\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 10
+          },
+          "source": "examples/complete/main.tf"
+        }
+      ],
+      "id": "examples/complete:module.vpc",
+      "kind": "module",
+      "label": "vpc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.vpc_id",
+        "module": "examples/complete",
+        "values": {
+          "value": "module.vpc.vpc_id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 36
+          },
+          "source": "examples/complete/main.tf"
+        }
+      ],
+      "id": "examples/complete:output.vpc_id",
+      "kind": "output",
+      "label": "vpc_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "local.create_private",
+        "module": ".",
+        "values": {
+          "value": "length(var.private_subnets) > 0"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "local.create_private",
+      "kind": "local",
+      "label": "create_private"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "local.create_public",
+        "module": ".",
+        "values": {
+          "value": "length(var.public_subnets) > 0"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 2
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "local.create_public",
+      "kind": "local",
+      "label": "create_public"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "local.nat_gateway_count",
+        "module": ".",
+        "values": {
+          "value": "var.enable_nat_gateway ? (var.one_nat_gateway_per_az ? length(var.azs) : 1) : 0"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "local.nat_gateway_count",
+      "kind": "local",
+      "label": "nat_gateway_count"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "local.tags",
+        "module": ".",
+        "values": {
+          "value": "merge(var.tags, { Module = \"network\" })"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 4
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "local.tags",
+      "kind": "local",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": ".",
+        "values": {
+          "required_providers.aws": "{ source = \"hashicorp/aws\", version = \">= 5.40\" }",
+          "required_version": "\">= 1.5\""
+        }
+      },
+      "id": "module:.",
+      "kind": "module",
+      "label": "root module"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "examples/complete"
+      },
+      "id": "module:examples/complete",
+      "kind": "module",
+      "label": "examples/complete"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "modules/flow-log"
+      },
+      "id": "module:modules/flow-log",
+      "kind": "module",
+      "label": "modules/flow-log"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_cloudwatch_log_group.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_cloudwatch_log_group",
+        "values": {
+          "name": "\"/aws/vpc-flow-log/${var.vpc_id}\"",
+          "retention_in_days": "var.retention_in_days",
+          "tags": "var.tags"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 19
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_flow_log.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_flow_log",
+        "values": {
+          "iam_role_arn": "aws_iam_role.this.arn",
+          "log_destination": "aws_cloudwatch_log_group.this.arn",
+          "tags": "var.tags",
+          "traffic_type": "var.traffic_type",
+          "vpc_id": "var.vpc_id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 36
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_flow_log.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_iam_role.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_role",
+        "values": {
+          "assume_role_policy": "data.aws_iam_policy_document.assume.json",
+          "name_prefix": "\"vpc-flow-log-\"",
+          "tags": "var.tags"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 25
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_iam_role.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_iam_role_policy.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_role_policy",
+        "values": {
+          "policy": "data.aws_iam_policy_document.write.json",
+          "role": "aws_iam_role.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 31
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_iam_role_policy.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "data.aws_iam_policy_document.assume",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_policy_document",
+        "values": {
+          "statement.actions": "[\"sts:AssumeRole\"]",
+          "statement.principals.identifiers": "[\"vpc-flow-logs.amazonaws.com\"]",
+          "statement.principals.type": "\"Service\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:data.aws_iam_policy_document.assume",
+      "kind": "data-source",
+      "label": "assume"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "data.aws_iam_policy_document.write",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_policy_document",
+        "values": {
+          "statement.actions": "[\"logs:CreateLogStream\", \"logs:PutLogEvents\"]",
+          "statement.resources": "[\"${aws_cloudwatch_log_group.this.arn}:*\"]"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 12
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:data.aws_iam_policy_document.write",
+      "kind": "data-source",
+      "label": "write"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.log_group_arn",
+        "module": "modules/flow-log",
+        "values": {
+          "description": "\"The log group flow logs are written to\"",
+          "value": "aws_cloudwatch_log_group.this.arn"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "modules/flow-log/outputs.tf"
+        }
+      ],
+      "id": "modules/flow-log:output.log_group_arn",
+      "kind": "output",
+      "label": "log_group_arn"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.retention_in_days",
+        "module": "modules/flow-log",
+        "values": {
+          "default": "90",
+          "description": "\"Days to keep flow log events\"",
+          "type": "number"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 17
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.retention_in_days",
+      "kind": "variable",
+      "label": "retention_in_days"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.tags",
+        "module": "modules/flow-log",
+        "values": {
+          "default": "{}",
+          "description": "\"Tags added to every resource\"",
+          "type": "map(string)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 23
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.tags",
+      "kind": "variable",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.traffic_type",
+        "module": "modules/flow-log",
+        "values": {
+          "default": "\"ALL\"",
+          "description": "\"ACCEPT, REJECT or ALL\"",
+          "type": "string",
+          "validation.condition": "contains([\"ACCEPT\", \"REJECT\", \"ALL\"], var.traffic_type)",
+          "validation.error_message": "\"traffic_type must be ACCEPT, REJECT or ALL.\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.traffic_type",
+      "kind": "variable",
+      "label": "traffic_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.vpc_id",
+        "module": "modules/flow-log",
+        "values": {
+          "description": "\"The VPC whose traffic is logged\"",
+          "type": "string"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.vpc_id",
+      "kind": "variable",
+      "label": "vpc_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.natgw_ids",
+        "module": ".",
+        "values": {
+          "description": "\"NAT gateway IDs, one per availability zone when one_nat_gateway_per_az is set\"",
+          "value": "aws_nat_gateway.this[*].id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 16
+          },
+          "source": "outputs.tf"
+        }
+      ],
+      "id": "output.natgw_ids",
+      "kind": "output",
+      "label": "natgw_ids"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.private_subnets",
+        "module": ".",
+        "values": {
+          "description": "\"Private subnet IDs\"",
+          "value": "aws_subnet.private[*].id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 11
+          },
+          "source": "outputs.tf"
+        }
+      ],
+      "id": "output.private_subnets",
+      "kind": "output",
+      "label": "private_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.public_subnets",
+        "module": ".",
+        "values": {
+          "description": "\"Public subnet IDs\"",
+          "value": "aws_subnet.public[*].id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "outputs.tf"
+        }
+      ],
+      "id": "output.public_subnets",
+      "kind": "output",
+      "label": "public_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.vpc_id",
+        "module": ".",
+        "values": {
+          "description": "\"The VPC's ID\"",
+          "value": "aws_vpc.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "outputs.tf"
+        }
+      ],
+      "id": "output.vpc_id",
+      "kind": "output",
+      "label": "vpc_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.azs",
+        "module": ".",
+        "values": {
+          "description": "\"Availability zones for the subnets\"",
+          "type": "list(string)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 12
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.azs",
+      "kind": "variable",
+      "label": "azs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.cidr",
+        "module": ".",
+        "values": {
+          "default": "\"10.0.0.0/16\"",
+          "description": "\"The VPC's IPv4 CIDR block\"",
+          "type": "string"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.cidr",
+      "kind": "variable",
+      "label": "cidr"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.enable_nat_gateway",
+        "module": ".",
+        "values": {
+          "default": "false",
+          "description": "\"Route private subnets to the internet through one NAT gateway\"",
+          "type": "bool"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 29
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.enable_nat_gateway",
+      "kind": "variable",
+      "label": "enable_nat_gateway"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.name",
+        "module": ".",
+        "values": {
+          "description": "\"Name given to every resource\"",
+          "type": "string"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.name",
+      "kind": "variable",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.one_nat_gateway_per_az",
+        "module": ".",
+        "values": {
+          "default": "false",
+          "description": "\"Create one NAT gateway in each availability zone instead of a single one\"",
+          "type": "bool"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 35
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.one_nat_gateway_per_az",
+      "kind": "variable",
+      "label": "one_nat_gateway_per_az"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.private_subnets",
+        "module": ".",
+        "values": {
+          "default": "[]",
+          "description": "\"Private subnet CIDR blocks, one per availability zone\"",
+          "type": "list(string)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 17
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.private_subnets",
+      "kind": "variable",
+      "label": "private_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.public_subnets",
+        "module": ".",
+        "values": {
+          "default": "[]",
+          "description": "\"Public subnet CIDR blocks, one per availability zone\"",
+          "type": "list(string)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 23
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.public_subnets",
+      "kind": "variable",
+      "label": "public_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.tags",
+        "module": ".",
+        "values": {
+          "default": "{}",
+          "description": "\"Tags added to every resource\"",
+          "type": "map(string)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 41
+          },
+          "source": "variables.tf"
+        }
+      ],
+      "id": "var.tags",
+      "kind": "variable",
+      "label": "tags"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "This is what the code declares, not what a plan would change: count, for_each and conditions aren't evaluated, so each block is one entity however many instances it makes.",
+      "Values are the expressions as written; literal strings under secret-sounding names, and sensitive variables' defaults, are replaced.",
+      "References to a module call's outputs and arguments are followed into the called module when its source is a local directory the extraction reads.",
+      "JSON configuration files (.tf.json) and override files are not read."
+    ],
+    "modules": 3,
+    "planned": false,
+    "source": "Terraform configuration (.tf files)",
+    "unresolvedReferences": 0
+  },
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_eip.nat",
+      "kind": "contains",
+      "to": "aws_eip.nat"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_internet_gateway.this",
+      "kind": "contains",
+      "to": "aws_internet_gateway.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_nat_gateway.this",
+      "kind": "contains",
+      "previousIds": [
+        "contains:module%3A.:aws_nat_gateway.nat"
+      ],
+      "to": "aws_nat_gateway.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_route_table.private",
+      "kind": "contains",
+      "to": "aws_route_table.private"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_route_table.public",
+      "kind": "contains",
+      "to": "aws_route_table.public"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_route_table_association.private",
+      "kind": "contains",
+      "to": "aws_route_table_association.private"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_route_table_association.public",
+      "kind": "contains",
+      "to": "aws_route_table_association.public"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_subnet.private",
+      "kind": "contains",
+      "to": "aws_subnet.private"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_subnet.public",
+      "kind": "contains",
+      "to": "aws_subnet.public"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_vpc.this",
+      "kind": "contains",
+      "to": "aws_vpc.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:local.create_private",
+      "kind": "contains",
+      "to": "local.create_private"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:local.create_public",
+      "kind": "contains",
+      "to": "local.create_public"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:local.nat_gateway_count",
+      "kind": "contains",
+      "to": "local.nat_gateway_count"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:local.tags",
+      "kind": "contains",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:output.natgw_ids",
+      "kind": "contains",
+      "to": "output.natgw_ids"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:output.private_subnets",
+      "kind": "contains",
+      "to": "output.private_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:output.public_subnets",
+      "kind": "contains",
+      "to": "output.public_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:output.vpc_id",
+      "kind": "contains",
+      "to": "output.vpc_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.azs",
+      "kind": "contains",
+      "to": "var.azs"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.cidr",
+      "kind": "contains",
+      "to": "var.cidr"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.enable_nat_gateway",
+      "kind": "contains",
+      "to": "var.enable_nat_gateway"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.name",
+      "kind": "contains",
+      "to": "var.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.one_nat_gateway_per_az",
+      "kind": "contains",
+      "to": "var.one_nat_gateway_per_az"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.private_subnets",
+      "kind": "contains",
+      "to": "var.private_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.public_subnets",
+      "kind": "contains",
+      "to": "var.public_subnets"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.tags",
+      "kind": "contains",
+      "to": "var.tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:examples/complete",
+      "id": "contains:module%3Aexamples%2Fcomplete:examples%2Fcomplete%3Alocal.azs",
+      "kind": "contains",
+      "to": "examples/complete:local.azs"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:examples/complete",
+      "id": "contains:module%3Aexamples%2Fcomplete:examples%2Fcomplete%3Alocal.region",
+      "kind": "contains",
+      "to": "examples/complete:local.region"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:examples/complete",
+      "id": "contains:module%3Aexamples%2Fcomplete:examples%2Fcomplete%3Amodule.endpoints",
+      "kind": "contains",
+      "to": "examples/complete:module.endpoints"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:examples/complete",
+      "id": "contains:module%3Aexamples%2Fcomplete:examples%2Fcomplete%3Amodule.flow_log",
+      "kind": "contains",
+      "to": "examples/complete:module.flow_log"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:examples/complete",
+      "id": "contains:module%3Aexamples%2Fcomplete:examples%2Fcomplete%3Amodule.vpc",
+      "kind": "contains",
+      "to": "examples/complete:module.vpc"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:examples/complete",
+      "id": "contains:module%3Aexamples%2Fcomplete:examples%2Fcomplete%3Aoutput.vpc_id",
+      "kind": "contains",
+      "to": "examples/complete:output.vpc_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_flow_log.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_flow_log.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_iam_role.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_iam_role.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_iam_role_policy.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_iam_role_policy.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Adata.aws_iam_policy_document.assume",
+      "kind": "contains",
+      "to": "modules/flow-log:data.aws_iam_policy_document.assume"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Adata.aws_iam_policy_document.write",
+      "kind": "contains",
+      "to": "modules/flow-log:data.aws_iam_policy_document.write"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aoutput.log_group_arn",
+      "kind": "contains",
+      "to": "modules/flow-log:output.log_group_arn"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.retention_in_days",
+      "kind": "contains",
+      "to": "modules/flow-log:var.retention_in_days"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.tags",
+      "kind": "contains",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.traffic_type",
+      "kind": "contains",
+      "to": "modules/flow-log:var.traffic_type"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.vpc_id",
+      "kind": "contains",
+      "to": "modules/flow-log:var.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "dependsOn": true
+      },
+      "from": "aws_eip.nat",
+      "id": "references:aws_eip.nat:aws_internet_gateway.this",
+      "kind": "references",
+      "to": "aws_internet_gateway.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_eip.nat",
+      "id": "references:aws_eip.nat:local.nat_gateway_count",
+      "kind": "references",
+      "to": "local.nat_gateway_count"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_eip.nat",
+      "id": "references:aws_eip.nat:local.tags",
+      "kind": "references",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "aws_internet_gateway.this",
+      "id": "references:aws_internet_gateway.this:aws_vpc.this",
+      "kind": "references",
+      "to": "aws_vpc.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_internet_gateway.this",
+      "id": "references:aws_internet_gateway.this:local.create_public",
+      "kind": "references",
+      "to": "local.create_public"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_internet_gateway.this",
+      "id": "references:aws_internet_gateway.this:local.tags",
+      "kind": "references",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "allocation_id"
+        ]
+      },
+      "from": "aws_nat_gateway.this",
+      "id": "references:aws_nat_gateway.this:aws_eip.nat",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_nat_gateway.nat:aws_eip.nat"
+      ],
+      "to": "aws_eip.nat"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "subnet_id"
+        ]
+      },
+      "from": "aws_nat_gateway.this",
+      "id": "references:aws_nat_gateway.this:aws_subnet.public",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_nat_gateway.nat:aws_subnet.public"
+      ],
+      "to": "aws_subnet.public"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_nat_gateway.this",
+      "id": "references:aws_nat_gateway.this:local.nat_gateway_count",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_nat_gateway.nat:local.nat_gateway_count"
+      ],
+      "to": "local.nat_gateway_count"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_nat_gateway.this",
+      "id": "references:aws_nat_gateway.this:local.tags",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_nat_gateway.nat:local.tags"
+      ],
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "dynamic.route"
+        ]
+      },
+      "from": "aws_route_table.private",
+      "id": "references:aws_route_table.private:aws_nat_gateway.this",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_route_table.private:aws_nat_gateway.nat"
+      ],
+      "to": "aws_nat_gateway.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "aws_route_table.private",
+      "id": "references:aws_route_table.private:aws_vpc.this",
+      "kind": "references",
+      "to": "aws_vpc.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_route_table.private",
+      "id": "references:aws_route_table.private:local.create_private",
+      "kind": "references",
+      "to": "local.create_private"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_route_table.private",
+      "id": "references:aws_route_table.private:local.nat_gateway_count",
+      "kind": "references",
+      "to": "local.nat_gateway_count"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_route_table.private",
+      "id": "references:aws_route_table.private:local.tags",
+      "kind": "references",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "route"
+        ]
+      },
+      "from": "aws_route_table.public",
+      "id": "references:aws_route_table.public:aws_internet_gateway.this",
+      "kind": "references",
+      "to": "aws_internet_gateway.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "aws_route_table.public",
+      "id": "references:aws_route_table.public:aws_vpc.this",
+      "kind": "references",
+      "to": "aws_vpc.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_route_table.public",
+      "id": "references:aws_route_table.public:local.create_public",
+      "kind": "references",
+      "to": "local.create_public"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_route_table.public",
+      "id": "references:aws_route_table.public:local.tags",
+      "kind": "references",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "route_table_id"
+        ]
+      },
+      "from": "aws_route_table_association.private",
+      "id": "references:aws_route_table_association.private:aws_route_table.private",
+      "kind": "references",
+      "to": "aws_route_table.private"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "subnet_id"
+        ]
+      },
+      "from": "aws_route_table_association.private",
+      "id": "references:aws_route_table_association.private:aws_subnet.private",
+      "kind": "references",
+      "to": "aws_subnet.private"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "route_table_id"
+        ]
+      },
+      "from": "aws_route_table_association.private",
+      "id": "references:aws_route_table_association.private:var.one_nat_gateway_per_az",
+      "kind": "references",
+      "to": "var.one_nat_gateway_per_az"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_route_table_association.private",
+      "id": "references:aws_route_table_association.private:var.private_subnets",
+      "kind": "references",
+      "to": "var.private_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "route_table_id"
+        ]
+      },
+      "from": "aws_route_table_association.public",
+      "id": "references:aws_route_table_association.public:aws_route_table.public",
+      "kind": "references",
+      "to": "aws_route_table.public"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "subnet_id"
+        ]
+      },
+      "from": "aws_route_table_association.public",
+      "id": "references:aws_route_table_association.public:aws_subnet.public",
+      "kind": "references",
+      "to": "aws_subnet.public"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "count"
+        ]
+      },
+      "from": "aws_route_table_association.public",
+      "id": "references:aws_route_table_association.public:var.public_subnets",
+      "kind": "references",
+      "to": "var.public_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "aws_subnet.private",
+      "id": "references:aws_subnet.private:aws_vpc.this",
+      "kind": "references",
+      "to": "aws_vpc.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_subnet.private",
+      "id": "references:aws_subnet.private:local.tags",
+      "kind": "references",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "availability_zone",
+          "tags"
+        ]
+      },
+      "from": "aws_subnet.private",
+      "id": "references:aws_subnet.private:var.azs",
+      "kind": "references",
+      "to": "var.azs"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_subnet.private",
+      "id": "references:aws_subnet.private:var.name",
+      "kind": "references",
+      "to": "var.name"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "cidr_block",
+          "count"
+        ]
+      },
+      "from": "aws_subnet.private",
+      "id": "references:aws_subnet.private:var.private_subnets",
+      "kind": "references",
+      "to": "var.private_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "aws_subnet.public",
+      "id": "references:aws_subnet.public:aws_vpc.this",
+      "kind": "references",
+      "to": "aws_vpc.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_subnet.public",
+      "id": "references:aws_subnet.public:local.tags",
+      "kind": "references",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "availability_zone",
+          "tags"
+        ]
+      },
+      "from": "aws_subnet.public",
+      "id": "references:aws_subnet.public:var.azs",
+      "kind": "references",
+      "to": "var.azs"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_subnet.public",
+      "id": "references:aws_subnet.public:var.name",
+      "kind": "references",
+      "to": "var.name"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "cidr_block",
+          "count"
+        ]
+      },
+      "from": "aws_subnet.public",
+      "id": "references:aws_subnet.public:var.public_subnets",
+      "kind": "references",
+      "to": "var.public_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_vpc.this",
+      "id": "references:aws_vpc.this:local.tags",
+      "kind": "references",
+      "to": "local.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "cidr_block"
+        ]
+      },
+      "from": "aws_vpc.this",
+      "id": "references:aws_vpc.this:var.cidr",
+      "kind": "references",
+      "to": "var.cidr"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "aws_vpc.this",
+      "id": "references:aws_vpc.this:var.name",
+      "kind": "references",
+      "to": "var.name"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "examples/complete:module.endpoints",
+      "id": "references:examples%2Fcomplete%3Amodule.endpoints:examples%2Fcomplete%3Amodule.vpc",
+      "kind": "references",
+      "to": "examples/complete:module.vpc"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "examples/complete:module.flow_log",
+      "id": "references:examples%2Fcomplete%3Amodule.flow_log:examples%2Fcomplete%3Amodule.vpc",
+      "kind": "references",
+      "to": "examples/complete:module.vpc"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "retention_in_days"
+        ]
+      },
+      "from": "examples/complete:module.flow_log",
+      "id": "references:examples%2Fcomplete%3Amodule.flow_log:modules%2Fflow-log%3Avar.retention_in_days",
+      "kind": "references",
+      "to": "modules/flow-log:var.retention_in_days"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "examples/complete:module.flow_log",
+      "id": "references:examples%2Fcomplete%3Amodule.flow_log:modules%2Fflow-log%3Avar.vpc_id",
+      "kind": "references",
+      "to": "modules/flow-log:var.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "azs"
+        ]
+      },
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:examples%2Fcomplete%3Alocal.azs",
+      "kind": "references",
+      "to": "examples/complete:local.azs"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:output.vpc_id",
+      "kind": "references",
+      "to": "output.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "azs"
+        ]
+      },
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:var.azs",
+      "kind": "references",
+      "to": "var.azs"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "enable_nat_gateway"
+        ]
+      },
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:var.enable_nat_gateway",
+      "kind": "references",
+      "to": "var.enable_nat_gateway"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "name"
+        ]
+      },
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:var.name",
+      "kind": "references",
+      "to": "var.name"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "one_nat_gateway_per_az"
+        ]
+      },
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:var.one_nat_gateway_per_az",
+      "kind": "references",
+      "to": "var.one_nat_gateway_per_az"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "private_subnets"
+        ]
+      },
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:var.private_subnets",
+      "kind": "references",
+      "to": "var.private_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "public_subnets"
+        ]
+      },
+      "from": "examples/complete:module.vpc",
+      "id": "references:examples%2Fcomplete%3Amodule.vpc:var.public_subnets",
+      "kind": "references",
+      "to": "var.public_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "examples/complete:output.vpc_id",
+      "id": "references:examples%2Fcomplete%3Aoutput.vpc_id:examples%2Fcomplete%3Amodule.vpc",
+      "kind": "references",
+      "to": "examples/complete:module.vpc"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "local.create_private",
+      "id": "references:local.create_private:var.private_subnets",
+      "kind": "references",
+      "to": "var.private_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "local.create_public",
+      "id": "references:local.create_public:var.public_subnets",
+      "kind": "references",
+      "to": "var.public_subnets"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "local.nat_gateway_count",
+      "id": "references:local.nat_gateway_count:var.azs",
+      "kind": "references",
+      "to": "var.azs"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "local.nat_gateway_count",
+      "id": "references:local.nat_gateway_count:var.enable_nat_gateway",
+      "kind": "references",
+      "to": "var.enable_nat_gateway"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "local.nat_gateway_count",
+      "id": "references:local.nat_gateway_count:var.one_nat_gateway_per_az",
+      "kind": "references",
+      "to": "var.one_nat_gateway_per_az"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "local.tags",
+      "id": "references:local.tags:var.tags",
+      "kind": "references",
+      "to": "var.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "retention_in_days"
+        ]
+      },
+      "from": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "id": "references:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this:modules%2Fflow-log%3Avar.retention_in_days",
+      "kind": "references",
+      "to": "modules/flow-log:var.retention_in_days"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "id": "references:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this:modules%2Fflow-log%3Avar.tags",
+      "kind": "references",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "name"
+        ]
+      },
+      "from": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "id": "references:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this:modules%2Fflow-log%3Avar.vpc_id",
+      "kind": "references",
+      "to": "modules/flow-log:var.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "log_destination"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "iam_role_arn"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Aaws_iam_role.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_iam_role.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Avar.tags",
+      "kind": "references",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "traffic_type"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Avar.traffic_type",
+      "kind": "references",
+      "to": "modules/flow-log:var.traffic_type"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Avar.vpc_id",
+      "kind": "references",
+      "to": "modules/flow-log:var.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "assume_role_policy"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role.this:modules%2Fflow-log%3Adata.aws_iam_policy_document.assume",
+      "kind": "references",
+      "to": "modules/flow-log:data.aws_iam_policy_document.assume"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role.this:modules%2Fflow-log%3Avar.tags",
+      "kind": "references",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "role"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role_policy.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role_policy.this:modules%2Fflow-log%3Aaws_iam_role.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_iam_role.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "policy"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role_policy.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role_policy.this:modules%2Fflow-log%3Adata.aws_iam_policy_document.write",
+      "kind": "references",
+      "to": "modules/flow-log:data.aws_iam_policy_document.write"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "statement"
+        ]
+      },
+      "from": "modules/flow-log:data.aws_iam_policy_document.write",
+      "id": "references:modules%2Fflow-log%3Adata.aws_iam_policy_document.write:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "modules/flow-log:output.log_group_arn",
+      "id": "references:modules%2Fflow-log%3Aoutput.log_group_arn:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "output.natgw_ids",
+      "id": "references:output.natgw_ids:aws_nat_gateway.this",
+      "kind": "references",
+      "previousIds": [
+        "references:output.natgw_ids:aws_nat_gateway.nat"
+      ],
+      "to": "aws_nat_gateway.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "output.private_subnets",
+      "id": "references:output.private_subnets:aws_subnet.private",
+      "kind": "references",
+      "to": "aws_subnet.private"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "output.public_subnets",
+      "id": "references:output.public_subnets:aws_subnet.public",
+      "kind": "references",
+      "to": "aws_subnet.public"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "output.vpc_id",
+      "id": "references:output.vpc_id:aws_vpc.this",
+      "kind": "references",
+      "to": "aws_vpc.this"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

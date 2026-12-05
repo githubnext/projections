@@ -8,6 +8,7 @@ mod data_rules;
 pub mod model;
 pub mod pairing;
 mod parse;
+pub mod presence;
 pub mod review;
 mod validate;
 pub mod volatility;
@@ -26,6 +27,7 @@ pub use parse::{
     canonical, canonicalize, check_comparison, content, content_value, diagnostic_response, handle, normalize, parse_json, semantic,
     validate_comparison,
 };
+pub use presence::{Presence, PresenceChange, SidePresence, Transition, presence_change};
 /// The Engine's formally verified decisions (see `VERIFICATION.md`).
 pub use projections_engine_verified as verified;
 pub use review::{Review, review};

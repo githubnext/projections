@@ -3,8 +3,9 @@
 // evaluates them in this order:
 //
 // 1. Each changed file gets one class (ci-files.ts).
-// 2. The run is full when its event or a label asks for it, or a file's class is full: then every job, matrix entry
-//    and suite runs, whatever its `when` says.
+// 2. A merge queue run (the rules' queue.events) runs the queue's jobs alone, whatever changed. Otherwise the run is
+//    full when its event or a label asks for it, or a file's class is full: then every job, matrix entry and suite
+//    runs, whatever its `when` says.
 // 3. Otherwise the code files give the touched workspaces and crates, and those with everything depending on them,
 //    the reached ones (ci-facts.ts reads the graph).
 // 4. Each job's and matrix entry's `when` is evaluated against the paths and the touched and reached units.
@@ -27,8 +28,12 @@ export interface Change {
 }
 
 export interface CiPlan {
-  /** Why everything runs; empty when the plan follows the change. */
+  /** The GitHub Actions event planned for. */
+  event: string
+  /** Why everything runs; empty when the plan follows the change or is the merge queue's. */
   full: string[]
+  /** Why only the merge queue's subset runs (the rules' `queue`); empty otherwise. */
+  queue: string[]
   files: ClassifiedFile[]
   docsOnly: boolean
   /** Workspaces and crates containing, building in or reading a changed file. */
@@ -123,36 +128,44 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
   )
   if (problems.length) throw new Error(`${RULES}:\n${problems.join('\n')}`)
   const files = classifyFiles(facts, rules, paths, contents)
-  const full = [
-    ...(rules.full.events.includes(event) ? [`a ${event} run`] : []),
-    ...labels.filter(label => rules.full.labels.includes(label)).map(label => `the ${label} label`),
-    ...Object.entries(
-      Object.groupBy(
-        files.filter(file => file.class === 'full'),
-        file => file.rule,
-      ),
-    ).map(([rule, matched]) => `${rule} (${(matched ?? []).map(file => file.path).join(', ')})`),
-  ]
+  const queue = rules.queue?.events.includes(event) ? [`a ${event} run`] : []
+  const queued = (job: string) => !queue.length || (rules.queue?.jobs.includes(job) ?? false)
+  const full = queue.length
+    ? []
+    : [
+        ...(rules.full.events.includes(event) ? [`a ${event} run`] : []),
+        ...labels.filter(label => rules.full.labels.includes(label)).map(label => `the ${label} label`),
+        ...Object.entries(
+          Object.groupBy(
+            files.filter(file => file.class === 'full'),
+            file => file.rule,
+          ),
+        ).map(([rule, matched]) => `${rule} (${(matched ?? []).map(file => file.path).join(', ')})`),
+      ]
   const all = full.length > 0
-  const docsOnly = !all && files.every(file => file.class === 'docs')
+  const docsOnly = !all && !queue.length && files.every(file => file.class === 'docs')
   const state = evaluate(rules, facts, files, docsOnly)
   const decide = (when: When) => all || holds(when, state)
   const jobs: CiPlan['jobs'] = {}
   const why: CiPlan['why'] = {}
   const matrices: CiPlan['matrices'] = {}
   for (const [name, job] of Object.entries(rules.jobs)) {
+    const runs = queued(name) && (!job.events || job.events.includes(event))
     if ('when' in job) {
-      jobs[name] = (!job.events || job.events.includes(event)) && decide(job.when)
+      jobs[name] = runs && decide(job.when)
       // A predicate on files or units gives no reason of its own: the job's description says what it checks.
       if (jobs[name]) why[name] = all ? [FULL] : reasons(job.when, state).length ? reasons(job.when, state) : [job.description]
     } else {
-      const entries = job.matrix.filter(item => decide(item.when))
+      const entries = runs ? job.matrix.filter(item => decide(item.when)) : []
       jobs[name] = entries.map(item => item.name)
       matrices[name] = entries.map(item => ({name: item.name, ...item.with}))
       if (entries.length) why[name] = all ? [FULL] : entries.map(item => `${item.name}: ${item.description}`)
     }
   }
-  const suites = facts.browserSuites.map(suite => suite.path).filter(path => all || suiteRuns(facts, rules, path, state))
+  // The merge queue runs no browser suite of its own: its jobs run what they need.
+  const suites = queue.length
+    ? []
+    : facts.browserSuites.map(suite => suite.path).filter(path => all || suiteRuns(facts, rules, path, state))
   const narrow = all ? undefined : narrowed(facts, rules, files, state, suites)
   const browser = browserJobs(
     facts.browserSuites.map(suite => suite.path),
@@ -162,7 +175,9 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
   )
   const changed = [...state.touched].toSorted()
   return {
+    event,
     full,
+    queue,
     files,
     docsOnly,
     changed,
@@ -219,6 +234,7 @@ export function planOutputs(plan: CiPlan): Record<string, string> {
   )
   return {
     full: String(plan.full.length > 0),
+    queue: String(plan.queue.length > 0),
     'docs-only': String(plan.docsOnly),
     ...Object.fromEntries(Object.entries(plan.conditions).map(([name, value]) => [`if-${name}`, String(value)])),
     ...Object.fromEntries(jobs),

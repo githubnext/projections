@@ -36,21 +36,21 @@ Running `projections init --renderer custom` scaffolds a renderer wired up this
 way, and `projections check` will warn you if a renderer does not provide a diff
 mode.
 
-## Install @githubnext/projections
+## Install @githubnext/projections-sdk
 
 Your renderer only needs one Projections dependency:
-[`@githubnext/projections`](../../packages/sdk/README.md). Keep it on the same
-version as `projections --version`, since the CLI and package release together.
-The package is not on npm yet while security approval is pending (see
+[`@githubnext/projections-sdk`](../../packages/sdk/README.md). Keep it on the
+same version as `projections --version`, since the CLI and package release
+together. The package is not on npm yet while security approval is pending (see
 [npm publishing](../maintainers/npm-publishing.md)). Instead, each
 [GitHub release](https://github.com/githubnext/projections/releases) attaches it
-as `githubnext-projections-<version>.tgz` alongside the CLI, complete with a
+as `githubnext-projections-sdk-<version>.tgz` alongside the CLI, complete with a
 `.sha256` checksum and a build provenance attestation. Reference it by URL in
 `package.json`:
 
 ```json
 "dependencies": {
-  "@githubnext/projections": "https://github.com/githubnext/projections/releases/download/v0.1.0/githubnext-projections-0.1.0.tgz"
+  "@githubnext/projections-sdk": "https://github.com/githubnext/projections/releases/download/v0.1.0/githubnext-projections-sdk-0.1.0.tgz"
 }
 ```
 
@@ -76,7 +76,7 @@ A few practical details to keep in mind with URL dependencies:
   `projections doctor` instead.
 
 You can verify a downloaded tarball against its provenance attestation with
-`gh attestation verify githubnext-projections-0.1.0.tgz --repo githubnext/projections`.
+`gh attestation verify githubnext-projections-sdk-0.1.0.tgz --repo githubnext/projections`.
 
 ### Or build it from a Git submodule
 
@@ -97,7 +97,7 @@ node packages/sdk/scripts/release-asset.mjs ../packs   # npm pack, as the releas
 
 Point your renderer's `package.json` at the resulting tarball using a relative
 path—for example,
-`"@githubnext/projections": "file:../../../../vendor/packs/githubnext-projections-0.1.0.tgz"`.
+`"@githubnext/projections-sdk": "file:../../../../vendor/packs/githubnext-projections-sdk-0.1.0.tgz"`.
 You can also scaffold new renderers with `PROJECTIONS_RENDERER_PACKAGES` set to
 `vendor/packs` so `init` wires up that dependency automatically. Whenever you
 bump the submodule to a new release, rebuild and repack the tarball. Stick to
@@ -108,24 +108,24 @@ two copies of React.
 
 ### With or without React
 
-The [renderer kit](renderer-kit.md) ships inside `@githubnext/projections`, so
-there is nothing extra to install. Its entry points are split so you can work
+The [renderer kit](renderer-kit.md) ships inside `@githubnext/projections-sdk`,
+so there is nothing extra to install. Its entry points are split so you can work
 with or without React:
 
 - **With React** (the default scaffold): add `react` and `react-dom` (v19) to
   your renderer's dependencies. Import model utilities from
-  `@githubnext/projections/kit` and the shell, components, and hooks from
-  `@githubnext/projections/kit/react`. When you use `rendererConfig({view})`, it
-  automatically imports `/kit/react.css` and mounts your view. If you write a
-  custom entry instead, import `@githubnext/projections/kit/react.css` and call
-  `mountRenderer` yourself.
-- **Without React**: depend only on `@githubnext/projections` and Vite. Because
-  React and react-dom are optional peer dependencies, npm skips them. Import the
-  framework-free kit (`@githubnext/projections/kit` for the comparison model,
-  timeline, layout, diff mode, status, and colors) alongside its plain
-  stylesheet (`@githubnext/projections/kit/base.css`). Connect to the host with
-  `connectRenderer` from `@githubnext/projections/renderer` (see the
-  [minimal template](../../examples/renderers/minimal/README.md)), put
+  `@githubnext/projections-sdk/kit` and the shell, components, and hooks from
+  `@githubnext/projections-sdk/kit/react`. When you use
+  `rendererConfig({view})`, it automatically imports `/kit/react.css` and mounts
+  your view. If you write a custom entry instead, import
+  `@githubnext/projections-sdk/kit/react.css` and call `mountRenderer` yourself.
+- **Without React**: depend only on `@githubnext/projections-sdk` and Vite.
+  Because React and react-dom are optional peer dependencies, npm skips them.
+  Import the framework-free kit (`@githubnext/projections-sdk/kit` for the
+  comparison model, timeline, layout, diff mode, status, and colors) alongside
+  its plain stylesheet (`@githubnext/projections-sdk/kit/base.css`). Connect to
+  the host with `connectRenderer` from `@githubnext/projections-sdk/renderer`
+  (see the [minimal template](../../examples/renderers/minimal/README.md)), put
   `class="pk"` on the root element so the kit's scoped styles apply, and build
   with `rendererConfig({entry: 'src/main.ts', …})`. Nothing on this path imports
   React, keeping it out of your bundle.
@@ -314,7 +314,7 @@ The full run stays the default, and it's what CI should run.
 ## 4. Test it in CI
 
 You can run the exact same checks in Playwright inside the real host frame using
-`@githubnext/projections/testing`. Renderers created with
+`@githubnext/projections-sdk/testing`. Renderers created with
 `projections init --renderer custom` come preconfigured with this in
 `browser/renderer.spec.ts` and run it via `npm test`:
 
@@ -324,7 +324,7 @@ import {
   openStage,
   scenarioKeys,
   test,
-} from "@githubnext/projections/testing";
+} from "@githubnext/projections-sdk/testing";
 
 test.use({ projections: { fixtures: "scenarios.json", renderers: "." } });
 
@@ -367,7 +367,7 @@ package; this layout is one you set up by hand from there:
 ```
 
 The workspace's `package.json` lists the members and holds the dependencies they
-all use, `@githubnext/projections`, React and Vite among them, which npm
+all use, `@githubnext/projections-sdk`, React and Vite among them, which npm
 installs once at the workspace's root:
 
 ```json
@@ -376,7 +376,7 @@ installs once at the workspace's root:
   "workspaces": ["shared", "turn-cost", "blast-radius"],
   "scripts": {"build": "npm run build --workspaces --if-present"},
   "dependencies": {
-    "@githubnext/projections": "https://github.com/githubnext/projections/releases/download/v0.2.0/githubnext-projections-0.2.0.tgz",
+    "@githubnext/projections-sdk": "https://github.com/githubnext/projections/releases/download/v0.2.0/githubnext-projections-sdk-0.2.0.tgz",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

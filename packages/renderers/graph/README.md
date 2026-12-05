@@ -42,10 +42,11 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   language names in their GitHub colors), **Relationships** (`relationships`:
   `all` or one kind) draws one kind of relationship, and **Relationship colors**
   (`relationshipColors`, offered when two or more relationship kinds are drawn,
-  off by default) colors each relationship kind. The host legend lists the
-  colors and what width means. Only fields the document has are offered
-  (`src/facts.ts`); the kit's `GraphCanvas` draws them (`subtitle`, `icon`,
-  `weight`, `badges`, `accent`).
+  on by default only when two cards are linked by relationships of different
+  kinds) colors each relationship kind. The host legend lists the colors and
+  what width means. Only fields the document has are offered (`src/facts.ts`);
+  the kit's `GraphCanvas` draws them (`subtitle`, `icon`, `weight`, `badges`,
+  `accent`).
 - `architecture` uses compound mode: an unambiguous, containment-only `module`
   becomes a dashed boundary around its children instead of `contains` arrows.
   Boundaries are ELK compound nodes, laid out with their children, and
@@ -62,20 +63,24 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   (`src/architecture/collapse.ts`).
 - `infrastructure` presents
   [the infrastructure model](../../../docs/models/infrastructure-model.md)
-  (`terraform-infrastructure`, `azure-what-if`) as a resource graph. A card's
-  kind line is its resource type, as code (`aws_db_instance`,
-  `virtualNetworks/subnets`), and its label the resource name. Modules, resource
-  groups and containment-only parent resources (a virtual network around its
-  subnets) are boundaries. A change is worded as its planned action, as a badge
-  and a word in the status footer: Create, Destroy, Replace
-  (`Replace, create first` when created before destroyed), Update in place,
-  Redeploy, Read, Import, Forget and Moved, so a replacement never reads like an
-  update and a destruction never rests on red alone. One revision shows each
-  pending action after its type (`aws_db_instance · Replace`). The host's
-  summary bar states the plan, each action with its count, filtering to its
-  resources (below). With the **Dependents** control (on by default), selecting
-  a resource brings forward everything with a path of `references` to it and
-  recedes the rest; the caption says how many resources depend on it.
+  (`terraform-infrastructure`, `terraform-modules`, `azure-what-if`) as a
+  resource graph. A card's kind line is its resource type, as code
+  (`aws_db_instance`, `virtualNetworks/subnets`), and its label the resource
+  name. Modules, resource groups and containment-only parent resources (a
+  virtual network around its subnets) are boundaries. A change is worded as its
+  planned action, as a badge and a word in the status footer: Create, Destroy,
+  Replace (`Replace, create first` when created before destroyed), Update in
+  place, Redeploy, Read, Import, Forget and Moved, so a replacement never reads
+  like an update and a destruction never rests on red alone. An extraction of
+  what configuration declares rather than a plan (`metadata.planned: false`, as
+  `terraform-modules` writes) has no planned actions: its changes keep the plain
+  words (Added, Removed, Modified) and the summary bar counts kinds (resources,
+  variables, outputs, local values) instead of stating a plan. One revision
+  shows each pending action after its type (`aws_db_instance · Replace`). The
+  host's summary bar states the plan, each action with its count, filtering to
+  its resources (below). With the **Dependents** control (on by default),
+  selecting a resource brings forward everything with a path of `references` to
+  it and recedes the rest; the caption says how many resources depend on it.
 
 Graphs are laid out densely with ELK's layered algorithm, in level layers (each
 layer's cards share one top, or one left edge), with each card over the card it

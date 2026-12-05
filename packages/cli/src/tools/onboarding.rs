@@ -37,13 +37,19 @@ pub(super) async fn onboarding(service: &Service, host: Host, tool: &str, input:
     let preview = post(service, &path, &body).await?;
     let confirm = files_token(tool, &preview);
     let mut structured = json!({"written": false, "files": files_summary(&preview),
-        "adopted": preview["adopted"], "bookmarked": preview["bookmarked"]});
+        "adopted": preview["adopted"], "bookmarked": preview["bookmarked"], "skipped": preview["skipped"]});
     let unchanged = preview["files"]
         .as_array()
         .into_iter()
         .flatten()
         .all(|file| file["changed"] == false);
-    let previewed = |heading: &str| format!("{heading}{}", crate::onboard::text(&preview, true));
+    let previewed = |heading: &str| {
+        format!(
+            "{heading}{}{}",
+            crate::onboard::text(&preview, true),
+            crate::onboard::skipped_text(&preview)
+        )
+    };
     if unchanged {
         return Ok(Outcome::new(previewed("Nothing to change:\n"), structured));
     }
@@ -75,11 +81,13 @@ pub(super) async fn onboarding(service: &Service, host: Host, tool: &str, input:
                 (status, body) => return Err(refusal(status, &body)),
             };
             let mut text = crate::onboard::text(&written, false);
+            text.push_str(&crate::onboard::skipped_text(&written));
             text.push_str(
                 "Commit these files when the person is happy with them. To add them to CI, read the repository's workflows and propose where the Projections step goes (projections help agents ci); change CI only once the person agrees.\n",
             );
             structured["written"] = json!(true);
             structured["files"] = json!(files_summary(&written));
+            structured["skipped"] = written["skipped"].clone();
             Ok(Outcome::new(text, structured))
         }
     }

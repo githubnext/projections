@@ -19,7 +19,7 @@ moved part makes the class `modified`, saying which part moved. See
 [generated values](../../../docs/design/generated-values.md).
 
 The sample uses `basis()` and `generations()` from
-`@githubnext/projections/extractor`. `generations()` reads the runner's
+`@githubnext/projections-sdk/extractor`. `generations()` reads the runner's
 **generation store**: summaries earlier extractions generated, keyed by the
 declared path and the basis. When the basis is equal, the extractor reuses the
 stored text instead of asking the model again, so reruns and pull request

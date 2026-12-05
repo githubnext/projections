@@ -422,3 +422,26 @@ test('a classified comparison states compatibility as text, lists breaking chang
   await expect(view.locator('[data-entity-id]')).toHaveCount(8)
   expect(await levels()).toEqual(Array.from({length: 8}, () => 'breaking'))
 })
+
+test("a modified declaration's status takes the modified hue whatever changed, its signature or only its other data", async ({page}) => {
+  const tool = (id: string, signature: string, description: string) => ({id, kind: 'function', label: id, data: {signature, description}})
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: extraction('api/v0', [tool('signature', 'signature(): void', 'Same'), tool('data', 'data(): void', 'Before')]),
+    after: extraction('api/v0', [tool('signature', 'signature(force: boolean): void', 'Same'), tool('data', 'data(): void', 'After')]),
+    comparisonMode: 'diff',
+  })
+  const status = (id: string) =>
+    renderer.frame.locator(`[data-entity-id="${id}"] .pk-status-part.modified`).evaluate(part => getComputedStyle(part).color)
+  await expect(renderer.frame.locator('[data-entity-id="data"] .api-data-changes')).toBeVisible()
+  expect(await status('data')).toBe(await status('signature'))
+  const muted = await renderer.frame.locator('.api-view').evaluate(view => {
+    const probe = view.ownerDocument.createElement('span')
+    probe.style.color = 'var(--muted)'
+    view.append(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  })
+  expect(await status('data')).not.toBe(muted)
+})

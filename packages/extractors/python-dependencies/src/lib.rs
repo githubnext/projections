@@ -138,6 +138,24 @@ pub fn collect(cx: &Context) -> Result<Value> {
         }
     };
     let manifest_path = format!("{base}pyproject.toml");
+    let lockfiles: Vec<&str> = LOCKFILES
+        .into_iter()
+        .filter(|name| present.contains(format!("{base}{name}").as_str()))
+        .collect();
+    let requirement_files = requirement_files(definition, files, &base)?;
+    // The subject is the project: its manifest, a lockfile or its requirements files. Its anchor is whichever of them
+    // this revision has, else the manifest, so a revision without the project (before it was added) is absent and has no
+    // packages, and one lockfile's absence beside another's isn't a missing input.
+    let anchor = if present.contains(manifest_path.as_str()) {
+        manifest_path.clone()
+    } else if let Some(name) = lockfiles.first() {
+        format!("{base}{name}")
+    } else {
+        requirement_files.first().cloned().unwrap_or_else(|| manifest_path.clone())
+    };
+    if !cx.subject_exists(&anchor)? {
+        return Ok(extraction("graph/v0", vec![], vec![], None));
+    }
     let manifest = match read(&manifest_path)? {
         Some(text) => Some(Manifest {
             document: lockfile::toml(&text, &manifest_path)?,
@@ -145,15 +163,6 @@ pub fn collect(cx: &Context) -> Result<Value> {
         }),
         None => None,
     };
-    let lockfiles: Vec<&str> = LOCKFILES
-        .into_iter()
-        .filter(|name| present.contains(format!("{base}{name}").as_str()))
-        .collect();
-    let requirement_files = requirement_files(definition, files, &base)?;
-    // A revision without the project (before it was added) has no packages.
-    if manifest.is_none() && lockfiles.is_empty() && requirement_files.is_empty() {
-        return Ok(extraction("graph/v0", vec![], vec![], None));
-    }
     let manager = manager(definition, manifest.as_ref(), &lockfiles, !requirement_files.is_empty())?;
     let mut projects = projects(cx, files, &base, manifest.as_ref())?;
     let lockfile = match manager {

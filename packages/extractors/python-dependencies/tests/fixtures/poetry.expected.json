@@ -312,6 +312,7 @@
     "manager": "poetry",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

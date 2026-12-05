@@ -20,7 +20,9 @@ fn fixture(name: &str) -> PathBuf {
 fn extract(root: &Path, inputs: Value) -> anyhow::Result<Value> {
     let files = repository_files(root).unwrap();
     let definition = json!({"id":"python","extractor":"python-dependencies","inputs":inputs});
-    collect(&testing::context(root, definition).with_files(files))
+    // As `serve` runs it: `finish` adds the missing inputs and the subject's presence.
+    let cx = testing::context(root, definition).with_files(files);
+    cx.finish(collect(&cx)?)
 }
 
 fn manager(name: &str) -> Value {
@@ -203,7 +205,24 @@ fn a_revision_without_a_python_project_has_no_packages() {
     let root = scratch("empty", &[("README.md", "nothing here\n")]);
     let extraction = extract(&root, json!({})).unwrap();
     assert_eq!(extraction["entities"], json!([]));
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["missingInputs"], json!(["pyproject.toml"]));
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_project_is_present_through_whichever_file_anchors_it() {
+    for (name, file, text) in [
+        ("anchor-manifest", "pyproject.toml", "[project]\nname = \"app\"\n"),
+        ("anchor-lockfile", "poetry.lock", "[metadata]\nlock-version = \"2.1\"\n"),
+        ("anchor-requirements", "requirements.txt", "attrs==24.2.0\n"),
+    ] {
+        let root = scratch(name, &[(file, text)]);
+        let extraction = extract(&root, json!({})).unwrap();
+        assert_eq!(extraction["presence"], "present", "{file}");
+        assert!(extraction.get("missingInputs").is_none(), "{file}: {}", extraction["missingInputs"]);
+        let _ = fs::remove_dir_all(&root);
+    }
 }
 
 #[test]

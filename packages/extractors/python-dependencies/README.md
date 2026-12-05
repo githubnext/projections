@@ -24,8 +24,10 @@ not require `--trust`.
 | `manager` | `uv`, `poetry`, `pdm` or `requirements`, overriding detection. |
 | `requirements` | Requirements files (globs) relative to the root. Default every `requirements*.txt` in the root and `requirements/*.txt`. |
 
-A revision without a `pyproject.toml`, a lockfile or requirements files at the
-root (before the project was added) has no packages.
+The project's subject is the `pyproject.toml`, a lockfile or the requirements
+files at the root, whichever the revision has. A revision with none of them
+(before the project was added) has no packages, its `presence` is `absent` and
+`pyproject.toml` is its missing input; otherwise its `presence` is `present`.
 
 ## Manager
 

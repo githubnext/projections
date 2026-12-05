@@ -475,6 +475,7 @@
     "manager": "uv",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

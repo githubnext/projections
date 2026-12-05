@@ -269,7 +269,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         match &report.renderer_package {
             _ if report.renderer.is_none() => (),
             scaffold::PackageSource::Release => text.push_str(&format!(
-                "\nThe renderer installs @githubnext/projections from this CLI's release, {}. If you can't download release assets, build it from a Git submodule instead; see projections help init.\n",
+                "\nThe renderer installs @githubnext/projections-sdk from this CLI's release, {}. If you can't download release assets, build it from a Git submodule instead; see projections help init.\n",
                 scaffold::release_tarball(env!("CARGO_PKG_VERSION"))
             )),
             scaffold::PackageSource::Directory => (),
@@ -279,7 +279,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
                     .nth(3)
                     .map_or_else(String::new, |path| path.display().to_string());
                 text.push_str(&format!(
-                    "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs @githubnext/projections from the tarball packed there ({specifier}), not from npm.\n"
+                    "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs @githubnext/projections-sdk from the tarball packed there ({specifier}), not from npm.\n"
                 ));
                 if !tarball.is_file() {
                     text.push_str(&format!(
@@ -358,7 +358,11 @@ pub fn extractor(command: Extractor) -> Result<()> {
     match command {
         Extractor::List { json } => {
             if json {
-                return output(&catalog, None, 32 * 1024 * 1024);
+                return output(
+                    &json!({"format": "projections.extractors", "version": 0, "extractors": extractors}),
+                    None,
+                    32 * 1024 * 1024,
+                );
             }
             let width = extractors
                 .iter()
@@ -389,7 +393,12 @@ pub fn extractor(command: Extractor) -> Result<()> {
                 .find(|descriptor| descriptor["id"] == id.as_str())
                 .with_context(|| format!("No built-in extractor {id}; projections extractor list shows them"))?;
             if json {
-                return output(descriptor, None, 1024 * 1024);
+                let mut document = json!({"format": "projections.extractor", "version": 0});
+                document
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(descriptor.as_object().cloned().unwrap_or_default());
+                return output(&document, None, 1024 * 1024);
             }
             let mut text = format!(
                 "{} [{id}]\n{}\n\nSchema: {}\nRenderer: {}\nRuns repository code: {}\nNeeds: {}\n",

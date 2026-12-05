@@ -22,10 +22,12 @@ pub(super) struct Tsconfig {
     composite: Option<bool>,
     /// The tsconfig files it references.
     pub references: Vec<String>,
+    /// The module specifiers its `compilerOptions.paths` maps (`@acme/core`, `@acme/core/*`).
+    pub paths: Vec<String>,
 }
 
 /// `text` without comments and trailing commas, parsed: tsconfig files are JSON with both.
-pub(super) fn jsonc(text: &str) -> Option<Value> {
+pub(crate) fn jsonc(text: &str) -> Option<Value> {
     let mut plain = String::with_capacity(text.len());
     let mut characters = text.chars().peekable();
     let mut string = false;
@@ -99,7 +101,7 @@ impl Tsconfig {
     }
 
     fn read_at(project: &Path, path: &str, depth: usize) -> Option<Self> {
-        let value = jsonc(&std::fs::read_to_string(project.join(path)).ok()?)?;
+        let value = jsonc(&super::json_text(&project.join(path))?)?;
         let directory = parent(path);
         let resolve = |items: Vec<String>| items.iter().filter_map(|item| join(directory, item)).collect::<Vec<_>>();
         let mut config = Self::default();
@@ -126,6 +128,9 @@ impl Tsconfig {
         config.declaration_dir = option("declarationDir").or(config.declaration_dir);
         config.root_dir = option("rootDir").or(config.root_dir);
         config.composite = value["compilerOptions"]["composite"].as_bool().or(config.composite);
+        if let Some(paths) = value["compilerOptions"]["paths"].as_object() {
+            config.paths = paths.keys().cloned().collect();
+        }
         config.references = value["references"]
             .as_array()
             .into_iter()
@@ -151,6 +156,9 @@ impl Tsconfig {
         self.declaration_dir = base.declaration_dir.or(self.declaration_dir.take());
         self.root_dir = base.root_dir.or(self.root_dir.take());
         self.composite = base.composite.or(self.composite.take());
+        if !base.paths.is_empty() {
+            self.paths = base.paths;
+        }
     }
 
     /// Whether its `include` names a directory called one of `names` (`test`, `scripts`), which the files explore

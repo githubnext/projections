@@ -111,12 +111,12 @@ projections validate /tmp/services.extraction.json
   For an existing projection, only the requested parts are added and only their
   definition fields are updated. Calling it without `ID` writes only the skill.
   It never overwrites existing projection files and never runs code. Because
-  `@githubnext/projections` isn't published to npm yet, custom renderers depend
-  on the tarball attached to this CLI's GitHub release by URL; setting
+  `@githubnext/projections-sdk` isn't published to npm yet, custom renderers
+  depend on the tarball attached to this CLI's GitHub release by URL; setting
   `PROJECTIONS_RENDERER_PACKAGES=DIR` installs it from an `npm pack` tarball in
   `DIR` (for instance, one built from a Git submodule), while a development
   build from a clone (`npm run tools -- install`) uses a `file:` reference to
-  `dist/dogfood/githubnext-projections.tgz`.
+  `dist/dogfood/githubnext-projections-sdk.tgz`.
 - `check [-p ID]...` verifies projections end to end (all projections defined in
   the working tree by default). It confirms that the definition is valid, the
   working tree extracts cleanly, and a rerun produces the same extraction up to
@@ -305,12 +305,19 @@ counts, and each step in order with its changes (`Added`, `Removed`, `Changed`,
 
 Pass `--json` to print the structured document instead: `projections.extraction`
 (version 0), `projections.comparison` (version 0), or—for `--all` and
-`bookmark run`—`projections.batch` (version 0). Pass `--output FILE` to write
-that JSON to a new file (never overwriting an existing one), pretty-printed with
-two-space indentation (falling back to compact JSON only if needed to fit the
-size limits) and printing nothing to stdout. Comparison documents include
-definition notices in `notices` (omitted when empty), as do batch items; in JSON
-modes, notices are also echoed to stderr as `projections: note: ...`.
+`bookmark run`—`projections.batch` (version 0). Every command's `--json`
+document names its kind in `format` and its version in `version`, and has a
+published schema: the saved documents' and, for the rest,
+`https://schemas.projections.githubnext.com/cli/<name>/v0.json` (see
+[the schema reference](../reference/schemas/README.md)). The exceptions are
+`validate --json`, whose `format` names the validated document, and a `view`
+command the viewer refused, which prints `{"error": …}`. Pass `--output FILE` to
+write that JSON to a new file (never overwriting an existing one),
+pretty-printed with two-space indentation (falling back to compact JSON only if
+needed to fit the size limits) and printing nothing to stdout. Comparison
+documents include definition notices in `notices` (omitted when empty), as do
+batch items; in JSON modes, notices are also echoed to stderr as
+`projections: note: ...`.
 
 If a declared input (a file, folder, or glob named in a built-in's `inputs`)
 does not exist at a revision, the built-in produces an empty extraction and

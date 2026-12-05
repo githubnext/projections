@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/sweep/v0.json",
+  "title": "CLI sweep",
+  "description": "Each candidate and adopted projection tried on recent changes (`projections explore --sweep --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "changes", "projections", "cells", "notes"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.sweep"},
+    "version": {"type": "number", "const": 0},
+    "changes": {"type": "array", "items": {"$ref": "#/$defs/change"}},
+    "projections": {"type": "array", "items": {"$ref": "#/$defs/projection"}},
+    "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
+    "notes": {"type": "array", "items": {"$ref": "#/$defs/note"}}
+  },
+  "$defs": {
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["before", "after", "title", "number", "kind", "date"],
+      "properties": {
+        "before": {"type": "string"},
+        "after": {"type": "string"},
+        "title": {"type": "string"},
+        "number": {
+          "description": "The pull request number its message names, if any.",
+          "anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]
+        },
+        "kind": {"description": "A merge commit, or a first-parent commit.", "enum": ["merge", "commit"]},
+        "date": {"description": "The commit's date, ISO 8601.", "type": "string"}
+      }
+    },
+    "projectionStatus": {"enum": ["ready", "trust", "failed"]},
+    "projection": {
+      "description": "One projection of the sweep, and its tally over the swept changes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "status"],
+      "properties": {
+        "projection": {
+          "description": "The projection, as given: a failed row keeps an ID that names no definition.",
+          "type": "string"
+        },
+        "status": {"$ref": "#/$defs/projectionStatus"},
+        "requiresTrust": {"type": "boolean"},
+        "error": {"description": "Why it was skipped or failed.", "type": "string"},
+        "signal": {
+          "description": "How useful its changes look, for a ready projection.",
+          "enum": ["rare", "steady", "unknown", "noisy", "quiet"]
+        },
+        "changed": {
+          "description": "Changes it showed a change on, besides version-only ones.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "versionOnly": {
+          "description": "Changes where only version strings moved.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "failed": {
+          "description": "Changes it failed on.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "cellStatus": {"enum": ["changed", "unchanged", "failed"]},
+    "cell": {
+      "description": "One projection on one change: its comparison counts, or why it failed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "before", "after", "status"],
+      "properties": {
+        "projection": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "before": {"type": "string"},
+        "after": {"type": "string"},
+        "status": {"$ref": "#/$defs/cellStatus"},
+        "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "steps": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "counts": {
+          "description": "Changes by status (`added`, `removed`, `modified`, …).",
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+        },
+        "items": {
+          "description": "The items the comparison's picture draws: those of either side, each once.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "versionOnly": {
+          "description": "Changed, but only version strings moved (a dependency or action bump).",
+          "type": "boolean",
+          "const": true
+        },
+        "error": {"type": "string"},
+        "stderr": {"description": "The end of a failed extractor's stderr.", "type": "string"}
+      }
+    },
+    "note": {"type": "string"}
+  }
+}

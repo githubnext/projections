@@ -75,10 +75,11 @@ details. CI verifies that every `$id` and `$ref` points to the schemas host and
 that the published set is complete.
 
 TypeScript types for every document are available publicly from
-`@githubnext/projections/schemas` (see [Packages](contracts/packages.md)). These
-are the static types of the TypeBox definitions that generate the schemas, while
-the source definitions and generated `packages/schemas/<name>/v<version>.json`
-files stay in this repository's internal `packages/schemas/` workspace.
+`@githubnext/projections-sdk/schemas` (see [Packages](contracts/packages.md)).
+These are the static types of the TypeBox definitions that generate the schemas,
+while the source definitions and generated
+`packages/schemas/<name>/v<version>.json` files stay in this repository's
+internal `packages/schemas/` workspace.
 
 Editors backed by [SchemaStore](https://www.schemastore.org) match schemas by
 file path. Once the URLs are public, a catalog entry for projection definitions
@@ -121,7 +122,11 @@ the runtime validator together, so a hand-written type never stands in for a
 checked one.
 
 - **Published contracts** (`src/typebox`): the versioned documents listed above,
-  along with their `$id`s and reference pages.
+  along with their `$id`s and reference pages. They include every document the
+  CLI prints with `--json` or writes with `--output` (`cli/<name>/v0.json`, such
+  as `cli/sweep/v0.json` for `projections.sweep`), and
+  `packages/cli/test/json-output.test.mjs` validates the CLI's real output
+  against them, so a document's shape changes only with its schema.
 - **The local runner's API** (`src/runner`, exported as
   `@githubnext/projections-schemas/runner`): the responses from the Inspector
   service (`projections view` and [`serve --stdio`](runner/stdio-backend.md))
@@ -203,7 +208,7 @@ Viewers render code spans in monospace and the surrounding prose in the body
 font (via the renderer kit's `Prose` component and the host's table and text
 views). Plain-text attributes like tooltips and accessible labels strip the
 backtick markers using `plainProse`, while plain-text outputs like the CLI's
-text view keep them. `@githubnext/projections/schemas` exports `proseSpans`,
+text view keep them. `@githubnext/projections-sdk/schemas` exports `proseSpans`,
 `plainProse`, and `codeSpan` (which escapes a string into a single span).
 
 ## Trust

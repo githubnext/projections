@@ -129,7 +129,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     'Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off.',
   'status-text':
     'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
-  'quiet-endpoints': "At both endpoints, with the host's default highlighting, no entity shows status text.",
+  'quiet-endpoints':
+    "At both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless its own ID, label or data holds the word, as a route /Movies/Added does.",
   'content-top':
     "The renderer draws no header of its own (the host shows the title, schema and counts): its first entity, canvas or marked content region (data-projections-content) starts within the stage padding of the frame top (the host's stage-inset, else 12 px, or its stage-inset-top where that is more), at full and phone width. A zoomable canvas (a scroll container marked data-zoom) counts as a whole, since it opens fitted (or at the text floor) and centres what it draws.",
   'stage-insets':

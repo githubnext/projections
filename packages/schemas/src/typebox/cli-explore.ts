@@ -1,0 +1,196 @@
+// The documents `projections explore` and `projections adopt` print: candidates, sweeps and what adopt writes.
+import Type from 'typebox'
+import {Count, Document, Nullable, Sha256Digest} from './cli-common.js'
+import {DefinitionSchema, Identifier} from './definition.js'
+import {annotated, Closed, define, Dictionary} from './support.js'
+
+// Explore --------------------------------------------------------------------------------------------------------
+
+/** Something a candidate needs before it can run, such as an install. */
+export const CandidateNeedSchema = define(
+  'cli/explore',
+  'need',
+  Closed({kind: Type.Enum(['configuration', 'install']), message: Type.String()}),
+)
+
+/** The JSON Schema of one explore candidate, `cli/explore#/$defs/candidate`: a built-in projection that applies, as a trial definition. */
+export const CandidateSchema = define(
+  'cli/explore',
+  'candidate',
+  Closed(
+    {
+      id: Identifier,
+      title: Type.String(),
+      description: Type.String(),
+      extractor: Identifier,
+      schema: Type.String({description: 'The domain schema its extractions use, such as `graph/v0`.'}),
+      renderer: Type.String(),
+      requiresTrust: Type.Boolean(),
+      basis: Closed(
+        {
+          pattern: Type.Optional(Type.String({description: 'The detection pattern that matched; absent for a candidate named by ID.'})),
+          named: Type.Optional(Type.Literal(true, {description: '`adopt` named the built-in extractor; explore did not propose it.'})),
+          count: Count,
+          examples: Type.Array(Type.String()),
+          file: Type.Optional(Type.String({description: 'The one file or manifest a per-file candidate reads.'})),
+          skipped: Type.Optional(annotated(Count, {description: 'Files `.gitattributes` marks vendored or generated.'})),
+          crates: Type.Optional(annotated(Count, {description: "The Rust workspace's crates."})),
+        },
+        {description: 'Why it was proposed: the detection pattern that matched, how many files and the first few.'},
+      ),
+      adopted: Nullable(Type.String(), {description: 'The authored definition that already uses it, if any.'}),
+      definition: DefinitionSchema,
+      needs: Type.Optional(Type.Array(CandidateNeedSchema)),
+    },
+    {description: 'A built-in projection that applies to the repository, as a trial definition.'},
+  ),
+)
+
+/** The JSON Schema of `projections.explore`, what `projections explore --list --json` prints. */
+export const CliExploreSchema = define(
+  'cli/explore',
+  undefined,
+  Document(
+    'projections.explore',
+    {candidates: Type.Array(CandidateSchema)},
+    {description: 'The built-in projections that apply to the repository (`projections explore --list --json`).'},
+  ),
+)
+
+// Sweep ----------------------------------------------------------------------------------------------------------
+
+/** The JSON Schema of a swept change, `cli/sweep#/$defs/change`: a revision compared with the one before it. */
+export const SweepChangeSchema = define(
+  'cli/sweep',
+  'change',
+  Closed({
+    before: Type.String(),
+    after: Type.String(),
+    title: Type.String(),
+    number: Nullable(Count, {description: 'The pull request number its message names, if any.'}),
+    kind: Type.Enum(['merge', 'commit'], {description: 'A merge commit, or a first-parent commit.'}),
+    date: Type.String({description: "The commit's date, ISO 8601."}),
+  }),
+)
+
+/** Whether a projection could be swept: `ready`, skipped because it needs `--trust`, or failed to prepare. */
+export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed']))
+
+/**
+ * The JSON Schema of one swept projection, `cli/sweep#/$defs/projection`: its status and, once ready, its tally over
+ * the cells. Rows are ranked best signal first. A streamed sweep prints one of these per projection.
+ */
+export const SweepProjectionSchema = define(
+  'cli/sweep',
+  'projection',
+  Closed(
+    {
+      projection: Type.String({description: 'The projection, as given: a failed row keeps an ID that names no definition.'}),
+      status: SweepProjectionStatusSchema,
+      requiresTrust: Type.Optional(Type.Boolean()),
+      error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
+      signal: Type.Optional(
+        Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet'], {description: 'How useful its changes look, for a ready projection.'}),
+      ),
+      changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
+      versionOnly: Type.Optional(annotated(Count, {description: 'Changes where only version strings moved.'})),
+      failed: Type.Optional(annotated(Count, {description: 'Changes it failed on.'})),
+    },
+    {description: 'One projection of the sweep, and its tally over the swept changes.'},
+  ),
+)
+
+/** A sweep cell's outcome. */
+export const SweepCellStatusSchema = define('cli/sweep', 'cellStatus', Type.Enum(['changed', 'unchanged', 'failed']))
+
+/** The JSON Schema of one sweep cell, `cli/sweep#/$defs/cell`: one projection on one change. */
+export const SweepCellSchema = define(
+  'cli/sweep',
+  'cell',
+  Closed(
+    {
+      projection: Identifier,
+      before: Type.String(),
+      after: Type.String(),
+      status: SweepCellStatusSchema,
+      changes: Type.Optional(Count),
+      steps: Type.Optional(Count),
+      counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
+      items: Type.Optional(annotated(Count, {description: "The items the comparison's picture draws: those of either side, each once."})),
+      versionOnly: Type.Optional(
+        Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
+      ),
+      error: Type.Optional(Type.String()),
+      stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
+    },
+    {description: 'One projection on one change: its comparison counts, or why it failed.'},
+  ),
+)
+
+/** Something about the sweep as a whole, such as a shallow clone's missing history. */
+export const SweepNoteSchema = define('cli/sweep', 'note', Type.String())
+
+/** The JSON Schema of `projections.sweep`, what `projections explore --sweep --json` prints. */
+export const CliSweepSchema = define(
+  'cli/sweep',
+  undefined,
+  Document(
+    'projections.sweep',
+    {
+      changes: Type.Array(SweepChangeSchema),
+      projections: Type.Array(SweepProjectionSchema),
+      cells: Type.Array(SweepCellSchema),
+      notes: Type.Array(SweepNoteSchema),
+    },
+    {description: 'Each candidate and adopted projection tried on recent changes (`projections explore --sweep --json`).'},
+  ),
+)
+
+// Adopt ----------------------------------------------------------------------------------------------------------
+
+/** Something about how adopt chose bookmarks, or why a projection has none. */
+export const AdoptNoteSchema = define('cli/adopt', 'note', Type.String())
+
+/** A change adopt passed over for a bookmark because its picture is too large to read, and which bound it exceeds. */
+export const AdoptSkipSchema = define(
+  'cli/adopt',
+  'skipped',
+  Closed({
+    projection: Identifier,
+    change: SweepChangeSchema,
+    changes: Count,
+    reason: Type.Enum(['changes', 'steps', 'items'], {
+      description:
+        'Which bound it exceeds: more changed items than adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+    }),
+    message: Type.String(),
+  }),
+)
+
+/** The JSON Schema of `projections.adopt`, what `projections adopt --json` prints. */
+export const CliAdoptSchema = define(
+  'cli/adopt',
+  undefined,
+  Document(
+    'projections.adopt',
+    {
+      files: Type.Array(
+        Closed({
+          path: Type.String(),
+          before: Nullable(Type.String(), {description: 'Its current content; `null` when it is absent.'}),
+          after: Type.String(),
+          created: Type.Boolean(),
+          changed: Type.Boolean(),
+        }),
+        {description: 'The definitions and the bookmarks file it writes, or would write.'},
+      ),
+      digest: annotated(Sha256Digest, {description: "The files' contents before, which a write must still find."}),
+      written: Type.Boolean({description: '`false` for `--dry-run`.'}),
+      adopted: Type.Array(Identifier),
+      bookmarked: Type.Array(Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema})),
+      skipped: Type.Array(AdoptSkipSchema, {description: 'Changes too large to read, which adopt did not bookmark.'}),
+      notes: Type.Array(AdoptNoteSchema),
+    },
+    {description: 'The definitions and bookmarks adopting projections writes (`projections adopt --json`).'},
+  ),
+)

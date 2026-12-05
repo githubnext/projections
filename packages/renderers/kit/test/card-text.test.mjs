@@ -29,15 +29,15 @@ const one = (fields = {}) => ({after: {id: 'a', kind: 'service', label: 'api', .
 test('a card is as wide as its text needs, between the narrowest and widest card', () => {
   // Short text: the narrowest card.
   assert.equal(graphCardWidth(one()), cardWidthRange.min)
-  // A label in monospace: 7.4 units a character at the default size, between 16-unit insets, rounded up to 4.
-  assert.equal(graphCardWidth(one({label: 'payments-gateway-v2'})), Math.ceil((32 + 19 * 7.4) / 4) * 4)
+  // A label in monospace: 7.5 units a character at the default size, between 16-unit insets, rounded up to 4.
+  assert.equal(graphCardWidth(one({label: 'payments-gateway-v2'})), Math.ceil((32 + 19 * 7.5) / 4) * 4)
   // A kind line with its note, and the detail at its right.
   const kindLine = () => ({text: 'Workspace', note: '+2'})
   const detail = () => '10.12.4'
   const width = graphCardWidth(one(), {kindLine, detail})
-  assert.equal(width, Math.ceil((32 + 9 * 6.6 + ' · +2'.length * 6.6 + 8 + 7 * 7.4) / 4) * 4)
+  assert.equal(width, Math.ceil((32 + 9 * 6.6 + ' · +2'.length * 6.6 + 8 + 7 * 7.5) / 4) * 4)
   // A file's text starts after its icon.
-  assert.equal(graphCardWidth({after: {id: 'f', kind: 'file', label: 'src/gateway.ts'}}), Math.ceil((40 + 14 * 7.4 + 16) / 4) * 4)
+  assert.equal(graphCardWidth({after: {id: 'f', kind: 'file', label: 'src/gateway.ts'}}), Math.ceil((40 + 14 * 7.5 + 16) / 4) * 4)
   // Longer text is cut at the widest card.
   assert.equal(graphCardWidth(one({label: 'x'.repeat(60)})), cardWidthRange.max)
   // A smaller type size needs less room: VS Code's 11 px over the default 12.
@@ -84,7 +84,7 @@ test('a label wraps after its dots onto as many lines as it may, on a card no wi
   assert.equal(wrappedLabelRoom(name, widest), widest)
   // So a card of long dotted names is narrower than the widest card, and one that may not wrap is the widest.
   const row = {after: {id: 'p', kind: 'package', label: name}}
-  assert.equal(graphCardWidth(row, {labelLines: 3}), Math.ceil((32 + 21 * 7.4) / 4) * 4)
+  assert.equal(graphCardWidth(row, {labelLines: 3}), Math.ceil((32 + 21 * 7.5) / 4) * 4)
   assert.equal(graphCardWidth(row), cardWidthRange.max)
   // A file's path stays on one line.
   const file = {after: {id: 'f', kind: 'file', label: `src/${'nested/'.repeat(6)}gateway.ts`}}
@@ -141,7 +141,7 @@ test('badges wrap into rows within the card, a lone overlong one ends in an elli
     ],
   )
   assert.equal(toned[0].width, Math.round(6 * 7 * 1e6) / 1e6 + 2 * badgeMetrics.inset + badgeMetrics.icon + badgeMetrics.iconGap)
-  assert.equal(toned[2].width, 3 * 7.4)
+  assert.equal(toned[2].width, 3 * 7.5)
   // A card with two rows of badges is laid out two rows taller in every frame of a transition.
   const doc = tags =>
     extraction('graph/v0', [entity('a', 'service', {data: {tags}}), entity('b', 'service')], [relationship('r', 'a', 'b', 'calls')])

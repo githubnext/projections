@@ -1,37 +1,38 @@
 # Packages
 
 The first open-source release ships the CLI, the VS Code extension, and the
-GitHub Action, along with a single npm package—**`@githubnext/projections`**—for
-developers building custom renderers.
+GitHub Action, along with a single npm
+package—**`@githubnext/projections-sdk`**—for developers building custom
+renderers.
 
 > [!NOTE]
 > **Decided: a release asset, not npm, at first.** Because npm publishing is
 > still awaiting security approval, the npm publishing workflow remains inert
 > (see [npm publishing](../maintainers/npm-publishing.md)). In the meantime,
 > every GitHub release attaches the packed tarball,
-> `githubnext-projections-<version>.tgz`, alongside the CLI executables with a
-> `.sha256` checksum and a build provenance attestation. Renderers depend on it
-> by URL
-> (`https://github.com/githubnext/projections/releases/download/v<version>/githubnext-projections-<version>.tgz`),
+> `githubnext-projections-sdk-<version>.tgz`, alongside the CLI executables with
+> a `.sha256` checksum and a build provenance attestation. Renderers depend on
+> it by URL
+> (`https://github.com/githubnext/projections/releases/download/v<version>/githubnext-projections-sdk-<version>.tgz`),
 > which `projections init --renderer custom` writes automatically. If your
 > environment cannot download release assets, you can add this repository as a
 > Git submodule and build and pack the tarball locally.
-> [Install @githubnext/projections](../guides/develop-a-renderer.md#install-githubnextprojections)
+> [Install @githubnext/projections-sdk](../guides/develop-a-renderer.md#install-githubnextprojections-sdk)
 > walks through both approaches.
 
-Here is what each entry point in `@githubnext/projections` exports:
+Here is what each entry point in `@githubnext/projections-sdk` exports:
 
 <!-- prettier-ignore -->
 | Entry | Contents |
 |---|---|
-| `@githubnext/projections/kit` | The renderer kit's framework-free half: the comparison model, step timeline and staged motion, graph layout, diff mode, change status, colors and presentation helpers. Neither it nor anything it loads imports React |
-| `@githubnext/projections/kit/react` | The renderer kit's React half, the default way to write a renderer: the shell (`mountRenderer`), graph canvas, components and hooks |
-| `@githubnext/projections/kit/base.css` and `/kit/react.css` | The kit's plain CSS: `base.css`, the shared look for any renderer, and `react.css`, `base.css` plus the React components' rules |
-| `@githubnext/projections/renderer` and `/renderer/icons.css` | The renderer SDK: the [frame protocol](renderer-frames.md) client, presentation and interpolation helpers, interactions, rings and languages, and the icon tokens. It imports no React |
-| `@githubnext/projections/renderer/react` | The renderer SDK's React hooks (`useRenderer`, `useInteractions`) |
-| `@githubnext/projections/vite` | The renderer build (Node) |
-| `@githubnext/projections/testing` | The built-in renderer checks and Playwright fixtures (Node; loads Playwright) |
-| `@githubnext/projections/schemas` | The document types |
+| `@githubnext/projections-sdk/kit` | The renderer kit's framework-free half: the comparison model, step timeline and staged motion, graph layout, diff mode, change status, colors and presentation helpers. Neither it nor anything it loads imports React |
+| `@githubnext/projections-sdk/kit/react` | The renderer kit's React half, the default way to write a renderer: the shell (`mountRenderer`), graph canvas, components and hooks |
+| `@githubnext/projections-sdk/kit/base.css` and `/kit/react.css` | The kit's plain CSS: `base.css`, the shared look for any renderer, and `react.css`, `base.css` plus the React components' rules |
+| `@githubnext/projections-sdk/renderer` and `/renderer/icons.css` | The renderer SDK: the [frame protocol](renderer-frames.md) client, presentation and interpolation helpers, interactions, rings and languages, and the icon tokens. It imports no React |
+| `@githubnext/projections-sdk/renderer/react` | The renderer SDK's React hooks (`useRenderer`, `useInteractions`) |
+| `@githubnext/projections-sdk/vite` | The renderer build (Node) |
+| `@githubnext/projections-sdk/testing` | The built-in renderer checks and Playwright fixtures (Node; loads Playwright) |
+| `@githubnext/projections-sdk/schemas` | The document types |
 
 - **Why one package.** Authors—mostly of custom renderers—only need to install a
   single dependency at a single version. Running

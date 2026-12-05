@@ -430,3 +430,13 @@ fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
     assert_eq!(changes[0].number, Some(7156));
     assert_eq!(changes[0].title, "Fix the layer switcher");
 }
+
+#[test]
+fn a_picture_draws_the_items_of_either_side_once() {
+    let comparison = json!({
+        "before": {"extraction": {"entities": [{"id": "a"}, {"id": "b"}], "relationships": [{"id": "a"}]}},
+        "after": {"extraction": {"entities": [{"id": "b"}, {"id": "c"}], "relationships": [], "meta": "x"}},
+    });
+    assert_eq!(super::run::drawn(&comparison), 4);
+    assert_eq!(super::run::drawn(&json!({})), 0);
+}

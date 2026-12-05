@@ -35,6 +35,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         handle: tokio::runtime::Handle::current(),
         browser: request.browser,
         transport: Default::default(),
+        sandbox: crate::browser::Sandbox::from_environment(),
         theme: request.theme,
         transparent: false,
         width: request.width,

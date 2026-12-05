@@ -128,6 +128,7 @@ projections check [OPTIONS]
 | `--scenario <ID>` | Run the renderer checks on this scenario only, for the one projection: `working-tree`, `head` (HEAD → working tree) or a scenario of its renderer package's scenarios.json. Naming only scenarios.json ones skips extracting and comparing, for a fast loop on renderer changes. Repeat it for several. Default: every scenario. Repeatable. |
 | `--only <CHECK>` | Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several. Default: every check. Repeatable. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
+| `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
 | `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: `120`. |
 | `--update` | Write or rewrite the snapshots of comparator tests (never their expectations). |
 | `--coverage` | Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are. |
@@ -253,6 +254,7 @@ projections show [OPTIONS] [REVISION]
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
+| `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
 | `--timeout <SECONDS>` | Seconds the renderer may take to finish painting. Default: 60, and more for large extractions. |
 | `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
@@ -507,6 +509,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
+| `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
 | `--timeout <SECONDS>` | Seconds the renderer may take to finish painting. Default: 60, and more for large extractions. |
 | `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |

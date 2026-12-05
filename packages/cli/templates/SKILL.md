@@ -226,7 +226,8 @@ adopt.
 5. **Adopt** what they chose: the `adopt` tool, or `projections adopt
    <id>... --dry-run`, previews the files, then `projections adopt <id>...`
    writes each definition (never over a file) and bookmarks the pull requests
-   it changed most on; `projections bookmark run` replays them.
+   it changed most on, passing over any too large to read (its `skipped` says
+   which and why); `projections bookmark run` replays them.
 6. **Show** them each adopted projection in the viewer ([Show the
    person](#show-the-person)) on the pull request it says the most about (a
    bookmark adopt wrote, as the choice `bookmark:<id>`; `projections bookmark

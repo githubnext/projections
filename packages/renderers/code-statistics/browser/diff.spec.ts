@@ -59,7 +59,15 @@ for (const scenario of ['gateway', 'languages']) {
         expect(overflow, `${colorMode}: no sideways overflow`).toBeLessThanOrEqual(1)
         if (shots && info.project.name.startsWith('chromium')) {
           mkdirSync(shots, {recursive: true})
-          await page.waitForTimeout(200)
+          // Its fonts are in and it has painted since.
+          await frame.locator('body').evaluate(async () => {
+            await document.fonts.ready
+            await new Promise<void>(resolve => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => resolve())
+              })
+            })
+          })
           const width = page.viewportSize()?.width
           await frame.locator('body').screenshot({path: `${shots}/code-statistics-${scenario}-${form}-${colorMode}-${width}.png`})
         }

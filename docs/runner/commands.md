@@ -83,8 +83,15 @@ projections validate /tmp/services.extraction.json
   changes where each moved the most to `.projections-bookmarks.json`. It finds
   them by sweeping `--last N` changes (spread across `--since` when given),
   defaulting to the latest `explore --sweep` range or the last 20, and writes
-  the sweep's progress to standard error as `explore --sweep` does. Pass
-  `--dry-run` to preview the files without writing them.
+  the sweep's progress to standard error as `explore --sweep` does. It skips a
+  change too large to read and bookmarks the next most changed instead: one that
+  changed more than 200 items, or whose picture would have more steps than a
+  renderer may declare (`rendererLimits.steps`, 1,000) or draw more items than a
+  host can filter (`rendererLimits.filterIds`, 20,000). Each skipped change is
+  reported on standard error and, with `--json`, in `skipped` as
+  `{projection, change, changes, reason, message}`, where `reason` is `changes`,
+  `steps` or `items`. Pass `--dry-run` to preview the files without writing
+  them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,
@@ -403,10 +410,21 @@ match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `msedge.exe` on Windows), and finally standard install paths
 (`/Applications/*.app` on macOS, Program Files and local AppData on Windows,
 `/opt/google/chrome` on Linux). If none is found, the command fails and mentions
-`--browser`. GitHub-hosted runners include Chrome out of the box. Because the
-CLI never disables the browser's sandbox, Chrome will refuse to launch as root
-(such as inside a container)—run the command as a regular user.
-`projections doctor` warns if run as root.
+`--browser`. GitHub-hosted runners include Chrome out of the box.
+
+**Running as root.** The browser keeps its sandbox unless you turn it off, and
+Chrome refuses to launch as root (such as inside a container) with its sandbox
+on. Run the command as a regular user where you can. Where you can't, opt in
+with `--browser-no-sandbox` (on `check` and on `--png`) or by setting
+`PROJECTIONS_BROWSER_NO_SANDBOX=1`, which every command that starts a browser
+reads, including `serve` and the MCP server. The CLI never turns the sandbox off
+on its own, and prints a warning when it does. The trade-off: with the sandbox
+off, a custom renderer from the repository still runs in its sandboxed frame,
+but without the browser's process isolation, so a renderer that exploits a
+browser bug reaches the machine with the rights of the user running projections
+(root, here). Turn it off only where the container or virtual machine is itself
+the isolation, and pair it with `--trust` only for code you have reviewed.
+`projections doctor` warns if run as root, or when the variable is set.
 
 The browser launches with a clean temporary profile, no extensions, sync,
 first-run UI, or background networking, and blocks DNS resolution for every host

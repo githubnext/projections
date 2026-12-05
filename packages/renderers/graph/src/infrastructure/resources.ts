@@ -1,6 +1,6 @@
 // How infrastructure resources read on their cards: planned actions, resource types and attribute changes.
 import type {Entity} from '@githubnext/projections-schemas'
-import {type FieldLine, type StatusPart, type TransitionNode, fieldLines} from '@githubnext/projections-renderer-kit'
+import {type ComparisonModel, type FieldLine, type StatusPart, type TransitionNode, fieldLines} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 
 /**
@@ -13,6 +13,15 @@ export const boundaryKinds = ['module', 'resource-group', 'resource'] as const
 function field(entity: Entity | undefined, name: string): string | undefined {
   const value = entity?.data?.[name]
   return typeof value === 'string' ? value : undefined
+}
+
+/**
+ * Whether the model presents a deployment's plan. An extraction of what configuration declares says so with
+ * `metadata.planned: false` (`terraform-modules`): its changes are edits to the code, not actions on infrastructure,
+ * so they keep the plain words (Added, Removed, Modified) and the summary bar states no plan.
+ */
+export function presentsPlan(model: Pick<ComparisonModel, 'before' | 'after'>): boolean {
+  return ![model.before, model.after].some(extraction => extraction.metadata?.planned === false)
 }
 
 export function plannedAction(entity: Entity | undefined): string | undefined {

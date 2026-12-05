@@ -2,11 +2,11 @@
 
 use std::path::Path;
 
-use super::Transport;
+use super::{Sandbox, Transport};
 
-/// Chrome switches for a quiet, deterministic, offline headless browser.
-pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height: u32, scale: f64) -> Vec<String> {
-    vec![
+/// Chrome switches for a quiet, deterministic, offline headless browser, with its sandbox unless `sandbox` is off.
+pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height: u32, scale: f64, sandbox: Sandbox) -> Vec<String> {
+    let mut arguments = vec![
         "--headless=new".to_owned(),
         format!("--user-data-dir={}", profile.display()),
         match transport {
@@ -57,6 +57,10 @@ pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height
         "--hide-scrollbars".to_owned(),
         "--lang=en-US".to_owned(),
         "--accept-lang=en-US".to_owned(),
-        "about:blank".to_owned(),
-    ]
+    ];
+    if sandbox == Sandbox::Off {
+        arguments.push("--no-sandbox".to_owned());
+    }
+    arguments.push("about:blank".to_owned());
+    arguments
 }

@@ -13,15 +13,17 @@ are added or removed, and which types, defaults, or nullability rules changed.
 - Drawn by default with: [`database`](../renderers/database.md)
 - Needs `--trust`: No (`none`)
 - Suggested when the repository has: `db/schema.rb`, `**/db/schema.rb`,
-  `db/*_schema.rb`, `**/db/*_schema.rb`
+  `db/*_schema.rb`, `**/db/*_schema.rb`, `db/structure.sql`,
+  `**/db/structure.sql`, `db/*_structure.sql`, `**/db/*_structure.sql`
 
 <!-- end generated: facts -->
 
 ## When to use it
 
 Use this extractor in any Rails app that keeps `db/schema.rb` (Active Record's
-default `schema_format`) so you can review migrations as an entity-relationship
-diagram instead of piecing together migration files and a noisy schema dump.
+default `schema_format`) or `db/structure.sql` (`schema_format = :sql`) so you
+can review migrations as an entity-relationship diagram instead of piecing
+together migration files and a noisy schema dump.
 
 Because Projections parses the file directly, it needs no Ruby, no Bundler or
 gems, no database connection, and no `--trust`. It runs quickly, works safely on
@@ -37,14 +39,21 @@ side.
 
 ## What it reads
 
-By default, the extractor finds your application's `db/schema.rb` along with any
-multi-database schema files beside it (`db/<database>_schema.rb`, such as
+By default, the extractor finds your application's `db/schema.rb` or
+`db/structure.sql` along with any multi-database schema files beside it
+(`db/<database>_schema.rb` or `db/<database>_structure.sql`, such as
 `db/queue_schema.rb`), ignoring engine dummy apps under `test/` or `spec/`. You
 can override discovery with `schema` for a single file or `schemas` for a list
 (when both are set, `schemas` wins). If a repository contains more than one
 Rails application, it asks you to pick one with `schema`.
 
-From those files, it extracts:
+When a database has both `schema.rb` and `structure.sql`, the extractor follows
+`config.active_record.schema_format` in `config/application.rb` if that file
+assigns `:sql` or `:ruby` unconditionally. Otherwise (no assignment, or one
+under a condition such as `= :sql unless ...` or inside an `if` block), it reads
+`schema.rb`.
+
+From `db/schema.rb`, it extracts:
 
 - `create_table` blocks, including every column (`t.string`, `t.jsonb`,
   `t.virtual`, `t.enum`, `t.references`, `t.timestamps`, `t.column`, and any
@@ -59,6 +68,32 @@ From those files, it extracts:
   default foreign key columns match Rails (for instance,
   `add_foreign_key "pots", "cacti"` resolves to `cactus_id`).
 
+From `db/structure.sql`, it extracts the same declarations from the dump's SQL,
+parsed with [sqlparser](https://crates.io/crates/sqlparser) in the PostgreSQL,
+MySQL, or SQLite dialect the dump shows:
+
+- `CREATE TABLE` with each column's type, `NOT NULL`, `DEFAULT`, generated
+  columns, and inline `PRIMARY KEY`, `UNIQUE`, `CHECK`, `FOREIGN KEY`, and MySQL
+  `KEY`/`FULLTEXT KEY` definitions.
+- `CREATE INDEX` and `CREATE UNIQUE INDEX`, with their method, order, operator
+  class, `INCLUDE`, and `WHERE` clause.
+- `ALTER TABLE ... ADD CONSTRAINT` for primary keys, unique, check, exclusion,
+  and foreign-key constraints (with `ON DELETE`, `ON UPDATE`, `DEFERRABLE`, and
+  `NOT VALID`), and `ALTER COLUMN ... SET DEFAULT`.
+- `CREATE TYPE ... AS ENUM`, `CREATE EXTENSION`, `COMMENT ON` tables, columns,
+  and indexes, `CREATE VIEW`, and `CREATE MATERIALIZED VIEW`.
+- The `schema_migrations` versions, whose latest is the schema's version.
+
+SQL types map to the Rails types `schema.rb` would show, so the two files of one
+schema produce the same entities: `character varying(120)` is `string(120)`,
+`timestamp(6) without time zone` is `datetime(6)`, a sequence-backed `integer`
+key is `serial`, and `'USD'::character varying` is the default `"USD"`.
+Expressions such as index predicates and checks are kept exactly as the dump
+writes them, which can add parentheses and casts compared with `schema.rb`.
+Rails' own `schema_migrations` and `ar_internal_metadata` tables are left out,
+as `schema.rb` leaves them out. The dump's session settings and the sequences
+behind serial columns are ignored.
+
 Each table becomes a `table` entity and each column a `column` entity whose
 `data.type` keeps the Rails type and size as written—such as `string(100)`,
 `decimal(10,2)`, `datetime(6)`, `string[]` for arrays, or the enum name for
@@ -67,8 +102,10 @@ with foreign keys recording their target table, columns, `on_delete`, and
 `on_update` behavior.
 
 Statements outside Active Record's schema DSL (such as `execute`, a plugin's
-`create_function`, or conditionals) aren't interpreted; instead they are
-recorded in `metadata.skipped` and surfaced as diagnostics. If a file lacks an
+`create_function`, or conditionals), and SQL statements the reader doesn't model
+or sqlparser can't parse (such as `CREATE FUNCTION` and `CREATE TRIGGER`),
+aren't interpreted; instead they are recorded in `metadata.skipped`, surfaced as
+diagnostics, and counted by kind in `metadata.limitations`. If a file lacks an
 `ActiveRecord::Schema.define` block or contains unbalanced Ruby, extraction
 fails with the file and line number.
 
@@ -79,13 +116,13 @@ compare needs its own snapshot).
 ## Options
 
 <!-- generated: inputs -->
-
-| Input         | Meaning                                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `inflections` | Inflections initializer; default config/initializers/inflections.rb beside db/.                            |
-| `schema`      | Schema file (db/schema.rb or db/<database>_schema.rb); otherwise discovers the application's schema files. |
-| `schemas`     | Multiple schema files.                                                                                     |
-| `snapshot`    | Pre-exported effective schema.                                                                             |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `inflections` | Inflections initializer; default config/initializers/inflections.rb beside db/. |
+| `schema` | Schema file (db/schema.rb, db/structure.sql or a database's db/<database>_schema.rb or db/<database>_structure.sql); otherwise discovers the application's schema files. |
+| `schemas` | Multiple schema files. |
+| `snapshot` | Pre-exported effective schema. |
 
 <!-- end generated: inputs -->
 

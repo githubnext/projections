@@ -187,17 +187,18 @@ export type Pane = 'before' | 'after'
 /**
  * Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
  * changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
- * in both, so a removed item is marked only in Before and an added one only in After.
+ * in both, so a removed item is marked only in Before and an added one only in After. Outside a pane (`undefined`: the
+ * diff, a transition), every change is marked.
  */
-export function paneShows(change: ChangeClassification | Classifiable, pane: Pane): boolean {
+export function paneShows(change: ChangeClassification | Classifiable, pane: Pane | undefined): boolean {
   const classified = typeof change === 'string' ? change : isChanged(change) ? classifyChange(change) : 'unchanged'
   if (classified === 'unchanged') return false
-  return pane === 'before' ? classified !== 'added' : classified !== 'removed'
+  return pane === 'before' ? classified !== 'added' : pane === undefined || classified !== 'removed'
 }
 
 /** The change a value or item shows in a held pane (`paneShows`), else unchanged; outside a pane, its own change. */
 export function paneChange<C extends ChangeClassification>(change: C, pane: Pane | undefined): C | 'unchanged' {
-  return pane === undefined || paneShows(change, pane) ? change : 'unchanged'
+  return paneShows(change, pane) ? change : 'unchanged'
 }
 
 /** Step-scoped emphasis for one row: pass the row, and its row ID when the row object has none. */

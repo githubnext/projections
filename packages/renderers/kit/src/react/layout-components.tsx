@@ -13,7 +13,7 @@ import {changeMark} from '../diff/model.js'
 import {Icon} from './icons.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
-import {isChanged, mixedChange, paneShows, type ChangeClassification} from '../emphasis.js'
+import {mixedChange, paneShows, type ChangeClassification} from '../emphasis.js'
 
 interface StatusChange {
   status: Status
@@ -235,10 +235,9 @@ export function EntityCard({
   const pane = useHeldPane()
   // The change the card marks: the diff's `mark`; else its change while emphasized, in a held pane only on its side.
   // At no emphasis (a transition's endpoints) the card is drawn as an unchanged one, band and all.
-  const region =
-    mark ?? (change && emphasis > 0 && isChanged(change) && (pane === undefined || paneShows(change, pane)) ? change : undefined)
+  const region = mark ?? (change && emphasis > 0 && paneShows(change, pane) ? change : undefined)
   // In a held pane the footer states only a change on its side; its room stays reserved either way.
-  const footerEmphasis = pane && mark === undefined && change && !paneShows(change, pane) ? 0 : emphasis
+  const footerEmphasis = mark !== undefined || !change || paneShows(change, pane) ? emphasis : 0
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>

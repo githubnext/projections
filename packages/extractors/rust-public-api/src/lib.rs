@@ -345,7 +345,7 @@ mod tests {
         assert_eq!(hello["evidence"][0]["source"], "src/lib.rs");
         let runs = runs.lock().unwrap();
         assert_eq!(runs[1].0[1..4], ["metadata", "--no-deps", "--format-version"]);
-        assert!(runs[1].0.last().unwrap().ends_with("crates/fixture/Cargo.toml"));
+        assert!(Path::new(runs[1].0.last().unwrap()).ends_with("crates/fixture/Cargo.toml"));
         fs::remove_dir_all(root).unwrap();
     }
 

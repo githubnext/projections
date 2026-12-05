@@ -199,7 +199,7 @@ fn a_subject_none_of_whose_anchors_exists_is_absent() {
     let (root, _) = repository();
     let cx = checkout(root.path());
     assert!(!cx.subject_exists(".github/workflows/ci.yml").unwrap());
-    assert!(!cx.subject_matches("deploy/*.yaml", &cx.files().unwrap().to_vec()).unwrap());
+    assert!(!cx.subject_matches("deploy/*.yaml", cx.files().unwrap()).unwrap());
     let absent = cx.finish(empty()).unwrap();
     assert_eq!(absent["presence"], "absent");
     assert_eq!(absent["missingInputs"], json!([".github/workflows/ci.yml", "deploy/*.yaml"]));
@@ -220,7 +220,10 @@ fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
     let cx = checkout(root.path());
     assert!(cx.subject_exists("a.txt").unwrap());
     assert!(!cx.subject_exists("./b.txt").unwrap());
-    assert!(cx.subject_matches("src/*.json", &cx.files().unwrap().to_vec()).unwrap());
+    assert!(cx.subject_matches("src/*.json", cx.files().unwrap()).unwrap());
+    // Written from the project, as the Node and Python helpers accept it.
+    assert!(cx.subject_matches("./src/*.json", cx.files().unwrap()).unwrap());
+    assert!(cx.subject_matches("./", cx.files().unwrap()).is_err());
     // An auxiliary input's absence is recorded but leaves the subject as it is.
     assert!(!cx.input_exists("values.yaml").unwrap());
     let mut items = empty();

@@ -11,16 +11,26 @@ export function byBytes(a: string, b: string): number {
 
 const subject = {checked: false, found: false, missing: new Set<string>()}
 
-/** An anchor as the extraction names it: without a leading `./` or a trailing `/`. */
-export function anchorName(anchor: unknown): string {
-  if (typeof anchor !== 'string' || !anchor.trim()) {
-    throw new TypeError(`An anchor of the subject is a nonempty project-relative path or glob, not ${quoted(anchor)}`)
-  }
-  const name = anchor.replace(/^(?:\.\/)+/u, '').replace(/\/+$/u, '')
-  if (name.startsWith('/') || name.split('/').includes('..')) {
+/**
+ * An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
+ * only a path anchor (`glob: false`) may name.
+ */
+export function anchorName(anchor: unknown, {glob = false} = {}): string {
+  const invalid = () => new TypeError(`An anchor of the subject is a nonempty project-relative path or glob, not ${quoted(anchor)}`)
+  if (typeof anchor !== 'string' || !anchor.trim()) throw invalid()
+  if (anchor.startsWith('/') || anchor.split('/').includes('..')) {
     throw new RangeError(`The anchor ${quoted(anchor)} isn't within the project; name it relative to the project`)
   }
-  return name === '.' ? '' : name
+  let start = 0
+  while (anchor.startsWith('./', start)) start += 2
+  let end = anchor.length
+  while (end > start && anchor[end - 1] === '/') end--
+  const name = anchor.slice(start, end)
+  if (name === '.' || !name) {
+    if (glob) throw invalid()
+    return ''
+  }
+  return name
 }
 
 /** Records that the anchor `name` of the subject exists, or doesn't. */

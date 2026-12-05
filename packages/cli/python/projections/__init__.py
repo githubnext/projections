@@ -102,6 +102,14 @@ class Request(dict):
         absence leaves the subject in place this way.
         """
         name = _anchor_name(path)
+        # As the Rust SDK does, an anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
+        scope = self.repository.get("scope")
+        repository_path = f"{self.project}/{name}" if self.project else name
+        if name and scope is not None and not any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope):
+            raise ValueError(
+                f"The anchor {_quoted(repository_path)} is outside the declared scope ({', '.join(scope)}); "
+                "declare it in the definition's scope"
+            )
         files = self._listing()
         exists = not name or any(file == name or file.startswith(name + "/") for file in files)
         _anchor(name, exists)
@@ -110,7 +118,7 @@ class Request(dict):
     def subject_matches(self, pattern):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
         character) matches one of the project's `files()`. One that matches none is recorded as a missing input."""
-        name = _anchor_name(pattern)
+        name = _anchor_name(pattern, glob=True)
         expression = _glob(name)
         matches = any(expression.match(file) for file in self._listing())
         _anchor(name, matches)
@@ -189,14 +197,22 @@ def _listed(directory):
 _subject = {"checked": False, "found": False, "missing": set()}
 
 
-def _anchor_name(anchor):
+def _anchor_name(anchor, glob=False):
+    # Without a leading `./` or a trailing `/`; "" for the project itself, which only a path anchor may name.
+    invalid = f"An anchor of the subject is a nonempty project-relative path or glob, not {_quoted(anchor)}"
     if not isinstance(anchor, str) or not anchor.strip():
-        raise TypeError(f"An anchor of the subject is a nonempty project-relative path or glob, not {_quoted(anchor)}")
-    name = re.sub(r"^(?:\./)+", "", anchor)
-    name = re.sub(r"/+$", "", name)
-    if name.startswith("/") or ".." in name.split("/"):
+        raise TypeError(invalid)
+    if anchor.startswith("/") or ".." in anchor.split("/"):
         raise ValueError(f"The anchor {_quoted(anchor)} isn't within the project; name it relative to the project")
-    return "" if name == "." else name
+    name = anchor
+    while name.startswith("./"):
+        name = name[2:]
+    name = name.rstrip("/")
+    if name in ("", "."):
+        if glob:
+            raise TypeError(invalid)
+        return ""
+    return name
 
 
 def _anchor(name, exists):

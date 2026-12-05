@@ -392,6 +392,8 @@ impl Context {
     /// [`crate::glob`]): whether it matches one of `files`, as the extractor
     /// lists them. One that matches none is recorded as a missing input.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
+        let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
+        ensure!(!pattern.is_empty(), "An anchor of the subject is a nonempty project-relative glob");
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
         if !matches {

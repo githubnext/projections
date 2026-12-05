@@ -142,6 +142,14 @@ export class Request {
    */
   subjectExists(path: string): boolean {
     const name = anchorName(path)
+    // As the Rust SDK does, an anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
+    const scope = this.repository.scope
+    const repositoryPath = this.project ? `${this.project}/${name}` : name
+    if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) {
+      throw new RangeError(
+        `The anchor ${quoted(repositoryPath)} is outside the declared scope (${scope.join(', ')}); declare it in the definition's scope`,
+      )
+    }
     const files = (this.#files ??= this.files())
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     anchor(name, exists)
@@ -153,7 +161,7 @@ export class Request {
    * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
    */
   subjectMatches(pattern: string): boolean {
-    const name = anchorName(pattern)
+    const name = anchorName(pattern, {glob: true})
     const files = (this.#files ??= this.files())
     const expression = glob(name)
     const matches = files.some(file => expression.test(file))

@@ -48,8 +48,8 @@
                     "type": "array",
                     "items": {
                       "type": "array",
-                      "additionalItems": false,
-                      "items": [{"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"}, {}],
+                      "prefixItems": [{"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"}, {}],
+                      "items": false,
                       "minItems": 2
                     },
                     "minItems": 1

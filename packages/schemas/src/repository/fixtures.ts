@@ -102,7 +102,18 @@ export const ExtractorHelpersSchema = Closed({
           Type.Object({accessors: Type.Array(Type.String({pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}), {minItems: 1})}),
           Type.Object({result: Type.Unknown()}, {required: ['result']}),
           Type.Object(
-            {checks: Type.Array(Type.Tuple([Type.String({pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}), Type.Unknown()]), {minItems: 1})},
+            {
+              checks: Type.Array(
+                // A pair, as JSON Schema 2020-12 writes one: the method's name and its argument.
+                Type.Unsafe<[string, unknown]>({
+                  type: 'array',
+                  prefixItems: [{type: 'string', pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}, {}],
+                  items: false,
+                  minItems: 2,
+                }),
+                {minItems: 1},
+              ),
+            },
             {required: ['checks']},
           ),
         ]),

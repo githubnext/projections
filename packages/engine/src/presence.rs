@@ -184,7 +184,8 @@ pub fn read_side(value: &Value, path: &str) -> Result<Side, Failure> {
         Some(_) => Err(fail("invalid-type", &pointer(path, key), "Expected an array")),
     };
     let missing_inputs = nonempty("missingInputs")?;
-    let items = nonempty("entities")? || nonempty("relationships")?;
+    let (entities, relationships) = (nonempty("entities")?, nonempty("relationships")?);
+    let items = entities || relationships;
     check(reported, missing_inputs, items, path)?;
     Ok(side(reported, missing_inputs, items))
 }

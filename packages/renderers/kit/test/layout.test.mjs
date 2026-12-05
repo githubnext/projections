@@ -1499,6 +1499,32 @@ test('a step keeps its reference’s column pitch, so wrapped cards keep their p
   }
 })
 
+test('held side-by-side panes keep the union’s cells, so when one of seven wrapped cards leaves the rest stay put', async () => {
+  // After, alone, would lay its six cards in one row; held against the union, it keeps the union's rows of four and three.
+  const before = wideLayer(7, 'held')
+  const after = wideLayer(7, 'held', new Set(['held:job03']))
+  for (const [from, to] of [
+    [before, after],
+    [after, before],
+  ]) {
+    const model = comparisonModel(from, to, await compare(from, to))
+    const widths = await cardWidths(model.entities, true)
+    const transition = await createGraphTransition(model, scheduleSteps(model), {widths})
+    const union = transition.layouts.find(layout => layout.points.size === model.entities.length)
+    const cells = cellsOf(union)
+    assert.equal(cells.size, 7)
+    for (const held of ['before', 'after']) {
+      const [pane] = (await createGraphTransition(model, scheduleSteps(model), {widths, held})).layouts
+      const kept = cellsOf(pane)
+      assert.equal(kept.size, (held === 'before' ? from : to).entities.filter(node => node.id.includes(':job')).length, held)
+      for (const [id, cell] of kept) assert.equal(cell, cells.get(id), `${held}: ${id} keeps its cell`)
+      for (const id of kept.keys()) assert.equal(pane.points.get(id).x, union.points.get(id).x, `${held}: ${id} keeps its column`)
+      assert.equal(pane.columnPitch, union.columnPitch)
+      assert.deepEqual(cellIssues(pane), [])
+    }
+  }
+})
+
 test('type roles carry their class; code is an identifier; plain Text keeps the body size', async () => {
   const {Text, Code, Slot, Tag} = await import('../dist/react.js')
   const {typeRoleClass} = await import('../dist/index.js')

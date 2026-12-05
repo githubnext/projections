@@ -22,7 +22,8 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
   `useDomainIndex(model, progress, {include, presence})` and
   `domainIndex(model)` key rows by identity and resolve relationships to entity
   rows (`changeOf`, `out`, `into`, `visible`).
-- **Basic UI pieces.** `Badge`, `EmptyDomain`, `Notice`, `KindLegend`,
+- **Basic UI pieces.** `Badge`, `EmptyDomain`, `AbsentDomain` (see
+  [absent subjects](renderer-sdk.md#absent-subjects)), `Notice`, `KindLegend`,
   `EdgeArrowMarker`, `edgeMarkerId`, and `RendererBoundary`.
 - **Volatile data.** When a `modified` change includes a volatile value outside
   its tolerance (`variedBeyond`, re-exported from the SDK), it displays

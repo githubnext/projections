@@ -88,6 +88,25 @@ impl Timeouts {
     }
 }
 
+/// Records `row` in `rows`, replacing an earlier row for its projection: a
+/// projection that stopped on timeouts is reported again, as `timedOut`.
+pub fn keep_row(rows: &Mutex<Vec<Value>>, row: Value) {
+    let mut rows = rows.lock().unwrap();
+    rows.retain(|kept| kept["projection"] != row["projection"]);
+    rows.push(row);
+}
+
+/// Warns on stderr of each projection in `rows` that stopped on timeouts.
+pub fn warn_timed_out(rows: &[Value]) {
+    for row in rows.iter().filter(|row| row["status"] == "timedOut") {
+        eprintln!(
+            "projections: warning: {} timed out on {CONSECUTIVE_TIMEOUTS} consecutive revisions, so the sweep skipped its other {}: raise its execution.timeoutMs to sweep it",
+            row["projection"].as_str().unwrap_or_default(),
+            row["skipped"]
+        );
+    }
+}
+
 /// Whether an extraction failed because its extractor ran past its
 /// `execution.timeoutMs`, not because Git, which has its own deadline, did
 /// while materializing the revision.

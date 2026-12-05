@@ -39,6 +39,12 @@ Example:
 }
 ```
 
+One definition can show several packages' APIs in one picture: list each
+package's tsconfig in `inputs.tsconfigs` and, when they need explicit entry
+points, give `inputs.entrypoints` as an array of subpath maps, one per package
+(`[{".": "packages/a/src/index.ts"}, {".": "packages/b/src/index.ts"}]`).
+`projections explore` proposes one such definition for a repository's packages.
+
 `inputs.tsconfig` may sit anywhere in the repository, beside the definition for
 example: its `include` and `files` resolve relative to its own directory, as the
 compiler resolves them, so `"include": ["../../../packages/client/src"]` selects

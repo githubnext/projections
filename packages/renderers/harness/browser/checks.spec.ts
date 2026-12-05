@@ -36,6 +36,8 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
  * on CI's Linux runners.
  */
 test.use({...devices['Desktop Chrome']})
+// Chromium, even in the WebKit project: no retry for WebKit's Wasm crash (webkit-wasm in the testing package).
+test.describe.configure({retries: 0})
 const projects = ['chromium-desktop', 'webkit-desktop', 'chromium-mobile']
 const parts = 4
 /** Every `parts`th check of the catalog, from `part`, so the slowest checks fall in different parts. */

@@ -5,7 +5,7 @@ import {ProjectionLegend, ProjectionStage, twoPaneMode, type ProjectionControlle
 import {ScopedRoot} from '@githubnext/projections-host/ui/components'
 import {SummaryBar} from '@githubnext/projections-host/ui'
 import type {SnapshotSettings} from './settings.js'
-import {pairedHeight} from './hug.js'
+import {pairedHeight, requestedWidth} from './hug.js'
 
 export interface SnapshotFrameProps {
   projection: ProjectionController
@@ -34,6 +34,7 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
     projection,
     Boolean(settings.hug && frame === 'card' && comparing && twoPaneMode(projection.mode)),
   )
+  const wide = useRequestedWidth(stageBox, projection, Boolean(settings.hug && frame === 'card'), comparing)
   // The page's own background shows outside the card's corners: none, so they are transparent, or the matte.
   useLayoutEffect(() => {
     if (frame !== 'card') return undefined
@@ -111,10 +112,11 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
         >
           {alert ?? (
             <>
-              {/* The height the renderer asks for, so a capture can tell when the page cuts its content off. */}
+              {/* The height and page width the renderer asks for, so a capture can tell when the page cuts its content off. */}
               <div
                 ref={stageBox}
                 data-requested-height={hugged}
+                data-requested-width={wide}
                 style={{flex: grow, minHeight: 0, padding: inset, ...(hugged === undefined ? {} : {height: hugged})}}
               >
                 {stage(false)}
@@ -171,4 +173,45 @@ function usePairedHeight(stage: {current: HTMLDivElement | null}, projection: Pr
     return () => observer.disconnect()
   }, [stage, enabled, before, after, projection.mode])
   return enabled ? height : undefined
+}
+
+/**
+ * The page width a hugging card's renderers ask for (`requestedWidth`), measured from the page as it lays out: the
+ * window's width and the panes' frames, again whenever the stage or a frame resizes. Undefined unless `enabled`.
+ */
+function useRequestedWidth(
+  stage: {current: HTMLDivElement | null},
+  projection: ProjectionController,
+  enabled: boolean,
+  comparing: boolean,
+): number | undefined {
+  const [width, setWidth] = useState<number>()
+  const keys = comparing && twoPaneMode(projection.mode) ? (['before', 'after'] as const) : (['main'] as const)
+  const reports = keys.map(key => [projection.panes[key].aspect, projection.panes[key].height] as const)
+  const signature = JSON.stringify(reports)
+  useLayoutEffect(() => {
+    const box = stage.current
+    if (!enabled || !box) return undefined
+    const measure = () => {
+      const frames = [...box.querySelectorAll<HTMLElement>('.ph-frame-host')].map(frame => frame.getBoundingClientRect())
+      const [first, second] = frames
+      const next =
+        frames.length === reports.length
+          ? requestedWidth({
+              current: document.documentElement.clientWidth,
+              panes: frames.map((frame, index) => ({aspect: reports[index]?.[0], requested: reports[index]?.[1], actual: frame.width})),
+              // Panes side by side start at different left edges; stacked panes and swipe's layers share one.
+              columns: first !== undefined && second !== undefined && Math.abs(first.left - second.left) > 1,
+            })
+          : undefined
+      // A pixel's difference is layout rounding, not a new width; keeping the old one ends the measuring.
+      setWidth(previous => (previous !== undefined && next !== undefined && Math.abs(previous - next) < 1 ? previous : next))
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    for (const frame of box.querySelectorAll('.ph-frame-host')) observer.observe(frame)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `signature` covers `reports`, a new array on every render.
+  }, [stage, enabled, signature, projection.mode])
+  return enabled ? width : undefined
 }

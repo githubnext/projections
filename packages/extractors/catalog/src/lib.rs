@@ -61,6 +61,7 @@ registry!(
     projections_extractor_prisma_schema,
     projections_extractor_rails_schema,
     projections_extractor_rails_routes,
+    projections_extractor_openapi_spec,
     projections_extractor_renderer_scenarios,
     projections_extractor_scip_file_references,
     projections_extractor_command_output,
@@ -165,6 +166,7 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
             .find_map(|name| inputs.get(*name).and_then(paths)),
         "nuget-dependencies" => paths(&inputs["assetsPaths"]),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
+        "openapi-spec" => paths(&inputs["document"]),
         _ => None,
     }
 }
@@ -180,12 +182,13 @@ pub fn default_timeout_ms(id: &str) -> Option<u64> {
 
 /// The input of the built-in extractor `id` that names one detected file, when
 /// it reads one file of several the repository may hold (a workflow, a
-/// committed SCIP index): explore then proposes it once per file, with that
-/// input set.
+/// committed SCIP index, an API document): explore then proposes it once per
+/// file, with that input set.
 pub fn per_file_input(id: &str) -> Option<&'static str> {
     match id {
         "github-actions-jobs" => Some("workflowPath"),
         "scip-file-references" => Some("index"),
+        "openapi-spec" => Some("document"),
         _ => None,
     }
 }

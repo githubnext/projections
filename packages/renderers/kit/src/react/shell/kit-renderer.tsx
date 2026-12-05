@@ -1,6 +1,8 @@
-import {useCallback, useEffect, useMemo, useRef, type ComponentType, type KeyboardEvent} from 'react'
+import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
+import {sideAbsent, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import {AbsentDomain} from '../absent.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
@@ -20,6 +22,7 @@ import {
   StageInset,
   StageMaxHeight,
   stageInsetOf,
+  useFrameFill,
   StageInsetBottom,
   StageInsetTop,
 } from './frame.js'
@@ -157,6 +160,21 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const focused = useMemo(() => focusedIds(resolved, focus, diff), [resolved, focus, diff])
   useOpeningReveal(root, focused, resolved)
 
+  const presence = useMemo(
+    () =>
+      init &&
+      (init.mode === 'comparison' ? subjectPresence({before: init.before, after: init.after}) : subjectPresence({after: init.extraction})),
+    [init],
+  )
+  // A held pane (`held`) or an extraction of a revision without what the projection describes says so rather than
+  // drawing it empty. It draws `AbsentDomain` in place of the renderer, so it takes none of the pane's change marks.
+  const absentSide = init?.mode === 'comparison' ? held : undefined
+  const absent =
+    presence !== undefined &&
+    options.absent !== 'renderer' &&
+    (init?.mode === 'extraction' || held !== undefined) &&
+    sideAbsent(presence, absentSide)
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || selected === null) return
     if (event.target instanceof Element && event.target.closest('input, select, textarea')) return
@@ -164,8 +182,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   }
   const content = () => {
     if (renderer.failure) return <Failure title="Renderer not connected" message={renderer.failure} />
-    if (!init || !model) return <div className="pk-waiting" aria-busy="true" />
+    if (!init || !model || !presence) return <div className="pk-waiting" aria-busy="true" />
     if (model.model instanceof Error) return <Failure title="This comparison could not be presented" message={model.model.message} />
+    if (absent) {
+      return (
+        <FrameFill value={fill}>
+          <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} />
+        </FrameFill>
+      )
+    }
     return (
       <ContentAspect value={reportAspect}>
         <FrameFill value={fill}>
@@ -189,6 +214,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                                 focusRequest={focus}
                                 scope={scope}
                                 filtered={filter !== undefined}
+                                presence={presence}
                                 progress={position.progress}
                                 highlighting={highlighting}
                                 emphasis={emphasis}
@@ -256,6 +282,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       </StageInsetTop>
     </div>
   )
+}
+
+/** The height an absent revision's state asks a host that sizes its frame to the content for, CSS px. */
+const absentHeight = 320
+
+/** An absent revision's state, filling the frame so it sits centred in a pane as tall as the other. */
+function AbsentPane(props: ComponentProps<typeof AbsentDomain>) {
+  useFrameFill(absentHeight)
+  return <AbsentDomain {...props} />
 }
 
 function Failure({title, message}: {title: string; message: string}) {

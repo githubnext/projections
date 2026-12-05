@@ -38,6 +38,7 @@ pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
 pub use run::run;
+pub use timeouts::{keep_row, warn_timed_out};
 pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.

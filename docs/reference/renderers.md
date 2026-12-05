@@ -36,7 +36,7 @@ Built-in Projections API renderer: exported declarations with before and after s
 - Handles: `api`
 - Comparison modes: `diff`, `side-by-side`
 - Package: `@githubnext/projections-renderer-api`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/api/scenarios.json)): Payments library 2.0 (.NET); Rate limiter 2.0 (Rust); Ledger 2.0 (Go); Job queue 2.0 (TypeScript); HTTP client 2.0; Parser options; HTTP client surface; A large surface
+- Example scenarios ([`scenarios.json`](../../packages/renderers/api/scenarios.json)): Payments library 2.0 (.NET); Rate limiter 2.0 (Rust); Ledger 2.0 (Go); Job queue 2.0 (TypeScript); HTTP client 2.0; Parser options; Pet store API 1.1 (OpenAPI); HTTP client surface; A large surface
 
 ## `code-statistics`
 
@@ -90,7 +90,7 @@ Built-in Projections GitHub Actions renderer: a workflow's triggers, its jobs an
 - Handles: `github-actions`
 - Comparison modes: `diff`, `side-by-side`
 - Package: `@githubnext/projections-renderer-github-actions`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/github-actions/scenarios.json)): Narrow a build matrix to one runtime; Sign a release before publishing it; Test on newer Node.js and deploy the worker on its own; A build and test workflow; Ship two more release targets; Drop two of ten parallel jobs; Add a fuzzing job to a 22-job workflow; Move checkout to v5 beside an experimental run
+- Example scenarios ([`scenarios.json`](../../packages/renderers/github-actions/scenarios.json)): Narrow a build matrix to one runtime; Sign a release before publishing it; Test on newer Node.js and deploy the worker on its own; Add a delivery workflow; Remove the delivery workflow; A build and test workflow; Ship two more release targets; Drop two of ten parallel jobs; Add a fuzzing job to a 22-job workflow; Move checkout to v5 beside an experimental run
 
 ## `graph`
 

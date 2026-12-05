@@ -26,7 +26,9 @@ test("the kit's graph canvas marks its routes, cards and bands, and the coverage
 })
 
 /**
- * A renderer that draws an edge, a band and a label of its own fails the coverage check; declared in one place with a
+ * A renderer that draws an edge, a band and a label of its own fails the coverage check, whether the edge is straight
+ * (filled by default, yet enclosing nothing) or inside a kit group, the band's text is a `pk-label`, or the label is a
+ * unit painted as a pill; declared in one place with a
  * reason, each passes as exempt with it, and a declaration without a reason is reported.
  */
 test("the coverage probe finds an unmarked edge, band and label, and lists a renderer's declared exceptions with their reasons", async ({
@@ -43,14 +45,20 @@ test("the coverage probe finds an unmarked edge, band and label, and lists a ren
         <path class="kit-edge" data-projections-route="around" d="M 10 20 L 280 20" fill="none" stroke="#333"></path>
         <path class="closed" d="M 200 40 L 280 40 L 280 100 Z" fill="none" stroke="#333"></path>
         <line class="icon-stroke" x1="200" y1="110" x2="210" y2="110" stroke="#333"></line>
+        <path class="straight-edge" d="M 10 60 L 150 60" stroke="#333"></path>
+        <g class="keyed" data-edge-key="keyed"><path class="keyed-edge" d="M 10 80 L 200 80" fill="none" stroke="#333"></path></g>
       </svg>
+      <div class="kit-group" data-projections-surface="group">
+        <svg width="300" height="40"><path class="grouped-edge" d="M 10 10 C 80 10 80 30 150 30" fill="none" stroke="#333"></path></svg>
+      </div>
       <div class="own-card" data-entity-id="own" style="width:240px;border:1px solid #888">
         <p style="margin:8px">Runs on ubuntu</p>
-        <div class="own-band" style="background:#dafbe1;line-height:20px">Added</div>
+        <div class="own-band" style="background:#dafbe1;line-height:20px"><span class="pk-label">Added</span></div>
       </div>
       <div class="own-unit" data-projections-unit="" style="width:240px;padding:8px">
         <span class="own-pill" style="display:inline-block;padding:0 4px;background:#eee;line-height:18px">beta</span>
         <span class="labelled-pill" style="display:inline-block;padding:0 4px;background:#eee"><span class="pk-label">beta</span></span>
+        <span class="unit-pill" data-entity-id="pill" style="display:inline-block;padding:0 4px;background:#eee;line-height:18px">gamma</span>
       </div>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px sans-serif'
     body.append(fixture)
@@ -58,23 +66,34 @@ test("the coverage probe finds an unmarked edge, band and label, and lists a ren
   const found = await stage.measure<SurfaceReport>('surfaces')
   expect(found.unchecked.map(({kind, element}) => `${kind} ${element}`)).toEqual([
     'edge path.own-edge',
+    'edge path.straight-edge',
+    'edge g.keyed',
+    'edge path.grouped-edge',
     'band div.own-band',
     'label span.own-pill',
+    'label span.unit-pill[data-entity-id="pill"]',
   ])
   await stage.frame.locator('.pk').evaluate(root =>
     root.setAttribute(
       'data-projections-unchecked-surfaces',
       JSON.stringify({
-        '.own-edges': 'A chart axis, not a relationship',
+        '.own-edge': 'A chart axis, not a relationship',
+        '.keyed-edge': 'A scale tick, drawn once per key',
         '.own-card': 'A summary card the kit has no primitive for',
         '.own-pill': '',
       }),
     ),
   )
   const declared = await stage.measure<SurfaceReport>('surfaces')
-  expect(declared.unchecked.map(({kind, element}) => `${kind} ${element}`)).toEqual(['label span.own-pill'])
+  expect(declared.unchecked.map(({kind, element}) => `${kind} ${element}`)).toEqual([
+    'edge path.straight-edge',
+    'edge path.grouped-edge',
+    'label span.own-pill',
+    'label span.unit-pill[data-entity-id="pill"]',
+  ])
   expect(declared.exempt.map(({element, reason}) => `${element}: ${reason}`)).toEqual([
     'path.own-edge: A chart axis, not a relationship',
+    'g.keyed: A scale tick, drawn once per key',
     'div.own-band: A summary card the kit has no primitive for',
   ])
   expect(declared.invalid).toEqual(['The exception .own-pill gives no reason'])

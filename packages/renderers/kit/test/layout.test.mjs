@@ -1128,7 +1128,7 @@ test('past the entity limit a graph keeps its changes, then its hubs, and the re
       emphasis: () => 0,
     }),
   )
-  assert.match(markup, /class="graph-notice" role="status">Showing 10 of 34 entities\. Changes come first/u)
+  assert.match(markup, /class="graph-notice" role="status" data-projections-surface="band">Showing 10 of 34 entities\. Changes come first/u)
   assert.match(markup, /left out are 24 entities and 24 relationships\./u)
   // Within the limit, everything is laid out.
   assert.equal(graphCap(model, 34).include.size, 34)

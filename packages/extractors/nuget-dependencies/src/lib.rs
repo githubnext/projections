@@ -128,7 +128,8 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
         let file = path(root, project, false, false)?;
         dotnet.use_packages(cx, file.parent().unwrap_or(root), &scratch.0)?;
         let output = scratch.0.join("assets").join(index.to_string());
-        let restore = dotnet.run(
+        // Why a restore failed is told from all it said; only then is its report abridged.
+        let restore = dotnet.run_unabridged(
             cx,
             root,
             vec![
@@ -152,7 +153,7 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
             skipped.push(limitation);
             continue;
         }
-        restore?;
+        restore.map_err(projections_extractor_dotnet_support::abridged)?;
         let model = read_json(&output, "project.assets.json").with_context(|| format!("dotnet restore wrote no assets for {project}"))?;
         assets.push((project.clone(), model));
     }
@@ -167,15 +168,21 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
 /// The limitation that skips `project`, when its failed restore needs a workload
 /// this installation lacks or a feed that can't be reached or refuses access.
 fn skip(project: &str, error: &anyhow::Error) -> Option<String> {
-    let said = format!("{error:#}");
-    let lines: Vec<&str> = said.lines().filter(|line| line.contains("error")).collect();
-    if let Some(workload) = lines.iter().find_map(|line| coded(line, &MISSING_WORKLOAD)) {
+    let said = projections_extractor_dotnet_support::said_in_full(error);
+    let errors: Vec<&str> = said.lines().filter(|line| line.contains("error")).collect();
+    if let Some(workload) = errors.iter().find_map(|line| coded(line, &MISSING_WORKLOAD)) {
         return Some(format!(
             "Skipped {project} ({workload}): it needs a .NET workload this installation lacks."
         ));
     }
-    let feed = lines.iter().find_map(|line| coded(line, &UNREACHABLE_FEED)).or_else(|| {
-        lines
+    // A feed NuGet ignored after failing to reach it is a warning (NU1801), and the
+    // package it would have provided then can't be found (NU1101): that feed is why.
+    let diagnostics: Vec<&str> = said
+        .lines()
+        .filter(|line| line.contains("error") || line.contains("warning"))
+        .collect();
+    let feed = diagnostics.iter().find_map(|line| coded(line, &UNREACHABLE_FEED)).or_else(|| {
+        diagnostics
             .iter()
             .find(|line| REFUSED.iter().any(|status| line.contains(status)))
             .map(|line| {
@@ -209,19 +216,7 @@ fn message(said: &str) -> String {
         Some(at) if said.ends_with(']') => &said[..at],
         _ => said,
     };
-    let mut said = said.trim_end().to_owned();
-    let mut from = 0;
-    while let Some(found) = said[from..].find("://") {
-        let host = from + found + 3;
-        let end = said[host..]
-            .find(|character: char| character == '/' || character.is_whitespace())
-            .map_or(said.len(), |end| host + end);
-        if let Some(at) = said[host..end].rfind('@') {
-            said.replace_range(host..host + at + 1, "");
-        }
-        from = host;
-    }
-    said
+    projections_extractor_dotnet_support::without_credentials(said.trim_end())
 }
 
 /// The resolved graph of every assets file: `(name, assets)` pairs, named in

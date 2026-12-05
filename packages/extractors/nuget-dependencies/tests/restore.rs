@@ -199,13 +199,17 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
         let stdout = match call.argv[1].as_str() {
             "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
             "restore" if call.argv[2].ends_with("Sample.csproj") => {
-                // As `dotnet restore` reports a private feed it has no credentials for, among its warnings.
-                let mut said = format!(
-                    "{0} : error NU1301: Unable to load the service index for source https://build:secret@pkgs.example.test/org/_packaging/docs/nuget/v3/index.json. [{0}]\n\
-                     {0} : error NU1301:   Response status code does not indicate success: 401 (Unauthorized). [{0}]\n",
+                // As `dotnet restore` reports a private feed it has no credentials for, when NuGet ignores the
+                // failed source: the packages it would have provided can't be found, and only after many of those, a
+                // warning says why.
+                let mut said: String = (0..60)
+                    .map(|index| format!("{} : error NU1101: Unable to find package Docs.Sample.Package{index}. No packages exist with this id in source(s): nuget.org\n", call.argv[2]))
+                    .collect();
+                said.push_str(&format!(
+                    "{0} : warning NU1801: Unable to load the service index for source https://build:secret@pkgs.example.test/org/_packaging/docs/nuget/v3/index.json. [{0}]\n\
+                     {0} : warning NU1801:   Response status code does not indicate success: 401 (Unauthorized). [{0}]\n",
                     call.argv[2]
-                );
-                said.push_str(&format!("{} : warning NU1603: Sample depends on Other (>= 1.0.0)\n", call.argv[2]).repeat(200));
+                ));
                 return Err(Failure {
                     message: "dotnet exited with exit status: 1".into(),
                     stdout: said.into_bytes(),
@@ -234,6 +238,6 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
     assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
     assert_eq!(
         extraction["metadata"]["limitations"][2],
-        "Skipped docs/Sample/Sample.csproj (NU1301: Unable to load the service index for source https://pkgs.example.test/org/_packaging/docs/nuget/v3/index.json.): a package feed it restores from couldn't be reached or refused access."
+        "Skipped docs/Sample/Sample.csproj (NU1801: Unable to load the service index for source https://pkgs.example.test/org/_packaging/docs/nuget/v3/index.json.): a package feed it restores from couldn't be reached or refused access."
     );
 }

@@ -95,12 +95,16 @@ impl Dotnet {
     pub fn run(&self, cx: &Context, cwd: &Path, args: Vec<String>, stdin: Option<&str>) -> Result<String> {
         // A failed build or restore says first which errors it had, however many warnings followed them.
         let builds = matches!(args.first().map(String::as_str), Some("build" | "restore" | "publish" | "msbuild"));
+        self.run_unabridged(cx, cwd, args, stdin)
+            .map_err(|error| if builds { crate::abridged(error) } else { error })
+    }
+
+    /// [`Dotnet::run`] keeping all a failed command said ([`crate::said_in_full`]),
+    /// for a caller that tells why it failed before [`crate::abridged`] reports it.
+    pub fn run_unabridged(&self, cx: &Context, cwd: &Path, args: Vec<String>, stdin: Option<&str>) -> Result<String> {
         let mut argv = vec![self.executable.clone()];
         argv.extend(args);
-        execute(cx, cwd, argv, stdin, self.env.clone(), true).map_err(|error| {
-            let error = sdk_not_found(unavailable(error, &self.executable));
-            if builds { crate::output::rewrite(error) } else { error }
-        })
+        execute(cx, cwd, argv, stdin, self.env.clone(), true).map_err(|error| sdk_not_found(unavailable(error, &self.executable)))
     }
 }
 

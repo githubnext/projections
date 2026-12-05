@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 mod output;
 mod toolchain;
+pub use output::{abridged, said_in_full, without_credentials};
 pub use toolchain::Dotnet;
 
 /// The prebuilt helper's entry assembly, run as `dotnet Projections.Dotnet.dll`.

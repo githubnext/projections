@@ -15,9 +15,22 @@ const ERRORS: usize = 2000;
 /// Bytes kept of one very long line.
 const LINE: usize = 600;
 
+/// Everything a failed `dotnet` command in `error`'s chain said, rather than the
+/// end of it its message keeps: for telling why it failed.
+pub fn said_in_full(error: &anyhow::Error) -> String {
+    let mut said = format!("{error:#}");
+    if let Some(failure) = error.downcast_ref::<Failure>() {
+        for output in [&failure.stdout, &failure.stderr] {
+            said.push('\n');
+            said.push_str(&String::from_utf8_lossy(output));
+        }
+    }
+    said
+}
+
 /// Rewrites the output of the failed `dotnet` command in `error`'s chain to
 /// [`errors_first`], when it reported any error lines.
-pub(crate) fn rewrite(mut error: anyhow::Error) -> anyhow::Error {
+pub fn abridged(mut error: anyhow::Error) -> anyhow::Error {
     if let Some(failure) = error.downcast_mut::<Failure>() {
         let output = format!(
             "{}\n{}",
@@ -49,10 +62,10 @@ pub(crate) fn errors_first(output: &str) -> Option<String> {
         return None;
     }
     let mut shown = HashSet::new();
-    let mut head = Vec::new();
+    let mut head: Vec<String> = Vec::new();
     let mut used = 0;
     for index in &errors {
-        let line = cut(lines[*index].trim());
+        let line = cut(without_credentials(lines[*index].trim()));
         if !head.is_empty() && used + line.len() + 1 > ERRORS {
             break;
         }
@@ -65,7 +78,7 @@ pub(crate) fn errors_first(output: &str) -> Option<String> {
         if shown.contains(&index) {
             continue;
         }
-        let line = cut(lines[index].trim());
+        let line = cut(without_credentials(lines[index].trim()));
         if used + line.len() + 1 > BUDGET - 100 {
             break;
         }
@@ -99,7 +112,7 @@ pub(crate) fn errors_first(output: &str) -> Option<String> {
         text.push_str(&format!("[{counted} omitted]\n"));
     }
     for line in tail {
-        text.push_str(line);
+        text.push_str(&line);
         text.push('\n');
     }
     Some(text)
@@ -149,20 +162,37 @@ fn marker(line: &str, word: &str) -> Option<usize> {
 }
 
 /// A line cut to [`LINE`] bytes, at a character boundary.
-fn cut(line: &str) -> &str {
-    if line.len() <= LINE {
-        return line;
+fn cut(mut line: String) -> String {
+    if line.len() > LINE {
+        let mut end = LINE;
+        while !line.is_char_boundary(end) {
+            end -= 1;
+        }
+        line.truncate(end);
     }
-    let mut end = LINE;
-    while !line.is_char_boundary(end) {
-        end -= 1;
+    line
+}
+
+/// `text` without the credentials of any URL in it (`https://user:token@host/…`).
+pub fn without_credentials(text: &str) -> String {
+    let mut text = text.to_owned();
+    let mut from = 0;
+    while let Some(found) = text[from..].find("://") {
+        let host = from + found + 3;
+        let end = text[host..]
+            .find(|character: char| character == '/' || character.is_whitespace())
+            .map_or(text.len(), |end| host + end);
+        if let Some(at) = text[host..end].rfind('@') {
+            text.replace_range(host..host + at + 1, "");
+        }
+        from = host;
     }
-    &line[..end]
+    text
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, kind};
+    use super::{Kind, errors_first, kind};
 
     #[test]
     fn lines_are_errors_warnings_or_neither() {
@@ -183,5 +213,16 @@ mod tests {
         );
         assert_eq!(kind("Build FAILED."), Kind::Other);
         assert_eq!(kind("/r/errors/A.cs is fine"), Kind::Other);
+    }
+
+    #[test]
+    fn credentials_are_left_out_before_a_long_line_is_cut() {
+        let token = "t".repeat(700);
+        let line = format!(
+            "/r/A.csproj : error NU1301: Unable to load the service index for source https://build:{token}@feed.test/v3/index.json."
+        );
+        let shown = errors_first(&line).unwrap();
+        assert!(!shown.contains("ttt") && !shown.contains("build:"), "{shown}");
+        assert!(shown.contains("https://feed.test/v3/index.json."), "{shown}");
     }
 }

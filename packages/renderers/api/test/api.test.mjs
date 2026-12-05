@@ -146,6 +146,26 @@ test('a signature of many overloads marks only the overload that changed, matche
     removed.filter(segment => segment.kind !== 'same'),
     [{text: `; ${overloads[29]}`, kind: 'removed'}],
   )
+  // A comparison operator's overloads, one per line, are overloads too: its `<` opens no generic.
+  const operators = ['<', '<=', '>', '>='].map(name => `static func ${name} (lhs: Version, rhs: Version) -> Bool`)
+  assert.deepEqual(
+    signatureSegments(operators.join('\n'), operators.with(2, 'static func > (lhs: Version, rhs: Build) -> Bool').join('\n')).filter(
+      segment => segment.kind !== 'same',
+    ),
+    [
+      {text: 'Version', kind: 'removed'},
+      {text: 'Build', kind: 'added'},
+    ],
+  )
+  // An overload too long to compare token by token is still the same when it is unchanged.
+  const long = `f(${Array.from({length: 120}, (_, index) => `p${index}: string`).join(', ')}): void`
+  assert.deepEqual(
+    signatureSegments(`${long}; g(a: A): void`, `${long}; g(b: A): void`).filter(segment => segment.kind !== 'same'),
+    [
+      {text: 'a', kind: 'removed'},
+      {text: 'b', kind: 'added'},
+    ],
+  )
   // An object type's members are not overloads.
   assert.deepEqual(
     signatureSegments('f(options: { a: string; b: number }): void', 'f(options: { a: string; c: number }): void').filter(

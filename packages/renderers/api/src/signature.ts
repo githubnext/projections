@@ -1,5 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import {mergeOverloads, overloadsOf} from './overloads.js'
+import {mergeOverloads} from './overload-merge.js'
+import {overloadsOf} from './overloads.js'
 import {cell, commonTable, tokenBudget, tokenize} from './tokens.js'
 
 export type Side = 'before' | 'after'
@@ -59,6 +60,11 @@ export function signatureSegments(before: string, after: string): Segment[] {
 
 /** Two texts merged by their longest common token subsequence, or as one removal and one addition past the budget. */
 function tokenSegments(before: string, after: string, push: (text: string, kind: Segment['kind']) => void): void {
+  // The same text is the same, however long.
+  if (before === after) {
+    push(before, 'same')
+    return
+  }
   const a = tokenize(before),
     b = tokenize(after)
   if (a.length * b.length > tokenBudget) {

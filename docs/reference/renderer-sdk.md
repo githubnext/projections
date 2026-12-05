@@ -1284,6 +1284,14 @@ sharedUnit(entities: Iterable<Entity | undefined, any, any>): string | undefined
 
 The unit every one of these entities' measurements shares (`data.unit`), or undefined when they differ or have none.
 
+### `sideAbsent`
+
+```ts
+sideAbsent(presence: SubjectPresence, side: "after" | "before" | undefined): false | true
+```
+
+Whether a side's subject is absent: `before` or `after` of a comparison, or (`undefined`) the one extraction's.
+
 ### `snapshotChanges`
 
 ```ts
@@ -1401,6 +1409,33 @@ Progress through a step's motion (`motionWindow`): 0 until it starts moving,
 after any reading lead, and 1 once it stops, before any reading tail, so it
 is constant in every hold and while reading. Measured from the centre, so
 the middle of the motion is exactly one half. Ease it for motion.
+
+### `subjectPresence`
+
+```ts
+subjectPresence(__0: { "after": Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">>; "before"?: Partial<Pick<Extraction, "entities" | "missingInputs" | "presence" | "relationships">> | undefined }): SubjectPresence
+```
+
+Where what a projection describes exists in one extraction (`after` alone) or across a comparison's two, read by the
+schemas' `extractionPresence` and `presenceChange`, which mirror the engine's: a reported `presence` wins, and only
+an extraction that omits it is inferred, absent when it names missing inputs and has no items. Adds each absent
+side's missing inputs, which a view of that side names.
+
+### `SubjectPresence`
+
+```ts
+interface SubjectPresence
+```
+
+Where a subject exists across what a view shows (`subjectPresence`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `"after": SidePresence` | The after revision's presence, or the one extraction's. |
+| `before` | `"before"?: SidePresence` | The before revision's presence; undefined for one extraction. |
+| `change` | `"change": PresenceTransition` | How the comparison changes the subject (`presenceChange`), or for one extraction its presence: `added`, `removed`, `absent` on both sides, `present`, or `unknown` when a side neither reports presence nor lets it be inferred. |
+| `inferred` | `"inferred": false \| true` | Whether a side's presence was inferred because its extraction didn't report it. |
+| `missing` | `"missing": { "after": Array<string>; "before"?: Array<string> }` | The declared inputs each absent side lacks, sorted: what doesn't exist at that revision (`after` alone for one extraction). A side that isn't absent lists none. |
 
 ### `SummaryCount`
 

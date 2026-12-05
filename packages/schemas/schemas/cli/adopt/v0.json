@@ -59,7 +59,10 @@
     "notes": {"type": "array", "items": {"$ref": "#/$defs/note"}}
   },
   "$defs": {
-    "note": {"type": "string"},
+    "note": {
+      "description": "How adopt chose bookmarks: the range it swept, the latest `explore --sweep` results it reused (and which projections it swept again, and why), or why a projection has no bookmarks.",
+      "type": "string"
+    },
     "skipped": {
       "type": "object",
       "additionalProperties": false,

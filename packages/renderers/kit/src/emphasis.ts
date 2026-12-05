@@ -181,6 +181,26 @@ export function edgePresence(edge: EntityChange<Relationship>, progress: number)
   return entityPresence(edge, progress)
 }
 
+/** One held pane of side by side or swipe (`RendererProps.pane`): the revision it shows. */
+export type Pane = 'before' | 'after'
+
+/**
+ * Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
+ * changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
+ * in both, so a removed item is marked only in Before and an added one only in After. Outside a pane (`undefined`: the
+ * diff, a transition), every change is marked.
+ */
+export function paneShows(change: ChangeClassification | Classifiable, pane: Pane | undefined): boolean {
+  const classified = typeof change === 'string' ? change : isChanged(change) ? classifyChange(change) : 'unchanged'
+  if (classified === 'unchanged') return false
+  return pane === 'before' ? classified !== 'added' : pane === undefined || classified !== 'removed'
+}
+
+/** The change a value or item shows in a held pane (`paneShows`), else unchanged; outside a pane, its own change. */
+export function paneChange<C extends ChangeClassification>(change: C, pane: Pane | undefined): C | 'unchanged' {
+  return paneShows(change, pane) ? change : 'unchanged'
+}
+
 /** Step-scoped emphasis for one row: pass the row, and its row ID when the row object has none. */
 export type EmphasisOf = (change: Classifiable & {id?: string}, id?: string) => number
 
@@ -192,19 +212,16 @@ export type EmphasisOf = (change: Classifiable & {id?: string}, id?: string) => 
  * highlighting, which is exactly 0 at both endpoints. Earlier steps never
  * pre-tint later changes. Rows no step places use the host's highlighting.
  * A held pane of side by side or swipe (`pane`) is a static comparison, not a
- * moment of the transition: every change it shows follows the host's
- * highlighting alike, so Before marks its removals as After marks its
- * additions.
+ * moment of the transition, so the neutral endpoints of the animation don't
+ * apply to it: every change on its side (`paneShows`) follows the host's
+ * highlighting alike, so Before marks its removals and changes as After marks
+ * its additions and changes, and the other side's changes show none.
  */
-export function stepEmphasis(
-  schedule: readonly ScheduledStep[],
-  progress: number,
-  highlighting: number,
-  pane?: 'before' | 'after',
-): EmphasisOf {
+export function stepEmphasis(schedule: readonly ScheduledStep[], progress: number, highlighting: number, pane?: Pane): EmphasisOf {
   const stepOf = new Map<string, ScheduledStep>()
   if (!pane) for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
   return (change, id = change.id) => {
+    if (pane && !paneShows(change, pane)) return 0
     const strength = presentedEmphasis(change, highlighting)
     return strength && id !== undefined ? strength * emphasisRise(stepOf.get(id), progress) : strength
   }

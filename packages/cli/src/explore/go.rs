@@ -36,7 +36,7 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
                     .iter()
                     .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && self::module(&item["inputs"]) == module))
                     .and_then(|item| item["id"].as_str());
-                let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file});
+                let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": module});
                 candidate(descriptor, &id, basis, adopted, definition)
             })
             .collect(),
@@ -87,6 +87,7 @@ mod tests {
         // The template's grants and timeout carry over.
         assert_eq!(first["definition"]["execution"], descriptor()["template"]["execution"]);
         assert_eq!(first["basis"]["file"], "samples/golang-api/go.mod");
+        assert_eq!(first["basis"]["project"], "samples/golang-api");
         assert!(first["adopted"].is_null());
         // A definition reading the same module, however it spells it, adopts it.
         let mine = json!({"id": "mine", "extractor": EXTRACTOR, "inputs": {"module": "./services/./api//"}});

@@ -175,6 +175,16 @@ what explains a change and summarizes the rest:
 - **Always visible.** Roots, their direct dependencies, every changed package,
   both ends of every changed dependency, and the shortest path from a root to
   each of them stay expanded.
+- **Churn folded.** A changed transitive package folds into the summary card of
+  the package that pulls it in when it only changes with a direct dependency
+  that changes (arrives, leaves or moves to another version), or when it only
+  moves to another version itself (a bump, or npm installing it under another
+  key). The card counts it in each revision and presents it, so selecting or
+  finding the package lands there. Replacing webpack with Rspack then reads as
+  eight direct dependency changes rather than 150 transitive packages, even
+  across a pull request that also refreshes the lockfile. A transitive package
+  new to the dependency tree, or gone from it, under an unchanged dependency
+  stays visible.
 - **Collapsed subtrees.** Remaining packages group under the first visible
   package that pulls them in as a single summary card ("12 more packages").
   Selecting it expands that package by one level and turns the card into

@@ -2,7 +2,7 @@
  * Diff mode (see `diffModel` and `changeMark`). Every item of the union carries `data-change` with its change, whose
  * hue `changes.css` sets for everything in it. HTML regions use `pk-region`; an SVG item draws its own shape
  * (`pk-diff-shape`) the same way, dashed when removed. Text of a removed item (`pk-diff-text`) is struck through and
- * muted, so removal never rests on color alone.
+ * muted, so removal never rests on color alone, except in a held pane (`data-pane`), which shows Before as it is.
  */
 .pk [data-change] > .pk-diff-shape {
   fill: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
@@ -12,7 +12,7 @@
 .pk [data-change='removed'] > .pk-diff-shape {
   stroke-dasharray: 5 3;
 }
-.pk [data-change='removed'] .pk-diff-text {
+.pk:not([data-pane]) [data-change='removed'] .pk-diff-text {
   color: var(--muted);
   fill: var(--muted);
   text-decoration: line-through;
@@ -86,6 +86,10 @@
 }
 .pk-svg-now {
   fill: var(--green);
+}
+/* A held pane's side of an SVG value change: that side's value alone, in its change's hue, struck through nowhere. */
+.pk-svg-own {
+  fill: var(--pk-change-ink);
 }
 /* A diff card's field changes (GraphCanvas `changedFields`). */
 .node-field-key,

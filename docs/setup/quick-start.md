@@ -71,6 +71,14 @@ and distinguishes noisy ones (changing on nearly every pull request) from
 structural ones (showing up only when a change reshapes something). Pass
 `--json` if you want structured output for scripts or tools.
 
+A monorepo can hold dozens of projects. Where a projection can show them all in
+one picture, explore proposes it once: your TypeScript packages' public APIs are
+one candidate. Where it reads one project at a time (a .NET project, a Rust
+crate, a Spring Boot application), the sweep tries the five projects your swept
+changes touched most, counted from Git without extracting anything, and lists
+the rest as not swept along with those counts. Pass `--all` to sweep every
+candidate, or `-p <id>` to sweep the ones you name.
+
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
 `projections explore --sweep --since 30d` sweeps 20 changes spaced evenly across
@@ -102,6 +110,14 @@ revisit them later with `projections bookmark run`. It skips any change too
 large to read, such as one that changed more than 200 items, bookmarks the next
 one instead, and says which it skipped and why. It never overwrites existing
 files, and you can commit the definitions whenever you're ready.
+
+To find those pull requests, `adopt` reuses what the latest
+`projections explore --sweep` found, as long as it swept the same changes with
+the same definitions and the same version of the CLI, so adopting right after
+sweeping doesn't sweep again. Projections whose extractors depend on your
+toolchain or environment, not just the repository's files, are always swept. It
+sweeps only what doesn't match (a projection whose definition changed, or
+changes the sweep didn't cover) and says what it reused.
 
 To inspect an adopted projection interactively in the Projections viewer, run:
 

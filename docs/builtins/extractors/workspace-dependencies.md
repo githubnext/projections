@@ -82,6 +82,10 @@ a single modified package rather than a removal and an addition.
 
 Unchanged transitive dependencies collapse into summary cards ("12 more
 packages") to keep the diff focused; toggle **All packages** to expand them.
+Transitive packages that only change with a direct dependency that changes, or
+that only move to another version, fold the same way, into the card of the
+package that pulls them in. A bundler migration, a major upgrade or a removed
+workspace member then leads with its direct changes.
 
 ## Start from this definition
 

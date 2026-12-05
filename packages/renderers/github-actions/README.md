@@ -78,7 +78,8 @@ npm run tools -- test packages/renderers/github-actions --browser chromium-deskt
 [`scenarios.json`](scenarios.json) defines the gallery scenarios from the
 extractor's fixtures: a build matrix narrowed to one runtime, a release pipeline
 that adds a signing job (a long chain that grows to the right), a short delivery
-workflow that updates its Node.js test versions and adds a deploy job, a single
-revision of a build-and-test workflow, a release matrix listed by `include`, ten
-parallel jobs stacked in one column, a 22-job workflow that fits a desktop stage
-across and scrolls down, and a checkout update beside an experimental run.
+workflow that updates its Node.js test versions and adds a deploy job, that
+workflow added and removed (a side without it says so), a single revision of a
+build-and-test workflow, a release matrix listed by `include`, ten parallel jobs
+stacked in one column, a 22-job workflow that fits a desktop stage across and
+scrolls down, and a checkout update beside an experimental run.

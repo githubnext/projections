@@ -224,6 +224,11 @@ fn resolve(cargo: &Cargo, manifest: &Path) -> Result<(Value, Option<String>)> {
     let tracked = revision_lockfile(cargo.cx, workspace)?;
     let mut metadata = vec!["metadata", "--format-version", "1", "--manifest-path", &manifest_arg];
     let unlocked = "This revision has no Cargo.lock, so Cargo chose each version from the registry as it was at extraction time.";
+    let stale = |path: &str, updated: &str| {
+        format!(
+            "{path} doesn't match its manifests at this revision, so Cargo updated {updated}, choosing the versions it had to from the registry as it was at extraction time."
+        )
+    };
     if release.is_some_and(|release| release >= LOCKFILE_PATH_SINCE) {
         let scratch = tempfile::Builder::new().prefix("projections-cargo-lock-").tempdir()?;
         let lockfile = scratch.path().join("Cargo.lock");
@@ -242,16 +247,17 @@ fn resolve(cargo: &Cargo, manifest: &Path) -> Result<(Value, Option<String>)> {
         let model = cargo.json(&metadata)?;
         let limitation = match (&tracked, seed) {
             (None, _) => Some(unlocked.to_owned()),
-            (Some(path), Some(seed)) if fs::read(&lockfile).ok().as_ref() != Some(&seed) => Some(format!(
-                "{path} doesn't match its manifests at this revision; Cargo updated a copy, choosing the versions it had to from the registry as it was at extraction time."
-            )),
+            (Some(path), Some(seed)) if fs::read(&lockfile).ok().as_ref() != Some(&seed) => Some(stale(path.as_str(), "a copy")),
             _ => None,
         };
         return Ok((model, limitation));
     }
     // An older Cargo reads and writes the workspace's own lockfile.
-    if tracked.is_some() {
-        return Ok((cargo.json(&metadata)?, None));
+    if let Some(path) = &tracked {
+        let before = fs::read(&on_disk).ok();
+        let model = cargo.json(&metadata)?;
+        let limitation = (fs::read(&on_disk).ok() != before).then(|| stale(path.as_str(), "it"));
+        return Ok((model, limitation));
     }
     let leftover = on_disk.exists();
     if leftover && cargo.cx.mode() != "in-place" {
@@ -464,7 +470,8 @@ mod tests {
 
     /// Runs the extractor on `root` holding `files` with a stand-in Cargo of `version`,
     /// returning the lockfile Cargo was pointed at, if any, as it was when Cargo ran.
-    fn lockfile_seen(root: &Path, files: &[&str], version: &str) -> (Option<Option<String>>, Value) {
+    /// With `update`, the stand-in updates that lockfile, as Cargo updates a stale one.
+    fn lockfile_seen(root: &Path, files: &[&str], version: &str, update: bool) -> (Option<Option<String>>, Value) {
         let seen = std::sync::Arc::new(std::sync::Mutex::new(None));
         let recorded = seen.clone();
         let (workspace, version) = (root.to_string_lossy().into_owned(), version.to_owned());
@@ -476,10 +483,16 @@ mod tests {
                     "locate-project" => json!({"root": format!("{workspace}/Cargo.toml")}).to_string(),
                     _ => {
                         let setting = call.argv.iter().find_map(|argument| argument.strip_prefix("resolver.lockfile-path="));
-                        *recorded.lock().unwrap() = Some(setting.map(|setting| {
-                            let lockfile: String = serde_json::from_str(setting).unwrap();
-                            std::fs::read_to_string(lockfile).unwrap_or_else(|_| "absent".into())
-                        }));
+                        let lockfile = setting.map(|setting| serde_json::from_str::<String>(setting).unwrap());
+                        *recorded.lock().unwrap() = Some(
+                            lockfile
+                                .as_ref()
+                                .map(|lockfile| std::fs::read_to_string(lockfile).unwrap_or_else(|_| "absent".into())),
+                        );
+                        if update {
+                            let target = lockfile.map_or_else(|| Path::new(&workspace).join("Cargo.lock"), std::path::PathBuf::from);
+                            std::fs::write(target, "# updated\n").unwrap();
+                        }
                         json!({"version": 1, "workspace_root": workspace, "packages": [], "workspace_members": [], "resolve": {"nodes": []}})
                             .to_string()
                     }
@@ -499,20 +512,28 @@ mod tests {
         std::fs::write(root.join("Cargo.lock"), "# locked\n").unwrap();
         let limitations = |extraction: &Value| extraction["metadata"]["limitations"].to_string();
         // A tracked lockfile: Cargo 1.97 resolves against a copy of it, so the checkout is never written.
-        let (seen, extraction) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.97.1 (c980f4866 2026-06-30)");
+        let (seen, extraction) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.97.1 (c980f4866 2026-06-30)", false);
         assert_eq!(seen, Some(Some("# locked\n".into())));
         assert!(!limitations(&extraction).contains("registry"), "{extraction}");
         // One Git ignores (a developer's, or an earlier extraction's): Cargo resolves without it.
-        let (seen, extraction) = lockfile_seen(&root, &["Cargo.toml"], "cargo 1.97.1 (c980f4866 2026-06-30)");
+        let (seen, extraction) = lockfile_seen(&root, &["Cargo.toml"], "cargo 1.97.1 (c980f4866 2026-06-30)", false);
         assert_eq!(seen, Some(Some("absent".into())));
         assert!(limitations(&extraction).contains("has no Cargo.lock"), "{extraction}");
         assert_eq!(std::fs::read_to_string(root.join("Cargo.lock")).unwrap(), "# locked\n");
+        // A stale one: Cargo updates the copy, and the extraction says the registry chose the versions it had to.
+        let (_, extraction) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.97.1 (c980f4866 2026-06-30)", true);
+        assert!(limitations(&extraction).contains("doesn't match its manifests"), "{extraction}");
+        assert_eq!(std::fs::read_to_string(root.join("Cargo.lock")).unwrap(), "# locked\n");
         // An older Cargo reads the workspace's own: a tracked one is the revision's...
-        let (seen, _) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)");
+        let (seen, extraction) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)", false);
         assert_eq!(seen, Some(None));
         assert!(root.join("Cargo.lock").exists());
+        assert!(!limitations(&extraction).contains("doesn't match"), "{extraction}");
+        // ...which, stale, it updates, and the extraction says so.
+        let (_, extraction) = lockfile_seen(&root, &["Cargo.lock", "Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)", true);
+        assert!(limitations(&extraction).contains("doesn't match its manifests"), "{extraction}");
         // ...and an ignored one in a copy Projections owns is left over, so it's removed first.
-        let (seen, extraction) = lockfile_seen(&root, &["Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)");
+        let (seen, extraction) = lockfile_seen(&root, &["Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)", false);
         assert_eq!(seen, Some(None));
         assert!(!root.join("Cargo.lock").exists());
         assert!(limitations(&extraction).contains("has no Cargo.lock"), "{extraction}");

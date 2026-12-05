@@ -95,7 +95,17 @@ fn native_cargo_extracts_a_commit_alike_in_place_and_in_a_worktree() {
     let cache = Scratch::new();
     let show = |revision: &str| {
         let output = Command::new(env!("CARGO_BIN_EXE_projections"))
-            .args(["show", revision, "-p", "deps", "--trust", "--workspace", "worktree", "--json"])
+            .args([
+                "show",
+                revision,
+                "-p",
+                "deps",
+                "--trust",
+                "--workspace",
+                "worktree",
+                "--no-cache",
+                "--json",
+            ])
             .current_dir(root)
             .env("PROJECTIONS_CACHE_DIR", &cache.0)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")

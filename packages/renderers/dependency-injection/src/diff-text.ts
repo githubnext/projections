@@ -44,17 +44,19 @@ function changeGroup(key: string, lines: readonly DiSpan[][], spans: readonly Di
 /** A change too long for one line: the old value's lines, then the new value's after an arrow (the kit's diff cards). */
 function changeLines(before: string, after: string, code: boolean): DiSpan[][] {
   const chars = charsIn(lineRoom, code ? monoAdvance : sansAdvance)
-  const now = wrapText(`→ ${after}`, chars)
-  // A new value whose first word doesn't fit beside the arrow is cut there, rather than leave the arrow alone.
-  if (now[0] === '→ ') now.splice(0, now.length, `→ ${after.slice(0, Math.max(1, chars - 3))}…`)
+  const beside = wrapText(`→ ${after}`, chars)
+  // A new value whose first word doesn't fit beside the arrow starts on the line after it.
+  const now = beside[0] === '→ ' ? ['→ ', ...wrapText(after, chars)] : beside
   return [
     ...wrapText(before, chars).map((text): DiSpan[] => [{text, code, tone: 'was'}]),
     ...now.map((text, index): DiSpan[] =>
       index === 0
-        ? [
-            {text: '→ ', code: false, tone: 'arrow'},
-            {text: text.slice(2), code, tone: 'now'},
-          ]
+        ? (
+            [
+              {text: '→ ', code: false, tone: 'arrow'},
+              {text: text.slice(2), code, tone: 'now'},
+            ] satisfies DiSpan[]
+          ).filter(span => span.text)
         : [{text, code, tone: 'now'}],
     ),
   ]

@@ -219,7 +219,7 @@ test('the diff renders every change with its status footer and signature diff, a
   assert.equal(statusOf(rows.greet), 'Modified')
   assert.match(
     rows.greet,
-    /<pre class="api-signature pk-label" data-projections-identifier=""><span>greet\(<\/span><ins data-change-hue="added"><span class="pk-breakable">name: <wbr\/>string<\/span><\/ins><span><span class="pk-breakable">\): <wbr\/>string<\/span><\/span><\/pre>/u,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span><span class="pk-breakable">greet\(<\/span><\/span><ins data-change-hue="added"><span class="pk-breakable">name: <wbr\/>string<\/span><\/ins><span><span class="pk-breakable">\): <wbr\/>string<\/span><\/span><\/pre>/u,
   )
   assert.match(rows.greet, /Signature changed from “greet\(\): string” to “greet\(name: string\): string”/u)
   // A rewritten signature splits into a removed line above an added one.
@@ -378,7 +378,7 @@ test("side-by-side panes list each revision; with highlighting each marks its si
   // A changed signature is in the modified hue in both panes, with no sign: each its side's own, marking what it adds.
   assert.match(
     start.greet,
-    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span>greet\(<\/span><span><span class="pk-breakable">\): <wbr\/>string<\/span><\/span>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span><span class="pk-breakable">greet\(<\/span><\/span><span><span class="pk-breakable">\): <wbr\/>string<\/span><\/span>/u,
   )
   assert.match(
     end.greet,
@@ -446,7 +446,7 @@ test('a classified diff keeps its notices, lists breaking changes first and stat
   assert.equal(compatibilityOfRow(rows.added), 'Additive')
   assert.match(
     rows.parse,
-    /<p class="api-compatibility-reason" data-compatibility="breaking" style="visibility:visible;opacity:1" aria-hidden="false">Binary and source: Parameter <code class="pk-code" data-projections-identifier="">text<\/code> no longer accepts <code class="pk-code" data-projections-identifier="">string<\/code><\/p>/u,
+    /<p class="api-compatibility-reason" data-compatibility="breaking" style="visibility:visible;opacity:1" aria-hidden="false">Binary and source: Parameter <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">text<\/span><\/code> no longer accepts <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">string<\/span><\/code><\/p>/u,
   )
   // Change status keeps its own fixed cell before the compatibility.
   assert.match(

@@ -172,13 +172,15 @@ export function wrapText(text: string, limit: number): string[] {
   const breaks = textBreaks(text)
   const lines: string[] = []
   let start = 0
+  // The next break to look at: each line resumes where the last stopped, so every break is visited about once.
+  let next = 0
   while (text.slice(start).trimEnd().length > room) {
     // The last break whose line, less the spaces it ends in, fits.
     let cut = -1
-    for (const at of breaks) {
-      if (at <= start) continue
-      if (text.slice(start, at).trimEnd().length > room) break
-      cut = at
+    for (let at = breaks[next]; at !== undefined; at = breaks[next]) {
+      if (at > start && text.slice(start, at).trimEnd().length > room) break
+      if (at > start) cut = at
+      next++
     }
     if (cut < 0) {
       lines.push(`${text.slice(start, start + Math.max(1, room - 1))}…`)

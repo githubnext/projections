@@ -46,18 +46,18 @@ const inlineChange = (before: string, after: string): DiffCardSpan[] => [
 
 /** A change too long for one line: the old value's lines, then the new value's after an arrow. */
 function changeLines(card: CardLines, before: string, after: string, room: number): DiffCardSpan[][] {
-  let now = wrapText(`→ ${after}`, room)
-  // A new value whose first word doesn't fit beside the arrow is cut there, rather than leave the arrow alone.
-  if (now[0] === '→ ') now = [`→ ${after.slice(0, Math.max(1, room - 3))}…`]
+  const beside = wrapText(`→ ${after}`, room)
+  // A new value whose first word doesn't fit beside the arrow starts on the line after it.
+  const now = beside[0] === '→ ' ? ['→ ', ...wrapText(after, room)] : beside
   if (wrapCut(`→ ${after}`, now) && !card.cut.includes(after)) card.cut.push(after)
   return [
     ...wrapIn(card, before, room).map(part => [{text: part, tone: 'was' as const}]),
     ...now.map((part, index): DiffCardSpan[] =>
       index === 0
         ? [
-            {text: '→ ', tone: 'arrow'},
-            {text: part.slice(2), tone: 'now'},
-          ]
+            {text: '→ ', tone: 'arrow' as const},
+            {text: part.slice(2), tone: 'now' as const},
+          ].filter(span => span.text)
         : [{text: part, tone: 'now'}],
     ),
   ]

@@ -335,11 +335,26 @@ test('long data wraps only between words, and a word longer than a line is cut',
   assert.deepEqual(wrapText('abcdefghijklmnop', 6), ['abcde…'])
   assert.deepEqual(wrapText('short supercalifragilistic', 8), ['short ', 'superca…'])
   assert.ok(wrapCut('abcdefghijklmnop', wrapText('abcdefghijklmnop', 6)))
+  // Linear in the text's length: a long value of many short words wraps at once.
+  const long = Array.from({length: 20000}, (_, index) => `w${index}`).join('.')
+  assert.equal(wrapText(long, 40).join(''), long)
   for (const text of ['a_b.c/d-e,f:g h', 'module.database.aws_db_instance.main', 'IOrderService']) {
     const lines = wrapText(text, 10)
     assert.equal(lines.join(''), text, 'joining the lines gives the text back')
     assert.ok(!wrapCut(text, lines))
   }
+})
+
+test('a new value whose first word fits a line but not beside the arrow starts under it, whole', () => {
+  const row = {before: {id: 'a', kind: 'service', label: 'api'}, after: {id: 'a', kind: 'service', label: 'api'}}
+  const after = `${'a'.repeat(23)}.Suffix`
+  const card = diffCardText({...row, kind: {text: 'Service'}, fields: [{key: 'k', before: 'old.value', after}]})
+  const values = card.lines.filter(line => line.className === 'node-field-value')
+  assert.deepEqual(
+    values.map(line => line.spans.map(span => span.text).join('')),
+    ['old.value', '→ ', `${'a'.repeat(23)}.`, 'Suffix'],
+  )
+  assert.deepEqual(card.cut, [])
 })
 
 test('text breaks after separators and before camelCase capitals, never inside a word', () => {

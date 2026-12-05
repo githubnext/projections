@@ -18,14 +18,14 @@ const endsInBreak = /[_./\-,:\s]$/u
 export function BreakableText({text}: {text: string}) {
   const segments = textSegments(text)
   const trailing = endsInBreak.test(text) ? <wbr /> : null
+  if (!text) return text
   if (segments.length <= 1 && text.length < longSegment) {
-    return trailing ? (
-      <>
+    // Still in its element: the text around it may allow breaking anywhere (`overflow-wrap: anywhere`).
+    return (
+      <span className="pk-breakable">
         {text}
         {trailing}
-      </>
-    ) : (
-      text
+      </span>
     )
   }
   return (

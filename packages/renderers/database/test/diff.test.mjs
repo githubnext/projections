@@ -366,6 +366,27 @@ test('a foreign-key column added to an existing table is filled as added, its ke
   assert.doesNotMatch(own.slice(own.indexOf('>') + 1), /data-change=/u)
 })
 
+test('a foreign key changed beside its changed column keeps its own mark', async () => {
+  // Order.customerId is made optional while its foreign key gains an on-delete action: two changes, each marked.
+  const before = load(scenarios.find(item => item.id === 'prisma-shop').after)
+  const columnId = 'column:table%3A%2FOrder/customerId'
+  const keyId = 'constraint:table%3A%2FOrder/foreign-key/%5B%22customerId%22%5D/table%3A%2FCustomer'
+  const after = {
+    ...before,
+    entities: before.entities.map(item =>
+      item.id === columnId
+        ? {...item, data: {...item.data, nullable: true}}
+        : item.id === keyId
+          ? {...item, data: {...item.data, onDelete: 'Cascade'}}
+          : item,
+    ),
+  }
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  assert.deepEqual([row(model, columnId).status, row(model, keyId).status], ['modified', 'modified'])
+  const html = render(model, true)
+  assert.match(html, new RegExp(`class="database-key database-marker"[^>]*data-entity-id="${keyId}"[^>]*data-change="modified"`, 'u'))
+})
+
 test('a composite primary key over existing columns: each is part of it, each role its own line, in the animation too', async () => {
   // At Before, OrderLine has no primary key and productId no foreign key; at After both arrive over the same columns.
   const after = load(scenarios.find(item => item.id === 'prisma-shop').before)

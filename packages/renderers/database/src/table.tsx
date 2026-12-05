@@ -252,7 +252,12 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   // A key that arrives or leaves with its column is part of the column's change, which the row's fill shows: marked as a
   // change of its own, it would make the row one holding changes, drawn neutral (the kit never nests change colors), so an
   // added foreign-key column would read as unchanged. It is drawn at the row's text strength instead.
-  const withColumn = markerChanged && isChanged(column) && classifyChange(markerChange) === classifyChange(column)
+  // Only an arrival or departure: a key modified or renamed beside its column's own change keeps its own mark.
+  const withColumn =
+    markerChanged &&
+    (column.status === 'added' || column.status === 'removed') &&
+    markerChange.status === column.status &&
+    classifyChange(markerChange) === classifyChange(column)
   // A column that stays while its key changes, or it gains or loses a key role, is modified: the row never claims the
   // key's own arrival or departure (that is the marker's), and its lines say what changed (`Now a foreign key to Order`).
   const keyed = !isChanged(column) && (markerChanged || roleSource !== undefined)

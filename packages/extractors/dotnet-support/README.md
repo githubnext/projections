@@ -35,6 +35,13 @@ one `Extraction` on stdout. Application console output and diagnostics go to
 stderr. Failures exit nonzero; failed builds, failed source generators or
 incomplete Roslyn compilations never produce partial graphs.
 
+A failed `dotnet build`, `restore` or `publish` is reported by its errors first:
+its distinct error lines (`error CS0103: …`, `error NETSDK1147: …`,
+`error NU1301: …`, MSBuild's `error : …`), then how many errors, warnings and
+other lines were left out, then its last lines, within the 3 KiB a failure
+shows. A large project's analyzers can write thousands of warnings after its
+first error, which the end of its output alone would show instead.
+
 ## Requirements and trust
 
 Extraction needs only the Projections CLI and the repository's own .NET SDK,
@@ -183,8 +190,18 @@ which feeds, if any, may be contacted. Granting `NUGET_PACKAGES` through
 `execution.environment` selects a prepared cache explicitly (for example in
 offline CI). Only when no home is granted does the restore fall back to a fresh,
 empty folder inside the materialization. `DOTNET_ROOT` likewise reaches the SDK
-only when granted. NuGet restores are safe to run concurrently against one
-shared folder.
+only when granted.
+
+NuGet restores take turns extracting a package into a shared folder through lock
+files in NuGet's scratch folder (`NUGET_SCRATCH`), which by default is under the
+temporary directory (or, on Linux, the NuGet home), and both are private to each
+extraction. So that concurrent extractions (a sweep's, or several projections')
+see each other's locks rather than deleting each other's half-extracted
+packages, every extraction uses one scratch folder, `.nuget/projections-scratch`
+under the same NuGet home, unless `NUGET_SCRATCH` is granted through
+`execution.environment`. Without a home, a granted `NUGET_PACKAGES` folder holds
+it (`.projections-scratch`, which no package ID can name); without either,
+packages go to a private folder and there is nothing to share.
 
 ### Helper location
 

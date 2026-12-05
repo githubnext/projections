@@ -73,9 +73,14 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &root.join("swift-api"),
     );
     copy(&fixtures("nuget-dependencies"), &root.join("nuget"));
+    copy(&fixtures("python-dependencies").join("uv-workspace"), &root.join("python"));
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
+    );
+    copy(
+        &fixtures("terraform-modules").join("network/after"),
+        &root.join("terraform-modules"),
     );
     copy(&fixtures("azure-what-if").join("base"), &root.join("azure"));
     copy(&fixtures("rust-public-api").join("minimal.json"), &root.join("rust/rustdoc.json"));
@@ -86,6 +91,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("prisma-schema").join("schema.prisma"), &root.join("prisma/schema.prisma"));
     copy(&fixtures("rails-schema").join("storefront/db"), &root.join("rails/db"));
     copy(&fixtures("rails-routes").join("storefront/config"), &root.join("rails/config"));
+    copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
     copy(&fixtures("scip-file-references").join("scip-typescript"), &root.join("scip"));
     copy(&fixtures("tetragon-policies").join("library/repo/policies"), &root.join("tetragon"));
     copy(
@@ -130,7 +136,9 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("openrewrite-data-tables", json!({"tables": "openrewrite"})),
         ("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})),
         ("nuget-dependencies", json!({"assetsPaths": ["nuget/nuget/project.assets.json"]})),
+        ("python-dependencies", json!({"root": "python"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
+        ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (
             "azure-what-if",
             json!({"whatIfJsonPath": "azure/what-if.json", "templateJsonPath": "azure/main.json"}),
@@ -141,6 +149,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("prisma-schema", json!({"schema": "prisma/schema.prisma"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
+        ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
         (
             "tetragon-policies",

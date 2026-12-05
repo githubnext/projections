@@ -43,6 +43,9 @@ export const SweepCellSchema = Type.Object({
   status: Type.Enum(['changed', 'unchanged', 'failed']),
   changes: Type.Optional(Count),
   steps: Type.Optional(Count),
+  items: Type.Optional(
+    Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Items its picture draws: those of either side, each once.'}),
+  ),
   counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
   error: Type.Optional(Type.String()),
   stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
@@ -103,6 +106,18 @@ export const PairSchema = Type.Object({
   error: Type.Optional(Type.String({description: "Why it can't be compared here, for example a ref that doesn't exist."})),
 })
 
+/** A change Adopt passed over for a bookmark because its picture would be too large to read. */
+export const BookmarkSkipSchema = Type.Object({
+  projection: Type.String(),
+  change: SweepChangeSchema,
+  changes: Count,
+  reason: Type.Enum(['changes', 'steps', 'items'], {
+    description:
+      'Which bound it exceeds: more changed items than Adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+  }),
+  message: Type.String(),
+})
+
 /** `POST /api/adopt`: an Adopt preview or result. */
 export const AdoptResponseSchema = Type.Object({
   files: Type.Array(OnboardingFileSchema),
@@ -110,6 +125,7 @@ export const AdoptResponseSchema = Type.Object({
   written: Type.Boolean(),
   adopted: Type.Optional(Type.Array(Type.String())),
   bookmarked: Type.Optional(Type.Array(Type.Object({id: Type.String(), projection: Type.String(), change: SweepChangeSchema}))),
+  skipped: Type.Optional(Type.Array(BookmarkSkipSchema)),
 })
 
 /** `GET /api/explore`. */

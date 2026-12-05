@@ -26,6 +26,7 @@ import {
   snapshotIds,
   snapshotIndex,
   snapshotName,
+  snapshotNotes,
   snapshotPlan,
   snapshotTarget,
   splitBatch,
@@ -965,6 +966,16 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.throws(() => snapshotIds(Array.from({length: 21}, (_, index) => `p${index}`).join(',')), /at most 20/u)
   assert.equal(snapshotName('files', undefined, 'dark'), 'files.dark.png')
   assert.equal(snapshotName('files', 'before', 'light'), 'files.before.light.png')
+  assert.deepEqual(
+    snapshotNotes(
+      'projections: note: The custom renderer is withheld\r\nprojections: warning: The image draws the files projection at 40% of its size\nWrote files.png\n',
+    ),
+    [
+      {severity: 'note', message: 'The custom renderer is withheld'},
+      {severity: 'warning', message: 'The image draws the files projection at 40% of its size'},
+    ],
+  )
+  assert.deepEqual(snapshotNotes(''), [])
   const manifest = {
     subject: {
       kind: 'pull-request',
@@ -1171,7 +1182,14 @@ test('the snapshot script renders both sides of a compared pull request, and onl
   )
   assert.ok(existsSync(path.join(pushed.values.directory, 'files.dark.png')))
   // A missing browser is a per-snapshot warning, not a failed job.
-  const missing = run(push.outputs, {INPUT_SNAPSHOTS: 'files', INPUT_BROWSER: path.join(directory, 'no-browser')})
+  assert.doesNotMatch(first.result.stdout, /--browser-no-sandbox/u)
+  const missing = run(push.outputs, {
+    INPUT_SNAPSHOTS: 'files',
+    INPUT_BROWSER: path.join(directory, 'no-browser'),
+    INPUT_BROWSER_NO_SANDBOX: 'true',
+  })
+  // browser-no-sandbox reaches the CLI as its flag.
+  assert.match(missing.result.stdout, /^projections .* show --from .* --browser-no-sandbox$/mu)
   assert.equal(missing.values.count, '0')
   assert.equal(missing.values.failed, '2')
   assert.match(missing.result.stdout, /::warning title=Projection snapshot files::.*no-browser/u)

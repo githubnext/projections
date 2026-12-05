@@ -194,6 +194,7 @@
     "packageManager": "yarn-berry",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

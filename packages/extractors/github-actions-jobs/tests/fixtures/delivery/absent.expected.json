@@ -1,0 +1,17 @@
+{
+  "entities": [],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": ".github/workflows/delivery.yml"
+  },
+  "missingInputs": [
+    ".github/workflows/delivery.yml"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "dag/v0"
+}

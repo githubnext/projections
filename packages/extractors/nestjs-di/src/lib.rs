@@ -47,7 +47,7 @@ fn extract(cx: &Context) -> Result<Value> {
     if definition["inputs"].get("snapshot").is_some() {
         let snapshot = input(definition, "snapshot", None)?;
         // A revision without the snapshot (before it was added) has no services.
-        if !cx.input_exists(snapshot)? {
+        if !cx.subject_exists(snapshot)? {
             return Ok(projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None));
         }
         return exported(read_json(root, snapshot)?, SCHEMA);
@@ -56,7 +56,8 @@ fn extract(cx: &Context) -> Result<Value> {
     // and import-time code.
     cx.require_trust()?;
     // A revision without the declared bootstrap file, root module or configuration
-    // (before the application was added) has no services.
+    // (before the application was added) has no services: it is absent, whichever
+    // of them is missing.
     let inputs = &definition["inputs"];
     let module = inputs["module"]
         .as_str()
@@ -65,11 +66,15 @@ fn extract(cx: &Context) -> Result<Value> {
         .into_iter()
         .flatten()
     {
-        if !cx.input_exists(declared)? {
-            return Ok(projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None));
+        if !cx.subject_exists(declared)? {
+            let mut absent = projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None);
+            absent["presence"] = json!("absent");
+            return Ok(absent);
         }
     }
-    projections_extractor_typescript_support::node_helper(cx)
+    let mut extraction = projections_extractor_typescript_support::node_helper(cx)?;
+    extraction["presence"] = json!("present");
+    Ok(extraction)
 }
 
 #[cfg(test)]

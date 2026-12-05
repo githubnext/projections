@@ -145,8 +145,8 @@ Identities never contain versions, so an upgrade changes data rather than
 identity and compares as a modification. When a name is installed at several
 versions at once (`is-number` 3, 6 and 7), each ID adds the semver-compatible
 line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
-version if two share a line, as `cargo-dependencies` does; an upgrade within a
-line is still one modified package. An `npm:` alias points at the real package
+version if two share a line; an upgrade within a line is still one modified
+package. An `npm:` alias points at the real package
 (`"number-check": "npm:is-number@^6"` targets `package:is-number`). A
 `workspace:` dependency must name a workspace package.
 
@@ -159,7 +159,14 @@ when its name can't identify it, so a named package's ID never changes:
 - **A root whose name a member also uses** (pnpm allows it) is `workspace-root`,
   and the member keeps the name: a dependency on that name, or a `workspace:`
   link to it, points at the member.
-- **Two members with one name** are an error naming both manifests.
+- **Members sharing a name** (pnpm allows it, for packages that aren't
+  published, such as test fixtures) are each `workspace:./<path>`, labelled with
+  the name, and `metadata.limitations` lists them. A dependency on the name
+  points at the member the lockfile links, or the package it installs from a
+  registry; without either, as pnpm picks one: the member whose version the
+  range names, else the highest version for any version (`workspace:*`), else
+  the first by directory. npm, Yarn and Bun refuse such a workspace, so with
+  them two members with one name are an error naming both manifests.
 
 Because identity follows the name, naming a package that had none, renaming one,
 or a member taking the root's name changes its ID: a comparison across that

@@ -1,6 +1,6 @@
 // Captures review screenshots of key stories from the built Storybook, in light and dark, on desktop and a phone:
 // `npm run screenshots -w @githubnext/projections-storybook -- [output directory] [name filter]` after `npm run build`.
-import {mkdir} from 'node:fs/promises'
+import {mkdir, writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {chromium, devices, webkit} from '@playwright/test'
 import {startStorybookServer} from './serve.mjs'
@@ -33,8 +33,17 @@ try {
         await page.waitForFunction(
           () => !document.querySelector('.ph[data-renderer-status="loading"], .ph-explorer[data-outcome="computing"]'),
         )
-        await page.waitForTimeout(800)
-        await page.screenshot({path: `${output}/${name}.png`, fullPage: true})
+        // The picture has held still: two captures in a row are the same.
+        let previous
+        for (let attempt = 0; ; attempt++) {
+          const capture = await page.screenshot({fullPage: true})
+          if (previous?.equals(capture)) {
+            await writeFile(`${output}/${name}.png`, capture)
+            break
+          }
+          if (attempt === 20) throw new Error(`${name} never held still`)
+          previous = capture
+        }
         await context.close()
         console.log(name)
       }

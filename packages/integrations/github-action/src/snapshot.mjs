@@ -8,7 +8,7 @@
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {sha256, snapshotIds, snapshotIndex, snapshotName, snapshotPlan, snapshotThemes} from './lib.mjs'
+import {sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan, snapshotThemes} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -39,6 +39,8 @@ for (const render of renders) {
     // One side of the comparison, drawn by the renderer of the definition that explained it (the base's, as collected).
     if (render.part) args.push('--side', render.part)
     if (environment.INPUT_TRUST === 'true') args.push('--trust')
+    // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
+    if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
     console.log(`projections ${args.join(' ')}`)
     const result = spawnSync(cli, args, {
       cwd: repo,
@@ -50,10 +52,19 @@ for (const render of renders) {
     if (result.status !== 0) {
       // The error's own line; a hint or the extractor's stderr may follow it.
       const lines = (result.stderr || `exit status ${result.status}`).trim().split(/\r?\n/u)
-      const message = (lines.findLast(line => /^projections: (?!note: )/u.test(line)) ?? lines.at(-1)).replace(/^projections: /u, '')
+      const message = (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(
+        /^projections: /u,
+        '',
+      )
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
       failed.push({id: render.id, ...(render.side ? {side: render.side} : {}), theme, message})
       continue
+    }
+    // Such as that the image draws the content too small to read, or cuts it off: kept with the snapshot, and warnings
+    // shown on the run.
+    const notes = snapshotNotes(result.stderr)
+    for (const {message} of notes.filter(note => note.severity === 'warning')) {
+      console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
     }
     snapshots.push({
       id: render.id,
@@ -61,6 +72,7 @@ for (const render of renders) {
       theme,
       path: name,
       sha256: sha256(readFileSync(path.join(directory, name))),
+      ...(notes.length ? {notes} : {}),
     })
   }
 }

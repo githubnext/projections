@@ -4,10 +4,10 @@ description: Tests renderer bundles against scenarios in the real host
 
 # Renderer testing
 
-`@githubnext/projections/testing` tests a renderer bundle against its scenario
-fixtures in the real Projections host frame. It starts the fixtures workbench
-(`projections serve --stdio --fixtures`, which has no listener, behind a
-loopback page in the test process that mounts the CLI's own Inspector assets),
+`@githubnext/projections-sdk/testing` tests a renderer bundle against its
+scenario fixtures in the real Projections host frame. It starts the fixtures
+workbench (`projections serve --stdio --fixtures`, which has no listener, behind
+a loopback page in the test process that mounts the CLI's own Inspector assets),
 opens its stage page in Playwright, and runs the built-in renderer checks there:
 the same checks as the Inspector's **Checks** panel, implemented once in this
 package. This directory is the internal workspace it is bundled from,
@@ -15,7 +15,7 @@ package. This directory is the internal workspace it is bundled from,
 `projections init --renderer custom` run it with `npm test`.
 
 ```sh
-npm install --save-dev @githubnext/projections @playwright/test
+npm install --save-dev @githubnext/projections-sdk @playwright/test
 ```
 
 The tests run the native `projections` CLI: put it on `PATH` (a dev dependency
@@ -27,7 +27,7 @@ them.
 
 ```ts
 // browser/renderer.spec.ts
-import {expectScenarioToPass, scenarioKeys, test} from '@githubnext/projections/testing'
+import {expectScenarioToPass, scenarioKeys, test} from '@githubnext/projections-sdk/testing'
 
 // One Inspector per Playwright worker, serving the bundle and scenarios.
 test.use({projections: {fixtures: 'scenarios.json', renderers: '.'}})
@@ -43,8 +43,8 @@ for (const key of scenarioKeys('scenarios.json')) {
 package whose `package.json` names one in `"projections": {"renderer": "dist"}`.
 Build the bundle before the tests. The checks:
 
-- `neutral-endpoints`: At progress 0 and 1, every entity is painted as in an
-  unchanged comparison of that revision. Parts marked
+- `neutral-endpoints`: In animated mode, at progress 0 and 1, every entity is
+  painted as in an unchanged comparison of that revision. Parts marked
   `data-projections-category="<key>"` paint a categorical colour: a palette
   ranked over both revisions is allowed, as long as each key keeps one colour
   from Before to After.
@@ -52,8 +52,9 @@ Build the bundle before the tests. The checks:
   fades or repaints.
 - `highlight-scope`: After each step, only entities that step or an earlier one
   changed (or a unit's changed parts) are emphasized.
-- `diff-changes`: In diff mode every changed entity is drawn, and drawn
-  differently from how an unchanged comparison of its revision draws it.
+- `diff-changes`: In diff mode every changed entity is drawn (as its own element
+  or on a card that lists it in `data-entity-aliases`), and drawn differently
+  from how an unchanged comparison of its revision draws it.
 - `diff-neutral`: In diff mode, entities no change touches are painted exactly
   as in an unchanged comparison.
 - `diff-clipping`: In diff mode, at full and phone width, no element cuts off
@@ -83,15 +84,28 @@ Build the bundle before the tests. The checks:
 - `phone-overflow`: At 390 px the document never scrolls sideways (at progress
   0, 0.5 and 1).
 - `selection`: Clicking an entity reports it; the host's selection is shown and
-  can be cleared.
+  can be cleared. An entity element that is its own action
+  (`data-projections-action`, such as a fold) is passed by.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
-  entity has the same box with highlighting on and off.
+  entity has the same box with highlighting on and off. While an animated
+  comparison plays, a growing mark (a chip's sign growing in, marked
+  `data-projections-grows` with its growth, 0 to 1, in `--projections-grow`) may
+  change its width and slide what shares its line, but the rows, lines and cards
+  holding it keep the box they have with every mark at its widest, and nothing
+  moves up or down.
 - `status-text`: While a change is emphasized (in the diff, after its step, or
-  in its endpoint pane), its entity states its status as text (Added, Removed,
-  Modified, Renamed or Moved), visibly or for assistive technology.
-- `quiet-endpoints`: At both endpoints, with the default highlighting, no entity
-  shows status text.
+  in a pane that shows it: Before its removals and changes, After its additions
+  and changes), its entity states its status as text (Added, Removed, Modified,
+  Renamed or Moved), visibly or for assistive technology.
+- `pane-marks`: In each held pane of side by side or swipe, with highlighting,
+  the pane marks only its side's changes (nothing in Before marked added,
+  nothing in After removed), and a changed card's edge (anything taller than a
+  chip or tag), all the way round, and the band behind its status words share
+  one change hue: never a tinted band on a neutral edge, or a stripe beside the
+  edge for one.
+- `quiet-endpoints`: In animated mode, at both endpoints, with the default
+  highlighting, no entity shows status text.
 - `content-top`: The renderer draws no header of its own (the host owns title,
   schema and counts): its first entity, outermost SVG canvas or region marked
   `data-projections-content` (content that isn't an entity: an axis, a table
@@ -233,16 +247,16 @@ with a progress mode, progress 0.5, at full and phone width (`palette` in light
 and dark). A subtree marked `data-projections-off-system="<reason>"` (say, a
 data-driven heat map) is left out of them; the result lists each exemption with
 its reason, so a review sees it. The SDK's style lint
-(`@githubnext/projections/vite`) reports the same problems in the renderer's own
-CSS at build time.
+(`@githubnext/projections-sdk/vite`) reports the same problems in the renderer's
+own CSS at build time.
 
 Checks follow the comparison modes the renderer declares
-(`capabilities.comparisonModes`): `neutral-endpoints` runs when it declares a
-progress mode (`animated`, `side-by-side` or `swipe`), `step-holds` and
-`highlight-scope` only with `animated`, and the `diff-*` checks only with
-`diff`. `affordances`, `rings`, `legend`, `summary` and `selection` present a
-comparison in the renderer's default (first) mode; `phone-overflow` checks every
-declared mode.
+(`capabilities.comparisonModes`): `neutral-endpoints`, `quiet-endpoints`,
+`step-holds` and `highlight-scope` run only with `animated` (a held pane is a
+static comparison, with no endpoints), `pane-marks` with `side-by-side` or
+`swipe`, and the `diff-*` checks only with `diff`. `affordances`, `rings`,
+`legend`, `summary` and `selection` present a comparison in the renderer's
+default (first) mode; `phone-overflow` checks every declared mode.
 
 Entities are elements with `data-entity-id`; emphasis is measured by comparing
 painted styles, so the checks need no knowledge of your class names. A check
@@ -313,7 +327,7 @@ antialiased pixels: the harness `frames` spec uses
 ## Your own assertions
 
 ```ts
-import {expect, openStage, samples, test} from '@githubnext/projections/testing'
+import {expect, openStage, samples, test} from '@githubnext/projections-sdk/testing'
 
 test('cards never overlap while scrubbing', async ({page, inspector}) => {
   const stage = await openStage(page, inspector, {scenario: 'service-map/payments-split', progress: 0})
@@ -354,10 +368,25 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
   `setOptions`, `action(id)`, `setEnvironment`, `setWidth(px | null)`,
   `measure(call)` (a probe measurement in the renderer document) and `state()`
   (`{bundle, capabilities, progress, rendered, steps, selection, selections, controls, errors, rejected, …}`).
-- `checkScenario(page, inspector, key, {checks?})` returns the results;
+- `checkScenario(page, inspector, key, {checks?, shareLayouts?})` returns the
+  results. The frames a check run loads share their graph layouts through the
+  check probe, so each picture is laid out once and the frames are the same as
+  when each lays out its own; `shareLayouts: false` lays out in every frame.
   `expectScenarioToPass` asserts that none failed; `checkFailures(results)`
   formats failures. `scenarioKeys(path)` lists a file's keys, and
   `samples(n, {roundTrip})` makes evenly spaced progress values.
+
+`./webkit-wasm` works around a WebKit bug on Apple silicon: Playwright's WebKit
+sometimes runs a WebAssembly function's new optimized tier while JavaScriptCore
+is still publishing it, so the web process dies of `SIGILL`, a module traps
+where its code can't, or a test gets wrong results. WebKit changed that
+publication upstream after the latest build Playwright has released, and a test
+can't turn tier-up off. `webkitWasmRetries` (1 there, else 0) is a WebKit
+project's `retries`. Its default export, a reporter, accepts a test that failed
+and then passed on that retry, listing it with its first error on the console
+and in the GitHub Actions job summary. It fails the run for a test that timed
+out before passing, and for a retry anywhere else; `retryVerdict` is its rule.
+Remove both once Playwright's WebKit includes the fix.
 
 Inside this repository, the internal workspace's browser-safe entry
 (`@githubnext/projections-renderer-testing`, which the Inspector uses) exports

@@ -86,15 +86,31 @@ function notices(values) {
   return list.length ? {notices: list} : {}
 }
 
+/** @typedef {import('@githubnext/projections-schemas').CliBatch} CliBatch */
+
 /**
- * Splits a CLI batch document into one file per projection plus the artifact
- * manifest. Returns the files to write, relative to the artifact root.
+ * The CLI's `projections.batch` document for `operation` (`cli/batch/v0.json`), typed once its envelope checks out.
+ * `splitBatch` checks each result again as it splits it.
+ * @param {unknown} value
+ * @param {CliBatch['operation']} operation
+ * @returns {CliBatch}
  */
-export function splitBatch(batch, {subject, repository, run, cli, action, trust}) {
-  const operation = isComparison(subject) ? 'compare' : 'show'
+function decodeBatch(value, operation) {
+  const batch = /** @type {Partial<CliBatch> | null} */ (value)
   if (batch?.format !== 'projections.batch' || batch.version !== 0 || batch.operation !== operation || !Array.isArray(batch.results)) {
     throw new Error(`The CLI did not produce a ${operation} batch document`)
   }
+  return /** @type {CliBatch} */ (batch)
+}
+
+/**
+ * Splits a CLI batch document into one file per projection plus the artifact
+ * manifest. Returns the files to write, relative to the artifact root.
+ * @param {unknown} parsed The batch document the CLI wrote, parsed.
+ */
+export function splitBatch(parsed, {subject, repository, run, cli, action, trust}) {
+  const operation = isComparison(subject) ? 'compare' : 'show'
+  const batch = decodeBatch(parsed, operation)
   if (batch.results.length > maxProjections) {
     throw new Error(`At most ${maxProjections} projections fit in one artifact; this run produced ${batch.results.length}`)
   }
@@ -301,6 +317,11 @@ export function hostedLink(manifest, hostedUrl) {
  * `documents` maps each projection ID to its document from the artifact. Details that don't fit `limit` bytes
  * are left out, with a note.
  */
+/**
+ * @param {any} manifest
+ * @param {Map<string, any>} documents
+ * @param {{hostedUrl?: string, artifactName?: string, snapshots?: any, limit?: number}} [options]
+ */
 export function summaryMarkdown(manifest, documents, {hostedUrl, artifactName = 'projections', snapshots, limit = summaryLimit} = {}) {
   const {subject} = manifest
   const counts = new Map()
@@ -399,6 +420,19 @@ export function snapshotName(id, side, theme) {
 }
 
 /**
+ * The notes and warnings the CLI printed while drawing a snapshot (`projections: note: …` and `projections: warning: …`
+ * on stderr), such as that the image draws the content too small to read: `{severity, message}` in the order printed.
+ */
+export function snapshotNotes(stderr) {
+  return String(stderr ?? '')
+    .split(/\r?\n/u)
+    .flatMap(line => {
+      const [, severity, message] = /^projections: (note|warning): (.+)$/u.exec(line) ?? []
+      return severity && message ? [{severity, message: truncate(message.trim(), 4096)}] : []
+    })
+}
+
+/**
  * What to render for each listed projection. Only a pull request's comparison (`compare: true`) has a base side: both
  * sides of each comparison, or the one side a projection exists on. Otherwise each extraction of the projected commit
  * renders once. Projections that weren't collected, or failed, are skipped with a reason.
@@ -480,6 +514,10 @@ function picture(light, dark, alt) {
 /**
  * The comment's snapshot section: before and after thumbnails of a comparison, or one thumbnail of each projection of
  * the projected commit, where their images were published, else a link to the snapshots artifact.
+ */
+/**
+ * @param {any} index
+ * @param {{images?: any, artifactUrl?: string}} [options]
  */
 export function snapshotSection(index, {images, artifactUrl} = {}) {
   const files = index?.snapshots ?? []

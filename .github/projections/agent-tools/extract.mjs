@@ -15,7 +15,7 @@
 // so a reworded description is no change here. Deterministic for a revision: it reads only files.
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 import {appTools, canvasActions, catalogTools, paths, vscodeTools} from './surfaces.mjs'
 import {keyLines} from './rust-literals.mjs'
 import {parameterDifferences, parameterRow, surfaceRow, toolRow} from './rows.mjs'

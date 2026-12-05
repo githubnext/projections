@@ -11,7 +11,7 @@ mod workspace;
 use anyhow::{Context as _, Result};
 use lockfile::Lockfile;
 pub use manager::Manager;
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, repository_path};
+use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, repository_path, without_bom};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use workspace::{Package, Workspace};
@@ -56,7 +56,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let present: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let root_file = format!("{base}package.json");
     // A revision without the workspace (before it was added) has no packages.
-    if !cx.input_exists(&root_file)? {
+    if !cx.subject_exists(&root_file)? {
         return Ok(extraction("graph/v0", vec![], vec![], None));
     }
     let root_manifest = cx.read_json(&root_file)?;
@@ -64,7 +64,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let read_text = |name: &str| -> Result<Option<String>> {
         let file = format!("{base}{name}");
         if present.contains(file.as_str()) {
-            Ok(Some(cx.read_source(&file)?))
+            // Lockfiles and pnpm-workspace.yaml read as their package managers read them: a byte order mark is ignored.
+            Ok(Some(without_bom(&cx.read_source(&file)?).to_owned()))
         } else {
             Ok(None)
         }
@@ -81,7 +82,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         manifest_path: root_file,
         manifest: root_manifest,
     };
-    let workspace = Workspace::read(cx, files, &base, &selection, root)?;
+    let workspace = Workspace::read(cx, files, &base, manager, &selection, root)?;
     let lockfile = match lockfile_name {
         Some(name) => Some(Lockfile::parse(manager, name, &read_text(name)?.context("lockfile disappeared")?)?),
         None => None,
@@ -115,16 +116,17 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if let Some(lockfile) = &lockfile {
         metadata["lockfileVersion"] = json!(lockfile.version);
     }
-    let mut limitations = Vec::new();
+    let mut limitations: Vec<String> = Vec::new();
     if !selection.ignored.is_empty() {
         metadata["ignoredPatterns"] = json!(selection.ignored);
-        limitations.push("Yarn classic ignores negated workspace patterns, so the packages they name remain workspaces.");
+        limitations.push("Yarn classic ignores negated workspace patterns, so the packages they name remain workspaces.".to_owned());
     }
     if manager == Manager::Bun && lockfile.is_none() && lockfiles.contains(&manager::BUN_BINARY) {
         limitations.push(
-            "bun.lockb is Bun's binary lockfile, which isn't read, so dependencies show their declared ranges without resolved versions. Bun 1.2 and newer write the text lockfile bun.lock: run `bun install --save-text-lockfile` once to switch.",
+            "bun.lockb is Bun's binary lockfile, which isn't read, so dependencies show their declared ranges without resolved versions. Bun 1.2 and newer write the text lockfile bun.lock: run `bun install --save-text-lockfile` once to switch.".to_owned(),
         );
     }
+    limitations.extend(workspace.duplicate_names());
     if !limitations.is_empty() {
         metadata["limitations"] = json!(limitations);
     }

@@ -156,9 +156,12 @@ service tests validate these responses against it
   `provenance.definitionDigest` match is up to date. Scoped definitions also
   include `scope`, `scopedTree` (hash of the scope's Git objects), and
   `scopeVerified`—compare `scopedTree` instead of `tree` only when
-  `scopeVerified` is true. Note that in-place toolchain extractions can also
-  depend on ignored files (such as installed dependencies) not reflected in this
-  identity.
+  `scopeVerified` is true. Definitions declaring `execution.buildOutputs` also
+  include `buildOutputs`, the `{path, sha256}` of each file they match on disk
+  now: an extraction that read them in place (`source: "local-in-place"`) is up
+  to date only while its `provenance.execution.buildOutputs` matches. Note that
+  in-place toolchain extractions can also depend on other ignored files (such as
+  installed dependencies) not reflected in this identity.
 - `GET /api/revisions?limit=N` returns `{"revisions": [...]}` for a revision
   picker: first the working tree
   (`{"ref": "working-tree", "commit", "title", "kind": "working-tree", "dirty"}`),
@@ -277,10 +280,12 @@ service tests validate these responses against it
   `{"projections": [ID...], "bookmarks"?, "dryRun"?, "digest"?}` and returns
   `adopt`'s proposed or written files (definitions and bookmarks from the latest
   sweep):
-  `{"files": [{"path", "before", "after", "created", "changed"}], "digest", "written", "adopted", "bookmarked"}`.
-  Use `dryRun` to preview; writing requires the preview's `digest` (`409` if
-  files changed since) and either an explore session or `--trust` (`403`
-  otherwise).
+  `{"files": [{"path", "before", "after", "created", "changed"}], "digest", "written", "adopted", "bookmarked", "skipped"}`,
+  where `skipped` lists the changes passed over as too large to read, each
+  `{"projection", "change", "changes", "reason", "message"}` (see
+  [`adopt`](commands.md)). Use `dryRun` to preview; writing requires the
+  preview's `digest` (`409` if files changed since) and either an explore
+  session or `--trust` (`403` otherwise).
 
 Viewers normally compare at viewing time: they extract each revision with jobs
 using a shared definition revision, then run the comparator fetched from

@@ -732,6 +732,7 @@
     ],
     "workflows": 5
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

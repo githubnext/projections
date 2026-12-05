@@ -74,7 +74,7 @@ fn extract(cx: &Context) -> Result<Value> {
     let absent = json!({"status": "Succeeded", "changes": []});
     let (result, template) = if inputs.get("whatIfJsonPath").is_some() {
         let file = input(definition, "whatIfJsonPath", None)?;
-        if !cx.input_exists(file)? {
+        if !cx.subject_exists(file)? {
             return infrastructure(&absent, None);
         }
         let template = match inputs.get("templateJsonPath") {

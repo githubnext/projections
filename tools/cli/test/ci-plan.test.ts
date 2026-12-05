@@ -97,6 +97,12 @@ test('the rules checks catch references to groups, conditions and suites that do
   assert.throws(() => ciPlan(facts, broken, {paths: []}), /no condition nope/u)
 })
 
+test('the rules checks catch a merge queue that names a job that does not exist, or an event that runs everything', () => {
+  const broken = structuredClone<CiRules>(rules)
+  broken.queue = {description: 'x', events: ['merge_group', 'push'], jobs: ['merge-queue', 'nope']}
+  assert.deepEqual(ruleProblems(broken, suites), ['queue.jobs: no job nope', "queue.events: push is also a full run's event"])
+})
+
 test('the workflow gates each job on the rules decision of the same name', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   const gated = new Set([...workflow.matchAll(/needs\.changes\.outputs\.([\w-]+)/gu)].map(match => match[1]!))
@@ -127,6 +133,54 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   assert.deepEqual(include([], 'schedule'), [...linux, ...macos])
   // A job's decision is a string GitHub Actions compares with 'true'.
   assert.equal(planOutputs(ciPlan(facts, rules, {paths: ['README.md']})).docs, 'true')
+})
+
+test("a merge group runs the queue's subset whatever it merges, as the workflow's matrix.include, and nothing else", () => {
+  const include = [
+    {name: 'checks', part: 'checks'},
+    {name: 'Node', part: 'node'},
+    {name: 'Rust', part: 'rust-tests'},
+    {name: 'Rust checks', part: 'rust-checks'},
+    {name: 'browser', part: 'browser'},
+  ]
+  // In CI the merge group has no changed files; a change that would run everything elsewhere changes nothing here.
+  for (const paths of [[], ['.github/workflows/ci.yml'], ['packages/engine/src/lib.rs'], ['README.md']]) {
+    const plan = ciPlan(facts, rules, {paths, event: 'merge_group', labels: ['ci:full']})
+    const outputs = planOutputs(plan)
+    assert.deepEqual(plan.full, [], paths.join(', '))
+    assert.equal(plan.queue.length, 1)
+    assert.equal(outputs.queue, 'true')
+    assert.deepEqual(JSON.parse(outputs['merge-queue'] ?? ''), include)
+    for (const job of ['public-product', 'windows-integration', 'browser', 'browser-macos']) assert.equal(outputs[job], '[]', job)
+    for (const job of ['docs', 'verus', 'windows', 'windows-node', 'package', 'coverage', 'actions-lock']) {
+      assert.equal(outputs[job], 'false', job)
+    }
+    assert.deepEqual(
+      executions(plan, rules).map(item => item.check),
+      include.map(item => `merge-queue (${item.name})`),
+    )
+  }
+  // And nothing else runs the queue's job: not a pull request, not a full run.
+  for (const event of ['pull_request', 'push', 'schedule', 'workflow_dispatch']) {
+    const plan = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs'], event})
+    assert.deepEqual(plan.jobs['merge-queue'], [], event)
+    assert.deepEqual(plan.queue, [], event)
+  }
+})
+
+test('the workflow runs for merge groups, never cancels one, and ci-ok needs every job', () => {
+  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
+  const [triggers = '', body = ''] = workflow.split(/^jobs:$/mu)
+  assert.match(triggers, /^ {2}merge_group:/mu)
+  // A pull request's newer commit cancels its older run; nothing else is cancelled, and a merge group has its own group.
+  assert.match(triggers, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/u)
+  assert.match(triggers, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'merge_group' && github\.ref \|\|/u)
+  const jobs = [...body.matchAll(/^ {2}([\w-]+):$/gmu)].map(match => match[1] ?? '')
+  // ci-ok's `needs`, one job a line: a job left out of it would fail without failing ci-ok.
+  const okNeeds = /^ {2}ci-ok:\n(?: {4}.*\n)*? {4}needs:\n((?: {6}- [\w-]+\n)+)/mu.exec(body)?.[1] ?? ''
+  const needs = [...okNeeds.matchAll(/- ([\w-]+)/gu)].map(match => match[1] ?? '')
+  assert.ok(jobs.includes('merge-queue'))
+  assert.deepEqual(needs.toSorted(), jobs.filter(job => job !== 'ci-ok' && job !== 'ci-miss').toSorted())
 })
 
 test('the facts come from the repository', () => {

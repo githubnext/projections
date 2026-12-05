@@ -6,6 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use subject::Subject;
+
+mod subject;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -64,6 +67,7 @@ pub struct Context {
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
     missing: Mutex<BTreeSet<String>>,
+    subject: Mutex<Subject>,
 }
 
 impl Context {
@@ -153,6 +157,7 @@ impl Context {
             comparisons: None,
             diagnostics: Mutex::default(),
             missing: Mutex::default(),
+            subject: Mutex::default(),
         })
     }
 
@@ -396,13 +401,21 @@ impl Context {
     }
 
     /// `extraction` with the missing inputs recorded during the run, as its
-    /// `missingInputs`. [`crate::serve`] applies it to what an extractor returns.
-    pub fn finish(&self, mut extraction: Value) -> Value {
+    /// `missingInputs`, and, when the extractor checked its subject's anchors
+    /// ([`Context::subject_exists`]) and doesn't report `presence` itself, its
+    /// `presence`: `absent` when none exists, else `present`. Fails when none
+    /// exists but the extractor returned items: an absent subject has none.
+    /// [`crate::serve`] applies it to what an extractor returns.
+    pub fn finish(&self, mut extraction: Value) -> Result<Value> {
         let missing = self.missing_inputs();
-        if !missing.is_empty() && extraction.is_object() {
-            extraction["missingInputs"] = Value::from(missing);
+        let Some(object) = extraction.as_object_mut() else {
+            return Ok(extraction);
+        };
+        if !missing.is_empty() {
+            object.insert("missingInputs".to_owned(), Value::from(missing));
         }
-        extraction
+        self.report_presence(object)?;
+        Ok(extraction)
     }
 
     /// One of the revision's files: whether it is a symlink, and its size.

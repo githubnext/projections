@@ -142,6 +142,23 @@ test('considered violations', () => {
   assert.deepEqual(parseConsidered('considered v0.1.6 is not installed.'), [])
 })
 
+test('considered variances above their file’s actual value', () => {
+  const report = {
+    violations: [],
+    stale: [
+      {subject: 'a.ts', metric: 'filesystem.longest_line', actual: 770, approved: {max: 815}},
+      {subject: 'b.md', metric: 'filesystem.longest_line', approved: {max: 776}},
+    ],
+  }
+  assert.deepEqual(
+    parseConsidered(`${JSON.stringify(report)}\n`).map(problem => `${problem.file}: ${problem.message}`),
+    [
+      'a.ts: filesystem.longest_line is 770, but its variance allows 815; step it down with node tools/scripts/considered.mjs lower',
+      'b.md: its filesystem.longest_line variance no longer applies; remove it with node tools/scripts/considered.mjs lower',
+    ],
+  )
+})
+
 test('versions and ranges', () => {
   assert.ok(compareVersions('26.12.1', '26.9.0') > 0)
   assert.ok(satisfies('26.12.1', '>=26.12.1'))

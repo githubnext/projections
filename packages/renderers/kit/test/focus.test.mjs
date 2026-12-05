@@ -1,0 +1,70 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {focusArea} from '../dist/graph-canvas/focus.js'
+
+// A dependency path laid out left to right, root to the added package `new`, which depends on `leaf`: the Changes scope
+// shows the whole path as the context that pulls the change in.
+const path = ['root', 'a', 'b', 'c', 'd', 'parent', 'new', 'leaf']
+const node = (id, index) => ({id, x: index * 200, y: 0, width: 120, height: 40})
+const link = (from, to, status = 'unchanged') => ({
+  id: `${from}>${to}`,
+  fromId: from,
+  toId: to,
+  status,
+  points: [
+    {x: path.indexOf(from) * 200 + 60, y: 0},
+    {x: path.indexOf(to) * 200 - 60, y: 0},
+  ],
+})
+const frame = {
+  nodes: path.map(node),
+  edges: [...path.slice(1).map((to, index) => link(path[index], to, to === 'new' ? 'added' : 'unchanged'))],
+}
+const transition = Object.assign(() => frame, {diff: frame})
+const model = {mode: 'comparison', entities: path.map(id => ({id, status: id === 'new' ? 'added' : 'unchanged'}))}
+const shown = new Set([...path, ...frame.edges.map(edge => edge.id)])
+const framed = area => area && area.cards.map(card => path[(card.x + card.width / 2) / 200]).toSorted()
+
+test('--focus changes under a wide Changes scope frames the changes and one neighbour, not the whole path', () => {
+  const area = focusArea(transition, true, model, {on: 'changes'}, shown)
+  assert.deepEqual(framed(area), ['leaf', 'new', 'parent'])
+  // Hugging the area, an image is as wide as the change and its neighbours, not the path from the root.
+  assert.ok(area.box.x > node('d', path.indexOf('d')).x + 60, 'the path before the change is left out')
+  assert.ok(area.box.x + area.box.width >= node('leaf', path.indexOf('leaf')).x + 60, 'the change and its dependency are framed')
+  assert.equal(area.drawn.length, path.length, 'every drawn card still bounds where the view may stop')
+})
+
+test('only scope context is a neighbour: a card the scope leaves out is not framed', () => {
+  const area = focusArea(transition, true, model, {on: 'changes'}, new Set(['new', 'parent', 'parent>new']))
+  assert.deepEqual(framed(area), ['new', 'parent'])
+})
+
+test('without a scope, and for other focus requests, framing is unchanged', () => {
+  assert.deepEqual(framed(focusArea(transition, true, model, {on: 'changes'})), ['new', 'parent'], 'a changed relationship brings its ends')
+  assert.deepEqual(framed(focusArea(transition, true, model, undefined)), ['new', 'parent'])
+  assert.equal(focusArea(transition, true, model, {on: 'all'}, shown), undefined)
+  assert.equal(focusArea(transition, false, model, undefined, shown), undefined)
+  assert.deepEqual(framed(focusArea(transition, true, model, {id: 'b'}, shown)), ['a', 'b', 'c'])
+})
+
+test("in the Changes scope, identity changes and changed containment links are framed though they don't change status", () => {
+  const changes = ['leaf', 'new', 'parent']
+  // A split's further part keeps `unchanged`: it is framed with its neighbours, in scope only.
+  const split = {...model, entities: model.entities.map(row => (row.id === 'b' ? {...row, correspondence: 'split'} : row))}
+  assert.deepEqual(framed(focusArea(transition, true, split, {on: 'changes'}, shown)), ['a', 'b', 'c', ...changes].toSorted())
+  assert.deepEqual(framed(focusArea(transition, true, split, {on: 'changes'})), ['new', 'parent'])
+  // So is a relationship's further part, with the cards at its ends.
+  const part = {...frame, edges: frame.edges.map(edge => (edge.id === 'c>d' ? {...edge, correspondence: 'split'} : edge))}
+  const parted = Object.assign(() => part, {diff: part})
+  assert.deepEqual(framed(focusArea(parted, true, model, {on: 'changes'}, shown)), ['c', 'd', ...changes].toSorted())
+  // A changed containment link has no route: its boundary draws it, and its member card is framed.
+  const boxed = {
+    nodes: [...frame.nodes, {id: 'box', group: true, x: 0, y: 0, width: 400, height: 200}],
+    edges: [...frame.edges, {id: 'box>root', fromId: 'box', toId: 'root', status: 'added', containment: true, points: []}],
+  }
+  const contained = Object.assign(() => boxed, {diff: boxed})
+  assert.deepEqual(
+    framed(focusArea(contained, true, model, {on: 'changes'}, new Set([...shown, 'box', 'box>root']))),
+    ['root', ...changes].toSorted(),
+  )
+})

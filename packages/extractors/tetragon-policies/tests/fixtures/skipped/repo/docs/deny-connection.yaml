@@ -1,0 +1,17 @@
+# Mis-indented, as in Tetragon's own docs: a policy, but not valid YAML.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: deny-connection
+spec:
+  kprobes:
+  - call: tcp_connect
+    syscall: false
+    selectors:
+    - matchPIDs:
+      - operator: NotIn
+        followForks: true
+        values:
+        - 1
+     matchActions:
+      - action: Sigkill

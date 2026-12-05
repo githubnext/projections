@@ -9,7 +9,7 @@ fn a_development_build_runs_inside_the_checkout_it_was_built_from() {
     fs::create_dir_all(cli.join("dist")).unwrap();
     fs::create_dir_all(root.join("packages").join("sdk")).unwrap();
     let manifest = root.join("packages").join("sdk").join("package.json");
-    fs::write(&manifest, r#"{"name":"@githubnext/projections"}"#).unwrap();
+    fs::write(&manifest, r#"{"name":"@githubnext/projections-sdk"}"#).unwrap();
     let built = cli.join("dist").join("projections");
     assert_eq!(checkout_for(&built, &cli), Some(root.clone()));
     let cargo = root.join("target").join("release").join("projections");
@@ -25,14 +25,14 @@ fn a_development_build_runs_inside_the_checkout_it_was_built_from() {
 #[cfg(unix)]
 #[test]
 fn file_specifiers_are_relative_beside_the_checkout_and_absolute_otherwise() {
-    let tarball = Path::new("/work/projections/dist/dogfood/githubnext-projections.tgz");
+    let tarball = Path::new("/work/projections/dist/dogfood/githubnext-projections-sdk.tgz");
     assert_eq!(
         file_specifier(Path::new("/work/site/.github/projections/flags/renderer"), tarball),
-        "file:../../../../../projections/dist/dogfood/githubnext-projections.tgz"
+        "file:../../../../../projections/dist/dogfood/githubnext-projections-sdk.tgz"
     );
     assert_eq!(
         file_specifier(Path::new("/tmp/site/renderer"), tarball),
-        "file:/work/projections/dist/dogfood/githubnext-projections.tgz"
+        "file:/work/projections/dist/dogfood/githubnext-projections-sdk.tgz"
     );
 }
 
@@ -40,14 +40,14 @@ fn file_specifiers_are_relative_beside_the_checkout_and_absolute_otherwise() {
 #[test]
 fn file_specifiers_hold_drive_paths_whichever_way_windows_spelled_them() {
     // A canonical path is verbatim (\\?\C:\...); the renderer package's directory usually isn't.
-    let tarball = Path::new(r"\\?\C:\work\projections\dist\dogfood\githubnext-projections.tgz");
+    let tarball = Path::new(r"\\?\C:\work\projections\dist\dogfood\githubnext-projections-sdk.tgz");
     assert_eq!(
         file_specifier(Path::new(r"C:\work\site\renderer"), tarball),
-        "file:../../projections/dist/dogfood/githubnext-projections.tgz"
+        "file:../../projections/dist/dogfood/githubnext-projections-sdk.tgz"
     );
     assert_eq!(
         file_specifier(Path::new(r"D:\site\renderer"), tarball),
-        "file:C:/work/projections/dist/dogfood/githubnext-projections.tgz"
+        "file:C:/work/projections/dist/dogfood/githubnext-projections-sdk.tgz"
     );
 }
 
@@ -99,7 +99,7 @@ fn a_release_build_scaffolds_a_renderer_on_its_release_tarball() {
     let manifest: Value =
         serde_json::from_str(&fs::read_to_string(repository.path().join(".github/projections/flags/renderer/package.json")).unwrap())
             .unwrap();
-    let url = format!("https://github.com/githubnext/projections/releases/download/v{VERSION}/githubnext-projections-{VERSION}.tgz");
+    let url = format!("https://github.com/githubnext/projections/releases/download/v{VERSION}/githubnext-projections-sdk-{VERSION}.tgz");
     assert_eq!(manifest["dependencies"][RENDERER_PACKAGE], json!(url));
     assert_eq!(release_tarball(VERSION), url);
     assert!(manifest.get("overrides").is_none());
@@ -122,7 +122,7 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
     };
     assert_eq!(depend(&release_tarball("9.1.0")).as_deref(), Some("9.1.0"));
     assert_eq!(
-        depend("file:../packs/githubnext-projections-0.3.0-beta.1.tgz").as_deref(),
+        depend("file:../packs/githubnext-projections-sdk-0.3.0-beta.1.tgz").as_deref(),
         Some("0.3.0-beta.1")
     );
     assert_eq!(depend("^0.4.2").as_deref(), Some("0.4.2"));

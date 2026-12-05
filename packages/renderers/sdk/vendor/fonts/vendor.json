@@ -1,0 +1,9 @@
+{
+  "name": "Projector Sans and Projector Mono (modified Mona Sans and Monaspace Neon)",
+  "version": "4bc6ba8b+f31794b6",
+  "license": "OFL-1.1",
+  "source": [
+    "https://github.com/github/mona-sans/tree/4bc6ba8b354c36b4fb66d32cd67b4c1f2beb0a06",
+    "https://github.com/githubnext/monaspace/tree/f31794b6e9e65698a062262e2f826f679dcb7070"
+  ]
+}

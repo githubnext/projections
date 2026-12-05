@@ -69,6 +69,7 @@ with an explicit error, never a fallback.
 | `spring-di` | A JDK 17+ with `javac` and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md)) |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
+| `python-dependencies` | Nothing: it reads `pyproject.toml` and the lockfile or requirements files, with no Python and no installs ([Python dependencies](python-dependencies/README.md)) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
 | `openrewrite-data-tables` | Nothing: it reads the CSV data tables an OpenRewrite or Moderne run exported, with no JVM and no downloads ([OpenRewrite data tables](openrewrite-data-tables/README.md)) |
 | `scip-file-references` | The project's own SCIP indexer (`scip-typescript`, `rust-analyzer`, `scip-go`, `scip-python`, …) when not reading an existing index ([SCIP](scip-file-references/README.md)) |
@@ -79,8 +80,9 @@ with an explicit error, never a fallback.
 `prisma-schema` parses Prisma schemas itself instead of using the project's
 `prisma` installation, a deliberate exception: Prisma has no stable public API
 for its schema ([Prisma](prisma-schema/README.md)). `rails-schema` and
-`rails-routes` read `db/schema.rb` and `config/routes.rb` themselves instead of
-booting the application, so every revision can be extracted without its gems
+`rails-routes` read `db/schema.rb` (or `db/structure.sql`, with sqlparser) and
+`config/routes.rb` themselves instead of booting the application, so every
+revision can be extracted without its gems
 ([Rails schema](rails-schema/README.md),
 [Rails routes](rails-routes/README.md)).
 

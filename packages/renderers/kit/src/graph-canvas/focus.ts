@@ -1,8 +1,9 @@
 // What a graph's opening view frames when the host asks for a focus (see `RendererFocus`), or diff mode opens on its
 // changes: their bounds, from every layout the transition passes through.
+import {isScopeChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {isChanged} from '../emphasis.js'
-import type {GraphFrame, GraphTransition} from '../graph-transition.js'
+import type {GraphFrame, GraphTransition, TransitionEdge} from '../graph-transition.js'
 import type {ComparisonModel} from '../model.js'
 import type {ContentBox} from '../zoom.js'
 
@@ -22,8 +23,10 @@ export interface FocusArea {
 /**
  * The area a focus request frames in a laid-out graph: the item it names with the cards it connects to, or every
  * changed card and relationship (with the cards at their ends) that this graph draws, and in the Changes scope
- * (`shown`) the cards that give them context; undefined for everything (`all`, or nothing it names is drawn). Without
- * a request, diff mode frames the changes; other modes everything.
+ * (`shown`) its identity changes, the members of its changed containment links, and the context cards one relationship
+ * away from a changed card, not the rest of the scope's context (a path that pulls a change in can be far wider than
+ * the change); undefined for everything (`all`, or nothing it names is drawn). Without a request, diff mode frames the
+ * changes; other modes everything.
  */
 export function focusArea(
   transition: GraphTransition,
@@ -33,6 +36,9 @@ export function focusArea(
   shown?: ReadonlySet<string>,
 ): FocusArea | undefined {
   if (request?.id === undefined && (request?.on === 'all' || (!request && !diff) || model.mode !== 'comparison')) return undefined
+  // In the Changes scope, an identity change (a split's or merge's further part, which can keep `unchanged`) is one too.
+  const focusesOn = (row: ComparisonModel['entities'][number] | TransitionEdge) =>
+    isChanged(row) || (shown?.has(row.id) === true && isScopeChange(row))
   const frames: GraphFrame[] = diff ? [transition.diff] : [transition(0), transition(1)]
   const nodes = new Map(frames.flatMap(frame => frame.nodes.filter(node => !node.group).map(node => [node.id, node] as const)))
   const edges = frames.flatMap(frame => frame.edges.filter(edge => !edge.containment))
@@ -42,8 +48,21 @@ export function focusArea(
     for (const edge of edges) {
       if (edge.id === request.id || edge.fromId === request.id || edge.toId === request.id) wanted.add(edge.fromId).add(edge.toId)
     }
-  } else for (const row of model.entities) if (isChanged(row) || shown?.has(row.id)) wanted.add(row.id)
-  const routes = edges.filter(edge => (request?.id === undefined ? isChanged(edge) : edge.id === request.id))
+  } else {
+    const changed = new Set(model.entities.filter(focusesOn).map(row => row.id))
+    for (const id of changed) wanted.add(id)
+    if (shown) {
+      for (const edge of edges) {
+        if (changed.has(edge.fromId) && shown.has(edge.toId)) wanted.add(edge.toId)
+        if (changed.has(edge.toId) && shown.has(edge.fromId)) wanted.add(edge.fromId)
+      }
+      // A changed containment link is drawn by its boundary, not routed: its member card is part of the change.
+      for (const frame of frames) {
+        for (const edge of frame.edges) if (edge.containment && focusesOn(edge)) wanted.add(edge.fromId).add(edge.toId)
+      }
+    }
+  }
+  const routes = edges.filter(edge => (request?.id === undefined ? focusesOn(edge) : edge.id === request.id))
   for (const edge of routes) wanted.add(edge.fromId).add(edge.toId)
   const boxOf = (node: {x: number; y: number; width: number; height: number}) => ({
     x: node.x - node.width / 2,

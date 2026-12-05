@@ -22,6 +22,11 @@ exclude = [
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",
+  # Python projects as the python-dependencies extractor tests and the dependencies scenario read them. SchemaStore's
+  # catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed domains below; uv,
+  # Poetry and PDM validate these when they lock the fixtures.
+  "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
+  "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
   # Kubernetes manifests (Tetragon TracingPolicies, their CRDs, workloads, Helm values and kernel profiles) as the
   # tetragon-policies extractor and its docs examples read them. Kubernetes schemas are per kind and per cluster
   # version, and none is published for a mixed manifest; the extractor validates the policies against the CRDs.
@@ -65,9 +70,10 @@ path = "packages/schemas/schemas/"
 [schemas.fetch]
 # Every remote schema the repository uses: SchemaStore (package.json, tsconfig.json, Cargo.toml, workflows, actions and
 # other tool configs), shadcn (the vendored registry items in packages/host/core/src/ui/components/upstream),
-# cargo-nextest (.config/nextest.toml, whose schema SchemaStore's catalog points at nexte.st) and json-schema.org (the
-# 2020-12 meta-schema our own schemas declare).
-allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org"]
+# cargo-nextest (.config/nextest.toml, whose schema SchemaStore's catalog points at nexte.st), json-schema.org (the
+# 2020-12 meta-schema our own schemas declare) and spec.openapis.org (the OpenAPI 3 schema SchemaStore's catalog points
+# at for openapi-spec's fixture documents).
+allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org", "spec.openapis.org"]
 
 # Extractions: renderer fixtures and scenarios, comparator fixtures, and extractor goldens.
 [[schemas.associations]]
@@ -262,3 +268,7 @@ schema = "./packages/schemas/internal/conformance.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/extractor-helpers.json"
 schema = "./packages/schemas/internal/extractor-helpers.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/missing-input-notices.json"
+schema = "./packages/schemas/internal/missing-input-notices.json"

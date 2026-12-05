@@ -174,7 +174,9 @@ test('without highlighting the diff keeps its content and layout and drops only 
   expect((await tints()).backgrounds).toEqual([])
 })
 
-test('side-by-side panes list each revision; with highlighting each marks its own side', async ({page}) => {
+test("side-by-side panes list each revision; with highlighting each marks its own side's changes in their hue, with no sign", async ({
+  page,
+}) => {
   for (const [progress, document] of [
     [0, before],
     [1, after],
@@ -205,9 +207,9 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
     highlighting: 1,
   })
   expect(await rows(start.frame.locator('.api-view'))).toEqual([
-    {id: 'hello', status: ['Modified'], lines: ['removed:hello(): string'], runs: []},
+    {id: 'hello', status: ['Modified'], lines: ['modified:hello(): string'], runs: []},
     {id: 'legacy', status: ['Removed'], lines: ['removed:legacy(): void'], runs: []},
-    {id: 'parse', status: ['Modified'], lines: ['removed:parse(text: string): Node'], runs: []},
+    {id: 'parse', status: ['Modified'], lines: ['modified:parse(text: string): Node'], runs: []},
     {id: 'stable', status: [], lines: ['plain:stable(): void'], runs: []},
   ])
   const end = await openRenderer(page, {
@@ -220,7 +222,9 @@ test('side-by-side panes list each revision; with highlighting each marks its ow
     highlighting: 1,
   })
   const hello = (await rows(end.frame.locator('.api-view'))).find(row => row.id === 'hello')
-  expect(hello).toEqual({id: 'hello', status: ['Modified'], lines: ['added:hello(name: string): string'], runs: ['mark:name: string']})
+  expect(hello).toEqual({id: 'hello', status: ['Modified'], lines: ['modified:hello(name: string): string'], runs: ['mark:name: string']})
+  // A pane draws no sign in its gutter.
+  await expect(end.frame.locator('.api-line-mark')).toHaveCount(0)
 })
 
 test('selecting a declaration reports it and reflects the host selection', async ({page}) => {
@@ -421,4 +425,27 @@ test('a classified comparison states compatibility as text, lists breaking chang
   await renderer.setOptions({breakingOnly: true})
   await expect(view.locator('[data-entity-id]')).toHaveCount(8)
   expect(await levels()).toEqual(Array.from({length: 8}, () => 'breaking'))
+})
+
+test("a modified declaration's status takes the modified hue whatever changed, its signature or only its other data", async ({page}) => {
+  const tool = (id: string, signature: string, description: string) => ({id, kind: 'function', label: id, data: {signature, description}})
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: extraction('api/v0', [tool('signature', 'signature(): void', 'Same'), tool('data', 'data(): void', 'Before')]),
+    after: extraction('api/v0', [tool('signature', 'signature(force: boolean): void', 'Same'), tool('data', 'data(): void', 'After')]),
+    comparisonMode: 'diff',
+  })
+  const status = (id: string) =>
+    renderer.frame.locator(`[data-entity-id="${id}"] .pk-status-part.modified`).evaluate(part => getComputedStyle(part).color)
+  await expect(renderer.frame.locator('[data-entity-id="data"] .api-data-changes')).toBeVisible()
+  expect(await status('data')).toBe(await status('signature'))
+  const muted = await renderer.frame.locator('.api-view').evaluate(view => {
+    const probe = view.ownerDocument.createElement('span')
+    probe.style.color = 'var(--muted)'
+    view.append(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  })
+  expect(await status('data')).not.toBe(muted)
 })

@@ -64,6 +64,46 @@ fn native_spring_boot_context_through_gradle_and_maven() {
         !before.join("build").exists() && !before.join(".gradle").exists(),
         "Gradle output stays in scratch"
     );
+    // The fixture's schema.sql fails if it runs: the script initializer is created, with its dependencies recorded,
+    // but not initialized, and the limitations say which defaults the definition overrode.
+    let limitations = |state: &Value| -> Vec<String> {
+        items(&state["metadata"], "limitations")
+            .iter()
+            .map(|item| item.as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert!(
+        limitations(&gradle)
+            .iter()
+            .any(|text| text.ends_with("the Quartz scheduler are off.")),
+        "{:?}",
+        limitations(&gradle)
+    );
+    let everything = collect(
+        &before,
+        json!({"include":"all","properties":{"spring.docker.compose.enabled":"true"}}),
+    )
+    .unwrap();
+    assert!(
+        dependencies(&everything, "implementation:dataSourceScriptDatabaseInitializer")
+            .iter()
+            .any(|(_, to)| to == "service:dataSource"),
+        "the skipped initializer's dependencies are recorded"
+    );
+    let noted = limitations(&everything);
+    assert!(
+        noted.contains(
+            &"Created without initializing the database (migrations and SQL scripts did not run): dataSourceScriptDatabaseInitializer."
+                .to_owned()
+        ),
+        "{noted:?}"
+    );
+    assert!(
+        noted
+            .iter()
+            .any(|text| text.ends_with("except as inputs.properties sets: spring.docker.compose.enabled=true.")),
+        "{noted:?}"
+    );
 
     // A @Bean factory method registers the contract it returns; the instance is the implementation.
     let gateway = entity(&gradle, "service:paymentGateway:registration");

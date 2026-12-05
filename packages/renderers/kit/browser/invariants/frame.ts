@@ -9,7 +9,13 @@ export interface FrameMeasurement {
   /** The diagram's `viewBox`, or undefined for HTML layouts. */
   viewBox: string | undefined
   /** Visible cards (opacity above 0.01) in CSS pixels from the diagram's corner (so scrolling never moves them), and their opacity. */
-  cards: {id: string; opacity: number; box: {left: number; top: number; right: number; bottom: number}}[]
+  cards: {
+    id: string
+    opacity: number
+    box: {left: number; top: number; right: number; bottom: number}
+    /** The other items it presents (`data-entity-aliases`), such as the cards a fold stands for. */
+    presents: string[]
+  }[]
   /** Fully visible compound boundaries (architecture modules). */
   groups: string[]
   /** Change decoration still drawn: emphasis overlays, status marks and badges, change marks and was/now text colors. */
@@ -36,6 +42,11 @@ export function measureFrame(root: Element): FrameMeasurement {
       const rect = surface.getBoundingClientRect()
       return {
         id: node.dataset.entityId ?? '',
+        // The other items it presents: the IDs in `data-entity-aliases`, a JSON array of strings without quotes ("null"
+        // when absent, which holds none).
+        presents: String(node.getAttribute('data-entity-aliases'))
+          .split(/"(?:,")?/u)
+          .slice(1, -1),
         opacity: opacityOf(node),
         box: {left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top},
       }

@@ -9,7 +9,7 @@
 //! scenario.
 
 use projections_extractor_azure_what_if::collect;
-use projections_extractor_sdk::testing::{Process, golden};
+use projections_extractor_sdk::testing::{self, Process, golden};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -27,7 +27,10 @@ fn id(path: &str) -> String {
 fn extract(inputs: Value) -> anyhow::Result<Value> {
     let root = fixtures();
     let definition = json!({"id":"azure","extractor":"azure-what-if","inputs":inputs});
-    let extraction = collect(&Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![]))?;
+    let extraction = testing::extract(
+        &Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![]),
+        collect,
+    )?;
     projections_engine::normalize(&extraction, "").unwrap();
     Ok(extraction)
 }

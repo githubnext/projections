@@ -18,7 +18,7 @@ for (const browserName of ['chromium', 'webkit']) {
           ? [json]
           : operation === 'validate-comparison'
             ? [before, after, comparison]
-            : operation === 'vary' || operation === 'pair'
+            : operation === 'vary' || operation === 'pair' || operation === 'presence'
               ? [before, after]
               : operation === 'review'
                 ? [comparison]

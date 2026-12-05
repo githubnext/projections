@@ -104,9 +104,9 @@ tables as [build output](../../runner/execution.md#build-outputs):
 ```
 
 For Gradle, declare `build/reports/rewrite/datatables/**/*.csv`. Leave `tables`
-unset: the extractor finds the one timestamped directory the run wrote. A job
-that runs the recipe more than once leaves several, so clean the directory first
-or set `tables` to the one to read.
+unset: the extractor finds the timestamped directory the run wrote. Each run
+adds another until the build directory is cleaned, so when there are several the
+extractor reads the newest. Set `tables` to read a different one.
 
 Projections reads declared build output wherever it extracts a commit in place:
 the commit a CI job checked out and built, or your working tree. Each file and
@@ -189,7 +189,7 @@ Unresolved types with no package are skipped and listed in
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
 | `root` | Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory. |
-| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs. |
 
 <!-- end generated: inputs -->
 

@@ -22,7 +22,8 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
   `useDomainIndex(model, progress, {include, presence})` and
   `domainIndex(model)` key rows by identity and resolve relationships to entity
   rows (`changeOf`, `out`, `into`, `visible`).
-- **Basic UI pieces.** `Badge`, `EmptyDomain`, `Notice`, `KindLegend`,
+- **Basic UI pieces.** `Badge`, `EmptyDomain`, `AbsentDomain` (see
+  [absent subjects](renderer-sdk.md#absent-subjects)), `Notice`, `KindLegend`,
   `EdgeArrowMarker`, `edgeMarkerId`, and `RendererBoundary`.
 - **Volatile data.** When a `modified` change includes a volatile value outside
   its tolerance (`variedBeyond`, re-exported from the SDK), it displays
@@ -178,10 +179,10 @@ to 160% of its sides, and no stacking context sits between a group and its runs.
 ## Item rings
 
 Hover, keyboard focus, and selection appear as a single ring per unit, drawn by
-the renderer SDK's rings module (in `@githubnext/projections/renderer`, started
-by `connectRenderer`) for every renderer. Because the ring is **styling on the
-unit's own element**, it moves, scales, scrolls, clips, and fades on the exact
-same frame through any transform, zoom, or animation:
+the renderer SDK's rings module (in `@githubnext/projections-sdk/renderer`,
+started by `connectRenderer`) for every renderer. Because the ring is **styling
+on the unit's own element**, it moves, scales, scrolls, clips, and fades on the
+exact same frame through any transform, zoom, or animation:
 
 - **Units** — A top-level `data-entity-id` element, or an element explicitly
   marked `data-projections-unit`. Any nested entity is a part: hovering,
@@ -315,7 +316,7 @@ accept token scale steps rather than raw lengths or colors—this is how
   inset, so it lines up with the title. Tables stay unpadded, so their rows run
   edge to edge.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
-  on phones.
+  on phones, folding [mass changes](renderer-kit-graphs.md).
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a
   select button, `label`, `identifier`, `children`, and worded change status. In
   progress modes, its leading edge picks up the change hue as `emphasis` rises
@@ -364,11 +365,11 @@ for domain meaning that isn't a change between revisions:
 
 `Text`, `Chip` and `DataTable` (`tone={item => …}`, from the version a row
 shows) take a `tone`. Anything else spreads `toneAttributes(tone)` (from
-`@githubnext/projections/kit`), which sets `data-projections-tone` on an HTML
-element or SVG text. A tone stays neutral: it never uses a change hue, a dashed
-edge, or opacity, so it never reads as added, removed, or modified. Change
-marking still wins: a value change or a removed item's struck-through text keeps
-its own colors inside a toned item.
+`@githubnext/projections-sdk/kit`), which sets `data-projections-tone` on an
+HTML element or SVG text. A tone stays neutral: it never uses a change hue, a
+dashed edge, or opacity, so it never reads as added, removed, or modified.
+Change marking still wins: a value change or a removed item's struck-through
+text keeps its own colors inside a toned item.
 
 A table cell carries the tone of each version it lays out, so a column's
 reserved width holds when a row's tone changes between revisions.
@@ -440,22 +441,20 @@ for words), trailing content as its children (a count, a note), and a
 [tone](#tones). `Chips` lays chips out as a wrapping list (`label` names it).
 
 Use chips sparingly, for a few distinct items to pick out or select (about five
-in a card at most), not for every value. A card full of bordered values reads as
-noise and buries its title. Show settings, versions and other values as plain
-text, marking changed ones inline in their change hue. Keep the kit's spacing
-between chips instead of overriding the list's gap. The authoring guide's
-[visual craft](../agents/create-projection.md#visual-craft) rules apply to every
-renderer.
+in a card at most), not for every value: a card full of bordered values buries
+its title. Show settings, versions and other values as plain text, marking
+changed ones inline in their change hue, and keep the list's own gap. The
+[visual craft](../agents/create-projection.md#visual-craft) rules apply.
 
 - **Change.** `change` is the chip's own change (`added`, `removed`, `modified`,
   `renamed`). A changed chip is painted in its hue, a removed one struck through
   and muted, all fading with `emphasis` (or, left out, the `--emphasis` of the
-  item around it), so a chip at an endpoint reads plain. Assistive technology
+  item around it), so a chip at an endpoint reads plain; assistive technology
   hears the change in words. `sign` adds the diff's `+`, `−` or `~` before the
-  label; it, the dot and trailing content stand by the label's first line when
-  it wraps, like a list marker. Set `paint={false}` for a chip that arrives or
-  leaves with an item already marked around it, so change colors never nest: its
-  sign and words still say it.
+  label (on a timeline it [grows in place](change-emphasis.md#growing-signs));
+  the sign, dot and trailing content stay by a wrapped label's first line. Set
+  `paint={false}` for a chip that arrives or leaves with an item already marked
+  around it, so change colors never nest: its sign and words still say it.
 - **Status tab.** `status` hangs a `StatusTab` of that change under the chip,
   fading with `emphasis`. The chip reserves the tab's width at every frame, so
   it is never narrower than its tab and never changes width; put such chips in
@@ -485,10 +484,9 @@ hand-rolling table markup—it handles sorting, diffing, folding, and theme chec
 out of the box:
 
 ```tsx
-import {tableSortControls} from '@githubnext/projections/kit'
-import {DataTable, useTableProps} from '@githubnext/projections/kit/react'
-import type {DataTableColumn, RendererProps, ViewOptions} from '@githubnext/projections/kit/react'
-import type {Entity} from '@githubnext/projections/schemas'
+import {tableSortControls, type Entity} from '@githubnext/projections-sdk/kit'
+import {DataTable, useTableProps} from '@githubnext/projections-sdk/kit/react'
+import type {DataTableColumn, RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
 
 const columns: DataTableColumn<Entity>[] = [
   {id: 'name', label: 'Service', value: entity => entity.label ?? entity.id, font: 'code'},

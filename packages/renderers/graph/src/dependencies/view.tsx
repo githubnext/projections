@@ -6,7 +6,7 @@ import type {RendererControl} from '@githubnext/projections-renderer-sdk/protoco
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
 import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
-import {versionOf, versionStatus} from './versions.js'
+import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
@@ -139,7 +139,7 @@ export function DependencyGraph(props: RendererProps) {
       emphasis={emphasis}
       onSelect={select}
       orientation="horizontal"
-      detail={entity => (entity.kind === 'transitive' ? undefined : (versionOf(entity) ?? foldedFramework(entity)))}
+      detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
       focus={focus}
       describeStatus={diff ? bumpStatus : versionStatus}

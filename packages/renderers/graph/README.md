@@ -202,6 +202,12 @@ the structure that explains a change and summarizes the rest:
   Upgraded or Downgraded, beside the `upgraded` or `downgraded` icon, in the
   card's reserved status footer (Modified when the versions can't be ordered),
   and its accessible name says so; the summary label is sans.
+- **Declared ranges:** a package with no resolved version in either revision (no
+  lockfile, or one that doesn't record it) shows the range its dependents
+  declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be.
+  When a declaration's range changes, the package is modified with it: its card
+  reads `^1.2 → ^1.3`, it is counted with the upgrades and downgrades, and it
+  changes in its declaration's step (`src/dependencies/ranges.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
 - **Target frameworks:** when every NuGet project targets exactly one, the same

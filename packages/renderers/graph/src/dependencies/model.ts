@@ -5,6 +5,7 @@ import {dependencyGraph} from './graph.js'
 import {foldTargetFrameworks, withoutFolded} from './fold.js'
 import {displayed, transitiveEdgePrefix} from './kinds.js'
 import {shownEdges} from './paths.js'
+import {withDeclaredRanges} from './ranges.js'
 
 /** Which transitive packages are expanded: every one, or the children of these visible rows. */
 export type Expansion = 'all' | ReadonlySet<string>
@@ -36,7 +37,8 @@ export interface DependencyView {
 
 /**
  * Dependency graph rows to present: every root and direct dependency, every
- * changed package and the endpoints of every changed relationship, with the
+ * changed package (a version-less one whose declared range changed, too; see
+ * `withDeclaredRanges`) and the endpoints of every changed relationship, with the
  * shortest path that pulls each changed package in, plus the children of
  * expanded rows. Unchanged packages beyond that collapse into one summary card
  * per visible package that pulls them in first, so a large lockfile stays
@@ -50,9 +52,10 @@ export function dependencyView(
   expansion: Expansion,
   paths: Paths = 'all',
 ): DependencyView {
-  const folded = foldTargetFrameworks(input)
+  const ranged = withDeclaredRanges(input)
+  const folded = foldTargetFrameworks(ranged.model)
   const {model} = folded
-  const steps = withoutFolded(schedule, folded)
+  const steps = withoutFolded(schedule.map(ranged.inStep), folded)
   const graph = dependencyGraph(model)
   const {visible, owner, owned, opened} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, owned, opened)

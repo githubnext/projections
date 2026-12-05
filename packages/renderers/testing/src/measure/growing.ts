@@ -10,17 +10,18 @@ const tolerance = 0.5
  * What a growing mark moves: the layout as drawn is compared with the same layout with every growing mark
  * (`data-projections-grows`) at its widest (`--projections-grow: 1`), in one synchronous layout. A growing mark may
  * change its width and slide what shares its line, but every element around it (each row, line and card holding it)
- * keeps its box, and no element anywhere moves up or down or changes height. A mark's own parts are its own to
- * change. Returns a sentence for each element that moved, the first `limit` of them.
+ * keeps its box, and no element anywhere moves up or down or changes height. A mark's own parts, and a box around the
+ * mark alone, are its own to change along its line. Returns a sentence for each element that moved, the first `limit` of them.
  */
 export function growingShifts(root: Element = document.body, limit = 12): string[] {
   const marks = [...root.querySelectorAll(growingSelector)]
   if (!marks.length) return []
   const holders = new Set<Element>()
   for (const mark of marks) {
-    for (let node = mark.parentElement; node && node !== root.parentElement; node = node.parentElement) {
-      holders.add(node)
-    }
+    // A box around the mark alone (a list item, a fade) grows with it; what holds anything more keeps its size.
+    let node = mark.parentElement
+    while (node && node !== root && node.children.length === 1) node = node.parentElement
+    for (; node && node !== root.parentElement; node = node.parentElement) holders.add(node)
   }
   const elements = [...root.querySelectorAll('*')].filter(element => !marks.some(mark => mark !== element && mark.contains(element)))
   const read = () => elements.map(element => element.getBoundingClientRect())

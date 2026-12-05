@@ -211,7 +211,8 @@ for (const {scene, before, after} of scenes) {
       target.evaluate(() => {
         const box = (element: Element) => {
           const rect = element.getBoundingClientRect()
-          return [rect.left, rect.top, rect.width, rect.height].map(value => Math.round(value * 2) / 2).join(',')
+          // Exact: a container a fraction of a pixel off can snap its edge to another pixel.
+          return [rect.left, rect.top, rect.width, rect.height].join(',')
         }
         const containers = [...document.querySelectorAll('.chip-stage, .chip-cards, .pk-group, .pk-chips, .chip-row')]
         const chips = [...document.querySelectorAll<HTMLElement>('.pk-chip')]
@@ -220,7 +221,7 @@ for (const {scene, before, after} of scenes) {
           // A chip keeps its line: its top and height, whatever its width.
           lines: chips.map(chip => {
             const rect = chip.getBoundingClientRect()
-            return `${chip.dataset.entityId} ${Math.round(rect.top * 2) / 2} ${Math.round(rect.height * 2) / 2}`
+            return `${chip.dataset.entityId} ${rect.top} ${rect.height}`
           }),
           grown: chips.filter(chip => Number.parseFloat(chip.style.getPropertyValue('--projections-grow')) > 0.99).length,
           signs: [...document.querySelectorAll('.pk-chip-sign')].filter(sign => Number.parseFloat(getComputedStyle(sign).opacity) > 0.01)
@@ -239,7 +240,10 @@ for (const {scene, before, after} of scenes) {
       const frame = await read()
       frames++
       grown = Math.max(grown, frame.grown)
-      if (frame.containers.join('|') !== first.containers.join('|')) failures.push(`containers moved at ${progress}`)
+      if (frame.containers.join('|') !== first.containers.join('|')) {
+        const moved = frame.containers.findIndex((box, index) => box !== first.containers[index])
+        failures.push(`at ${progress}, ${first.containers[moved]} became ${frame.containers[moved]}`)
+      }
       if (frame.lines.join('|') !== first.lines.join('|')) failures.push(`a chip changed line at ${progress}`)
       const shifts = await probe<string[]>(target, 'growth')
       if (shifts.length) failures.push(`at ${progress}: ${shifts[0]}`)

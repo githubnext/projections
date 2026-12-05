@@ -105,9 +105,11 @@ export function Chip({
   className,
 }: ChipProps) {
   const changed = change !== 'unchanged'
-  // A sign that grows: its share, 0 to 1, as `--projections-grow`, which the stable-layout check sets to 1.
+  // A sign that grows: its share, 0 to 1 in 64ths (see chips.css), as `--projections-grow`, which the stable-layout
+  // check sets to 1.
   const signed = sign !== false && changed && signs[change] !== undefined
-  const growth = signed && typeof sign === 'number' ? (Number.isFinite(sign) ? Math.max(0, Math.min(1, sign)) : 0) : undefined
+  const growth =
+    signed && typeof sign === 'number' ? (Number.isFinite(sign) ? Math.round(64 * Math.max(0, Math.min(1, sign))) / 64 : 0) : undefined
   const listed = use(ChipsContext)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
   const said = status && classifyChange(status) !== 'unchanged' ? describeChange(status) : changed ? statusLabels[change] : undefined
@@ -259,9 +261,12 @@ export function Chips({
     let start = 0
     for (const [line, end] of (lines?.ends ?? []).entries()) {
       const marks = chips.slice(start, end + 1).flatMap(chip => [...chip.querySelectorAll<HTMLElement>(growing)])
-      const left = marks.reduce((sum, mark) => sum + 1 - (Number.parseFloat(mark.style.getPropertyValue('--projections-grow')) || 0), 0)
-      ends[line]?.style.setProperty('--pk-chips-signs', String(marks.length))
-      ends[line]?.style.setProperty('--projections-grow', String(marks.length ? 1 - left / marks.length : 1))
+      // In 64ths of a whole sign, as each chip's growth is, so the line keeps exactly the room its signs leave.
+      const left = marks.reduce(
+        (sum, mark) => sum + 64 - Math.round(64 * (Number.parseFloat(mark.style.getPropertyValue('--projections-grow')) || 0)),
+        0,
+      )
+      ends[line]?.style.setProperty('--pk-chips-room', String(left))
       start = end + 1
     }
   })
@@ -284,7 +289,8 @@ export function Chips({
     if (!lines || line < 0) continue
     // The line's end: the room its signs haven't taken yet, and, but for the last line, a break where it wraps.
     const width = line === lines.ends.length - 1 ? undefined : lines.widths[line]
-    const style: Record<string, string> | undefined = width === undefined ? undefined : {'--pk-chips-line': `${width}px`}
+    // Its room is the signs' that haven't grown (`--projections-grow: 0`): none with every sign whole.
+    const style: Record<string, string> = {'--projections-grow': '0', ...(width === undefined ? {} : {'--pk-chips-line': `${width}px`})}
     content.push(<li key={`pk-chips-end-${index}`} className="pk-chips-end" aria-hidden="true" data-projections-grows="" style={style} />)
   }
   return (

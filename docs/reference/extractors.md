@@ -41,6 +41,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
+| [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -863,6 +864,32 @@ A definition to start from:
   "id": "rails-routes",
   "renderer": "api",
   "title": "Rails routes"
+}
+```
+
+## `openapi-spec`
+
+**OpenAPI.** The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "openapi-spec",
+  "id": "openapi-spec",
+  "inputs": {
+    "document": "openapi.yaml"
+  },
+  "renderer": "api",
+  "title": "OpenAPI"
 }
 ```
 

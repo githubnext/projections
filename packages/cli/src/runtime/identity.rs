@@ -83,7 +83,7 @@ impl Runner {
             projections_extractor_sdk::Determinism::Pure => None,
             _ => Some(json!([
                 self.fingerprint(definition)?,
-                self.dependencies(examined, program, files_only)?
+                self.dependencies(examined, program, definition, files_only)?
             ])),
         };
         // A custom program from another revision may read files it doesn't declare.
@@ -111,9 +111,11 @@ impl Runner {
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
     /// the cache key: the prepare steps' keys at a commit when they run
-    /// (trusted), else the working tree's lockfiles it borrows. The steps come
-    /// from the environment file in `program` (the definition revision).
-    pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, files_only: bool) -> Result<Value> {
+    /// (trusted), the runner's own install of its Node packages when it runs
+    /// (trusted, and a lockfile governing the extraction differs), else the
+    /// working tree's lockfiles it borrows. The steps come from the environment
+    /// file in `program` (the definition revision).
+    pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);
         }
@@ -129,6 +131,12 @@ impl Runner {
                 .map(|step| json!([step.id, keys.get(&step.id)]))
                 .collect();
             return Ok(json!({"prepared": prepared}));
+        }
+        if self.trust
+            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles(examined)?)
+        {
+            let keys = self.prepare_keys(examined, &install.environment)?;
+            return Ok(json!({"installed": keys}));
         }
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;
@@ -222,6 +230,7 @@ impl Runner {
             limitations: vec!["Extracted from the scope alone, to verify it.".into()],
             check: None,
             prepared: Vec::new(),
+            install_failed: false,
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

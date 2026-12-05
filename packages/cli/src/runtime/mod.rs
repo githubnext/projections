@@ -13,6 +13,7 @@ mod entries;
 mod environment;
 mod extract;
 mod identity;
+mod install;
 mod own_files;
 mod placement;
 mod portable;

@@ -124,6 +124,13 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
+/// Whether the built-in extractor `id` reads the project's installed Node
+/// packages (its own TypeScript compiler and the types it resolves), so a
+/// revision whose JavaScript lockfile differs needs its own install.
+pub fn reads_node_packages(id: &str) -> bool {
+    matches!(id, "typescript-public-api" | "nestjs-di")
+}
+
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
 /// exists: the one it declares, or `environmental` when a `pure` extractor's
 /// inputs make it run a tool, whose output depends on the toolchain.
@@ -172,11 +179,13 @@ pub fn default_timeout_ms(id: &str) -> Option<u64> {
 }
 
 /// The input of the built-in extractor `id` that names one detected file, when
-/// it reads one file of several the repository may hold (a workflow): explore
-/// then proposes it once per file, with that input set.
+/// it reads one file of several the repository may hold (a workflow, a
+/// committed SCIP index): explore then proposes it once per file, with that
+/// input set.
 pub fn per_file_input(id: &str) -> Option<&'static str> {
     match id {
         "github-actions-jobs" => Some("workflowPath"),
+        "scip-file-references" => Some("index"),
         _ => None,
     }
 }
@@ -187,6 +196,17 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 /// where none does.
 pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
+}
+
+/// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as
+/// `scip-file-references` reads them: explore sets it as the proposal's `inputs.root`.
+pub fn scip_document_root<'a>(
+    bytes: &[u8],
+    candidates: &[&'a str],
+    files: &std::collections::BTreeSet<&str>,
+    listed: impl Fn(&str) -> bool,
+) -> Option<&'a str> {
+    projections_extractor_scip_file_references::document_root(bytes, candidates, files, listed)
 }
 
 /// Runs the built-in extractor `id` and returns its extraction before Engine

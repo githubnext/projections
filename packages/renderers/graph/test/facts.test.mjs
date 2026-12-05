@@ -282,6 +282,31 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
   assert.equal(fieldWords('HTTPStatus'), 'http status')
 })
 
+test('a changed large number reads as precisely as it takes to differ, never `1.8T → 1.8T`', async () => {
+  const unit = data => ({id: 'u', kind: 'crate', label: 'u', data})
+  const other = data => ({id: 'v', kind: 'crate', label: 'v', data})
+  const sizedBefore = extraction([unit({bytes: 1.8e12, total: 1_234_567, near: 1.8e12}), other({bytes: 1.8e12})], [])
+  const sizedAfter = extraction([unit({bytes: 1.83e12, total: 1_234_568, near: 1.8e12 + 1}), other({bytes: 1.8e12})], [])
+  const sizedModel = comparisonModel(sizedBefore, sizedAfter, await engine.compare(sizedBefore, sizedAfter))
+  // A field's two values take the fewest digits that tell them apart, else they are written out in full.
+  assert.deepEqual(
+    cardChanges(
+      sizedModel.entities.find(row => row.id === 'u'),
+      [],
+      'en',
+    ),
+    [
+      {key: 'bytes', before: '1.8T', after: '1.83T', prose: true},
+      {key: 'near', before: '1,800,000,000,000', after: '1,800,000,000,001', prose: true},
+      {key: 'total', before: '1,234,567', after: '1,234,568', prose: true},
+    ],
+  )
+  // The size on the card does too, in both revisions, while an unchanged one stays as compact as ever.
+  const facts = cardFacts(sizedModel, {badges: 'none', colorBy: 'none', sizeBy: '/data/bytes', kinds: [], colorMode: 'light', locale: 'en'})
+  assert.deepEqual([facts.detail(sizedBefore.entities[0]), facts.detail(sizedAfter.entities[0])], ['1.8T', '1.83T'])
+  assert.deepEqual([facts.detail(sizedBefore.entities[1]), facts.detail(sizedAfter.entities[1])], ['1.8T', '1.8T'])
+})
+
 test("a field naming icons picks each card's icon; an unknown name draws none and the summary warns of it", async () => {
   const named = extraction(
     [

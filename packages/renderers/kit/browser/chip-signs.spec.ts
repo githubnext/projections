@@ -230,6 +230,9 @@ for (const {scene, before, after} of scenes) {
         }
       })
     const steps = Array.from({length: 101}, (_, index) => index / 100)
+    // The baseline once the bundled fonts have loaded, as a host waits for them before it shows a frame.
+    await at(0)
+    await target.evaluate(() => document.fonts.ready)
     await at(0)
     const first = await read()
     let frames = 0,

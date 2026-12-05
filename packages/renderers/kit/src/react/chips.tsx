@@ -86,10 +86,17 @@ export function Chips({
   useLayoutEffect(() => {
     const element = list.current
     if (!element) return undefined
-    // A new width wraps it anew; its own size never changes while its signs grow.
-    const observer = new ResizeObserver(() => measure.current?.())
+    // A new width, or a font that loads after the first frame, wraps it anew; its own size never changes while its
+    // signs grow.
+    const update = () => measure.current?.()
+    const observer = new ResizeObserver(update)
     observer.observe(element)
-    return () => observer.disconnect()
+    const fonts = element.ownerDocument.fonts as FontFaceSet | undefined
+    fonts?.addEventListener('loadingdone', update)
+    return () => {
+      observer.disconnect()
+      fonts?.removeEventListener('loadingdone', update)
+    }
   }, [])
   const item = (child: ReactNode, index: number) => (
     <li key={isValidElement(child) && child.key !== null ? child.key : index} className="pk-chip-item">

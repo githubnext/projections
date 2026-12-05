@@ -145,8 +145,8 @@ Identities never contain versions, so an upgrade changes data rather than
 identity and compares as a modification. When a name is installed at several
 versions at once (`is-number` 3, 6 and 7), each ID adds the semver-compatible
 line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
-version if two share a line, as `cargo-dependencies` does; an upgrade within a
-line is still one modified package. An `npm:` alias points at the real package
+version if two share a line; an upgrade within a line is still one modified
+package. An `npm:` alias points at the real package
 (`"number-check": "npm:is-number@^6"` targets `package:is-number`). A
 `workspace:` dependency must name a workspace package.
 

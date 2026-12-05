@@ -52,10 +52,15 @@ impl Workspace {
     }
 }
 
-/// The repository's packages by name.
+/// Directories of samples, examples and test fixtures: the packages in them are demonstrations, often named after the
+/// package they demonstrate, and never what the repository's own packages import.
+const DEMONSTRATIONS: [&str; 7] = ["sample", "samples", "example", "examples", "fixture", "fixtures", "__fixtures__"];
+
+/// The repository's packages by name, outside samples, examples and fixtures.
 pub(super) fn workspace_packages(project: &Path, manifests: &[&String]) -> BTreeMap<String, Workspace> {
     manifests
         .iter()
+        .filter(|manifest| !manifest.split('/').any(|directory| DEMONSTRATIONS.contains(&directory)))
         .filter_map(|manifest| {
             let text = std::fs::read(project.join(manifest)).ok()?;
             let value: Value = serde_json::from_slice(&text).ok()?;

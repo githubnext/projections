@@ -299,6 +299,12 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             )));
         }
     }
+    // Exports of data or styles alone (`./package.json`) give the extractor no entry point, so none is proposed.
+    if fixed.is_empty() && patterns.is_empty() {
+        needs.push(need(format!(
+            "its package.json exports no code, only data or styles (such as ./package.json), so the extractor finds no entry point by itself: {fix}"
+        )));
+    }
     for (export, expansion) in patterns.iter().zip(&expanded) {
         if expansion.subpaths.is_empty() {
             needs.push(need(format!(

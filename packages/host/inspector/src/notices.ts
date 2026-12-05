@@ -24,14 +24,43 @@ export function missingInputs(document: ExtractionDocument | undefined): string[
   return [...(document?.extraction.missingInputs ?? [])]
 }
 
-function named(paths: readonly string[]): {text: string; verb: string; pronoun: string} {
-  const names = paths.slice(0, maxNamed).map(code)
-  if (paths.length > maxNamed) names.push(`${paths.length - maxNamed} more`)
-  const text = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
-  return paths.length === 1 ? {text, verb: "doesn't", pronoun: 'its'} : {text, verb: "don't", pronoun: 'their'}
+/** Missing inputs of one kind, as a notice names them: paths, which don't exist, or patterns (`src/*.ts`), which match no files. */
+interface Missing {
+  /** `a`, `a` and `b`, or `a`, `b` and `c`, and how many more past {@link maxNamed}, as code spans. */
+  named: string
+  one: boolean
+  pattern: boolean
 }
 
-/** Missing before, their contents show as added; missing after, as removed; missing on both, nothing to compare. */
+/** What is missing, with the verb agreeing: `a` doesn't exist, `src/*.ts` matches no files. */
+function clause({named, one, pattern}: Missing): string {
+  const verb = pattern ? (one ? 'matches no files' : 'match no files') : one ? "doesn't exist" : "don't exist"
+  return `${named} ${verb}`
+}
+
+/** What a comparison shows of it at the revision that has it. */
+function contents({one, pattern}: Missing): string {
+  if (pattern) return one ? 'the contents of the files it matches' : 'the contents of the files they match'
+  return one ? 'its contents' : 'their contents'
+}
+
+/** `inputs` as notices name them: the paths, then the patterns. */
+function missing(inputs: readonly string[]): Missing[] {
+  const isPattern = (input: string): boolean => /[*?[]/u.test(input)
+  return [false, true].flatMap(pattern => {
+    const group = inputs.filter(input => isPattern(input) === pattern)
+    if (!group.length) return []
+    const names = group.slice(0, maxNamed).map(code)
+    if (group.length > maxNamed) names.push(`${group.length - maxNamed} more`)
+    const named = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+    return [{named, one: group.length === 1, pattern}]
+  })
+}
+
+/**
+ * Missing before, their contents show as added; missing after, as removed; missing on both, nothing to compare. A
+ * pattern lacks them when it matches no files.
+ */
 export function missingInputNotices(before: ExtractionDocument, after: ExtractionDocument): string[] {
   const missingBefore = missingInputs(before)
   const missingAfter = missingInputs(after)
@@ -41,14 +70,13 @@ export function missingInputNotices(before: ExtractionDocument, after: Extractio
     [missingBefore.filter(path => !both.includes(path)), before, 'added'],
     [missingAfter.filter(path => !both.includes(path)), after, 'removed'],
   ] as const) {
-    if (!paths.length) continue
-    const {text, verb, pronoun} = named(paths)
-    notices.push(`${text} ${verb} exist at ${revisionName(side)}, so ${pronoun} contents show as ${shown}.`)
+    for (const group of missing(paths)) {
+      notices.push(`${clause(group)} at ${revisionName(side)}, so ${contents(group)} show as ${shown}.`)
+    }
   }
-  if (both.length) {
-    const {text, verb} = named(both)
+  for (const group of missing(both)) {
     notices.push(
-      `${text} ${verb} exist at ${revisionName(before)} or ${revisionName(after)}, so there is nothing of ${both.length === 1 ? 'it' : 'them'} to compare.`,
+      `${clause(group)} at ${revisionName(before)} or ${revisionName(after)}, so there is nothing of ${group.one ? 'it' : 'them'} to compare.`,
     )
   }
   return notices
@@ -56,13 +84,12 @@ export function missingInputNotices(before: ExtractionDocument, after: Extractio
 
 /** One revision alone: what it lacks, and when it shows nothing, that the projection has nothing to show there. */
 export function missingInputNotice(document: ExtractionDocument): string | undefined {
-  const missing = missingInputs(document)
-  if (!missing.length) return undefined
-  const {text, verb, pronoun} = named(missing)
+  const groups = missing(missingInputs(document))
+  if (!groups.length) return undefined
   const revision = revisionName(document)
   return document.extraction.entities.length
-    ? `${text} ${verb} exist at ${revision}, so ${pronoun} contents aren't shown.`
-    : `Projection ${code(document.projection.id)} has nothing to show at ${revision}: ${text} ${verb} exist there.`
+    ? groups.map(group => `${clause(group)} at ${revision}, so ${contents(group)} aren't shown.`).join(' ')
+    : `Projection ${code(document.projection.id)} has nothing to show at ${revision}: ${groups.map(clause).join(' and ')} there.`
 }
 
 /** Only a source location: `node:internal/modules/cjs/loader:1607`, `/app/x.js:3:9`, a stack frame or `File "x.py", line 3`. */

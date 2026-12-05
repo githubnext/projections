@@ -250,6 +250,37 @@ test('Swift package targets and products are roots; the packages they use are di
   assert.ok(view.direct.has('package:swift-log'))
 })
 
+test("a root's indirect requirements aren't direct dependencies: they fold into its summary unless they change", async () => {
+  const state = sys => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'project-root', kind: 'project', label: 'example.com/tool', data: {}},
+      {id: 'package:cobra', kind: 'package', label: 'github.com/spf13/cobra', data: {version: 'v1.9.1'}},
+      {id: 'package:pflag', kind: 'package', label: 'github.com/spf13/pflag', data: {version: 'v1.0.6'}},
+      {id: 'package:sys', kind: 'package', label: 'golang.org/x/sys', data: {version: sys}},
+    ],
+    relationships: ['cobra', 'pflag', 'sys'].map(name => ({
+      id: `depends-on:project-root:package:${name}`,
+      kind: 'depends-on',
+      from: 'project-root',
+      to: `package:${name}`,
+      data: name === 'cobra' ? {} : {indirect: true},
+    })),
+  })
+  const one = dependencyView(extractionModel(state('v0.31.0')), [], new Set())
+  assert.deepEqual([...one.direct], ['package:cobra'])
+  assert.deepEqual(ids(one).toSorted(), ['package:cobra', 'project-root', 'transitive:project-root'])
+  assert.equal(viewRow(one, 'transitive:project-root').after.data.count, 2)
+  // An upgraded indirect requirement shows, and isn't counted among the changed direct dependencies.
+  const model = await compare(state('v0.31.0'), state('v0.33.0'))
+  const view = dependencyView(model, [], new Set())
+  assert.ok(ids(view).includes('package:sys'))
+  assert.ok(!ids(view).includes('package:pflag'))
+  assert.ok(!view.direct.has('package:sys'))
+  assert.ok(!dependencyFacts(model).some(fact => fact.id === 'direct'))
+})
+
 test('version changes read as upgrades and downgrades in icon and word', () => {
   assert.equal(compareVersions('19.1.0', '19.2.0'), 'upgraded')
   assert.equal(compareVersions('^18.3.0', '^17.0.2'), 'downgraded')

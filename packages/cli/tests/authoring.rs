@@ -907,12 +907,17 @@ fn explore_proposes_generated_subjects_and_contexts_by_their_base_class() {
         "db/schema.rb linguist-generated\nengines/** linguist-vendored linguist-generated\n",
     )
     .unwrap();
+    // A scaffolding template's Xcode project proposes nothing: its name is an unrendered placeholder.
+    let template = root.join("templates/plugin/ios-xcode/tauri-plugin-{{ plugin_name }}.xcodeproj");
+    fs::create_dir_all(&template).unwrap();
+    fs::write(template.join("project.pbxproj"), "// !$*UTF8*$!\n{\n}\n").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
 
     let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
     let candidates = listed["candidates"].as_array().unwrap();
     let by = |extractor: &str| candidates.iter().find(|item| item["extractor"] == extractor);
+    assert!(by("xcode-modules").is_none(), "{candidates:?}");
     let schema = by("rails-schema").unwrap_or_else(|| panic!("{candidates:?}"));
     assert_eq!(schema["basis"]["examples"], json!(["db/schema.rb"]));
     assert_eq!(schema["basis"]["count"], 1);

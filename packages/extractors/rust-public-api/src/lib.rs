@@ -10,7 +10,7 @@
 mod cargo;
 mod model;
 
-pub use model::{FORMAT_VERSIONS, api};
+pub use model::{Dependency, FORMAT_VERSIONS, api};
 
 use cargo::{Cargo, dependencies, read_rustdoc};
 
@@ -114,7 +114,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// rustdoc's span paths are relative to.
 struct Documentation {
     document: Value,
-    dependencies: Vec<Value>,
+    dependencies: Vec<model::Dependency>,
     limitations: BTreeSet<String>,
     base: String,
 }
@@ -345,8 +345,8 @@ mod tests {
                     .to_string(),
                 ));
             }
-            let package = &argv[argv.iter().position(|arg| arg == "--package").unwrap() + 1];
-            let (file, document) = match package.as_str() {
+            let package = argv.iter().position(|arg| arg == "--package").map_or("facade", |at| argv[at + 1].as_str());
+            let (file, document) = match package {
                 "facade" => ("facade.json", model::glob_fixture::facade()),
                 _ if documented => ("facade_inner.json", model::glob_fixture::inner()),
                 _ => bail!("error: could not document `facade-inner`"),
@@ -390,7 +390,8 @@ mod tests {
     fn a_crate_that_cannot_be_documented_leaves_its_glob_re_export_as_a_limitation() {
         let root = scratch_root();
         let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
-        let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "facade"}});
+        // No `inputs.package`, as for a virtual manifest's default member: `cargo metadata` has no root to start from.
+        let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly"}});
         let extraction = collect(&workspace(&root, definition, false, false, Arc::clone(&runs))).unwrap();
         assert!(
             extraction["entities"]

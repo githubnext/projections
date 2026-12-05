@@ -7,6 +7,7 @@
 
 mod builder;
 mod contract;
+mod exports;
 mod function;
 mod generics;
 mod impls;
@@ -28,24 +29,37 @@ use std::ops::RangeInclusive;
 /// The rustdoc JSON format versions this converter reads.
 pub const FORMAT_VERSIONS: RangeInclusive<u64> = 61..=61;
 
+/// Another crate's rustdoc JSON, and the names documents know that crate by:
+/// `(document, crate name)` pairs, where document 0 is the documented crate's
+/// and document `n` the `n`th dependency's.
+pub struct Dependency {
+    pub document: Value,
+    pub names: Vec<(usize, String)>,
+}
+
 /// Converts a rustdoc JSON document; `dependencies` are other crates'
-/// documents, whose items the document's glob re-exports of them expand to.
-/// `base` is the directory (relative to the repository root) span file names
-/// are relative to.
-pub fn api(document: &Value, dependencies: &[Value], base: &str) -> Result<Value> {
+/// documents, whose items glob re-exports of those crates expand to. `base` is
+/// the directory (relative to the repository root) span file names are
+/// relative to.
+pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<Value> {
     let version = format_version(document)?;
     let mut documents = vec![read(document)?];
-    for dependency in dependencies {
+    let mut links = BTreeMap::new();
+    for (number, dependency) in dependencies.iter().enumerate() {
         ensure!(
-            format_version(dependency)? == version,
+            format_version(&dependency.document)? == version,
             "a dependency's rustdoc JSON has another format than the crate's"
         );
-        documents.push(read(dependency)?);
+        documents.push(read(&dependency.document)?);
+        for name in &dependency.names {
+            links.insert(name.clone(), number + 1);
+        }
     }
     let (name, index) = (documents[0].name, documents[0].index);
     let crate_item = &index[&documents[0].root];
     let mut builder = Builder {
         documents,
+        links,
         current: 0,
         base,
         reachable: BTreeSet::new(),
@@ -67,7 +81,7 @@ pub fn api(document: &Value, dependencies: &[Value], base: &str) -> Result<Value
         api_contract("package", "crate", json!({})),
         crate_item,
     );
-    builder.module(crate_item, &crate_id, name, &mut BTreeSet::new())?;
+    builder.module(crate_item, &crate_id, name)?;
     let mut entities: Vec<Value> = builder.entities.into_values().collect();
     entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     let mut relationships = builder.relationships;
@@ -110,6 +124,11 @@ pub(crate) fn glob_crates(document: &Value) -> BTreeSet<String> {
         .collect()
 }
 
+/// The name of the crate a document documents.
+pub(crate) fn crate_name(document: &Value) -> Option<&str> {
+    document["index"][&key(&document["root"]).ok()?]["name"].as_str()
+}
+
 fn format_version(document: &Value) -> Result<u64> {
     let version = document["format_version"]
         .as_u64()
@@ -144,11 +163,11 @@ fn read(document: &Value) -> Result<Document<'_>> {
 pub(crate) mod glob_fixture {
     use serde_json::{Value, json};
 
-    fn item(id: u64, name: Option<&str>, inner: Value) -> Value {
+    pub(crate) fn item(id: u64, name: Option<&str>, inner: Value) -> Value {
         json!({"id": id, "crate_id": 0, "name": name, "span": null, "visibility": "public", "attrs": [], "inner": inner})
     }
 
-    fn module(id: u64, name: &str, is_crate: bool, items: &[u64]) -> Value {
+    pub(crate) fn module(id: u64, name: &str, is_crate: bool, items: &[u64]) -> Value {
         item(
             id,
             Some(name),
@@ -156,7 +175,7 @@ pub(crate) mod glob_fixture {
         )
     }
 
-    fn unit_struct(id: u64, name: &str) -> Value {
+    pub(crate) fn unit_struct(id: u64, name: &str) -> Value {
         let generics = json!({"params": [], "where_predicates": []});
         item(
             id,
@@ -165,7 +184,7 @@ pub(crate) mod glob_fixture {
         )
     }
 
-    fn function(id: u64, name: &str, inputs: Value) -> Value {
+    pub(crate) fn function(id: u64, name: &str, inputs: Value) -> Value {
         item(
             id,
             Some(name),
@@ -175,7 +194,7 @@ pub(crate) mod glob_fixture {
         )
     }
 
-    fn import(id: u64, source: &str, name: &str, target: u64, is_glob: bool) -> Value {
+    pub(crate) fn import(id: u64, source: &str, name: &str, target: u64, is_glob: bool) -> Value {
         item(
             id,
             None,
@@ -186,6 +205,14 @@ pub(crate) mod glob_fixture {
     fn document(root: u64, items: Vec<Value>, paths: Value, external_crates: Value) -> Value {
         let index: serde_json::Map<String, Value> = items.into_iter().map(|item| (item["id"].to_string(), item)).collect();
         json!({"format_version": 61, "crate_version": "0.1.0", "root": root, "index": index, "paths": paths, "external_crates": external_crates})
+    }
+
+    /// [`inner`], as the facade's crate `facade_inner`.
+    pub(crate) fn dependency() -> super::Dependency {
+        super::Dependency {
+            document: inner(),
+            names: vec![(0, "facade_inner".to_owned())],
+        }
     }
 
     /// `pub use inner::*; pub use inner::Command; pub fn parse()`, with `inner` the crate `facade_inner`.
@@ -250,7 +277,7 @@ mod tests {
 
     #[test]
     fn a_glob_re_export_of_another_crate_expands_to_its_items_at_the_facade_paths() {
-        let extraction = api(&glob_fixture::facade(), &[glob_fixture::inner()], ".").unwrap();
+        let extraction = api(&glob_fixture::facade(), &[glob_fixture::dependency()], ".").unwrap();
         assert_eq!(
             entities(&extraction),
             [
@@ -296,5 +323,66 @@ mod tests {
         );
         assert_eq!(glob_crates(&glob_fixture::facade()), BTreeSet::from(["facade_inner".to_owned()]));
         assert!(glob_crates(&glob_fixture::inner()).is_empty());
+    }
+
+    /// Adds `items` to the facade's index, and `children` to its root module.
+    fn extend(facade: &mut Value, children: &[u64], items: Vec<Value>) {
+        for item in items {
+            let id = item["id"].to_string();
+            facade["index"][id] = item;
+        }
+        let root = facade["index"]["0"]["inner"]["module"]["items"].as_array_mut().unwrap();
+        root.extend(children.iter().map(|child| json!(child)));
+    }
+
+    #[test]
+    fn every_module_a_glob_reaches_exports_it_and_names_two_globs_bring_are_limitations() {
+        use glob_fixture::{import, module, unit_struct};
+        let mut facade = glob_fixture::facade();
+        // `pub mod prelude { pub use inner::*; }`, and `mod extra { pub struct Arg; } pub use extra::*;`.
+        let mut extra = module(22, "extra", false, &[23]);
+        extra["visibility"] = json!("default");
+        extend(
+            &mut facade,
+            &[20, 22, 24],
+            vec![
+                module(20, "prelude", false, &[21]),
+                import(21, "inner", "inner", 10, true),
+                extra,
+                unit_struct(23, "Arg"),
+                import(24, "extra", "extra", 22, true),
+            ],
+        );
+        let extraction = api(&facade, &[glob_fixture::dependency()], ".").unwrap();
+        let found = entities(&extraction);
+        for expected in [
+            ("rust:facade::builder::Arg", "struct"),
+            ("rust:facade::prelude", "module"),
+            ("rust:facade::prelude::Arg", "re-export"),
+            ("rust:facade::prelude::Command", "re-export"),
+            ("rust:facade::prelude::builder", "re-export"),
+            // Not hidden in `prelude`, which declares no `parse` of its own.
+            ("rust:facade::prelude::parse", "function"),
+        ] {
+            assert!(found.contains(&expected), "{expected:?} in {found:#?}");
+        }
+        assert!(!found.iter().any(|(id, _)| *id == "rust:facade::Arg"));
+        assert_eq!(
+            extraction["metadata"]["limitations"],
+            json!(["`facade::Arg` is not shown: glob re-exports bring more than one item named `Arg`"])
+        );
+    }
+
+    #[test]
+    fn a_glob_import_is_hidden_only_in_the_namespaces_the_module_names() {
+        let mut facade = glob_fixture::facade();
+        // `pub fn builder()` is a value; the glob's `builder` module, a type, stays importable but would share its ID.
+        extend(&mut facade, &[30], vec![glob_fixture::function(30, "builder", json!([]))]);
+        let extraction = api(&facade, &[glob_fixture::dependency()], ".").unwrap();
+        assert!(entities(&extraction).contains(&("rust:facade::builder", "function")));
+        assert_eq!(
+            extraction["metadata"]["limitations"],
+            json!(["`facade::builder` from a glob re-export is not shown: the module's own `builder`, in another namespace, has its ID"])
+        );
     }
 }

@@ -91,13 +91,16 @@ A glob re-export of another crate (`pub use inner::*` or
 expanded into that crate's items, as rustdoc's HTML shows them. Each one is
 identified by the path users import it from (`rust:facade::Command`, not
 `rust:inner::Command`), and an item that is both glob- and explicitly
-re-exported appears once. To expand them, the extractor runs `cargo metadata`
-and documents each crate a glob re-exports with `cargo rustdoc` too, whether
-it's a workspace member or a registry crate, for at most eight crates. A crate
-it can't document (the standard library, or one whose documentation fails to
-build) stays a single `re-export` entity (`rust:facade::*`), and
-`metadata.limitations` says why. An imported `rustdocJson` has no other crates'
-JSON, so its glob re-exports of other crates are always limitations.
+re-exported appears once. As in Rust, the module's own names hide a glob's items
+of the same name and namespace; a name that two glob re-exports bring for
+different items is ambiguous, so it's left out and listed in
+`metadata.limitations`. To expand them, the extractor runs `cargo metadata` and
+documents each crate a glob re-exports with `cargo rustdoc` too, whether it's a
+workspace member or a registry crate, for at most eight crates. A crate it can't
+document (the standard library, or one whose documentation fails to build) stays
+a single `re-export` entity (`rust:facade::*`), and `metadata.limitations` says
+why. An imported `rustdocJson` has no other crates' JSON, so its glob re-exports
+of other crates are always limitations.
 
 ## Options
 

@@ -9,7 +9,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// One crate's rustdoc JSON: the documented crate's, or a dependency's whose glob re-exports it expands.
 pub(super) struct Document<'a> {
-    /// The crate's name, as other crates' `external_crates` know it.
     pub(super) name: &'a str,
     pub(super) root: String,
     pub(super) index: &'a Map<String, Value>,
@@ -20,6 +19,8 @@ pub(super) struct Document<'a> {
 pub(super) struct Builder<'a> {
     /// The documented crate's rustdoc JSON first, then its dependencies'.
     pub(super) documents: Vec<Document<'a>>,
+    /// The dependency document each document's name for another crate is.
+    pub(super) links: BTreeMap<(usize, String), usize>,
     /// The document whose items are being read: item IDs are only unique within one.
     pub(super) current: usize,
     pub(super) base: &'a str,
@@ -70,7 +71,7 @@ impl<'a> Builder<'a> {
     /// Another crate's item `id` (from the current document's `paths`) in that
     /// crate's loaded document: the document and the item's ID there. `None`
     /// names the crate when its document isn't loaded.
-    fn external(&self, id: &str) -> Result<(usize, String), Option<&'a str>> {
+    pub(super) fn external(&self, id: &str) -> Result<(usize, String), Option<&'a str>> {
         let known = self.paths().and_then(|paths| paths.get(id)).ok_or(None)?;
         if known["crate_id"] == 0 {
             return Err(None);
@@ -81,9 +82,10 @@ impl<'a> Builder<'a> {
             .and_then(|external| external["name"].as_str())
             .or_else(|| known["path"][0].as_str())
             .ok_or(None)?;
-        let Some((document, loaded)) = self.documents.iter().enumerate().find(|(_, document)| document.name == name) else {
+        let Some(&document) = self.links.get(&(self.current, name.to_owned())) else {
             return Err(Some(name));
         };
+        let loaded = &self.documents[document];
         // `paths` holds each item's defining path, which its own crate's document has too.
         loaded
             .paths
@@ -159,7 +161,7 @@ impl<'a> Builder<'a> {
     }
 
     /// A re-export entity at `parent`, of `source`.
-    fn re_export(&mut self, id: &str, parent: &str, name: &str, source: &str, item: &Value) {
+    pub(super) fn re_export(&mut self, id: &str, parent: &str, name: &str, source: &str, item: &Value) {
         self.entity(
             id,
             "re-export",
@@ -171,134 +173,8 @@ impl<'a> Builder<'a> {
         self.contains(parent, id);
     }
 
-    pub(super) fn module(&mut self, module: &Value, parent: &str, path: &str, visiting: &mut BTreeSet<String>) -> Result<()> {
-        self.members(module, parent, path, visiting, &BTreeSet::new())
-    }
-
-    /// A module's public items at `path`, except the `shadowed` names: a name a
-    /// module declares or imports by name hides a glob import's item of that name.
-    fn members(
-        &mut self,
-        module: &Value,
-        parent: &str,
-        path: &str,
-        visiting: &mut BTreeSet<String>,
-        shadowed: &BTreeSet<String>,
-    ) -> Result<()> {
-        let Some(("module", inner)) = self::inner(module) else {
-            return Ok(());
-        };
-        let mut children = Vec::new();
-        for child in inner["items"].as_array().into_iter().flatten() {
-            let child = key(child)?;
-            if let Some(item) = self.item(&child) {
-                children.push((child, item));
-            }
-        }
-        let named: BTreeSet<String> = children
-            .iter()
-            .filter_map(|(_, item)| match self::inner(item) {
-                Some(("use", target)) if target["is_glob"] == true => None,
-                Some(("use", target)) => target["name"].as_str(),
-                _ => item["name"].as_str(),
-            })
-            .map(str::to_owned)
-            .collect();
-        for (child, item) in children {
-            if !public(item) {
-                continue;
-            }
-            if let Some(("use", target)) = self::inner(item) {
-                if target["is_glob"] == true {
-                    let hidden = shadowed.union(&named).cloned().collect();
-                    self.glob(item, target, parent, path, visiting, &hidden)?;
-                } else if !shadowed.contains(target["name"].as_str().unwrap_or_default()) {
-                    self.import(item, target, parent, path, visiting)?;
-                }
-                continue;
-            }
-            let name = item["name"].as_str().unwrap_or_default().to_owned();
-            if !shadowed.contains(&name) {
-                self.declare(&child, item, &name, parent, path, visiting)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// A public glob `use`: the target module's items, from this crate or a
-    /// dependency whose rustdoc JSON is loaded, at `path`, as rustdoc shows them.
-    fn glob(
-        &mut self,
-        item: &Value,
-        target: &Value,
-        parent: &str,
-        path: &str,
-        visiting: &mut BTreeSet<String>,
-        shadowed: &BTreeSet<String>,
-    ) -> Result<()> {
-        let Ok(target_id) = key(&target["id"]) else {
-            return Ok(());
-        };
-        let (document, module_id) = match self.item(&target_id) {
-            Some(_) => (self.current, target_id),
-            None => match self.external(&target_id) {
-                Ok(found) => found,
-                Err(missing) => {
-                    if let Some(name) = missing {
-                        let source = target["source"].as_str().unwrap_or(name);
-                        self.re_export(&format!("rust:{path}::*"), parent, "*", &format!("{source}::*"), item);
-                        self.limitations.insert(format!(
-                            "`pub use {source}::*` in `{path}` is not expanded: no rustdoc JSON for crate `{name}`"
-                        ));
-                    }
-                    return Ok(());
-                }
-            },
-        };
-        self.within(document, |builder| {
-            let Some(module) = builder.item(&module_id) else {
-                return Ok(());
-            };
-            if visiting.insert(builder.scoped(&module_id)) {
-                builder.members(module, parent, path, visiting, shadowed)?;
-            }
-            Ok(())
-        })
-    }
-
-    /// A public named `use`: a local item, an item of a dependency whose rustdoc
-    /// JSON is loaded, or a re-export of another crate's item.
-    fn import(&mut self, item: &Value, target: &Value, parent: &str, path: &str, visiting: &mut BTreeSet<String>) -> Result<()> {
-        let name = target["name"].as_str().unwrap_or_default();
-        let source = target["source"].as_str().unwrap_or(name);
-        let target_id = key(&target["id"]).ok();
-        if let Some(id) = target_id.as_deref()
-            && let Some(target_item) = self.item(id)
-            && target_item["crate_id"] == 0
-        {
-            return self.declare(id, target_item, name, parent, path, visiting);
-        }
-        if let Some((document, id)) = target_id.as_deref().and_then(|id| self.external(id).ok()) {
-            return self.within(document, |builder| match builder.item(&id) {
-                Some(target_item) => builder.declare(&id, target_item, name, parent, path, visiting),
-                None => Ok(()),
-            });
-        }
-        let id = format!("rust:{path}::{name}");
-        self.re_export(&id, parent, name, source, item);
-        Ok(())
-    }
-
     /// Emits an item at `path::name`, or a re-export when another path already has it.
-    fn declare(
-        &mut self,
-        item_id: &str,
-        item: &Value,
-        name: &str,
-        parent: &str,
-        path: &str,
-        visiting: &mut BTreeSet<String>,
-    ) -> Result<()> {
+    pub(super) fn declare(&mut self, item_id: &str, item: &'a Value, name: &str, parent: &str, path: &str) -> Result<()> {
         let full = format!("{path}::{name}");
         let id = format!("rust:{full}");
         let scoped = self.scoped(item_id);
@@ -309,7 +185,7 @@ impl<'a> Builder<'a> {
             }
             return Ok(());
         }
-        self.emitted.insert(scoped.clone(), id.clone());
+        self.emitted.insert(scoped, id.clone());
         let Some((kind, value)) = inner(item) else {
             return Ok(());
         };
@@ -331,9 +207,7 @@ impl<'a> Builder<'a> {
                     item,
                 );
                 self.contains(parent, &id);
-                if visiting.insert(scoped) {
-                    self.module(item, &id, &full, visiting)?;
-                }
+                self.module(item, &id, &full)?;
             }
             "struct" | "union" => self.structure(&declaration, kind)?,
             "enum" => self.enumeration(&declaration)?,

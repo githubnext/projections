@@ -247,7 +247,7 @@ fn a_missing_root_manifest_is_named_as_missing_instead_of_extracting_nothing_sil
             &scratch.0,
             json!({"id":"workspace-dependencies","extractor":"workspace-dependencies","inputs":inputs}),
         );
-        let extraction = cx.finish(collect(&cx).unwrap());
+        let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
         assert_eq!(extraction["entities"], json!([]));
         assert_eq!(extraction["missingInputs"], json!([missing]));
     }

@@ -137,6 +137,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // vendored files; a projection of the whole repository, and the rest of discovery, skip generated ones too.
     let subjects: Vec<String> = listed.iter().filter(|file| !vendored.contains(*file)).cloned().collect();
     let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
+    // A scaffolding template's files describe projects that don't exist yet, whichever list detection reads.
+    let subjects = templates::without(&crate::project::directory(root), subjects);
     let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
@@ -152,7 +154,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .map(|pattern| Ok((pattern.as_str().unwrap_or_default(), glob(pattern.as_str().unwrap_or_default())?)))
             .collect::<Result<Vec<_>>>()?;
         // Every file any pattern matches, each under the first pattern that matched.
-        let matched: Vec<(&str, &String)> = vendored::detectable(generic(&patterns), &files, &subjects)
+        let detectable = vendored::detectable(generic(&patterns), &files, &subjects);
+        let matched: Vec<(&str, &String)> = detectable
             .iter()
             .filter_map(|file| {
                 matchers
@@ -163,6 +166,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
         };

@@ -49,9 +49,11 @@ they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. Without entry points, every
 file the tsconfig includes is checked. An error in an entry point or a file
 declaring the public API, or an unresolved type in a signature, fails extraction
-and suggests `inputs.entrypoints`. Other errors don't reach the API's types;
-they are printed as a warning and listed in `metadata.limitations`. When
-`inputs.tsconfig` is omitted, each entry point is checked under the nearest
+and suggests `inputs.entrypoints`. The failure names each unresolved type and
+the file and line that write it, since TypeScript reports no error for one in a
+declaration file it skips under `skipLibCheck`. Other errors don't reach the
+API's types; they are printed as a warning and listed in `metadata.limitations`.
+When `inputs.tsconfig` is omitted, each entry point is checked under the nearest
 `tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
 default options if there is none. A tsconfig inside a package selects only that
 package's API, even if it includes sources from another package.
@@ -62,10 +64,19 @@ to list every file its roots import. Referenced projects are dependencies, not
 part of the API, unless a solution tsconfig (`"files": []` with `references`)
 selects them.
 
-Export wildcard targets match sources in the selected program and substitute the
-matched segment into the public subpath. JavaScript targets can resolve
-same-stem TS/declaration files. Subpaths exporting only data or styles
-(`./package.json`, `./styles.css`) are skipped. Build-output targets like
+Export wildcard targets match modules in the selected program and substitute the
+matched text, which may span directories as in Node's subpath patterns, into the
+public subpath. Tests (`*.test.*`, `*.spec.*`), files in tests or tooling
+directories under the pattern (`__tests__`, `fixtures`, `scripts` and the like)
+and declaration files a pattern of sources (`*.ts`) catches aren't the package's
+API, so they are left out. A wildcard reaches a declaration through every module
+that re-exports it, but reports it once: under a subpath of its own when one
+exports it, else under the wildcard subpath of the module declaring it, else
+under the first that re-exports it. `inputs.entrypoints` takes a pattern too
+(`{"./*": "packages/client/src/*.ts"}`), expanded the same way, so a package
+exposing every module is one entry rather than one per file. JavaScript targets
+can resolve same-stem TS/declaration files. Subpaths exporting only data or
+styles (`./package.json`, `./styles.css`) are skipped. Build-output targets like
 `dist/index.d.mts` (present only if committed) map back to sources via a
 tsconfig's `outDir` or `declarationDir` and `rootDir` (or the common source
 directory), or via `package.json` `typesVersions`. Sources are never guessed

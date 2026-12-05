@@ -213,6 +213,20 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
   assert.match(loose.details[0], /shows "Added"/u)
 })
 
+test('touching fails a boxed value against its card’s frame, as well as against another box', async () => {
+  const unit = (edges, touching = []) => ({unit: 'li.card', text: 20, boxes: 1, examples: [], touching, edges, mixed: []})
+  const run = async units => {
+    const {driver} = fakeDriver(['diff'])
+    const {measure} = driver
+    driver.measure = async call => (call === 'craft' ? {units, tables: [], bands: []} : measure(call))
+    return (await runChecks(driver, subject, {checks: ['touching']}))[0]
+  }
+  assert.equal((await run([unit([])])).status, 'pass')
+  const flush = await run([unit([{box: 'span.pk-chip', side: 'left', gap: 0}])])
+  assert.equal(flush.status, 'fail')
+  assert.match(flush.details[0], /^In the diff, span\.pk-chip in li\.card is 0px from its left edge: inset boxed values inside a card/u)
+})
+
 test('checks run per declared comparison mode', async () => {
   const status = results => Object.fromEntries(results.map(result => [result.id, result.status]))
   const diffOnly = fakeDriver(['diff'])

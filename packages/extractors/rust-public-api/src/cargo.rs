@@ -28,7 +28,7 @@ pub(crate) struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
-    fn run(&self, argv: Vec<String>) -> Result<String> {
+    pub(crate) fn run(&self, argv: Vec<String>) -> Result<String> {
         execute(self.cx, self.root, argv, None, self.overrides.clone(), true)
     }
 

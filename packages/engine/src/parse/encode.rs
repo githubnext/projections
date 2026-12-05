@@ -149,6 +149,7 @@ entries!(Extraction, |this| [
     ("schema", Some(Field::Text(this.schema))),
     ("vocabularies", nonempty(&this.vocabularies).map(Field::Names)),
     ("missingInputs", nonempty(&this.missing_inputs).map(Field::Texts)),
+    ("presence", this.presence.map(|presence| Field::Text(presence.name()))),
     ("metadata", this.metadata.as_ref().map(Field::Fields)),
     ("volatile", nonempty(&this.volatile).map(Field::Declarations)),
     ("entities", Some(Field::Entities(&this.entities))),

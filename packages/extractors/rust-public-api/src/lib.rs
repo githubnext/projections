@@ -15,7 +15,7 @@ pub use model::{Dependency, FORMAT_VERSIONS, api};
 use cargo::{Cargo, dependencies, read_rustdoc};
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Descriptor, Scratch, Trust, input, path, read_json, slashed, strings};
+use projections_extractor_sdk::{Context, Descriptor, Scratch, Trust, input, parse_json, path, read_json, slashed, strings};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -146,16 +146,14 @@ fn package_name(manifest: &str) -> Option<String> {
 }
 
 /// Runs `cargo rustdoc` for the package's library and reads its JSON output,
-/// then that of each crate its glob re-exports read from.
+/// then that of each crate its glob re-exports read from. The base is the
+/// workspace root's directory relative to the root: Cargo runs rustdoc there,
+/// so its span paths are relative to it, even when `manifestPath` is a
+/// member's manifest.
 fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
     cx.require_trust()?;
     let manifest_input = input(d, "manifestPath", Some("Cargo.toml"))?;
     let manifest = path(root, manifest_input, false, false)?;
-    let base = Path::new(manifest_input)
-        .parent()
-        .map(slashed)
-        .filter(|parent| !parent.is_empty())
-        .unwrap_or_else(|| ".".into());
     let scratch = Scratch::temporary("rustdoc")?;
     let package = match d["inputs"].get("package") {
         Some(_) => Some(input(d, "package", None)?.to_owned()),
@@ -218,6 +216,22 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
         );
     };
     let document = read_rustdoc(document)?;
+    let argv = vec![
+        cargo.program.clone(),
+        "metadata".into(),
+        "--no-deps".into(),
+        "--format-version".into(),
+        "1".into(),
+        "--manifest-path".into(),
+        cargo.manifest.clone(),
+    ];
+    let metadata = parse_json(&cargo.run(argv)?).context("`cargo metadata` wrote invalid JSON")?;
+    let workspace = metadata["workspace_root"]
+        .as_str()
+        .context("`cargo metadata` names no workspace root")?;
+    let base = within(root, Path::new(workspace))
+        .or_else(|| Path::new(manifest_input).parent().map(slashed).filter(|parent| !parent.is_empty()))
+        .unwrap_or_else(|| ".".into());
     let (dependencies, limitations) = dependencies(&cargo, &document)?;
     Ok(Documentation {
         document,
@@ -225,6 +239,21 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
         limitations,
         base,
     })
+}
+
+/// `directory` relative to `root` (`.` for the root itself), when it is inside it.
+fn within(root: &Path, directory: &Path) -> Option<String> {
+    let relative = match directory.strip_prefix(root) {
+        Ok(relative) => relative.to_path_buf(),
+        Err(_) => directory
+            .canonicalize()
+            .ok()?
+            .strip_prefix(root.canonicalize().ok()?)
+            .ok()?
+            .to_path_buf(),
+    };
+    let relative = slashed(&relative);
+    Some(if relative.is_empty() { ".".into() } else { relative })
 }
 
 #[cfg(test)]
@@ -237,13 +266,21 @@ mod tests {
     type Run = (Vec<String>, BTreeMap<String, String>);
 
     /// A trusted context whose `cargo rustdoc` writes the fixture's JSON, or, on a
-    /// stable toolchain, refuses `-Z`. Runs are recorded in `runs`.
+    /// stable toolchain, refuses `-Z`, and whose `cargo metadata` names `root` as
+    /// the workspace root. Runs are recorded in `runs`.
     fn context(root: &Path, definition: Value, stable: bool, runs: Arc<Mutex<Vec<Run>>>) -> Context {
+        let workspace = root.to_path_buf();
         testing::trusted(root, definition).with_tools(move |call| {
             let (argv, environment) = (call.argv, call.environment);
             runs.lock().unwrap().push((argv.to_vec(), environment.clone()));
             if stable {
                 bail!("error: the option `Z` is only accepted on the nightly compiler");
+            }
+            if argv[1] == "metadata" {
+                return Ok(Output {
+                    stdout: json!({"workspace_root": workspace}).to_string(),
+                    stderr: String::new(),
+                });
             }
             let target = &argv[argv.iter().position(|arg| arg == "--target-dir").unwrap() + 1];
             fs::create_dir_all(Path::new(target).join("doc"))?;
@@ -291,6 +328,28 @@ mod tests {
     }
 
     #[test]
+    fn a_workspace_members_evidence_is_relative_to_the_workspace_root() {
+        let root = scratch_root();
+        fs::create_dir_all(root.join("crates/fixture")).unwrap();
+        fs::write(root.join("crates/fixture/Cargo.toml"), "[package]\nname = \"fixture\"\n").unwrap();
+        let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
+        // Cargo runs rustdoc in the workspace root, so the span is `src/lib.rs` there, not under the member.
+        let definition = json!({"id": "api", "extractor": ID, "inputs": {"manifestPath": "crates/fixture/Cargo.toml"}});
+        let extraction = collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
+        let hello = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entity| entity["id"] == "rust:fixture::hello")
+            .unwrap();
+        assert_eq!(hello["evidence"][0]["source"], "src/lib.rs");
+        let runs = runs.lock().unwrap();
+        assert_eq!(runs[1].0[1..4], ["metadata", "--no-deps", "--format-version"]);
+        assert!(Path::new(runs[1].0.last().unwrap()).ends_with("crates/fixture/Cargo.toml"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_stable_toolchain_reports_the_nightly_requirement() {
         let root = scratch_root();
         let definition = json!({"id": "api", "extractor": ID, "inputs": {}});
@@ -323,6 +382,7 @@ mod tests {
     /// whose `cargo rustdoc` for it fails when `documented` is false.
     fn workspace(root: &Path, definition: Value, member: bool, documented: bool, runs: Arc<Mutex<Vec<Run>>>) -> Context {
         fs::write(root.join("Cargo.toml"), "[package]\nname = \"facade\"\n").unwrap();
+        let workspace = root.to_path_buf();
         testing::trusted(root, definition).with_tools(move |call| {
             let argv = call.argv.to_vec();
             runs.lock().unwrap().push((argv.clone(), call.environment.clone()));
@@ -337,6 +397,7 @@ mod tests {
                             {"id": inner, "name": "facade-inner", "version": "0.1.0", "targets": [{"name": "facade_inner", "kind": ["lib"]}]}
                         ],
                         "workspace_members": members,
+                        "workspace_root": workspace,
                         "resolve": {"root": null, "nodes": [
                             {"id": facade, "deps": [{"name": "inner", "pkg": inner}], "features": ["serde"]},
                             {"id": inner, "deps": [], "features": ["color", "default"]}
@@ -375,14 +436,16 @@ mod tests {
         assert!(extraction["metadata"].get("limitations").is_none());
         let runs = runs.lock().unwrap();
         let argv: Vec<&[String]> = runs.iter().map(|(argv, _)| argv.as_slice()).collect();
-        assert_eq!(argv.len(), 3);
+        assert_eq!(argv.len(), 4);
+        // After the crate's `cargo rustdoc`, its workspace root, then the dependency graph.
+        assert!(argv[1].contains(&"--no-deps".to_owned()));
         // Without a package to select, `cargo metadata` takes the documented package's features by its name.
-        assert!(argv[1].windows(2).any(|pair| pair == ["--features", "facade/serde"]));
+        assert!(argv[2].windows(2).any(|pair| pair == ["--features", "facade/serde"]));
         // A workspace member documented alone would have only its default features: it gets the resolved ones.
-        assert!(argv[2].windows(2).any(|pair| pair == ["--package", "facade-inner@0.1.0"]));
-        assert!(argv[2].windows(2).any(|pair| pair == ["--features", "color,default"]));
-        assert!(argv[2].contains(&"--no-default-features".to_owned()));
-        assert_eq!(runs[2].1["RUSTUP_TOOLCHAIN"], "nightly");
+        assert!(argv[3].windows(2).any(|pair| pair == ["--package", "facade-inner@0.1.0"]));
+        assert!(argv[3].windows(2).any(|pair| pair == ["--features", "color,default"]));
+        assert!(argv[3].contains(&"--no-default-features".to_owned()));
+        assert_eq!(runs[3].1["RUSTUP_TOOLCHAIN"], "nightly");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -408,7 +471,7 @@ mod tests {
             ])
         );
         // Cargo refuses features for a package outside the workspace, and unifies them itself.
-        assert!(!runs.lock().unwrap()[2].0.iter().any(|arg| arg.contains("feature")));
+        assert!(!runs.lock().unwrap()[3].0.iter().any(|arg| arg.contains("feature")));
         fs::remove_dir_all(root).unwrap();
     }
 

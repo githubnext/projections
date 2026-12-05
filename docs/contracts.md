@@ -258,9 +258,9 @@ explaining why. Hosted views never load artifact-supplied renderers.
 ## One implementation, native and browser
 
 Both the native and browser Engines implement the same request/response contract
-(engine ABI version 0), exposing eight operations: `parse-json`, `decode`,
-`normalize`, `canonicalize`, `validate-comparison`, `vary`, `pair`, and
-`review`.
+(engine ABI version 0), exposing nine operations: `parse-json`, `decode`,
+`normalize`, `canonicalize`, `validate-comparison`, `vary`, `pair`, `review`,
+and `presence`.
 
 - `review` (`{comparison}`, reading only each change's `status`,
   `correspondence`, and `varied` fields on an engine-validated comparison)
@@ -293,6 +293,20 @@ Both the native and browser Engines implement the same request/response contract
   Wasm. Code outside the engine never compares digests or definitions on its
   own; the `no-restricted-syntax` rules in `tools/scripts/engine-contracts.mjs`
   flag any attempt to do so.
+- `presence` (`{before, after}`, reading only `presence`, `missingInputs`, and
+  whether `entities` or `relationships` has an item) says whether what two
+  extractions describe exists on each side and what the change did to it:
+  `{before, after, change, inferred}`. Each side is `present`, `absent`, or
+  `unknown`. `change` is `added`, `removed`, `absent` (on both sides),
+  `present`, or `unknown`. A side that omits `presence` is inferred `present`
+  when it has items and `absent` when it has none and names missing inputs, and
+  is otherwise unknown; `inferred` is true when either side was inferred (see
+  [presence](contracts/extractions.md#presence)). The CLI calls
+  `projections_engine::presence_change`, JavaScript hosts call
+  `engine.presence(before, after)`, and `presenceChange` in
+  `@githubnext/projections-schemas` mirrors it for callers that can't wait on
+  the engine; the shared conformance corpus holds all of them to the same
+  answers.
 
 - `vary` (`{before, after}`) compares two extractions of the same revision—such
   as a rerun—item by item by ID without matching. It returns

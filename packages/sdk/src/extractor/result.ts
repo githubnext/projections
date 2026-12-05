@@ -2,6 +2,7 @@
 // entities and relationships given as lists or keyed by ID, sorted in the Engine's order and checked for basic shape.
 import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
 import {article, described, isObject, quoted} from './messages.ts'
+import {withSubject} from './subject.ts'
 
 /** The extractor protocol's version, of requests and extractions. */
 export const PROTOCOL_VERSION = 0
@@ -22,7 +23,7 @@ export interface ExtractionFields extends Partial<Omit<Extraction, 'protocolVers
   readonly relationships?: Items<Relationship> | undefined
 }
 
-const optionalFields = new Set(['metadata', 'missingInputs', 'vocabularies', 'volatile'])
+const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
 const requiredFields = {entities: ['kind', 'label'], relationships: ['kind', 'from', 'to']} as const
 const singular = {entities: 'entity', relationships: 'relationship'} as const
 
@@ -63,7 +64,9 @@ function listed(items: unknown, field: 'entities' | 'relationships'): Record<str
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
  * (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
- * checks the rest.
+ * checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
+ * the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
+ * exists, which fails if there are items, else `present`.
  */
 export function extraction(fields: ExtractionFields = {}): Extraction {
   const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
@@ -90,7 +93,7 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
     }
     if (value !== undefined && value !== null) document[name] = value
   }
-  return document as unknown as Extraction
+  return withSubject(document) as unknown as Extraction
 }
 
 let written = false

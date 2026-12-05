@@ -5,7 +5,7 @@ import {identifier as identifierAttributes} from '@githubnext/projections-render
 import {statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
 import {Chip, Chips} from './chip.js'
-import {useSelectable} from './shell/frame.js'
+import {useDiffEmphasis, useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -138,7 +138,10 @@ export function ValueList({
   sign?: boolean
   /** `text` (the default), or `chips` for a few items a reader picks out or selects. */
   display?: 'text' | 'chips'
-  /** How strongly changes show, 0 to 1; left out, the list follows the `--emphasis` of the item around it. */
+  /**
+   * How strongly changes show, 0 to 1; left out, the host's emphasis in diff mode (so an unchanged card's changed items
+   * are still marked, the card itself neutral), else the `--emphasis` of the item around it.
+   */
   emphasis?: number
   onSelect?: ((id: string) => void) | undefined
   selectedId?: string | null | undefined
@@ -146,6 +149,9 @@ export function ValueList({
 }) {
   // Where nothing can be selected, the items are text, not buttons (a chip sees to its own).
   const selectable = useSelectable()
+  // In the diff, each item marks its own change at the host's emphasis, even in an unchanged card (whose emphasis is 0).
+  const diffEmphasis = useDiffEmphasis()
+  const strength = emphasis ?? diffEmphasis
   if (display === 'chips') {
     // Chips wrap in a row, so `layout` and `separator` don't apply; everything else does.
     return (
@@ -166,7 +172,7 @@ export function ValueList({
               font={code ? 'code' : 'text'}
               change={change}
               sign={sign}
-              {...(emphasis !== undefined ? {emphasis} : {})}
+              {...(strength !== undefined ? {emphasis: strength} : {})}
               {...(id !== undefined && onSelect ? {id, onSelect, selected: selectedId === id} : {})}
             />
           )
@@ -181,7 +187,7 @@ export function ValueList({
       data-layout={layout}
       data-separator={layout === 'inline' ? separator : undefined}
       aria-label={label}
-      style={emphasisStyle(emphasis)}
+      style={emphasisStyle(strength)}
     >
       {items.map(item => {
         const change = item.change ?? 'unchanged'

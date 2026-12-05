@@ -19,16 +19,16 @@ const itemsOf = (list: HTMLElement) =>
 
 /**
  * Each line of a chip list as it wraps with every growing sign whole (`data-pk-widest`, which also takes out the lines'
- * ends), in one synchronous layout: its last chip's key (`data-pk-key`) and its width.
+ * ends), in one synchronous layout: its last chip's key (of `keys`, the list's in order) and its width.
  */
-function measureLines(list: HTMLElement): Lines['ends'] {
+function measureLines(list: HTMLElement, keys: readonly string[]): Lines['ends'] {
   list.setAttribute('data-pk-widest', '')
   const start = list.getBoundingClientRect().left + list.clientLeft + Number.parseFloat(getComputedStyle(list).paddingInlineStart)
   const range = document.createRange()
-  const items = itemsOf(list).map(item => {
+  const items = itemsOf(list).map((item, index) => {
     range.selectNodeContents(item)
     const box = range.getBoundingClientRect()
-    return {key: item.dataset.pkKey ?? '', top: box.top, right: box.right - start}
+    return {key: keys[index] ?? '', top: box.top, right: box.right - start}
   })
   list.removeAttribute('data-pk-widest')
   const ends: Lines['ends'] = []
@@ -91,7 +91,8 @@ export function Chips({
   const items = Children.toArray(children)
   const keyOf = (child: ReactNode, index: number) => (isValidElement(child) && child.key !== null ? child.key : `${index}`)
   // What the measured lines hold: a new set of chips (or new text in them) is measured again; growth isn't.
-  const held = items.map(keyOf).join('\n')
+  const keys = items.map(keyOf)
+  const held = keys.join('\n')
   const list = useRef<HTMLUListElement>(null)
   const [lines, setLines] = useState<Lines | null>(null)
   const measure = useRef<(() => void) | null>(null)
@@ -102,7 +103,7 @@ export function Chips({
     measure.current = () => {
       // Only a list whose chips grow keeps its widest layout; any other wraps as it always has.
       const key = holds()
-      const measured = key === null ? null : {key, ends: measureLines(element)}
+      const measured = key === null ? null : {key, ends: measureLines(element, keys)}
       const same = (last: Lines | null) => JSON.stringify(last) === JSON.stringify(measured)
       setLines(last => (last && same(last) ? last : measured))
       setRooms(element)
@@ -131,7 +132,7 @@ export function Chips({
   const content = items.flatMap((child, index) => {
     const key = keyOf(child, index)
     const item = (
-      <li key={key} className="pk-chip-item" data-pk-key={key}>
+      <li key={key} className="pk-chip-item">
         {child}
       </li>
     )

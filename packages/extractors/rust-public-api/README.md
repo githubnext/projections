@@ -77,6 +77,22 @@ generic arguments, so how the source imports them doesn't matter. Blanket
 implementations, compiler-internal marker traits and `#[doc(hidden)]` items are
 excluded. The extraction declares `metadata.ecosystem: "rust"`.
 
+A glob re-export of another crate (`pub use inner::*`,
+`pub use inner::module::*`) is expanded as rustdoc's HTML shows it: rustdoc JSON
+keeps it as one `use` of an item outside the crate, so the extractor finds the
+crate's package with `cargo metadata` and documents it with `cargo rustdoc` in
+the same target directory. A workspace member gets the features `cargo metadata`
+resolves for it; Cargo unifies them itself for any other package. Its items are
+identified by the facade's paths (`rust:facade::Command`), an item that is both
+glob- and explicitly re-exported is emitted once, and names the module declares
+or imports by name hide the glob's items of that name, as in Rust. Crates
+reached that way can glob re-export further crates, up to eight in all. A crate
+that isn't a Cargo package (`std`), can't be documented or is past the limit
+leaves a `re-export` entity `rust:<module>::*` and a `metadata.limitations`
+entry, as does any glob re-export of another crate in an imported `rustdocJson`.
+`tests/fixtures/glob-reexport` is a facade over a builder crate, which the
+native test below extracts too.
+
 `tests/fixtures/compatibility` holds a before and after crate whose every change
 the native test classifies:
 

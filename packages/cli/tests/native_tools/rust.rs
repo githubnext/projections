@@ -26,6 +26,62 @@ fn native_cargo_resolves_actual_workspace_dependencies() {
     assert!(!state.to_string().contains(root.to_str().unwrap()));
 }
 
+/// rust-public-api on a facade crate whose API is a workspace crate's, re-exported
+/// with `pub use inner::*` and one explicit `pub use`: the builder crate's items
+/// are the facade's, at the paths users import them by. Requires a nightly
+/// toolchain (`PROJECTIONS_RUST_NIGHTLY`, default `nightly`).
+#[test]
+fn native_rust_public_api_expands_glob_re_exports_of_workspace_crates() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_RUST"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    copy(&fixtures("rust-public-api").join("glob-reexport"), root, &["target", "Cargo.lock"]);
+    let d = definition(
+        "rust-public-api",
+        json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly"), "package": "facade"}),
+        json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
+    );
+    let extraction = collect(root, &d, true).unwrap();
+    let entities = items(&extraction, "entities");
+    let declared: Vec<(&str, &str)> = entities
+        .iter()
+        .filter(|entity| entity["kind"] != "impl")
+        .map(|entity| (entity["id"].as_str().unwrap(), entity["kind"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        declared,
+        [
+            ("rust:facade", "crate"),
+            ("rust:facade::Arg", "re-export"),
+            // Behind a feature only the facade's dependency on the builder enables.
+            ("rust:facade::ColorChoice", "enum"),
+            ("rust:facade::ColorChoice::Auto", "variant"),
+            ("rust:facade::ColorChoice::Never", "variant"),
+            // Both glob- and explicitly re-exported.
+            ("rust:facade::Command", "struct"),
+            ("rust:facade::Command::name", "method"),
+            ("rust:facade::Command::new", "method"),
+            ("rust:facade::FromArgs", "trait"),
+            ("rust:facade::FromArgs::from_args", "method"),
+            ("rust:facade::builder", "module"),
+            ("rust:facade::builder::Arg", "struct"),
+            ("rust:facade::builder::ArgGroup", "struct"),
+            ("rust:facade::parse", "function"),
+        ]
+    );
+    let entity = |id: &str| entities.iter().find(|entity| entity["id"] == id).unwrap();
+    // The facade's own `parse` hides the builder's.
+    assert_eq!(entity("rust:facade::parse")["data"]["signature"], "pub fn parse() -> Command");
+    assert_eq!(
+        entity("rust:facade::builder::ArgGroup")["evidence"][0]["source"],
+        "inner/src/builder.rs"
+    );
+    assert!(entities.iter().any(|entity| entity["id"] == "rust:facade::Command: Send"));
+    assert!(extraction["metadata"].get("limitations").is_none());
+}
+
 /// rust-public-api on two real revisions of a crate, classified by the
 /// api-compatibility comparator. Requires a nightly toolchain
 /// (`PROJECTIONS_RUST_NIGHTLY`, default `nightly`). When cargo-semver-checks is

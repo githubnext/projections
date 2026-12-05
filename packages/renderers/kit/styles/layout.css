@@ -247,12 +247,15 @@
 .pk .pk-entity-card-subtitle {
   overflow-wrap: anywhere;
 }
-/* Facts straight in a card line up with its name and keep the card's inset below them. */
-.pk .pk-entity-card > .pk-facts:not(.pk-fields) {
+/*
+ * Facts, chips and value lists straight in a card line up with its name and keep the card's inset below them, so a
+ * chip never touches the card's edge.
+ */
+.pk .pk-entity-card > :is(.pk-facts:not(.pk-fields), .pk-chips, .pk-value-list) {
   margin-top: var(--projections-space-2);
-  padding: 0 var(--projections-space-3);
+  padding-inline: var(--projections-space-3);
 }
-.pk .pk-entity-card > .pk-facts:not(.pk-fields):last-child {
+.pk .pk-entity-card > :is(.pk-facts:not(.pk-fields), .pk-chips, .pk-value-list):last-child {
   margin-bottom: var(--projections-space-3);
 }
 .pk .pk-entity-card-id {

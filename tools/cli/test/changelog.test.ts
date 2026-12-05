@@ -78,7 +78,7 @@ test('notes list sections in order, fragments by pull request number then slug, 
         '### Behaviour changes in 0.3.2',
         '- **Changed** (#50).',
         '### For renderer authors in 0.3.2',
-        'Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/releases/download/v0.3.2/githubnext-projections-0.3.2.tgz` together with the 0.3.2 CLI.\n\n- **Renamed** (#51).',
+        'Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projections/releases/download/v0.3.2/githubnext-projections-sdk-0.3.2.tgz` together with the 0.3.2 CLI.\n\n- **Renamed** (#51).',
         '### Fixes',
         '- **Fix 9** (#9).\n- **Fix 100** (#100).\n- **Slug a**.\n- **Slug z**.',
       ].join('\n\n')}\n`,
@@ -172,7 +172,7 @@ function readFragmentsOf(texts: Record<string, string>) {
 test("a prerelease's notes name its base version but its own tarball, and the final release's notes upgrade to the final", () => {
   const authors = readFragmentsOf({'51.md': fragment('renderer-authors', '- **Renamed** (#51).')})
   const tarball = (release: string) =>
-    `https://github.com/githubnext/projections/releases/download/v${release}/githubnext-projections-${release}.tgz\` together with the ${release} CLI.`
+    `https://github.com/githubnext/projections/releases/download/v${release}/githubnext-projections-sdk-${release}.tgz\` together with the ${release} CLI.`
   const preview = renderSection(authors, '0.3.2-beta.1')
   assert.match(preview, /^## v0\.3\.2\n\n### For renderer authors in 0\.3\.2\n/u)
   assert.ok(preview.includes(tarball('0.3.2-beta.1')))

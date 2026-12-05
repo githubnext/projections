@@ -1,7 +1,7 @@
 import type {CSSProperties, ReactNode} from 'react'
 import {parseRevisionLabel} from '../revision-label.js'
 
-const mono = 'var(--projections-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace)'
+const mono = 'var(--projections-font-family-mono, "Projector Mono", ui-monospace, SFMono-Regular, Menlo, monospace)'
 const hash = /^[0-9a-f]{7,}$/u
 /** The name's colour: the playback bar's text (its percent and step labels), muted. */
 const nameColour = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'

@@ -78,13 +78,14 @@ pub fn rerun(before: &Extraction, after: &Extraction, equal: bool) -> Variation 
 }
 
 /// The top-level differences between two runs: schema, vocabularies,
-/// declarations and missing inputs.
+/// declarations, missing inputs and presence.
 fn top_level(before: &Extraction, after: &Extraction) -> Vec<Beyond> {
     [
         ("schema", before.schema != after.schema),
         ("vocabularies", before.vocabularies != after.vocabularies),
         ("volatile", before.volatile != after.volatile),
         ("missingInputs", before.missing_inputs != after.missing_inputs),
+        ("presence", before.presence != after.presence),
     ]
     .into_iter()
     .filter(|(_, differs)| *differs)

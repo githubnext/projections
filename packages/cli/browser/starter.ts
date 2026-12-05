@@ -8,7 +8,7 @@ import {join, resolve} from 'node:path'
 // `projections init --renderer custom` scaffolds the renderer package every
 // custom renderer starts from. Built the way an author builds it (npm install,
 // npm run build), it must pass the checks every built-in renderer is held to.
-// It installs @githubnext/projections from this workspace's npm pack tarball
+// It installs @githubnext/projections-sdk from this workspace's npm pack tarball
 // (build it first: npm run build), as a renderer built from a submodule does.
 const cli = process.env.PROJECTIONS_CLI!
 const workspace = resolve(import.meta.dirname, '../../..')

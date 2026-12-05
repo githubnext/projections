@@ -136,23 +136,23 @@ npm install
 npm run build
 ```
 
-Because `@githubnext/projections` isn't published to npm yet, the scaffolded
+Because `@githubnext/projections-sdk` isn't published to npm yet, the scaffolded
 renderer points directly to the tarball URL attached to your CLI's GitHub
 release, and `npm install` fetches it from there. If your environment can't
 download release assets, you can build it from a Git submodule instead—see
-[Install @githubnext/projections](../guides/develop-a-renderer.md#install-githubnextprojections).
+[Install @githubnext/projections-sdk](../guides/develop-a-renderer.md#install-githubnextprojections-sdk).
 When you're running a development build from a clone
 ([Early access (from source)](early-access.md)), `init` points to the tarball
 packed by `npm run tools -- install` at
-`dist/dogfood/githubnext-projections.tgz` via a `file:` reference instead; after
-pulling updates to the clone, run
+`dist/dogfood/githubnext-projections-sdk.tgz` via a `file:` reference instead;
+after pulling updates to the clone, run
 `npm run tools -- install --only npm --project <the renderer's folder>` to
 refresh the package.
 
 A custom renderer is a standard front-end package inside your repository built
 with TypeScript, React, and Vite, with a single Projections dependency:
-[`@githubnext/projections`](../../packages/sdk/README.md). Its kit
-(`@githubnext/projections/kit`, with the React shell and components under
+[`@githubnext/projections-sdk`](../../packages/sdk/README.md). Its kit
+(`@githubnext/projections-sdk/kit`, with the React shell and components under
 `/kit/react`) provides the exact comparison model, step timeline, shell, and UI
 components that the built-in renderers use. Building on the kit means your
 renderer satisfies the host's checks out of the box. Running `npm run build`

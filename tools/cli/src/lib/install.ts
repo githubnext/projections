@@ -1,12 +1,12 @@
 // The pure parts of `tools install`: development versions, where things go, and pointing a project at the packed
-// `@githubnext/projections` tarball.
+// `@githubnext/projections-sdk` tarball.
 import {existsSync, realpathSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter, isAbsolute, join, parse, relative, resolve, sep} from 'node:path'
 
-export const PACKAGE = '@githubnext/projections'
+export const PACKAGE = '@githubnext/projections-sdk'
 /** The packed package, at a path that never changes, so `file:` references to it stay valid across updates. */
-export const TARBALL = 'dist/dogfood/githubnext-projections.tgz'
+export const TARBALL = 'dist/dogfood/githubnext-projections-sdk.tgz'
 export const VSIX = 'dist/dogfood/projections-vscode.vsix'
 export const EXTENSION_ID = 'githubnext.projections-vscode'
 export const parts = ['cli', 'vscode', 'npm'] as const
@@ -88,7 +88,7 @@ interface Manifest {
 }
 
 /**
- * Points a project's `@githubnext/projections` dependency at `spec` (in devDependencies when it is there, else
+ * Points a project's `@githubnext/projections-sdk` dependency at `spec` (in devDependencies when it is there, else
  * dependencies) and removes an override of it that differs, which npm would reject. Returns what changed. A `file:`
  * specifier for the same file from `directory` (npm saves them relative) counts as the same.
  */

@@ -5,7 +5,7 @@
 // generated from, `basisDigest()` names it, and `generations()` reuses a value the runner's generation store already
 // holds for the same declared path and basis, so equal inputs give byte-identical text. Node only.
 //
-// The runner gives a custom extractor run with `node` this module under `@githubnext/projections/extractor`, so it
+// The runner gives a custom extractor run with `node` this module under `@githubnext/projections-sdk/extractor`, so it
 // needs nothing installed (packages/cli/node); installing the package adds its types.
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'

@@ -2,10 +2,11 @@
 
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
-`relationships`, along with optional `volatile`, `missingInputs`, and `metadata`
-fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,
-`metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`. Extractor IDs are
-just names—they are not an engine-owned catalog or extension boundary.
+`relationships`, along with optional `volatile`, `missingInputs`, `presence`,
+and `metadata` fields. The seven domain schemas are `graph/v0`, `dag/v0`,
+`treemap/v0`, `metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`.
+Extractor IDs are just names—they are not an engine-owned catalog or extension
+boundary.
 
 `missingInputs` records any declared inputs (repository-relative files, folders,
 or globs) that do not exist at the examined revision—for instance, an older
@@ -15,6 +16,9 @@ most 1024 characters with no NULs, up to 256 entries (`duplicate-missing-input`,
 `invalid-missing-input`, `missing-inputs-limit`), sorts them, and drops the
 field if the list is empty. Runners surface missing inputs as comparison
 notices, and they are included in the extraction's canonical bytes.
+
+`presence` says whether what the projection describes, its subject, exists at
+the revision; see [Presence](#presence).
 
 An extraction can also declare `vocabularies`—typed conventions layered on top
 of its domain schema, such as `dependency-injection/v0`, `infrastructure/v0`,
@@ -103,6 +107,73 @@ without normalizing Unicode text. Extractions are bounded to 10,000 entities,
 50,000 relationships, 50 JSON nesting levels, and 8 MiB. Unsupported versions
 and unknown fields are rejected outright rather than silently dropped—any custom
 extension belongs in explicit `data` or `metadata` objects.
+
+## Presence
+
+An extraction's subject is what its projection describes: a workflow file, a
+package manifest, a set of schema files. `presence` reports whether it exists at
+the examined revision:
+
+- `present`: it exists, though it may be empty. Zero items means "present and
+  empty".
+- `absent`: it doesn't. For example, the revision predates the workflow. An
+  absent extraction has no entities or relationships, and its `missingInputs`
+  names what is missing, so a host can say what isn't there.
+- Omitted: not reported. That means unknown, never present.
+
+```json
+{
+  "protocolVersion": 0,
+  "schema": "dag/v0",
+  "presence": "absent",
+  "entities": [],
+  "relationships": [],
+  "missingInputs": [".github/workflows/release.yml"],
+  "metadata": {"workflow": ".github/workflows/release.yml"}
+}
+```
+
+The engine rejects any other value (`invalid-presence`), an absent extraction
+with items (`absent-with-items`), and one whose `missingInputs` is empty or
+omitted (`absent-without-missing-input`). It keeps `presence` as written, either
+value, and includes it in the canonical bytes. An extraction that omits it keeps
+the bytes and digest it had before the field existed. When reruns report
+different presence, the extractor isn't deterministic: `vary` reports
+`/presence` as a difference beyond tolerance.
+
+Presence is separate from the other states an extraction can be in. A missing
+auxiliary input, one whose absence leaves the subject in place, is recorded in
+`missingInputs` with the subject still `present`. A subject that exists but
+can't be read fails the extraction, as before, rather than reporting it absent.
+An extractor that describes the whole repository or project always has its
+subject: include globs that match nothing select nothing, so the extraction is
+present and empty.
+
+Extractors set `presence` through the SDK helpers: `subject_exists` and
+`subject_matches` in Rust, `request.subjectExists()` and
+`request.subjectMatches()` in Node, `request.subject_exists()` and
+`request.subject_matches()` in Python. Each records an anchor of the subject.
+The extraction is `absent` when none of the anchors checked exists, and
+`present` otherwise. Each missing anchor is also added to `missingInputs` (see
+[extractors](extractors.md#an-absent-subject)).
+
+A pair of extractions has one presence state, which the engine derives
+(`engine.presence(before, after)`, the `presence` operation) and
+`presenceChange` in `@githubnext/projections-schemas` mirrors without the
+engine. The shared conformance corpus holds both to the same answers. Each side
+is `present` or `absent` as reported. A side that omits `presence` is `unknown`
+unless it can be inferred: `present` when it has items, which an absent
+extraction can't have, or `absent` when it has none and names missing inputs.
+That second rule is the legacy heuristic, and it misreads a present, empty
+subject that lacks only an auxiliary input. The pair's `change` is `added`
+(absent, then present), `removed` (present, then absent), `absent` (absent on
+both sides), `present` (present on both sides), or `unknown` when either side
+is. `inferred` is true when either side's presence was inferred. Comparisons
+stay item-level: a subject that's added still shows every item as added.
+
+Built-in extractors will write `presence` on every extraction, so their digests
+change once when they start. In `extraction/v1`, `presence` will be required,
+and the inference will go away.
 
 ## Volatile data
 
@@ -235,9 +306,9 @@ Canonical bytes are produced by sorting `entities` and `relationships` by UTF-16
 code-unit ID order and serializing with RFC 8785 JSON canonicalization. Omitted
 item `data` becomes `{}`. Evidence, previous IDs, and extraction metadata are
 excluded, while kind, label, data, confidence, relationship endpoints, IDs,
-normalized `volatile` declarations, and `missingInputs` are included. Because
-volatile values are still ordinary data, two runs that differ within tolerance
-produce different digests. Negative zero canonicalizes to zero, and object keys
-and numeric formatting follow RFC 8785 rather than locale sorting or host
-insertion order. The extraction digest is the lowercase SHA-256 of these UTF-8
-bytes.
+normalized `volatile` declarations, `missingInputs`, and `presence` (when
+written) are included. Because volatile values are still ordinary data, two runs
+that differ within tolerance produce different digests. Negative zero
+canonicalizes to zero, and object keys and numeric formatting follow RFC 8785
+rather than locale sorting or host insertion order. The extraction digest is the
+lowercase SHA-256 of these UTF-8 bytes.

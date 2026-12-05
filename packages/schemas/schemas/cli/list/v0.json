@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/list/v0.json",
+  "title": "CLI list",
+  "description": "The projections a revision defines, read without running anything (`projections list --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "revision", "projections", "invalid", "defaults"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.list"},
+    "version": {"type": "number", "const": 0},
+    "revision": {
+      "$ref": "https://schemas.projections.githubnext.com/extraction-document/v0.json#/$defs/revision",
+      "description": "The revision whose definitions are listed."
+    },
+    "projections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "renderer", "requiresTrust", "rendererRequiresTrust", "definition"],
+        "properties": {
+          "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+          "title": {"type": "string"},
+          "renderer": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/renderer"},
+          "requiresTrust": {"description": "Whether its extractor runs repository code.", "type": "boolean"},
+          "rendererRequiresTrust": {"description": "Whether its custom renderer needs explicit trust.", "type": "boolean"},
+          "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"}
+        }
+      }
+    },
+    "invalid": {"type": "array", "items": {"$ref": "#/$defs/invalidDefinition"}},
+    "defaults": {
+      "description": "Whether the projections are the built-in defaults, because the working tree defines none of its own.",
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "definitionDiagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "message", "path", "location"],
+      "properties": {
+        "code": {"type": "string"},
+        "severity": {"enum": ["error", "warning"]},
+        "message": {"type": "string"},
+        "path": {"description": "The definition file, relative to the repository.", "type": "string"},
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "line", "column"],
+          "properties": {
+            "path": {"type": "string"},
+            "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        },
+        "pointer": {
+          "description": "A JSON pointer to the invalid value, when the error names one.",
+          "type": "string"
+        }
+      }
+    },
+    "invalidDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "diagnostics"],
+      "properties": {
+        "id": {
+          "description": "The file's `id`, when it has a readable one.",
+          "anyOf": [{"type": "string"}, {"type": "null"}]
+        },
+        "path": {"type": "string"},
+        "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/definitionDiagnostic"}}
+      }
+    }
+  }
+}

@@ -1,7 +1,8 @@
 //! A card frame that hugs the renderer's content: the page sizes the card to it (`hug=1`) and the capture is cropped
 //! to the card, at most the viewport. Content taller than the viewport grows it first, up to the tallest snapshot, when
 //! the request lets it (`grow`); otherwise the image cuts the content off, and says so. `--frames` keeps every frame
-//! the viewport's size.
+//! the viewport's size. Past the tallest snapshot, it names what opens on less of the content: `--entity ID`, and
+//! `--focus changes` only where that opens on something else (see `focusable`).
 
 use std::time::Instant;
 
@@ -28,9 +29,64 @@ fn shortfall(browser: &mut Browser, session: &str, deadline: Instant) -> Result<
     Ok(text.parse::<f64>().ok().filter(|short| short.is_finite()).unwrap_or(0.0))
 }
 
+/// An image that cuts the renderer's content off or draws it smaller.
+pub(super) struct Cropped {
+    /// CSS px of height the content asked for.
+    pub needed: u32,
+    /// The viewport height the card grew to.
+    pub grown: u32,
+    /// The tallest snapshot at this scale, when the content asked for more than it.
+    pub tallest: Option<u32>,
+}
+
+impl Cropped {
+    /// What the image says: how much it cut off and, past the tallest snapshot, what opens on less of it, naming
+    /// `--focus changes` only when `focus`.
+    pub fn notice(&self, focus: bool) -> String {
+        let limit = match self.tallest {
+            Some(tallest) => format!(
+                "the tallest snapshot, {tallest} px at this --scale; {} opens on less of it",
+                if focus { "--focus changes or --entity ID" } else { "--entity ID" }
+            ),
+            None => format!("the {} px it grew to", self.grown),
+        };
+        format!(
+            "The image cuts the renderer's content off or draws it smaller: it asked for {} px of height, more than {limit}",
+            self.needed
+        )
+    }
+}
+
+/// Whether `--focus changes` opens a document presented in `mode` (the snapshot page's) on something else: a comparison
+/// in any mode but a diff, which opens on its changes anyway when they don't all fit (the renderers' own focus).
+pub(super) fn focusable(mode: &str) -> bool {
+    !matches!(mode, "diff" | "extraction" | "")
+}
+
+/// Whether a snapshot asked for no focus, neither `--focus`, `--entity` nor `--fit` (which opens a comparison on its
+/// changes): only then may its notice suggest one.
+pub(super) fn unfocused(focus: &super::Focus) -> bool {
+    focus.on.is_none() && focus.entity.is_none() && !focus.fit
+}
+
+/// What a hugging card that cuts its content off says (`Cropped::notice`), suggesting `--focus changes` only where
+/// `options.focusable` and the mode the page presents is `focusable`.
+pub(super) fn notice(browser: &mut Browser, session: &str, options: &Capture, cropped: &Cropped, deadline: Instant) -> Result<String> {
+    let focus = options.focusable && cropped.tallest.is_some() && {
+        let mode = evaluate_string(
+            browser,
+            session,
+            "document.querySelector('#snapshot')?.dataset.mode ?? ''",
+            deadline,
+        )?;
+        focusable(&mode)
+    };
+    Ok(cropped.notice(focus))
+}
+
 /// Gives a hugging card the height its content asks for: grows the viewport to it when `options.grow` (at most
-/// `tallest`), then returns a notice when the image still cuts the content off and no height could fit it.
-pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<String>> {
+/// `tallest`), then says when the image still cuts the content off and no height could fit it.
+pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
     if !options.hug {
         return Ok(None);
     }
@@ -72,14 +128,11 @@ pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, d
     if short < 1.0 || !(options.grow || needed > tallest) {
         return Ok(None);
     }
-    let limit = if needed > tallest {
-        format!("the tallest snapshot, {tallest} px at this --scale; --focus changes or --entity ID opens on less of it")
-    } else {
-        format!("the {} px it grew to", options.height)
-    };
-    Ok(Some(format!(
-        "The image cuts the renderer's content off or draws it smaller: it asked for {needed} px of height, more than {limit}"
-    )))
+    Ok(Some(Cropped {
+        needed,
+        grown: options.height,
+        tallest: (needed > tallest).then_some(tallest),
+    }))
 }
 
 /// Asks the page for a hugging card, when `hug`.

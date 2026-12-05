@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/error/v0.json",
+  "title": "CLI error",
+  "description": "What a command run with `--json` or `--output` prints to stdout when it fails, besides its message on stderr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "error"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.error"},
+    "version": {"type": "number", "const": 0},
+    "error": {"$ref": "#/$defs/report"}
+  },
+  "$defs": {
+    "diagnostic": {
+      "description": "One problem the engine or runner found.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "path", "message"],
+      "properties": {
+        "severity": {"enum": ["error", "warning"]},
+        "code": {"type": "string"},
+        "path": {"description": "A JSON pointer into the extraction, or empty.", "type": "string"},
+        "message": {"type": "string"},
+        "entityId": {"description": "The entity the problem is about, when there is one.", "type": "string"}
+      }
+    },
+    "report": {
+      "description": "What failed (a stable code), where, the evidence and what to do next.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "diagnostics"],
+      "properties": {
+        "code": {"enum": ["TRUST_REQUIRED", "EXTRACTOR_FAILED", "INVALID_EXTRACTION", "INVALID_INPUT", "ERROR"]},
+        "message": {"type": "string"},
+        "hint": {"description": "What to do next.", "type": "string"},
+        "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
+        "stderr": {
+          "description": "A failed extractor's standard error, for `EXTRACTOR_FAILED`.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

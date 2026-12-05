@@ -22,7 +22,12 @@ pub(super) fn usable(candidates: Vec<Value>) -> Vec<Value> {
             match crate::artifact::validate_definition(&candidate["definition"]) {
                 Ok(_) => Some(candidate),
                 Err(error) => {
-                    eprintln!("projections: warning: explore left out its candidate {id}: {error:#}");
+                    let basis = &candidate["basis"];
+                    let source = basis["file"].as_str().or_else(|| basis["examples"][0].as_str());
+                    eprintln!(
+                        "projections: warning: explore left out its candidate {id}{}: {error:#}",
+                        source.map(|source| format!(" (from {source})")).unwrap_or_default()
+                    );
                     None
                 }
             }

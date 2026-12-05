@@ -1,5 +1,6 @@
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
 import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 
 /*
  * Third-party license notices for browser bundles, derived from the modules a
@@ -134,6 +135,45 @@ export function packageNotice(entry) {
   if (!licenses.length) lines.push(`Licensed under ${entry.license} (declared in its package.json; the package ships no license file).`)
   for (const name of licenses) lines.push(`--- ${name} ---`, readFileSync(join(entry.directory, name), 'utf8').trimEnd())
   return `${lines.join('\n')}\n`
+}
+
+/** The SDK's own fonts (`fonts.css`), by family. */
+const bundledFonts = [
+  ['Projector Sans', 'projector-sans.woff2'],
+  ['Projector Mono', 'projector-mono.woff2'],
+]
+
+/**
+ * The SDK's font files a bundle's `css` declares a face of, as paths under `vendor/fonts/`: module IDs for
+ * `bundleNotices`, which attributes them to the fonts' licenses. A stylesheet's assets aren't modules of the bundle's
+ * script, so its fonts are found in its text.
+ *
+ * @param {string} css
+ * @returns {string[]}
+ */
+export function bundledFontFiles(css) {
+  // The families of the stylesheet's faces, read in one pass: each `@font-face` block runs to the first `}` after it.
+  const families = new Set()
+  for (let start = css.indexOf('@font-face'); start >= 0; start = css.indexOf('@font-face', start + 1)) {
+    const open = css.indexOf('{', start)
+    const close = open < 0 ? -1 : css.indexOf('}', open)
+    if (close < 0) break
+    for (const declaration of css.slice(open + 1, close).split(';')) {
+      const colon = declaration.indexOf(':')
+      if (colon >= 0 && declaration.slice(0, colon).trim() === 'font-family') {
+        families.add(
+          declaration
+            .slice(colon + 1)
+            .trim()
+            .replaceAll(/^["']|["']$/gu, ''),
+        )
+      }
+    }
+    start = close
+  }
+  return bundledFonts
+    .filter(([family]) => families.has(family))
+    .map(([, file]) => fileURLToPath(new URL(`../vendor/fonts/${file}`, import.meta.url)))
 }
 
 /**

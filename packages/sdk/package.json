@@ -32,6 +32,7 @@
       "types": "./dist/renderer-react.d.ts",
       "import": "./dist/renderer-react.js"
     },
+    "./renderer/fonts.css": "./dist/renderer/fonts.css",
     "./renderer/icons.css": "./dist/renderer/icons.css",
     "./kit": {
       "types": "./dist/kit.d.ts",

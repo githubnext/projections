@@ -375,7 +375,10 @@ and keeps change colors and the categorical palette consistent:
 - **Type** — `font-family`, `font-family-mono`, `font-size-xs`, `font-size-sm`,
   `font-size`, `font-size-lg`, `font-size-xl`,
   `font-weight-{normal,medium,semibold,bold}`, `line-height-tight`,
-  `line-height`, and `line-height-relaxed`.
+  `line-height`, and `line-height-relaxed`. The default families start with
+  Projector Sans and Projector Mono, fonts the SDK bundles (`fonts.css`, which
+  the kit's `base.css` imports), so text looks the same on every machine; see
+  [Fonts](../../packages/renderers/sdk/README.md#fonts).
 - **Spacing** — `space-1` (4px) … `space-8` (48px).
 - **Shape** — `radius-sm`, `radius`, `radius-lg`, `radius-full`, `border-width`,
   and `border-width-thick`.

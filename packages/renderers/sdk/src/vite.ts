@@ -1,6 +1,6 @@
 import type {Plugin, UserConfig} from 'vite'
 import {readText, recordDevServer, resolveFile} from '../build/dev-server.mjs'
-import {bundleNotices} from '../build/notices.mjs'
+import {bundledFontFiles, bundleNotices} from '../build/notices.mjs'
 import {
   parseAccepts,
   parseComparisonModes,
@@ -107,12 +107,12 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
           style?.type === 'asset' ? (typeof style.source === 'string' ? style.source : new TextDecoder().decode(style.source)) : ''
         const others = Object.keys(bundle).filter(name => !['renderer.js', 'renderer.css'].includes(name) && !name.endsWith('.map'))
         if (others.length) throw new Error(`Renderer bundles are a single document; inline these assets instead: ${others.join(', ')}`)
-        const notices = bundleNotices(
-          `Third-party software in the ${options.title} renderer bundle (${options.name}/index.html).`,
-          Object.entries(script.modules)
+        const notices = bundleNotices(`Third-party software in the ${options.title} renderer bundle (${options.name}/index.html).`, [
+          ...Object.entries(script.modules)
             .filter(([, module]) => module.renderedLength > 0)
             .map(([id]) => id),
-        )
+          ...bundledFontFiles(css),
+        ])
         for (const name of Object.keys(bundle)) Reflect.deleteProperty(bundle, name)
         const html = `<!doctype html>
 <html lang="en">

@@ -14,7 +14,8 @@ import {
   scopedModel,
   stepEnds,
 } from '@githubnext/projections-renderer-kit'
-import {compareVersions, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
+import {compareVersions, shownVersionOf, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
+import {dependencyFacts} from '../node_modules/.cache/test/dependencies/facts.js'
 import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 
@@ -265,6 +266,89 @@ test('version changes read as upgrades and downgrades in icon and word', () => {
   assert.deepEqual(versionStatus(change('2.0.0', '1.0.0')), [{status: 'modified', glyph: '↓', icon: 'downgraded', label: 'Downgraded'}])
   assert.equal(versionStatus(change('1.0.0', '1.0.0')), undefined)
   assert.equal(versionStatus(change('1.0.0', '2.0.0', {renamed: true})), undefined)
+})
+
+test('without a lockfile, a package shows its declared range, and a range update modifies it', () => {
+  const root = name => ({id: `workspace:${name}`, kind: 'package', label: name, data: {workspaceMember: true}})
+  const pkg = (name, data) => ({id: `package:${name}`, kind: 'external-package', label: name, ...(data ? {data} : {})})
+  const declare = (from, name, version) => ({
+    id: `dependency:["${from}","dependencies","${name}"]`,
+    kind: 'dependencies',
+    from: `workspace:${from}`,
+    to: `package:${name}`,
+    label: version,
+    data: {type: 'dependencies', version},
+  })
+  const same = item => ({id: item.id, before: item, after: item, status: 'unchanged', correspondence: 'exact'})
+  const modified = (before, after) => ({id: before.id, before, after, status: 'modified', correspondence: 'exact'})
+  const added = after => ({id: after.id, after, status: 'added', correspondence: 'exact'})
+  const entities = [
+    ...['app', 'web', 'api'].map(name => same(root(name))),
+    ...['left-pad', 'zod', 'ms', 'debug'].map(name => same(pkg(name))),
+    same(pkg('react', {version: '18.3.1'})),
+  ]
+  const relationships = [
+    modified(declare('app', 'left-pad', '^1.2'), declare('app', 'left-pad', '^1.3')),
+    same(declare('app', 'zod', '^3')),
+    // Another workspace declares a second range.
+    added(declare('web', 'zod', '^3.1')),
+    // One declaration moves to a range another already has: the ranges shown stay `^1.2, ^1.3`.
+    modified(declare('app', 'ms', '^1.2'), declare('app', 'ms', '^1.3')),
+    same(declare('web', 'ms', '^1.2')),
+    same(declare('api', 'ms', '^1.3')),
+    // Two declarations of one package change in two steps.
+    modified(declare('app', 'debug', '^4.1'), declare('app', 'debug', '^4.3')),
+    modified(declare('web', 'debug', '^4.1'), declare('web', 'debug', '^4.3')),
+    // A resolved package's card already shows its version change, if any.
+    modified(declare('app', 'react', '^18.2.0'), declare('app', 'react', '^18.3.0')),
+  ]
+  const rowsOf = new Map(entities.map(row => [row.id, row.id]))
+  const changes = relationships.filter(isChanged).map(row => row.id)
+  const debugWeb = 'dependency:["web","dependencies","debug"]'
+  const model = {
+    mode: 'comparison',
+    schema: 'graph/v0',
+    before: {},
+    after: {},
+    entities,
+    relationships,
+    entityRow: {before: rowsOf, after: rowsOf},
+    steps: [
+      {index: 0, kind: 'restructure', entities: [], relationships: changes.filter(id => id !== debugWeb)},
+      {index: 1, kind: 'restructure', entities: [], relationships: [debugWeb]},
+    ],
+    reverse: 'mirror',
+  }
+  const view = dependencyView(model, model.steps, new Set())
+  const shownRanges = id => {
+    const row = viewRow(view, id)
+    return [row.status, shownVersionOf(row.before), shownVersionOf(row.after)]
+  }
+  const left = viewRow(view, 'package:left-pad')
+  assert.deepEqual(shownRanges('package:left-pad'), ['modified', '^1.2', '^1.3'])
+  assert.deepEqual(versionStatus(left), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Upgraded'}])
+  assert.deepEqual(shownRanges('package:zod'), ['modified', '^3', '^3, ^3.1'])
+  assert.deepEqual(shownRanges('package:ms'), ['modified', '^1.2, ^1.3', '^1.2, ^1.3'])
+  assert.deepEqual(shownRanges('package:debug'), ['modified', '^4.1', '^4.3'])
+  // A resolved package keeps its version and status.
+  assert.deepEqual(shownRanges('package:react'), ['unchanged', '18.3.1', '18.3.1'])
+  // Each changed package changes in one step: the first that changes one of its declarations.
+  const changedIn = steps => steps.map(step => step.entities.toSorted())
+  const once = [['package:debug', 'package:left-pad', 'package:ms', 'package:zod'], []]
+  assert.deepEqual(changedIn(view.schedule), once)
+  assert.deepEqual(changedIn(view.model.steps), once)
+  assert.deepEqual(
+    dependencyFacts(model).map(fact => [fact.id, fact.ids.toSorted()]),
+    [
+      ['minor-upgraded', ['package:debug', 'package:left-pad']],
+      ['changed', ['package:ms', 'package:zod']],
+      ['direct', ['package:debug', 'package:left-pad', 'package:ms', 'package:zod']],
+    ],
+  )
+  // A scope that leaves a dependent out shows the whole comparison's ranges.
+  const scoped = {...model, relationships: relationships.filter(row => !row.id.includes('"api"'))}
+  const scopedView = dependencyView(scoped, scoped.steps, new Set(), 'all', model)
+  assert.equal(shownVersionOf(viewRow(scopedView, 'package:ms').after), '^1.2, ^1.3')
 })
 
 /** Relationships drawn through a card other than their own endpoints, at each progress. */

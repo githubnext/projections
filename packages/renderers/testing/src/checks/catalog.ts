@@ -107,7 +107,7 @@ export const checkDescriptions: Record<CheckId, string> = {
   'highlight-scope':
     'After each step, only entities that step or an earlier one changed are emphasized; no step pre-tints later changes, and items that varied only within tolerance are never emphasized.',
   'diff-changes':
-    'In diff mode every changed entity is drawn, and drawn differently from how an unchanged comparison of its revision draws it.',
+    'In diff mode every changed entity is drawn, by its own element or by a card that presents it in data-entity-aliases, and drawn differently from how an unchanged comparison of its revision draws it.',
   'diff-neutral':
     'In diff mode, entities no change touches, including those that varied only within tolerance, are painted exactly as in an unchanged comparison of the after revision.',
   'diff-clipping':
@@ -122,7 +122,7 @@ export const checkDescriptions: Record<CheckId, string> = {
     "When the renderer sends a summary for the host's summary bar, each count figure's count (and, in a comparison, its added, removed and modified counts) is the documents' own for its kind: the extraction's items, or the after revision's and the comparison's changes. A fact figure's count is the renderer's, but every item ID it filters to exists, one extraction's facts have no changes, and what a fact counts as added or modified is part of its count. The summary describes the whole document, so it is the same at every progress.",
   'phone-overflow': 'At phone width the renderer document never scrolls sideways.',
   selection:
-    "Clicking an entity reports it to the host; clicking it again, or the renderer's background, clears the selection; and the host's selection (and clearing it) is shown.",
+    "Clicking an entity reports it to the host; clicking it again, or the renderer's background, clears the selection; and the host's selection (and clearing it) is shown. An entity element that is its own action (data-projections-action, such as a fold) is passed by.",
   'read-only':
     "In a view where nothing can be selected (`RendererEnvironment.selectable: false`, a read-only embed or a picture), hovering or tapping an item changes nothing it paints (no ring, tint or underline, apart from controls in it that still act, such as a fold), and no control that selects an item stays in the tab order: nothing with `aria-pressed`, marked `data-projections-select`, or an item's own button. The kit's `useSelectControl` takes a control out of the tab order there and marks it unavailable; a control that is its own action, such as a toggle, carries `data-projections-action`. Checked in the default mode and the diff.",
   'stable-layout':

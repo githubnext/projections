@@ -54,6 +54,16 @@ source, up to five minutes. Proposals also note when TypeScript isn't installed
 or when the repository uses TypeScript 7's native compiler without
 `@typescript/typescript6`.
 
+When a package's sources import another package of the repository whose types
+are build output Git doesn't track (such as `dist/index.d.ts`), the proposal
+needs a build. Building it once in your working tree doesn't change that: every
+other revision a sweep or comparison reads lacks the output too. Declare a
+prepare step that builds it in `.github/projections/environment.json` (see
+[Environments](../../runner/environments.md)), which runs in each revision's
+workspace with `--trust`, or map the package to its sources with
+`compilerOptions.paths`. The need stays listed while the types aren't committed,
+since explore can't tell which packages a prepare step builds.
+
 If Node runs out of memory checking the program, the error reports it. Narrow
 the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
 set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in

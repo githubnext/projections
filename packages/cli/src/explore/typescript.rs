@@ -25,11 +25,12 @@ use plan::{Package, plan, timeout};
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
 /// The proposals for `files` (paths relative to the project in the repository at `root`), which the descriptor's
-/// detection `pattern` matched `count` of.
+/// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too.
 pub(super) fn candidates(
     root: &Path,
     descriptor: &Value,
     files: &[String],
+    tracked: &[String],
     authored: &[&Value],
     pattern: &str,
     count: usize,
@@ -92,7 +93,7 @@ pub(super) fn candidates(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory));
-            needs.extend(unbuilt(&project, files, &workspace, directory, &value, tsconfig.as_str()));
+            needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
             proposal["needs"] = json!(needs);
             Some(proposal)
         })
@@ -330,21 +331,21 @@ mod tests {
             .find(|item| item["id"] == EXTRACTOR)
             .unwrap()
             .clone();
-        let found = candidates(root.path(), &descriptor, &files, &[], "**/tsconfig.json", 3);
+        let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0]["id"], "typescript-public-api-sdk");
         assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "packages/sdk/tsconfig.json"}));
         assert_eq!(found[0]["needs"], json!([]));
         // Without TypeScript installed it says so; without a declared API, it needs configuration.
         std::fs::remove_dir_all(root.path().join("node_modules")).unwrap();
-        let found = candidates(root.path(), &descriptor, &files, &[], "**/tsconfig.json", 3);
+        let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
         assert_eq!(found[0]["needs"][0]["kind"], "install");
         assert_eq!(
             found[0]["needs"][0]["message"],
             "the repository's own TypeScript isn't installed: run npm install"
         );
         let bare: Vec<String> = files.iter().filter(|file| !file.contains("sdk")).cloned().collect();
-        let found = candidates(root.path(), &descriptor, &bare, &[], "**/tsconfig.json", 2);
+        let found = candidates(root.path(), &descriptor, &bare, &bare, &[], "**/tsconfig.json", 2);
         assert_eq!(found[0]["id"], EXTRACTOR);
         let kinds: Vec<&Value> = found[0]["needs"].as_array().unwrap().iter().map(|need| &need["kind"]).collect();
         assert_eq!(kinds, [&json!("configuration"), &json!("install")]);
@@ -373,7 +374,7 @@ mod tests {
             .find(|item| item["id"] == EXTRACTOR)
             .unwrap()
             .clone();
-        candidates(root, &descriptor, files, &[], "**/tsconfig.json", 1)
+        candidates(root, &descriptor, files, files, &[], "**/tsconfig.json", 1)
     }
 
     #[test]
@@ -826,7 +827,13 @@ mod tests {
         let needs = sdk(proposals(root.path(), &files))["needs"].clone();
         assert_eq!(
             needs,
-            json!([{"kind": "build", "message": "its sources import @acme/core, a package of this repository whose types aren't built (packages/core/dist/index.d.ts doesn't exist yet): build packages/core first, or map @acme/core to its sources with compilerOptions.paths in packages/sdk/tsconfig.json"}])
+            json!([{"kind": "build", "message": concat!(
+                "its sources import @acme/core, a package of this repository whose types aren't committed ",
+                "(packages/core/dist/index.d.ts is build output): every revision a sweep or comparison reads needs ",
+                "packages/core built first, so declare a prepare step that builds it in .github/projections/environment.json, ",
+                "which runs in each revision's workspace (with --trust), or map @acme/core to its sources with ",
+                "compilerOptions.paths in packages/sdk/tsconfig.json"
+            )}])
         );
         // A mapping of its subpaths doesn't resolve the package itself.
         std::fs::write(
@@ -835,7 +842,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(sdk(proposals(root.path(), &files))["needs"][0]["kind"], "build");
-        // Referencing its project, mapping it to its sources, or building it, it needs nothing.
+        // Referencing its project, or mapping it to its sources, it needs nothing.
         std::fs::write(
             root.path().join("packages/sdk/tsconfig.json"),
             r#"{"references": [{"path": "../core"}]}"#,
@@ -849,9 +856,29 @@ mod tests {
         .unwrap();
         assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
         std::fs::write(root.path().join("packages/sdk/tsconfig.json"), "{}").unwrap();
+        // Built in the working tree alone, it is still missing at every other revision.
         std::fs::create_dir_all(root.path().join("packages/core/dist")).unwrap();
         std::fs::write(root.path().join("packages/core/dist/index.d.ts"), "export declare const core = 1;").unwrap();
-        assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
+        let needs = sdk(proposals(root.path(), &files))["needs"].clone();
+        assert_eq!(needs[0]["kind"], "build");
+        let message = needs[0]["message"].as_str().unwrap();
+        assert!(
+            message.contains("(packages/core/dist/index.d.ts is build output, built only in this working tree)"),
+            "{message}"
+        );
+        // Committed, every revision has it, even when explore leaves it out of discovery as generated.
+        let mut committed = files.clone();
+        committed.push("packages/core/dist/index.d.ts".to_owned());
+        assert_eq!(sdk(proposals(root.path(), &committed))["needs"], json!([]));
+        let descriptor = crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone();
+        let generated = candidates(root.path(), &descriptor, &files, &committed, &[], "**/tsconfig.json", 1);
+        assert_eq!(sdk(generated)["needs"], json!([]));
     }
 
     #[test]
@@ -888,7 +915,7 @@ mod tests {
         assert_eq!(messages.len(), 1, "{messages:?}");
         assert!(
             messages[0].starts_with(
-                "its sources import @acme/feat, a package of this repository whose types aren't built (packages/feat/dist/button.js doesn't exist yet)"
+                "its sources import @acme/feat, a package of this repository whose types aren't committed (packages/feat/dist/button.js is build output)"
             ),
             "{messages:?}"
         );

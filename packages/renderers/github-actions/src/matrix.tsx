@@ -135,7 +135,7 @@ export function Runs({
       ))}
       {view.extra.length > 0 && (
         <div className="gha-extra">
-          {view.panels.length > 0 && <span className="pk-type-label">Added by include</span>}
+          {view.panels.length > 0 && <span className="pk-type-label">From include</span>}
           <ul className="gha-runs">
             {view.extra.map(cell => (
               <li key={cell.key}>

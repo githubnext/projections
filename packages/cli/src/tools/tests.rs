@@ -460,3 +460,31 @@ fn results_round_trip_with_their_image() {
         ("Rendered", Some(vec![1, 2, 3]), false)
     );
 }
+
+#[test]
+fn a_swept_projection_names_the_changes_that_added_or_removed_its_subject() {
+    let changes: Vec<Value> = (1..=4)
+        .map(|number| json!({"before": format!("b{number}"), "after": format!("a{number}"), "title": format!("Change {number}"), "number": number}))
+        .collect();
+    let presence = ["absent", "added", "unchanged", "removed"];
+    let cells: Vec<Value> = changes
+        .iter()
+        .zip(presence)
+        .map(|(change, presence)| {
+            let mut cell = json!({"projection": "ci", "before": change["before"], "after": change["after"],
+                "status": if presence == "absent" || presence == "unchanged" { "unchanged" } else { "changed" },
+                "changes": if presence == "added" || presence == "removed" { 40 } else { 0 }, "steps": 1});
+            if presence != "unchanged" {
+                cell["presence"] = json!(presence);
+            }
+            cell
+        })
+        .collect();
+    let sweep = json!({"id": "s", "status": "completed", "changes": changes, "cells": cells,
+        "projections": [{"projection": "ci", "status": "ready"}]});
+    let text = summarize_sweep(&sweep).text;
+    assert!(
+        text.contains("- ci: changed in 0 of 4; what it describes was added on #2 Change 2, removed on #4 Change 4, absent on 1"),
+        "{text}"
+    );
+}

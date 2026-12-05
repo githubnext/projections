@@ -243,17 +243,22 @@ test('a change that adds what the projection describes says so before the figure
   await expect(lead).toHaveText('Added in this change')
   await expect(bar(page).locator('[data-summary-delta]')).toHaveCount(0)
   // In the added color, before the first figure.
-  const [color, added] = await lead.evaluate(element => {
+  const [color, added] = await lead.getByText('Added in this change').evaluate(text => {
     const span = document.createElement('span')
     span.style.color = 'var(--pj-added)'
-    element.append(span)
+    text.append(span)
     const expected = getComputedStyle(span).color
     span.remove()
-    return [getComputedStyle(element.firstElementChild!).color, expected]
+    return [getComputedStyle(text).color, expected]
   })
   expect(color).toBe(added)
-  const [leadBox, first] = await Promise.all([lead.boundingBox(), figures(page).first().boundingBox()])
-  expect(leadBox!.x + leadBox!.width).toBeLessThanOrEqual(first!.x + 1)
+  const [leadEnd, firstStart] = await Promise.all([
+    lead.evaluate(element => element.getBoundingClientRect().right),
+    figures(page)
+      .first()
+      .evaluate(element => element.getBoundingClientRect().left),
+  ])
+  expect(leadEnd).toBeLessThanOrEqual(firstStart + 1)
   // At a narrow width it stays in the bar, and nothing overflows it.
   await page.setViewportSize({width: 340, height: 700})
   await expect(lead).toBeVisible()

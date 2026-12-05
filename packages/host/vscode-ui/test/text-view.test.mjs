@@ -42,3 +42,12 @@ test("the text view's summary says a change added what the projection describes,
   )
   assert.match(markup, /data-summary-sentence="">Summary: Added in this change · 2 jobs\.</u)
 })
+
+test('with no figures, the text view still says the subject is absent, as the summary bar does', () => {
+  const extraction = {protocolVersion: 0, schema: 'dag/v0', presence: 'absent', entities: [], relationships: [], missingInputs: ['ci.yml']}
+  const subject = {mode: 'extraction', extraction}
+  const props = {subject, rows: [], progress: 1, selectedId: null, onSelect: () => undefined}
+  assert.match(renderToStaticMarkup(createElement(VscodeTextView, {...props, summary: []})), /Summary: Not in this revision\./u)
+  // Without a summary (the bar is off), no sentence.
+  assert.doesNotMatch(renderToStaticMarkup(createElement(VscodeTextView, props)), /data-summary-sentence/u)
+})

@@ -175,7 +175,7 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
             .collect();
         let _ = write!(line, "; most on {}", most.join(", "));
     }
-    if let Some(presence) = tally.presence_text() {
+    if let Some(presence) = presence_text(changes, &mine) {
         let _ = write!(line, "; what it describes was {presence}");
     }
     if let Some(note) = signal::note(tally) {
@@ -188,6 +188,33 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
         projection["firstFailure"] = json!({"error": failed[0]["error"], "stderr": stderr});
     }
     (line, projection)
+}
+
+/// The changes that added or removed what a projection describes, by label, and how many lacked it on both sides:
+/// `added on #12, absent on 9`. None when every change had it on both sides.
+fn presence_text(changes: &[&Value], mine: &[&&Value]) -> Option<String> {
+    let on = |presence: &str| -> Vec<String> {
+        changes
+            .iter()
+            .filter(|change| {
+                mine.iter()
+                    .any(|cell| cell["after"] == change["after"] && cell["presence"] == presence)
+            })
+            .map(|change| change_label(change))
+            .collect()
+    };
+    let mut parts: Vec<String> = ["added", "removed"]
+        .into_iter()
+        .filter_map(|presence| {
+            let labels = on(presence);
+            (!labels.is_empty()).then(|| format!("{presence} on {}", labels.join(", ")))
+        })
+        .collect();
+    let absent = on("absent").len();
+    if absent > 0 {
+        parts.push(format!("absent on {absent}"));
+    }
+    (!parts.is_empty()).then(|| parts.join(", "))
 }
 
 /// A swept change's label by its after revision, else its short commit.

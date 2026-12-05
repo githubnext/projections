@@ -5,6 +5,7 @@ import {entryMappings, inputs, native, slash, sourceExtension, strings, type Pro
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
+import {exposed, patternMatch} from './patterns.js'
 import {buildPrograms} from './programs.js'
 
 /**
@@ -45,9 +46,24 @@ function nearestConfigs(files: SourceFiles, entryFiles: string[]): {configs: str
   return {configs, owners}
 }
 
-/** The files `inputs.entrypoints` names, as an array (of paths and subpath-to-path objects) or a subpath-to-path object. */
-function selectedEntryFiles(options: ReturnType<typeof inputs>): string[] {
-  return options.entrypoints === undefined ? [] : [...new Set(entryMappings(options.entrypoints).map(([, file]) => file))]
+/** The tracked sources a pattern in `inputs.entrypoints` (`src/*.ts`) matches that its package exposes. */
+function patternFiles(tracked: readonly string[], pattern: string): string[] {
+  const normalized = pattern.replace(/^\.\//u, '')
+  return tracked.filter(file => {
+    if (!sourceExtension.test(file) || file.split('/').includes('node_modules')) return false
+    const star = patternMatch(normalized, file)
+    return star !== undefined && exposed(normalized, file)
+  })
+}
+
+/**
+ * The files `inputs.entrypoints` names, as an array (of paths and subpath-to-path objects) or a subpath-to-path object,
+ * with each pattern's matches.
+ */
+function selectedEntryFiles(options: ReturnType<typeof inputs>, tracked: readonly string[]): string[] {
+  if (options.entrypoints === undefined) return []
+  const entryFiles = [...new Set(entryMappings(options.entrypoints).map(([, file]) => file))]
+  return entryFiles.flatMap(file => (file.includes('*') ? patternFiles(tracked, file) : [file]))
 }
 
 /** Tracked sources, manifests and tsconfig files: what the compiler starts from. */
@@ -91,7 +107,7 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
   const root = await sourcePath(context, '.')
   const files = new SourceFiles(context, root)
   await loadTracked(context, files)
-  const entryFiles = selectedEntryFiles(options)
+  const entryFiles = selectedEntryFiles(options, context.files)
   const {configs, owners} = selectedConfigs(options, files, entryFiles)
   for (const file of [...configs, ...entryFiles]) {
     await containedPath(context, file)

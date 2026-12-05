@@ -2487,6 +2487,18 @@ placedAttribute: "data-projections-placed"
 
 Marks a scroll container whose renderer places its own opening view (see `useScrollAnchor`): the shell leaves it.
 
+### `placingContext`
+
+```ts
+placingContext(model: ComparisonModel<Extraction>, changes: ReadonlySet<string>, shown: ReadonlySet<string>): Set<string>
+```
+
+What a subset canvas needs to place what a scope shows, beyond the host's scope: each changed entity's owner, and the
+containers of everything shown. An entity's owner is the one entity every relationship into it comes from, in either
+revision, whatever the relationship's kind (a command its flags', a table its columns'), so a changed part never
+floats without the item it belongs to; an entity many items point to (a package its dependents) has none. Containers
+(`isContainment`) are followed transitively, in either revision. Returns the entity row IDs `shown` doesn't hold.
+
 ### `plainCategory`
 
 ```ts
@@ -4690,7 +4702,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `interactions` | `"interactions"?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
 | `name` | `"name": string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `"nouns"?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `declareNouns` for words that depend on the document. |
-| `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. A subset renderer that needs more to place a change than its relationships' endpoints and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `"steps"?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 
 ### `mountRenderer`
@@ -5081,6 +5093,16 @@ to `useFitScale` and pad the drawing's top by its `top` and its bottom by its `y
 sizes to the content, the host's insets say which rectangles lie at the frame's top and which at its foot, and the
 bottom clears its `stage-inset-bottom`, less what lies below the stage, rather than where the rectangles lie, which
 move as the frame grows (see `coveredBottom`).
+
+### `useDiffEmphasis`
+
+```ts
+useDiffEmphasis(): number | undefined
+```
+
+In diff mode, the host's change emphasis (its highlighting: 1 unless turned off); undefined in every other mode. A
+part that marks its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an
+unchanged card's emphasis is 0, yet a changed part inside it is still marked.
 
 ### `useDomainIndex`
 

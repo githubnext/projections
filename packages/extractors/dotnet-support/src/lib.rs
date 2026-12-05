@@ -14,6 +14,7 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod output;
 mod toolchain;
 pub use toolchain::Dotnet;
 

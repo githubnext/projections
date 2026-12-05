@@ -22,6 +22,14 @@ const PROJECT_EXTENSIONS: [&str; 3] = [".csproj", ".fsproj", ".vbproj"];
 /// NETSDK1139 a target platform no installed workload provides.
 const MISSING_WORKLOAD: [&str; 2] = ["NETSDK1147", "NETSDK1139"];
 
+/// The NuGet errors that say a package feed couldn't be reached or refused
+/// access: NU1301 (a source's service index can't be loaded) and NU1801 (the
+/// same as a warning, an error under TreatWarningsAsErrors).
+const UNREACHABLE_FEED: [&str; 2] = ["NU1301", "NU1801"];
+
+/// HTTP statuses a feed refuses access with, as NuGet reports them.
+const REFUSED: [&str; 3] = ["401 (Unauthorized)", "403 (Forbidden)", "407 (Proxy Authentication Required)"];
+
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
@@ -85,8 +93,10 @@ fn ignored(cx: &Context, relative: &str) -> bool {
 /// its assets to a private folder rather than the project's `obj/`. Each restore
 /// covers only its project (`RestoreRecursive=false`): referenced projects are
 /// restored as projects of their own, and their assets never overwrite another's.
-/// A project that needs a workload this .NET installation lacks is skipped, and
-/// returned with why, rather than failing every other project's restore.
+/// A project that needs a workload this .NET installation lacks, or restores from
+/// a package feed that can't be reached or refuses access (a docs sample's
+/// private feed, say), is skipped and returned as a limitation saying why,
+/// rather than failing every other project's restore.
 fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     cx.require_trust()?;
     let projects = match d["inputs"].get("projects") {
@@ -137,9 +147,9 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
             None,
         );
         if let Err(error) = &restore
-            && let Some(workload) = missing_workload(error)
+            && let Some(limitation) = skip(project, error)
         {
-            skipped.push(format!("{project} ({workload})"));
+            skipped.push(limitation);
             continue;
         }
         restore?;
@@ -148,31 +158,74 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     }
     ensure!(
         !assets.is_empty() || skipped.is_empty(),
-        "Every project needs a .NET workload this installation lacks, so none could be restored: {}. Install the workloads (dotnet workload restore), or list the projects to restore in inputs.projects",
-        skipped.join("; ")
+        "Every project needs a .NET workload this installation lacks or a package feed it can't reach, so none could be restored: {}. Install the workloads (dotnet workload restore), grant the restore access to the feeds, or list the projects to restore in inputs.projects",
+        skipped.join(" ")
     );
     Ok((assets, skipped))
 }
 
-/// The workload error a failed restore reports, without the paths MSBuild puts
-/// around it (they differ between checkouts): `NETSDK1147: To build this project,
-/// the following workloads must be installed: maui-android`.
-fn missing_workload(error: &anyhow::Error) -> Option<String> {
-    format!("{error:#}").lines().find_map(|line| {
-        MISSING_WORKLOAD.iter().find_map(|code| {
-            let (_, message) = line.split_once(&format!("{code}: "))?;
-            let message = message.trim();
-            let message = match message.rfind(" [") {
-                Some(at) if message.ends_with(']') => &message[..at],
-                _ => message,
-            };
-            Some(format!("{code}: {}", message.trim_end()))
-        })
+/// The limitation that skips `project`, when its failed restore needs a workload
+/// this installation lacks or a feed that can't be reached or refuses access.
+fn skip(project: &str, error: &anyhow::Error) -> Option<String> {
+    let said = format!("{error:#}");
+    let lines: Vec<&str> = said.lines().filter(|line| line.contains("error")).collect();
+    if let Some(workload) = lines.iter().find_map(|line| coded(line, &MISSING_WORKLOAD)) {
+        return Some(format!(
+            "Skipped {project} ({workload}): it needs a .NET workload this installation lacks."
+        ));
+    }
+    let feed = lines.iter().find_map(|line| coded(line, &UNREACHABLE_FEED)).or_else(|| {
+        lines
+            .iter()
+            .find(|line| REFUSED.iter().any(|status| line.contains(status)))
+            .map(|line| {
+                message(
+                    line.rsplit_once("error : ")
+                        .or_else(|| line.rsplit_once("error: "))
+                        .map_or(*line, |(_, said)| said),
+                )
+            })
+    })?;
+    Some(format!(
+        "Skipped {project} ({feed}): a package feed it restores from couldn't be reached or refused access."
+    ))
+}
+
+/// The error with one of `codes` that `line` reports, without the paths MSBuild
+/// puts around it (they differ between checkouts): `NETSDK1147: To build this
+/// project, the following workloads must be installed: maui-android`.
+fn coded(line: &str, codes: &[&str]) -> Option<String> {
+    codes.iter().find_map(|code| {
+        let (_, said) = line.split_once(&format!("{code}: "))?;
+        Some(format!("{code}: {}", message(said)))
     })
 }
 
+/// An error message without MSBuild's trailing `[project]` or a feed URL's
+/// credentials (`https://user:token@host/…`).
+fn message(said: &str) -> String {
+    let said = said.trim();
+    let said = match said.rfind(" [") {
+        Some(at) if said.ends_with(']') => &said[..at],
+        _ => said,
+    };
+    let mut said = said.trim_end().to_owned();
+    let mut from = 0;
+    while let Some(found) = said[from..].find("://") {
+        let host = from + found + 3;
+        let end = said[host..]
+            .find(|character: char| character == '/' || character.is_whitespace())
+            .map_or(said.len(), |end| host + end);
+        if let Some(at) = said[host..end].rfind('@') {
+            said.replace_range(host..host + at + 1, "");
+        }
+        from = host;
+    }
+    said
+}
+
 /// The resolved graph of every assets file: `(name, assets)` pairs, named in
-/// errors. `skipped` are the projects a restore left out, with why.
+/// errors. `skipped` are the limitations naming the projects a restore left out, with why.
 fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Result<Value> {
     let (mut nodes, mut edges) = (vec![], vec![]);
     let mut project_names = BTreeSet::new();
@@ -275,11 +328,7 @@ fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Res
         .to_owned(),
         "Project names must be unique across the restored or supplied assets files.".to_owned(),
     ];
-    limitations.extend(
-        skipped
-            .iter()
-            .map(|project| format!("Skipped {project}: it needs a .NET workload this installation lacks.")),
-    );
+    limitations.extend(skipped.iter().cloned());
     Ok(extraction(
         "graph/v0",
         nodes,

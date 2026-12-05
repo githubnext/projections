@@ -6,7 +6,7 @@ const FAKE_DOTNET: &str = if cfg!(windows) {
 };
 
 use super::*;
-use projections_extractor_sdk::{Output, testing};
+use projections_extractor_sdk::{Failure, Output, testing};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -32,6 +32,8 @@ struct Fake {
     /// What `dotnet nuget locals` reports when the repository configures a folder.
     repository_packages: Option<String>,
     msbuild: &'static str,
+    /// What a failing `dotnet build` writes to stdout.
+    failed_build: Option<String>,
 }
 
 impl Fake {
@@ -44,6 +46,7 @@ impl Fake {
             user: BTreeMap::new(),
             repository_packages: None,
             msbuild: "17.11.48.46605",
+            failed_build: None,
         }
     }
 
@@ -62,6 +65,7 @@ impl Fake {
         let (runs, environments) = (self.runs.clone(), self.environments.clone());
         let (missing, msbuild) = (self.missing, self.msbuild);
         let repository_packages = self.repository_packages.clone();
+        let failed_build = self.failed_build.clone();
         testing::trusted(root, definition)
             .with_environment(self.user.clone())
             .with_helpers(move || Ok(assets.clone()))
@@ -85,6 +89,14 @@ impl Fake {
                                 .into_owned()
                         })
                     ),
+                    Some("build") if failed_build.is_some() => {
+                        return Err(Failure {
+                            message: format!("{} exited with exit status: 1", argv[0]),
+                            stdout: failed_build.clone().unwrap().into_bytes(),
+                            stderr: Vec::new(),
+                        }
+                        .into());
+                    }
                     Some("build") => {
                         let results = r#"{"Properties":{},"Items":{}}"#;
                         match argv.iter().find_map(|arg| arg.strip_prefix("-getResultOutputFile:")) {
@@ -370,4 +382,38 @@ fn a_missing_sdk_leads_with_the_version_global_json_requests() {
     );
     let error = toolchain::sdk_not_found(anyhow::anyhow!("dotnet exited with exit status: 1: error CS0246"));
     assert_eq!(error.to_string(), "dotnet exited with exit status: 1: error CS0246");
+}
+
+#[test]
+fn a_failed_build_names_its_errors_before_the_warnings_after_them() {
+    let fixture = installed("errors");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    // As a large project's build fails: its errors early, then thousands of analyzer warnings and the summary.
+    let error = |name: &str| {
+        format!(
+            "/r/src/Api/Handlers.cs(12,9): error CS0103: The name '{name}' does not exist in the current context [/r/src/Api/Api.csproj]\n"
+        )
+    };
+    let warning = |index: usize| {
+        format!(
+            "/r/src/Api/Model{index}.cs(4,17): warning CA1822: Member 'Run' does not access instance data and can be marked as static [/r/src/Api/Api.csproj]\n"
+        )
+    };
+    let mut output = String::from("  Determining projects to restore...\n");
+    output.extend((0..300).map(|index| error(&format!("value{index}"))));
+    output.extend((0..4000).map(warning));
+    output.push_str("Build FAILED.\n");
+    // MSBuild's summary repeats them.
+    output.push_str(&error("value0"));
+    fake.failed_build = Some(output);
+    let shown = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    let said = shown.split_once("exited with exit status: 1: ").unwrap().1;
+    assert!(said.starts_with(error("value0").trim_end()), "{said}");
+    assert!(said.contains("error CS0103: The name 'value1' does not exist"), "{said}");
+    assert!(!said.contains("[earlier output omitted]"), "it fits whole: {said}");
+    assert!(said.contains(" more errors, "), "{said}");
+    assert!(said.contains(" warnings and 1 other line omitted]\n"), "{said}");
+    // Then how the output ended.
+    assert!(said.trim_end().ends_with("Build FAILED."), "{said}");
+    assert!(said.len() < 3 * 1024, "{}", said.len());
 }

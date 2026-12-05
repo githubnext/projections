@@ -102,21 +102,7 @@ impl Runner {
         }
         let extraction = self.run_request(definition, &argv, request, &placement)?;
         drop(snapshot);
-        if let Some(check) = &placement.check
-            && !self.unchanged(check)?
-        {
-            placement.fidelity = "stale";
-            placement.limitations.push(
-                "The working tree changed while the extractor ran, so this extraction may describe neither version; extract again.".into(),
-            );
-        }
-        self.check_build_outputs(definition, &mut placement);
-        if super::build_outputs::upstream_changed(&upstream_runs, &placement.build_outputs) {
-            placement.fidelity = "stale";
-            placement.limitations.push(
-                "An upstream extraction's inputs changed while it or this extractor ran, so this extraction may describe neither version; extract again.".into(),
-            );
-        }
+        self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
             examined,
             program,

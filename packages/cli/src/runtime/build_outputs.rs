@@ -224,33 +224,6 @@ impl Runner {
         ));
         digests(&root, &files)
     }
-
-    /// Labels the extraction `stale` when the build outputs its extractor was
-    /// given no longer hold what they did when it started: the declared globs,
-    /// matched again, name other files or the same files hold other bytes.
-    pub(super) fn check_build_outputs(&self, definition: &Value, placement: &mut Placement) {
-        let Some(root) = &placement.root else { return };
-        if placement.build_outputs.is_empty() {
-            return;
-        }
-        if !current(root, definition).is_ok_and(|now| now == placement.build_outputs) {
-            placement.fidelity = "stale";
-            placement.limitations.push(
-                "Build outputs changed while the extractor ran, so this extraction may describe neither version; extract again.".into(),
-            );
-        }
-    }
-}
-
-/// Whether an upstream extraction this run was given went stale, or read other
-/// build outputs than `build_outputs` (they changed in between). `upstream`
-/// holds each one's `provenance.execution`; one CI published read CI's build
-/// outputs, not these.
-pub(super) fn upstream_changed(upstream: &[Value], build_outputs: &[Value]) -> bool {
-    upstream.iter().any(|execution| {
-        let outputs = execution["buildOutputs"].as_array().map_or(&[][..], Vec::as_slice);
-        execution["fidelity"] == "stale" || (!build_outputs.is_empty() && execution["source"] != "ci" && outputs != build_outputs)
-    })
 }
 
 #[cfg(test)]
@@ -288,22 +261,6 @@ mod tests {
             digests[0]["sha256"],
             "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
         );
-    }
-
-    #[test]
-    fn a_stale_upstream_or_one_that_read_other_build_outputs_is_a_change() {
-        let read = [json!({"path": "index.scip", "sha256": "a"})];
-        let upstream =
-            |fidelity: &str, source: &str, outputs: Value| json!({"source": source, "fidelity": fidelity, "buildOutputs": outputs});
-        assert!(!upstream_changed(&[upstream("exact", "local-in-place", json!(read))], &read));
-        assert!(upstream_changed(&[upstream("stale", "local-in-place", json!(read))], &read));
-        assert!(upstream_changed(&[upstream("stale", "local-in-place", json!([]))], &[]));
-        // Rebuilt after the upstream extraction read it: the same path, other bytes.
-        let rebuilt = json!([{"path": "index.scip", "sha256": "b"}]);
-        assert!(upstream_changed(&[upstream("exact", "local-in-place", rebuilt.clone())], &read));
-        assert!(upstream_changed(&[json!({"source": "local-in-place", "fidelity": "exact"})], &read));
-        // CI's upstream extraction read CI's build outputs.
-        assert!(!upstream_changed(&[upstream("exact", "ci", rebuilt)], &read));
     }
 
     #[cfg(unix)]

@@ -20,7 +20,7 @@ for how to produce the tables and configure the projection.
 <!-- prettier-ignore -->
 | Key | Meaning |
 |---|---|
-| `tables` | Directory, or array of directories and `.csv` files, containing the exported tables. Default: the one directory with files named after the tables. |
+| `tables` | Directory, or array of directories and `.csv` files, containing the exported tables. Default: the one directory with files named after the tables, or the newest of several timestamped runs. |
 | `detail` | `package` (default) or `type`. |
 | `packages` | Package prefixes to include. Default: all. |
 | `projects` | Map of build project names to module directories. |

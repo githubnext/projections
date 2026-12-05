@@ -13,6 +13,7 @@ mod document;
 mod entries;
 mod environment;
 mod extract;
+mod freshness;
 mod identity;
 mod install;
 mod own_files;

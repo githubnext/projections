@@ -1,6 +1,7 @@
 import type {Static} from 'typebox'
 import type {DomainSchema, Json, Vocabulary} from './constants.js'
 import type {DataOf, TypedKind} from './domains.js'
+import type {PresenceChange, PresenceSide} from './presence.js'
 import type {ChangeSchema, ComparisonSchema, ContextSchema, StepSchema, VariedSchema} from './typebox/comparison.js'
 import type {
   DefaultComparatorSchema,
@@ -38,6 +39,8 @@ import type {ScenarioComparatorSchema, ScenarioSchema, ScenariosDocumentSchema} 
 // published JSON Schemas. This entry imports them as types only, so it never loads TypeBox at runtime.
 
 export {customComparator, isComparatorFile} from './comparator.js'
+export {extractionPresence, presenceChange} from './presence.js'
+export type {ExtractionPresence, PresenceChange, PresenceSide, PresenceTransition, SidePresence} from './presence.js'
 export {
   comparisonModes,
   domainSchemas,
@@ -366,8 +369,8 @@ export interface Variation {
   within: {collection: 'entities' | 'relationships'; id: string; path: string}[]
   /**
    * Everything else that differs: volatile values beyond tolerance, other fields (`/label`, `/data/<key>`),
-   * items in one run only (an empty path) and, without a collection or ID, `/schema`, `/vocabularies` or
-   * `/volatile`.
+   * items in one run only (an empty path) and, without a collection or ID, `/schema`, `/vocabularies`,
+   * `/volatile`, `/missingInputs` or `/presence`.
    */
   beyond: {collection?: 'entities' | 'relationships'; id?: string; path: string; reason: string}[]
 }
@@ -419,12 +422,16 @@ export type EngineRequest =
   | {version: 0; operation: 'vary'; before: unknown; after: unknown}
   | {version: 0; operation: 'pair'; before: unknown; after: unknown}
   | {version: 0; operation: 'review'; comparison: unknown}
+  | {version: 0; operation: 'presence'; before: unknown; after: unknown}
   | {version: 0; operation: 'decode'; json: string}
   | {version: 0; operation: 'parse-json'; json: string}
 
 /** The engine's reply to one request: the operation's `result`, or at least one error diagnostic. */
 export type EngineResponse =
-  | {ok: true; result: Extraction | CanonicalExtraction | Comparison | Variation | DefinitionPairing | ComparisonReview | Json}
+  | {
+      ok: true
+      result: Extraction | CanonicalExtraction | Comparison | Variation | DefinitionPairing | ComparisonReview | PresenceChange | Json
+    }
   | {ok: false; diagnostics: Diagnostic[]}
 
 /**
@@ -465,6 +472,13 @@ export interface ProjectionEngine {
    * The one classification every host and the CLI use; read it here, never by counting `changes` yourself.
    */
   review: (comparison: Pick<Comparison, 'changes'>) => Promise<ComparisonReview>
+  /**
+   * Whether what two extractions describe exists on each side, and what the change did to it: `added`, `removed`,
+   * `absent` (on both sides), `present` or `unknown`. A side that omits `presence` is unknown unless it's inferred:
+   * `present` with items, `absent` with none and missing inputs (`inferred: true`). Rejects an `absent` side with items
+   * or without missing inputs. `presenceChange` is the same rule without the engine.
+   */
+  presence: (before: PresenceSide, after: PresenceSide) => Promise<PresenceChange>
   /** Runs the default comparator module and validates its result. */
   compare: (before: unknown, after: unknown, options?: DefaultComparatorOptions) => Promise<Comparison>
   /** Identity of the default comparator module this engine runs. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {domainSchemas, protocolVersion} from '../dist/index.js'
+import {domainSchemas, extractionPresence, presenceChange, protocolVersion} from '../dist/index.js'
 
 test('the public contract has seven domain schemas and no extractor catalog dependency', () => {
   assert.equal(protocolVersion, 0)
@@ -32,9 +32,19 @@ test('the shared native/Wasm conformance corpus covers raw input, comparison int
   assert.ok(corpus.comparisons.some(item => item.expected?.changes.some(change => change.correspondence === 'split')))
   assert.ok(corpus.comparisons.some(item => item.expectError === 'ambiguous-correspondence'))
   assert.ok(corpus.cases.some(item => item.request.operation === 'vary' && item.expectedResult))
+  assert.ok(corpus.cases.some(item => item.request.operation === 'presence' && item.expectedResult?.change === 'added'))
   assert.ok(corpus.comparisons.some(item => item.expected?.variation))
   for (const item of corpus.cases) assert.equal(item.request.version, 0)
   for (const item of corpus.comparisons) {
     for (const side of [item.before, item.after]) assert.equal(side.protocolVersion, 0)
   }
+})
+
+// The TypeScript mirror of the engine's presence rule gives the engine's answer on every valid case of the shared corpus.
+test('presenceChange mirrors the engine on the shared corpus', () => {
+  const corpus = JSON.parse(readFileSync(new URL('../fixtures/conformance.json', import.meta.url), 'utf8'))
+  const cases = corpus.cases.filter(item => item.request.operation === 'presence' && item.expectedResult)
+  assert.ok(cases.length >= 8)
+  for (const {id, request, expectedResult} of cases) assert.deepEqual(presenceChange(request.before, request.after), expectedResult, id)
+  assert.deepEqual(extractionPresence({}), {presence: 'unknown', inferred: false})
 })

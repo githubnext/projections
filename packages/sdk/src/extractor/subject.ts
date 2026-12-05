@@ -1,0 +1,74 @@
+// What an extractor found of its subject, what the projection describes (a workflow, a manifest, a schema file):
+// `request.subjectExists()` and `request.subjectMatches()` record each anchor they check, and `extraction()` reports
+// the result as `presence` and `missingInputs`. The Python module and the Rust SDK (`Context::subject_exists`) do the
+// same, and packages/schemas/fixtures/extractor-helpers.json holds the helpers to it.
+import {quoted} from './messages.ts'
+
+/** UTF-8 byte order, as the Rust SDK and Python sort paths. */
+export function byBytes(a: string, b: string): number {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b))
+}
+
+const subject = {checked: false, found: false, missing: new Set<string>()}
+
+/** An anchor as the extraction names it: without a leading `./` or a trailing `/`. */
+export function anchorName(anchor: unknown): string {
+  if (typeof anchor !== 'string' || !anchor.trim()) {
+    throw new TypeError(`An anchor of the subject is a nonempty project-relative path or glob, not ${quoted(anchor)}`)
+  }
+  const name = anchor.replace(/^(?:\.\/)+/u, '').replace(/\/+$/u, '')
+  if (name.startsWith('/') || name.split('/').includes('..')) {
+    throw new RangeError(`The anchor ${quoted(anchor)} isn't within the project; name it relative to the project`)
+  }
+  return name === '.' ? '' : name
+}
+
+/** Records that the anchor `name` of the subject exists, or doesn't. */
+export function anchor(name: string, exists: boolean): void {
+  subject.checked = true
+  subject.found ||= exists
+  if (!exists) subject.missing.add(name)
+}
+
+/** `pattern`, in the Rust SDK's glob grammar: `*` within a segment, `**` across them, `**\/` any folders, `?` one character. */
+export function glob(pattern: string): RegExp {
+  let source = '^'
+  for (let index = 0; index < pattern.length; index++) {
+    const character = pattern[index]!
+    if (character === '*' && pattern[index + 1] === '*') {
+      index++
+      if (pattern[index + 1] === '/') {
+        index++
+        source += '(?:.*/)?'
+      } else source += '.*'
+    } else if (character === '*') source += '[^/]*'
+    else if (character === '?') source += '[^/]'
+    else source += character.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&')
+  }
+  return new RegExp(`${source}$`, 'u')
+}
+
+/**
+ * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs`, and, when it
+ * checked any and `document` doesn't report `presence` itself, `presence`: `absent` when none exists, else `present`.
+ * Fails when none exists but `document` has items: an absent subject has none.
+ */
+export function withSubject(document: Record<string, unknown>): Record<string, unknown> {
+  if (subject.missing.size) {
+    const given = document.missingInputs
+    if (given === undefined || Array.isArray(given)) {
+      document.missingInputs = [...new Set([...((given as string[] | undefined) ?? []), ...subject.missing])].toSorted(byBytes)
+    }
+  }
+  if (subject.checked && document.presence === undefined) {
+    const items = [document.entities, document.relationships].some(list => Array.isArray(list) && list.length > 0)
+    if (!subject.found && items) {
+      throw new Error(
+        `None of the extractor's subject exists at the revision (${[...subject.missing].toSorted(byBytes).join(', ')}), ` +
+          'but its extraction has items; return none when its subject is absent',
+      )
+    }
+    document.presence = subject.found ? 'present' : 'absent'
+  }
+  return document
+}

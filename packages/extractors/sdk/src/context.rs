@@ -406,7 +406,9 @@ impl Context {
         subject.checked = true;
         subject.found |= exists;
         if !exists {
-            subject.missing.insert(input.trim_start_matches("./").trim_end_matches('/').to_owned());
+            subject
+                .missing
+                .insert(input.trim_start_matches("./").trim_end_matches('/').to_owned());
         }
     }
 

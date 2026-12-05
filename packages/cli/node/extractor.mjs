@@ -21,12 +21,75 @@ function described(value) {
   const made = value.constructor
   return made === Object || !made ? 'an object' : article(made.name)
 }
+// src/extractor/subject.ts
+/** UTF-8 byte order, as the Rust SDK and Python sort paths. */
+function byBytes(a, b) {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b))
+}
+const subject = {
+  checked: false,
+  found: false,
+  missing: /* @__PURE__ */ new Set(),
+}
+/** An anchor as the extraction names it: without a leading `./` or a trailing `/`. */
+function anchorName(anchor) {
+  if (typeof anchor !== 'string' || !anchor.trim())
+    throw new TypeError(`An anchor of the subject is a nonempty project-relative path or glob, not ${quoted(anchor)}`)
+  const name = anchor.replace(/^(?:\.\/)+/u, '').replace(/\/+$/u, '')
+  if (name.startsWith('/') || name.split('/').includes('..'))
+    throw new RangeError(`The anchor ${quoted(anchor)} isn't within the project; name it relative to the project`)
+  return name === '.' ? '' : name
+}
+/** Records that the anchor `name` of the subject exists, or doesn't. */
+function anchor(name, exists) {
+  subject.checked = true
+  subject.found ||= exists
+  if (!exists) subject.missing.add(name)
+}
+/** `pattern`, in the Rust SDK's glob grammar: `*` within a segment, `**` across them, `**\/` any folders, `?` one character. */
+function glob(pattern) {
+  let source = '^'
+  for (let index = 0; index < pattern.length; index++) {
+    const character = pattern[index]
+    if (character === '*' && pattern[index + 1] === '*') {
+      index++
+      if (pattern[index + 1] === '/') {
+        index++
+        source += '(?:.*/)?'
+      } else source += '.*'
+    } else if (character === '*') source += '[^/]*'
+    else if (character === '?') source += '[^/]'
+    else source += character.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&')
+  }
+  return new RegExp(`${source}$`, 'u')
+}
+/**
+ * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs`, and, when it
+ * checked any and `document` doesn't report `presence` itself, `presence`: `absent` when none exists, else `present`.
+ * Fails when none exists but `document` has items: an absent subject has none.
+ */
+function withSubject(document) {
+  if (subject.missing.size) {
+    const given = document.missingInputs
+    if (given === void 0 || Array.isArray(given))
+      document.missingInputs = [.../* @__PURE__ */ new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)
+  }
+  if (subject.checked && document.presence === void 0) {
+    const items = [document.entities, document.relationships].some(list => Array.isArray(list) && list.length > 0)
+    if (!subject.found && items)
+      throw new Error(
+        `None of the extractor's subject exists at the revision (${[...subject.missing].toSorted(byBytes).join(', ')}), but its extraction has items; return none when its subject is absent`,
+      )
+    document.presence = subject.found ? 'present' : 'absent'
+  }
+  return document
+}
 // src/extractor/result.ts
 /** The extractor protocol's version, of requests and extractions. */
 const PROTOCOL_VERSION = 0
 /** The domain schema `result()` writes unless told otherwise: the general one. */
 const DEFAULT_SCHEMA = 'graph/v0'
-const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'vocabularies', 'volatile'])
+const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
 const requiredFields = {
   entities: ['kind', 'label'],
   relationships: ['kind', 'from', 'to'],
@@ -70,7 +133,9 @@ function listed$1(items, field) {
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
  * (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
- * checks the rest.
+ * checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
+ * the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
+ * exists, which fails if there are items, else `present`.
  */
 function extraction(fields = {}) {
   const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
@@ -94,7 +159,7 @@ function extraction(fields = {}) {
       )
     if (value !== void 0 && value !== null) document[name] = value
   }
-  return document
+  return withSubject(document)
 }
 let written = false
 /**
@@ -152,10 +217,6 @@ function listed(directory) {
       }
     })
 }
-/** UTF-8 byte order, as the Rust SDK and Python sort paths. */
-function byBytes(a, b) {
-  return Buffer.compare(Buffer.from(a), Buffer.from(b))
-}
 /**
  * The extractor request: the protocol's JSON object, with accessors. `request.repository.root` and the rest of the
  * protocol still work; `JSON.stringify(request)` writes the request as it came.
@@ -163,6 +224,7 @@ function byBytes(a, b) {
 var Request = class {
   #read
   #value
+  #files
   /** The request `value`; without one, the request on stdin, read the first time it is used. */
   constructor(value) {
     this.#value = value
@@ -226,6 +288,31 @@ var Request = class {
     const inScope = path => !scope || scope.some(entry => path === entry || path.startsWith(`${entry}/`))
     const files = names.filter(path => path.startsWith(prefix) && inScope(path)).map(path => path.slice(prefix.length))
     return [...new Set(files)].toSorted(byBytes)
+  }
+  /**
+   * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
+   * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
+   * `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have
+   * no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
+   */
+  subjectExists(path) {
+    const name = anchorName(path)
+    const files = (this.#files ??= this.files())
+    const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
+    anchor(name, exists)
+    return exists
+  }
+  /**
+   * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
+   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
+   */
+  subjectMatches(pattern) {
+    const name = anchorName(pattern)
+    const files = (this.#files ??= this.files())
+    const expression = glob(name)
+    const matches = files.some(file => expression.test(file))
+    anchor(name, matches)
+    return matches
   }
   /** The project's directory where its dependencies (`node_modules`, a virtualenv) are installed, if anywhere. */
   get checkout() {

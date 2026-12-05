@@ -8,16 +8,28 @@ use std::path::Path;
 
 const EXTRACTOR: &str = "openapi-spec";
 
-/// Bytes of each file read first, to decide whether to read the rest.
-const HEAD: u64 = 256 * 1024;
+/// Bytes of each file read, a chunk at a time, to decide whether to read the rest.
+const HEAD: u64 = 64 * 1024;
+const CHUNK: u64 = 8 * 1024;
 
 /// Bytes of a document read at most: a generated document can be large, and
-/// sorted keys put `openapi` after `components`.
+/// sorted keys put `openapi` after `components`. A larger file isn't opened.
 const MAX_READ: u64 = 64 * 1024 * 1024;
 
-/// What a document's head holds when it may be one: its version key, or the
-/// references OpenAPI and Swagger documents make to their own schemas.
-const HINTS: [&str; 4] = ["openapi", "swagger", "#/components/", "#/definitions/"];
+/// What a document's head holds when it may be one: its version key (quoted,
+/// as JSON writes it, or starting a YAML line), or the references OpenAPI and
+/// Swagger documents make to their own schemas. A lockfile naming an
+/// `openapi-*` package holds none of them.
+const HINTS: [&str; 8] = [
+    "\"openapi\"",
+    "\"swagger\"",
+    "\nopenapi:",
+    "\nswagger:",
+    "#/components/",
+    "#/definitions/",
+    "'#/components/",
+    "'#/definitions/",
+];
 
 /// The files of `matched` that are OpenAPI 3.x or Swagger 2.0 documents when
 /// `extractor` is `openapi-spec`, else `matched` unchanged.
@@ -124,18 +136,30 @@ fn string_end(bytes: &[u8], start: usize) -> Option<usize> {
 /// A regular file's text when its head may be a document, never following a
 /// symbolic link: a FIFO or device in the checkout would block discovery.
 fn read(path: &Path) -> Option<String> {
-    if !std::fs::symlink_metadata(path).ok()?.file_type().is_file() {
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    if !metadata.file_type().is_file() || metadata.len() > MAX_READ {
         return None;
     }
     let mut file = std::fs::File::open(path).ok()?;
-    let mut bytes = Vec::new();
-    file.by_ref().take(HEAD).read_to_end(&mut bytes).ok()?;
-    let head = String::from_utf8_lossy(&bytes);
-    if !HINTS.iter().any(|hint| head.contains(hint)) {
-        return None;
+    // A newline first, so a version key on the first line starts a line too.
+    let mut bytes = vec![b'\n'];
+    loop {
+        let read = file.by_ref().take(CHUNK).read_to_end(&mut bytes).ok()?;
+        if hinted(&bytes) {
+            break;
+        }
+        if read == 0 || bytes.len() as u64 > HEAD {
+            return None;
+        }
     }
-    file.take(MAX_READ - HEAD).read_to_end(&mut bytes).ok()?;
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    file.take(MAX_READ).read_to_end(&mut bytes).ok()?;
+    Some(String::from_utf8_lossy(&bytes[1..]).into_owned())
+}
+
+fn hinted(bytes: &[u8]) -> bool {
+    HINTS
+        .iter()
+        .any(|hint| bytes.windows(hint.len()).any(|window| window == hint.as_bytes()))
 }
 
 #[cfg(test)]
@@ -184,11 +208,20 @@ mod tests {
         write("specs/legacy.yml", "swagger: \"2.0\"\npaths: {}\n");
         write(".github/workflows/ci.yml", "on: push\n");
         write("package.json", "{\"name\": \"pkg\"}");
+        // A lockfile naming openapi packages has no hint, so only its head is read.
+        write(
+            "package-lock.json",
+            &format!(
+                "{{\"packages\": {{\"node_modules/openapi-types\": {{}}}}, \"padding\": \"{}\"}}",
+                "x".repeat(100 * 1024)
+            ),
+        );
         // Named for a document, it is proposed as the person named it.
         write("swagger.json", "{}");
         let files = [
             ".github/workflows/ci.yml",
             "openapi.yaml",
+            "package-lock.json",
             "package.json",
             "specs/billing.json",
             "specs/legacy.yml",

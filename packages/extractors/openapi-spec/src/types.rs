@@ -52,6 +52,16 @@ pub fn type_of(document: &Document, schema: &Value, depth: usize) -> String {
     }
 }
 
+/// Whether a schema admits `null` by OpenAPI 3.0's `nullable`, Swagger's
+/// `x-nullable` or a JSON Schema (OpenAPI 3.1) `type` array with `"null"`.
+pub fn admits_null(object: &Map<String, Value>) -> bool {
+    nullable(object)
+        || object
+            .get("type")
+            .and_then(Value::as_array)
+            .is_some_and(|types| types.iter().any(|name| name == "null"))
+}
+
 /// Whether a schema admits `null` by OpenAPI 3.0's `nullable` or Swagger's `x-nullable`.
 fn nullable(object: &Map<String, Value>) -> bool {
     object.get("nullable") == Some(&Value::Bool(true)) || object.get("x-nullable") == Some(&Value::Bool(true))

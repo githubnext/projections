@@ -230,9 +230,16 @@ fn operations_sharing_an_operation_id_are_told_apart_by_method_and_path() {
             "/a": {"get": {"operationId": "get", "responses": {}}},
             "/b": {"get": {"operationId": "get", "responses": {}}},
             "/c": {"$ref": "#/components/pathItems/c"},
+            "/d": {"delete": {"deprecated": true, "responses": {"204": {"description": "Gone."}}}},
         },
         "webhooks": {"newPet": {"post": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pet"}}}}}}},
-        "components": {"pathItems": {"c": {"get": {"operationId": "getC"}}}, "schemas": {"Pet": {"type": "string"}}},
+        "components": {
+            "pathItems": {"c": {"get": {"operationId": "getC"}}},
+            "schemas": {
+                "Pet": {"type": "string"},
+                "Owner": {"type": ["object", "null"], "properties": {"name": {"type": "string"}}},
+            },
+        },
     });
     let (extraction, notes) = projections_extractor_openapi_spec::extract(&root, "openapi.json").unwrap();
     let ids: Vec<&str> = extraction["entities"]
@@ -247,10 +254,17 @@ fn operations_sharing_an_operation_id_are_told_apart_by_method_and_path() {
             "operation:GET /a",
             "operation:GET /b",
             "operation:getC",
+            "operation:DELETE /d",
             "webhook:newPet POST",
+            "schema:Owner",
+            "schema:Owner name",
             "schema:Pet"
         ]
     );
+    // Without a name, `deprecated` stays a modifier apart from the parameters: `deprecated(…)` would read as a call.
+    assert_eq!(signature(&extraction, "operation:DELETE /d"), "deprecated () → 204");
+    // OpenAPI 3.1 nullability, a `type` array with "null", on an object with properties.
+    assert_eq!(signature(&extraction, "schema:Owner"), "object | null");
     assert_eq!(signature(&extraction, "webhook:newPet POST"), "(body?: Pet)");
     assert_eq!(entity(&extraction, "webhook:newPet POST")["label"], "POST newPet (webhook)");
     assert_eq!(

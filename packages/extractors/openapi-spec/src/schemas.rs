@@ -111,7 +111,7 @@ fn object_signature(document: &Document, object: &Map<String, Value>) -> String 
     for other in others {
         text.push_str(&format!(" & {}", types::grouped(other)));
     }
-    if object.get("nullable") == Some(&Value::Bool(true)) || object.get("x-nullable") == Some(&Value::Bool(true)) {
+    if types::admits_null(object) {
         text.push_str(" | null");
     }
     text

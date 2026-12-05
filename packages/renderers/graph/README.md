@@ -168,7 +168,17 @@ the structure that explains a change and summarizes the rest:
 - **Always shown:** the roots, every package they depend on directly, every
   changed package, both ends of every changed relationship, and the shortest
   path from a root that pulls each of them in (breadth-first in ID order, so the
-  same documents always present the same graph).
+  same documents always present the same graph). The exception is transitive
+  churn (`churn.ts`): a changed package that, in each revision it's in, is
+  reachable only through changed direct dependencies, or that only moved to
+  another version (a version bump, or npm installing it under another key while
+  a package of its name is in the other revision). It is summarized like an
+  unchanged package, counted per revision on the card of the shown package that
+  pulls it in there, and that card presents it (`data-entity-aliases`). A
+  migration such as webpack to Rspack, even across a pull request that also
+  refreshes the lockfile, reads as its direct changes. A summary card whose
+  count differs between revisions is marked modified, and steps referencing
+  folded packages map to their owners' summary cards.
 - **Summarized:** every other package belongs to the first shown package that
   pulls it in, nearest the roots first, and that package gets one summary card
   ("12 more packages"). Selecting a summary expands its owner by one level, and
@@ -178,8 +188,8 @@ the structure that explains a change and summarizes the rest:
   open again with it. The host-drawn **All packages** toggle shows everything
   (up to the canvas's entity limit) and no collapse cards. Summaries are
   presentation only: they carry `data-graph-synthetic`, never a selection ID,
-  and arrive and leave in the step of the package that owns them, so they never
-  look changed at either endpoint.
+  and arrive and leave in the step of the package that owns them, so they look
+  changed at either endpoint only when folded churn changes their count.
 - **Edges:** a shared package (`debug`, required by five others) would pull an
   edge from each of its dependents across the graph, so each shown package keeps
   the edge from the package that first pulls it in (its primary path,
@@ -218,8 +228,9 @@ the structure that explains a change and summarizes the rest:
 - **Indirect requirements:** a relationship from a root with `data.indirect`
   (Go's `// indirect` requirements, which `go.mod` doesn't say what needs, or a
   locked package nothing declared reaches) is drawn, but its package isn't a
-  direct dependency: unless it changes, it folds into the root's summary card
-  like any transitive package, and it isn't counted among the changed direct
+  direct dependency: it folds into the root's summary card like any transitive
+  package, an upgrade of it is churn the summary card carries, one added or
+  removed shows on its own, and it isn't counted among the changed direct
   dependencies (`isIndirect` in `src/dependencies/kinds.ts`).
 - **Target frameworks:** when every NuGet project targets exactly one, the same
   row in both revisions, and neither changes by itself

@@ -318,6 +318,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         width: 960,
         height: 600,
         scale: 0.5,
+        fit_width: false,
         grow: false,
         browser: browser.clone(),
         transport: crate::browser::Transport::default(),

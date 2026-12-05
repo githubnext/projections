@@ -606,6 +606,87 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     }
 }
 
+/// Without `--width`, a card whose content its renderer cuts off at 1280 px is drawn again as wide as the content, and
+/// content wider than the widest image is scaled down to fit it, with a warning that names the projection, and content
+/// wider than the widest page fitted to it by its renderer; content that fits stays 1280 px wide. With `--width`, the
+/// image keeps that width and warns when it cuts the content off.
+#[test]
+fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
+    let Some(browser) = prerequisites("snapshot of wide content") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        repo.path().join(".projections/stages.json"),
+        serde_json::to_vec(&json!({"id": "stages", "title": "Stages", "renderer": "graph-horizontal",
+            "extractor": {"command": ["node", "-e", "0"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    // A pipeline of `count` stages, each after the one before: one row, left to right.
+    let draw = |count: usize, extra: &[&str]| {
+        let entities: Vec<_> = (0..count)
+            .map(|index| json!({"id": format!("s{index}"), "kind": "job", "label": format!("stage-{index:02}")}))
+            .collect();
+        let relationships: Vec<_> = (1..count)
+            .map(|index| json!({"id": format!("s{}->s{index}", index - 1), "kind": "needs", "from": format!("s{}", index - 1), "to": format!("s{index}")}))
+            .collect();
+        let extraction = json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": relationships});
+        let (document, png) = (file("stages.json"), file("drawn.png"));
+        fs::write(&document, serde_json::to_vec(&extraction).unwrap()).unwrap();
+        let _ = fs::remove_file(&png);
+        let args = [
+            &[
+                "compare",
+                "--before-extraction",
+                &document,
+                "--after-extraction",
+                &document,
+                "-p",
+                "stages",
+            ][..],
+            &["--side", "after", "--png", &png],
+            extra,
+        ];
+        let drawn = cli(repo.path(), &browser, &args.concat());
+        succeeded(&drawn);
+        (
+            dimensions(&fs::read(&png).unwrap()).0,
+            String::from_utf8_lossy(&drawn.stderr).into_owned(),
+        )
+    };
+    // Fitted to 1280 px a little smaller than its own size, nothing cut off: as before.
+    let (fitting, notes) = draw(8, &[]);
+    assert!(fitting == 1280 && !notes.contains("warning:"), "{fitting} px: {notes}");
+    // Opened at its smallest readable text and cut off at 1280 px: drawn again whole, at its own size.
+    let (widened, notes) = draw(14, &[]);
+    assert!(
+        (1600..4000).contains(&widened) && !notes.contains("warning:"),
+        "{widened} px: {notes}"
+    );
+    let (kept, notes) = draw(14, &["--width", "1280"]);
+    assert!(
+        kept == 1280 && notes.contains("warning: The image cuts off part of the Stages projection (stages)"),
+        "{kept} px: {notes}"
+    );
+    // Wider than the widest image: scaled down to fit it, too small to read.
+    let (scaled, notes) = draw(60, &[]);
+    assert!(
+        scaled == 4000
+            && notes.contains("warning: The image draws the Stages projection (stages) at")
+            && notes.contains("too small to read; --entity ID or --focus changes"),
+        "{scaled} px: {notes}"
+    );
+    // Wider than the widest page even at its smallest readable text: its renderer is asked to fit it to that page.
+    let (fitted, notes) = draw(200, &[]);
+    assert!(
+        fitted == 4000 && notes.contains("at 20% of its size or less to fit 4000 px of width"),
+        "{fitted} px: {notes}"
+    );
+}
+
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
 /// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
 #[test]
@@ -917,6 +998,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         height: 300,
         scale: 1.0,
         grow: false,
+        fit_width: false,
         browser: browser.clone(),
         transport,
         sandbox: browser::Sandbox::On,
@@ -960,6 +1042,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         height: 300,
         scale: 1.0,
         grow: false,
+        fit_width: false,
         browser: browser.clone(),
         transport: Transport::default(),
         sandbox: browser::Sandbox::On,

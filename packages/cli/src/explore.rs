@@ -23,6 +23,7 @@ mod lockfiles;
 mod named;
 mod needs;
 mod nestjs;
+mod openapi;
 mod rust;
 mod scip;
 mod spring;
@@ -166,6 +167,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             })
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {

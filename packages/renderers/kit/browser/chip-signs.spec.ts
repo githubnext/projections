@@ -7,7 +7,7 @@ import {diffEmphasis} from '@githubnext/projections-renderer-sdk/presentation'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 import {runChecks, type CheckDriver, type StageState, type StageSubject} from '@githubnext/projections-renderer-testing'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import type {ChipScene} from './chip-sign-page.js'
+import type {ChipList, ChipScene} from './chip-sign-page.js'
 
 /**
  * A chip's sign grows in place (`Chip`'s `sign` as a number, `stepSigns`): at Before and After a changing chip is drawn
@@ -276,6 +276,73 @@ for (const {scene, before, after} of scenes) {
     )
     expect(failures.slice(0, 5)).toEqual([])
     expect(grown).toBeGreaterThan(0)
+  })
+}
+
+const list = async (target: Page, shown: ChipList) => {
+  await target.evaluate(json => globalThis.showList(json), JSON.stringify(shown))
+  // A resize is measured again in the next frame (ResizeObserver).
+  await target.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+}
+const named = (names: string[], grow: number) => names.map(name => ({name, change: 'added' as const, grow}))
+
+test('a chip list that gains a chip after it is measured draws every chip, on a line of its own if need be', async ({page: target}) => {
+  await open(target)
+  await list(target, {width: 260, chips: named(['strings.Join', 'strings.Split'], 0.5)})
+  await list(target, {width: 260, chips: named(['strings.Join', 'strings.Split', 'strings.TruncateWords'], 0.5)})
+  const boxes = await target.evaluate(() => {
+    const within = document.querySelector('.pk-chips')?.getBoundingClientRect() ?? new DOMRect()
+    return [...document.querySelectorAll('.pk-chip')].map(chip => {
+      const box = chip.getBoundingClientRect()
+      return box.width > 0 && box.left >= within.left && box.right <= within.right + 0.5 && box.bottom <= within.bottom + 0.5
+    })
+  })
+  expect(boxes).toEqual([true, true, true])
+})
+
+test('a focused chip keeps its focus, and its element, when its list wraps anew', async ({page: target}) => {
+  await open(target)
+  const chips = named(['math.Add', 'math.Ceil', 'math.Floor', 'math.Max', 'math.Min', 'math.Mod'], 0.5)
+  await list(target, {width: 600, chips})
+  const top = () => target.locator('[data-entity-id="math.Min"]').evaluate(chip => chip.getBoundingClientRect().top)
+  const before = await top()
+  await target.locator('[data-entity-id="math.Min"]').focus()
+  await target.locator('[data-entity-id="math.Min"]').evaluate(chip => chip.setAttribute('data-marked', ''))
+  await list(target, {width: 180, chips})
+  expect(await top()).toBeGreaterThan(before)
+  // The same element, not a new one in its place: React would draw a new one without the mark.
+  expect(await target.evaluate(() => document.activeElement?.hasAttribute('data-marked') ?? false)).toBe(true)
+})
+
+for (const alone of [false, true]) {
+  test(`a growing chip no wider than its status tab keeps ${alone ? 'its row' : 'its list'} the same size`, async ({page: target}) => {
+    await open(target)
+    const chips = (grow: number): ChipList['chips'] => [
+      {name: 'x', change: 'added', grow, status: true},
+      {name: 'strings.Join', change: 'unchanged', grow: 0},
+    ]
+    const failures: string[] = []
+    let first: string | undefined
+    for (let step = 0; step <= 20; step++) {
+      await list(target, {width: 'max-content', alone, chips: chips(step / 20)})
+      const box = await target.evaluate(() => {
+        const rect = document.querySelector('.chip-list')?.getBoundingClientRect() ?? new DOMRect()
+        return `${rect.width}×${rect.height}`
+      })
+      first ??= box
+      if (box !== first) failures.push(`at ${step / 20} the box is ${box}, not ${first}`)
+      failures.push(...(await probe<string[]>(target, 'growth')))
+    }
+    expect(failures.slice(0, 3)).toEqual([])
   })
 }
 

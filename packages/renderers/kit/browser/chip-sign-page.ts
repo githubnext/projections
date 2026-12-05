@@ -27,9 +27,19 @@ export interface ChipScene {
   diff?: boolean
 }
 
+/** One chip list (or, `alone`, a row of chips outside one), each chip growing its sign as far as `grow` says. */
+export interface ChipList {
+  /** The width of the box holding the chips, in pixels, or `max-content` to size it to them. */
+  width: number | 'max-content'
+  alone?: boolean
+  chips: {name: string; change: 'added' | 'unchanged'; grow: number; status?: boolean}[]
+}
+
 declare global {
   /** Draws a scene, given as JSON (`ChipScene`). */
   var showChips: (scene: string) => void
+  /** Draws a chip list, given as JSON (`ChipList`). */
+  var showList: (list: string) => void
 }
 
 const root = createRoot(document.getElementById('root') ?? document.body)
@@ -103,4 +113,34 @@ globalThis.showChips = json => {
       ),
     )
   flushSync(() => root.render(h('div', {className: 'pk pk-stage chip-stage', 'data-scene': scene}, scene === 'rows' ? rows() : cards())))
+}
+
+globalThis.showList = json => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The spec sends a ChipList, as JSON.
+  const {width, alone = false, chips} = JSON.parse(json) as ChipList
+  const drawn = chips.map(chip =>
+    h(Chip, {
+      key: chip.name,
+      label: chip.name,
+      change: chip.change,
+      sign: chip.grow,
+      id: chip.name,
+      unit: true,
+      onSelect: () => undefined,
+      ...(chip.status ? {status: {status: chip.change}} : {}),
+    }),
+  )
+  flushSync(() =>
+    root.render(
+      h(
+        'div',
+        {className: 'pk pk-stage chip-stage'},
+        h(
+          'div',
+          {className: 'chip-list', style: {width, display: width === 'max-content' ? 'inline-block' : 'block'}},
+          alone ? h('div', {className: 'chip-row'}, drawn) : h(Chips, {label: 'Functions', children: drawn}),
+        ),
+      ),
+    ),
+  )
 }

@@ -117,13 +117,15 @@ The chip changes width as its sign grows; nothing around it does. `Chips` keeps
 the layout of its widest state, measured once for each width and set of chips:
 it wraps where it would with every sign whole, and each line ends in the room
 its signs haven't taken yet, so a growing chip slides its neighbours along its
-line while the lines, the list and the card holding it keep their size. A
-growing chip outside `Chips` (in a row or a table cell) keeps that room after it
-instead, so its row, card or column never resizes. `stable-layout` checks it: at
-each progress it samples while an animated comparison plays, it draws every
-growing mark (`data-projections-grows`) at its widest (`--projections-grow: 1`)
-and fails when anything holding one moves or resizes, or anything moves up or
-down.
+line while the lines, the list and the card holding it keep their size. The
+chips stay where they are in the list, so one with focus keeps it when the list
+wraps anew. A growing chip outside `Chips` (in a row or a table cell) keeps that
+room after it instead, so its row, card or column never resizes. A chip measures
+how much it can grow, so one as wide as its status tab keeps only the room it
+will actually take. `stable-layout` checks it: at each progress it samples while
+an animated comparison plays, it draws every growing mark
+(`data-projections-grows`) at its widest (`--projections-grow: 1`) and fails
+when anything holding one moves or resizes, or anything moves up or down.
 
 When `neutral-endpoints` fails, its message names the property that changed, or
 the part one side draws and the other doesn't. Run just that check while you fix

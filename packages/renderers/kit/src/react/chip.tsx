@@ -8,6 +8,7 @@ import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
 import {useSelectable} from './shell/frame.js'
 import {ChipsContext} from './chips-context.js'
+import {useGrowSlack} from './grow-slack.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -106,6 +107,7 @@ export function Chip({
   const growth =
     signed && typeof sign === 'number' ? (Number.isFinite(sign) ? Math.round(64 * Math.max(0, Math.min(1, sign))) / 64 : 0) : undefined
   const listed = use(ChipsContext)
+  const slack = useGrowSlack(growth !== undefined)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
   const said = status && classifyChange(status) !== 'unchanged' ? describeChange(status) : changed ? statusLabels[change] : undefined
   const painted = changed && paint
@@ -119,13 +121,14 @@ export function Chip({
     className: classes,
     ...(painted ? {'data-change': change} : {}),
     ...(changed ? {'data-chip-change': change} : {}),
-    // Outside a chip list, a growing chip keeps its widest room after it; in one, its line keeps it (`Chips`).
+    // Outside a chip list, a growing chip keeps the room it hasn't taken after it; in one, its line keeps it (`Chips`).
     ...(growth === undefined ? {} : {'data-projections-grows': '', ...(listed ? {} : {'data-chip-alone': ''})}),
     ...(id !== undefined ? {'data-entity-id': id} : {}),
     ...(unit ? {'data-projections-unit': ''} : {}),
     // Without its own emphasis, a chip's status tab fades with the item's around it, as its paint does.
     ...(status && emphasis === undefined ? {'data-chip-inherits': ''} : {}),
     style,
+    ref: slack,
   }
   // Where nothing can be selected, a chip is text, not a button.
   const selectable = useSelectable()

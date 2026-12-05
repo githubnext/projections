@@ -9,8 +9,8 @@ const growing = '.pk-chip[data-projections-grows]'
 /** Where each line of a chip list ends with every sign whole, measured for one width and set of chips. */
 interface Lines {
   key: string
-  /** The index of each line's last chip. */
-  ends: number[]
+  /** Each line's last chip (its key) and how wide the line is, from the list's content edge. */
+  ends: {key: string; width: number}[]
 }
 
 /** The chips of a list, in order (not those of a list inside one). */
@@ -18,19 +18,52 @@ const itemsOf = (list: HTMLElement) =>
   [...list.querySelectorAll<HTMLElement>('.pk-chip-item')].filter(item => item.closest('.pk-chips') === list)
 
 /**
- * Where a chip list's lines end as it wraps with every growing sign whole (`data-pk-widest` draws it so, its lines one
- * wrapping row again), in one synchronous layout.
+ * Each line of a chip list as it wraps with every growing sign whole (`data-pk-widest`, which also takes out the lines'
+ * ends), in one synchronous layout: its last chip's key (`data-pk-key`) and its width.
  */
-function measureLines(list: HTMLElement): number[] {
+function measureLines(list: HTMLElement): Lines['ends'] {
   list.setAttribute('data-pk-widest', '')
+  const start = list.getBoundingClientRect().left + list.clientLeft + Number.parseFloat(getComputedStyle(list).paddingInlineStart)
   const range = document.createRange()
-  const tops = itemsOf(list).map(item => {
+  const items = itemsOf(list).map(item => {
     range.selectNodeContents(item)
-    return range.getBoundingClientRect().top
+    const box = range.getBoundingClientRect()
+    return {key: item.dataset.pkKey ?? '', top: box.top, right: box.right - start}
   })
   list.removeAttribute('data-pk-widest')
-  const ends = tops.flatMap((top, index) => (index && !(top <= (tops[index - 1] ?? top) + 1) ? [index - 1] : []))
-  return tops.length ? [...ends, tops.length - 1] : []
+  const ends: Lines['ends'] = []
+  let width = 0
+  for (const [index, item] of items.entries()) {
+    width = Math.max(width, item.right)
+    const next = items[index + 1]
+    if (next && next.top <= item.top + 1) continue
+    ends.push({key: item.key, width})
+    width = 0
+  }
+  return ends
+}
+
+/**
+ * Sets each line end's room: what the growing chips before it, back to the previous end, haven't taken yet, each the
+ * least of its slack (`useGrowSlack`) and what its sign has yet to grow, as a length the end's `--projections-grow`
+ * (0, or 1 where a check draws every mark at its widest) scales away.
+ */
+function setRooms(list: HTMLElement) {
+  let rooms: string[] = []
+  for (const child of list.children) {
+    if (!(child instanceof HTMLElement)) continue
+    if (child.classList.contains('pk-chips-end')) {
+      child.style.setProperty('--pk-chips-room', rooms.length ? `calc(${rooms.join(' + ')})` : '0px')
+      rooms = []
+      continue
+    }
+    for (const chip of child.querySelectorAll<HTMLElement>(growing)) {
+      if (chip.closest('.pk-chips') !== list) continue
+      const grow = Number.parseFloat(chip.style.getPropertyValue('--projections-grow')) || 0
+      const slack = chip.style.getPropertyValue('--pk-chip-slack') || 'var(--pk-chip-sign-room)'
+      rooms.push(`min(${slack}, ${1 - grow} * var(--pk-chip-sign-room))`)
+    }
+  }
 }
 
 /**
@@ -38,9 +71,10 @@ function measureLines(list: HTMLElement): number[] {
  * when a chip's status appears.
  *
  * A list whose chips grow their signs (`ChipProps.sign` as a number) keeps the layout of its widest state, measured
- * once for each width and set of chips: its lines break where they would with every sign whole, each line ends in the
- * room its signs haven't taken yet, and the list is as wide and tall throughout, so a growing chip slides its
- * neighbours along its line and moves nothing else.
+ * once for each width, font and set of chips: after the last chip of each line as it wraps with every sign whole, it
+ * keeps the room that line's signs haven't taken yet (`pk-chips-end`), so every line is as wide as it is then and
+ * breaks in the same place. A growing chip slides its neighbours along its line and moves nothing else; the chips stay
+ * where they are in the list, so one that has focus keeps it as the lines are measured again.
  */
 export function Chips({
   children,
@@ -55,8 +89,9 @@ export function Chips({
   className?: string | undefined
 }) {
   const items = Children.toArray(children)
+  const keyOf = (child: ReactNode, index: number) => (isValidElement(child) && child.key !== null ? child.key : `${index}`)
   // What the measured lines hold: a new set of chips (or new text in them) is measured again; growth isn't.
-  const held = items.map((item, index) => (isValidElement(item) ? String(item.key) : `${index}`)).join('\n')
+  const held = items.map(keyOf).join('\n')
   const list = useRef<HTMLUListElement>(null)
   const [lines, setLines] = useState<Lines | null>(null)
   const measure = useRef<(() => void) | null>(null)
@@ -68,20 +103,13 @@ export function Chips({
       // Only a list whose chips grow keeps its widest layout; any other wraps as it always has.
       const key = holds()
       const measured = key === null ? null : {key, ends: measureLines(element)}
-      const same = (last: Lines | null) => last?.key === measured?.key && last?.ends.join(',') === measured?.ends.join(',')
+      const same = (last: Lines | null) => JSON.stringify(last) === JSON.stringify(measured)
       setLines(last => (last && same(last) ? last : measured))
+      setRooms(element)
     }
     if ((lines?.key ?? null) !== holds()) measure.current()
-    // Each line ends in the room its signs haven't taken yet, read from the chips as drawn now, before they paint.
-    for (const line of element.querySelectorAll<HTMLElement>(':scope > .pk-chips-line')) {
-      const marks = [...line.querySelectorAll<HTMLElement>(growing)].filter(mark => mark.closest('.pk-chips') === element)
-      // In 64ths of a whole sign, as each chip's growth is, so the line keeps exactly the room its signs leave.
-      const left = marks.reduce(
-        (sum, mark) => sum + 64 - Math.round(64 * (Number.parseFloat(mark.style.getPropertyValue('--projections-grow')) || 0)),
-        0,
-      )
-      line.querySelector<HTMLElement>(':scope > ul > .pk-chips-end')?.style.setProperty('--pk-chips-room', String(left))
-    }
+    // Each line's end keeps the room its signs haven't taken yet, read from the chips as drawn now, before they paint.
+    setRooms(element)
   })
   useLayoutEffect(() => {
     const element = list.current
@@ -98,38 +126,31 @@ export function Chips({
       fonts?.removeEventListener('loadingdone', update)
     }
   }, [])
-  const item = (child: ReactNode, index: number) => (
-    <li key={isValidElement(child) && child.key !== null ? child.key : index} className="pk-chip-item">
-      {child}
-    </li>
-  )
-  // Measured, each line is a row of its own that never wraps, ending in the room its signs haven't taken yet
-  // (`--projections-grow: 0`: none with every sign whole).
-  const content = lines
-    ? lines.ends.map((end, line) => (
-        <li key={`pk-chips-line-${end}`} className="pk-chips-line" role="none">
-          <ul className="pk-chips-row" role="none">
-            {items
-              .slice((lines.ends[line - 1] ?? -1) + 1, end + 1)
-              .map((child, index) => item(child, (lines.ends[line - 1] ?? -1) + 1 + index))}
-            <li
-              className="pk-chips-end"
-              aria-hidden="true"
-              data-projections-grows=""
-              style={{'--projections-grow': 0} as Record<string, number>}
-            />
-          </ul>
-        </li>
-      ))
-    : items.map(item)
+  const ends = new Map(lines?.ends.map(({key, width}, line) => [key, line === lines.ends.length - 1 ? undefined : width]))
+  // One flat list, whatever its lines: a line's end is a sibling after its last chip, so no chip moves to a new parent.
+  const content = items.flatMap((child, index) => {
+    const key = keyOf(child, index)
+    const item = (
+      <li key={key} className="pk-chip-item" data-pk-key={key}>
+        {child}
+      </li>
+    )
+    if (!ends.has(key)) return [item]
+    // But for the last line, the end takes the rest of the line, so nothing from the next line fits beside it.
+    const width = ends.get(key)
+    const end = (
+      <li
+        key={`pk-chips-end:${key}`}
+        className="pk-chips-end"
+        aria-hidden="true"
+        data-projections-grows=""
+        {...(width === undefined ? {} : {'data-pk-break': '', style: {'--pk-chips-line': `${width}px`} as Record<string, string>})}
+      />
+    )
+    return [item, end]
+  })
   return (
-    <ul
-      ref={list}
-      className={['pk-chips', className].filter(Boolean).join(' ')}
-      aria-label={label}
-      {...(tabs ? {'data-tabs': ''} : {})}
-      {...(lines ? {'data-pk-lines': ''} : {})}
-    >
+    <ul ref={list} className={['pk-chips', className].filter(Boolean).join(' ')} aria-label={label} {...(tabs ? {'data-tabs': ''} : {})}>
       <ChipsContext value>{content}</ChipsContext>
     </ul>
   )

@@ -90,13 +90,16 @@ export function placeUnlinked(
   const placed = new Map<string, Box>()
   const own = new Map<string, Block>()
   const target = relativeHints(input, boxes)
-  // With nothing else laid out, the cards make a grid as many layers wide as it has lines (one layer, by depth).
-  const grid = !input.laid.length && !hinted.length ? (input.layering === 'depth' ? 1 : slots.length) : 0
+  // By depth, a card with no relationships is a source: in the first layer, unless a hint places it.
+  const sources = input.layering === 'depth' ? slots.slice(0, 1) : slots
+  // With nothing else laid out, the cards make a grid as many layers wide as it has lines.
+  const grid = !input.laid.length && !hinted.length ? sources.length : 0
   for (const [index, id] of [...hinted, ...rest].entries()) {
     const card = sizes.get(id)!
+    const hint = target(id)
     const best = grid
       ? gridPlace(axes, slots, placed, rest, index, grid, columns)
-      : bestPlace(input, axes, slots, blocks, extent, card, target(id), columns)
+      : bestPlace(input, axes, hint ? slots : sources, blocks, extent, card, hint, columns)
     const box = {...card, [flow]: best.flow, [across]: best.across} as Box
     placed.set(id, box)
     const block = {flow: span(box[flow], box[flow] + box[depth]), across: span(box[across], box[across] + box[breadth]), card: true}
@@ -128,8 +131,6 @@ function bestPlace(
   const layerCost = ((card[breadth] + nodeSpacing) * extent.flow) / 3
   let best: Place | undefined
   for (const [layer, slot] of slots.entries()) {
-    // By depth, a card with no relationships is a source: in the first layer, unless a hint places it.
-    if (input.layering === 'depth' && !hint && layer > 0) break
     // At the start of the layer, like the cards in it (in the middle of a top-to-bottom layer with boundaries).
     const start = direction === 'RIGHT' || !groups.size ? slot.start : (slot.start + slot.end - card[depth]) / 2
     const end = start + card[depth]

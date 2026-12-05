@@ -1397,11 +1397,11 @@ test('by depth, every card takes the layer of its longest chain from a source, w
   )
   // Cards with no relationships are sources: by depth, all in the first layer, alone or beside the rest.
   const loose = ['p', 'q', 'r', 'v', 'x'].map(id => ({id, kind: 'job'}))
-  for (const [cards, links] of [
+  for (const [cards, relationships] of [
     [loose, []],
     [[...nodes, ...loose], edges],
   ]) {
-    const placed = await layoutGraph(cards, links, {orientation: 'horizontal', layering: 'depth'})
+    const placed = await layoutGraph(cards, relationships, {orientation: 'horizontal', layering: 'depth'})
     const first = Math.min(...cards.map(card => placed.points.get(card.id).x - placed.sizes.get(card.id).width / 2))
     for (const card of loose) {
       assert.equal(placed.points.get(card.id).x - placed.sizes.get(card.id).width / 2, first, `${card.id} starts the first layer`)

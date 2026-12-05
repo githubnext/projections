@@ -113,7 +113,7 @@ fn graph(gomod: &GoMod, path: &str, directory: &str) -> Value {
         "go.mod records which modules the main module requires, not which module requires which: requirements marked `// indirect` are drawn from the module and marked indirect.",
         "Versions are the ones go.mod requires, which the go command selects; go.sum, go.work and vendor/modules.txt aren't read.",
     ];
-    if gomod.go.as_deref().is_some_and(|go| older_than_1_17(go)) || gomod.go.is_none() {
+    if gomod.go.as_deref().is_none_or(older_than_1_17) {
         limitations.push("This go.mod predates Go 1.17, so it may leave out indirect requirements that the modules it requires bring in.");
     }
     extraction(

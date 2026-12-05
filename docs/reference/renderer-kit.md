@@ -783,7 +783,7 @@ The least a content-sized stage that pans and zooms is capped at, CSS px, howeve
 ### `contentStart`
 
 ```ts
-contentStart(boxes: Array<ContentBox>, bounds: ContentBox, inset?: number | { "top"?: number; "x": number; "y": number }, margin?: number, align?: "centre" | "left", clear?: number): { (view: { "height"?: number; "scale": number; "width"?: number }): { "left": number; "top": number } }
+contentStart(boxes: Array<ContentBox>, bounds: ContentBox, inset?: number | { "top"?: number; "x": number; "y": number }, margin?: number, align?: "centre" | "left" | "top-left", clear?: number): { (view: { "height"?: number; "scale": number; "width"?: number }): { "left": number; "top": number } }
 ```
 
 The reading start of content whose bounds are `bounds` (content units), drawn after `inset` CSS px of padding (or
@@ -804,6 +804,12 @@ drawing's own left side.
 top row outward (a graph laid out top to bottom), so the row is cut evenly on both sides even when it sits to one
 side of the content (cards placed beside it, or another moment of a transition, widen the bounds). A row too wide
 for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left.
+
+`align: 'top-left'` opens on the drawing's top left instead: the leftmost box's left side and the top of the topmost
+box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
+column across (a graph laid out left to right), whose top row is usually in a middle column: `'left'` would open
+on that row with the first columns past the view's left edge. So a first column far down a tall drawing never
+opens on empty canvas above it. Neither edge cuts a box the view reaches, as none starts before them.
 
 `clear` keeps that many more CSS px clear at the view's left, beside `margin`, reaching into the padding: content
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
@@ -1862,8 +1868,9 @@ How `layoutGraph` lays out a graph; every option has a default.
 | `boundaries` | `"boundaries"?: ReadonlySet<string>` | Compound boundaries that stay boundaries even when nothing is left in them (see `moduleGroups`): a transition passes its union's, so no boundary turns into a card between steps. |
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries: `true` for `module`s (architecture), or the entity kinds that may become boundaries (infrastructure: modules, resource groups, parent resources). |
 | `hints` | `"hints"?: ReadonlyMap<string, Point>` | Where cards were in a reference layout. ELK then keeps that order within each layer (semi-interactive crossing minimization) and still minimizes the crossings of long edges. Transitions pass their union layout, so cards keep their relative places from step to step. |
-| `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). |
+| `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). Ignored by `layering: 'depth'`. |
 | `layerGap` | `"layerGap"?: number` | Space between layers. Defaults to `layerGap`, grown (once) to fit the widest bundle of parallel runs that share one gap at full radius; pass a layout's own `layerGap` to lay another out with the same spacing, as a transition does for every layout it moves between. |
+| `layering` | `"layering"?: "balanced" \| "depth"` | Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run. Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers either way. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
 
 ### `GraphTransition`

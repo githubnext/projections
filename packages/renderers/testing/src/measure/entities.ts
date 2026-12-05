@@ -31,13 +31,26 @@ const statusMarks = '[data-change-status], .badge, .pk-status-text, .pk-status-t
 
 /**
  * The visible text of each status part of an entity element, outermost parts only and not its nested entities'. The
- * element itself is never one, whatever its class: its text is its name.
+ * element itself is never one, whatever its class: its text is its name; nor is a nested entity.
  */
 function statusTexts(element: Element): string[] {
   return [...element.querySelectorAll(statusMarks)]
-    .filter(part => part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element)
+    .filter(
+      part =>
+        !part.hasAttribute('data-entity-id') &&
+        part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
+        !hiddenWithin(part, element),
+    )
     .map(part => paintOf(part).text)
     .filter(text => text !== '')
+}
+
+/** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
+function hiddenWithin(part: Element, element: Element): boolean {
+  for (let node: Element | null = part; node && node !== element; node = node.parentElement) {
+    if (visuallyHidden(node, getComputedStyle(node))) return true
+  }
+  return visuallyHidden(element, getComputedStyle(element))
 }
 
 /** IDs of visible entities: nested ones (parts) first, then units. */

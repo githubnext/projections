@@ -63,10 +63,11 @@ export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints
       throw new Skip('The renderer presents comparisons only in diff mode, which has no endpoints.')
     }
     const failures: string[] = []
+    const named = ownText(subject)
     for (const progress of [0, 1]) {
       await driver.load(subject, {progress})
       for (const sample of (await samples(driver)).values()) {
-        const word = shownStatus(sample, subject)
+        const word = shownStatus(sample, named)
         if (word) failures.push(`At ${label(progress)}, "${sample.key}" shows "${word}"; endpoints carry no status.`)
       }
     }
@@ -78,27 +79,40 @@ export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints
  * The status word an entity shows, if any: one in a part that states status (`EntitySample.status`), or else one in
  * its text that its own ID, label and data don't hold, so a route `/Movies/Added` or a member `Removed` is its name.
  */
-function shownStatus(sample: EntitySample, subject: Extract<StageSubject, {mode: 'comparison'}>): string | undefined {
+function shownStatus(sample: EntitySample, named: (id: string) => readonly string[]): string | undefined {
   for (const text of sample.status ?? []) {
     const word = statusWords.exec(text)?.[0]
     if (word) return word
   }
-  const named = ownText(sample.id, subject)
   for (const [word] of sample.text.matchAll(new RegExp(statusWords.source, 'gu'))) {
-    if (!named.some(text => new RegExp(`\\b${word}\\b`, 'u').test(text))) return word
+    const whole = new RegExp(`\\b${word}\\b`, 'u')
+    if (!named(sample.id).some(text => whole.test(text))) return word
   }
   return undefined
 }
 
-/** Every string an item (entity or relationship) with this ID holds in either revision, with the ID itself. */
-function ownText(id: string, subject: Extract<StageSubject, {mode: 'comparison'}>): string[] {
-  const texts = [id]
-  const collect = (value: unknown, depth: number): void => {
-    if (typeof value === 'string') texts.push(value)
-    else if (depth < 6 && typeof value === 'object' && value !== null) for (const item of Object.values(value)) collect(item, depth + 1)
-  }
+/**
+ * Every string the items (entities and relationships) with an ID hold in either revision, with the ID itself: items
+ * indexed once, and each one's strings collected the first time a status word asks for them.
+ */
+function ownText(subject: Extract<StageSubject, {mode: 'comparison'}>): (id: string) => readonly string[] {
+  const items = new Map<string, unknown[]>()
   for (const extraction of [subject.before, subject.after]) {
-    for (const item of [...extraction.entities, ...extraction.relationships]) if (item.id === id) collect(item, 0)
+    for (const item of [...extraction.entities, ...extraction.relationships]) items.set(item.id, [...(items.get(item.id) ?? []), item])
   }
-  return texts
+  const collected = new Map<string, string[]>()
+  return id => {
+    let texts = collected.get(id)
+    if (texts) return texts
+    texts = [id]
+    // Data may nest JSON to any depth, so it is walked without recursion.
+    const pending = [...(items.get(id) ?? [])]
+    while (pending.length) {
+      const value = pending.pop()
+      if (typeof value === 'string') texts.push(value)
+      else if (typeof value === 'object' && value !== null) pending.push(...(Object.values(value) as unknown[]))
+    }
+    collected.set(id, texts)
+    return texts
+  }
 }

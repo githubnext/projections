@@ -173,6 +173,7 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
       entities: [
         {id: route, kind: 'endpoint', label: 'POST /Library/Movies/Added'},
         {id: 'member:ChangeKind.Removed', kind: 'member', label: 'Removed'},
+        {id: 'job:nightly', kind: 'job', label: 'nightly', data: {steps: [{run: {when: {on: {kind: {name: 'Modified'}}}}}]}},
       ],
     },
     comparison: {
@@ -195,6 +196,8 @@ test('quiet-endpoints reads status from status parts, not from an item’s own n
   const names = await run([
     {key: route, id: route, text: 'POST /Library/Movies/Added', status: []},
     {key: 'member:ChangeKind.Removed', id: 'member:ChangeKind.Removed', text: 'Removed', status: []},
+    // However deep its data holds the word.
+    {key: 'job:nightly', id: 'job:nightly', text: 'nightly Modified', status: []},
   ])
   assert.equal(names.status, 'pass', names.details.join('\n'))
   // A status badge fails, even beside a name holding the same word.

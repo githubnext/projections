@@ -15,7 +15,9 @@ test('the probe reads status parts apart from an entity’s name', async ({page}
       <div data-entity-id="probe:named" class="badge">POST /Library/Movies/Added</div>
       <div data-entity-id="probe:badged"><span>Removed</span><span class="badge added"><span>Added</span></span></div>
       <div data-entity-id="probe:worded"><span data-change-status="modified">Modified</span></div>
-      <div data-entity-id="probe:faded"><span class="pk-status-text" style="opacity: 0">Renamed</span></div>`
+      <div data-entity-id="probe:faded"><span class="pk-status-text" style="opacity: 0">Renamed</span></div>
+      <div data-entity-id="probe:parent"><span data-entity-id="probe:child" class="badge">Removed</span></div>
+      <div data-entity-id="probe:spoken"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"><span class="badge">Added</span></span></div>`
     root.append(probe)
   })
   const samples = new Map((await stage.measure<EntitySample[]>('samples')).map(sample => [sample.id, sample]))
@@ -25,6 +27,9 @@ test('the probe reads status parts apart from an entity’s name', async ({page}
   expect(samples.get('probe:badged')?.text).toBe('Removed Added')
   expect(status('probe:badged')).toEqual(['Added'])
   expect(status('probe:worded')).toEqual(['Modified'])
-  // A faded status part shows nothing.
+  // A faded status part, or one only assistive technology hears, shows nothing.
   expect(status('probe:faded')).toEqual([])
+  expect(status('probe:spoken')).toEqual([])
+  // A nested entity is never its parent's status part, whatever its class.
+  expect(status('probe:parent')).toEqual([])
 })

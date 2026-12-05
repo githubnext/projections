@@ -41,17 +41,8 @@ three groups of fields:
     into one figure. Any renderer facts follow as sent, complete with deltas and
     `description`. `figuresSentence` formats the whole bar into one line, such
     as `12 workspaces +1 −1 · 18 dependencies +2 · 18 major upgrades`, and each
-    row preserves its change's `varied` volatile diffs. A comparison that adds
-    or removes what the projection describes (`presence.change` is `added` or
-    `removed`) changes every item, so its count figures total the side that has
-    it with no changes (`presenceFigures`).
-  - `presence`, where what the projection describes exists (`viewPresence`, a
-    `SubjectPresence` from the renderer SDK's `subjectPresence`): `added`,
-    `removed`, `absent`, `present` or `unknown`, read from the extractions'
-    `presence` and inferred only where they omit it. The summary bar leads with
-    `presenceLabel(presence)` ("Added in this change") when it isn't present
-    throughout, and `figuresSentence(figures, comparing, locale, presence)`
-    starts the same way: `Added in this change · 7 jobs`.
+    row preserves its change's `varied` volatile diffs. `presence`
+    (`viewPresence`) leads the bar when a change adds or removes the subject.
   - `variation` (`{within, beyond, regenerated}`, or `undefined` when nothing
     varied) counts unchanged items with non-generated volatile values within
     tolerance, modified items with volatile values beyond tolerance, and

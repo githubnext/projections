@@ -54,14 +54,9 @@ export function sideAbsent(presence: SubjectPresence, side: 'before' | 'after' |
  * `Not in this revision` (one extraction). Undefined while it is present throughout, or a side's presence is unknown.
  */
 export function presenceLabel(presence: Pick<SubjectPresence, 'change' | 'before'> | undefined): string | undefined {
-  switch (presence?.change) {
-    case 'added':
-      return 'Added in this change'
-    case 'removed':
-      return 'Removed in this change'
-    case 'absent':
-      return presence.before ? 'Not in either revision' : 'Not in this revision'
-    default:
-      return undefined
-  }
+  const change = presence?.change
+  if (change === 'added') return 'Added in this change'
+  if (change === 'removed') return 'Removed in this change'
+  if (change === 'absent') return presence?.before ? 'Not in either revision' : 'Not in this revision'
+  return undefined
 }

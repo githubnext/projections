@@ -860,6 +860,7 @@ fn explore_proposes_generated_subjects_and_contexts_by_their_base_class() {
     .unwrap();
     // A context in a file not named *DbContext.cs.
     fs::create_dir_all(root.join("src/Data")).unwrap();
+    fs::write(root.join("src/Data/Data.csproj"), "<Project />\n").unwrap();
     fs::write(
         root.join("src/Data/DatabaseContext.cs"),
         "public class DatabaseContext(DbContextOptions<DatabaseContext> options) : DbContext(options) {}\n",
@@ -884,7 +885,8 @@ fn explore_proposes_generated_subjects_and_contexts_by_their_base_class() {
     assert_eq!(schema["basis"]["examples"], json!(["db/schema.rb"]));
     assert_eq!(schema["basis"]["count"], 1);
     let context = by("efcore-schema").unwrap_or_else(|| panic!("{candidates:?}"));
-    assert_eq!(context["basis"]["examples"], json!(["src/Data/DatabaseContext.cs"]));
+    // Proposed per project (#416): the context's project is the example.
+    assert_eq!(context["basis"]["examples"], json!(["src/Data/Data.csproj"]));
     assert_eq!(context["basis"]["count"], 1);
 }
 

@@ -48,7 +48,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added"><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier="">setup-node@v5<\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added"><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<wbr\/>node@v5<\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
   assert.equal(plain(markup), 'checkout@v5Added: +setup-node@v5Removed: −cache@v3Modified: was upload@v3→, now upload@v4')

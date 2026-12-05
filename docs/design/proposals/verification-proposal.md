@@ -177,9 +177,18 @@ needs its whole kind complete.
 
 Observed counterexamples and coverage are kept apart:
 
-- A counterexample observed in a partial extraction is still real, as reliable
-  as the extractor's precision, so it is reported and enforced whatever the
-  coverage.
+- A **witnessed** counterexample rests only on facts present in the extraction:
+  a relationship that exists, a value a field holds, a row a table lacks. It is
+  as reliable as the extractor's precision, so it is reported and enforced
+  whatever the coverage. Violations of `never`, `only`, `require`, `cycles` and
+  `one-value` are always witnessed.
+- A counterexample that rests on an absence is not witnessed. A `must`
+  expression such as `item.data.?authenticated.orValue(false)` fails for a route
+  whose field is missing, which shows a missing fact, not a missing
+  authentication. The evaluator records whether a `must` expression's result for
+  an item depended on a field or item that was absent; if it did, and the
+  extraction does not declare that field complete, the item's result is
+  **inconclusive** rather than a violation.
 - Only an absence depends on coverage. A rule with no observed counterexample
   and partial coverage is **inconclusive**, never pass, and no conclusion that
   rests on an absence, such as a [stale exception](#matching), is drawn from it.
@@ -701,11 +710,16 @@ Agents record and pay down exceptions through the CLI rather than by editing
 YAML: a command such as `projections enforce --record` rewrites the rules file
 from a canonical, fully covered evaluation. It removes stale entries and lowers
 loose budgets to the current count, and it refuses to run on any other
-evaluation. With `--add`, it also appends an exact entry for each unexcepted
-violation, with an empty `reason` that the schema rejects until someone writes
-one; it never adds a budget. Paying down debt is therefore a diff that only
-deletes or lowers, and accepting new debt is a diff that adds a reasoned entry,
-both of which a reviewer can judge at a glance. The command preserves the file's
+evaluation. With `--add`, it also appends an exact entry for each violation that
+no entry matches, with an empty `reason` that the schema rejects until someone
+writes one; it never adds a budget. It adds nothing for a rule with
+`reach: transitive`, which takes no exceptions, nor for a violation an entry
+matches but does not accept (a relationship outside its `via`, or a budget
+exceeded): an added entry would mix exact entries with a budget or repeat an
+entry, so the command lists those violations with the entry that rejected them
+for someone to decide on. Paying down debt is therefore a diff that only deletes
+or lowers, and accepting new debt is a diff that adds a reasoned entry, both of
+which a reviewer can judge at a glance. The command preserves the file's
 comments and order; `considered variance add`, which strips comments from
 `.considered.yaml`, shows why that matters for a file people review.
 
@@ -852,9 +866,18 @@ judge one, so there is no before and after) and what each rule must find in it:
 Cases evaluate rules without their exceptions: a rule's tests say what the rule
 means, and its exceptions say what one revision of one repository accepts. Two
 checks keep agents honest. Across its cases, every rule must report at least one
-violation, so a rule that can never fire is caught, and must judge at least one
-item it does not report, so a rule that passes only because it selects nothing
-is caught too: an empty selection passes, but it is not a witness.
+violation, so a rule that can never fire is caught. And every rule must have a
+**conforming witness**, so a rule that passes only because it selects nothing is
+caught too: an empty selection passes, but it is not a witness.
+
+- For `only`, `require`, `must` and `one-value`, which judge items that can
+  conform, the witness is an item the rule judges and does not report.
+- For `never` and `cycles`, every selected relationship or component is a
+  violation, so no judged item can conform. Their witness is a passing case in
+  which every entity selector the body names (`from` and `to`) matches at least
+  one entity, and the relationships between them are ones the rule does not
+  select: two layers that exist and are not connected, or a dependency graph
+  with relationships and no cycle.
 
 ## Worked examples
 
@@ -1048,12 +1071,15 @@ cases:
       entities:
         - id: workspace:@githubnext/projections-example
           kind: package
+          label: '@githubnext/projections-example'
           data: {name: '@githubnext/projections-example', path: packages/example}
         - id: workspace:@githubnext/projections-engine
           kind: package
+          label: '@githubnext/projections-engine'
           data: {name: '@githubnext/projections-engine', path: packages/engine/js}
         - id: workspace:@githubnext/projections-schemas
           kind: package
+          label: '@githubnext/projections-schemas'
           data: {name: '@githubnext/projections-schemas', path: packages/schemas}
       relationships:
         - id: dependency:engine-schemas
@@ -1074,12 +1100,15 @@ cases:
       entities:
         - id: workspace:@githubnext/projections-skin-example
           kind: package
+          label: '@githubnext/projections-skin-example'
           data: {name: '@githubnext/projections-skin-example', path: packages/skins/example}
         - id: workspace:@githubnext/projections-host-primitives
           kind: package
+          label: '@githubnext/projections-host-primitives'
           data: {name: '@githubnext/projections-host-primitives', path: packages/host/primitives}
         - id: workspace:@githubnext/projections-host
           kind: package
+          label: '@githubnext/projections-host'
           data: {name: '@githubnext/projections-host', path: packages/host/core}
       relationships:
         - id: dependency:skin-primitives
@@ -1106,9 +1135,11 @@ cases:
       entities:
         - id: workspace:@githubnext/projections-skin-example
           kind: package
+          label: '@githubnext/projections-skin-example'
           data: {name: '@githubnext/projections-skin-example', path: packages/skins/example}
         - id: package:@radix-ui/react-menu
           kind: external-package
+          label: '@radix-ui/react-menu'
           data: {name: '@radix-ui/react-menu'}
       relationships:
         - id: dependency:skin-radix
@@ -1126,6 +1157,7 @@ cases:
       entities:
         - id: workspace:@githubnext/projections-skin-example
           kind: package
+          label: '@githubnext/projections-skin-example'
           data: {name: '@githubnext/projections-skin-example', path: packages/skins/example}
       relationships: []
     expect:
@@ -1457,7 +1489,8 @@ support:
   related locations at its evidence's source files. Stale and loose exceptions
   are warnings on their entries. A quick fix adds an exact exception with an
   empty reason, the same rewrite the recording command makes, so the schema
-  keeps asking until someone writes one.
+  keeps asking until someone writes one. Like the command, it is offered only
+  for a violation no entry matches, on a rule that takes exceptions.
 - **Agents.** `current_view` and the language model tools include the violations
   of the projection on screen, with their exception state.
 

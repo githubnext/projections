@@ -474,7 +474,8 @@ in the examined revision, `request.checkout` where its dependencies are,
 files in the revision, project-relative), and
 `result(entities=..., relationships=...)` writes the extraction, items as lists
 with an `id` or as dicts keyed by ID, sorted, `graph/v0` unless
-`schema="..."`, with optional `metadata`, `volatile` and `missing_inputs`:
+`schema="..."`, with optional `metadata`, `volatile`, `presence` and
+`missing_inputs`:
 
 ```python
 from projections import request, result
@@ -498,7 +499,17 @@ import {request, result} from '@githubnext/projections-sdk/extractor'
 result({entities: {'service:payments': {kind: 'service', label: 'Payments'}}})
 ```
 
-In other languages, write the JSON above.
+When what the projection describes may not exist at a revision (a workflow,
+a manifest the revision predates), check it before reading it:
+`request.subject_exists("flags.yaml")` in Python,
+`request.subjectExists('flags.json')` in JavaScript, or `subject_matches` /
+`subjectMatches` for a glob. If none of the anchors you checked exists, return
+no items. `result()` then writes `presence: "absent"` with the path in
+`missingInputs`, and hosts show the subject as added or removed rather than
+empty. Don't fail, and don't return a bare empty extraction.
+
+In other languages, write the JSON above, with `"presence": "absent"` and the
+missing path in `missingInputs` when the subject doesn't exist.
 
 - `graph/v0`: entities and directed relationships between them; the general choice. Built-in extractors present it with `architecture`, `dependencies`, `file-packing`, `gallery`, `graph`, `text-diff`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/graph.md).

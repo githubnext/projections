@@ -9,6 +9,7 @@ import {isatty} from 'node:tty'
 import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted} from './messages.ts'
 import {PROTOCOL_VERSION} from './result.ts'
+import {anchorName, byBytes, globExpression, recordAnchor} from './subject.ts'
 
 /** The project's directory under `directory`, as Python's `os.path.join` makes it, so both helpers agree. */
 function within(directory: string, project: string): string {
@@ -46,11 +47,6 @@ function listed(directory: string): string[] {
   })
 }
 
-/** UTF-8 byte order, as the Rust SDK and Python sort paths. */
-function byBytes(a: string, b: string): number {
-  return Buffer.compare(Buffer.from(a), Buffer.from(b))
-}
-
 /**
  * The extractor request: the protocol's JSON object, with accessors. `request.repository.root` and the rest of the
  * protocol still work; `JSON.stringify(request)` writes the request as it came.
@@ -58,6 +54,7 @@ function byBytes(a: string, b: string): number {
 export class Request {
   readonly #read: () => ExtractorRequest
   #value: ExtractorRequest | undefined
+  #files: string[] | undefined
 
   /** The request `value`; without one, the request on stdin, read the first time it is used. */
   constructor(value?: ExtractorRequest) {
@@ -135,6 +132,47 @@ export class Request {
     const inScope = (path: string): boolean => !scope || scope.some(entry => path === entry || path.startsWith(`${entry}/`))
     const files = names.filter(path => path.startsWith(prefix) && inScope(path)).map(path => path.slice(prefix.length))
     return [...new Set(files)].toSorted(byBytes)
+  }
+
+  /** `files()`, listed once for the subject checks. */
+  #listing(): string[] {
+    this.#files ??= this.files()
+    return this.#files
+  }
+
+  /**
+   * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
+   * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
+   * `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have
+   * no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
+   */
+  subjectExists(path: string): boolean {
+    const name = anchorName(path)
+    // As the Rust SDK does, an anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
+    const scope = this.repository.scope
+    const repositoryPath = this.project ? `${this.project}/${name}` : name
+    if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) {
+      throw new RangeError(
+        `The anchor ${quoted(repositoryPath)} is outside the declared scope (${scope.join(', ')}); declare it in the definition's scope`,
+      )
+    }
+    const files = this.#listing()
+    const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
+    recordAnchor(name, exists)
+    return exists
+  }
+
+  /**
+   * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
+   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
+   */
+  subjectMatches(pattern: string): boolean {
+    const name = anchorName(pattern, {glob: true})
+    const files = this.#listing()
+    const expression = globExpression(name)
+    const matches = files.some(file => expression.test(file))
+    recordAnchor(name, matches)
+    return matches
   }
 
   /** The project's directory where its dependencies (`node_modules`, a virtualenv) are installed, if anywhere. */

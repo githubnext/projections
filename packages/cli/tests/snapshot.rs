@@ -542,7 +542,8 @@ fn a_saved_document_renders_without_running_extractors_and_failures_are_reported
 }
 
 /// A card whose content is taller than the viewport grows to fit it without `--height`, up to the tallest image,
-/// which says it cuts the content off; with `--height`, the image keeps that height.
+/// which says it cuts the content off, suggesting `--focus changes` only where it opens on something else; with
+/// `--height`, the image keeps that height.
 #[test]
 fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     let Some(browser) = prerequisites("snapshot of tall content") else {
@@ -588,6 +589,21 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
         tallest == 4096 && notes.contains("more than the tallest snapshot"),
         "{tallest} px: {notes}"
     );
+    // A diff opens on its changes already, so `--focus changes` would draw the same image.
+    assert!(
+        notes.contains("--entity ID opens on less of it") && !notes.contains("--focus"),
+        "{notes}"
+    );
+    let (_, notes) = draw(100, &["--mode", "side-by-side"]);
+    assert!(notes.contains("--focus changes or --entity ID opens on less of it"), "{notes}");
+    // Asked for already, it isn't suggested again, nor with `--fit`, which opens on the changes too.
+    for focused in [&["--focus", "changes"][..], &["--fit"]] {
+        let (_, notes) = draw(100, &[&["--mode", "side-by-side"][..], focused].concat());
+        assert!(
+            notes.contains("more than the tallest snapshot") && !notes.contains("--focus"),
+            "{focused:?}: {notes}"
+        );
+    }
 }
 
 /// The default frame is one rounded card, transparent outside its corners; a matte fills them, and `--frame none`

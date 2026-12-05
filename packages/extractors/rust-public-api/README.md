@@ -36,6 +36,11 @@ A revision without the manifest (or `rustdocJson`), or without a `Cargo.toml`
 that declares `package`, has an empty API, so a change that adds or removes the
 crate compares as one.
 
+Evidence names source files from the repository root. Cargo runs rustdoc in the
+workspace root, so its span paths are relative to that, even when `manifestPath`
+is a member's manifest: the extractor reads the root with
+`cargo metadata --no-deps` after documenting the crate.
+
 ## Requirements
 
 - The project's own Cargo, with a **nightly** toolchain: rustdoc's JSON output

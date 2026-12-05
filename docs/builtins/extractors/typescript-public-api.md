@@ -73,15 +73,19 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
 
 - **Entry points.** If `inputs.entrypoints` is set, it reads either an array of
   source files (exposed together under `.`) or a map of public subpaths to
-  source files (`{".": "src/index.ts", "./testing": "src/testing.ts"}`).
-  Otherwise it reads each package's `package.json` `exports` field (including
-  subpaths, conditions prioritizing `types`, and wildcards), falling back to
-  `types` and `typings` if `exports` is absent. Subpaths exporting only data or
-  styles (like `./package.json`) are skipped. See
-  [Export conditions](#export-conditions) for how conditions become entries.
-  Unbuilt output targets such as `dist/index.d.mts` map back to source files via
-  `outDir` (or `declarationDir`) and `rootDir`, or `typesVersions`. When nothing
-  maps a target, set `entrypoints` to the source files.
+  source files (`{".": "src/index.ts", "./testing": "src/testing.ts"}`). A
+  subpath pattern maps to a source pattern (`{"./*": "src/*.ts"}`), one entry
+  for every module it matches. Otherwise it reads each package's `package.json`
+  `exports` field (including subpaths, conditions prioritizing `types`, and
+  wildcards), falling back to `types` and `typings` if `exports` is absent.
+  Subpaths exporting only data or styles (like `./package.json`) are skipped. A
+  wildcard leaves out tests and tooling directories under its pattern, and
+  reports each declaration once, however many of the modules it matches
+  re-export it. See [Export conditions](#export-conditions) for how conditions
+  become entries. Unbuilt output targets such as `dist/index.d.mts` map back to
+  source files via `outDir` (or `declarationDir`) and `rootDir`, or
+  `typesVersions`. When nothing maps a target, set `entrypoints` to the source
+  files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
   a list). Without one, each entry point is checked under the nearest
   `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
@@ -92,12 +96,13 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   projects read their sources without a build; a solution tsconfig
   (`"files": []` with `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
-  or 6.x; TypeScript 7 projects also install `@typescript/typescript6`),
-  resolved upward from the tsconfig directory in `node_modules`, along with
-  Node.js 20+ on `PATH`. Projections doesn't bundle a compiler, so run your
-  package manager install (`npm ci`) first. Third-party declarations come from
-  your checkout's installed packages, while workspace source files always come
-  from the revision being extracted.
+  or 6.x, or an npm alias to one such as
+  `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
+  install `@typescript/typescript6`), resolved upward from the tsconfig
+  directory in `node_modules`, along with Node.js 20+ on `PATH`. Projections
+  doesn't bundle a compiler, so run your package manager install (`npm ci`)
+  first. Third-party declarations come from your checkout's installed packages,
+  while workspace source files always come from the revision being extracted.
 
 Each export becomes an `export` entity (or `type` for interfaces and type
 aliases) with `member` children for public or protected instance and static

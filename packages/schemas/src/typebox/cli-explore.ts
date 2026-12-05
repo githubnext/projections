@@ -77,11 +77,7 @@ export const SweepChangeSchema = define(
  * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, or `timedOut`:
  * its extraction timed out on 3 consecutive revisions, so the sweep skipped the rest.
  */
-export const SweepProjectionStatusSchema = define(
-  'cli/sweep',
-  'projectionStatus',
-  Type.Enum(['ready', 'trust', 'failed', 'timedOut']),
-)
+export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed', 'timedOut']))
 
 /**
  * The JSON Schema of one swept projection, `cli/sweep#/$defs/projection`: its status and, once ready, its tally over

@@ -5172,9 +5172,10 @@ move as the frame grows (see `coveredBottom`).
 useDiffEmphasis(): number | undefined
 ```
 
-In diff mode, the host's change emphasis (its highlighting: 1 unless turned off); undefined in every other mode. A
-part that marks its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an
-unchanged card's emphasis is 0, yet a changed part inside it is still marked.
+In a static comparison, the diff or a held pane of side by side or swipe, the host's change emphasis (its
+highlighting: 1 unless turned off); undefined in an animated transition and a single extraction. A part that marks
+its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an unchanged card's
+emphasis is 0, yet a changed part inside it is still marked (in a held pane, only on its side).
 
 ### `useDomainIndex`
 

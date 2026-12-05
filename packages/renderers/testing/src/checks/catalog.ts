@@ -95,6 +95,7 @@ export const checkTitles: Record<CheckId, string> = {
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
   'status-bands': 'Card status in a footer band',
+  'pane-marks': "Each pane marks its own side's changes",
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
 }
@@ -102,7 +103,7 @@ export const checkTitles: Record<CheckId, string> = {
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
 export const checkDescriptions: Record<CheckId, string> = {
   'neutral-endpoints':
-    "At progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order.",
+    "In animated mode, at progress 0 and 1 every entity is painted exactly as in an unchanged comparison of that revision: no change emphasis, status colors or badges. Skipped without animated mode: a held pane marks its side's changes (pane-marks). Categorical colours (`data-projections-category`) may be ranked over both revisions, but each category keeps one colour from Before to After. Likewise a shared scale (`data-projections-scale`, the kit's `sharedScale`) and a list in the union's order (`data-projections-order`, `sharedOrder`) may be taken over both revisions: each scale's marks then differ from the unchanged comparison by one factor, and the list's items are compared in any order.",
   'step-holds': 'Around every hold the renderer reports, and while progress stays at it, nothing moves, fades or repaints.',
   'highlight-scope':
     'After each step, only entities that step or an earlier one changed are emphasized; no step pre-tints later changes, and items that varied only within tolerance are never emphasized.',
@@ -130,7 +131,9 @@ export const checkDescriptions: Record<CheckId, string> = {
   'status-text':
     'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
   'quiet-endpoints':
-    "At both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless its own ID, label or data holds the word, as a route /Movies/Added does.",
+    "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless its own ID, label or data holds the word, as a route /Movies/Added does.",
+  'pane-marks':
+    "In each held pane of side by side or swipe, with highlighting, the pane marks only its side's changes: Before its removals and changes, After its additions and changes, so nothing in Before is marked added and nothing in After removed (in status words shown or said to assistive technology, edge or band). A changed card (taller than a chip or tag) carries its status the diff's way: its edge all the way round and the band behind its status words (and its tint) in one change hue, or all neutral when it holds changes; never a tinted band on a neutral edge, or a stripe beside the edge for one. Use the kit's `EntityCard` (or a graph card), which draws a pane so. Skipped for a renderer without side-by-side or swipe mode.",
   'content-top':
     "The renderer draws no header of its own (the host shows the title, schema and counts): its first entity, canvas or marked content region (data-projections-content) starts within the stage padding of the frame top (the host's stage-inset, else 12 px, or its stage-inset-top where that is more), at full and phone width. A zoomable canvas (a scroll container marked data-zoom) counts as a whole, since it opens fitted (or at the text floor) and centres what it draws.",
   'stage-insets':

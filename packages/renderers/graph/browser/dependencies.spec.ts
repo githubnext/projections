@@ -80,13 +80,15 @@ test('the "All packages" control shows every transitive package', async ({page})
   await expect(renderer.frame.locator('[data-graph-synthetic]')).toHaveCount(0)
 })
 
-test('every change is shown with the path that pulls it in, and version bumps read as upgrades', async ({page}) => {
+test('direct changes are cards, the packages they bring are on their cards, and version bumps read as upgrades', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'dependencies', before, after, progress: 0})
   const frame = renderer.frame
-  // body-parser is transitive but changed: it and express, which pulls it in, are cards.
-  for (const id of ['package:express', 'package:body-parser', 'package:lodash', 'package:react']) {
+  for (const id of ['package:express', 'package:lodash', 'package:react']) {
     await expect(frame.locator(`[data-entity-id="${id}"]`)).toHaveCount(1)
   }
+  // body-parser is transitive and moves with Express 5: express's card presents it.
+  await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveCount(0)
+  await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('data-entity-aliases', /package:body-parser/u)
   await renderer.seek(1)
   await expect(frame.locator('[data-entity-id="package:zod"]')).toHaveCount(1)
   await expect(frame.locator('[data-entity-id="package:lodash"]')).toHaveCount(0)
@@ -189,15 +191,17 @@ test('a shared package keeps the edge that pulls it in and counts its other depe
   const renderer = await openRenderer(page, {renderer: 'dependencies', before, after, comparisonMode: 'diff'})
   const frame = renderer.frame
   const edgesInto = (id: string) => frame.locator(`.graph-link[data-to="${id}"]`).count()
+  // Express 5's packages fold into its card; with every package shown,
   // debug is pulled in by express first, and also used by body-parser, send and finalhandler: one edge, and a count.
+  await renderer.setOptions({transitive: true})
   const debug = frame.locator('[data-entity-id="package:debug"]')
   await expect(debug.locator('.node-kind')).toContainText(/\+\d+ dependents?/u)
   const primary = await edgesInto('package:debug')
   // Every dependency draws them all again.
-  await renderer.setOptions({paths: true})
+  await renderer.setOptions({transitive: true, paths: true})
   await expect(debug.locator('.node-kind')).not.toContainText('dependent')
   await expect.poll(() => edgesInto('package:debug')).toBeGreaterThan(primary)
-  await renderer.setOptions({paths: false})
+  await renderer.setOptions({transitive: true, paths: false})
   await expect.poll(() => edgesInto('package:debug')).toBe(primary)
   // Selected, its dependents and dependencies come forward, drawn edge or not; everything else recedes.
   await renderer.select('package:debug')

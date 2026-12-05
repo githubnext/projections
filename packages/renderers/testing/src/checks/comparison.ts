@@ -1,7 +1,8 @@
-// The checks of a comparison's progress and diff: endpoints, steps, highlighting and status.
+// The checks of a comparison's progress, panes and diff: endpoints, steps, highlighting, status and pane marks.
 import type {Checks} from './support.js'
 import {diffChecks} from './comparison/diff.js'
 import {endpointChecks} from './comparison/endpoints.js'
+import {paneChecks} from './comparison/panes.js'
 import {statusChecks} from './comparison/status.js'
 import {stepChecks} from './comparison/steps.js'
 
@@ -16,4 +17,5 @@ export const comparisonChecks: Pick<
   | 'stable-layout'
   | 'status-text'
   | 'quiet-endpoints'
-> = {...endpointChecks, ...stepChecks, ...diffChecks, ...statusChecks}
+  | 'pane-marks'
+> = {...endpointChecks, ...stepChecks, ...diffChecks, ...statusChecks, ...paneChecks}

@@ -141,14 +141,16 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let rows = std::sync::Mutex::new(Vec::new());
             let cells = std::sync::Mutex::new(Vec::new());
             let cache = sweep::Cache::default();
+            let results = sweep::results::latest(&runner);
             let progress = SweepProgress::new(changes.len());
-            sweep::run(
+            let swept = sweep::run(
                 &trial,
                 sweep::Request {
                     projections: args.projections.clone(),
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
+                    reuse: results.as_ref(),
                 },
                 &|row| rows.lock().unwrap().push(row),
                 &|cell| {
@@ -159,6 +161,13 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             )?;
             let cells = cells.into_inner().unwrap();
             progress.finish(!cells.is_empty());
+            // Said on stderr whatever the output, so a person and an agent reading --json both see it.
+            for note in sweep::results::notes(&swept.reuse, results.as_ref()) {
+                eprintln!("projections: note: {note}");
+                if args.json {
+                    notes.push(note);
+                }
+            }
             for row in rows.into_inner().unwrap() {
                 let id = row["projection"].as_str().unwrap_or_default();
                 if row["status"] != "ready" {
@@ -263,13 +272,14 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     let progress = SweepProgress::new(changes.len());
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
-    sweep::run(
+    let swept = sweep::run(
         &runner,
         sweep::Request {
             projections,
             changes: changes.clone(),
             cache: &cache,
             concurrency: usize::from(args.concurrency),
+            reuse: None,
         },
         &|row| rows.lock().unwrap().push(row),
         &|cell| {
@@ -280,6 +290,10 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     )?;
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     progress.finish(!cells.is_empty());
+    // For `adopt`, which reuses the cells that still match rather than sweeping them again.
+    if let Err(error) = sweep::results::keep(&runner, &sweep::Results::new(&swept.digests, &cells)) {
+        eprintln!("projections: warning: {error:#}");
+    }
     if args.json {
         // Rows best signal first, each ready one with its signal.
         let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>())

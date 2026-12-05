@@ -452,7 +452,9 @@ mod tests {
             let own = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": dotnet}});
             assert_eq!(need(own), None);
         }
-        let absent = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": "/nonexistent/dotnet"}});
+        let elsewhere = tempfile::tempdir().unwrap();
+        let missing = elsewhere.path().join("dotnet").display().to_string();
+        let absent = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": missing}});
         assert!(need(absent).unwrap().contains("doesn't exist"));
     }
 

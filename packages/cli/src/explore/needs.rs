@@ -53,15 +53,16 @@ mod tests {
         let home = rustup.path().to_string_lossy().into_owned();
         let variable = |name: &str| (name == "RUSTUP_HOME").then(|| home.clone());
         let deps = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies", "execution": {"environment": ["RUSTUP_HOME"]}});
-        let found = super::of(project.path(), project.path(), &deps, &variable);
+        let found = super::of(project.path(), project.path(), &deps, variable);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("rustup toolchain install 1.91.0"), "{found:?}");
         std::fs::write(project.path().join("rust-toolchain.toml"), "[toolchain]\nchannel = \"1.90.0\"\n").unwrap();
-        assert!(super::of(project.path(), project.path(), &deps, &variable).is_empty());
+        assert!(super::of(project.path(), project.path(), &deps, variable).is_empty());
 
         // A .NET proposal whose dotnet isn't there needs it.
-        let api = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": "/nonexistent/dotnet"}});
-        let found = super::of(project.path(), project.path(), &api, &variable);
-        assert!(found[0].contains("/nonexistent/dotnet"), "{found:?}");
+        let missing = rustup.path().join("missing").join("dotnet").display().to_string();
+        let api = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": missing}});
+        let found = super::of(project.path(), project.path(), &api, variable);
+        assert!(found[0].contains(&missing), "{found:?}");
     }
 }

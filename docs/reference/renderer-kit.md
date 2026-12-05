@@ -2226,8 +2226,8 @@ listMembers(before: unknown, after: unknown): ListMembers | undefined
 ```
 
 What a list of strings, numbers or booleans gained and lost between two revisions, counting repeats: `['a', 'b']`
-to `['a', 'c', 'b']` added `c`. Undefined unless both are such lists, when only their order changed, and when a
-member gained reads the same as one lost.
+to `['a', 'c', 'b']` added `c`. Undefined unless both are such lists, when the members both keep changed order (or
+only the order changed), and when a member gained reads the same as one lost.
 
 ### `ListMembers`
 

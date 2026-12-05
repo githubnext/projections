@@ -184,18 +184,20 @@ function writeMembers(card: CardLines, {added, removed}: NonNullable<FieldLine['
       {text: part, tone},
     ]),
   )
-  // Whole members only; the last line says how many are left when they don't all fit.
-  let used = 0,
-    shown = 0
-  for (const [index, member] of lines.entries()) {
-    if (used + member.length > (index === lines.length - 1 ? limit : limit - 1)) break
+  // Whole members only, each that fits in turn (a long one left out doesn't hide the short ones after it); when they
+  // don't all fit, the last line says how many are left.
+  const total = lines.reduce((sum, member) => sum + member.length, 0)
+  const room = total <= limit ? limit : limit - 1
+  let used = 0
+  const shown = lines.filter(member => {
+    if (used + member.length > room) return false
     used += member.length
-    shown++
-  }
-  for (const spans of lines.slice(0, shown).flat()) {
+    return true
+  })
+  for (const spans of shown.flat()) {
     card.lines.push({x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
   }
-  const more = members.length - shown
+  const more = members.length - shown.length
   if (more) {
     card.lines.push({
       x: card.left,

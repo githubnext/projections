@@ -38,26 +38,35 @@ const isScalar = (value: unknown): value is Scalar =>
 
 /**
  * What a list of strings, numbers or booleans gained and lost between two revisions, counting repeats: `['a', 'b']`
- * to `['a', 'c', 'b']` added `c`. Undefined unless both are such lists, when only their order changed, and when a
- * member gained reads the same as one lost.
+ * to `['a', 'c', 'b']` added `c`. Undefined unless both are such lists, when the members both keep changed order (or
+ * only the order changed), and when a member gained reads the same as one lost.
  */
 export function listMembers(before: unknown, after: unknown): ListMembers | undefined {
   if (!Array.isArray(before) || !Array.isArray(after) || !before.every(isScalar) || !after.every(isScalar)) return undefined
   const key = (value: Scalar) => JSON.stringify(value)
-  const unmatched = (from: readonly Scalar[], other: readonly Scalar[]) => {
+  // Each list's members the other has as many of (`kept`), in order, and the rest (`extra`).
+  const split = (from: readonly Scalar[], other: readonly Scalar[]) => {
     const left = new Map<string, number>()
     for (const value of other) left.set(key(value), (left.get(key(value)) ?? 0) + 1)
-    return from.filter(value => {
+    const kept: string[] = [],
+      extra: string[] = []
+    for (const value of from) {
       const count = left.get(key(value)) ?? 0
-      if (count) left.set(key(value), count - 1)
-      return !count
-    })
+      if (count) {
+        left.set(key(value), count - 1)
+        kept.push(key(value))
+      } else extra.push(formatValue(value))
+    }
+    return {kept, extra}
   }
-  const added = unmatched(after, before).map(formatValue),
-    removed = unmatched(before, after).map(formatValue)
+  const was = split(before, after),
+    now = split(after, before)
+  // Members both keep in another order: the order changed too, which members alone wouldn't say.
+  if (was.kept.join('\u0000') !== now.kept.join('\u0000')) return undefined
   // Members that read alike (`"1"` and `1`) would hide the change: the lists show whole instead.
-  if (added.some(member => removed.includes(member))) return undefined
-  return added.length || removed.length ? {added, removed} : undefined
+  const lost = new Set(was.extra)
+  if (now.extra.some(member => lost.has(member))) return undefined
+  return now.extra.length || was.extra.length ? {added: now.extra, removed: was.extra} : undefined
 }
 
 /** An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`. */

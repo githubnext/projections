@@ -36,6 +36,7 @@ mod hugging;
 mod page;
 mod recording;
 mod settings;
+mod subjects;
 
 pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
@@ -258,6 +259,10 @@ async fn prepare(request: Request) -> Result<Prepared> {
     }
     if request.focus.fit {
         parameters += "&fit=1";
+    }
+    let (repo, document) = (request.repo.clone(), request.document.clone());
+    for (name, subject) in tokio::task::spawn_blocking(move || subjects::subjects(&repo, &document)).await? {
+        parameters += &query(name, &subject);
     }
     let bundle = definition(&request.document)["renderer"]["bundle"].as_str().map(str::to_owned);
     // A bundle directory serves the document's own renderer, whatever revision the page names.

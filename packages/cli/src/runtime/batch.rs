@@ -253,6 +253,16 @@ impl Runner {
         }
         Ok(json!(revisions))
     }
+
+    /// A commit's subject (the first line of its message), as a pair picker lists it beside the commit.
+    pub fn commit_subject(&self, commit: &str) -> Result<String> {
+        let root = self.repository_root()?;
+        let commit = self.resolve(&root, commit)?;
+        Ok(self
+            .git_text(&root, &["log", "--max-count=1", "--format=%s", &commit])?
+            .trim_end()
+            .to_owned())
+    }
 }
 
 pub fn batch_document(operation: &str, results: Vec<Value>) -> Value {

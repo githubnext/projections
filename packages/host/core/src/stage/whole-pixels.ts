@@ -4,7 +4,7 @@ import {useLayoutEffect, type RefObject} from 'react'
  * How much the transforms around `element` scale it as drawn: 1 unless a page scales the stage (a picture of it, or a
  * stage drawn larger than its room and shown smaller). The product of each ancestor's `transform` and `scale`.
  */
-function drawnScale(element: HTMLElement): number {
+export function drawnScale(element: HTMLElement): number {
   let scale = 1
   for (let above = element.parentElement; above; above = above.parentElement) {
     const style = getComputedStyle(above)

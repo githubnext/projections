@@ -12,43 +12,55 @@ const nameColour = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--proje
 const subjectColour = 'var(--ph-pane-chip-fg, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
 
 /**
- * Text trimmed to its capitals and baseline (`text-box`), so the chip's box centres it by cap height: a capital E has
- * as much space above it as below. `grow` lets it shrink and end in an ellipsis.
+ * How much more readily a pane heading's subject gives up its width than its name: the subject is cut to nothing
+ * before the name is cut at all (the name's share of the shrinking stays well under a layout unit until then).
  */
-const trimmed = (style: CSSProperties, grow = false): CSSProperties => ({
+const subjectShrink = 1_000_000
+
+/**
+ * Text trimmed to its capitals and baseline (`text-box`), so the chip's box centres it by cap height: a capital E has
+ * as much space above it as below. `shrink` lets it shrink by that factor and end in an ellipsis.
+ */
+export const trimmed = (style: CSSProperties, shrink = 0): CSSProperties => ({
   display: 'block',
-  flex: grow ? '0 1 auto' : 'none',
+  flex: `0 ${shrink} auto`,
   minWidth: 0,
   whiteSpace: 'nowrap',
-  ...(grow ? {overflowX: 'clip', overflowY: 'visible', textOverflow: 'ellipsis'} : {}),
+  ...(shrink ? {overflowX: 'clip', overflowY: 'visible', textOverflow: 'ellipsis'} : {}),
   textBox: 'trim-both cap alphabetic',
   ...style,
 })
 
 /**
  * A pane chip's text, as the playback bar draws its text (`--ph-utility-muted`, regular weight): the revision's name
- * in the monospace face, then its commit subject, unquoted, in the text face and the same muted colour, cut with an ellipsis when long. The age is left to the chip's tooltip and to assistive technology
+ * in the monospace face, then its commit subject, unquoted, in the text face and the same muted colour. Narrowed, the
+ * subject is cut with an ellipsis first, then the name. The age is left to the chip's tooltip and to assistive technology
  * (`hidden`), as is anything else a label says that the chip doesn't show. Labels that name a side in words (`Before`)
  * stay in the text face.
  */
 export function ChipText({label, words, hidden}: {label: ReactNode; words: boolean; hidden: CSSProperties}): ReactNode {
   if (typeof label !== 'string') return label
-  if (words) return <span style={trimmed({color: nameColour})}>{label}</span>
+  if (words) return <span style={trimmed({color: nameColour}, 1)}>{label}</span>
   const {name, detail, when} = parseRevisionLabel(label)
   const subject = detail?.replace(/^"(.*)"$/u, '$1')
   return (
     <>
       <span
-        style={trimmed({
-          fontFamily: mono,
-          color: nameColour,
-        })}
+        style={trimmed(
+          {
+            fontFamily: mono,
+            color: nameColour,
+          },
+          1,
+        )}
       >
         {name}
       </span>
       {subject && (
         // A ref's commit (`HEAD~30 · 57b6e797`) is an identifier too.
-        <span style={trimmed(hash.test(subject) ? {fontFamily: mono, color: subjectColour} : {color: subjectColour}, true)}>{subject}</span>
+        <span style={trimmed(hash.test(subject) ? {fontFamily: mono, color: subjectColour} : {color: subjectColour}, subjectShrink)}>
+          {subject}
+        </span>
       )}
       {when && <span style={hidden}>, {when}</span>}
     </>

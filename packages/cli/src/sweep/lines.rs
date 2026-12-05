@@ -13,7 +13,7 @@ use super::signal::{self, Tally};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::HashMap,
     io::{self, Write},
     sync::{
         Arc, Mutex,
@@ -46,8 +46,8 @@ pub struct Lines {
     changes: usize,
     /// How many swept changes touched each capped candidate's project, by ID.
     touched: HashMap<String, usize>,
-    /// Candidates whose `projection` line was written.
-    finished: Mutex<BTreeSet<String>>,
+    /// Candidates whose `projection` line was written, with the status it gave.
+    finished: Mutex<HashMap<String, String>>,
     /// The first write that failed, reported once the sweep ends.
     error: Mutex<Option<io::Error>>,
     /// The sweep's cancellation, set when a write fails: with no one reading, running on is wasted.
@@ -92,21 +92,25 @@ impl Lines {
     }
 
     /// A projection's row: a candidate that can't run (it needs --trust, or
-    /// failed to prepare) is finished.
+    /// failed to prepare) is finished, and so is one reported again once the
+    /// sweep ends because it stopped on timeouts (`timedOut`).
     pub fn row(&self, row: &Value) {
         if row["status"] != "ready" {
             self.finished(&signalled(row, None, &self.touched));
         }
     }
 
-    /// The latest of `cells`, and its projection once it has a cell for every change.
+    /// The latest of `cells`, and its projection once it has a cell for every
+    /// change, unless it stopped on timeouts (it has `skipped` cells): its
+    /// `timedOut` row comes once the sweep ends.
     pub fn cell(&self, rows: &[Value], cells: &[Value]) {
         let Some(cell) = cells.last() else { return };
         let mut line = cell.clone();
         line["type"] = json!("cell");
         self.write(line);
         let id = cell["projection"].as_str().unwrap_or_default();
-        if cells.iter().filter(|cell| cell["projection"] == id).count() < self.changes {
+        let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
+        if mine.len() < self.changes || mine.iter().any(|cell| cell["skipped"] == true) {
             return;
         }
         if let Some(row) = rows.iter().find(|row| row["projection"] == id) {
@@ -114,10 +118,14 @@ impl Lines {
         }
     }
 
-    /// Writes a candidate's `projection` line, unless it was written already.
+    /// Writes a candidate's `projection` line, unless it was written already;
+    /// a `timedOut` row is written even so, replacing what an earlier line
+    /// said (a candidate that stopped on its last revisions skipped none).
     fn finished(&self, row: &Value) {
         let id = row["projection"].as_str().unwrap_or_default().to_owned();
-        if self.finished.lock().unwrap().insert(id) {
+        let status = row["status"].as_str().unwrap_or_default().to_owned();
+        let replaced = self.finished.lock().unwrap().insert(id, status.clone());
+        if replaced.is_none_or(|earlier| status == "timedOut" && earlier != status) {
             let mut line = row.clone();
             line["type"] = json!("projection");
             self.write(line);

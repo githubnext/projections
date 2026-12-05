@@ -1751,6 +1751,14 @@
       "after": "fixtures/nuget-library-after.json"
     },
     {
+      "id": "python-uv-workspace",
+      "title": "Python uv workspace: a year of releases",
+      "description": "Three projects in a uv workspace, read from uv.lock a year apart. Most packages move up a version, each one modified package; the core adopts pydantic, which brings its own packages, the API drops httpx's HTTP/2 extra, so h2 and its packages leave, newer anyio no longer needs sniffio, and the root swaps tomli for structlog, while pytest still pulls tomli in.",
+      "renderer": "dependencies",
+      "before": "fixtures/python-workspace-2025.json",
+      "after": "fixtures/python-workspace-2026.json"
+    },
+    {
       "id": "module-graph-layered",
       "title": "A layered module graph",
       "description": "36 modules in five layers: apps over features over kits over core and third-party packages, the size of a mid-sized app. A feature module arrives with its imports and another leaves.",

@@ -95,6 +95,7 @@ test('every change is drawn or presented by the card of the package that brings 
   for (const [from, to] of [
     ['npm-workspace-v2', 'npm-workspace-v3'],
     ['npm-workspace-v1', 'npm-workspace-v2'],
+    ['python-workspace-2025', 'python-workspace-2026'],
   ]) {
     const model = await compare(fixture(from), fixture(to))
     const view = dependencyView(model, [], new Set())
@@ -594,10 +595,15 @@ test('while scrubbing a dependency graph, no visible relationship passes through
     const {transition} = await dependencyTransition(from, to)
     assert.deepEqual(crossings(transition, frames).slice(0, 8), [], `${from} to ${to}`)
   }
-  // A major upgrade rewires dozens of packages at once: routes may brush a card while
-  // cards make room or close gaps, but never at rest, at either endpoint or a step's hold.
-  const {schedule, transition} = await dependencyTransition('npm-workspace-v1', 'npm-workspace-v2')
-  assert.deepEqual(crossings(transition, [0, 1, ...stepEnds(schedule, 1)]).slice(0, 8), [])
+  // A major upgrade, or a year of releases, rewires dozens of packages at once: routes may brush
+  // a card while cards make room or close gaps, but never at rest, at either endpoint or a step's hold.
+  for (const [from, to] of [
+    ['npm-workspace-v1', 'npm-workspace-v2'],
+    ['python-workspace-2025', 'python-workspace-2026'],
+  ]) {
+    const {schedule, transition} = await dependencyTransition(from, to)
+    assert.deepEqual(crossings(transition, [0, 1, ...stepEnds(schedule, 1)]).slice(0, 8), [], `${from} to ${to}`)
+  }
 })
 
 test('primary paths: each package keeps the edge that pulls it in and every added or removed dependency; the rest are counted on its card', async () => {
@@ -606,6 +612,7 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
     ['npm-workspace-v2', 'npm-workspace-v3'],
     ['nuget-before', 'nuget-after'],
     ['nuget-library-before', 'nuget-library-after'],
+    ['python-workspace-2025', 'python-workspace-2026'],
   ]) {
     const model = await compare(fixture(beforeFixture), fixture(afterFixture))
     const every = dependencyView(model, scheduleSteps(model), new Set(), 'all')

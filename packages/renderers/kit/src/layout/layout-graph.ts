@@ -53,6 +53,7 @@ export function layoutGraph(
     nodes.map(node => [node.id, node.kind, node.height, node.width]),
     edges.map(edge => [edge.id, edge.from, edge.to, edge.kind, edge.bundle]),
     options.orientation,
+    options.layering,
     options.compound,
     options.boundaries && [...options.boundaries],
     options.blocks && [...options.blocks],

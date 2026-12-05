@@ -118,9 +118,10 @@ workspace member then leads with its direct changes.
 
 - [`graph`](../renderers/graph.md) — draws this graph using its `dependencies`
   presentation.
-- [`cargo-dependencies`](cargo-dependencies.md) and
-  [`nuget-dependencies`](nuget-dependencies.md) — the same dependency graph for
-  Rust and .NET.
+- [`cargo-dependencies`](cargo-dependencies.md),
+  [`nuget-dependencies`](nuget-dependencies.md) and
+  [`python-dependencies`](python-dependencies.md) — the same dependency graph
+  for Rust, .NET and Python.
 - [The default comparator](../comparators/default.md) — supports ordering steps
   by dependent count (`order.by: dependents`).
 

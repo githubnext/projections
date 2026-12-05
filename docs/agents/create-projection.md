@@ -208,12 +208,16 @@ adopt.
    that doesn't end in a newline: it was cut off). Each line has a `type`:
    `start` lists the `changes` (pull request `number`, `title`, `before`,
    `after`); `cell` is one projection on one change (`status` `changed`,
-   `unchanged` or `failed`, with `changes`, `steps` and `counts` by kind);
-   `projection` is a candidate once it has finished (`status` `ready`, or
-   `trust` when it runs repository code and needs `--trust`: ask before
-   passing it); and the last, `summary`, is the whole result, as
-   `--json` prints it, with ready rows best first. Each ready row has its
-   `signal`: `rare` (changed on a quarter of the changes or
+   `unchanged` or `failed`, with `changes`, `steps` and `counts` by kind; a
+   failed cell marked `skipped` was never extracted); `projection` is a
+   candidate once it has finished (`status` `ready`; `trust` when it runs
+   repository code and needs `--trust`: ask before passing it; or `timedOut`
+   when its extraction timed out on 3 consecutive revisions, so the sweep
+   skipped the rest and says how many in `skipped`); and the last, `summary`,
+   is the whole result, as `--json` prints it, with ready rows best first. A
+   timed-out projection isn't quiet: it showed nothing because it never
+   finished, so raise its `execution.timeoutMs` or leave it out. Each ready
+   row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never), `unknown` (fewer than four changes swept),
    `partial` (failed on some changes, so not judged) or `failed` (failed on

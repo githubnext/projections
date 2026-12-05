@@ -181,6 +181,7 @@ export type ProbeCall =
   | 'lines'
   | 'routes'
   | 'craft'
+  | 'growth'
   | 'paneMarks'
   | 'viewport'
 

@@ -101,6 +101,12 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
    */
   emphasis: EmphasisOf
   /**
+   * How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step,
+   * rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never
+   * resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`).
+   */
+  sign: EmphasisOf
+  /**
    * The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for
    * an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents.
    */

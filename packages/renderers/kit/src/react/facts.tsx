@@ -4,7 +4,8 @@ import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
-import {Chip, Chips} from './chip.js'
+import {Chip} from './chip.js'
+import {Chips} from './chips.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}

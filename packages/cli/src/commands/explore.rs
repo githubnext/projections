@@ -156,6 +156,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
+                    stop_on_timeouts: false,
                     reuse: results.as_ref(),
                 },
                 &|row| rows.lock().unwrap().push(row),
@@ -302,10 +303,11 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             cache: &cache,
             concurrency: usize::from(args.concurrency),
             reuse: None,
+            stop_on_timeouts: true,
         },
         &|row| {
             lines.row(&row);
-            rows.lock().unwrap().push(row);
+            sweep::keep_row(&rows, row);
         },
         &|cell| {
             let mut cells = cells.lock().unwrap();
@@ -316,6 +318,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     )?;
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     progress.finish(!cells.is_empty());
+    sweep::warn_timed_out(&rows);
     // For `adopt`, which reuses the cells that still match rather than sweeping them again.
     if let Err(error) = sweep::results::keep(&runner, &sweep::Results::new(&swept.digests, &cells)) {
         eprintln!("projections: warning: {error:#}");

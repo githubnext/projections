@@ -68,9 +68,6 @@ export function Arrows({
           </g>
         )
       })}
-      {layout.junctions.map(point => (
-        <circle key={`${point.x},${point.y}`} className="gha-junction" cx={point.x} cy={point.y} r={3} />
-      ))}
     </svg>
   )
 }

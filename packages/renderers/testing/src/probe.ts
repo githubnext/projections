@@ -21,6 +21,7 @@ import {
   contentTop,
   focusFailures,
   focusableSelectControls,
+  growingShifts,
   hoverPaint,
   entityTexts,
   identifierFonts,
@@ -80,6 +81,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   lines: () => hiddenLines(),
   routes: () => linkRoutes(),
   craft: () => craft(),
+  growth: () => growingShifts(),
   paneMarks: () => paneMarks(),
 }
 

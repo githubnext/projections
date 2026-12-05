@@ -59,7 +59,10 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
       {failure}
     </p>
   ) : undefined
-  const stage = (legend: boolean) => <ProjectionStage projection={projection} fill legend={legend} {...(labels ? {labels} : {})} />
+  // Its panes are labelled as the Inspector's are: a chip over each pane's top corner.
+  const stage = (legend: boolean) => (
+    <ProjectionStage projection={projection} fill legend={legend} paneLabels="chips" {...(labels ? {labels} : {})} />
+  )
   const mode = comparing ? projection.mode : 'extraction'
 
   if (frame === 'none') {

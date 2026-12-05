@@ -1539,6 +1539,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `after` | `"after": string` | The After value as written (`formatValue`): `null` when absent. |
 | `before` | `"before": string` | The Before value as written (`formatValue`): `null` when absent. |
 | `key` | `"key": string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
+| `members` | `"members"?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `prose` | `"prose"?: true` | `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. |
 | `summary` | `"summary"?: true` | The line only says something changed, in words (`key`, such as `2 other fields changed`), without values: for changes too bulky for a card, which the host's details show. |
 
@@ -1550,7 +1551,8 @@ fieldLines(row: EntityChange<Entity>, options?: { "exclude"?: Array<string>; "fi
 
 Field changes between two versions as text lines (see `fieldChanges`),
 `data` fields only unless `fields` names others; values verbatim
-(`formatValue`). Pass `object` to compare the fields of one object-valued
+(`formatValue`), and a list of strings, numbers or booleans with the
+members it gained and lost (`listMembers`). Pass `object` to compare the fields of one object-valued
 `data` field instead, such as a resource's `values`, down to the leaves
 that changed (see `leafChanges`), so a nested setting reads as its own path
 (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
@@ -1872,6 +1874,7 @@ How `createGraphTransition` lays out a comparison.
 |---|---|---|
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries (see `GraphLayoutOptions.compound`). |
 | `diffOnly` | `"diffOnly"?: { "heights"?: ReadonlyMap<string, number> }` | Lay out only diff mode's union (`GraphTransition.diff`), with cards of the given `heights` (taller for their text, see `diffCardText`); every frame is the diff frame. Leaves the staged layouts out, so it costs one layout. |
+| `drawn` | `"drawn"?: undefined \| { (relationship: Relationship): string \| undefined }` | How a relationship is drawn besides its change, such as its kind's color (`GraphCanvasProps.relationshipColor`): routes drawn differently never share a port or a trunk (`LayoutEdge.bundle`), so neither hides the other. |
 | `footer` | `"footer"?: false \| true` | Whether cards reserve a status footer (`cardFooterHeight`): a comparison's do; one revision's have no status, so by default an extraction's don't. |
 | `grow` | `"grow"?: ReadonlyMap<string, number>` | How much taller a row's card is than its kind's in every layout, for rows that draw more (badge rows, say). |
 | `held` | `"held"?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it, at the cost of two layouts instead of three. Its `layouts` hold that revision's alone, so a pane frames what it draws. |
@@ -2215,6 +2218,29 @@ lineSpline(from: Point, to: Point): Spline
 ```
 
 A straight segment as one cubic, so every route is a uniform chain.
+
+### `listMembers`
+
+```ts
+listMembers(before: unknown, after: unknown): ListMembers | undefined
+```
+
+What a list of strings, numbers or booleans gained and lost between two revisions, counting repeats: `['a', 'b']`
+to `['a', 'c', 'b']` added `c`. Undefined unless both are such lists, when the members both keep changed order (or
+only the order changed), and when a member gained reads the same as one lost.
+
+### `ListMembers`
+
+```ts
+interface ListMembers
+```
+
+The members a list gained and lost (see `listMembers`), each as written (`formatValue`), in list order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `added` | `"added": Array<string>` | Members the After list has more of than the Before one. |
+| `removed` | `"removed": Array<string>` | Members the Before list has more of than the After one. |
 
 ### `maxZoom`
 

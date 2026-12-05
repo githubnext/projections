@@ -15,6 +15,7 @@ import {
   fieldChanges,
   fieldLines,
   formatValue,
+  listMembers,
   pluralKind,
   wrapText,
   sameValue,
@@ -84,6 +85,58 @@ test('an extraction is a union of one revision: everything unchanged', () => {
   assert.deepEqual(
     diff.relationships.map(part => [part.key, part.side]),
     [['a->b', 'both']],
+  )
+})
+
+test('a changed list of strings is drawn as the members it gained and lost, not as both lists whole', () => {
+  const before = ['illuminate/http', 'league/flysystem', 'psr/http-client', 'symfony/mime']
+  const after = ['illuminate/http', 'illuminate/image', 'league/flysystem', 'symfony/mime']
+  assert.deepEqual(listMembers(before, after), {added: ['illuminate/image'], removed: ['psr/http-client']})
+  assert.deepEqual(listMembers(['a', 'a'], ['a']), {added: [], removed: ['a']}, 'repeats count')
+  assert.equal(listMembers(['a', 'b'], ['b', 'a']), undefined, 'only the order changed')
+  assert.equal(listMembers(['a', 'b'], ['b', 'a', 'c']), undefined, 'the order changed besides a member added')
+  assert.equal(listMembers(['1'], [1]), undefined, 'a member gained that reads as one lost')
+  assert.equal(listMembers([{a: 1}], [{a: 2}]), undefined, 'a list of objects')
+  const row = {
+    id: 'u',
+    status: 'modified',
+    before: {id: 'u', kind: 'component', label: 'filesystem', data: {suggests: before}},
+    after: {id: 'u', kind: 'component', label: 'filesystem', data: {suggests: after}},
+  }
+  const [line] = fieldLines(row)
+  assert.deepEqual(line.members, {added: ['illuminate/image'], removed: ['psr/http-client']})
+  const card = diffCardText({before: row.before, after: row.after, kind: {text: 'Component'}, fields: [line]})
+  const values = card.lines.filter(item => item.className === 'node-field-value').map(item => item.spans)
+  assert.deepEqual(values, [
+    [
+      {text: '− ', tone: 'arrow'},
+      {text: 'psr/http-client', tone: 'was'},
+    ],
+    [
+      {text: '+ ', tone: 'arrow'},
+      {text: 'illuminate/image', tone: 'now'},
+    ],
+  ])
+  // A long list keeps to the value's lines, and says how many members it leaves to the details.
+  const many = Array.from({length: 12}, (_, index) => `package-${index}`)
+  const long = diffCardText({
+    after: row.after,
+    kind: {text: 'Component'},
+    fields: [{key: 'suggests', before: '[]', after: JSON.stringify(many), members: {added: many, removed: []}}],
+  })
+  const drawn = long.lines.filter(item => item.className === 'node-field-value')
+  assert.equal(drawn.length, 6)
+  assert.deepEqual(drawn.at(-1).spans, [{text: 'and 7 more', tone: 'note'}])
+  // A member too long for the value's lines is left out without hiding the short ones after it.
+  const huge = 'x'.repeat(400)
+  const skipped = diffCardText({
+    after: row.after,
+    kind: {text: 'Component'},
+    fields: [{key: 'suggests', before: JSON.stringify([huge]), after: '["short"]', members: {added: ['short'], removed: [huge]}}],
+  })
+  assert.deepEqual(
+    skipped.lines.filter(item => item.className === 'node-field-value').map(item => item.spans.map(span => span.text).join('')),
+    ['+ short', 'and 1 more'],
   )
 })
 

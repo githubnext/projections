@@ -358,7 +358,11 @@ pub fn extractor(command: Extractor) -> Result<()> {
     match command {
         Extractor::List { json } => {
             if json {
-                return output(&catalog, None, 32 * 1024 * 1024);
+                return output(
+                    &json!({"format": "projections.extractors", "version": 0, "extractors": extractors}),
+                    None,
+                    32 * 1024 * 1024,
+                );
             }
             let width = extractors
                 .iter()
@@ -389,7 +393,12 @@ pub fn extractor(command: Extractor) -> Result<()> {
                 .find(|descriptor| descriptor["id"] == id.as_str())
                 .with_context(|| format!("No built-in extractor {id}; projections extractor list shows them"))?;
             if json {
-                return output(descriptor, None, 1024 * 1024);
+                let mut document = json!({"format": "projections.extractor", "version": 0});
+                document
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(descriptor.as_object().cloned().unwrap_or_default());
+                return output(&document, None, 1024 * 1024);
             }
             let mut text = format!(
                 "{} [{id}]\n{}\n\nSchema: {}\nRenderer: {}\nRuns repository code: {}\nNeeds: {}\n",

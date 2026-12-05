@@ -57,7 +57,10 @@ export function DependencyGraph(props: RendererProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
-  const view = useMemo(() => dependencyView(model, schedule, all ? 'all' : expanded, paths), [model, schedule, all, expanded, paths])
+  const view = useMemo(
+    () => dependencyView(model, schedule, all ? 'all' : expanded, paths, whole),
+    [model, schedule, all, expanded, paths, whole],
+  )
   const emphasis = useMemo(
     () => stepEmphasis(view.schedule, progress, highlighting, props.pane),
     [view.schedule, progress, highlighting, props.pane],
@@ -91,7 +94,7 @@ export function DependencyGraph(props: RendererProps) {
     rest.delete(owner)
     setExpanded(rest)
     // A selected package the collapse hides is no longer selected.
-    if (selectedId && !shows(dependencyView(model, schedule, rest, paths), selectedId)) onSelect(null)
+    if (selectedId && !shows(dependencyView(model, schedule, rest, paths, whole), selectedId)) onSelect(null)
   }
   // A summary card names what it opens or closes: `Collapse 6 transitive packages of body-parser`.
   const syntheticAction = (entity: Entity) => {

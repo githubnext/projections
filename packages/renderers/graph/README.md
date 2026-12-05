@@ -203,11 +203,13 @@ the structure that explains a change and summarizes the rest:
   card's reserved status footer (Modified when the versions can't be ordered),
   and its accessible name says so; the summary label is sans.
 - **Declared ranges:** a package with no resolved version in either revision (no
-  lockfile, or one that doesn't record it) shows the range its dependents
-  declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be.
-  When a declaration's range changes, the package is modified with it: its card
-  reads `^1.2 → ^1.3`, it is counted with the upgrades and downgrades, and it
-  changes in its declaration's step (`src/dependencies/ranges.ts`).
+  lockfile, or one that doesn't record it) shows the ranges its dependents
+  declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
+  from the whole comparison, so every scope shows the same ranges. When a
+  declaration changes its range, or one is added or removed, the package is
+  modified with it: its card reads `^1.2 → ^1.3`, it is counted with the
+  upgrades and downgrades (or as changed otherwise), and it changes in the first
+  step that changes one of its declarations (`src/dependencies/ranges.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
 - **Target frameworks:** when every NuGet project targets exactly one, the same

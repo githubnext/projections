@@ -44,18 +44,21 @@ export interface DependencyView {
  * per visible package that pulls them in first, so a large lockfile stays
  * readable and every change stays visible. An expanded package keeps a card
  * with the same ID as its summary, to collapse it again. Everything is ordered
- * by ID, so the same documents always present the same graph.
+ * by ID, so the same documents always present the same graph. When `input` is
+ * a scope of a comparison, `whole` is the comparison: version-less packages show
+ * the ranges it declares, the same in every scope.
  */
 export function dependencyView(
   input: ComparisonModel,
   schedule: readonly ScheduledStep[],
   expansion: Expansion,
   paths: Paths = 'all',
+  whole: ComparisonModel = input,
 ): DependencyView {
-  const ranged = withDeclaredRanges(input)
+  const ranged = withDeclaredRanges(input, whole)
   const folded = foldTargetFrameworks(ranged.model)
   const {model} = folded
-  const steps = withoutFolded(schedule.map(ranged.inStep), folded)
+  const steps = withoutFolded(ranged.inSteps(schedule), folded)
   const graph = dependencyGraph(model)
   const {visible, owner, owned, opened} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, owned, opened)

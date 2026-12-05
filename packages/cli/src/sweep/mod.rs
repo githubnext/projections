@@ -21,6 +21,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+mod reason;
 mod run;
 pub mod signal;
 mod titles;
@@ -29,6 +30,8 @@ mod window;
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
+use reason::context;
+pub use reason::failure_reason;
 pub use run::run;
 pub use window::{shallow_window_note, since, spread, window_note};
 
@@ -359,50 +362,11 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
     if let Some(note) = signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }
-    // What the extractor said before the reason the summary line gives.
-    if let Some(stderr) = mine
-        .iter()
-        .find(|cell| cell["status"] == "failed")
-        .and_then(|cell| cell["stderr"].as_str())
-    {
-        let said: Vec<&str> = last_lines(stderr.trim_end(), 5).collect();
-        for line in &said[..said.len().saturating_sub(1)] {
+    if let Some(cell) = mine.iter().find(|cell| cell["status"] == "failed") {
+        for line in context(cell, &failure_reason(cell)) {
             text.push_str(&format!("      {line}\n"));
         }
     }
-}
-
-/// Why a swept cell failed, in the extractor's own words when it said any (its last line of standard error that isn't
-/// part of a stack trace), else the runner's.
-pub fn failure_reason(cell: &Value) -> String {
-    let said = cell["stderr"].as_str().and_then(|stderr| {
-        // A kept tail (`…` and the end of stderr) starts partway through a line, which says nothing whole.
-        let whole = match stderr.strip_prefix('…') {
-            Some(tail) => tail.split_once('\n').map_or("", |(_, rest)| rest),
-            None => stderr,
-        };
-        whole
-            .lines()
-            .rev()
-            .filter(|line| !stack_frame(line))
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-    });
-    said.or(cell["error"].as_str()).unwrap_or("it failed").to_owned()
-}
-
-/// Whether a line is part of a .NET, Java or JavaScript stack trace (`   at Program.Main()`,
-/// `   ... N more`, or `--- End of ...`) rather than an error message.
-fn stack_frame(line: &str) -> bool {
-    let trimmed = line.trim_start();
-    (trimmed.len() < line.len() && (trimmed.starts_with("at ") || trimmed.starts_with("... "))) || trimmed.starts_with("--- End of ")
-}
-
-/// The last `count` lines of `text`.
-fn last_lines(text: &str, count: usize) -> impl Iterator<Item = &str> {
-    let lines: Vec<&str> = text.lines().collect();
-    let start = lines.len().saturating_sub(count);
-    lines.into_iter().skip(start)
 }
 
 #[cfg(test)]

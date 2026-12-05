@@ -4,7 +4,7 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import {basisDigest} from '@githubnext/projections/extractor'
+import {basisDigest} from '@githubnext/projections-sdk/extractor'
 import {checkout, compare, fixture, isolated} from '../../test-support.mjs'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 

@@ -1,13 +1,13 @@
 import {defineConfig, type UserConfig} from 'tsdown'
 
-// `@githubnext/projections` is this monorepo's internal renderer workspaces bundled into one package: the SDK
+// `@githubnext/projections-sdk` is this monorepo's internal renderer workspaces bundled into one package: the SDK
 // (`./renderer`, `./renderer/react`, `./vite`), the kit (`./kit`, framework-free, and `./kit/react`), renderer testing
 // (`./testing`), the document types (`./schemas`) and the extractor helpers (`./extractor`).
 // `./renderer` and `./kit` import no React, so a renderer without React installs and builds without it.
 // Internal `@githubnext/projections-*` workspaces are bundled, JavaScript and declarations alike, so nothing published
 // names them. Third-party packages stay dependencies, so a renderer's own bundle attributes them in its notices
 // (`./vite`), and React, Vite and Playwright are peers.
-const internal = /^@githubnext\/projections-/u
+const internal = /^@githubnext\/projections-(?!sdk(?![-\w]))/u
 const peers = ['react', 'react-dom', 'vite', '@playwright/test']
 const dependencies = ['elkjs', 'lucide', 'perfect-arrows', 'typebox']
 // The kit's layout engine is chosen by the `#layout-engine` import (this package's `imports`): a Web Worker in the

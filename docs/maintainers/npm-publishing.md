@@ -1,7 +1,7 @@
 # npm publishing
 
-This guide explains how `@githubnext/projections` is published to npm and what
-needs to be configured before the first release goes out. See
+This guide explains how `@githubnext/projections-sdk` is published to npm and
+what needs to be configured before the first release goes out. See
 [Packages](../contracts/packages.md) for what the package includes and why it is
 the only one we publish.
 
@@ -9,12 +9,12 @@ the only one we publish.
 > **npm publishing awaits security approval.** Until approval comes through,
 > leave the workflow unconfigured (no `npm` environment and no `NPM_PUBLISHING`
 > variable) so it stays inactive. In the meantime, every GitHub release attaches
-> the package tarball (`githubnext-projections-<version>.tgz`) so renderers can
-> install it by URL. The release proof job packs it with
+> the package tarball (`githubnext-projections-sdk-<version>.tgz`) so renderers
+> can install it by URL. The release proof job packs it with
 > `node packages/sdk/scripts/release-asset.mjs`, verifies it inside a renderer
 > scaffolded by the release CLI, and uploads it alongside a `.sha256` checksum;
 > it is attested with the other assets once the release is approved (see
-> [Install @githubnext/projections](../guides/develop-a-renderer.md#install-githubnextprojections)).
+> [Install @githubnext/projections-sdk](../guides/develop-a-renderer.md#install-githubnextprojections-sdk)).
 > Once npm publishing is turned on, update
 > `packages/cli/templates/renderer/package.json` so `projections init` points
 > back to the npm version.
@@ -58,10 +58,11 @@ Until publishing is configured, the job simply logs a notice and exits cleanly.
 
 1. **Reserve the package name.** Publishing requires access to the `@githubnext`
    scope on npm with an account or team permitted to publish
-   `@githubnext/projections`. The first publish creates the package. If you plan
-   to use trusted publishing, someone with publish rights (or a scope owner)
-   must publish the initial version manually from a release checkout first: run
-   `npm run build`, then `node packages/sdk/scripts/manifest.mjs strip`, then
+   `@githubnext/projections-sdk`. The first publish creates the package. If you
+   plan to use trusted publishing, someone with publish rights (or a scope
+   owner) must publish the initial version manually from a release checkout
+   first: run `npm run build`, then
+   `node packages/sdk/scripts/manifest.mjs strip`, then
    `npm publish --workspace packages/sdk --access public`, and restore the file
    with `git checkout packages/sdk/package.json`. After that, configure the
    steps below.
@@ -82,10 +83,11 @@ Until publishing is configured, the job simply logs a notice and exits cleanly.
      token is stored. Once a publish succeeds, lock down the package's
      publishing access to require two-factor authentication and disallow tokens.
    - **Granular access token.** Create a token on npmjs.com scoped to read and
-     write `@githubnext/projections` only, store it as the `NPM_TOKEN` secret in
-     the `npm` environment, and set the repository variable `NPM_PUBLISHING` to
-     `token` (the variable is needed because the gating job can't read
-     environment secrets). Remember to rotate the token before it expires.
+     write `@githubnext/projections-sdk` only, store it as the `NPM_TOKEN`
+     secret in the `npm` environment, and set the repository variable
+     `NPM_PUBLISHING` to `token` (the variable is needed because the gating job
+     can't read environment secrets). Remember to rotate the token before it
+     expires.
 
 Provenance ties every published version back to this repository, the exact
 release workflow run, and the commit it was built from, and displays a badge on
@@ -96,6 +98,7 @@ the npm package page. Note that provenance requires a public repository.
 - Run `npm run build && npm run check:pack --workspace packages/sdk` locally and
   verify it passes (it prints the tarball's file list and size).
 - Confirm the `package` CI job passes on the release commit.
-- Run `npm view @githubnext/projections` to verify the scope is reachable. Once
-  setup is complete, a manual run of **Publish npm package** against an existing
-  release tag should either publish or report that the version is already live.
+- Run `npm view @githubnext/projections-sdk` to verify the scope is reachable.
+  Once setup is complete, a manual run of **Publish npm package** against an
+  existing release tag should either publish or report that the version is
+  already live.

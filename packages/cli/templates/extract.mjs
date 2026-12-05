@@ -16,9 +16,9 @@
 // definition) in the examined revision. The definition's paths and inputs are
 // relative to it; so are evidence paths.
 //
-// Projections provides @githubnext/projections/extractor to an extractor it
+// Projections provides @githubnext/projections-sdk/extractor to an extractor it
 // runs with `node`: there is nothing to install.
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 // request.files() lists the revision's files, in place as Git does (leaving out
 // ignored files such as installed dependencies) and in a copy of another commit.

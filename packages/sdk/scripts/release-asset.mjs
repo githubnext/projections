@@ -1,10 +1,10 @@
-// Packs @githubnext/projections as published (manifest.mjs) for the release proof job, which attaches it to the
+// Packs @githubnext/projections-sdk as published (manifest.mjs) for the release proof job, which attaches it to the
 // GitHub release beside the CLI's executables, with its own .sha256. Renderers depend on it by URL until npm
 // publishing is approved (docs/contracts/packages.md).
 //
 //   node packages/sdk/scripts/release-asset.mjs OUTPUT
 //
-// Run `npm run build` in packages/sdk/ first. Writes OUTPUT/githubnext-projections-VERSION.tgz, its .sha256 and
+// Run `npm run build` in packages/sdk/ first. Writes OUTPUT/githubnext-projections-sdk-VERSION.tgz, its .sha256 and
 // OUTPUT/asset-name (the file name, for the workflow).
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'

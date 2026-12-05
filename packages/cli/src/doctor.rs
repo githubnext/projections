@@ -190,7 +190,7 @@ fn custom_renderer(root: &Path, definition: &Value, bundle: &str) -> Value {
 }
 
 /// Why the custom renderer's package needs updating, when the
-/// `@githubnext/projections` it uses isn't this CLI's version.
+/// `@githubnext/projections-sdk` it uses isn't this CLI's version.
 fn renderer_package(root: &Path, definition: &Value) -> Option<String> {
     let package = dev_server::package(root, definition)?;
     let shown = package.strip_prefix(root).unwrap_or(&package).display().to_string();

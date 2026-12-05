@@ -13,6 +13,7 @@ pub(crate) use typescript::tsconfig::jsonc;
 
 mod authored;
 mod azure;
+pub mod cap;
 mod django;
 mod dotnet;
 mod efcore;
@@ -197,6 +198,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
             .or_else(|| go::candidates(descriptor, &matched, &authored))
+            .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
         {
             specific.extend(found);
             continue;
@@ -362,6 +364,11 @@ pub fn text(candidates: &[Value]) -> String {
         if let Some(adopted) = candidate["adopted"].as_str() {
             notes.push(format!("adopted as {adopted}"));
         }
+        notes.extend(
+            candidate["basis"]["packages"]
+                .as_array()
+                .map(|packages| format!("{} packages in one picture", packages.len())),
+        );
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }
@@ -390,9 +397,10 @@ pub fn text(candidates: &[Value]) -> String {
     }
     for (extractor, count) in hidden {
         text.push_str(&format!(
-            "  …and {count} more {extractor} candidates, one per file: projections explore --list --json lists them\n"
+            "  …and {count} more {extractor} candidates, one per project or file: projections explore --list --json lists them\n"
         ));
     }
+    text.push_str(&cap::hint(candidates));
     text.push_str("\nTry them on recent changes: projections explore --sweep. Keep the useful ones: projections adopt <id>...\n");
     text
 }

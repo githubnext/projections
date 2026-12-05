@@ -1,0 +1,206 @@
+//! One `typescript-public-api` proposal for the packages that can share a picture: the extractor reads several at once,
+//! so a monorepo's packages are one extraction per revision rather than one each.
+
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
+use super::super::{EXAMPLES, candidate};
+use super::{EXTRACTOR, timeout};
+
+/// A package's proposal, with what grouping it with others needs: its package's name, its entry points' sources
+/// (subpath and file) and how many sources its tsconfig includes.
+pub(super) struct Proposed {
+    pub proposal: Value,
+    pub name: String,
+    pub entries: Vec<(String, String)>,
+    pub sources: usize,
+}
+
+/// The packages' proposals, those that can share one picture as one proposal: the extractor reads several packages at
+/// once (`inputs.tsconfigs`, with one subpath map per package in `inputs.entrypoints` when any needs entry points), so
+/// a monorepo's packages are one extraction per revision rather than one each. A package that is adopted, needs
+/// configuration first, has no entry points to name, or shares another's name keeps its own proposal.
+pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
+    let mut names = BTreeSet::new();
+    let grouped: Vec<bool> = proposed
+        .iter()
+        .map(|item| {
+            let configured = item.proposal["needs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|need| need["kind"] != "configuration");
+            item.proposal["adopted"].is_null() && configured && !item.entries.is_empty() && names.insert(item.name.clone())
+        })
+        .collect();
+    if grouped.iter().filter(|grouped| **grouped).count() < 2 {
+        return proposed.into_iter().map(|item| item.proposal).collect();
+    }
+    let (members, rest): (Vec<_>, Vec<_>) = proposed.into_iter().zip(grouped).partition(|(_, grouped)| *grouped);
+    let members: Vec<Proposed> = members.into_iter().map(|(item, _)| item).collect();
+    fn inputs(item: &Proposed) -> &Value {
+        &item.proposal["definition"]["inputs"]
+    }
+    let tsconfigs: Vec<&Value> = members.iter().map(|item| &inputs(item)["tsconfig"]).collect();
+    // Without entry points the extractor finds each package's own, as each package's proposal would; with any, each
+    // package names its own, since entry points replace finding them. A root package's tsconfig selects every package
+    // its program reaches, so it names them too.
+    let explicit = members
+        .iter()
+        .any(|item| inputs(item).get("entrypoints").is_some() || item.proposal["basis"]["project"] == "");
+    let mut definition = descriptor["template"].clone();
+    definition["id"] = json!(EXTRACTOR);
+    definition["title"] = json!(format!(
+        "{}: {} packages",
+        descriptor["title"].as_str().unwrap_or(EXTRACTOR),
+        members.len()
+    ));
+    definition["inputs"] = json!({"tsconfigs": tsconfigs});
+    if explicit {
+        // A package that names its entry points keeps its own map (its condition branches labelled); the others name
+        // each subpath's sources.
+        let entrypoints: Vec<Value> = members
+            .iter()
+            .flat_map(|item| match inputs(item).get("entrypoints") {
+                Some(map @ Value::Object(_)) => vec![map.clone()],
+                _ => maps(&item.entries),
+            })
+            .collect();
+        definition["inputs"]["entrypoints"] = json!(entrypoints);
+    }
+    definition["execution"]["timeoutMs"] = json!(timeout(members.iter().map(|item| item.sources).sum()));
+    let manifests: Vec<&Value> = members.iter().map(|item| &item.proposal["basis"]["file"]).collect();
+    let basis = json!({
+        "pattern": "**/package.json",
+        "count": members.len(),
+        "examples": manifests.iter().take(EXAMPLES).collect::<Vec<_>>(),
+        "packages": members.iter().map(|item| json!({"name": item.name, "project": item.proposal["basis"]["project"]})).collect::<Vec<_>>(),
+    });
+    let mut proposal = candidate(descriptor, EXTRACTOR, basis, None, definition);
+    let mut needs: Vec<Value> = Vec::new();
+    for need in members
+        .iter()
+        .flat_map(|item| item.proposal["needs"].as_array().into_iter().flatten())
+    {
+        if !needs.contains(need) {
+            needs.push(need.clone());
+        }
+    }
+    proposal["needs"] = json!(needs);
+    std::iter::once(proposal)
+        .chain(rest.into_iter().map(|(item, _)| item.proposal))
+        .collect()
+}
+
+/// A package's entry points as subpath maps: as few as name each of a subpath's sources once.
+fn maps(entries: &[(String, String)]) -> Vec<Value> {
+    let mut maps: Vec<serde_json::Map<String, Value>> = Vec::new();
+    for (subpath, file) in entries {
+        match maps.iter_mut().find(|map| !map.contains_key(subpath)) {
+            Some(map) => {
+                map.insert(subpath.clone(), json!(file));
+            }
+            None => maps.push(std::iter::once((subpath.clone(), json!(file))).collect()),
+        }
+    }
+    maps.into_iter().map(Value::Object).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::explore::typescript::tests::{descriptor, repository};
+
+    #[test]
+    fn packages_that_can_share_a_picture_are_one_proposal() {
+        let compiler = r#"{"compilerOptions": {"outDir": "dist", "rootDir": "src"}}"#;
+        let mut files = vec![
+            // Found by the extractor itself, from its exports.
+            (
+                "packages/plain/package.json",
+                r#"{"name": "@acme/plain", "exports": {".": "./src/index.ts"}}"#,
+            ),
+            ("packages/plain/tsconfig.json", "{}"),
+            ("packages/plain/src/index.ts", "export const plain = 1;"),
+            // Needs its entry points named, as unbuilt output, with a second subpath.
+            (
+                "packages/built/package.json",
+                r#"{"name": "@acme/built", "exports": {".": "./dist/index.js", "./extra": "./dist/extra.js"}}"#,
+            ),
+            ("packages/built/tsconfig.json", compiler),
+            ("packages/built/src/index.ts", "export const built = 1;"),
+            ("packages/built/src/extra.ts", "export const extra = 1;"),
+            // Needs configuration first, so it keeps its own proposal.
+            ("packages/lost/package.json", r#"{"name": "lost", "types": "./dist/index.d.ts"}"#),
+            ("packages/lost/tsconfig.json", r#"{"include": ["lib"]}"#),
+            ("packages/lost/lib/main.ts", ""),
+        ];
+        let (root, mut listed) = repository(&files);
+        listed.sort();
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, [EXTRACTOR, "typescript-public-api-lost"]);
+        let group = &found[0];
+        assert_eq!(group["title"], "TypeScript public API: 2 packages");
+        // Each package names its own entry points, since naming any replaces finding the others'.
+        assert_eq!(
+            group["definition"]["inputs"],
+            json!({
+                "tsconfigs": ["packages/built/tsconfig.json", "packages/plain/tsconfig.json"],
+                "entrypoints": [
+                    {".": "packages/built/src/index.ts", "./extra": "packages/built/src/extra.ts"},
+                    {".": "packages/plain/src/index.ts"},
+                ],
+            })
+        );
+        assert_eq!(
+            group["basis"]["packages"],
+            json!([{"name": "@acme/built", "project": "packages/built"}, {"name": "@acme/plain", "project": "packages/plain"}])
+        );
+        assert_eq!(group["needs"], json!([]));
+        assert!(crate::explore::text(&found).contains("2 packages in one picture"));
+
+        // Packages the extractor finds by itself are read from their tsconfigs alone.
+        files.retain(|(path, _)| !path.starts_with("packages/built"));
+        files.push((
+            "packages/other/package.json",
+            r#"{"name": "@acme/other", "types": "./src/main.ts"}"#,
+        ));
+        files.push(("packages/other/tsconfig.json", "{}"));
+        files.push(("packages/other/src/main.ts", "export const other = 1;"));
+        let (root, mut listed) = repository(&files);
+        listed.sort();
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"tsconfigs": ["packages/other/tsconfig.json", "packages/plain/tsconfig.json"]})
+        );
+
+        // An adopted package keeps its own proposal, leaving one package, which isn't a group.
+        // However its definition names the tsconfig (`tsconfigs` too).
+        for inputs in [
+            json!({"tsconfig": "packages/plain/tsconfig.json"}),
+            json!({"tsconfigs": ["packages/plain/tsconfig.json"]}),
+        ] {
+            let adopted = json!({"id": "plain", "extractor": EXTRACTOR, "inputs": inputs});
+            let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[&adopted], "**/tsconfig.json", 3);
+            let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
+            assert_eq!(
+                ids,
+                [
+                    "typescript-public-api-lost",
+                    "typescript-public-api-other",
+                    "typescript-public-api-plain"
+                ],
+                "{inputs}"
+            );
+            assert_eq!(found[2]["adopted"], "plain");
+        }
+    }
+
+    #[test]
+    fn a_subpath_with_several_sources_takes_as_many_maps() {
+        let entries = [(".", "a.ts"), ("./x", "x.ts"), (".", "b.ts")].map(|(subpath, file)| (subpath.to_owned(), file.to_owned()));
+        assert_eq!(maps(&entries), [json!({".": "a.ts", "./x": "x.ts"}), json!({".": "b.ts"})]);
+    }
+}

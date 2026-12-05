@@ -212,9 +212,6 @@
   "packages/extractors/typescript-support/src/typescript/entries.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/files.ts": {

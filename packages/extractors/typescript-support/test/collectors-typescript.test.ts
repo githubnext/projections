@@ -1043,6 +1043,15 @@ test('composite projects reference unbuilt projects by source, and entry points 
     JSON.stringify({files: [], references: [{path: 'packages/core'}, {path: 'packages/client'}]}),
   )
   assert.deepEqual(await labels({tsconfig: 'tsconfig.json'}), ['@acme/client area', '@acme/client runtime', '@acme/core Shape'])
+  // Several packages in one program: their tsconfigs, and each package's own subpath map, which may name `.` again.
+  const both = ['@acme/client area', '@acme/client runtime', '@acme/core Shape']
+  const tsconfigs = ['packages/core/tsconfig.json', 'packages/client/tsconfig.json']
+  assert.deepEqual(await labels({tsconfigs}), both)
+  assert.deepEqual(
+    await labels({tsconfigs, entrypoints: [{'.': 'packages/core/src/index.ts'}, {'.': 'packages/client/src/index.ts'}]}),
+    both,
+  )
+  await assert.rejects(labels({tsconfigs, entrypoints: [{'.': 7}]}), /\x60inputs\.entrypoints\x60 values must be/u)
 })
 test("a package's own tsconfig selects only that package, even when it includes another's sources", async t => {
   const context = await fixture(

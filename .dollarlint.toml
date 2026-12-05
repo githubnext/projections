@@ -263,3 +263,7 @@ schema = "./packages/schemas/internal/conformance.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/extractor-helpers.json"
 schema = "./packages/schemas/internal/extractor-helpers.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/missing-input-notices.json"
+schema = "./packages/schemas/internal/missing-input-notices.json"

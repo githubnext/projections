@@ -99,10 +99,10 @@ module.exports = async function currentView({folder, api, invoke}) {
     asked,
   )
   // Before the commit that added the workflow, the pipeline didn't exist yet: the tab shows its jobs added, with a
-  // notice naming the missing file, rather than an extraction failure.
-  const added = await git('rev-parse', 'HEAD~2')
+  // notice saying the change adds the file, rather than an extraction failure.
+  const [missingAt, addedAt] = [await git('rev-parse', 'HEAD~2'), await git('rev-parse', 'HEAD~1')]
   await invoke('projections_open_projection', {projection: 'ci-jobs', before: 'HEAD~2', after: 'HEAD~1', pin: true})
-  const notice = `\`.github/workflows/ci.yml\` doesn't exist at \`${added.slice(0, 8)}\`, so its contents show as added.`
+  const notice = `\`.github/workflows/ci.yml\` is new at \`${addedAt.slice(0, 8)}\`: it doesn't exist at \`${missingAt.slice(0, 8)}\`, so everything in it shows as added.`
   const missing = await until(
     'the CI pipeline added since before its workflow existed',
     async () => {

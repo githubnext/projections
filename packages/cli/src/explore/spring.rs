@@ -6,12 +6,17 @@
 //! (JHipster's `*App.java`) is detected by its annotation instead
 //! ([`applications`]). When every Spring Boot application class
 //! belongs to one Maven or Gradle project below the root, the proposal names it
-//! (`inputs.project`), since the extractor runs the build at the root otherwise;
-//! when they belong to several, or to none, and the root has no build to run,
-//! the proposal needs `inputs.project` set.
+//! (`inputs.project`), since the extractor runs the build at the root otherwise.
+//! When they belong to several projects (microservices), each project is proposed
+//! on its own, since the extractor reads one application context at a time; when
+//! one is outside any build and the root has no build to run, the proposal needs
+//! `inputs.project` set.
 
 use std::path::Path;
 use std::sync::LazyLock;
+
+mod projects;
+pub(super) use projects::candidates;
 
 const EXTRACTOR: &str = "spring-di";
 

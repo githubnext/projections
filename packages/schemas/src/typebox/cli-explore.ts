@@ -35,6 +35,20 @@ export const CandidateSchema = define(
           file: Type.Optional(Type.String({description: 'The one file or manifest a per-file candidate reads.'})),
           skipped: Type.Optional(annotated(Count, {description: 'Files `.gitattributes` marks vendored or generated.'})),
           crates: Type.Optional(annotated(Count, {description: "The Rust workspace's crates."})),
+          project: Type.Optional(
+            Type.String({
+              description: "The project directory a per-project candidate reads (`''` for the root), whose changes rank it in a sweep.",
+            }),
+          ),
+          packages: Type.Optional(
+            Type.Array(
+              Closed({
+                name: Type.String(),
+                project: Type.String({description: "The package's directory."}),
+              }),
+              {description: 'The packages one candidate shows in one picture.'},
+            ),
+          ),
         },
         {description: 'Why it was proposed: the detection pattern that matched, how many files and the first few.'},
       ),
@@ -97,6 +111,12 @@ export const SweepProjectionSchema = define(
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
       versionOnly: Type.Optional(annotated(Count, {description: 'Changes where only version strings moved.'})),
       failed: Type.Optional(annotated(Count, {description: 'Changes it failed on.'})),
+      touched: Type.Optional(
+        annotated(Count, {
+          description:
+            "For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files.",
+        }),
+      ),
     },
     {description: 'One projection of the sweep, and its tally over the swept changes.'},
   ),
@@ -129,6 +149,23 @@ export const SweepCellSchema = define(
   ),
 )
 
+/**
+ * The JSON Schema of a candidate a sweep left out, `cli/sweep#/$defs/notSwept`: of an extractor's per-project
+ * candidates, the sweep tries the 5 whose project files the swept changes touched most.
+ */
+export const SweepNotSweptSchema = define(
+  'cli/sweep',
+  'notSwept',
+  Closed(
+    {
+      projection: Identifier,
+      extractor: Type.String(),
+      touched: annotated(Count, {description: "The swept changes that touched its project's files."}),
+    },
+    {description: 'A candidate left out of the sweep: `--all`, or `-p` with its ID, sweeps it.'},
+  ),
+)
+
 /** Something about the sweep as a whole, such as a shallow clone's missing history. */
 export const SweepNoteSchema = define('cli/sweep', 'note', Type.String())
 
@@ -141,6 +178,7 @@ export const CliSweepSchema = define(
     {
       changes: Type.Array(SweepChangeSchema),
       projections: Type.Array(SweepProjectionSchema),
+      notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
       cells: Type.Array(SweepCellSchema),
       notes: Type.Array(SweepNoteSchema),
     },

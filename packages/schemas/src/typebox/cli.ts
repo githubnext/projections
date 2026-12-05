@@ -14,6 +14,7 @@ import {
   CliExploreSchema,
   CliSweepSchema,
   type SweepCellSchema,
+  type SweepNotSweptSchema,
   type SweepChangeSchema,
   type SweepProjectionSchema,
 } from './cli-explore.js'
@@ -237,6 +238,8 @@ export type SweepChange = Static<typeof SweepChangeSchema>
 export type SweepProjection = Static<typeof SweepProjectionSchema>
 /** One projection on one swept change: its comparison counts, or why it failed. */
 export type SweepCell = Static<typeof SweepCellSchema>
+/** A candidate a sweep left out, and how many swept changes touched its project. */
+export type SweepNotSwept = Static<typeof SweepNotSweptSchema>
 /** The `projections.sweep` document `projections explore --sweep --json` prints. */
 export type CliSweep = Static<typeof CliSweepSchema>
 /** The `projections.adopt` document `projections adopt --json` prints. */

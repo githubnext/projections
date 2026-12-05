@@ -1,7 +1,15 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {balancedWrap, changeMark, classifyChange, describeChange, easeWithin, isChanged, isMassFold} from '@githubnext/projections-renderer-kit'
+import {
+  balancedWrap,
+  changeMark,
+  classifyChange,
+  describeChange,
+  easeWithin,
+  isChanged,
+  isMassFold,
+} from '@githubnext/projections-renderer-kit'
 import {StatusTab, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
@@ -181,8 +189,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
   const version = tag.change.after ?? tag.change.before
   const foldAttributes = useFoldAttributes(version)
   // A fold opens and closes, even where nothing can be selected: an expander, not a selection control.
-  const control =
-    version && isMassFold(version.id) ? {'aria-expanded': isOpenFold(version)} : selectControl(props.selectedId === id)
+  const control = version && isMassFold(version.id) ? {'aria-expanded': isOpenFold(version)} : selectControl(props.selectedId === id)
   return (
     <div
       role="listitem"

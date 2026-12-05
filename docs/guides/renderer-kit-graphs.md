@@ -138,7 +138,10 @@ and `onSelect` of a fold's card or link opening it) and, for each card (an
 entity row whose ID `isMassFold`), the items it presents (`aliases`). Draw the
 card in its status's style with its `label`, `data-fold`,
 `data-projections-action` and `data-entity-aliases`, and draw a fold's links
-without a `data-entity-id`, since they stand for no item of the host's.
+without a `data-entity-id`, since they stand for no item of the host's. Pass
+`{byNeighbours: false}` as its third argument when the top-level items share one
+namespace, as a schema's tables do, so they fold by status and kind alone rather
+than only when they share their neighbours.
 
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one

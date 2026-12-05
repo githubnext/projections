@@ -392,13 +392,13 @@ function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number
       aria-label={entity.label}
       data-entity-id={change.id}
       {...useFoldAttributes(entity)}
-      // The whole card opens or closes the fold, as its button does.
-      onClick={select(props, change.id)}
       style={{left: box.x, top: box.y, width: box.width, height: box.height, opacity, ...(diff ? {'--emphasis': emphasis} : {})}}
       {...(diff ? changeMark(change) : {})}
     >
+      {/* The card is its header: a click anywhere on it opens or closes the fold, as its button does. */}
       <header
         role="presentation"
+        onClick={select(props, change.id)}
         className="database-row"
         style={{height: `calc(${header}px - var(--projections-border-width))`, '--database-status-width': `${status}px`} as CSSProperties}
       >

@@ -103,9 +103,10 @@ single extraction.
 
 A dozen or more tables, views or enums removed together (or added together) fold
 into one card in the removed (or added) style, its header alone, counting them
-with the definition's noun: `48 tables removed`. Their columns, keys and links
-fold with them; a foreign key from one of them to a table that stays, or a
-column typed by an enum that stays, is drawn once from the card's header. A
+with the definition's noun: `48 tables removed`. A schema's tables share one
+namespace, so they fold whatever their foreign keys reach. Their columns, keys
+and links fold with them; a foreign key from one of them to a table that stays,
+or a column typed by an enum that stays, is drawn once from the card's header. A
 dozen or more columns or keys removed together from a table that stays fold the
 same way into one row of it, `14 columns removed`. Activating a fold, or a link
 drawn from it, opens its items in place; it stays, labeled

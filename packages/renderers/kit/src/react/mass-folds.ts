@@ -2,7 +2,7 @@
 // together drawn as one card that counts them and opens in place (`foldMassChanges`).
 import {useCallback, useMemo, useState} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
-import {foldMassChanges, foldMassSteps, isMassFold, type MassFold, type MassFolded} from '../mass-fold.js'
+import {foldMassChanges, foldMassSteps, isMassFold, type MassFold, type MassFolded, type MassFoldOptions} from '../mass-fold.js'
 import type {EmphasisOf} from '../emphasis.js'
 import {useKindNoun} from './kind-nouns.js'
 import type {RendererProps} from './shell/props.js'
@@ -40,21 +40,26 @@ export interface MassFolding<P> {
  * style, `data-entity-aliases` from `aliases` and `data-fold`, and activate it with `onSelect` (or `toggle`). The cards
  * are labeled with the definition's plural noun for their kind, as the summary bar counts it. What the person opened
  * stays open while the same `document` is shown (by default the Changes scope's `all`, else `model`), the Changes
- * scope's views of it included. A single revision folds nothing.
+ * scope's views of it included. `options.byNeighbours: false` folds top-level items that share one namespace, such as a
+ * database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbours`). A single revision folds nothing.
  */
 export function useMassFolds<
   P extends Pick<
     RendererProps,
     'model' | 'schedule' | 'emphasis' | 'selectedId' | 'focusRequest' | 'onSelect' | 'comparing' | 'locale' | 'scope'
   >,
->(props: P, document: unknown = props.scope?.all ?? props.model): MassFolding<P> {
+>(
+  props: P,
+  document: unknown = props.scope?.all ?? props.model,
+  {byNeighbours = true}: Pick<MassFoldOptions, 'byNeighbours'> = {},
+): MassFolding<P> {
   const noun = useKindNoun()
   const {model, comparing, locale} = props
   const [opened, setOpened] = useState<{document: unknown; ids: ReadonlySet<string>}>({document, ids: none})
   const open = opened.document === document ? opened.ids : none
   const folding = useMemo(
-    () => (comparing ? foldMassChanges(model, {open, noun, locale}) : undefined),
-    [comparing, model, open, noun, locale],
+    () => (comparing ? foldMassChanges(model, {open, noun, locale, byNeighbours}) : undefined),
+    [comparing, model, open, noun, locale, byNeighbours],
   )
   const toggle = useCallback(
     (id: string) =>

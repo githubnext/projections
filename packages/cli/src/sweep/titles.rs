@@ -38,11 +38,12 @@ pub(super) fn number(subject: &str, merge: bool) -> Option<u64> {
 /// A change's title: a merged pull request's own title (the merge commit body's
 /// first line, as GitHub writes it), else for a merge that says no more than
 /// what it merged, the subject of the commit it merged in (`second`, its second
-/// parent's), else the subject.
+/// parent's), else the subject. Lines of Git's comment template (`# Conflicts:`)
+/// never title a change.
 pub(super) fn title(subject: &str, body: &str, merge: bool, second: impl FnOnce() -> Option<String>) -> String {
-    let first = body.lines().map(str::trim).find(|line| !line.is_empty());
+    let first = body.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#'));
     match first {
-        Some(line) if subject.starts_with("Merge pull request #") || subject.starts_with("Merge branch ") => line.to_owned(),
+        Some(line) if subject.starts_with("Merge pull request #") => line.to_owned(),
         // Only the subjects Git and GitHub write for a merge; a merge titled in words keeps its title.
         _ if merge
             && ["Merge branch '", "Merge remote-tracking branch '", "Merge pull request #"]

@@ -3,7 +3,7 @@
 ```sh
 projections explore                          # propose projections (VS Code's Explore view sweeps them)
 projections explore --list --json            # the candidates, running nothing
-projections explore --sweep --last 30        # each candidate on the last 30 merges, in the terminal
+projections explore --sweep --last 30        # each candidate on the last 30 changes, in the terminal
 projections adopt prisma-schema --dry-run    # the definition and bookmarks it would write
 projections help agents ci                   # how your coding agent adds the GitHub Action to your CI
 
@@ -52,26 +52,28 @@ projections validate /tmp/services.extraction.json
   (**Projections: Explore Repository**, whose Explore view sweeps them); pass
   `--list` to print only the candidates. Pass `--sweep` to run every candidate
   and defined projection across the last `--last N` (default 20, maximum 100)
-  first-parent merges into the branch when merges make up at least half of
-  recent first-parent commits—or across first-parent commits for repositories
-  that squash or rebase. When none of those commits ends with a squash merge's
-  `(#N)`, as in a rebase-merged history, the sweep notes that each change is one
-  commit rather than one pull request. Each revision is extracted using the
-  working tree's definition with up to `--concurrency N` (default 2) extractors
-  in parallel, and results are ranked best signal first: projections that
-  changed on at most a quarter of changes (likely structural) appear ahead of
-  those that changed more often, those that changed on four in five or more
-  (likely noise), and those that never changed, followed by a summary of which
-  are worth a look. Fewer than four changes aren't judged. A change that only
-  updates version strings, such as a dependency or action bump, is marked
-  `versionOnly` and doesn't count, so a projection with only bumps is `quiet`.
-  Use `-p ID` to narrow the sweep, and `--json` to print the `projections.sweep`
-  document with each ready projection's `signal` (`rare`, `steady`, `unknown`,
-  `noisy`, or `quiet`), `changed`, `versionOnly` and `failed` counts. While
+  changes into the branch: its first-parent commits, each one change whether it
+  is a merge commit or a squash merge, so a history that mixes the two is swept
+  whole. When none of those commits ends with a squash merge's `(#N)`, as in a
+  rebase-merged history, the sweep notes that each change is one commit rather
+  than one pull request. Each revision is extracted using the working tree's
+  definition with up to `--concurrency N` (default 2) extractors in parallel,
+  and results are ranked best signal first: projections that changed on at most
+  a quarter of changes (likely structural) appear ahead of those that changed
+  more often, those that changed on four in five or more (likely noise), and
+  those that never changed, followed by a summary of which are worth a look.
+  Fewer than four changes aren't judged. A change that only updates version
+  strings, such as a dependency or action bump, is marked `versionOnly` and
+  doesn't count, so a projection with only bumps is `quiet`. Use `-p ID` to
+  narrow the sweep, and `--json` to print the `projections.sweep` document with
+  each ready projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or
+  `quiet`; `partial` when it failed on some changes and `failed` when it failed
+  on all of them, which are never read as `quiet` or `unknown`), `changed`,
+  `versionOnly` and `failed` counts; the text says `failed 13/20`. While
   running, the sweep writes progress to standard error (one line per change when
   stderr isn't a terminal). In a shallow clone, it notes how many changes are
   missing from history and suggests `git fetch --unshallow`. On a busy
-  repository, where the last 100 merges may span only a few hours, pass
+  repository, where the last 100 changes may span only a few hours, pass
   `--since` with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep
   `--last N` changes spaced evenly across all changes since then. The sweep
   notes how many changes the window held. At the end, it prints how many

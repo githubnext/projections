@@ -90,7 +90,9 @@ export const SweepProjectionSchema = define(
       requiresTrust: Type.Optional(Type.Boolean()),
       error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
       signal: Type.Optional(
-        Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet'], {description: 'How useful its changes look, for a ready projection.'}),
+        Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet', 'partial', 'failed'], {
+          description: 'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them.',
+        }),
       ),
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
       versionOnly: Type.Optional(annotated(Count, {description: 'Changes where only version strings moved.'})),

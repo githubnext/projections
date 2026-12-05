@@ -63,6 +63,30 @@ fn merged_pull_requests_are_titled_by_their_own_title() {
         super::title("Merge pull request #4 from a/b", "Add posts", true, merged),
         "Add posts"
     );
+    // A merge's body is no title, least of all Git's conflict comments: the commit it merged in names it.
+    let conflicts = "# Conflicts:\n#\tpackages/cli/src/main.rs\n";
+    assert_eq!(
+        super::title("Merge branch 'main' into feature", conflicts, true, merged),
+        "Fix the layer switcher"
+    );
+    assert_eq!(
+        super::title("Merge branch 'main' into feature", "Bring in the fixes", true, merged),
+        "Fix the layer switcher"
+    );
+    assert_eq!(
+        super::title("Merge pull request #4 from a/b", &format!("{conflicts}Add posts"), true, none),
+        "Add posts"
+    );
+    // A pull request titled by the issue it fixes keeps that title.
+    assert_eq!(
+        super::title(
+            "Merge pull request #4 from a/b",
+            "#123: Fix the proxy\n\nThe proxy dropped headers.",
+            true,
+            none
+        ),
+        "#123: Fix the proxy"
+    );
     // A merge titled in words keeps its title.
     assert_eq!(
         super::title("Merge authentication and billing fixes", "", true, merged),
@@ -70,25 +94,63 @@ fn merged_pull_requests_are_titled_by_their_own_title() {
     );
 }
 
-#[test]
-fn squash_history_with_a_few_old_merges_sweeps_its_commits() {
-    let change = |kind: &'static str| super::Change {
-        before: "a".into(),
-        after: "b".into(),
-        title: String::new(),
-        number: None,
-        kind,
-        date: String::new(),
+/// A new repository at `root`, and a function running Git in it without the user's configuration.
+fn repository(root: &std::path::Path) -> impl Fn(&[&str]) + '_ {
+    let git = move |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_COUNT", "0")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
     };
-    let squashed: Vec<_> = (0..20).map(|_| change("commit")).collect();
-    assert!(!super::merges_dominate(&squashed));
-    let mut mixed = squashed.clone();
-    mixed[3] = change("merge");
-    assert!(!super::merges_dominate(&mixed), "one merge among recent squashes");
-    let merged: Vec<_> = (0..20)
-        .map(|index| change(if index % 4 == 0 { "commit" } else { "merge" }))
-        .collect();
-    assert!(super::merges_dominate(&merged), "a branch that takes changes by merging");
+    git(&["init", "-q", "-b", "main"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Start"]);
+    git
+}
+
+#[test]
+fn merges_and_squashes_are_each_one_change_with_or_without_a_window() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    let merge = |number: &str, title: &str| {
+        git(&["checkout", "-q", "-b", number]);
+        git(&["commit", "-q", "--allow-empty", "-m", title]);
+        git(&["checkout", "-q", "main"]);
+        let subject = format!("Merge pull request #{number} from acme/{number}");
+        git(&["merge", "-q", "--no-ff", number, "-m", &subject, "-m", title]);
+    };
+    // Merges are most of this history, as on a repository that used to merge and now squashes.
+    merge("1", "Add the parser");
+    git(&["commit", "-q", "--allow-empty", "-m", "Add exports (#2)"]);
+    merge("3", "Add the schema");
+    merge("4", "Add the routes");
+    git(&["commit", "-q", "--allow-empty", "-m", "Fix the proxy (#5)"]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let swept = |changes: Vec<Change>| -> Vec<(Option<u64>, &'static str, String)> {
+        changes
+            .into_iter()
+            .map(|change| (change.number, change.kind, change.title))
+            .collect()
+    };
+    let expected = vec![
+        (Some(5), "commit", "Fix the proxy (#5)".to_owned()),
+        (Some(4), "merge", "Add the routes".to_owned()),
+        (Some(3), "merge", "Add the schema".to_owned()),
+        (Some(2), "commit", "Add exports (#2)".to_owned()),
+        (Some(1), "merge", "Add the parser".to_owned()),
+    ];
+    assert_eq!(swept(super::changes(&runner, root, 20, None).unwrap()), expected, "--last");
+    assert_eq!(
+        swept(super::changes(&runner, root, 20, Some("2000-01-01")).unwrap()),
+        expected,
+        "--since"
+    );
 }
 
 #[test]
@@ -110,7 +172,7 @@ fn failed_cells_keep_the_end_of_the_extractors_stderr() {
         "error": "Extractor api exited with exit status: 1", "stderr": "one\ntwo\nthree\nfour\nfive\nsix\nTypeError: x is undefined"})];
     let text = super::text(&[change], &rows, &cells);
     // The reason ends the summary line, the lines before it under it.
-    assert!(text.contains("failed on 1: TypeError: x is undefined\n"), "{text}");
+    assert!(text.contains("  api: failed 1/1: TypeError: x is undefined\n"), "{text}");
     assert!(text.contains("      six\n") && !text.contains("      TypeError"), "{text}");
     assert!(!text.contains("      two\n"), "only the last lines: {text}");
 }
@@ -167,17 +229,76 @@ fn sweeps_rank_projections_by_signal_and_say_which_are_noise() {
 
 #[test]
 fn a_few_changes_are_too_few_to_judge() {
-    let cells: Vec<_> = (0..3)
-        .map(|_| json!({"projection": "map", "status": "changed"}))
-        .chain([json!({"projection": "map", "status": "failed"})])
-        .collect();
+    let cells: Vec<_> = (0..3).map(|_| json!({"projection": "map", "status": "changed"})).collect();
     let tally = super::signal::tally("map", &cells);
-    assert_eq!((tally.changed, tally.judged, tally.failed), (3, 3, 1));
+    assert_eq!((tally.changed, tally.judged, tally.failed), (3, 3, 0));
     assert_eq!(tally.signal, super::signal::Signal::Unknown);
     let cells: Vec<_> = (0..5)
         .map(|index| json!({"projection": "map", "status": if index < 4 { "changed" } else { "unchanged" }}))
         .collect();
     assert_eq!(super::signal::tally("map", &cells).signal, super::signal::Signal::Noisy, "4 of 5");
+}
+
+#[test]
+fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
+    use super::signal::Signal;
+    let changes: Vec<Change> = (0..20)
+        .map(|index| Change {
+            before: format!("b{index}"),
+            after: format!("a{index}"),
+            title: String::new(),
+            number: Some(index),
+            kind: "commit",
+            date: String::new(),
+        })
+        .collect();
+    let cell = |projection: &str, change: &Change, status: &str| {
+        json!({"projection": projection, "before": change.before, "after": change.after, "status": status,
+            "changes": 0, "steps": 0, "error": "Extractor exited with exit status: 1"})
+    };
+    // Failed on 13 of 20 and unchanged on the rest: once read as quiet.
+    let mut cells: Vec<_> = changes
+        .iter()
+        .enumerate()
+        .map(|(index, change)| cell("routes", change, if index < 13 { "failed" } else { "unchanged" }))
+        .collect();
+    // Failed on all 20: once read as unknown.
+    cells.extend(changes.iter().map(|change| cell("schema", change, "failed")));
+    // Failed on one, changed on one of the rest.
+    cells.extend(
+        changes
+            .iter()
+            .enumerate()
+            .map(|(index, change)| cell("deps", change, ["failed", "changed"].get(index).copied().unwrap_or("unchanged"))),
+    );
+    let partial = super::signal::tally("routes", &cells);
+    assert_eq!(
+        (partial.signal, partial.failed_text()),
+        (Signal::Partial, "failed 13/20".to_owned())
+    );
+    let failed = super::signal::tally("schema", &cells);
+    assert_eq!((failed.signal, failed.failed_text()), (Signal::Failed, "failed 20/20".to_owned()));
+    assert_eq!(super::signal::tally("deps", &cells).signal, Signal::Partial);
+    let rows = ["routes", "schema", "deps"].map(|id| json!({"projection": id, "status": "ready"}));
+    let text = super::text(&changes, &rows, &cells);
+    assert!(
+        text.contains("  routes: partial, failed 13/20: Extractor exited with exit status: 1; changed in 0 of the 7 it ran on\n"),
+        "{text}"
+    );
+    assert!(text.contains("    failed on 13 of 20 changes, so it isn't judged"), "{text}");
+    assert!(
+        text.contains("  schema: failed 20/20: Extractor exited with exit status: 1\n"),
+        "{text}"
+    );
+    assert!(text.contains("    failed on every one of these 20 changes"), "{text}");
+    assert!(
+        text.contains("Failed on some changes, so not judged: deps (failed 1/20), routes (failed 13/20).\n"),
+        "{text}"
+    );
+    assert!(text.contains("Failed on every change: schema (failed 20/20).\n"), "{text}");
+    for wrong in ["quiet", "unknown", "Never changed", "Worth a look", "None of these singles out"] {
+        assert!(!text.contains(wrong), "{wrong}: {text}");
+    }
 }
 
 #[test]
@@ -487,22 +608,9 @@ fn a_history_without_pull_request_numbers_says_it_looks_rebase_merged() {
 
 #[test]
 fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
-    let repository = tempfile::tempdir().unwrap();
-    let root = repository.path();
-    let git = |args: &[&str]| {
-        let output = std::process::Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
-            .args(args)
-            .current_dir(root)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_CONFIG_COUNT", "0")
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-    };
-    git(&["init", "-q", "-b", "main"]);
-    git(&["commit", "-q", "--allow-empty", "-m", "Start"]);
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
     git(&["checkout", "-q", "-b", "pull/7156"]);
     git(&["commit", "-q", "--allow-empty", "-m", "Fix the layer switcher"]);
     git(&["checkout", "-q", "main"]);

@@ -46,8 +46,8 @@
         "requiresTrust": {"type": "boolean"},
         "error": {"description": "Why it was skipped or failed.", "type": "string"},
         "signal": {
-          "description": "How useful its changes look, for a ready projection.",
-          "enum": ["rare", "steady", "unknown", "noisy", "quiet"]
+          "description": "How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them.",
+          "enum": ["rare", "steady", "unknown", "noisy", "quiet", "partial", "failed"]
         },
         "changed": {
           "description": "Changes it showed a change on, besides version-only ones.",

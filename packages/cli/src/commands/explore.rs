@@ -27,10 +27,10 @@ pub struct Explore {
     /// With --sweep, the projections to try [default: the candidates and adopted projections]
     #[arg(short = 'p', long = "projection", value_name = "ID", requires = "sweep")]
     pub projections: Vec<String>,
-    /// The recent changes to sweep: merges into the current branch when it takes changes by merging, else first-parent commits (1-100)
+    /// The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100)
     #[arg(long, value_name = "N", default_value_t = crate::sweep::DEFAULT_LAST as u16, value_parser = clap::value_parser!(u16).range(1..=100))]
     pub last: u16,
-    /// Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 merges may span only hours
+    /// Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 changes may span only hours
     #[arg(long, value_name = "DATE|DURATION", requires = "sweep")]
     pub since: Option<String>,
     /// Extractor processes to run at once

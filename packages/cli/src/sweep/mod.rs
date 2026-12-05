@@ -2,10 +2,10 @@
 //! people can see which projections show something on the changes this
 //! repository actually makes before adopting any.
 //!
-//! The changes are the last merges into the current branch (each first-parent
-//! merge compared with its first parent) when merges are how it takes changes,
-//! or, in repositories that squash or rebase (even with a few old merges), the
-//! last first-parent commits. Every
+//! The changes are the current branch's first-parent history: each
+//! first-parent commit, whether a merge or a squash, compared with its first
+//! parent, so a repository that merges, squashes or mixes the two has every
+//! change it took swept. Every
 //! revision is extracted with the working tree's definition, so a sweep tests
 //! the projection being tuned. Extractions are cached by the definition's
 //! digest and the revision's Git tree, each revision is materialized once for
@@ -96,38 +96,20 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
         .collect()
 }
 
-/// The last `last` changes into `HEAD`. They are the first-parent merges when
-/// merges are how this branch takes changes: at least half of its last `last`
-/// first-parent commits. Otherwise (a repository that squashes or rebases,
-/// perhaps with a few old merges) they are the last first-parent commits
-/// themselves, merges included. With `since` (a Git date, see [`since`]), they
-/// are `last` changes spaced evenly across every change since then, so a busy
-/// repository's sweep covers weeks rather than its last few hours.
+/// The last `last` changes into `HEAD`: its last first-parent commits, each
+/// one change whether it is a merge or a squash (or a rebased or pushed
+/// commit), compared with its first parent. With `since` (a Git date, see
+/// [`since`]), they are `last` changes spaced evenly across every first-parent
+/// commit since then, so a busy repository's sweep covers weeks rather than its
+/// last few hours.
 pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&str>) -> Result<Vec<Change>> {
     let last = last.clamp(1, MAX_LAST);
     if let Some(since) = since {
         return window::changes(runner, root, last, since);
     }
     let count = last.to_string();
-    let log = |merges: bool| -> Result<Vec<Change>> {
-        let mut args = vec!["log", "-z", "--first-parent", "--max-count", &count, LOG_FORMAT];
-        if merges {
-            args.push("--merges");
-        }
-        args.push("HEAD");
-        Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
-    };
-    let recent = log(false)?;
-    if merges_dominate(&recent) {
-        return log(true);
-    }
-    Ok(recent)
-}
-
-/// Whether merges are at least half of a branch's recent first-parent commits.
-fn merges_dominate(recent: &[Change]) -> bool {
-    let merges = recent.iter().filter(|change| change.kind == "merge").count();
-    merges > 0 && merges * 2 >= recent.len()
+    let args = ["log", "-z", "--first-parent", "--max-count", &count, LOG_FORMAT, "HEAD"];
+    Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
 }
 
 /// Why fewer than `last` changes were found, when it is because the clone is
@@ -340,25 +322,35 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         })
         .map(Change::label)
         .collect();
-    text.push_str(&format!(
-        "  {id}: changed in {} of {}{}{}{}\n",
-        changed.len(),
-        changes.len(),
-        if changed.is_empty() {
-            String::new()
-        } else {
-            format!(": {}", changed.join(", "))
-        },
-        if bumped.is_empty() {
-            String::new()
-        } else {
-            format!("; only versions on {}", bumped.join(", "))
-        },
-        match mine.iter().find(|cell| cell["status"] == "failed") {
-            Some(cell) if tally.failed > 0 => format!("; failed on {}: {}", tally.failed, failure_reason(cell)),
-            _ => String::new(),
-        },
-    ));
+    // Failures first, with their count, so a projection that failed is never read as one that showed nothing.
+    let failed = match mine.iter().find(|cell| cell["status"] == "failed") {
+        Some(cell) if tally.signal == signal::Signal::Failed => format!("{}: {}", tally.failed_text(), failure_reason(cell)),
+        Some(cell) => format!("partial, {}: {}; ", tally.failed_text(), failure_reason(cell)),
+        None => String::new(),
+    };
+    let ran = if tally.failed > 0 {
+        format!("the {} it ran on", tally.judged)
+    } else {
+        changes.len().to_string()
+    };
+    text.push_str(&if tally.signal == signal::Signal::Failed {
+        format!("  {id}: {failed}\n")
+    } else {
+        format!(
+            "  {id}: {failed}changed in {} of {ran}{}{}\n",
+            changed.len(),
+            if changed.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", changed.join(", "))
+            },
+            if bumped.is_empty() {
+                String::new()
+            } else {
+                format!("; only versions on {}", bumped.join(", "))
+            },
+        )
+    });
     if let Some(note) = signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }

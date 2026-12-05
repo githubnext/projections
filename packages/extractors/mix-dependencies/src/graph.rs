@@ -8,7 +8,16 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str) -> Value {
-    let locked = locked.unwrap_or_default();
+    let lockfile = locked.unwrap_or_default();
+    // A path or umbrella dependency is the project's own code, which Mix never locks: a lock entry of its name is
+    // stale (left from before it became local), and the declaration wins.
+    let own: BTreeSet<String> = projects
+        .iter()
+        .flat_map(|project| project.dependencies.iter().flatten())
+        .filter(|dependency| dependency.path.is_some() || dependency.in_umbrella)
+        .map(|dependency| dependency.name.clone())
+        .collect();
+    let locked: Vec<&Locked> = lockfile.iter().filter(|l| !own.contains(&l.name)).collect();
     let by_name: BTreeMap<&str, usize> = locked.iter().enumerate().map(|(i, l)| (l.name.as_str(), i)).collect();
     let package_id = |name: &str| key(&["package", name]);
     let project_by_label: BTreeMap<String, String> = projects.iter().map(|p| (p.label.clone(), p.id.clone())).collect();
@@ -41,7 +50,7 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
         data
     };
 
-    if let Some(limitation) = guess_root_dependencies(&mut projects, locked) {
+    if let Some(limitation) = guess_root_dependencies(&mut projects, &locked) {
         limitations.push(limitation);
     }
     let mut queue: VecDeque<usize> = VecDeque::new();
@@ -137,7 +146,7 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
             }
         }
     }
-    for package in locked {
+    for package in &locked {
         let entity = locked_entity(package, lock_evidence(package.line));
         entities.insert(entity["id"].as_str().unwrap_or_default().to_owned(), entity);
     }
@@ -156,6 +165,12 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
             project.manifest.as_deref().unwrap_or(&project.directory)
         ));
     }
+    for project in projects.iter().filter(|p| p.dependencies.iter().flatten().any(|d| d.dynamic)) {
+        limitations.push(format!(
+            "{} writes some requirements or options as code (`@version`), which reading leaves out; those dependencies show without them.",
+            project.manifest.as_deref().unwrap_or(&project.directory)
+        ));
+    }
     if locked.iter().any(|l| l.scm == "git") {
         limitations.push(
             "mix.lock doesn't record what a Git dependency depends on: packages only it needs are drawn from the root project, marked indirect."
@@ -167,7 +182,7 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
             .to_owned(),
     );
     let mut metadata = json!({"unresolved": unresolved, "limitations": limitations});
-    if !locked.is_empty() {
+    if !lockfile.is_empty() {
         metadata["lockfile"] = json!(lock_path);
     }
     extraction(
@@ -180,7 +195,7 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
 
 /// Without a readable deps list, the root depends on what no locked package does: those, at least, Mix only locks
 /// because a project declares them. Returns the limitation that says so.
-fn guess_root_dependencies(projects: &mut [Project], locked: &[Locked]) -> Option<String> {
+fn guess_root_dependencies(projects: &mut [Project], locked: &[&Locked]) -> Option<String> {
     if projects[0].dependencies.is_some() || locked.is_empty() {
         return None;
     }

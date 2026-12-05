@@ -126,3 +126,30 @@ fn a_revision_without_the_project_is_absent() {
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["phoenix-app/v3/mix.exs"]));
 }
+
+#[test]
+fn a_path_dependency_wins_over_a_stale_lock_entry_of_its_name() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::write(
+        root.join("mix.exs"),
+        "defmodule App.MixProject do\n  def project do\n    [app: :app, deps: deps()]\n  end\n\n  defp deps do\n    [{:shared, path: \"../shared\"}, {:jason, \"~> 1.4\"}]\n  end\nend\n",
+    )
+    .unwrap();
+    // shared was a Hex package before it moved into the repository; its lock entry stayed behind.
+    std::fs::write(
+        root.join("mix.lock"),
+        "%{\n  \"jason\": {:hex, :jason, \"1.4.4\", \"a\", [:mix], [], \"hexpm\", \"b\"},\n  \"shared\": {:hex, :shared, \"0.3.0\", \"c\", [:mix], [], \"hexpm\", \"d\"},\n}\n",
+    )
+    .unwrap();
+    let files = repository_files(root).unwrap();
+    let definition = json!({"id": "mix", "extractor": "mix-dependencies", "inputs": {}});
+    let extraction = collect(&testing::context(root, definition).with_files(files)).unwrap();
+    assert_eq!(
+        entity(&extraction, "package:shared").unwrap()["data"],
+        json!({"source": "../shared"})
+    );
+    assert!(edge(&extraction, "project-root", "package:shared").is_some());
+    // Not kept as a locked package nothing declared reaches, either.
+    assert_eq!(edge(&extraction, "project-root", "package:shared").unwrap()["data"], json!({}));
+}

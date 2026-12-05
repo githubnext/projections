@@ -17,6 +17,8 @@ pub(crate) struct Dependency {
     pub in_umbrella: bool,
     /// A local directory (`path: "../shared"`), which the lockfile never records.
     pub path: Option<String>,
+    /// Whether its requirement or options are code (`{:phoenix, @phoenix_version}`), which reading leaves out.
+    pub dynamic: bool,
 }
 
 #[derive(Debug)]
@@ -51,20 +53,26 @@ fn truthy(term: Option<&Term>) -> bool {
     term.and_then(Term::atom) == Some("true")
 }
 
-/// A dependency tuple: `{:name, requirement, options}`, `{:name, requirement}` or `{:name, options}`.
+/// A dependency tuple: `{:name, requirement, options}`, `{:name, requirement}` or `{:name, options}`. Its name is
+/// enough: a requirement or options written as code (`@phoenix_version`, `opts()`) are left out and marked `dynamic`.
 pub(crate) fn dependency(term: &Term) -> Option<Dependency> {
     let Term::Tuple(items) = term else {
         return None;
     };
     let name = items.first()?.atom()?.to_owned();
-    let (requirement, options) = match &items[1..] {
-        [Term::String(requirement)] => (Some(requirement.clone()), None),
-        [Term::String(requirement), options] => (Some(requirement.clone()), Some(options)),
-        [Term::Atom(nil)] if nil == "nil" => (None, None),
-        [Term::Atom(nil), options] if nil == "nil" => (None, Some(options)),
-        [options @ Term::List(_)] => (None, Some(options)),
-        [] => (None, None),
-        _ => return None,
+    let (requirement, options, dynamic) = match &items[1..] {
+        [] => (None, None, false),
+        [Term::String(requirement)] => (Some(requirement.clone()), None, false),
+        [options @ Term::List(_)] => (None, Some(options), false),
+        [Term::Atom(nil)] if nil == "nil" => (None, None, false),
+        [Term::String(requirement), options @ Term::List(_)] => (Some(requirement.clone()), Some(options), false),
+        [Term::Atom(nil), options @ Term::List(_)] if nil == "nil" => (None, Some(options), false),
+        [first, .., last] => (
+            first.string().map(str::to_owned),
+            matches!(last, Term::List(_)).then_some(last),
+            true,
+        ),
+        [_] => (None, None, true),
     };
     let option = |key: &str| options.and_then(|options| options.get(key));
     Some(Dependency {
@@ -74,6 +82,7 @@ pub(crate) fn dependency(term: &Term) -> Option<Dependency> {
         only: atoms(option("only")),
         in_umbrella: truthy(option("in_umbrella")),
         path: option("path").and_then(Term::string).map(str::to_owned),
+        dynamic,
     })
 }
 
@@ -163,17 +172,43 @@ pub(crate) struct Manifest {
     pub dependencies: Option<Vec<Dependency>>,
 }
 
-/// The list a function body starting at `from` returns directly (`do [`, `, do: [`), if one parses.
+/// `at`, past whitespace and `#` comments.
+fn skip(text: &str, mut at: usize) -> usize {
+    loop {
+        let rest = &text[at..];
+        let trimmed = rest.trim_start();
+        at += rest.len() - trimmed.len();
+        if !trimmed.starts_with('#') {
+            return at;
+        }
+        at += trimmed.find('\n').unwrap_or(trimmed.len());
+    }
+}
+
+/// The list a function body starting at `from` returns directly (`do [`, `, do: [`, comments between), if one parses
+/// and nothing but `end` or a comment follows it on its line.
 fn list_after(text: &str, from: usize) -> Option<Term> {
-    let open = from + text[from..].find('[')?;
-    let between: String = text[from..open].chars().filter(|c| !c.is_whitespace()).collect();
-    let between = between.strip_prefix("()").unwrap_or(&between);
-    if between != "do" && between != ",do:" {
+    let mut at = skip(text, from);
+    if text[at..].starts_with("()") {
+        at = skip(text, at + 2);
+    }
+    if text[at..].starts_with(',') {
+        at = skip(text, at + 1);
+        if !text[at..].starts_with("do:") {
+            return None;
+        }
+        at += "do:".len();
+    } else if text[at..].starts_with("do") && !text[at + 2..].starts_with(|c: char| c.is_alphanumeric() || c == '_') {
+        at += 2;
+    } else {
         return None;
     }
-    let mut parser = Parser::new(text, open);
+    at = skip(text, at);
+    if !text[at..].starts_with('[') {
+        return None;
+    }
+    let mut parser = Parser::new(text, at);
     let list = parser.value().ok().filter(|term| matches!(term, Term::List(_)))?;
-    // The function returns the list itself: nothing follows it on its line but `end`.
     let after = text[parser.at..].split('\n').next().unwrap_or_default().trim();
     (after.is_empty() || after == "end" || after.starts_with('#')).then_some(list)
 }
@@ -201,17 +236,21 @@ pub(crate) fn manifest(text: &str) -> Manifest {
     manifest.apps_path = project.get("apps_path").and_then(Term::string).map(str::to_owned);
     let list = match project.get("deps") {
         Some(list @ Term::List(_)) => Some(list.clone()),
-        // `deps: deps()`: the function's literal list.
+        // `deps: deps()` (or `deps`): the literal list that function returns. Anything else, `base() ++ extra()` say,
+        // can't be read.
         Some(Term::Expression(call)) => {
-            let name: String = call.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
-            definition(text, &name).and_then(|at| list_after(text, at))
+            let name = call.strip_suffix("()").unwrap_or(call);
+            let local = name.starts_with(|c: char| c.is_ascii_lowercase() || c == '_')
+                && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '?' | '!'));
+            local.then(|| definition(text, name).and_then(|at| list_after(text, at))).flatten()
         }
         // No deps: Mix reads none.
         None => Some(Term::List(vec![])),
         _ => None,
     };
+    // Every item must be a dependency tuple: one built by code (`if docs?, do: …`) leaves the list unreadable.
     if let Some(Term::List(items)) = list {
-        manifest.dependencies = Some(items.iter().filter_map(dependency).collect());
+        manifest.dependencies = items.iter().map(dependency).collect();
     }
     manifest
 }
@@ -272,6 +311,29 @@ end
         assert_eq!(dependencies[3].requirement, None);
         assert_eq!(dependencies[4].only, ["dev", "test"]);
         assert_eq!(dependencies[5].path.as_deref(), Some("../shared"));
+    }
+
+    #[test]
+    fn comments_before_the_list_and_requirements_written_as_code() {
+        let manifest = manifest(
+            "defmodule M do\n  def project do\n    # The umbrella.\n    [apps_path: \"apps\", deps: deps()]\n  end\n\n  defp deps do\n    # Pinned with the others. [see below]\n    [{:phoenix, @phoenix_version}, {:plug, \"~> 1.16\", only: :test}]\n  end\nend\n",
+        );
+        assert_eq!(manifest.apps_path.as_deref(), Some("apps"));
+        let dependencies = manifest.dependencies.unwrap();
+        assert_eq!(dependencies[0].name, "phoenix");
+        assert!(dependencies[0].dynamic && dependencies[0].requirement.is_none());
+        assert!(!dependencies[1].dynamic);
+        assert_eq!(dependencies[1].only, ["test"]);
+    }
+
+    #[test]
+    fn composite_lists_and_items_built_by_code_are_unreadable() {
+        for deps in ["base() ++ extra()", "deps(Mix.env())"] {
+            let text = format!("defmodule M do\n  def project, do: [app: :m, deps: {deps}]\n  defp base, do: [{{:a, \"~> 1.0\"}}]\nend\n");
+            assert!(manifest(&text).dependencies.is_none(), "{deps}");
+        }
+        let text = "defmodule M do\n  def project, do: [app: :m, deps: deps()]\n  defp deps, do: [{:a, \"~> 1.0\"}, extra()]\nend\n";
+        assert!(manifest(text).dependencies.is_none());
     }
 
     #[test]

@@ -89,7 +89,9 @@ root has none.
 
 - `mix.exs` is read, never run. A `deps` list built by code
   (`base() ++ extra()`) can't be read: the project then depends on the locked
-  packages no other package depends on, and the extraction says so.
+  packages no other package depends on, and the extraction says so. A
+  requirement written as code (`{:phoenix, @phoenix_version}`) is left out; the
+  dependency stays.
 - `mix.lock` doesn't record what a Git dependency depends on, so packages only
   it needs are drawn from the root project, marked indirect, and fold into its
   summary card.

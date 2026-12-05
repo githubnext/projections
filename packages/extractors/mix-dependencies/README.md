@@ -38,11 +38,14 @@ dynamic option doesn't hide the rest.
   and `branch`, `tag` or `ref`.
 - `mix.exs`: the list `def project` returns, for `app`, `version`, `apps_path`
   and `deps`, either a literal list or a call (`deps: deps()`) of a function
-  that returns one directly. Each `{:name, requirement, options}` gives the
-  requirement, `only`, `optional`, `in_umbrella` and `path`. `mix.exs` is never
-  run: a dependency list built by code (`base() ++ extra()`) can't be read, and
-  the project then depends on the locked packages no other package depends on,
-  with a limitation saying so.
+  that returns one directly (comments may come between). Each
+  `{:name, requirement, options}` gives the requirement, `only`, `optional`,
+  `in_umbrella` and `path`; a requirement or options written as code
+  (`{:phoenix, @phoenix_version}`) are left out, the dependency kept, and a
+  limitation says so. `mix.exs` is never run: a list built by code
+  (`base() ++ extra()`, or an item that isn't a dependency tuple) can't be read,
+  and the project then depends on the locked packages no other package depends
+  on, with a limitation saying so.
 - An umbrella (`apps_path`) is read with each application's
   `<apps_path>/<name>/mix.exs`.
 
@@ -63,16 +66,17 @@ version, is one modified package, and its version is data.
 
 Relationships are `depends-on` (ID `depends-on:<from>:<to>`): from each project
 to each dependency it declares (to the application for `in_umbrella` or a path
-inside the project), with `data.version` (the requirement, also the label),
-`only` and `optional`; and from each locked package to each locked package it
-depends on, with the requirement and `optional`. An optional dependency nothing
-locks is left out. A locked package nothing declared reaches (one only a Git
-dependency needs, whose dependencies `mix.lock` doesn't record, or a stale
-lockfile) is kept, with a relationship from the root marked `data.indirect`,
-which the `dependencies` renderer folds into the root's summary. `metadata`
-names the `lockfile`, the dependencies that resolve to nothing (`unresolved`,
-`[from ID, name]`) and `limitations`. Entities and relationships are sorted by
-ID.
+inside the project; a path or `in_umbrella` dependency is never matched to a
+stale lock entry of its name), with `data.version` (the requirement, also the
+label), `only` and `optional`; and from each locked package to each locked
+package it depends on, with the requirement and `optional`. An optional
+dependency nothing locks is left out. A locked package nothing declared reaches
+(one only a Git dependency needs, whose dependencies `mix.lock` doesn't record,
+or a stale lockfile) is kept, with a relationship from the root marked
+`data.indirect`, which the `dependencies` renderer folds into the root's
+summary. `metadata` names the `lockfile`, the dependencies that resolve to
+nothing (`unresolved`, `[from ID, name]`) and `limitations`. Entities and
+relationships are sorted by ID.
 
 ## Tests
 

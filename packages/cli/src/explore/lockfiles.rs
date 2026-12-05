@@ -73,17 +73,23 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
 }
 
 /// What a definition of `extractor` with `inputs` reads, spelled as the extractor resolves it: the lockfile for
-/// `bundler-dependencies` (`Gemfile.lock` when unset), the project directory for `mix-dependencies` (`.` when unset);
-/// `None` for another extractor. An invalid path stays as written, matching only itself.
+/// `bundler-dependencies`, the project directory for `mix-dependencies` (`.` when unset); `None` for another
+/// extractor. Unset and any of the root lockfile names are one target, the root's lockfile: the extractor reads
+/// whichever the root has. An invalid path stays as written, matching only itself.
 pub(super) fn target(extractor: &str, inputs: &Value) -> Option<String> {
-    let (_, names, input, _) = EXTRACTORS.iter().find(|(id, ..)| *id == extractor)?;
-    let Some(value) = inputs.get(*input).and_then(Value::as_str) else {
-        return Some(if *input == "root" { ".".into() } else { names[0].into() });
+    let (_, names, input, file_input) = EXTRACTORS.iter().find(|(id, ..)| *id == extractor)?;
+    let resolved = match inputs.get(*input).and_then(Value::as_str) {
+        None => String::new(),
+        Some(value) => match projections_extractor_sdk::repository_path(value) {
+            Ok(path) => path,
+            Err(_) => return Some(value.into()),
+        },
     };
-    Some(match projections_extractor_sdk::repository_path(value) {
-        Ok(path) if path.is_empty() => ".".into(),
-        Ok(path) => path,
-        Err(_) => value.into(),
+    Some(match resolved.as_str() {
+        "" if *file_input => names[0].into(),
+        "" => ".".into(),
+        root if *file_input && names.contains(&root) => names[0].into(),
+        _ => resolved,
     })
 }
 
@@ -150,5 +156,14 @@ mod tests {
         assert_eq!(found[0]["definition"]["inputs"], json!({"root": "services/notifier"}));
         assert_eq!(target("mix-dependencies", &json!({})).as_deref(), Some("."));
         assert_eq!(target("bundler-dependencies", &json!({})).as_deref(), Some("Gemfile.lock"));
+        // Unset reads gems.locked where the root has only it, so a definition naming it reads the same.
+        assert_eq!(
+            target("bundler-dependencies", &json!({"lockfile": "./gems.locked"})),
+            target("bundler-dependencies", &json!({}))
+        );
+        assert_ne!(
+            target("bundler-dependencies", &json!({"lockfile": "apps/web/gems.locked"})),
+            target("bundler-dependencies", &json!({}))
+        );
     }
 }

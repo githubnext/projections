@@ -316,7 +316,10 @@ If a declared input (a file, folder, or glob named in a built-in's `inputs`)
 does not exist at a revision, the built-in produces an empty extraction and
 records the path in `missingInputs` instead of failing. In a comparison,
 `compare` then shows the contents as added (if missing before) or removed (if
-missing after) with a notice naming the input and revision. `show` prints a
+missing after) with a notice naming the input and revision. When the extraction
+on that side is empty, the projection's subject is absent there, and the notice
+says the change adds it ("`ci.yml` is new at `d0c4770e`: it doesn't exist at
+`2749e6e7`, so everything in it shows as added.") or removes it. `show` prints a
 note, and explains that the projection has nothing to show when the extraction
 is empty. `check` still fails its extraction step, since a missing input at the
 checked revision is a misconfiguration. An input file that exists but fails to

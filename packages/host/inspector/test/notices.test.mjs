@@ -14,9 +14,9 @@ const schema = 'packages/api/prisma/schema.prisma'
 const cases = JSON.parse(readFileSync(new URL('../../../schemas/fixtures/missing-input-notices.json', import.meta.url), 'utf8'))
 
 test('missing inputs are worded, and presence inferred, as the CLI does: the shared cases', () => {
-  for (const {id, before, after, presence, notices} of cases.comparisons) {
-    assert.equal(subjectPresence({before: before.extraction, after: after.extraction}).change, presence, id)
-    assert.deepEqual(missingInputNotices(before, after), notices, id)
+  for (const {id, before: from, after: to, presence, notices} of cases.comparisons) {
+    assert.equal(subjectPresence({before: from.extraction, after: to.extraction}).change, presence, id)
+    assert.deepEqual(missingInputNotices(from, to), notices, id)
   }
   for (const {id, document, presence, notice} of cases.extractions) {
     assert.equal(subjectPresence({after: document.extraction}).change, presence, id)

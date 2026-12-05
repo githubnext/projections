@@ -2,7 +2,8 @@ import {useCallback, useEffect, useMemo, useRef, type ComponentType, type Keyboa
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
 import {sideAbsent, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
-import {AbsentDomain, RendererBoundary} from '../components.js'
+import {AbsentDomain} from '../absent.js'
+import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
@@ -134,7 +135,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
 
   const presence = useMemo(
     () =>
-      init && (init.mode === 'comparison' ? subjectPresence({before: init.before, after: init.after}) : subjectPresence({after: init.extraction})),
+      init &&
+      (init.mode === 'comparison' ? subjectPresence({before: init.before, after: init.after}) : subjectPresence({after: init.extraction})),
     [init],
   )
   // A held pane or an extraction of a revision without what the projection describes says so rather than drawing it empty.
@@ -152,7 +154,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   }
   const content = () => {
     if (renderer.failure) return <Failure title="Renderer not connected" message={renderer.failure} />
-    if (!init || !model) return <div className="pk-waiting" aria-busy="true" />
+    if (!init || !model || !presence) return <div className="pk-waiting" aria-busy="true" />
     if (model.model instanceof Error) return <Failure title="This comparison could not be presented" message={model.model.message} />
     if (absent) return <AbsentDomain presence={presence} side={absentSide} noun={options.subjectNoun} />
     return (
@@ -176,7 +178,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                             focusRequest={focus}
                             scope={scope}
                             filtered={filter !== undefined}
-                            presence={presence!}
+                            presence={presence}
                             progress={position.progress}
                             highlighting={highlighting}
                             emphasis={emphasis}

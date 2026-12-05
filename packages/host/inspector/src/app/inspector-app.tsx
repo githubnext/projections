@@ -291,7 +291,6 @@ export function InspectorApp({
     shownAfter,
     viewer,
   })
-  const presence = shownAfter ? subjectPresence({before: shownBefore?.extraction, after: shownAfter.extraction}) : undefined
   useInspectorHandle({
     handleRef,
     controllers,
@@ -460,7 +459,7 @@ export function InspectorApp({
         ...(bare && toolbarStart !== undefined ? {toolbarStart} : {}),
         ...(bare && utilityArea ? {utilityArea} : {}),
       }}
-      presence={presence}
+      presence={shownAfter && subjectPresence({before: shownBefore?.extraction, after: shownAfter.extraction})}
       empty={{
         Loading,
         api,

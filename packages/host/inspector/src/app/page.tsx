@@ -75,24 +75,17 @@ export function PlainMessage({text}: {text: string}) {
  * to the agent (`mentionsPath`), still says it: undefined while it exists throughout.
  */
 export function presenceWords(presence: SubjectPresence | undefined): {title: string; text: string} | undefined {
-  switch (presence?.change) {
-    case 'added':
-      return {
-        title: 'Added in this change',
-        text: "What this projection describes doesn't exist before this change, so everything in it shows as added.",
-      }
-    case 'removed':
-      return {
-        title: 'Removed in this change',
-        text: "What this projection describes doesn't exist after this change, so everything in it shows as removed.",
-      }
-    case 'absent':
-      return presence.before
-        ? {title: 'Not in either revision', text: "What this projection describes doesn't exist at either revision, so there is nothing to compare."}
-        : {title: 'Not in this revision', text: "What this projection describes doesn't exist at this revision, so there is nothing to show."}
-    default:
-      return undefined
+  const described = "What this projection describes doesn't exist"
+  const change = presence?.change
+  if (change === 'added')
+    return {title: 'Added in this change', text: `${described} before this change, so everything in it shows as added.`}
+  if (change === 'removed') {
+    return {title: 'Removed in this change', text: `${described} after this change, so everything in it shows as removed.`}
   }
+  if (change !== 'absent') return undefined
+  return presence?.before
+    ? {title: 'Not in either revision', text: `${described} at either revision, so there is nothing to compare.`}
+    : {title: 'Not in this revision', text: `${described} at this revision, so there is nothing to show.`}
 }
 
 /** The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or nothing. */

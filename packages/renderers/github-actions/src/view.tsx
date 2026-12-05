@@ -166,7 +166,8 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   if (!graph.nodes.length) {
     // The extractor fails a workflow without jobs, so a side without any is one where the workflow doesn't exist.
     const shown = comparing ? (side === 'diff' ? undefined : side) : undefined
-    if (side !== 'diff' && sideAbsent(props.presence, shown)) return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
+    if (side !== 'diff' && sideAbsent(props.presence, shown))
+      return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
     return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
   }
   const place = (id: string): CSSProperties => {

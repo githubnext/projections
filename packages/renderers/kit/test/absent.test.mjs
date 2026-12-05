@@ -32,15 +32,18 @@ test('a pane without what the projection describes says whether the change adds 
     ])
   }
   // The file is named by its last segment, its full path a tooltip.
-  assert.match(renderToStaticMarkup(createElement(AbsentDomain, {presence: added, side: 'before'})), /title="\.github\/workflows\/v2-router\.yml"/u)
+  assert.match(
+    renderToStaticMarkup(createElement(AbsentDomain, {presence: added, side: 'before'})),
+    /title="\.github\/workflows\/v2-router\.yml"/u,
+  )
 })
 
 test('without a noun the titles still say what happened, and several inputs are listed', () => {
   assert.deepEqual(state({presence: {change: 'added', missing: ['a/b.yml']}, side: 'before'})[0], 'Not added yet')
   assert.deepEqual(state({presence: {change: 'removed', missing: ['a/b.yml']}, side: 'after'})[0], 'Removed')
   assert.deepEqual(state({presence: {change: 'absent', missing: ['a/b.yml']}, side: undefined})[0], 'Not in this revision')
-  assert.deepEqual(state({presence: {change: 'added', missing: ['schema/', 'a/b.prisma', 'c.prisma', 'd.prisma']}, side: 'before', noun: 'API'}), [
-    'API not added yet',
-    "schema, b.prisma, c.prisma and 1 more don't exist at this revision. This change adds them.",
-  ])
+  assert.deepEqual(
+    state({presence: {change: 'added', missing: ['schema/', 'a/b.prisma', 'c.prisma', 'd.prisma']}, side: 'before', noun: 'API'}),
+    ['API not added yet', "schema, b.prisma, c.prisma and 1 more don't exist at this revision. This change adds them."],
+  )
 })

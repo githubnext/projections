@@ -2,7 +2,7 @@ import {useEffect, useMemo, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, statusParts} from '@githubnext/projections-renderer-kit'
+import {changeMark, listCap, statusParts} from '@githubnext/projections-renderer-kit'
 import {
   ChangeFooter,
   EmptyDomain,
@@ -14,16 +14,7 @@ import {
   type RendererProps,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
-import {
-  changesFirst,
-  comparisonNames,
-  comparisonRows,
-  declarationLimit,
-  declarationNoun,
-  limitEntries,
-  limitScope,
-  revisionRows,
-} from './model.js'
+import {comparisonNames, comparisonRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
@@ -150,12 +141,11 @@ function Declaration({
 
 /**
  * Exported declarations, one row each. In `diff` mode every declaration of
- * both revisions is listed once, in ID order (changes first when they don't
- * all fit), with its signature diff and its change status in the row's
- * footer; otherwise (an extraction, or a
+ * both revisions is listed once, in ID order (past the limit, drawing its
+ * changes first), with its signature diff and its change status; otherwise (an extraction, or a
  * side-by-side pane at progress 0 or 1) one revision's declarations are
  * listed, and with highlighting each pane marks its side of the changes. In a
- * comparison every row reserves its footer, so status never moves a row.
+ * comparison every row reserves its status, so status never moves a row.
  */
 export function ApiView(props: RendererProps<typeof accepts>) {
   const {
@@ -177,17 +167,24 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   useEffect(() => declareControls(compatibility ? apiControls : []), [compatibility, declareControls])
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
   const all = useMemo(() => {
+    // Every row stays in order: under the Changes scope, which folds what it doesn't show, and past the limit.
     const ordered = diff ? breakingFirst(comparisonRows(model), compatibility) : revisionRows(model, side)
-    // Every row stays in order under the Changes scope, which folds what it doesn't show; otherwise a diff too long to
-    // list puts its changes first, so the limit cuts unchanged declarations.
-    const listed = diff && !scope ? changesFirst(ordered, declarationLimit) : ordered
-    return breakingOnly ? listed.filter(row => compatibility?.changes.get(row.id)?.level === 'breaking') : listed
-  }, [model, diff, side, compatibility, breakingOnly, scope])
+    return breakingOnly ? ordered.filter(row => compatibility?.changes.get(row.id)?.level === 'breaking') : ordered
+  }, [model, diff, side, compatibility, breakingOnly])
+  // What the view presents (the Changes scope's, or every row) and, past the limit, what it draws of it: the changes
+  // first, each with the declarations containing it, then the rest (kit `listCap`), so the limit never cuts a change
+  // while it leaves out anything else.
+  const presented = useMemo(() => (scope ? all.filter(row => scope.shown.has(row.id)) : all), [scope, all])
+  const drawnIds = useMemo(() => listCap(model, presented, declarationLimit, scope?.changes).include, [model, presented, scope])
   // The Changes scope folds each run of declarations it doesn't show (both panes alike, from the union's IDs), and the
-  // limit counts only the declarations it draws: changes first, then their context.
-  const shownScope = useMemo(() => scope && limitScope(scope, all, declarationLimit), [scope, all])
-  const rows = shownScope ? all.filter(row => shownScope.shown.has(row.id)) : all.slice(0, declarationLimit)
-  const scopeTotal = scope ? all.filter(row => scope.shown.has(row.id)).length : all.length
+  // limit counts only the declarations it draws.
+  const shownScope = useMemo(() => {
+    if (!scope) return undefined
+    const within = (ids: ReadonlySet<string>) => new Set([...ids].filter(id => drawnIds.has(id)))
+    return {changes: within(scope.changes), context: within(scope.context), shown: drawnIds}
+  }, [scope, drawnIds])
+  const rows = presented.filter(row => drawnIds.has(row.id))
+  const scopeTotal = presented.length
   const folded = useFolds(shownScope ? all : rows, row => row.id, shownScope)
   const {expand, collapse} = folded
   // The limit counts what is drawn: declarations outside a fold, and an opened fold's run.

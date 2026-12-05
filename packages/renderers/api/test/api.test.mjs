@@ -7,13 +7,11 @@ import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {compatibilityOf} from '../node_modules/.cache/test/compatibility.js'
 import {
-  changesFirst,
   comparisonNames,
   comparisonRows,
   dataChanges,
   declarationNoun,
   limitEntries,
-  limitScope,
   qualifiedNames,
   readableId,
   revisionRows,
@@ -105,11 +103,33 @@ test('segments merge two signatures, removals before the additions that replace 
     signatureTokens(segments, 'after').filter(token => token.changed),
     [{text: 'b', changed: true}],
   )
+  // Past the budget, even by members, the texts are one removal and one addition.
   const huge = signatureSegments('a '.repeat(1000), 'b '.repeat(1000))
   assert.deepEqual(huge, [
     {text: 'a '.repeat(1000), kind: 'removed'},
     {text: 'b '.repeat(1000), kind: 'added'},
   ])
+})
+
+test('a value added to or removed from a long union marks that value, not the whole union', () => {
+  const union = values => values.map(value => `"${value}"`).join(' | ')
+  const values = Array.from({length: 600}, (_, index) => `VALUE_${index}`)
+  // One value added: the rest is the same, however long.
+  const added = signatureSegments(`status: ${union(values)}`, `status: ${union([...values.slice(0, 300), 'NEW', ...values.slice(300)])}`)
+  assert.deepEqual(
+    added.filter(segment => segment.kind !== 'same'),
+    [{text: '"NEW" | ', kind: 'added'}],
+  )
+  // Changes far apart in a long union: compared value by value.
+  const scattered = signatureSegments(union(values), union([...values.slice(0, 100), 'NEW', ...values.slice(100, 500), ...values.slice(501)]))
+  assert.deepEqual(
+    scattered.filter(segment => segment.kind !== 'same'),
+    [
+      {text: ' "NEW" |', kind: 'added'},
+      {text: ' "VALUE_500" |', kind: 'removed'},
+    ],
+  )
+  assert.equal(signatureLayout(scattered), 'inline')
 })
 
 test('a signature of many overloads marks only the overload that changed, matched to its most alike', () => {
@@ -492,31 +512,25 @@ test('a classification that is missing or malformed is ignored', () => {
   assert.equal(parsed.counts.breaking, 1)
 })
 
-test('a diff with more rows than fit lists its changes first, each group in its order', () => {
-  const rows = [
-    {id: 'a', status: 'unchanged'},
-    {id: 'b', status: 'modified'},
-    {id: 'c', status: 'unchanged'},
-    {id: 'd', status: 'added'},
-  ]
-  assert.deepEqual(
-    changesFirst(rows, 3).map(row => row.id),
-    ['b', 'd', 'a', 'c'],
-  )
-  assert.deepEqual(
-    changesFirst(rows, 4).map(row => row.id),
-    ['a', 'b', 'c', 'd'],
-  )
-})
-
-test('under the Changes scope the limit counts the declarations drawn, changes before their context', () => {
-  const rows = ['a', 'b', 'c', 'd', 'e'].map(id => ({id}))
-  const scope = {changes: new Set(['d', 'e']), context: new Set(['a', 'c']), shown: new Set(['a', 'c', 'd', 'e'])}
-  assert.equal(limitScope(scope, rows, 4), scope)
-  const limited = limitScope(scope, rows, 3)
-  assert.deepEqual([...limited.shown].toSorted(), ['a', 'd', 'e'])
-  assert.deepEqual([...limited.changes].toSorted(), ['d', 'e'])
-  assert.deepEqual([...limited.context], ['a'])
+test('past the limit every kind of change is drawn, in list order: a few added declarations among many modified ones', async () => {
+  // A shared response renamed under 520 operations, and three schemas added: IDs that sort after every operation.
+  const operations = response =>
+    Array.from({length: 520}, (_, index) => declaration(`operation:op${String(index).padStart(3, '0')}`, `op${index}() → 404: ${response}`, 'operation'))
+  const schemas = ['A', 'B', 'C'].map(name => declaration(`schema:${name}`, 'object', 'schema'))
+  const model = await comparison(api(operations('Error')), api([...operations('NotFound'), ...schemas]))
+  for (const options of [{diff: true}, {progress: 1}]) {
+    const markup = render(props(model, options))
+    const ids = Object.keys(rowsOf(markup))
+    assert.equal(ids.length, 500)
+    assert.deepEqual(ids.slice(-3), ['schema:A', 'schema:B', 'schema:C'], 'the added schemas are drawn, in ID order')
+    assert.match(markup, /Showing 500 of 523 declarations/u)
+  }
+  // Under the Changes scope too.
+  const ids = model.entities.map(row => row.id)
+  const scope = {changes: new Set(ids), context: new Set(), shown: new Set(ids)}
+  const scoped = Object.keys(rowsOf(render({...props(model, {diff: true}), scope})))
+  assert.equal(scoped.length, 500)
+  assert.ok(scoped.includes('schema:C'))
 })
 
 test('the declaration limit counts what is drawn: declarations outside folds and an opened run, never more', () => {

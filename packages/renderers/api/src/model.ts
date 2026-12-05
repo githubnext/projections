@@ -1,5 +1,5 @@
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
-import {compareIds, sameValue, type ChangesScope, type ComparisonModel, type Folded} from '@githubnext/projections-renderer-kit'
+import {compareIds, sameValue, type ComparisonModel, type Folded} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererKind} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Side} from './signature.js'
@@ -14,28 +14,6 @@ export function revisionRows(model: ComparisonModel, side: Side): EntityChange<E
 /** Every declaration of a comparison, removed ones included, in ID order. */
 export function comparisonRows(model: ComparisonModel): EntityChange<Entity>[] {
   return model.entities.toSorted((a, b) => compareIds(a.id, b.id))
-}
-
-/**
- * A diff's rows with its changes first when they don't all fit under `limit`, each group in its own order, so the
- * limit cuts unchanged declarations rather than changed ones. Rows that fit keep their order.
- */
-export function changesFirst<T extends {status: string}>(rows: readonly T[], limit: number): T[] {
-  if (rows.length <= limit) return [...rows]
-  return [...rows.filter(row => row.status !== 'unchanged'), ...rows.filter(row => row.status === 'unchanged')]
-}
-
-/**
- * The Changes scope with at most `limit` of `rows` shown: its changes first, then their context, each in list order, so
- * the limit folds context rather than changes. Within the limit, the scope as it is.
- */
-export function limitScope(scope: ChangesScope, rows: readonly {id: string}[], limit: number): ChangesScope {
-  const listed = rows.filter(row => scope.shown.has(row.id))
-  if (listed.length <= limit) return scope
-  const kept = [...listed.filter(row => scope.changes.has(row.id)), ...listed.filter(row => !scope.changes.has(row.id))].slice(0, limit)
-  const shown = new Set(kept.map(row => row.id))
-  const within = (ids: ReadonlySet<string>) => new Set([...ids].filter(id => shown.has(id)))
-  return {changes: within(scope.changes), context: within(scope.context), shown}
 }
 
 /** An ID as people read it: extractors percent-encode the IDs nested in it (`ts-api%3A(root)` is `ts-api:(root)`). */

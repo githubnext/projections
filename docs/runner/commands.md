@@ -63,28 +63,19 @@ projections validate /tmp/services.extraction.json
   a quarter of changes (likely structural) appear ahead of those that changed
   more often, those that changed on four in five or more (likely noise), and
   those that never changed, followed by a summary of which are worth a look.
-  Fewer than four changes aren't judged. A change that only updates versions is
-  marked `versionOnly` and doesn't count, so a projection with only bumps is
-  `quiet`. Only a projection whose definition names its version attributes in
-  `presentation.versionAttributes` can be version-only: an item must differ only
-  in the versions in those attributes (such as a package's `version`, a
-  dependency's range and `resolved` version, or an action's `ref`, a reusable
-  workflow's `@ref` and an image's tag). In a dependency graph, a lockfile
-  update may also add or drop transitive packages, as long as no direct
-  dependency is added or removed and no workspace member changes other than in
-  its versions. Explore writes the field into the built-in dependency and GitHub
-  Actions projections it proposes. A projection without it, such as a custom one
-  whose items carry release versions, always counts them. A change a bot made is
-  marked `bot` and counts a quarter as much: by its author for a squash or
-  rebase merge (or its committer), and by the pull request's author (the merged
-  branch's head) for a merge commit. Bots are `[bot]` accounts, Renovate,
-  Dependabot and the common release-notes and changeset bots, listed in one
-  place, `BOT_AUTHORS` in `packages/cli/src/sweep/bots.rs`. A quarter keeps a
-  run of bumps from deciding a projection's signal, which then rests on the
-  changes people made; and once four changes people made were judged, a
-  projection that changed only on bot changes is `quiet`. The summary says how
-  many changes were bot updates (`7 of 20 changes were bot updates`). Neither
-  rule changes an extraction, a comparison or a picture, only the ranking. An
+  Fewer than four changes aren't judged. A change that only moves versions is
+  `versionOnly` and doesn't count, so a projection with only bumps is `quiet`.
+  Only a projection whose definition names its version attributes in
+  `presentation.versionAttributes` (explore writes them into the built-in
+  dependency and GitHub Actions projections) can be version-only: each item must
+  differ only in the versions in those attributes, and in a dependency graph a
+  lockfile update may also add or drop transitive packages, but not a direct
+  dependency or a workspace member. A change a bot made (by its author, or for a
+  merge commit by the pull request's author) is marked `bot` and counts a
+  quarter as much, so a run of bumps doesn't decide a signal; once four changes
+  people made were judged, one that changed only on bot changes is `quiet`. Bots
+  are listed in `BOT_AUTHORS` in `packages/cli/src/sweep/bots.rs`. Neither rule
+  changes an extraction, a comparison or a picture, only the ranking. An
   extractor that can show several projects in one picture is proposed once for
   all of them (a monorepo's TypeScript packages are one `typescript-public-api`
   candidate, listing them in `basis.packages`). One that reads one project or

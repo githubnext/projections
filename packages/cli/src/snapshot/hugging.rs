@@ -2,7 +2,8 @@
 //! to the card, at most the viewport. Content taller than the viewport grows it first, up to the tallest snapshot, when
 //! the request lets it (`grow`); otherwise the image cuts the content off, and says so. `--frames` keeps every frame
 //! the viewport's size. Past the tallest snapshot, it names what opens on less of the content: `--entity ID`, and
-//! `--focus changes` only where that opens on something else (see `focusable`).
+//! `--focus changes` only where that opens on something else (see `focusable`). A page drawn smaller to fit the
+//! image's width (`Capture::zoom`, see `width`) grows to what the image's height allows at that size.
 
 use std::time::Instant;
 
@@ -14,6 +15,42 @@ use super::{Browser, Capture, MAX_PIXELS, evaluate_string, wait_ready};
 /// The tallest viewport a card grows to, in CSS pixels: what `--height` allows, and at most `MAX_PIXELS` device pixels.
 pub(super) fn tallest(scale: f64) -> u32 {
     ((MAX_PIXELS / scale).floor() as u32).min(4096)
+}
+
+/// The tallest page a card grows to, in CSS pixels: `tallest`, more when the page is drawn smaller (`Capture::zoom`),
+/// so the image is at most `tallest`, and at most `rendererLimits.maxHeight`, the tallest frame a renderer asks for.
+fn tallest_page(options: &Capture) -> u32 {
+    ((f64::from(tallest(options.scale)) / options.zoom).floor() as u32).min(20_000)
+}
+
+/// Sizes the page to `options`: its width and height, drawn at the image's density times its zoom.
+pub(super) fn resize(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
+    browser.call(
+        "Emulation.setDeviceMetricsOverride",
+        json!({
+            "width": options.width, "height": options.height,
+            "deviceScaleFactor": options.scale * options.zoom, "mobile": false,
+            "screenWidth": options.width, "screenHeight": options.height,
+        }),
+        Some(session),
+        deadline,
+    )?;
+    Ok(())
+}
+
+/// Waits for the page to lay itself out at its new size, in its next frames, and to be ready again.
+pub(super) fn settle(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
+    browser.call(
+        "Runtime.evaluate",
+        json!({
+            "expression": "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+            "awaitPromise": true,
+            "returnByValue": true,
+        }),
+        Some(session),
+        deadline,
+    )?;
+    wait_ready(browser, session, options, deadline)
 }
 
 /// How many CSS pixels more the renderer asks for than the page gives its stage: the page marks the height a hugging
@@ -90,7 +127,7 @@ pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, d
     if !options.hug {
         return Ok(None);
     }
-    let most = if options.grow { tallest(options.scale) } else { options.height };
+    let most = if options.grow { tallest_page(options) } else { options.height };
     // A renderer can ask again once its stage grows, so a few rounds.
     for _ in 0..3 {
         let short = shortfall(browser, session, deadline)?;
@@ -98,40 +135,22 @@ pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, d
             break;
         }
         options.height = (options.height + short.ceil() as u32).min(most);
-        browser.call(
-            "Emulation.setDeviceMetricsOverride",
-            json!({
-                "width": options.width, "height": options.height,
-                "deviceScaleFactor": options.scale, "mobile": false,
-                "screenWidth": options.width, "screenHeight": options.height,
-            }),
-            Some(session),
-            deadline,
-        )?;
-        // The page lays itself out at the new size in its next frames.
-        browser.call(
-            "Runtime.evaluate",
-            json!({
-                "expression": "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
-                "awaitPromise": true,
-                "returnByValue": true,
-            }),
-            Some(session),
-            deadline,
-        )?;
-        wait_ready(browser, session, options, deadline)?;
+        resize(browser, session, options, deadline)?;
+        settle(browser, session, options, deadline)?;
     }
     let short = shortfall(browser, session, deadline)?;
     let needed = options.height + short.ceil() as u32;
-    let tallest = tallest(options.scale);
+    let tallest_page = tallest_page(options);
     // An explicit height is the most the image is, which a renderer fitted to its stage only draws smaller in.
-    if short < 1.0 || !(options.grow || needed > tallest) {
+    if short < 1.0 || !(options.grow || needed > tallest_page) {
         return Ok(None);
     }
+    // In the image's pixels, which a page drawn smaller (`Capture::zoom`) has fewer of than its own.
+    let image = |page: u32| (f64::from(page) * options.zoom).round() as u32;
     Ok(Some(Cropped {
-        needed,
-        grown: options.height,
-        tallest: (needed > tallest).then_some(tallest),
+        needed: image(needed),
+        grown: image(options.height),
+        tallest: (needed > tallest_page).then(|| tallest(options.scale)),
     }))
 }
 

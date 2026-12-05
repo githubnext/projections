@@ -163,6 +163,56 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('quiet-endpoints reads status from status parts, not from an item’s own name', async () => {
+  const route = 'endpoint:POST /Library/Movies/Added'
+  const named = {
+    mode: 'comparison',
+    before: {...extraction([]), entities: [{id: route, kind: 'endpoint', label: 'POST /Library/Movies/Added'}]},
+    after: {
+      ...extraction([]),
+      entities: [
+        {id: route, kind: 'endpoint', label: 'POST /Library/Movies/Added'},
+        {id: 'member:ChangeKind.Removed', kind: 'member', label: 'Removed'},
+        {id: 'job:nightly', kind: 'job', label: 'nightly', data: {steps: [{run: {when: {on: {kind: {name: 'Modified'}}}}}]}},
+      ],
+    },
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        {id: 'member:ChangeKind.Removed', collection: 'entities', before: [], after: ['member:ChangeKind.Removed'], status: 'added'},
+      ],
+      steps: [{changes: ['member:ChangeKind.Removed']}],
+    },
+  }
+  const run = async drawn => {
+    const driver = fakeDriver(['side-by-side']).driver
+    driver.measure = async call =>
+      call === 'samples'
+        ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, ...sample}))
+        : []
+    return (await runChecks(driver, named, {checks: ['quiet-endpoints']}))[0]
+  }
+  // Labels that hold status words are names, at both endpoints.
+  const names = await run([
+    {key: route, id: route, text: 'POST /Library/Movies/Added', status: []},
+    {key: 'member:ChangeKind.Removed', id: 'member:ChangeKind.Removed', text: 'Removed', status: []},
+    // However deep its data holds the word.
+    {key: 'job:nightly', id: 'job:nightly', text: 'nightly Modified', status: []},
+  ])
+  assert.equal(names.status, 'pass', names.details.join('\n'))
+  // A status badge fails, even beside a name holding the same word.
+  const badged = await run([{key: route, id: route, text: 'POST /Library/Movies/Added Added', status: ['Added']}])
+  assert.equal(badged.status, 'fail')
+  assert.match(
+    badged.details[0],
+    /At Before \(progress 0\), "endpoint:POST \/Library\/Movies\/Added" shows "Added"; endpoints carry no status\./u,
+  )
+  // Status text the item's name doesn't hold still fails, marked or not.
+  const loose = await run([{key: 'member:ChangeKind.Removed', id: 'member:ChangeKind.Removed', text: 'Removed Added', status: []}])
+  assert.equal(loose.status, 'fail')
+  assert.match(loose.details[0], /shows "Added"/u)
+})
+
 test('checks run per declared comparison mode', async () => {
   const status = results => Object.fromEntries(results.map(result => [result.id, result.status]))
   const diffOnly = fakeDriver(['diff'])

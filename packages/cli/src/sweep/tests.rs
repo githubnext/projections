@@ -214,6 +214,99 @@ fn a_failure_is_said_in_the_extractor_s_own_words() {
 }
 
 #[test]
+fn a_failure_is_its_first_error_not_the_advice_after_it() {
+    // A missing SDK: the extractor's report comes first, then what dotnet said, ending with a link.
+    let said = "A compatible .NET SDK was not found.\n\nRequested SDK version: 10.0.0\nglobal.json file: /repo/global.json\n\nInstalled SDKs:\n8.0.100 [/usr/share/dotnet/sdk]\n\nInstall the [10.0.0] .NET SDK or update [/repo/global.json] to match an installed SDK.\n\nLearn about SDK resolution:\nhttps://aka.ms/dotnet/sdk-not-found\n";
+    let report =
+        "Extractor dotnet-di: Extractor tool dotnet failed: dotnet exited with exit status: 145: A compatible .NET SDK was not found.";
+    let stderr = format!("{report}{}{said}", &said[said.find('\n').unwrap()..]);
+    let cell = json!({"projection": "di", "before": "a0", "after": "a1", "status": "failed", "error": report, "stderr": stderr});
+    assert_eq!(super::failure_reason(&cell), report);
+    let change = super::Change {
+        before: "a0".into(),
+        after: "a1".into(),
+        title: String::new(),
+        number: Some(7),
+        kind: "commit",
+        date: String::new(),
+    };
+    let text = super::text(&[change], &[json!({"projection": "di", "status": "ready"})], &[cell]);
+    // The details follow it.
+    assert!(text.contains("      Requested SDK version: 10.0.0\n"), "{text}");
+    assert!(!text.contains("sdk-not-found"), "{text}");
+    // The first of several errors is the cause, wherever MSBuild puts it.
+    let stderr = "Extractor dotnet-di: Extractor tool dotnet failed: dotnet exited with exit status: 1: [earlier output omitted]\n\
+        /repo/App.csproj : warning NU1603: App depends on X\n\
+        /usr/share/dotnet/sdk/NuGet.targets(198,5): error : Could not find file '/home/me/.nuget/packages/polly.core/8.7.0/bkp0xn4l.fm0'. [/repo/App.csproj]\n\
+        /usr/share/dotnet/sdk/NuGet.targets(198,5): error : The file 'polly.core.8.7.0.nupkg' already exists. [/repo/App.csproj]\n";
+    let cell = json!({"status": "failed", "error": "Extractor dotnet-di exited with exit status: 1", "stderr": stderr});
+    assert!(
+        super::failure_reason(&cell).contains("error : Could not find file"),
+        "{}",
+        super::failure_reason(&cell)
+    );
+}
+
+#[test]
+fn the_first_error_is_kept_though_stderr_is_cut_to_its_end() {
+    let stderr = format!(
+        "Extractor dotnet-public-api: Extractor tool dotnet failed: dotnet exited with exit status: 1\n\
+         /repo/App.csproj : error NU1101: Unable to find package Missing.Package\n{}\
+         /repo/Program.cs(3,1): error CS0246: The type or namespace name 'Missing' could not be found\n",
+        "/repo/App.csproj : warning NU1603: App depends on Other (>= 1.0.0) but Other 1.0.0 was not found\n".repeat(40)
+    );
+    let exited = |timed_out| {
+        anyhow::Error::from(crate::runtime::ProcessFailure::exited(
+            "projections",
+            if timed_out {
+                "projections timed out after 30000 ms"
+            } else {
+                "projections exited with exit status: 1"
+            },
+            &stderr,
+            timed_out,
+        ))
+    };
+    let failure = super::run::failure(&exited(false));
+    assert!(!failure["stderr"].as_str().unwrap().contains("NU1101"), "the kept end lacks it");
+    let cell = json!({"status": "failed", "error": failure["error"], "reason": failure["reason"], "stderr": failure["stderr"]});
+    assert_eq!(
+        super::failure_reason(&cell),
+        "/repo/App.csproj : error NU1101: Unable to find package Missing.Package"
+    );
+    // A timeout is the reason, whatever was written before it.
+    let failure = super::run::failure(&exited(true));
+    assert!(failure["reason"].as_str().unwrap().contains("timed out"), "{failure}");
+}
+
+#[test]
+fn an_input_no_revision_or_working_tree_has_fails_the_change() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(project.path().join("src/Added")).unwrap();
+    std::fs::write(project.path().join("src/Added/Added.csproj"), "").unwrap();
+    let missing = |inputs: &[&str]| json!({"extraction": {"missingInputs": inputs}});
+    // A placeholder project neither revision nor the working tree has: a failure, not a quiet "unchanged".
+    let error = super::run::absent(project.path(), &missing(&["src/App/App.csproj"]), &missing(&["src/App/App.csproj"])).unwrap();
+    assert_eq!(
+        error,
+        "Declared input `src/App/App.csproj` doesn't exist in the working tree or at either revision. Fix the projection's inputs"
+    );
+    // A project added since these revisions, or one either revision has, is just absent there.
+    assert_eq!(
+        super::run::absent(
+            project.path(),
+            &missing(&["src/Added/Added.csproj"]),
+            &missing(&["src/Added/Added.csproj"])
+        ),
+        None
+    );
+    assert_eq!(
+        super::run::absent(project.path(), &missing(&["src/App/App.csproj"]), &missing(&[])),
+        None
+    );
+}
+
+#[test]
 fn a_sweep_counts_its_failed_extractions() {
     let cell = |status: &str| json!({"projection": "api", "status": status, "error": "Extractor api exited with exit status: 1"});
     assert_eq!(super::failures(&[cell("changed"), cell("unchanged")]), None);

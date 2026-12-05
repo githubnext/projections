@@ -99,7 +99,7 @@ impl Tsconfig {
     }
 
     fn read_at(project: &Path, path: &str, depth: usize) -> Option<Self> {
-        let value = jsonc(&std::fs::read_to_string(project.join(path)).ok()?)?;
+        let value = jsonc(&super::json_text(&project.join(path))?)?;
         let directory = parent(path);
         let resolve = |items: Vec<String>| items.iter().filter_map(|item| join(directory, item)).collect::<Vec<_>>();
         let mut config = Self::default();

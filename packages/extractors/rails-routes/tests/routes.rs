@@ -267,20 +267,26 @@ end
 }
 
 /// A block's constraints are recorded once, on a `scope` entity, so changing them modifies that scope, not every route
-/// inside it; a route keeps the constraints it declares itself.
+/// inside it, nor the scopes nested in it; a route keeps the constraints it or its resource declares.
 #[test]
 fn a_scope_s_constraints_are_recorded_once_on_the_scope() {
     let inflections = Inflections::default();
     let none = |_: &str| Ok(None);
-    let draw = |subdomain: &str| {
+    let draw = |api: &str, admin: &str| {
         let source = format!(
             r#"Rails.application.routes.draw do
-  constraints subdomain: "{subdomain}" do
-    resources :photos, only: %i[index show], constraints: {{ id: /\d+/ }}
+  constraints subdomain: "{api}" do
+    resources :photos, only: %i[index show], constraints: {{ id: /\d+/ }} do
+      constraints format: :json do
+        get :preview, on: :member
+      end
+    end
     get "status", to: "status#show"
   end
-  namespace :admin, constraints: {{ subdomain: "admin" }} do
-    resources :users, only: :index
+  constraints subdomain: "{admin}" do
+    namespace :admin, constraints: {{ ip: /10\./ }} do
+      resources :users, only: :index
+    end
   end
   get "about", to: "pages#about"
 end
@@ -290,51 +296,70 @@ end
             .unwrap()
             .0
     };
-    let before = draw("api");
+    let before = draw("api", "admin");
     let row = |entities: &[Value], id: &str| {
         let entity = entities
             .iter()
             .find(|e| e["id"] == id)
             .unwrap_or_else(|| panic!("{id}: {entities:#?}"));
         (
-            entity["kind"].as_str().unwrap().to_owned(),
             entity["data"]["signature"].as_str().unwrap().to_owned(),
             entity["data"]["scope"].clone(),
+            entity["evidence"][0]["location"]["line"].as_u64().unwrap(),
         )
     };
+    let scopes: Vec<(&str, &str)> = before
+        .iter()
+        .filter(|e| e["kind"] == "scope")
+        .map(|e| (e["id"].as_str().unwrap(), e["label"].as_str().unwrap()))
+        .collect();
+    // Every constrained block, in the order they're declared, the second at `/` numbered after the first.
     assert_eq!(
-        row(&before, "scope:web:/"),
-        ("scope".into(), "constraints subdomain: \"api\"".into(), Value::Null)
+        scopes,
+        [
+            ("scope:web:/", "/"),
+            ("scope:web:/photos", "/photos"),
+            ("scope:web:/ #2", "/"),
+            ("scope:web:/admin", "/admin"),
+        ]
     );
     assert_eq!(
+        row(&before, "scope:web:/"),
+        ("constraints subdomain: \"api\"".into(), Value::Null, 2)
+    );
+    assert_eq!(
+        row(&before, "scope:web:/admin"),
+        ("constraints ip: /10\\./".into(), "scope:web:/ #2".into(), 11)
+    );
+    // A resource's constraint stays its routes' own, inside a constrained block too.
+    assert_eq!(
         row(&before, "route:web:/photos/:id GET"),
+        ("photos#show as photo constraints id: /\\d+/".into(), "scope:web:/".into(), 3)
+    );
+    assert_eq!(
+        row(&before, "route:web:/photos/:id/preview GET"),
         (
-            "route".into(),
-            "photos#show as photo constraints id: /\\d+/".into(),
-            "scope:web:/".into()
+            "photos#preview as preview_photo constraints id: /\\d+/".into(),
+            "scope:web:/photos".into(),
+            5
         )
     );
     assert_eq!(
         row(&before, "route:web:/status GET"),
-        ("route".into(), "status#show as status".into(), "scope:web:/".into())
+        ("status#show as status".into(), "scope:web:/".into(), 8)
     );
-    assert_eq!(
-        row(&before, "scope:web:/admin"),
-        ("scope".into(), "constraints subdomain: \"admin\"".into(), Value::Null)
-    );
-    assert_eq!(row(&before, "route:web:/admin/users GET").2, Value::from("scope:web:/admin"));
-    assert_eq!(row(&before, "route:web:/about GET").2, Value::Null);
-    // The scope's line is its evidence.
-    let scope = before.iter().find(|e| e["id"] == "scope:web:/").unwrap();
-    assert_eq!(scope["evidence"][0]["location"]["line"], 2);
-    // A new subdomain changes the scope alone.
-    let after = draw("api2");
-    let changed: Vec<&str> = before
-        .iter()
-        .zip(&after)
-        .filter(|(old, new)| old != new)
-        .map(|(old, _)| old["id"].as_str().unwrap())
-        .collect();
-    assert_eq!(before.len(), after.len());
-    assert_eq!(changed, ["scope:web:/"]);
+    assert_eq!(row(&before, "route:web:/admin/users GET").1, Value::from("scope:web:/admin"));
+    assert_eq!(row(&before, "route:web:/about GET").1, Value::Null);
+    // A new subdomain changes its scope alone, not the routes or scopes inside it.
+    let changed = |after: Vec<Value>| -> Vec<String> {
+        assert_eq!(before.len(), after.len());
+        before
+            .iter()
+            .zip(&after)
+            .filter(|(old, new)| old != new)
+            .map(|(old, _)| old["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(changed(draw("api2", "admin")), ["scope:web:/"]);
+    assert_eq!(changed(draw("api", "staff")), ["scope:web:/ #2"]);
 }

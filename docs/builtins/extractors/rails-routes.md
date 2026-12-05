@@ -70,9 +70,10 @@ becomes a `mount` entity at its path (`mount Sidekiq::Web as sidekiq_web`).
 
 A `scope`, `namespace`, `controller`, or `constraints` block that constrains its
 routes (`constraints subdomain: "api" do`) becomes one `scope` entity at its
-path, whose signature lists the constraints in effect inside it. Its routes name
-it in `data.scope` and list only their own constraints, so changing the block's
-constraint modifies the scope rather than every route inside it.
+path, whose signature lists the constraints it adds; a nested one names the
+scope it's in. Its routes name it in `data.scope` and list only the constraints
+they or their resource declare, so changing the block's constraint modifies the
+scope rather than every route inside it.
 
 The generated names, paths, controllers, and actions match Rails' own router;
 our test suite checks them in order against the route tables ActionPack builds

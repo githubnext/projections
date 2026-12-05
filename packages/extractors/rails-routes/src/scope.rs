@@ -42,6 +42,8 @@ pub struct Frame {
     pub action: Option<String>,
     /// Requirements as written: `subdomain: "api"`, `id: /\d+/`, a constraint object.
     pub constraints: Vec<String>,
+    /// Those a resource adds, which its routes list as their own; a block's are its constrained scope's (`scope`).
+    pub own: Vec<String>,
     pub defaults: Vec<String>,
     /// Ruby conditions the routes are declared under: `if Rails.env.development?`.
     pub conditions: Vec<String>,

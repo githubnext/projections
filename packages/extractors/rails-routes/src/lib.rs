@@ -19,6 +19,7 @@ use anyhow::{Result, bail};
 use projections_extractor_ruby_support::{Stmt, inflect::Inflections, parse};
 use projections_extractor_sdk::{Context, Descriptor, Trust, strings};
 use serde_json::{Value, json};
+use std::rc::Rc;
 
 pub const ID: &str = "rails-routes";
 
@@ -121,6 +122,12 @@ pub struct Application<'a> {
 
 /// The routes and unresolved declarations of one application.
 pub fn evaluate(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved>)> {
+    let (routes, unresolved, _) = evaluate_scoped(application)?;
+    Ok((routes, unresolved))
+}
+
+/// The routes, unresolved declarations and constrained scopes of one application.
+pub fn evaluate_scoped(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved>, Vec<Rc<Scope>>)> {
     let statements = parse(application.source, application.path)?;
     let blocks = draw_blocks(&statements);
     if blocks.is_empty() {
@@ -145,14 +152,14 @@ pub fn evaluate(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved
     for block in blocks {
         mapper.run(block)?;
     }
-    Ok((mapper.routes, mapper.unresolved))
+    Ok((mapper.routes, mapper.unresolved, mapper.scopes))
 }
 
 /// The entities of one application's routes.
 pub fn entities(application: &Application) -> Result<(Vec<Value>, usize)> {
-    let (routes, unresolved) = evaluate(application)?;
+    let (routes, unresolved, scopes) = evaluate_scoped(application)?;
     let app = application.root.trim_end_matches('/');
-    Ok((build::entities(app, &routes, &unresolved), unresolved.len()))
+    Ok((build::entities(app, &routes, &unresolved, &scopes), unresolved.len()))
 }
 
 /// The routes files to read: those selected, or every application's.

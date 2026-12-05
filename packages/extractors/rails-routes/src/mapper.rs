@@ -30,8 +30,10 @@ pub struct Route {
     /// A non-controller endpoint as written: `redirect("/new")`, a Rack app, a mounted engine.
     pub endpoint: Option<String>,
     pub name: Option<String>,
-    /// Every constraint the route has: its scope's (`scope`), then its own.
+    /// Every constraint in effect: its scopes' (`scope`), its resource's and its own.
     pub constraints: Vec<String>,
+    /// The constraints it or its resource declares, which no scope gives it.
+    pub own_constraints: Vec<String>,
     pub defaults: Vec<String>,
     pub conditions: Vec<String>,
     pub mount: bool,
@@ -41,22 +43,16 @@ pub struct Route {
     pub scope: Option<Rc<Scope>>,
 }
 
-impl Route {
-    /// The constraints the route declares itself, or its resource does: those its scope doesn't give it.
-    pub fn own_constraints(&self) -> &[String] {
-        let inherited = self.scope.as_ref().map_or(0, |scope| scope.constraints.len());
-        &self.constraints[inherited.min(self.constraints.len())..]
-    }
-}
-
-/// A block that gives every route inside it constraints, recorded once rather than as a change of each route.
+/// A `scope`, `namespace`, `controller` or `constraints` block that gives every route inside it constraints, recorded
+/// once rather than as a change of each route.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scope {
-    /// Its place among the application's constrained scopes, in the order they're drawn.
+    /// Its place among the application's constrained scopes, in the order they're declared.
     pub index: usize,
     pub path: String,
-    /// The constraints in effect inside it, the enclosing scopes' first.
+    /// The constraints it adds to those of the scope it is in (`parent`).
     pub constraints: Vec<String>,
+    pub parent: Option<Rc<Scope>>,
     pub source: String,
     pub line: usize,
 }
@@ -88,8 +84,8 @@ pub struct Mapper<'a> {
     merged: Vec<Options>,
     /// `with_options` block parameters, whose calls are the mapper's own.
     aliases: Vec<String>,
-    /// Constrained scopes drawn so far.
-    scopes: usize,
+    /// The constrained scopes, in the order they're declared.
+    pub scopes: Vec<Rc<Scope>>,
 }
 
 const VERBS: [&str; 6] = ["get", "post", "put", "patch", "delete", "options"];
@@ -132,25 +128,30 @@ impl<'a> Mapper<'a> {
             drawing: vec![],
             merged: vec![],
             aliases: vec![],
-            scopes: 0,
+            scopes: vec![],
         }
     }
 
-    /// `frame`, a block's scope declared at `line`, as a constrained scope when it gives its routes constraints.
+    /// `frame`, a block's scope declared at `line`, as a constrained scope when it adds constraints: they are the
+    /// scope's, not the routes' own.
     fn constrained(&mut self, mut frame: Frame, line: usize) -> Frame {
-        if frame.constraints.len() > self.top().constraints.len() {
-            frame.scope = Some(Rc::new(Scope {
-                index: self.scopes,
-                path: if frame.path.is_empty() {
-                    "/".to_owned()
-                } else {
-                    frame.path.clone()
+        let parent = self.top();
+        if frame.constraints.len() > parent.constraints.len() {
+            frame.own.truncate(parent.own.len());
+            let scope = Rc::new(Scope {
+                index: self.scopes.len(),
+                // Directly in a resource's block, its routes' paths start with the resource's.
+                path: match frame.resource.as_ref().filter(|_| frame.resource_scope()) {
+                    Some(resource) => join_path(&frame.path, &resource.collection_scope()),
+                    None => crate::scope::normalize_path(&frame.path),
                 },
-                constraints: frame.constraints.clone(),
+                constraints: frame.constraints[parent.constraints.len()..].to_vec(),
+                parent: parent.scope.clone(),
                 source: self.source.clone(),
                 line,
-            }));
-            self.scopes += 1;
+            });
+            self.scopes.push(scope.clone());
+            frame.scope = Some(scope);
         }
         frame
     }
@@ -419,6 +420,7 @@ impl<'a> Mapper<'a> {
         }
         if let Some(constraints) = options.get("constraints") {
             frame.constraints.extend(entries(constraints));
+            frame.own.extend(entries(constraints));
         }
         if let Some(defaults) = options.get("defaults") {
             frame.defaults.extend(entries(defaults));
@@ -438,7 +440,10 @@ impl<'a> Mapper<'a> {
         }
         for (key, value) in &options.without(SCOPE_OPTIONS).0 {
             match value.kind {
-                Kind::Regex(_) => frame.constraints.push(pair_text(key, value)),
+                Kind::Regex(_) => {
+                    frame.constraints.push(pair_text(key, value));
+                    frame.own.push(pair_text(key, value));
+                }
                 _ => frame.defaults.push(pair_text(key, value)),
             }
         }

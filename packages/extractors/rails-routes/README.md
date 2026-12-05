@@ -95,13 +95,11 @@ guessed:
   the path. Data as a route's, with the application in `endpoint`.
 - `scope`: a `scope`, `namespace`, `controller` or `constraints` block that
   gives the routes inside it constraints, identified by application and path
-  (`scope:/admin`, `scope:/admin #2` for a second at that path); its label is
-  the path. Data: `signature` (`constraints subdomain: "admin"`), `path` and
-  `constraints`, every constraint in effect inside it. They're recorded here
-  rather than on each route, so changing one modifies the scope, not every route
-  inside it.
-- `unresolved`: identified by application, file and first line of source. Data:
-  `signature` (the reason), `text`, `reason`, `conditions`.
+  (`scope:/admin`; `scope:/admin #2` for the second declared at that path); its
+  label is the path. Data: `signature` (`constraints subdomain: "admin"`),
+  `path`, `constraints` (those it adds) and `scope` (the constrained scope it is
+  in, or `null`). They're recorded here rather than on each route, so changing
+  one modifies the scope alone, not the routes or scopes inside it.
 
 Each item's evidence names its routes file and line. Metadata records the
 applications, whether each is API-only, the number unresolved and the

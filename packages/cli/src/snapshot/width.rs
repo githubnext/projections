@@ -294,10 +294,10 @@ fn same(a: [f64; 2], b: [f64; 2], pixel: f64) -> bool {
 /// What a hugging card's content needs, once captured (see the module), when it was cut off. Lays the page out wider,
 /// and opens it again fitted, to tell, which the captured image no longer depends on.
 fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Needed>> {
-    let start = options.width;
+    let (start, zoom) = (options.width, options.zoom);
     let page = f64::from(start);
     // One pixel of the first capture, CSS px.
-    let pixel = 1.0 / (options.scale * options.zoom);
+    let pixel = 1.0 / (options.scale * zoom);
     let Some(estimate) = estimate(browser, session, deadline)?.filter(|estimate| *estimate > page) else {
         return Ok(None);
     };
@@ -371,9 +371,10 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
     if !cut {
         // The frame can cut off the content's tallest parts too, which leaves too little height for that scale: opened
         // at the first width asking its renderers to fit it whole, content drawn other than it opened was cut off, as
-        // wide as the page's estimate says.
+        // wide as the page's estimate says. It is opened at the first capture's density, which keeps a page wider than
+        // the image from drawing a larger capture.
         options.width = start;
-        options.zoom = 1.0;
+        options.zoom = zoom;
         hugging::resize(browser, session, options, deadline)?;
         navigate(browser, session, &fitted(options), deadline)?;
         pause(&options.cancel, Duration::from_millis(300))?;
@@ -386,7 +387,6 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
         else {
             return Ok(None);
         };
-        let pixel = pixel.max(1.0 / options.scale);
         // Fitted, side by side's panes can be arranged otherwise, in frames of other sizes, which tells nothing.
         let arranged = frames
             .iter()

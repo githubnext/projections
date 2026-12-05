@@ -320,6 +320,8 @@ export interface PaneMark {
   id: string
   /** The item's element, described. */
   element: string
+  /** Whether it is a card, taller than a chip, pill or tag (which may hang its status in a tab of its own). */
+  card: boolean
   /** The status words it shows (Added, Removed, Modified, Renamed, Moved). */
   words: string[]
   /** The change hues its edge is drawn in. */

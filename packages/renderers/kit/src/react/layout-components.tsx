@@ -233,8 +233,10 @@ export function EntityCard({
 }: EntityCardProps) {
   const selectControl = useSelectControl()
   const pane = useHeldPane()
-  // The change the card marks: the diff's `mark`; else its change, in a held pane only on its side.
-  const region = mark ?? (change && isChanged(change) && (pane === undefined || paneShows(change, pane)) ? change : undefined)
+  // The change the card marks: the diff's `mark`; else its change while emphasized, in a held pane only on its side.
+  // At no emphasis (a transition's endpoints) the card is drawn as an unchanged one, band and all.
+  const region =
+    mark ?? (change && emphasis > 0 && isChanged(change) && (pane === undefined || paneShows(change, pane)) ? change : undefined)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
@@ -260,9 +262,7 @@ export function EntityCard({
       )}
       data-entity-id={id}
       data-projections-unit=""
-      data-status={
-        mark === undefined && change && region !== undefined && emphasis > 0 ? (change.renamed ? 'renamed' : change.status) : undefined
-      }
+      data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}
       {...(region !== undefined ? changeMark(region) : {})}
       style={style as CSSProperties}
     >

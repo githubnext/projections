@@ -8,6 +8,8 @@ const statusWords = /\b(?:Added|Removed|Modified|Renamed|Moved)\b/gu
 const changeFamilies: ReadonlySet<AccentFamily> = new Set(['added', 'removed', 'modified', 'moved'])
 /** How far, in CSS px, an edge's box may lie inside or outside its item's and still be that item's edge. */
 const edgeSlack = 4
+/** The tallest a chip, pill or tag is, in CSS px (its status tab included): anything taller is a card. */
+const tallestChip = 48
 
 const isChange = (family: AccentFamily): family is ChangeFamily => changeFamilies.has(family)
 
@@ -21,7 +23,8 @@ const sameBox = (a: DOMRect, b: DOMRect) =>
   Math.abs(a.bottom - b.bottom) <= edgeSlack
 
 /**
- * The hues an element's own edge is drawn in, all the way round: a border of one hue on all four sides, an inset or
+ * The hues an element's own edge is drawn in, all the way round: a border of one hue on every side it draws (three at
+ * least, as a table's row leaves its left edge to its first cell), an inset or
  * outset shadow with no offset (a ring, as `pk-region` draws), or an SVG stroke. A shadow offset to one side (a stripe
  * along the leading edge) or one side's border is an accent beside the edge, not the edge.
  */
@@ -31,12 +34,11 @@ function edgeHues(element: Element, style: CSSStyleDeclaration, hues: Map<Accent
     if (style.stroke !== 'none' && px(style.strokeWidth) > 0) found.push(familyOf(style.stroke, hues))
     return found.filter(family => family !== undefined)
   }
-  const sides = ['top', 'right', 'bottom', 'left'].map(side =>
-    style.getPropertyValue(`border-${side}-style`) !== 'none' && px(style.getPropertyValue(`border-${side}-width`)) > 0
-      ? familyOf(style.getPropertyValue(`border-${side}-color`), hues)
-      : undefined,
-  )
-  if (sides[0] !== undefined && sides.every(side => side === sides[0])) found.push(sides[0])
+  // The sides it draws: a row in a table may leave one to the cell beside it, as the kit's do.
+  const sides = ['top', 'right', 'bottom', 'left']
+    .filter(side => style.getPropertyValue(`border-${side}-style`) !== 'none' && px(style.getPropertyValue(`border-${side}-width`)) > 0)
+    .map(side => familyOf(style.getPropertyValue(`border-${side}-color`), hues))
+  if (sides.length >= 3 && sides[0] !== undefined && sides.every(side => side === sides[0])) found.push(sides[0])
   for (const shadow of style.boxShadow === 'none' ? [] : normalizeColors(style.boxShadow).split(/,(?![^(]*\))/u)) {
     const color = /rgba?\([^)]*\)|#[0-9a-f]{6,8}\b/iu.exec(shadow)?.[0] ?? ''
     const [x = 0, y = 0, , spread = 0] = shadow
@@ -107,6 +109,7 @@ export function paneMarks(): PaneMark[] {
     marks.push({
       id: unit.getAttribute('data-entity-id') ?? '',
       element: describe(unit),
+      card: box.height > tallestChip,
       words: [...new Set(words)],
       edge: [...edge],
       band: [...band],

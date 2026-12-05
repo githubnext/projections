@@ -29,7 +29,8 @@ export const paneChecks: Pick<Checks, 'pane-marks'> = {
             `${where}, "${mark.id}" is marked ${foreign}: a pane marks only ${own}, so ${foreign} items are marked only in the other pane.`,
           )
         }
-        if (mark.band.some(family => !mark.edge.includes(family)) || mark.edge.some(family => !mark.band.includes(family))) {
+        const disagree = mark.band.some(family => !mark.edge.includes(family)) || mark.edge.some(family => !mark.band.includes(family))
+        if (mark.card && disagree) {
           failures.push(
             `${where}, "${mark.id}" (${mark.element}) says ${mark.words.join(', ')} with its band ${named(mark.band)} but its edge ${named(mark.edge)}: a changed card carries its status border, band and tint in one hue, as in the diff (the kit's EntityCard and graph cards do), or all neutral when it holds changes.`,
           )

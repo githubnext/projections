@@ -54,7 +54,8 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   comparisonMode: ComparisonMode | undefined
   /**
    * Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that
-   * revision, which the host labels, so leave out narration of the transition such as step captions.
+   * revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static
+   * comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`).
    */
   pane: 'before' | 'after' | undefined
   /**
@@ -86,9 +87,9 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   highlighting: number
   /**
    * A change's emphasis now: 0 until its comparison step begins, then the
-   * host's highlighting; in a held pane, the host's highlighting (see
-   * `stepEmphasis`). Pass the row ID as the second argument when the object
-   * passed has none.
+   * host's highlighting; in a held pane, the host's highlighting for a change
+   * on its side and 0 for the other side's (see `stepEmphasis`). Pass the row
+   * ID as the second argument when the object passed has none.
    */
   emphasis: EmphasisOf
   /**

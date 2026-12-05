@@ -28,6 +28,30 @@ kit's [diff mode helpers](renderer-kit.md#diff-mode) (`diffModel`, `changeMark`,
 and `ValueChange`), then layer side-by-side and animated modes on top of the
 same view.
 
+### Comparison modes
+
+Every mode speaks one vocabulary of change, drawn by the same kit primitives: a
+changed card's status border, its status band and its tint (`EntityCard`, a
+graph card, `pk-region`), and a changed value's hue (`ValueMark`, `ValueList`,
+`Fact`). A green card means added in every mode. The modes differ only in which
+changes they mark and how they show a value:
+
+- **Diff** marks every change, and shows a changed value as `old → new`, with
+  signs and the old value struck through.
+- **Side by side** (and swipe) marks in each pane only its own side's changes:
+  Before its removed and modified items, After its added and modified ones;
+  unchanged items are neutral in both. A changed value shows only its side's
+  value, in the change's hue, with no sign and no strikethrough.
+- **Animated** marks each change while its step plays, as the diff draws it, and
+  nothing at progress 0 and 1: its endpoints are neutral.
+
+The neutral endpoints apply only to the animated transition. A held pane is a
+static comparison of its revision, so it never goes neutral. The kit's
+components read the held pane (`RendererProps.pane`, or `useHeldPane`) and draw
+it this way, so pass them the same `change`, `sign` and `emphasis`
+(`props.emphasis(row)`) in every mode rather than special-casing panes. See
+[change emphasis](change-emphasis.md#comparison-modes).
+
 Skip drawing your own summary line. The host's summary bar already counts each
 kind and its changes using the domain vocabulary and facts you provide via
 `nouns` and `facts` (see the kit's
@@ -213,9 +237,14 @@ what broke and where), or skipped:
   identical to an unchanged comparison of After, and nothing may be clipped at
   either full or phone width. Affordances, selection, status text, and layout
   stability are verified in diff mode as well.
-- **Neutral endpoints** — At progress 0 and 1, nothing should be emphasized.
-  Every entity should look the same as it would in an unchanged comparison of
-  that revision.
+- **Neutral endpoints** — In animated mode, at progress 0 and 1, nothing should
+  be emphasized. Every entity should look the same as it would in an unchanged
+  comparison of that revision. A renderer without animated mode skips it: its
+  panes are static comparisons.
+- **Each pane marks its own side's changes** — In side by side (and swipe),
+  Before marks only its removals and changes and After only its additions and
+  changes, and a changed card's border, band and tint share its change's hue, as
+  in the diff: never a tinted band on a neutral border.
 - **No motion inside step holds** — Around every hold you report via
   `client.steps(ends)`, nothing should move or fade while progress remains in
   that hold.

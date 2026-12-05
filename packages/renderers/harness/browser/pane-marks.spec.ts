@@ -20,7 +20,7 @@ test("the pane-marks probe reads a card's edge and band, and a held pane's cards
   const marks = await stage.measure<PaneMark[]>('paneMarks')
   // The kit's cards in a held pane: each changed card's edge and band in its own hue, and nothing removed in After.
   expect(marks.length).toBeGreaterThan(0)
-  for (const mark of marks) {
+  for (const mark of marks.filter(found => found.card)) {
     expect(mark.edge, mark.element).toEqual(mark.band)
     expect(mark.words, mark.element).not.toContain('Removed')
   }
@@ -44,7 +44,7 @@ test("the pane-marks probe reads a card's edge and band, and a held pane's cards
   const fixtures = new Map(
     (await stage.measure<PaneMark[]>('paneMarks')).filter(mark => mark.id.startsWith('fixture-')).map(mark => [mark.id, mark]),
   )
-  expect(fixtures.get('fixture-stripe')).toMatchObject({words: ['Added'], edge: [], band: ['added']})
+  expect(fixtures.get('fixture-stripe')).toMatchObject({card: true, words: ['Added'], edge: [], band: ['added']})
   expect(fixtures.get('fixture-region')).toMatchObject({words: ['Added'], edge: ['added'], band: ['added']})
   expect(fixtures.get('fixture-badge')).toMatchObject({words: ['Modified'], edge: [], band: []})
 })

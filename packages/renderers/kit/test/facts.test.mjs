@@ -154,8 +154,12 @@ test('a changed card is a change region in every mode: the diff, a transition an
     card(added, 'after'),
     /class="pk-entity-card pk-frame pk-region" data-entity-id="job"[^>]* data-status="added" data-change="added"/u,
   )
-  // A transition's card is the same region, at its step's emphasis: none at an endpoint, so it reads plain there.
-  assert.match(card(added, undefined, 0), /class="pk-entity-card pk-frame pk-region"[^>]* data-change="added" style="--emphasis:0"/u)
+  // A transition's card is the same region, at its step's emphasis; at none (an endpoint) it is an unchanged card.
+  assert.match(card(added, undefined, 0.5), /class="pk-entity-card pk-frame pk-region"[^>]* data-change="added" style="--emphasis:0.5"/u)
+  assert.match(
+    card(added, undefined, 0),
+    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" style="--emphasis:0">/u,
+  )
   // A pane never marks the other side's change, and an unchanged card is no region.
   const opening = markup => /^<li[^>]*>/u.exec(markup)[0]
   assert.doesNotMatch(opening(card({status: 'removed'}, 'after')), /pk-region|data-change/u)

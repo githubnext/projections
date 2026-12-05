@@ -181,12 +181,14 @@
 .pk .pk-entity-card {
   --emphasis: 0;
   --change: var(--border);
+  /* A changed card's tint, laid over its surface (below): none on an unchanged one, painted the same way. */
+  --pk-card-tint: transparent;
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: var(--projections-border-width) solid var(--border-strong);
   border-radius: var(--projections-radius-sm);
-  background: var(--canvas);
+  background: linear-gradient(var(--pk-card-tint), var(--pk-card-tint)) var(--canvas);
 }
 /*
  * A changed card is a change region (`pk-region`) in every mode, the diff's, a transition's and a held pane's alike: its

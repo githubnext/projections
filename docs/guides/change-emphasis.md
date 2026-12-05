@@ -3,18 +3,23 @@
 How a renderer shows each item's change so that the renderer checks agree with
 it. It assumes the [renderer kit](renderer-kit.md).
 
-Three renderer checks read how an item shows its change, and they pull in
+The renderer checks read how an item shows its change, and they pull in
 different directions until you see the one rule behind them: **each item has one
 emphasis, between 0 and 1, and everything that shows its change (color, status
 words, a status tab) follows it.**
 
-- **Neutral endpoints** (`neutral-endpoints`): at progress 0 and 1 every item is
-  painted exactly as in an unchanged comparison of that revision. The check
-  compares every painted part of the item, so an extra empty element counts too.
+- **Neutral endpoints** (`neutral-endpoints`): in animated mode, at progress 0
+  and 1 every item is painted exactly as in an unchanged comparison of that
+  revision. The check compares every painted part of the item, so an extra empty
+  element counts too. Only the animated transition has endpoints: a renderer
+  without animated mode skips it.
 - **Change status as text** (`status-text`): with highlighting on, every change
   is named in words: in the diff; after each step when animated; and, for a
-  renderer with side by side but no animation, at progress 0 (Before names
-  removals) and 1 (After names additions and changes).
+  renderer with side by side but no animation, in each pane (Before names its
+  removals and changes, After its additions and changes).
+- **Each pane marks its own side** (`pane-marks`): in side by side and swipe,
+  each pane marks only its side's changes, and a changed card's border, band and
+  tint share one hue (see [Comparison modes](#comparison-modes)).
 - **No layout shift** (`stable-layout`): turning highlighting on or off moves or
   resizes nothing, in the diff and through the transition.
 
@@ -22,18 +27,18 @@ The recipe:
 
 1. **Take the emphasis from the shell.** `props.emphasis(row, id)` is the
    step-scoped emphasis: the host's highlighting once a change's step begins,
-   and the host's highlighting directly in a held side-by-side or swipe pane.
-   With automatic highlighting, the default and what `neutral-endpoints` loads,
-   the host's highlighting is 0 at both endpoints of the animation, so the
-   emphasis is too; a person who turns highlighting on sees changes there, as
-   they asked. Use it in the diff and, if the renderer animates, everywhere.
-2. **Without animated mode, use `presentedEmphasis` outside the diff.** The
-   checks present a side-by-side-only renderer's two panes as progress 0 and 1
-   with highlighting on, so its Before must name removals at progress 0, where a
-   step-scoped emphasis is still 0. `presentedEmphasis(row, props.highlighting)`
-   is the host's highlighting for every changed row; with automatic highlighting
-   it is 0 at the endpoints, so the item stays neutral there. The built-in
-   `api`, `agentic-workflows` and `runtime-policy` renderers do this.
+   and in a held side-by-side or swipe pane the host's highlighting for the
+   changes on its side (`paneShows`) and 0 for the other side's. With automatic
+   highlighting, the default and what `neutral-endpoints` loads, the host's
+   highlighting is 0 at both endpoints of the animation, so the emphasis is too;
+   a person who turns highlighting on sees changes there, as they asked. A held
+   pane gets the host's highlighting, 1 unless the person turned it off. Use it
+   everywhere: in the diff, the transition and the panes.
+2. **Don't special-case panes.** Pass the kit's components the same `change`,
+   `sign` and `emphasis` in every mode: in a held pane they mark only the pane's
+   side, and draw values without signs or strikethrough (see
+   [Comparison modes](#comparison-modes)). A renderer that draws its own marks
+   reads the pane from `props.pane` and filters with `paneChange`.
 3. **Show status only above 0.01, in room that is always there.** Draw status
    words and tabs only when the emphasis is above 0.01 (the kit's components
    already do). Reserve their room for every item alike, changed or not, so
@@ -99,6 +104,33 @@ function Pill({props, row}: {props: RendererProps; row: Row}) {
   position: relative;
 }
 ```
+
+## Comparison modes
+
+One vocabulary of change serves every mode: a changed card has its status
+border, status band and tint in its change's hue (`EntityCard` and the graph
+cards are change regions, `pk-region`, in every mode), and a changed value is in
+its change's hue (`ValueMark`, `ValueList`, `Fact`, `ValueChange`, `Chip`). A
+green card means added everywhere. The modes differ in what they mark and how a
+value reads:
+
+- **Diff**: every change. A changed value reads `old → new`, with signs (`+`,
+  `−`, `~`) and the old value struck through.
+- **Side by side** and **swipe**: each pane marks only its side's changes.
+  Before marks removed and modified items, After added and modified ones, and
+  unchanged items are neutral in both, so a removed item is marked only in
+  Before and an added one only in After. A changed value shows only its side's
+  value, highlighted in the change's hue, with no sign and nothing struck
+  through. A pane is a static comparison, so the neutral endpoints don't apply
+  to it.
+- **Animated**: each change while its step plays, as the diff draws it, fading
+  with the step's emphasis to neutral at progress 0 and 1.
+
+The kit does this from the held pane the shell provides (`HeldPane`, read with
+`useHeldPane`): `stepEmphasis` gives the other side's changes no emphasis, and
+the value components show the pane's own value in its hue. Containers that hold
+changes stay neutral in every mode (the `nested-accents` rule), and no sign is
+drawn in a held pane, a chip's included, whatever `sign` says.
 
 When `neutral-endpoints` fails, its message names the property that changed, or
 the part one side draws and the other doesn't. Run just that check while you fix

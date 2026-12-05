@@ -60,7 +60,10 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
                 definition["inputs"] = json!({*input: value});
                 let adopted = authored
                     .iter()
-                    .find(|item| item["id"] == id.as_str() || (item["extractor"] == *extractor && target(extractor, &item["inputs"]) == value))
+                    .find(|item| {
+                        item["id"] == id.as_str()
+                            || (item["extractor"] == *extractor && target(extractor, &item["inputs"]).as_deref() == Some(value))
+                    })
                     .and_then(|item| item["id"].as_str());
                 let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "projects": top.len()});
                 candidate(descriptor, &id, basis, adopted, definition)
@@ -105,9 +108,13 @@ mod tests {
     #[test]
     fn each_top_most_gemfile_lock_is_proposed_with_its_path() {
         // Two applications and an engine inside one of them, with its own lockfile for its own development.
-        let files: Vec<String> = ["apps/api/Gemfile.lock", "apps/web/Gemfile.lock", "apps/web/engines/admin/Gemfile.lock"]
-            .map(str::to_owned)
-            .into();
+        let files: Vec<String> = [
+            "apps/api/Gemfile.lock",
+            "apps/web/Gemfile.lock",
+            "apps/web/engines/admin/Gemfile.lock",
+        ]
+        .map(str::to_owned)
+        .into();
         let found = candidates(&descriptor("bundler-dependencies"), &matched(&files, "**/Gemfile.lock"), &[]).unwrap();
         let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
         assert_eq!(ids, ["bundler-dependencies-apps-api", "bundler-dependencies-apps-web"]);

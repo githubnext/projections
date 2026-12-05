@@ -50,7 +50,13 @@ struct Project {
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let root = repository_path(input(cx.definition(), "root", Some("."))?)?;
-    let join = |name: &str| if root.is_empty() { name.to_owned() } else { format!("{root}/{name}") };
+    let join = |name: &str| {
+        if root.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{root}/{name}")
+        }
+    };
     let (manifest_path, lock_path) = (join("mix.exs"), join("mix.lock"));
     let files: BTreeSet<&str> = cx.files()?.iter().map(String::as_str).collect();
     // The subject is the project: its mix.exs, else its mix.lock. A revision with neither (before the project was
@@ -79,10 +85,14 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let directory = if root.is_empty() { "." } else { root.as_str() };
     let mut projects = vec![Project {
         id: ROOT.to_owned(),
-        label: manifest
-            .as_ref()
-            .and_then(|m| m.app.clone())
-            .unwrap_or_else(|| directory.rsplit('/').next().filter(|name| *name != ".").unwrap_or("(project root)").to_owned()),
+        label: manifest.as_ref().and_then(|m| m.app.clone()).unwrap_or_else(|| {
+            directory
+                .rsplit('/')
+                .next()
+                .filter(|name| *name != ".")
+                .unwrap_or("(project root)")
+                .to_owned()
+        }),
         directory: ".".to_owned(),
         manifest: manifest.as_ref().map(|_| manifest_path.clone()),
         version: manifest.as_ref().and_then(|m| m.version.clone()),
@@ -156,7 +166,10 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
             locked
                 .iter()
                 .filter(|l| !needed.contains(l.name.as_str()))
-                .map(|l| Dependency { name: l.name.clone(), ..Default::default() })
+                .map(|l| Dependency {
+                    name: l.name.clone(),
+                    ..Default::default()
+                })
                 .collect(),
         );
         limitations.push(format!(
@@ -194,9 +207,9 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
                         json!({})
                     }
                 };
-                entities
-                    .entry(id.clone())
-                    .or_insert_with(|| json!({"id": id, "kind": "package", "label": dependency.name, "data": data, "confidence": "authoritative"}));
+                entities.entry(id.clone()).or_insert_with(
+                    || json!({"id": id, "kind": "package", "label": dependency.name, "data": data, "confidence": "authoritative"}),
+                );
                 id
             };
             relate(&mut relationships, &project.id, &to, declared_data(dependency), evidence);
@@ -213,7 +226,13 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
                 Some(target) => {
                     let mut data = declared_data(dependency);
                     data.as_object_mut().unwrap().remove("only");
-                    relate(&mut relationships, &package_id(&package.name), &package_id(&dependency.name), data, lock_evidence(package.line));
+                    relate(
+                        &mut relationships,
+                        &package_id(&package.name),
+                        &package_id(&dependency.name),
+                        data,
+                        lock_evidence(package.line),
+                    );
                     queue.push_back(*target);
                 }
                 // An optional dependency nothing else asks for isn't installed.
@@ -230,12 +249,24 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
             continue;
         }
         unreached = true;
-        relate(&mut relationships, ROOT, &package_id(&package.name), json!({"indirect": true}), lock_evidence(package.line));
+        relate(
+            &mut relationships,
+            ROOT,
+            &package_id(&package.name),
+            json!({"indirect": true}),
+            lock_evidence(package.line),
+        );
         for dependency in &package.dependencies {
             if by_name.contains_key(dependency.name.as_str()) {
                 let mut data = declared_data(dependency);
                 data.as_object_mut().unwrap().remove("only");
-                relate(&mut relationships, &package_id(&package.name), &package_id(&dependency.name), data, lock_evidence(package.line));
+                relate(
+                    &mut relationships,
+                    &package_id(&package.name),
+                    &package_id(&dependency.name),
+                    data,
+                    lock_evidence(package.line),
+                );
             }
         }
     }
@@ -304,7 +335,12 @@ fn graph(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str)
     if !locked.is_empty() {
         metadata["lockfile"] = json!(lock_path);
     }
-    extraction("graph/v0", entities.into_values().collect(), relationships.into_values().collect(), Some(metadata))
+    extraction(
+        "graph/v0",
+        entities.into_values().collect(),
+        relationships.into_values().collect(),
+        Some(metadata),
+    )
 }
 
 /// The directory relative to the root that a path dependency of the project in `directory` names, when it's inside.

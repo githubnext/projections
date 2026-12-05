@@ -15,8 +15,30 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").canonicalize().unwrap()
+/// The committed fixtures.
+fn committed() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
+
+/// A copy of the fixtures with each `*.fixture` file under its real name. They are committed as `*.fixture` because
+/// GitHub's dependency graph would otherwise read their old pins, and the advisories since published for them, as this
+/// repository's own dependencies.
+fn fixtures() -> tempfile::TempDir {
+    fn copy(from: &Path, to: &Path) {
+        for entry in fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().into_string().unwrap();
+            if entry.file_type().unwrap().is_dir() {
+                fs::create_dir_all(to.join(&name)).unwrap();
+                copy(&entry.path(), &to.join(&name));
+            } else {
+                fs::copy(entry.path(), to.join(name.strip_suffix(".fixture").unwrap_or(&name))).unwrap();
+            }
+        }
+    }
+    let copied = tempfile::tempdir().unwrap();
+    copy(&committed(), copied.path());
+    copied
 }
 
 fn context(root: &Path, inputs: Value) -> Context {
@@ -26,7 +48,7 @@ fn context(root: &Path, inputs: Value) -> Context {
 }
 
 fn extract(module: &str) -> Value {
-    collect(&context(&fixtures(), json!({"module": module}))).unwrap()
+    collect(&context(fixtures().path(), json!({"module": module}))).unwrap()
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> Option<&'a Value> {
@@ -45,7 +67,8 @@ fn edge<'a>(extraction: &'a Value, to: &str) -> Option<&'a Value> {
 fn reads_go_mod_as_the_go_command_does() {
     for revision in ["v1", "v2"] {
         let extraction = extract(&format!("go-cli/{revision}"));
-        let go: Value = serde_json::from_str(&fs::read_to_string(fixtures().join(format!("go-cli/{revision}/go.mod.json"))).unwrap()).unwrap();
+        let go: Value =
+            serde_json::from_str(&fs::read_to_string(committed().join(format!("go-cli/{revision}/go.mod.json"))).unwrap()).unwrap();
         let root = entity(&extraction, "project-root").unwrap();
         assert_eq!(root["label"], go["Module"]["Path"]);
         assert_eq!(root["data"]["go"], go["Go"]);
@@ -74,9 +97,12 @@ fn reads_go_mod_as_the_go_command_does() {
 #[test]
 fn direct_and_indirect_requirements_and_replacements() {
     let extraction = extract("go-cli/v2");
-    golden(&fixtures().join("go-cli.expected.json"), &extraction);
+    golden(&committed().join("go-cli.expected.json"), &extraction);
     assert_eq!(edge(&extraction, "package:github.com%2Fspf13%2Fcobra").unwrap()["data"], json!({}));
-    assert_eq!(edge(&extraction, "package:golang.org%2Fx%2Fsys").unwrap()["data"], json!({"indirect": true}));
+    assert_eq!(
+        edge(&extraction, "package:golang.org%2Fx%2Fsys").unwrap()["data"],
+        json!({"indirect": true})
+    );
     // A directory replacement: the module's source is in the repository, at the version go.mod requires.
     assert_eq!(
         entity(&extraction, "package:github.com%2Fexample%2Fledger%2Finternal%2Fschema").unwrap()["data"],
@@ -105,7 +131,8 @@ fn an_update_within_a_module_path_is_one_modified_package_and_a_new_major_path_a
 
 #[test]
 fn a_revision_without_the_module_is_absent() {
-    let cx = context(&fixtures(), json!({"module": "go-cli/v3"}));
+    let fixtures = fixtures();
+    let cx = context(fixtures.path(), json!({"module": "go-cli/v3"}));
     let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["go-cli/v3/go.mod"]));

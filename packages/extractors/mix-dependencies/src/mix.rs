@@ -98,7 +98,10 @@ pub(crate) fn lockfile(text: &str) -> Result<Vec<Locked>> {
         let Term::Tuple(items) = value else {
             bail!("line {line}: {name} is locked as something other than a tuple");
         };
-        let scm = items.first().and_then(Term::atom).with_context(|| format!("line {line}: {name} names no SCM"))?;
+        let scm = items
+            .first()
+            .and_then(Term::atom)
+            .with_context(|| format!("line {line}: {name} names no SCM"))?;
         let mut entry = Locked {
             name: name.clone(),
             scm: scm.to_owned(),
@@ -115,9 +118,18 @@ pub(crate) fn lockfile(text: &str) -> Result<Vec<Locked>> {
             // {:hex, package, version, inner checksum, managers, dependencies, repository, outer checksum}; older
             // lockfiles end earlier.
             "hex" => {
-                let package = items.get(1).and_then(Term::atom).with_context(|| format!("line {line}: {name} names no Hex package"))?;
+                let package = items
+                    .get(1)
+                    .and_then(Term::atom)
+                    .with_context(|| format!("line {line}: {name} names no Hex package"))?;
                 entry.package = (package != name).then(|| package.to_owned());
-                entry.version = Some(items.get(2).and_then(Term::string).with_context(|| format!("line {line}: {name} has no version"))?.to_owned());
+                entry.version = Some(
+                    items
+                        .get(2)
+                        .and_then(Term::string)
+                        .with_context(|| format!("line {line}: {name} has no version"))?
+                        .to_owned(),
+                );
                 entry.managers = atoms(items.get(4));
                 if let Some(Term::List(dependencies)) = items.get(5) {
                     entry.dependencies = dependencies.iter().filter_map(dependency).collect();

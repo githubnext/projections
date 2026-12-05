@@ -242,7 +242,11 @@ impl<'a> Parser<'a> {
                 Term::Atom(name)
             }
             c if c.is_ascii_digit() => {
-                let number: String = self.rest().chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.').collect();
+                let number: String = self
+                    .rest()
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.')
+                    .collect();
                 self.at += number.len();
                 Term::Number(number)
             }
@@ -320,14 +324,18 @@ mod tests {
         assert_eq!(entries[0].0, Term::Atom("a".into()));
         let Term::Tuple(tuple) = &entries[0].1 else { panic!() };
         assert_eq!(tuple[2], Term::String("1.0.0".into()));
-        assert_eq!(tuple[3].get("only"), Some(&Term::List(vec![Term::Atom("dev".into()), Term::Atom("test".into())])));
+        assert_eq!(
+            tuple[3].get("only"),
+            Some(&Term::List(vec![Term::Atom("dev".into()), Term::Atom("test".into())]))
+        );
         assert_eq!(tuple[3].get("optional"), Some(&Term::Atom("false".into())));
         assert_eq!(entries[1].0, Term::String("b".into()));
     }
 
     #[test]
     fn code_is_read_past_as_an_expression() {
-        let term = parse("[{:esbuild, \"~> 0.8\", runtime: Mix.env() == :dev}, # a comment, with a comma\n {:phoenix, \"~> 1.7\"}]").unwrap();
+        let term =
+            parse("[{:esbuild, \"~> 0.8\", runtime: Mix.env() == :dev}, # a comment, with a comma\n {:phoenix, \"~> 1.7\"}]").unwrap();
         let Term::List(items) = term else { panic!() };
         assert_eq!(items.len(), 2);
         let Term::Tuple(esbuild) = &items[0] else { panic!() };

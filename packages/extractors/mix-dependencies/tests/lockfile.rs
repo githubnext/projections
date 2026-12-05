@@ -47,11 +47,20 @@ fn reads_a_phoenix_application_and_its_lockfile() {
     assert_eq!(root["label"], "shop");
     assert_eq!(root["data"], json!({"path": ".", "version": "0.2.0"}));
     // mix.exs declares the direct dependencies, with their requirements and environments.
-    assert_eq!(edge(&extraction, "project-root", "package:phoenix").unwrap()["data"], json!({"version": "~> 1.7.18"}));
-    assert_eq!(edge(&extraction, "project-root", "package:floki").unwrap()["data"], json!({"version": ">= 0.30.0", "only": ["test"]}));
+    assert_eq!(
+        edge(&extraction, "project-root", "package:phoenix").unwrap()["data"],
+        json!({"version": "~> 1.7.18"})
+    );
+    assert_eq!(
+        edge(&extraction, "project-root", "package:floki").unwrap()["data"],
+        json!({"version": ">= 0.30.0", "only": ["test"]})
+    );
     // What each Hex package depends on comes from the lockfile; plug is only transitive.
     assert!(edge(&extraction, "project-root", "package:plug").is_none());
-    assert_eq!(edge(&extraction, "package:phoenix", "package:plug").unwrap()["data"], json!({"version": "~> 1.14"}));
+    assert_eq!(
+        edge(&extraction, "package:phoenix", "package:plug").unwrap()["data"],
+        json!({"version": "~> 1.14"})
+    );
     // An optional dependency is drawn when it is locked, and marked; one that isn't locked is left out.
     assert_eq!(
         edge(&extraction, "package:phoenix", "package:jason").unwrap()["data"],
@@ -101,7 +110,10 @@ fn an_umbrellas_applications_are_projects_and_depend_on_each_other() {
     assert!(entity(&extraction, "project-root").is_none());
     let web = entity(&extraction, "project:harbor_web").unwrap();
     assert_eq!(web["data"], json!({"path": "apps/web", "version": "0.1.0"}));
-    assert_eq!(edge(&extraction, "project:harbor_web", "project:harbor").unwrap()["data"], json!({}));
+    assert_eq!(
+        edge(&extraction, "project:harbor_web", "project:harbor").unwrap()["data"],
+        json!({})
+    );
     assert!(edge(&extraction, "project:harbor", "package:ecto_sql").is_some());
     assert!(edge(&extraction, "project:harbor_web", "package:phoenix").is_some());
     assert!(entity(&extraction, "package:harbor").is_none());

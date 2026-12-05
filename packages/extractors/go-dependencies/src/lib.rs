@@ -36,7 +36,11 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let module = repository_path(input(cx.definition(), "module", Some("."))?)?;
-    let path = if module.is_empty() { "go.mod".to_owned() } else { format!("{module}/go.mod") };
+    let path = if module.is_empty() {
+        "go.mod".to_owned()
+    } else {
+        format!("{module}/go.mod")
+    };
     // The subject is the module: a revision without its go.mod (before it was added) has no requirements.
     if !cx.subject_exists(&path)? {
         return Ok(extraction("graph/v0", vec![], vec![], None));
@@ -110,9 +114,7 @@ fn graph(gomod: &GoMod, path: &str, directory: &str) -> Value {
         "Versions are the ones go.mod requires, which the go command selects; go.sum, go.work and vendor/modules.txt aren't read.",
     ];
     if gomod.go.as_deref().is_some_and(|go| older_than_1_17(go)) || gomod.go.is_none() {
-        limitations.push(
-            "This go.mod predates Go 1.17, so it may leave out indirect requirements that the modules it requires bring in.",
-        );
+        limitations.push("This go.mod predates Go 1.17, so it may leave out indirect requirements that the modules it requires bring in.");
     }
     extraction(
         "graph/v0",

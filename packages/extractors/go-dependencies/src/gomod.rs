@@ -204,7 +204,12 @@ mod tests {
 
     #[test]
     fn a_malformed_requirement_or_an_open_block_is_an_error() {
-        assert!(parse("module m\nrequire example.com/a\n").unwrap_err().to_string().contains("line 2"));
+        assert!(
+            parse("module m\nrequire example.com/a\n")
+                .unwrap_err()
+                .to_string()
+                .contains("line 2")
+        );
         assert!(parse("module m\nrequire (\n\texample.com/a v1.0.0\n").is_err());
     }
 }

@@ -246,7 +246,10 @@ async function headingParts(chip: Locator) {
       element.querySelector(selector),
     )
     if (!word || !rule || !revision) throw new Error('The chip has no side, rule or revision')
-    const parts = [...revision.children].filter(part => part.getBoundingClientRect().width > 0)
+    // Only what is drawn: no part cut to nothing, nor text only assistive technology reads (taken out of the flow).
+    const parts = [...revision.children].filter(
+      part => part.getBoundingClientRect().width > 0 && getComputedStyle(part).position !== 'absolute',
+    )
     const text = parts.map(box)
     return {
       chip: {

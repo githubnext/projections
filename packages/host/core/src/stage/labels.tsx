@@ -1,7 +1,7 @@
 import {useRef, type CSSProperties, type ReactNode} from 'react'
 import type {Side} from '../modes.js'
 import {paneGeometry} from './arrangement.js'
-import {PaneHeading, srOnly} from './pane-heading.js'
+import {PaneHeading, paneRevisionLabel, srOnly} from './pane-heading.js'
 import {useWholePixels} from './whole-pixels.js'
 
 /** `PaneLabel`'s edge, which its heading's rule repeats. */
@@ -34,7 +34,7 @@ const labelStyle: CSSProperties = {
 /**
  * A revision's label as a small chip overlaid on its pane (top-left by
  * default), so labels take no height from the renderer: the pane's heading
- * (`PaneHeading`), its side at the corner's edge. It ignores the pointer, so
+ * (`PaneHeading`) in its own colour (`style.color` recolours it all), its side at the corner's edge. It ignores the pointer, so
  * the renderer underneath stays clickable.
  */
 export function PaneLabel({
@@ -69,7 +69,7 @@ export function PaneLabel({
         pointerEvents: 'none',
         ...style,
       }}
-      {...titleOf(children)}
+      {...titleOf(paneRevisionLabel(side, children))}
     >
       <PaneHeading side={side} label={children} rule={labelBorder} />
     </Element>
@@ -167,9 +167,9 @@ export function PaneChip({
         backdropFilter: 'var(--ph-utility-backdrop, none)',
         WebkitBackdropFilter: 'var(--ph-utility-backdrop, none)',
       }}
-      {...titleOf(children)}
+      {...titleOf(paneRevisionLabel(side, children))}
     >
-      <PaneHeading side={side} label={children} rule={chipBorder} />
+      <PaneHeading side={side} label={children} rule={chipBorder} tone="chip" />
     </Element>
   )
 }
@@ -183,7 +183,8 @@ export const paneChipClearance = chipTop + chipHeight + chipTop
 /**
  * A revision's label as a slim header band above its pane (side by side and swipe), so the label never covers the
  * renderer's content: the band surface with a divider rule, in the token set's shared surface scale, holding the pane's
- * heading (`PaneHeading`, as the chips do), its side at the band's outer edge and its rule in the band's. Band and frame
+ * heading (`PaneHeading`, as the chips do) in the band's own colour, its side at the band's outer edge and its rule in
+ * the band's. Band and frame
  * sit inside one pane card (`paneCard`), whose single edge is the outline of both. `hidden` keeps the band only for
  * assistive technology: it takes no space and still names its pane. A host restyles it with `--pj-pane-band-bg`,
  * `--pj-pane-band-fg` and `--pj-pane-band-rule`, as the default UI does to match its own bands, and lines its label up
@@ -210,7 +211,7 @@ export function PaneBand({
     return (
       <Element id={id} className={className} data-side={side} data-pane-band="hidden" style={srOnly}>
         {side === 'before' ? 'Before revision: ' : 'After revision: '}
-        {children}
+        {paneRevisionLabel(side, children)}
       </Element>
     )
   }
@@ -251,9 +252,9 @@ export function PaneBand({
         borderBottom: rule,
       }}
       // A long revision name is cut to fit; the whole name shows on hover.
-      {...titleOf(children)}
+      {...titleOf(paneRevisionLabel(side, children))}
     >
-      <PaneHeading side={side} label={children} rule={rule} colour="var(--pj-pane-band-fg, var(--projections-color-fg, #1f2328))" />
+      <PaneHeading side={side} label={children} rule={rule} />
     </Element>
   )
 }

@@ -4,12 +4,12 @@ import {parseRevisionLabel} from '../revision-label.js'
 const mono = 'var(--projections-font-family-mono, "Projector Mono", ui-monospace, SFMono-Regular, Menlo, monospace)'
 const hash = /^[0-9a-f]{7,}$/u
 /** The name's colour: the playback bar's text (its percent and step labels), muted. */
-const nameColour = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
+const chipNameColour = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
 /**
  * The subject's: the same muted text, in the text face, so the name (an identifier, in mono) and the subject read
  * apart while both keep 4.5:1 on the chip's fill (a subtler colour fell below it).
  */
-const subjectColour = 'var(--ph-pane-chip-fg, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
+const chipSubjectColour = 'var(--ph-pane-chip-fg, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
 
 /**
  * How much more readily a pane heading's subject gives up its width than its name: the subject is cut to nothing
@@ -36,10 +36,13 @@ export const trimmed = (style: CSSProperties, shrink = 0): CSSProperties => ({
  * in the monospace face, then its commit subject, unquoted, in the text face and the same muted colour. Narrowed, the
  * subject is cut with an ellipsis first, then the name. The age is left to the chip's tooltip and to the heading's text
  * for assistive technology (`PaneHeading`), as is anything else a label says that the chip doesn't show. Labels that
- * name a side in words (`Before`) stay in the text face.
+ * name a side in words (`Before`) stay in the text face. With `tone: 'inherit'` (a header band, `PaneLabel`) the text
+ * takes its header's colour instead of the chip's muted ones, so a host that recolours the header recolours it too.
  */
-export function ChipText({label, words}: {label: ReactNode; words: boolean}): ReactNode {
+export function ChipText({label, words, tone = 'chip'}: {label: ReactNode; words: boolean; tone?: 'chip' | 'inherit'}): ReactNode {
   if (typeof label !== 'string') return label
+  const nameColour = tone === 'chip' ? chipNameColour : 'inherit'
+  const subjectColour = tone === 'chip' ? chipSubjectColour : 'inherit'
   if (words) return <span style={trimmed({color: nameColour}, 1)}>{label}</span>
   const {name, detail} = parseRevisionLabel(label)
   const subject = detail?.replace(/^"(.*)"$/u, '$1')

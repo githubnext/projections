@@ -22,6 +22,16 @@ export const genericLabels = new Set(['Before', 'After', 'A', 'B'])
 const sideWord = (side: Side) => (side === 'before' ? 'Before' : 'After')
 
 /**
+ * A pane's revision label without the side it already names: a pair picker tells a saved comparison's two sides apart as
+ * `Before · 2749e6e7` and `After · d0c4770e`, and a heading says the side itself, so that pane shows `2749e6e7`. A label
+ * that names the other side (the pair swapped) keeps it.
+ */
+export function paneRevisionLabel(side: Side, label: ReactNode): ReactNode {
+  const prefix = `${sideWord(side)} · `
+  return typeof label === 'string' && label.startsWith(prefix) && label.length > prefix.length ? label.slice(prefix.length) : label
+}
+
+/**
  * Gives a box whose width its text decides a whole number of pixels (its `min-width`, so text that grows still widens
  * it), so whatever follows it in a row starts on a whole pixel, measured again when fonts finish loading (a narrower face
  * would leave it at the wider one's width). Left as laid out under a transform that scales it, where a CSS pixel isn't
@@ -59,14 +69,27 @@ function useWholeWidth(ref: RefObject<HTMLElement | null>): void {
  * subject is cut first, then the name; the side never is.
  *
  * The rule is `rule` (a header's own `border` shorthand, so it is drawn as the header's edge is) on the rule's start,
- * stretched to the header's inner height. The side's word is `colour` at weight 600, centred by its capitals as the
- * revision is, and its box is a whole number of pixels wide so the rule after it lands on a whole pixel. A label that
+ * stretched to the header's inner height. The side's word is at weight 600 (in the text colour in a chip, else the
+ * header's own, `tone`), centred by its capitals as the revision is, and its box is a whole number of pixels wide so the rule after it lands on a whole pixel. A label that
  * only names the side (`Before` on the before pane) shows the side alone. Assistive technology reads the whole label
- * once, as `Before revision: <label>`, age included; what is drawn is hidden from it.
+ * once, as `Before revision: <label>`, age included; what is drawn is hidden from it. A label that starts with its own
+ * side (`Before · 2749e6e7`) has it left out (`paneRevisionLabel`).
  */
-export function PaneHeading({side, label, rule, colour}: {side: Side; label: ReactNode; rule: string; colour?: string}) {
+export function PaneHeading({
+  side,
+  label: given,
+  rule,
+  tone = 'inherit',
+}: {
+  side: Side
+  label: ReactNode
+  rule: string
+  /** `chip`: the side in the text colour and the revision in the chip's muted ones; `inherit`: all in the header's colour. */
+  tone?: 'chip' | 'inherit'
+}) {
   const word = useRef<HTMLSpanElement>(null)
   useWholeWidth(word)
+  const label = paneRevisionLabel(side, given)
   const text = typeof label === 'string' ? label.trim() : undefined
   const detailed = text !== sideWord(side)
   return (
@@ -80,7 +103,7 @@ export function PaneHeading({side, label, rule, colour}: {side: Side; label: Rea
         ref={word}
         aria-hidden="true"
         data-pane-side=""
-        style={trimmed({fontWeight: 600, color: colour ?? 'var(--projections-color-fg, #1f2328)'})}
+        style={trimmed({fontWeight: 600, color: tone === 'chip' ? 'var(--projections-color-fg, #1f2328)' : 'inherit'})}
       >
         {sideWord(side)}
       </span>
@@ -93,7 +116,7 @@ export function PaneHeading({side, label, rule, colour}: {side: Side; label: Rea
             data-pane-revision=""
             style={{display: 'flex', alignItems: 'center', gap: 'inherit', flex: '0 1 auto', minWidth: 0}}
           >
-            <ChipText label={label} words={text !== undefined && genericLabels.has(text)} />
+            <ChipText label={label} words={text !== undefined && genericLabels.has(text)} tone={tone} />
           </span>
         </>
       )}

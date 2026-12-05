@@ -19,7 +19,7 @@ mod plan;
 pub(super) mod tsconfig;
 mod versions;
 
-use imports::{placeholder_module, unbuilt, workspace_packages};
+use imports::{placeholder_module, prepares_builds, unbuilt, workspace_packages};
 use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
@@ -43,6 +43,8 @@ pub(super) fn candidates(
         .collect();
     let depended = workspace_dependencies(&project, &manifests);
     let workspace = workspace_packages(&project, &manifests);
+    // A declared prepare step builds the repository's packages at each revision, so their types are there to read.
+    let prepared = prepares_builds(root);
     // Packages left out because their entry points export nothing: the repository has an API, just none to read.
     let mut empty = 0;
     let mut found: Vec<Value> = manifests
@@ -92,7 +94,9 @@ pub(super) fn candidates(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory));
-            needs.extend(unbuilt(&project, files, &workspace, directory, &value, tsconfig.as_str()));
+            if !prepared {
+                needs.extend(unbuilt(&project, files, &workspace, directory, &value, tsconfig.as_str()));
+            }
             proposal["needs"] = json!(needs);
             Some(proposal)
         })
@@ -812,7 +816,13 @@ mod tests {
         let needs = sdk(proposals(root.path(), &files))["needs"].clone();
         assert_eq!(
             needs,
-            json!([{"kind": "build", "message": "its sources import @acme/core, a package of this repository whose types aren't built (packages/core/dist/index.d.ts doesn't exist yet): build packages/core first, or map @acme/core to its sources with compilerOptions.paths in packages/sdk/tsconfig.json"}])
+            json!([{"kind": "build", "message": concat!(
+                "its sources import @acme/core, a package of this repository whose types aren't committed ",
+                "(packages/core/dist/index.d.ts is build output): every revision a sweep or comparison reads needs ",
+                "packages/core built first, so declare a prepare step that builds it in .github/projections/environment.json, ",
+                "which runs in each revision's workspace (with --trust), or map @acme/core to its sources with ",
+                "compilerOptions.paths in packages/sdk/tsconfig.json"
+            )}])
         );
         // A mapping of its subpaths doesn't resolve the package itself.
         std::fs::write(
@@ -821,7 +831,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(sdk(proposals(root.path(), &files))["needs"][0]["kind"], "build");
-        // Referencing its project, mapping it to its sources, or building it, it needs nothing.
+        // Referencing its project, or mapping it to its sources, it needs nothing.
         std::fs::write(
             root.path().join("packages/sdk/tsconfig.json"),
             r#"{"references": [{"path": "../core"}]}"#,
@@ -835,8 +845,34 @@ mod tests {
         .unwrap();
         assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
         std::fs::write(root.path().join("packages/sdk/tsconfig.json"), "{}").unwrap();
+        // Built in the working tree alone, it is still missing at every other revision.
         std::fs::create_dir_all(root.path().join("packages/core/dist")).unwrap();
         std::fs::write(root.path().join("packages/core/dist/index.d.ts"), "export declare const core = 1;").unwrap();
+        let needs = sdk(proposals(root.path(), &files))["needs"].clone();
+        assert_eq!(needs[0]["kind"], "build");
+        let message = needs[0]["message"].as_str().unwrap();
+        assert!(
+            message.contains("(packages/core/dist/index.d.ts is build output, built only in this working tree)"),
+            "{message}"
+        );
+        // Committed, every revision has it; built by a declared prepare step, every revision's workspace builds it.
+        let mut committed = files.clone();
+        committed.push("packages/core/dist/index.d.ts".to_owned());
+        assert_eq!(sdk(proposals(root.path(), &committed))["needs"], json!([]));
+        std::fs::create_dir_all(root.path().join(".github/projections")).unwrap();
+        std::fs::write(
+            root.path().join(".github/projections/environment.json"),
+            r#"{"format": "projections.environment", "version": 0,
+                "prepare": [{"id": "install", "run": ["npm", "ci"], "key": ["package-lock.json"]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(sdk(proposals(root.path(), &files))["needs"][0]["kind"], "build");
+        std::fs::write(
+            root.path().join(".github/projections/environment.json"),
+            r#"{"format": "projections.environment", "version": 0,
+                "prepare": [{"id": "build", "run": ["npm", "run", "build", "--workspaces"], "key": ["packages/*/src/**"]}]}"#,
+        )
+        .unwrap();
         assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
     }
 
@@ -874,7 +910,7 @@ mod tests {
         assert_eq!(messages.len(), 1, "{messages:?}");
         assert!(
             messages[0].starts_with(
-                "its sources import @acme/feat, a package of this repository whose types aren't built (packages/feat/dist/button.js doesn't exist yet)"
+                "its sources import @acme/feat, a package of this repository whose types aren't committed (packages/feat/dist/button.js is build output)"
             ),
             "{messages:?}"
         );

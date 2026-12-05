@@ -24,6 +24,11 @@ export interface BundledPackage {
  */
 export declare function bundledPackages(moduleIds: Iterable<string>): BundledPackage[]
 /**
+ * The SDK's font files a bundle's `css` declares a face of (`fonts.css`), as paths under `vendor/fonts/`: module IDs
+ * for `bundleNotices`, which attributes them to the fonts' licenses.
+ */
+export declare function bundledFontFiles(css: string): string[]
+/**
  * The notice for one bundled package: its license files, every copyright
  * line in the files the bundle includes and, for licenses that require it
  * (EPL, MPL, (L)GPL and similar), where its source is. Throws when the

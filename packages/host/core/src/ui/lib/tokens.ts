@@ -71,8 +71,9 @@ export const shadcnPalette = projectorPalette
 /** What the host UI uses beyond the token set's defaults: its own type stacks and control heights. */
 const uiTokens = {
   'font-family':
-    'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
-  'font-family-mono': 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+    '"Projector Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
+  'font-family-mono':
+    '"Projector Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
   'control-height-sm': '32px',
   'control-height': '36px',
 } as const

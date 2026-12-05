@@ -2,15 +2,15 @@
 
 The renderer kit is the shared foundation behind Projections' built-in renderers
 and the recommended way to build custom ones. You import it from
-[`@githubnext/projections`](../../packages/sdk/README.md) across three entry
+[`@githubnext/projections-sdk`](../../packages/sdk/README.md) across three entry
 points:
 
 <!-- prettier-ignore -->
 | Entry | What it is |
 |---|---|
-| `@githubnext/projections/kit` | Framework-free: the comparison model, step timeline and staged motion, graph layout and arrow routing, diff mode, card text metrics, change status, palettes and presentation helpers. It imports no React, so any renderer can use it |
-| `@githubnext/projections/kit/react` | The React half: the renderer shell (`mountRenderer`, `RendererProps`), the graph canvas, presentation and layout components, and the hooks. React and react-dom are (optional) peer dependencies |
-| `@githubnext/projections/kit/base.css` and `/kit/react.css` | Plain CSS: `base.css` is the shared look (the `.pk` root's aliases of the theme tokens, change regions, badges, status lines, icons and text), usable without React; `react.css` is `base.css` plus the rules of the React components |
+| `@githubnext/projections-sdk/kit` | Framework-free: the comparison model, step timeline and staged motion, graph layout and arrow routing, diff mode, card text metrics, change status, palettes and presentation helpers. It imports no React, so any renderer can use it |
+| `@githubnext/projections-sdk/kit/react` | The React half: the renderer shell (`mountRenderer`, `RendererProps`), the graph canvas, presentation and layout components, and the hooks. React and react-dom are (optional) peer dependencies |
+| `@githubnext/projections-sdk/kit/base.css` and `/kit/react.css` | Plain CSS: `base.css` is the shared look (the `.pk` root's aliases of the theme tokens, change regions, badges, status lines, icons and text), usable without React; `react.css` is `base.css` plus the rules of the React components |
 
 These entries are bundled from the internal workspace
 [`packages/renderers/kit`](../../packages/renderers/kit/README.md)
@@ -26,8 +26,8 @@ shell and components from the React entry:
 ```tsx
 // src/view.tsx of a renderer package, with rendererConfig({view: 'src/view.tsx', …}) in vite.config.ts
 import './styles.css'
-import {isChanged} from '@githubnext/projections/kit'
-import type {RendererProps} from '@githubnext/projections/kit/react'
+import {isChanged} from '@githubnext/projections-sdk/kit'
+import type {RendererProps} from '@githubnext/projections-sdk/kit/react'
 
 export function View(props: RendererProps) { /* … */ }
 ```
@@ -39,19 +39,19 @@ entry point that loads `/kit/react.css` and calls
 capabilities from `vite.config.ts` along with your view module's `options`
 export (`ViewOptions`: `nouns`, `facts`, `controls`, `steps`, `interactions`).
 If you supply a custom entry (`rendererConfig({entry})`), import
-`@githubnext/projections/kit/react.css` and invoke `mountRenderer` yourself.
+`@githubnext/projections-sdk/kit/react.css` and invoke `mountRenderer` yourself.
 
 If you prefer to skip React (see the
 [minimal template](../../examples/renderers/minimal/README.md)), combine the
 framework-free entry and `base.css` with `connectRenderer` from
-`@githubnext/projections/renderer`, and place `class="pk"` on your root element
-just as `mountRenderer` does:
+`@githubnext/projections-sdk/renderer`, and place `class="pk"` on your root
+element just as `mountRenderer` does:
 
 ```ts
 // src/main.ts, with rendererConfig({entry: 'src/main.ts', …}) in vite.config.ts
-import '@githubnext/projections/kit/base.css'
-import {comparisonModel, describeChange, statusParts} from '@githubnext/projections/kit'
-import {connectRenderer} from '@githubnext/projections/renderer'
+import '@githubnext/projections-sdk/kit/base.css'
+import {comparisonModel, describeChange, statusParts} from '@githubnext/projections-sdk/kit'
+import {connectRenderer} from '@githubnext/projections-sdk/renderer'
 ```
 
 The shell, timeline hooks, and graph canvas live in the React entry, while the
@@ -65,7 +65,7 @@ are strongly typed with the `data` the engine guarantees. Use
 `RendererProps<'database/v0'>` (or `RendererProps<typeof accepts>` alongside
 `accepts` in `rendererConfig` or
 `mountRenderer(Component, {name, accepts, capabilities})`), then narrow entities
-by kind with `isKind` from `@githubnext/projections/schemas`:
+by kind with `isKind` from `@githubnext/projections-sdk/schemas`:
 
 ```tsx
 function Columns({model}: RendererProps<'database/v0'>) {
@@ -493,8 +493,8 @@ so a category never changes color between Before and After:
 
 - **Programming and markup languages** use their theme-calibrated GitHub
   Linguist hue from the SDK's languages module
-  (`@githubnext/projections/renderer`), so TypeScript is the same muted blue in
-  both file packing and code statistics.
+  (`@githubnext/projections-sdk/renderer`), so TypeScript is the same muted blue
+  in both file packing and code statistics.
 - **Other categories** (data, config, prose, assets like JSON, YAML, TOML,
   Markdown, and images) take slots from the categorical palette (`chart-1` …
   `chart-16`)—using their preferred slot when available (so JSON, YAML, and

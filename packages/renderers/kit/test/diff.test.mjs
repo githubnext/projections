@@ -284,7 +284,7 @@ test('a diff card lays out its text whole and grows to hold it', () => {
   // A card is as wide as its longest line needs, its status footer included.
   const status = [{status: 'modified', glyph: '~', icon: 'modified', label: 'Update in place'}]
   const named = diffCardText({after: {id: 'a', kind: 'service', label: 'payments-gateway'}, kind: {text: 'Service'}, status})
-  assert.equal(named.width, Math.ceil((32 + 16 * 7.4) / 4) * 4)
+  assert.equal(named.width, Math.ceil((32 + 16 * 7.5) / 4) * 4)
   assert.ok(diffCardText({after: {id: 'a', kind: 'service', label: 'a'}, kind: {text: 'Service'}, status}).width > cardWidthRange.min)
   const before = {id: 'r', kind: 'resource', label: 'db', data: {version: '1.0.0'}}
   const after = {id: 'r', kind: 'resource', label: 'database', data: {version: '2.0.0'}}
@@ -322,7 +322,7 @@ test('a diff card lays out its text whole and grows to hold it', () => {
   assert.ok(card.height >= Math.max(...ys) + 18)
   // Long text wraps at the widest card, never past it.
   assert.equal(card.width, cardWidthRange.max)
-  const room = Math.floor((card.width - 32) / 7.4)
+  const room = Math.floor((card.width - 32) / 7.5)
   assert.ok(card.lines.every(line => line.spans.map(span => span.text).join('').length <= room))
   assert.deepEqual(
     diffCardText({before, after, detail: revision => revision.data.version}),

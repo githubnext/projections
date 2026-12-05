@@ -169,5 +169,6 @@ test("a chip may not touch the frame of the card holding it, and the kit's chips
   expect(unit('probe:chips').edges).toEqual([])
   const chip = await stage.frame.locator('[data-entity-id="probe:chips"] .pk-chip').boundingBox()
   const cardBox = await stage.frame.locator('[data-entity-id="probe:chips"]').boundingBox()
-  expect(chip!.x - cardBox!.x).toBeGreaterThan(8)
+  if (!chip || !cardBox) throw new Error('The kit card or its chip is not drawn')
+  expect(chip.x - cardBox.x).toBeGreaterThan(8)
 })

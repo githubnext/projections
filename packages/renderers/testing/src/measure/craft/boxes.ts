@@ -109,12 +109,15 @@ export function edgeTouching(unit: Element, boxes: readonly Box[]): {box: string
   if (!(unit instanceof HTMLElement)) return []
   const style = getComputedStyle(unit)
   const rect = unit.getBoundingClientRect()
-  if (!frameOf(unit, style) || rect.height <= px(style.fontSize) * 2.6) return []
+  // The rectangles are drawn, scaled with any zoomed or fitted canvas around the unit; its computed lengths aren't.
+  const scale = unit.offsetWidth > 0 ? rect.width / unit.offsetWidth : 1
+  const length = (value: string) => px(value) * scale
+  if (!frameOf(unit, style) || rect.height <= length(style.fontSize) * 2.6) return []
   const inside = {
-    top: rect.top + px(style.borderTopWidth),
-    right: rect.right - px(style.borderRightWidth),
-    bottom: rect.bottom - px(style.borderBottomWidth),
-    left: rect.left + px(style.borderLeftWidth),
+    top: rect.top + length(style.borderTopWidth),
+    right: rect.right - length(style.borderRightWidth),
+    bottom: rect.bottom - length(style.borderBottomWidth),
+    left: rect.left + length(style.borderLeftWidth),
   }
   const found: {box: string; side: string; gap: number}[] = []
   for (const {element, rect: box, highlight} of boxes) {

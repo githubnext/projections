@@ -109,9 +109,12 @@ fn imports_can_be_left_out_and_projects_named() {
 
 /// The fixture with its project file edited: `edit` rewrites project.pbxproj.
 fn edited(edit: impl Fn(String) -> String) -> Value {
+    // One directory per call: tests run in parallel.
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/xcode-modules-tests")
-        .join(format!("{}", std::process::id()));
+        .join(format!("{}-{call}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     copy(&fixture(), &root);
     let project = root.join("Harbor.xcodeproj/project.pbxproj");
@@ -160,4 +163,26 @@ fn a_product_without_its_package_is_the_local_package_that_declares_it_or_unreso
             .iter()
             .any(|e| e["id"] == "swiftpm:package:unknown")
     );
+}
+
+#[test]
+fn a_listed_source_the_revision_lacks_is_a_limitation_not_a_failure() {
+    // A generated, gitignored source the Sources build phase lists, as code generators' `.g.swift` files are.
+    let extraction = edited(|text| text.replace("path = Berth.swift; sourceTree", "path = Generated/Berth.g.swift; sourceTree"));
+    assert_eq!(
+        extraction["metadata"]["missingSources"],
+        json!(["HarborKit/Generated/Berth.g.swift"])
+    );
+    let limitations = extraction["metadata"]["limitations"].as_array().unwrap();
+    assert!(
+        limitations.iter().any(|limitation| limitation
+            .as_str()
+            .unwrap()
+            .starts_with("1 Swift source the projects list isn't in the revision")),
+        "{limitations:?}"
+    );
+    // The target and the imports of the sources it has are still read.
+    let kit = find(&extraction["entities"], |e| e["id"] == KIT, KIT);
+    assert_eq!(kit["data"]["module"], "HarborKit");
+    assert_eq!(kit["data"]["imports"], json!(["Foundation", "os"]));
 }

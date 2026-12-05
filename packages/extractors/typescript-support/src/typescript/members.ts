@@ -106,6 +106,10 @@ export class MemberNodes {
   private contract(member: Member, declaration: ts.Declaration): Json {
     const at = member.symbol.valueDeclaration ?? member.symbol.declarations?.[0] ?? declaration
     const value = this.checker.getTypeOfSymbolAtLocation(member.symbol, at)
+    return this.render.within(at, () => this.facts(member, value))
+  }
+
+  private facts(member: Member, value: ts.Type): Json {
     const common = {
       optional: Boolean(member.symbol.flags & ts.SymbolFlags.Optional),
       static: member.static,
@@ -123,6 +127,11 @@ export class MemberNodes {
   }
 
   private index(exportId: string, declaration: ts.Declaration, index: ts.IndexInfo): void {
+    // An inherited index signature is declared in its base, where an unresolved type in it is written.
+    this.render.within(index.declaration, () => this.indexNode(exportId, declaration, index))
+  }
+
+  private indexNode(exportId: string, declaration: ts.Declaration, index: ts.IndexInfo): void {
     const key = this.render.type(index.keyType)
     this.node(exportId, id(exportId, 'index', key), {
       label: `[${key}]`,

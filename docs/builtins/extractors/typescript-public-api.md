@@ -82,12 +82,13 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   projects read their sources without a build; a solution tsconfig
   (`"files": []` with `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
-  or 6.x; TypeScript 7 projects also install `@typescript/typescript6`),
-  resolved upward from the tsconfig directory in `node_modules`, along with
-  Node.js 20+ on `PATH`. Projections doesn't bundle a compiler, so run your
-  package manager install (`npm ci`) first. Third-party declarations come from
-  your checkout's installed packages, while workspace source files always come
-  from the revision being extracted.
+  or 6.x, or an npm alias to one such as
+  `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
+  install `@typescript/typescript6`), resolved upward from the tsconfig
+  directory in `node_modules`, along with Node.js 20+ on `PATH`. Projections
+  doesn't bundle a compiler, so run your package manager install (`npm ci`)
+  first. Third-party declarations come from your checkout's installed packages,
+  while workspace source files always come from the revision being extracted.
 
 Each export becomes an `export` entity (or `type` for interfaces and type
 aliases) with `member` children for public or protected instance and static

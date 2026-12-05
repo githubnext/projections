@@ -82,6 +82,36 @@ fn native_rust_public_api_expands_glob_re_exports_of_workspace_crates() {
     assert!(extraction["metadata"].get("limitations").is_none());
 }
 
+/// rust-public-api on a workspace member through its own manifest: Cargo runs
+/// rustdoc in the workspace root, so evidence names files from there, not from
+/// the member's directory twice. Requires a nightly toolchain
+/// (`PROJECTIONS_RUST_NIGHTLY`, default `nightly`).
+#[test]
+fn native_rust_public_api_names_a_workspace_members_files_from_the_workspace_root() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_RUST"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    copy(&fixtures("rust-public-api").join("glob-reexport"), root, &["target", "Cargo.lock"]);
+    let d = definition(
+        "rust-public-api",
+        json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly"), "manifestPath": "facade/Cargo.toml"}),
+        json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
+    );
+    let extraction = collect(root, &d, true).unwrap();
+    let entities = items(&extraction, "entities");
+    let source = |id: &str| entities.iter().find(|entity| entity["id"] == id).unwrap()["evidence"][0]["source"].clone();
+    assert_eq!(source("rust:facade"), "facade/src/lib.rs");
+    assert_eq!(source("rust:facade::parse"), "facade/src/lib.rs");
+    // A glob-re-exported item, from the other member.
+    assert_eq!(source("rust:facade::builder::ArgGroup"), "inner/src/builder.rs");
+    for entity in entities {
+        let source = entity["evidence"][0]["source"].as_str().unwrap_or_default();
+        assert!(!source.starts_with("facade/facade/"), "{entity}");
+    }
+}
+
 /// rust-public-api on two real revisions of a crate, classified by the
 /// api-compatibility comparator. Requires a nightly toolchain
 /// (`PROJECTIONS_RUST_NIGHTLY`, default `nightly`). When cargo-semver-checks is

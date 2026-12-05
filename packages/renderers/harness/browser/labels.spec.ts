@@ -4,6 +4,8 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 import {scenarios} from './scenarios.js'
 
 const scenarioKeys = scenarios.map(scenario => scenario.key)
+/** runtime-policy/deployment with labels that wrap, in several fonts and sizes, added to it. */
+const wrapped = 'runtime-policy/deployment (wrapped labels)'
 
 /**
  * Labels centred on their capitals: the kit's `pk-label` trims a label's text box to its capitals and baseline and pads
@@ -30,18 +32,19 @@ test('the label-centring probe finds labels a line box leaves off centre, and no
  * is trimmed to the font's capitals and padded back by its cap height (`1cap`). An engine trimming to other capitals
  * than `1cap` measures would leave every such box, and the frames around them, a fraction of a pixel off. A label that
  * wraps is a whole number of pixels tall too, where its line height is.
+ *
+ * One test per scenario, so each has a scenario's budget and the shards share them: one test walking every scenario
+ * outgrew five minutes on CI's Linux WebKit.
  */
-test("a label's box is its line height, or whole pixels when it wraps, in every scenario", async ({page}) => {
-  test.setTimeout(300_000)
-  const off: string[] = []
-  for (const key of [...scenarioKeys, 'wrapped']) {
+for (const key of [...scenarioKeys, wrapped]) {
+  test(`${key}: a label's box is its line height, or whole pixels when it wraps`, async ({page}) => {
     const stage = await openStage(page, harnessInspector(), {
-      scenario: key === 'wrapped' ? 'runtime-policy/deployment' : key,
+      scenario: key === wrapped ? 'runtime-policy/deployment' : key,
       progress: 1,
       comparisonMode: 'diff',
     })
     await stage.measure('settle')
-    if (key === 'wrapped') {
+    if (key === wrapped) {
       // Labels that wrap, in the theme's fonts and others, at the type scale's sizes and an inset, with and without an
       // identifier in their text (code in the monospace font, a pixel smaller, whose own metrics mustn't grow a line).
       await stage.frame.locator('.pk').evaluate(root => {
@@ -98,10 +101,9 @@ test("a label's box is its line height, or whole pixels when it wraps, in every 
         return Math.abs(height - Math.round(height)) > 0.001 ? [`${name}: wrapped to ${height.toFixed(4)}px, not whole pixels`] : []
       }),
     )
-    off.push(...[...new Set(found)].map(line => `${key}: ${line}`))
-  }
-  expect(off).toEqual([])
-})
+    expect([...new Set(found)]).toEqual([])
+  })
+}
 
 // A renderer that fits its drawing with a transform (database scales its content) draws its labels scaled: they are
 // measured in their own laid-out pixels, so a centred label stays centred at any scale.

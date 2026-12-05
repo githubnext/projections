@@ -128,6 +128,16 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'social-preview',
+    description: 'The repository social preview, brand/social-preview.png (dark) and brand/social-preview-light.png',
+    outputs: ['brand/social-preview.png', 'brand/social-preview-light.png'],
+    inputs: ['tools/scripts/social-preview.mjs', 'packages/renderers/sdk/vendor/fonts/projector-sans.woff2'],
+    generate: [npm('run', 'social-preview')],
+    check: {mode: 'script', commands: [npm('run', 'check:social-preview')]},
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'codicon-tokens',
     description: 'packages/host/vscode-ui/src/icons.generated.ts: the renderer icon tokens as codicons',
     outputs: ['packages/host/vscode-ui/src/icons.generated.ts'],

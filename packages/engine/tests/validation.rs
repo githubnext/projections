@@ -102,6 +102,87 @@ fn normalization_sorts_items_and_identity_claims_and_defaults_data() {
 }
 
 #[test]
+fn presence_is_kept_as_written_and_absent_is_checked() {
+    let canonical = |value: &Value| projections_engine::canonicalize(&accepts(value)).unwrap();
+    // Unreported, an extraction's canonical bytes (and so its digest) are as before presence existed.
+    let mut unreported = graph(json!([]), json!([]));
+    unreported["missingInputs"] = json!(["a.yml"]);
+    assert_eq!(
+        canonical(&unreported).0,
+        r#"{"entities":[],"missingInputs":["a.yml"],"protocolVersion":0,"relationships":[],"schema":"graph/v0"}"#
+    );
+    // Written, either value is kept, and each is a different digest from unreported.
+    let mut present = graph(json!([node("a")]), json!([]));
+    present["presence"] = json!("present");
+    assert_eq!(accepts(&present)["presence"], "present");
+    let mut empty = graph(json!([]), json!([]));
+    empty["presence"] = json!("present");
+    let mut absent = unreported.clone();
+    absent["presence"] = json!("absent");
+    assert_eq!(accepts(&absent)["presence"], "absent");
+    let digests = [&unreported, &empty, &absent].map(|value| canonical(value).1);
+    assert!(digests[0] != digests[1] && digests[1] != digests[2] && digests[0] != digests[2]);
+    // Only present or absent.
+    for value in [json!("missing"), json!(""), json!(null), json!(true)] {
+        let mut invalid = graph(json!([]), json!([]));
+        invalid["presence"] = value;
+        rejects(&invalid, "invalid-presence", "/x/presence");
+    }
+    // An absent extraction has no items and names what is missing.
+    let mut with_entity = absent.clone();
+    with_entity["entities"] = json!([node("a")]);
+    rejects(&with_entity, "absent-with-items", "/x/presence");
+    let mut with_relationship = absent.clone();
+    with_relationship["entities"] = json!([node("a"), node("b")]);
+    with_relationship["relationships"] = json!([edge("e", "a", "b")]);
+    rejects(&with_relationship, "absent-with-items", "/x/presence");
+    let mut nothing_missing = graph(json!([]), json!([]));
+    nothing_missing["presence"] = json!("absent");
+    rejects(&nothing_missing, "absent-without-missing-input", "/x/presence");
+    nothing_missing["missingInputs"] = json!([]);
+    rejects(&nothing_missing, "absent-without-missing-input", "/x/presence");
+}
+
+#[test]
+fn an_extraction_reads_its_subject_reported_or_inferred() {
+    use projections_engine::{Extraction, Presence};
+    let read = |value: &Value| Extraction::from_json(value, "").unwrap();
+    let mut missing = graph(json!([]), json!([]));
+    missing["missingInputs"] = json!(["b.yml", "a.yml"]);
+    let extraction = read(&missing);
+    assert_eq!(extraction.missing_inputs(), ["a.yml", "b.yml"]);
+    assert_eq!(extraction.presence(), None);
+    // Unreported: absent when it has no items and names missing inputs, present with items, else unknown.
+    assert_eq!(extraction.subject().to_json(), json!({"presence": "absent", "inferred": true}));
+    assert_eq!(
+        read(&graph(json!([node("a")]), json!([]))).subject().to_json(),
+        json!({"presence": "present", "inferred": true})
+    );
+    let mut items_and_missing = graph(json!([node("a"), node("b")]), json!([edge("e", "a", "b")]));
+    items_and_missing["missingInputs"] = json!(["a.yml"]);
+    assert_eq!(
+        read(&items_and_missing).subject().to_json(),
+        json!({"presence": "present", "inferred": true})
+    );
+    assert_eq!(
+        read(&graph(json!([]), json!([]))).subject().to_json(),
+        json!({"presence": "unknown", "inferred": false})
+    );
+    // Reported, it's taken as written.
+    let mut absent = missing.clone();
+    absent["presence"] = json!("absent");
+    assert_eq!(read(&absent).presence(), Some(Presence::Absent));
+    assert_eq!(read(&absent).subject().to_json(), json!({"presence": "absent", "inferred": false}));
+    let mut present = missing;
+    present["presence"] = json!("present");
+    assert_eq!(read(&present).presence(), Some(Presence::Present));
+    assert_eq!(
+        read(&present).subject().to_json(),
+        json!({"presence": "present", "inferred": false})
+    );
+}
+
+#[test]
 fn missing_inputs_are_distinct_paths_sorted_and_part_of_the_digest() {
     let mut value = graph(json!([]), json!([]));
     value["missingInputs"] = json!(["b/schema.prisma", "a/*.yaml"]);

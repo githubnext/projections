@@ -203,8 +203,31 @@ contents show as added." That only applies when a file, folder, or glob is
 absent; a file that exists but fails to read or parse still raises an error. On
 its own, `projections show` notes that there is nothing to display at that
 revision, and `projections check` still fails since a missing input at the
-checked revision indicates a broken definition. Custom extractors can opt into
-the same behavior by setting `missingInputs`.
+checked revision indicates a broken definition.
+
+Custom extractors get the same behavior from the helpers. Check whether the file
+the projection describes exists before reading it. If it doesn't, return no
+items:
+
+```python
+from projections import request, result
+
+if not request.subject_exists("flags.yaml"):
+    result()  # presence "absent", with flags.yaml in missingInputs
+else:
+    ...  # read flags.yaml and call result(entities=...) as before: presence "present"
+```
+
+In JavaScript the check is `request.subjectExists('flags.json')`, and
+`request.subjectMatches('flags/*.json')` (`subject_matches` in Python) checks a
+glob. Each call records the anchor in `missingInputs` when it's missing, and
+`result()` writes `presence`. The extraction is `absent` when none of the
+anchors you checked exists, and `present` otherwise. If an absent extraction
+returns items, the helper raises an error. Hosts can then tell "the revision has
+no `flags.yaml`" from "`flags.yaml` declares no flags" (see
+[presence](../contracts/extractions.md#presence)). Use these checks only for the
+files that make up the subject. A missing file whose absence leaves the subject
+in place belongs in `missingInputs` on its own.
 
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an

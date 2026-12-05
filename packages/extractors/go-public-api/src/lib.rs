@@ -146,7 +146,7 @@ mod tests {
                 stderr: String::new(),
             })
         });
-        let result = collect(&cx).map(|extraction| cx.finish(extraction));
+        let result = collect(&cx).and_then(|extraction| cx.finish(extraction));
         let directory = directory.lock().unwrap().clone();
         (result, directory)
     }

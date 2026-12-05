@@ -543,6 +543,11 @@ selectors' names and the items, for example:
 > `npm:@githubnext/projections-cli`: `presentation` never reaches `collection`
 > (presentation-never-reaches-collection).
 
+A missing row names the entity, its key and the table:
+
+> `workspace:@githubnext/projections-example` (`data.path` `packages/example`)
+> has no `layers` row (workspaces-depend-downward).
+
 #### Change impact
 
 A one-line change to a selector or a table can move many items in or out of a
@@ -975,10 +980,17 @@ rules:
 ```
 
 - `workspaces-depend-downward` passes today. Its lookups' `missing: violation`
-  also does what a separate `every-workspace-has-a-layer` rule did in the
-  survey: a workspace without a row is reported once, as a missing row, rather
-  than once per dependency or not at all. The root workspace is outside it, as
-  `checkLayers` excludes it today.
+  also enforces the tenth chosen rule, `every-workspace-has-a-layer`, which
+  therefore has no entry of its own: a workspace without a row is reported once,
+  under this rule, whether or not it has dependencies, rather than once per
+  dependency or not at all. The violation is keyed by the workspace alone, and
+  its message reads:
+
+  > `workspace:@githubnext/projections-example` (`data.path` `packages/example`)
+  > has no `layers` row (workspaces-depend-downward).
+
+  The root workspace is outside the rule, as `checkLayers` excludes it today.
+
 - `skins-depend-only-on-primitives` is the structural safeguard of the
   [host UI architecture proposal](host-ui-architecture.md), and the first rule
   we intend to enforce on Projections itself. It passes because no skin exists
@@ -1020,13 +1032,40 @@ so the file shows the migration's progress. A swap in the Inspector from
 `lucide-react` to `cmdk` would be a new, unexcepted violation; the same swap
 inside the core's budget would not, which is the trade a budget makes.
 
-The skin rule's tests, in `workspace-dependencies.rules.test.yaml`, cover a
-forbidden first-party target, an ignored external target and an empty skin:
+The tests, in `workspace-dependencies.rules.test.yaml`, cover a workspace
+without a layer row, and, for the skin rule, a forbidden first-party target, an
+ignored external target and an empty skin:
 
 ```yaml
 format: projections.rules-tests
 version: 0
 cases:
+  - name: a workspace without a layer row is reported once, even with no dependencies
+    rules: [workspaces-depend-downward]
+    extraction:
+      protocolVersion: 0
+      schema: graph/v0
+      entities:
+        - id: workspace:@githubnext/projections-example
+          kind: package
+          data: {name: '@githubnext/projections-example', path: packages/example}
+        - id: workspace:@githubnext/projections-engine
+          kind: package
+          data: {name: '@githubnext/projections-engine', path: packages/engine/js}
+        - id: workspace:@githubnext/projections-schemas
+          kind: package
+          data: {name: '@githubnext/projections-schemas', path: packages/schemas}
+      relationships:
+        - id: dependency:engine-schemas
+          kind: dependencies
+          from: workspace:@githubnext/projections-engine
+          to: workspace:@githubnext/projections-schemas
+    expect:
+      workspaces-depend-downward:
+        outcome: violation
+        violations:
+          - item: workspace:@githubnext/projections-example
+
   - name: a skin may depend on the primitives, but not on the headless core
     rules: [skins-depend-only-on-primitives]
     extraction:
@@ -1093,9 +1132,11 @@ cases:
       skins-depend-only-on-primitives: {outcome: pass, selected: 0}
 ```
 
-The first case is both the rule's counterexample and its witness: it judges two
-relationships and reports one. The other two pass with nothing selected, which
-is what they assert.
+The first case is both `workspaces-depend-downward`'s counterexample and its
+witness: it reports the workspace without a row, and judges the Engine's
+dependency on the schemas without reporting it. The second is the skin rule's
+counterexample and witness: it judges two relationships and reports one. The
+last two pass with nothing selected, which is what they assert.
 
 ### `self-topology.rules.yaml`
 

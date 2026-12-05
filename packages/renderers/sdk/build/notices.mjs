@@ -44,7 +44,7 @@ export function bundledPackages(moduleIds) {
     const query = unprefixed.indexOf('?')
     const file = query < 0 ? unprefixed : unprefixed.slice(0, query)
     const match = packageRoot.exec(file)
-    // Vendored data is attributed wherever it is, including inside an installed package (`@githubnext/projections`
+    // Vendored data is attributed wherever it is, including inside an installed package (`@githubnext/projections-sdk`
     // ships the SDK's `vendor/linguist` beside its bundles).
     const vendored = vendorRoot.exec(file)
     if (vendored && (!match || vendored[1].length > match[1].length) && existsSync(join(vendored[1], 'vendor.json'))) {

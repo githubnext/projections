@@ -4,7 +4,7 @@
 // network or paid calls: replace `summarize` with a call to your model.
 import {createHash} from 'node:crypto'
 import path from 'node:path'
-import {basis, generations} from '@githubnext/projections/extractor'
+import {basis, generations} from '@githubnext/projections-sdk/extractor'
 import {architecture, inputs, main, project, visit} from '../typescript-common/program.mjs'
 
 /** The system prompt. A change to it regenerates every summary, as a prompt change should. */

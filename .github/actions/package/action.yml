@@ -1,5 +1,5 @@
 name: Check the npm package
-description: Build @githubnext/projections and check it as it would be published, including a scaffolded custom renderer
+description: Build @githubnext/projections-sdk and check it as it would be published, including a scaffolded custom renderer
 inputs:
   workspace:
     description: Workspace path relative to the repository checkout

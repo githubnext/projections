@@ -12,7 +12,7 @@ const dryRun = z.boolean().default(false).describe('Report what would change; ch
 export function setupCommands(root: string) {
   const install = Cli.command({
     description:
-      'Build this checkout and install it for early access: the projections CLI linked onto PATH, the VS Code extension (this CLI inside) and @githubnext/projections packed for file: references',
+      'Build this checkout and install it for early access: the projections CLI linked onto PATH, the VS Code extension (this CLI inside) and @githubnext/projections-sdk packed for file: references',
     hint: `Run it again after git pull to update. The package is always ${TARBALL}; --project points a renderer package at it. Checks tools doctor first (exit 3 when a toolchain is missing).`,
     options: z.object({
       only: z
@@ -22,7 +22,7 @@ export function setupCommands(root: string) {
       project: z
         .string()
         .optional()
-        .describe("Also point this renderer package's @githubnext/projections at the tarball (file:) and npm install it there"),
+        .describe("Also point this renderer package's @githubnext/projections-sdk at the tarball (file:) and npm install it there"),
       binDir: z.string().optional().describe('Where to link projections (default ~/.local/bin)'),
       editor: z
         .enum(editors)

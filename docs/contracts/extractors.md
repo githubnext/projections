@@ -166,15 +166,15 @@ prepends `--require` pointing to a preload script unpacked into its cache (and
 when the command enables Node's permission model with `--permission`, grants
 read access to that directory; before Node 22.15 the hook also requires
 `--allow-worker`, otherwise the import resolves normally). The preload registers
-a resolve hook for a single specifier, `@githubnext/projections/extractor`,
+a resolve hook for a single specifier, `@githubnext/projections-sdk/extractor`,
 loading the module bundled with the runner ahead of any installed copy while
 leaving every other import untouched. Because ES modules don't search
 `NODE_PATH`, extractors in `.mjs`, `.js`, or `.ts` can import
 `{request, result}` without installing anything. Installing
-`@githubnext/projections` adds its TypeScript types and lets other runners such
-as `npx tsx` import it. Run `projections __node-require` to print the preload
-script's path when running an extractor by hand. Both the Python and Node
-modules share the same behavior and error messages, enforced by
+`@githubnext/projections-sdk` adds its TypeScript types and lets other runners
+such as `npx tsx` import it. Run `projections __node-require` to print the
+preload script's path when running an extractor by hand. Both the Python and
+Node modules share the same behavior and error messages, enforced by
 `packages/schemas/fixtures/extractor-helpers.json`.
 
 When a command starts with the bare program name `python3` or `python`, the

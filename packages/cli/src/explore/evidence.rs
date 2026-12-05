@@ -7,5 +7,7 @@ use std::path::Path;
 /// (relative to it), lacks the framework `extractor` needs, though its
 /// detection patterns `matched` (pattern, file).
 pub(super) fn lacking(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> bool {
-    super::django::excluded(extractor, root, files) || super::spring::excluded(extractor, root, files, matched)
+    super::django::excluded(extractor, root, files)
+        || super::spring::excluded(extractor, root, files, matched)
+        || super::terraform::excluded(extractor, root, files)
 }

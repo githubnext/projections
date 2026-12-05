@@ -416,6 +416,20 @@ export default defineConfig(
     rules: {'unicorn/prefer-dom-node-text-content': 'error'},
   },
   {
+    // A fixed sleep is too long on a fast machine and too short on a slow one (docs/maintainers/linting.md#rules-of-our-own).
+    files: ['**/*.{ts,tsx,js,mjs}'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          property: 'waitForTimeout',
+          message:
+            'Wait for what the test needs: expect(…).toPass / expect.poll, a web-first assertion, waitForFunction with a function, or an event.',
+        },
+      ],
+    },
+  },
+  {
     // Lifecycles are explicit state machines (docs/guides/state-machines.md). A warning here; npm run check:machines
     // fails when a file gains one over tools/scripts/check-machines/baseline.json.
     files: lifecycleFiles,

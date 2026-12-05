@@ -124,7 +124,9 @@ a plain job graph.
     "versionAttributes": [
       "ref",
       "uses",
-      "image"
+      "container",
+      "image",
+      "action"
     ]
   },
   "renderer": "github-actions",

@@ -1,6 +1,6 @@
 // The samples' basics: the extractor request and process protocol, IDs and paths.
 import path from 'node:path'
-import {readRequest, result} from '@githubnext/projections/extractor'
+import {readRequest, result} from '@githubnext/projections-sdk/extractor'
 
 export {readRequest}
 

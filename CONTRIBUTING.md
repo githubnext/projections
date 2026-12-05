@@ -10,7 +10,7 @@ private repositories, machine-specific paths, or credentials.
 Anything that ships, or that shipped code depends on, lives under `packages/`.
 That includes the CLI, Engine, schemas, comparators, extractors, renderers, the
 host (`packages/host/core`, its VS Code UI `packages/host/vscode-ui`, and the
-Inspector `packages/host/inspector`), `@githubnext/projections`
+Inspector `packages/host/inspector`), `@githubnext/projections-sdk`
 (`packages/sdk`), the VS Code extension, the GitHub Action's scripts, and the
 agent integrations.
 
@@ -267,10 +267,10 @@ the workflow's gating and every case. A rules change runs everything.
 To run everything on a pull request, add the `ci:full` label, then push or
 re-run the workflow so the plan sees it (**Run workflow** runs everything too).
 
-`ci-ok` is the single required check. It passes when `changes` succeeds and
-every other job either passes or is skipped by the plan; any failed, cancelled,
-or timed-out job fails it. `dollarlint` runs on every change, outside the plan;
-see below.
+`ci-ok`, the single required check, passes when `changes` succeeds and every
+other job passes or is skipped by the plan. A merge group in the
+[merge queue](docs/maintainers/ci-plan.md#the-merge-queue) runs the `queue` jobs
+alone, a fast subset. `dollarlint` runs on every change, outside the plan.
 
 ### Schemas for data files
 
@@ -304,7 +304,7 @@ packages/
   comparators/   the default comparator, the comparator rules interpreter and its sandboxed runtime, and the API compatibility and runtime policy rules
   extractors/    one Rust crate per built-in extractor, with shared support, the catalog and helpers
   renderers/     one package per built-in renderer (sandboxed frame bundles) and renderers/sdk for authors
-  sdk/           @githubnext/projections, the one package renderer and extractor authors install
+  sdk/           @githubnext/projections-sdk, the one package renderer and extractor authors install
   host/core/     the browser host: renderer frames, playback, selection, in-browser comparison, table and text views
   host/vscode-ui/  the host's optional VS Code UI (VSCode Elements, codicons, VS Code's theme variables)
   host/inspector/  the Inspector UI, a mountable package (its assets are embedded in the CLI)
@@ -355,6 +355,8 @@ Every change must uphold these rules (you can print them anytime with
 - Lifecycles in the hosts and integrations are modeled as explicit state
   machines (`packages/machine`), each backed by an `explore` test;
   `npm run check:machines` keeps implicit state from creeping back in.
+- Recorded debt only steps down: a ceiling above what the code has fails
+  ([recorded debt](docs/maintainers/linting.md#recorded-debt)).
 - Generated files are never edited by hand; update their sources and regenerate
   with `npm run tools -- generated`.
 - JSON Schemas evolve strictly additively within a major version.
@@ -527,9 +529,9 @@ The versioned [contracts](docs/contracts.md) define our wire formats. Their JSON
 Schemas only evolve additively within a major version, and each release
 publishes them to their own host (see
 [schema publishing](docs/maintainers/schema-publishing.md)). Our single npm
-package, `@githubnext/projections` (`packages/sdk/`), bundles the renderer SDK,
-kit, testing, and schemas workspaces for renderer authors; every other workspace
-stays private (see [Packages](docs/contracts/packages.md) and
+package, `@githubnext/projections-sdk` (`packages/sdk/`), bundles the renderer
+SDK, kit, testing, and schemas workspaces for renderer authors; every other
+workspace stays private (see [Packages](docs/contracts/packages.md) and
 [npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change its
 exports, run `npm run build` and `npm run check:pack --workspace packages/sdk`.
 

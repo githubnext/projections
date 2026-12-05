@@ -1,5 +1,5 @@
 // The extractor helpers agree: each case of packages/schemas/fixtures/extractor-helpers.json runs through the Python
-// module, as the runner gives it (on PYTHONPATH), and through @githubnext/projections/extractor, as the runner gives it
+// module, as the runner gives it (on PYTHONPATH), and through @githubnext/projections-sdk/extractor, as the runner gives it
 // (preloaded into `node`), and both give the expected values, extraction or message.
 import assert from 'node:assert/strict'
 import {execFileSync, spawnSync} from 'node:child_process'
@@ -30,8 +30,29 @@ const helpers = {
   ],
 }
 
+/** A case's `files`, written to a fresh directory that becomes its request's `repository.root`. */
+function revision(testCase) {
+  if (!testCase.files) return testCase
+  const root = mkdtempSync(join(tmpdir(), 'projections-subject-'))
+  for (const name of testCase.files) {
+    mkdirSync(join(root, name, '..'), {recursive: true})
+    writeFileSync(join(root, name), '')
+  }
+  const stdin = {...testCase.stdin, repository: {...testCase.stdin.repository, root}}
+  return {...testCase, stdin, root}
+}
+
 /** What a helper did with a case: `{value}`, its output, or `{error}`, its message. */
-function run(helper, testCase) {
+function run(helper, given) {
+  const testCase = revision(given)
+  try {
+    return attempt(helper, testCase)
+  } finally {
+    if (testCase.root) rmSync(testCase.root, {recursive: true, force: true})
+  }
+}
+
+function attempt(helper, testCase) {
   const [program, argv, variables] = helpers[helper](JSON.stringify(testCase))
   const input = testCase.stdinText ?? JSON.stringify(testCase.stdin)
   const outcome = spawnSync(program, argv, {input, encoding: 'utf8', env: {...environment, ...variables}})

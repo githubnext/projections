@@ -11,9 +11,17 @@ import {
 } from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls} from '@githubnext/projections-renderer-sdk/protocol'
-import {actionPart, attributeChanges, boundaryKinds, infrastructureStatus, plannedAction, resourceType} from './infrastructure/resources.js'
+import {
+  actionPart,
+  attributeChanges,
+  boundaryKinds,
+  infrastructureStatus,
+  plannedAction,
+  presentsPlan,
+  resourceType,
+} from './infrastructure/resources.js'
 import {dependents} from './infrastructure/dependents.js'
-import {planFacts} from './infrastructure/facts.js'
+import {infrastructureFacts} from './infrastructure/facts.js'
 import {DependencyGraph} from './dependencies/view.js'
 import {dependencyContext} from './dependencies/scope.js'
 import {ArchitectureRenderer} from './architecture/view.js'
@@ -24,14 +32,18 @@ import {FactGraph} from './fact-graph.js'
 import {unknownIconFacts} from './facts.js'
 
 /**
- * Resources, data sources and their boundaries, in the infrastructure's words; containment is drawn as boundaries, and a
- * kind drawn only as boundaries round others is no figure either (see `boundaryNouns`).
+ * Resources, data sources and their boundaries, in the infrastructure's words, with the variables, outputs and locals
+ * a module's configuration declares; containment is drawn as boundaries, and a kind drawn only as boundaries round
+ * others is no figure either (see `boundaryNouns`).
  */
 const infrastructureNouns = {
   resource: {singular: 'resource', plural: 'resources'},
   'data-source': {singular: 'data source', plural: 'data sources'},
   module: {singular: 'module', plural: 'modules'},
   'resource-group': {singular: 'resource group', plural: 'resource groups'},
+  variable: {singular: 'variable', plural: 'variables'},
+  output: {singular: 'output', plural: 'outputs'},
+  local: {singular: 'local value', plural: 'local values'},
   contains: false,
 } satisfies SummaryNouns
 
@@ -50,11 +62,14 @@ const infrastructureControls = defineControls([
  * Infrastructure as a resource graph: resource types as the kind line,
  * modules, resource groups and parent resources as boundaries, and each
  * change worded as its planned action (Create, Update in place, Replace,
- * Destroy). Selecting a resource brings forward everything that depends on it.
+ * Destroy), or as a plain change when the graph is what configuration
+ * declares rather than a plan (see `presentsPlan`). Selecting a resource
+ * brings forward everything that depends on it.
  */
 function InfrastructureRenderer(props: RendererProps) {
   const {model, comparing, selectedId, declareControls} = props
   useEffect(() => declareControls(infrastructureControls), [declareControls])
+  const planned = useMemo(() => presentsPlan(model), [model])
   // One revision: the pending action is part of what the revision describes.
   const kindLine = useMemo(
     () => (entity: Entity) => {
@@ -91,7 +106,7 @@ function InfrastructureRenderer(props: RendererProps) {
         {...props}
         compound={boundaryKinds}
         kindLine={kindLine}
-        describeStatus={comparing ? infrastructureStatus : undefined}
+        describeStatus={comparing && planned ? infrastructureStatus : undefined}
         {...(props.controls.dependents === false ? {} : {focus})}
       />
     </div>
@@ -111,12 +126,13 @@ function GraphRenderer(props: RendererProps<typeof accepts>) {
 }
 
 /**
- * The summary bar's facts, by renderer: an infrastructure plan's actions (`2 to add`, `1 to replace`), and a dependency
+ * The summary bar's facts, by renderer: an infrastructure plan's actions (`2 to add`, `1 to replace`; none for what
+ * configuration declares, see `presentsPlan`), and a dependency
  * graph's upgrades and downgrades by bump with the direct dependencies that changed. The other graphs' kind counts say
  * everything their diff marks; they warn only of cards whose **Icon** field names an icon they don't draw.
  */
 function graphFacts({model, rendererName, controls}: SummaryFactContext) {
-  if (rendererName === 'infrastructure') return planFacts(model)
+  if (rendererName === 'infrastructure') return infrastructureFacts(model)
   if (rendererName === 'dependencies') return dependencyFacts(model)
   return unknownIconFacts(model, controls.icon)
 }

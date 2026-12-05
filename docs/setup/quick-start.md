@@ -58,8 +58,9 @@ projections along with why each one fits—workspace dependencies if it finds
 package manifests, a database schema if it spots a Prisma schema or a Rails
 `db/schema.rb`, Rails routes, your GitHub Actions job graph, and so on.
 
-Next, test those candidates against real history by sweeping the last 20 merges
-into your branch (or your most recent commits if you squash or rebase):
+Next, test those candidates against real history by sweeping the last 20 changes
+into your branch (its first-parent history, so each merge or squash merge is one
+change):
 
 ```sh
 projections explore --sweep
@@ -75,7 +76,15 @@ moves versions, transitive lockfile entries included, doesn't count. Neither
 changes what a projection extracts or draws, only how the sweep ranks it. Pass
 `--json` if you want structured output for scripts or tools.
 
-In a busy repository, the last 20 merges might cover only a few hours, so every
+A monorepo can hold dozens of projects. Where a projection can show them all in
+one picture, explore proposes it once: your TypeScript packages' public APIs are
+one candidate. Where it reads one project at a time (a .NET project, a Rust
+crate, a Spring Boot application), the sweep tries the five projects your swept
+changes touched most, counted from Git without extracting anything, and lists
+the rest as not swept along with those counts. Pass `--all` to sweep every
+candidate, or `-p <id>` to sweep the ones you name.
+
+In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
 `projections explore --sweep --since 30d` sweeps 20 changes spaced evenly across
 the last 30 days (or pass a date, like `--since 2026-11-01`).
@@ -84,6 +93,13 @@ the last 30 days (or pass a date, like `--since 2026-11-01`).
 Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until
 you pass `--trust`. Review what those extractors run before trusting them.
+
+TypeScript projections use your repository's installed packages. With `--trust`,
+a merge whose JavaScript lockfile differs from your working tree's gets its own
+packages, installed in a workspace with scripts disabled; a merge whose lockfile
+matches borrows yours. Without `--trust`, every merge borrows yours, so one that
+imports a package you no longer install can fail to compile (see
+[Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 ## Step 3: Adopt the useful ones
 
@@ -95,8 +111,18 @@ projections adopt prisma-schema workspace-dependencies
 
 Adopting writes each projection's definition into `.github/projections/` and
 bookmarks the pull requests where it showed the most change, so your team can
-revisit them later with `projections bookmark run`. It never overwrites existing
+revisit them later with `projections bookmark run`. It skips any change too
+large to read, such as one that changed more than 200 items, bookmarks the next
+one instead, and says which it skipped and why. It never overwrites existing
 files, and you can commit the definitions whenever you're ready.
+
+To find those pull requests, `adopt` reuses what the latest
+`projections explore --sweep` found, as long as it swept the same changes with
+the same definitions and the same version of the CLI, so adopting right after
+sweeping doesn't sweep again. Projections whose extractors depend on your
+toolchain or environment, not just the repository's files, are always swept. It
+sweeps only what doesn't match (a projection whose definition changed, or
+changes the sweep didn't cover) and says what it reused.
 
 To inspect an adopted projection interactively in the Projections viewer, run:
 

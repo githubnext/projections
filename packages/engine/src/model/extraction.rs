@@ -1,4 +1,5 @@
 use super::{Collection, Fields, Number};
+use crate::presence::{Presence, Side};
 use crate::volatility::Declaration;
 
 /// How sure an extractor is of an item.
@@ -126,6 +127,8 @@ pub struct Extraction {
     pub(crate) schema: &'static str,
     pub(crate) vocabularies: Vec<&'static str>,
     pub(crate) missing_inputs: Vec<String>,
+    /// Whether its subject exists, as written; `None` when it isn't reported.
+    pub(crate) presence: Option<Presence>,
     pub(crate) volatile: Vec<Declaration>,
     pub(crate) entities: Vec<Entity>,
     pub(crate) relationships: Vec<Relationship>,
@@ -140,6 +143,22 @@ impl Extraction {
     /// The vocabularies it declares.
     pub fn vocabularies(&self) -> &[&'static str] {
         &self.vocabularies
+    }
+
+    /// Its `presence`, as written; `None` when it doesn't report it.
+    pub fn presence(&self) -> Option<Presence> {
+        self.presence
+    }
+
+    /// The declared inputs it lacks, in canonical order.
+    pub fn missing_inputs(&self) -> &[String] {
+        &self.missing_inputs
+    }
+
+    /// Its subject's presence, reported or inferred ([`crate::presence::side`]).
+    pub fn subject(&self) -> Side {
+        let items = !self.entities.is_empty() || !self.relationships.is_empty();
+        crate::presence::side(self.presence, !self.missing_inputs.is_empty(), items)
     }
 
     /// The volatile declarations, normalized and sorted.

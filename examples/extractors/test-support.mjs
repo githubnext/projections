@@ -10,7 +10,7 @@ import {createNativeEngine} from '@githubnext/projections-engine/native'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const engine = createNativeEngine()
 
-/** What the runner preloads into an extractor run with `node`: `@githubnext/projections/extractor`, with nothing installed. */
+/** What the runner preloads into an extractor run with `node`: `@githubnext/projections-sdk/extractor`, with nothing installed. */
 const preload = path.join(here, '../../packages/cli/node/register.cjs')
 
 /** A working checkout with `typescript` installed: this workspace. */

@@ -15,7 +15,7 @@ fn fixtures() -> PathBuf {
 fn extract(root: &Path, inputs: Value) -> anyhow::Result<Value> {
     let root = root.canonicalize().unwrap();
     let definition = json!({"id": "agentic-workflows", "extractor": "github-agentic-workflows", "inputs": inputs});
-    collect(&testing::context(&root, definition))
+    testing::extract(&testing::context(&root, definition), collect)
 }
 
 /// The Engine accepts the extraction: identities, endpoints, vocabulary and domain rules.
@@ -198,4 +198,21 @@ fn unknown_and_renamed_fields_are_reported_and_extraction_is_deterministic() {
         changed["unrecognizedValues"][0],
         json!({"field": "hologram", "value": {"limit": 2}})
     );
+}
+
+#[test]
+fn a_revision_without_workflows_is_absent_and_names_the_globs_that_select_none() {
+    // The fixtures directory has no `.github/workflows`: a revision before the first workflow was added.
+    let absent = extract(&fixtures(), json!({})).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert_eq!(absent["entities"], json!([]));
+    assert_eq!(absent["missingInputs"], json!([".github/workflows/*.md"]));
+    normalize(&absent);
+    // With some workflows, a glob that selects none is named but the workflows are present.
+    let root = fixtures().join("docs-bot/after");
+    let partial = extract(&root, json!({"paths": [".github/workflows/*.md", "agents/*.md"]})).unwrap();
+    assert_eq!(partial["presence"], "present");
+    assert_eq!(partial["missingInputs"], json!(["agents/*.md"]));
+    assert!(!partial["entities"].as_array().unwrap().is_empty());
+    assert!(extract(&root, json!({"paths": []})).is_err());
 }

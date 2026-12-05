@@ -9,14 +9,27 @@ use anyhow::{Context, Result};
 pub use named::adoptable;
 use serde_json::{Value, json};
 use std::path::Path;
+pub(crate) use typescript::tsconfig::jsonc;
 
 mod authored;
+mod azure;
+pub mod cap;
 mod django;
 mod dotnet;
+mod efcore;
 mod evidence;
+mod go;
+mod ids;
 mod named;
+mod needs;
+mod nestjs;
+mod openapi;
+mod python;
 mod rust;
+mod scip;
 mod spring;
+mod templates;
+mod terraform;
 mod tetragon;
 mod typescript;
 mod vendored;
@@ -120,9 +133,16 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         prefix => path.strip_prefix(&format!("{prefix}/")).unwrap_or(path).to_owned(),
     };
     let listed: Vec<String> = listed.iter().map(project).collect();
-    let marked: std::collections::BTreeSet<String> = marked.iter().map(project).collect();
+    let vendored: std::collections::BTreeSet<String> = marked.vendored.iter().map(project).collect();
+    let marked: std::collections::BTreeSet<String> = marked.all().iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
-    let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
+    // A built-in's subject may be generated (a schema dump, a lockfile, a migration snapshot), so detection skips only
+    // vendored files; a projection of the whole repository, and the rest of discovery, skip generated ones too.
+    let subjects: Vec<String> = listed.iter().filter(|file| !vendored.contains(*file)).cloned().collect();
+    let files: Vec<String> = listed.iter().filter(|file| !marked.contains(*file)).cloned().collect();
+    // A scaffolding template's files describe projects that don't exist yet, whichever list detection reads.
+    let subjects = templates::without(&crate::project::directory(root), subjects);
+    let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
     let mut specific = Vec::new();
@@ -137,7 +157,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .map(|pattern| Ok((pattern.as_str().unwrap_or_default(), glob(pattern.as_str().unwrap_or_default())?)))
             .collect::<Result<Vec<_>>>()?;
         // Every file any pattern matches, each under the first pattern that matched.
-        let matched: Vec<(&str, &String)> = files
+        let detectable = vendored::detectable(generic(&patterns), &files, &subjects);
+        let matched: Vec<(&str, &String)> = detectable
             .iter()
             .filter_map(|file| {
                 matchers
@@ -147,6 +168,9 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             })
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
         };
@@ -155,15 +179,28 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         }
         if id == typescript::EXTRACTOR {
-            specific.extend(typescript::candidates(root, descriptor, &files, &authored, pattern, matched.len()));
+            specific.extend(typescript::candidates(
+                root,
+                descriptor,
+                &files,
+                &listed,
+                &authored,
+                pattern,
+                matched.len(),
+            ));
             continue;
         }
         if let Some(input) = extractors::per_file_input(id) {
-            specific.extend(per_file(descriptor, input, &matched, &authored));
+            let mut found = per_file(descriptor, input, &matched, &authored);
+            scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
+            specific.extend(found);
             continue;
         }
-        if let Some(found) =
-            dotnet::candidates(descriptor, &matched, &files, &authored).or_else(|| rust::candidates(root, descriptor, &files, &authored))
+        if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
+            .or_else(|| rust::candidates(root, descriptor, &files, &authored))
+            .or_else(|| go::candidates(descriptor, &matched, &authored))
+            .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
+            .or_else(|| python::candidates(descriptor, &matched, &authored))
         {
             specific.extend(found);
             continue;
@@ -174,7 +211,20 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             "examples": matched.iter().take(EXAMPLES).map(|(_, file)| file).collect::<Vec<_>>(),
         });
         let mut definition = descriptor["template"].clone();
-        spring::name_project(&mut definition, id, root, &files, &matched);
+        rust::locate_workspace(&mut definition, id, root, &files);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        // Inputs only the project's own files can name, in place of the template's placeholders, or the
+        // configuration the proposal needs when they can't.
+        let configuration = [
+            spring::prepare(&mut definition, id, root, &files, &matched),
+            django::prepare(&mut definition, id, root, &files),
+            terraform::prepare(&mut definition, id, root, &files),
+            azure::prepare(&mut definition, id, root, &matched),
+        ]
+        .concat();
+        if !configuration.is_empty() {
+            needs.get_or_insert_with(Vec::new).extend(configuration);
+        }
         if generic(&patterns) && !marked.is_empty() {
             basis["skipped"] = json!(marked.len());
             if descriptor["inputs"].get("exclude").is_some() && !exclusions.is_empty() {
@@ -185,7 +235,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .iter()
             .find(|item| item["extractor"] == id || item["id"] == id)
             .and_then(|item| item["id"].as_str());
-        let candidate = candidate(descriptor, id, basis, adopted, definition);
+        let mut candidate = candidate(descriptor, id, basis, adopted, definition);
+        if let Some(needs) = needs {
+            candidate["needs"] = json!(needs);
+        }
         if generic(&patterns) {
             general.push(candidate);
         } else {
@@ -193,8 +246,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
     }
     specific.extend(general);
+    let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    needs::toolchains(root, &mut specific);
     Ok(specific)
 }
 
@@ -311,13 +366,22 @@ pub fn text(candidates: &[Value]) -> String {
         if let Some(adopted) = candidate["adopted"].as_str() {
             notes.push(format!("adopted as {adopted}"));
         }
+        notes.extend(
+            candidate["basis"]["packages"]
+                .as_array()
+                .map(|packages| format!("{} packages in one picture", packages.len())),
+        );
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }
         for need in candidate["needs"].as_array().into_iter().flatten() {
             notes.push(format!(
                 "needs {}: {}",
-                if need["kind"] == "install" { "an install" } else { "configuration" },
+                match need["kind"].as_str() {
+                    Some("install") => "an install",
+                    Some("build") => "a build",
+                    _ => "configuration",
+                },
                 need["message"].as_str().unwrap_or_default()
             ));
         }
@@ -335,19 +399,22 @@ pub fn text(candidates: &[Value]) -> String {
     }
     for (extractor, count) in hidden {
         text.push_str(&format!(
-            "  …and {count} more {extractor} candidates, one per file: projections explore --list --json lists them\n"
+            "  …and {count} more {extractor} candidates, one per project or file: projections explore --list --json lists them\n"
         ));
     }
+    text.push_str(&cap::hint(candidates));
     text.push_str("\nTry them on recent changes: projections explore --sweep. Keep the useful ones: projections adopt <id>...\n");
     text
 }
 
-/// The trial definitions for `candidates` that aren't adopted yet.
+/// The trial definitions for `candidates` that aren't adopted yet, each valid: an invalid one is left out rather than
+/// failing the others.
 pub fn trials(candidates: &[Value]) -> Vec<Value> {
     candidates
         .iter()
         .filter(|candidate| candidate["adopted"].is_null())
         .map(|candidate| candidate["definition"].clone())
+        .filter(|definition| crate::artifact::validate_definition(definition).is_ok())
         .collect()
 }
 
@@ -362,6 +429,43 @@ mod tests {
         assert!(ignored(".github/projections/map/renderer/tsconfig.json"));
         assert!(!ignored("infra/main.tf"));
         assert!(!ignored("contest/main.tf"));
+    }
+
+    #[test]
+    fn a_committed_scip_index_is_proposed_to_be_read_not_indexed_again() {
+        let catalog = extractors::catalog();
+        let descriptor = catalog["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|descriptor| descriptor["id"] == "scip-file-references")
+            .unwrap();
+        let input = extractors::per_file_input("scip-file-references").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        // An index of src/app.ts, src/lib.ts and src/main.ts, committed beside them in a package.
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/scip-file-references/tests/fixtures/scip-typescript/index.scip");
+        std::fs::create_dir_all(root.path().join("packages/web")).unwrap();
+        std::fs::copy(fixture, root.path().join("packages/web/index.scip")).unwrap();
+        let files: Vec<String> = ["index.scip", "src/app.ts", "src/lib.ts", "src/main.ts"]
+            .iter()
+            .map(|file| format!("packages/web/{file}"))
+            .collect();
+        let index = "packages/web/index.scip".to_owned();
+        let mut found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        scip::locate_roots(root.path(), "scip-file-references", &mut found, &files, |_| true);
+        assert_eq!(found[0]["id"], "scip-file-references-index");
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"index": "packages/web/index.scip", "root": "packages/web"})
+        );
+        assert_eq!(found[0]["requiresTrust"], false);
+        assert!(found[0].get("needs").is_none(), "{}", found[0]);
+        // Documents that aren't under the index's directory or any above it: the root is the user's to set.
+        let mut found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        scip::locate_roots(root.path(), "scip-file-references", &mut found, &files[..1], |_| true);
+        assert_eq!(found[0]["needs"][0]["kind"], "configuration");
+        assert!(found[0]["definition"]["inputs"].get("root").is_none());
     }
 
     #[test]

@@ -321,7 +321,9 @@ highlighting scope, affordances inside their unit, a host-drawn legend, no
 horizontal overflow at phone width and the selection round trip. They measure
 the renderer document through a probe the runner injects only in fixtures mode.
 `?view=stage` is a bare stage for tests (`window.projectionsStage`), which
-`projections check` mounts in a headless page; see the testing package.
+`projections check` mounts in a headless page; see the testing package. The
+frames its check runs load share their graph layouts through the probe, so a
+picture many checks inspect is laid out once.
 
 ## Browser assets
 

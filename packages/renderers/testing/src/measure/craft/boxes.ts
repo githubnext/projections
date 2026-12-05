@@ -16,7 +16,7 @@ const noValues = '.pk-status-tab, .pk-status-part, .badge, svg, [role="status"]'
 const changeHue = (family: string | undefined) => family !== undefined && family !== 'accent'
 
 /** Whether an element draws a frame of its own around text: an edge on all four sides, or a rounded fill unlike its parent's. */
-function frameOf(element: HTMLElement, style: CSSStyleDeclaration): 'bordered' | 'filled' | undefined {
+export function frameOf(element: HTMLElement, style: CSSStyleDeclaration): 'bordered' | 'filled' | undefined {
   const sides = ['top', 'right', 'bottom', 'left'] as const
   const edged = sides.every(
     side =>
@@ -99,4 +99,39 @@ export function touching(boxes: readonly Box[]): {a: string; b: string; gap: num
     }
   }
   return pairs
+}
+
+/**
+ * The boxes that sit nearer than a hairline to the inside of the unit's frame, or cross it: a chip flush against a
+ * card's border. Only a unit that frames itself (`frameOf`) and is taller than a pill has an inside to keep clear.
+ */
+export function edgeTouching(unit: Element, boxes: readonly Box[]): {box: string; side: string; gap: number}[] {
+  if (!(unit instanceof HTMLElement)) return []
+  const style = getComputedStyle(unit)
+  const rect = unit.getBoundingClientRect()
+  // The rectangles are drawn, scaled with any zoomed or fitted canvas around the unit; its computed lengths aren't.
+  const scale = unit.offsetWidth > 0 ? rect.width / unit.offsetWidth : 1
+  const length = (value: string) => px(value) * scale
+  if (!frameOf(unit, style) || rect.height <= length(style.fontSize) * 2.6) return []
+  const inside = {
+    top: rect.top + length(style.borderTopWidth),
+    right: rect.right - length(style.borderRightWidth),
+    bottom: rect.bottom - length(style.borderBottomWidth),
+    left: rect.left + length(style.borderLeftWidth),
+  }
+  const found: {box: string; side: string; gap: number}[] = []
+  for (const {element, rect: box, highlight} of boxes) {
+    if (highlight) continue
+    // Scrolled out of the card, or drawn outside it on purpose: not inside its frame at all.
+    if (box.right <= inside.left || box.left >= inside.right || box.bottom <= inside.top || box.top >= inside.bottom) continue
+    const gaps = {
+      top: box.top - inside.top,
+      right: inside.right - box.right,
+      bottom: inside.bottom - box.bottom,
+      left: box.left - inside.left,
+    }
+    const nearest = Object.entries(gaps).toSorted((a, b) => a[1] - b[1])[0]
+    if (nearest && nearest[1] < touchingGap) found.push({box: describe(element), side: nearest[0], gap: Math.round(nearest[1] * 10) / 10})
+  }
+  return found
 }

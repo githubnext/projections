@@ -191,30 +191,41 @@ adopt.
    Nothing runs.
 2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json`,
    runs each candidate, and every projection already defined, on the last 20
-   merges into this branch (else commits; `--last N`), with the working
+   changes into this branch (its first-parent commits, each merge or squash
+   one change; `--last N`), with the working
    tree's definitions. The tool summarizes it per projection; the command's
    result lists the `changes` (pull request `number`, `title`, `before`,
-   `after`), each projection's row (`status` `ready`, or `trust` when it runs
-   repository code and needs `--trust`: ask before passing it), and a cell
-   per projection and change (`status` `changed`, `unchanged` or `failed`,
-   with `changes`, `steps` and `counts` by kind). Ready rows come best first,
+   `after`), each projection's row (`status` `ready`; `trust` when it runs
+   repository code and needs `--trust`: ask before passing it; or `timedOut`
+   when its extraction timed out on 3 consecutive revisions, so the sweep
+   skipped the rest and says how many in `skipped`), and a cell per
+   projection and change (`status` `changed`, `unchanged` or `failed`, with
+   `changes`, `steps` and `counts` by kind; a failed cell marked `skipped`
+   was never extracted). A timed-out projection isn't quiet: it showed
+   nothing because it never finished, so raise its `execution.timeoutMs` or
+   leave it out. Ready rows come best first,
    each with its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never, or only on bot changes) or `unknown` (fewer than
-   four changes swept). A cell marked `versionOnly` changed only versions (a
-   dependency or action bump, or a lockfile update that only moved transitive
-   packages) and doesn't count as a change. Only a projection whose definition
-   lists its version attributes in `presentation.versionAttributes` can be
-   version-only; explore fills it in for the built-in dependency and GitHub
-   Actions projections. A custom projection whose versions are what it shows
-   leaves it out and always counts them. A
-   change marked `bot` (Renovate, Dependabot, a release bot; `botChanges`
-   counts them) counts a quarter as much. Both affect only the ranking, never
-   extractions, comparisons or pictures. On a busy repository, the last 20 merges may span only hours, leaving every
+   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
+   four changes swept), `partial` (failed on some changes, so not judged) or
+   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   A cell marked `versionOnly` changed only versions (a dependency or action
+   bump, or a lockfile update that only moved transitive packages) and doesn't
+   count as a change. Only a projection whose definition lists its version
+   attributes in `presentation.versionAttributes` can be version-only; explore
+   fills it in for the built-in dependency and GitHub Actions projections. A
+   custom projection whose versions are what it shows leaves it out and always
+   counts them. A change marked `bot` (Renovate, Dependabot, a release bot;
+   `botChanges` counts them) counts a quarter as much. Both affect only the
+   ranking, never extractions, comparisons or pictures. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
-   `-p ID` limits it.
+   `-p ID` limits it. Of the candidates proposed once per project (a .NET
+   project, a Rust crate), the command tries the 5 per extractor whose files
+   the swept changes touched most and lists the rest in `notSwept` with that
+   count (`touched`); `--all` sweeps them all. A candidate with
+   `basis.packages` shows those TypeScript packages in one picture.
 3. **Report.** Tell the person, per projection, on which pull requests it
    changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
    something characteristic of this codebase (see "Aim for recognition" above)
@@ -234,7 +245,8 @@ adopt.
 5. **Adopt** what they chose: the `adopt` tool, or `projections adopt
    <id>... --dry-run`, previews the files, then `projections adopt <id>...`
    writes each definition (never over a file) and bookmarks the pull requests
-   it changed most on; `projections bookmark run` replays them.
+   it changed most on, passing over any too large to read (its `skipped` says
+   which and why); `projections bookmark run` replays them.
 6. **Show** them each adopted projection in the viewer ([Show the
    person](#show-the-person)) on the pull request it says the most about (a
    bookmark adopt wrote, as the choice `bookmark:<id>`; `projections bookmark
@@ -444,9 +456,14 @@ for another commit installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ. `projections prepare --trust`
-runs the steps in the working tree; `projections doctor` shows what is
-prepared.
+labelled approximate when the lockfiles differ, except that an extractor Node or
+Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
+own packages when its JavaScript lockfile differs: with `--trust`, the runner
+installs them with scripts disabled (`npm ci --ignore-scripts` or the package
+manager's equivalent), and a failed install is a limitation that borrows the
+working tree's instead. Declare prepare steps when the install needs its
+scripts or a build. `projections prepare --trust` runs the steps in the working
+tree; `projections doctor` shows what is prepared.
 
 ```json
 {"protocolVersion": 0, "schema": "graph/v0",
@@ -470,7 +487,8 @@ in the examined revision, `request.checkout` where its dependencies are,
 files in the revision, project-relative), and
 `result(entities=..., relationships=...)` writes the extraction, items as lists
 with an `id` or as dicts keyed by ID, sorted, `graph/v0` unless
-`schema="..."`, with optional `metadata`, `volatile` and `missing_inputs`:
+`schema="..."`, with optional `metadata`, `volatile`, `presence` and
+`missing_inputs`:
 
 ```python
 from projections import request, result
@@ -481,20 +499,30 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections/extractor` (nothing to
-install; install the `@githubnext/projections` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
+install; install the `@githubnext/projections-sdk` package only for its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
 `missingInputs`:
 
 ```js
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 result({entities: {'service:payments': {kind: 'service', label: 'Payments'}}})
 ```
 
-In other languages, write the JSON above.
+When what the projection describes may not exist at a revision (a workflow,
+a manifest the revision predates), check it before reading it:
+`request.subject_exists("flags.yaml")` in Python,
+`request.subjectExists('flags.json')` in JavaScript, or `subject_matches` /
+`subjectMatches` for a glob. If none of the anchors you checked exists, return
+no items. `result()` then writes `presence: "absent"` with the path in
+`missingInputs`, and hosts show the subject as added or removed rather than
+empty. Don't fail, and don't return a bare empty extraction.
+
+In other languages, write the JSON above, with `"presence": "absent"` and the
+missing path in `missingInputs` when the subject doesn't exist.
 
 {{schemas}}
 
@@ -549,7 +577,7 @@ In other languages, write the JSON above.
   a model upgrade should count, the pinned model ID (`model`, verbatim). Never
   seeds, timestamps or credentials. Equal bases make a rewording unchanged;
   a moved part makes the item modified, saying which part. In JavaScript,
-  `basis()` and `generations()` from `@githubnext/projections/extractor` hash
+  `basis()` and `generations()` from `@githubnext/projections-sdk/extractor` hash
   the basis and reuse the generation store's text for an equal one, so reruns
   are identical. Such an extractor needs `execution.network`, its credential
   variables in `execution.environment`, `--trust`, and `environmental`
@@ -584,9 +612,9 @@ view, with a notice.
 ## Custom renderer
 
 A custom renderer is web development: an npm package in `<id>/renderer/`
-written in TypeScript and React with one dependency, `@githubnext/projections`.
+written in TypeScript and React with one dependency, `@githubnext/projections-sdk`.
 Build on the renderer kit (the shell, comparison model, step timeline, layout
-and status components the built-in renderers use): `@githubnext/projections/kit`
+and status components the built-in renderers use): `@githubnext/projections-sdk/kit`
 is its framework-free half, `/kit/react` its React components and hooks, and
 `/kit/react.css` their styles. Use it rather than your own markup and CSS: the
 kit already meets the checks the host holds every renderer to. The starter has
@@ -608,12 +636,12 @@ token, and name the token to use. `/renderer` is the host protocol client
 underneath it (`/renderer/react` its React hooks), `/vite` the build,
 `/testing` the checks and `/schemas` the document types. It needs Node and npm,
 like any front end. (npm 11 may warn that esbuild's install script isn't covered by
-`allowScripts`; the build doesn't need it.) `@githubnext/projections` isn't on
+`allowScripts`; the build doesn't need it.) `@githubnext/projections-sdk` isn't on
 npm yet: `package.json` depends on the tarball attached to the CLI's GitHub
 release, by URL, at `projections --version`; keep the two at one version
 (`projections doctor` warns when they differ). If `npm install` can't download
 it, the person can build it from a Git submodule
-([Install @githubnext/projections](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections));
+([Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk));
 never replace it with a `file:` link to a package directory.
 
 **Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:

@@ -97,7 +97,8 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {
-            let _ = writeln!(out, "- {id}: skipped. {}", text(&row["error"]));
+            let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
+            let _ = writeln!(out, "- {id}: {outcome}. {}", text(&row["error"]));
             projections.push(json!({"projection": id, "status": row["status"], "error": row["error"]}));
             continue;
         };
@@ -144,7 +145,23 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
                 "changes": cell["changes"], "steps": cell["steps"], "counts": cell["counts"]})
         })
         .collect();
-    let mut line = format!("- {id}: changed in {} of {total}", changed.len());
+    let mut line = format!("- {id}: ");
+    // Failures first, with their count, so a projection that failed is never read as one that showed nothing.
+    if let Some(first) = failed.first() {
+        if tally.signal != signal::Signal::Failed {
+            line.push_str("partial, ");
+        }
+        let _ = write!(line, "{} (first: {}", tally.failed_text(), text(&first["error"]));
+        if let Some(last) = first["stderr"].as_str().and_then(|stderr| stderr.lines().next_back()) {
+            let _ = write!(line, "; stderr ends: {last}");
+        }
+        line.push(')');
+        if tally.signal != signal::Signal::Failed {
+            let _ = write!(line, "; changed in {} of the {} it ran on", changed.len(), tally.judged);
+        }
+    } else {
+        let _ = write!(line, "changed in {} of {total}", changed.len());
+    }
     if let Some(median) = median {
         let _ = write!(line, " (median {})", plural(median as usize, "change", "changes"));
     }
@@ -157,13 +174,6 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
     }
     if let Some(note) = signal::note(tally) {
         let _ = write!(line, "; {note}");
-    }
-    if !failed.is_empty() {
-        let _ = write!(line, "; failed on {} (first: {}", failed.len(), text(&failed[0]["error"]));
-        if let Some(last) = failed[0]["stderr"].as_str().and_then(|stderr| stderr.lines().next_back()) {
-            let _ = write!(line, "; stderr ends: {last}");
-        }
-        line.push(')');
     }
     let mut projection = json!({"projection": id, "status": "ready", "changed": changed.len(), "of": total,
         "failed": failed.len(), "median": median, "top": top, "signal": tally.signal.name()});

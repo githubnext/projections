@@ -73,7 +73,10 @@ workspace.
   tagged `conditional`, and external/system modules (`Foundation`, `SwiftUI`)
   are listed under the target's `imports`. Files containing unreadable literals
   (such as bare regexes) keep all imports parsed before that point and are
-  logged in `metadata.unreadSources`. Set `imports` to `false` to skip source
+  logged in `metadata.unreadSources`. Sources a project lists that the revision
+  doesn't have (generated at build time, such as `.g.swift` files, or ignored by
+  Git) are listed in `metadata.missingSources` and noted in its limitations; the
+  rest of the target is still read. Set `imports` to `false` to skip source
   scanning and read only project files.
 
 Target IDs combine the project path and target name

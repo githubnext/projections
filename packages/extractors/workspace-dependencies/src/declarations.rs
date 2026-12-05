@@ -77,13 +77,19 @@ impl Declared<'_> {
         } = *self;
         let package = &workspace.packages[index];
         let target_name = target(key, range)?;
-        let workspace_target = workspace.ids.get(&target_name).copied();
+        let shared = workspace.duplicates.contains_key(&target_name);
+        let named = workspace.ids.get(&target_name).copied();
         ensure!(
-            !range.starts_with("workspace:") || workspace_target.is_some(),
+            !range.starts_with("workspace:") || named.is_some() || shared,
             "{}: {kind}.{key} uses the workspace: protocol, but no workspace package is named {target_name}",
             package.manifest_path
         );
-        let resolution = lockfile.and_then(|l| l.resolve(&package.directory, key, range, workspace_target.is_some()));
+        let resolution = lockfile.and_then(|l| l.resolve(&package.directory, key, range, named.is_some() || shared));
+        // A name members share is one of them unless the lockfile installed it from a registry instead.
+        let workspace_target = match resolution {
+            Some(Target::Package(_)) if shared => None,
+            _ => named.or_else(|| workspace.namesake(&target_name, range)),
+        };
         let (to, resolved, missing) = destination(workspace, lockfile, &target_name, workspace_target, resolution);
         if missing && lockfile.is_some() && kind != "peerDependencies" {
             unresolved.push(json!([owner, kind, key]));
@@ -119,7 +125,13 @@ fn destination(
     match (workspace_target, resolution) {
         (_, Some(Target::Workspace(directory))) => {
             let linked = workspace.by_directory.get(directory.as_str()).copied();
-            match workspace_target.or(linked) {
+            // Of the members sharing a name, the lockfile's link says which one is meant.
+            let chosen = if workspace.duplicates.contains_key(target_name) {
+                linked.or(workspace_target)
+            } else {
+                workspace_target.or(linked)
+            };
+            match chosen {
                 Some(i) => (To::Workspace(i), linked.and_then(|l| workspace.version(l)), false),
                 None => (To::Unresolved(target_name.to_owned()), None, false),
             }

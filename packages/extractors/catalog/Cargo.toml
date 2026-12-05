@@ -23,7 +23,9 @@ projections-extractor-spring-di = { path = "../spring-di" }
 projections-extractor-nestjs-di = { path = "../nestjs-di" }
 projections-extractor-nuget-dependencies = { path = "../nuget-dependencies" }
 projections-extractor-openrewrite-data-tables = { path = "../openrewrite-data-tables" }
+projections-extractor-openapi-spec = { path = "../openapi-spec" }
 projections-extractor-prisma-schema = { path = "../prisma-schema" }
+projections-extractor-python-dependencies = { path = "../python-dependencies" }
 projections-extractor-rails-routes = { path = "../rails-routes" }
 projections-extractor-rails-schema = { path = "../rails-schema" }
 projections-extractor-renderer-scenarios = { path = "../renderer-scenarios" }
@@ -33,9 +35,14 @@ projections-extractor-sdk = { path = "../sdk" }
 projections-extractor-swift-public-api = { path = "../swift-public-api" }
 projections-extractor-swift-package-dependencies = { path = "../swift-package-dependencies" }
 projections-extractor-terraform-infrastructure = { path = "../terraform-infrastructure" }
+projections-extractor-terraform-modules = { path = "../terraform-modules" }
 projections-extractor-tetragon-policies = { path = "../tetragon-policies" }
 projections-extractor-command-output = { path = "../command-output" }
 projections-extractor-xcode-modules = { path = "../xcode-modules" }
 projections-extractor-typescript-public-api = { path = "../typescript-public-api" }
 projections-extractor-workspace-dependencies = { path = "../workspace-dependencies" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
+tempfile = "3"

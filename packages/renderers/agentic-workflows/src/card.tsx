@@ -48,11 +48,11 @@ const Words = ({children}: {children: string}) => (
 /**
  * An entry as lines of a section's list. In the diff, arriving or leaving entries take their sign and hue, and one
  * changed in place reads old → new: the same text at every emphasis, whose hue follows it. A side-by-side pane draws its
- * own revision's entries, marked while emphasized, one changed in place in the pane's hue.
+ * own revision's entries, each in its change's hue (one changed in place in the modified hue), with no signs and
+ * nothing struck: the kit's `ValueList` draws a held pane so.
  */
-function items(entry: Entry, side: Side, marked: boolean): ValueItem[] {
-  const diff = side === 'diff'
-  if (diff && entry.mark === 'modified' && entry.was !== undefined) {
+function items(entry: Entry, side: Side): ValueItem[] {
+  if (side === 'diff' && entry.mark === 'modified' && entry.was !== undefined) {
     // Too long to read as old → new on one line: the old entry leaves and the new one arrives, a line each.
     if (entry.was.length + entry.text.length > inlineChange) {
       return [
@@ -62,9 +62,7 @@ function items(entry: Entry, side: Side, marked: boolean): ValueItem[] {
     }
     return [{key: entry.key, label: <Words>{entry.text}</Words>, was: <Words>{entry.was}</Words>, change: 'modified'}]
   }
-  const mark = entry.mark === 'modified' && !diff ? (side === 'before' ? 'removed' : 'added') : entry.mark
-  const change = (diff || marked) && (mark === 'added' || mark === 'removed') ? mark : 'unchanged'
-  return [{key: entry.key, label: <Words>{entry.text}</Words>, change}]
+  return [{key: entry.key, label: <Words>{entry.text}</Words>, change: entry.mark}]
 }
 
 function SectionRow({section, strength, frame}: {section: Section; strength: number; frame: Frame}) {
@@ -80,12 +78,7 @@ function SectionRow({section, strength, frame}: {section: Section; strength: num
       </dt>
       <dd className="aw-section-body">
         {shown.length ? (
-          <ValueList
-            items={shown.flatMap(entry => items(entry, frame.side, strength > 0.01))}
-            label={section.spec.title}
-            layout="stack"
-            sign={frame.side === 'diff'}
-          />
+          <ValueList items={shown.flatMap(entry => items(entry, frame.side))} label={section.spec.title} layout="stack" />
         ) : (
           <span className="aw-muted">{section.spec.empty}</span>
         )}

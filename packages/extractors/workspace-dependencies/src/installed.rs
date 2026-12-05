@@ -48,7 +48,7 @@ fn compatible_line(version: &str) -> String {
 /// Two versions in semantic-version precedence: the numeric core, then a
 /// release above its prereleases, whose identifiers compare numerically or as
 /// text (numeric ones first); versions that aren't semantic, and ties, by text.
-fn compare_versions(a: &str, b: &str) -> Ordering {
+pub(crate) fn compare_versions(a: &str, b: &str) -> Ordering {
     fn parts(version: &str) -> Option<(Vec<u64>, Vec<&str>)> {
         let version = version.split('+').next().unwrap_or(version);
         let (core, pre) = version.split_once('-').map_or((version, None), |(core, pre)| (core, Some(pre)));

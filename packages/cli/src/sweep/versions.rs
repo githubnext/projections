@@ -32,7 +32,8 @@ const MEMBERSHIP_KINDS: &[&str] = &["resolved"];
 /// label is one of their values, as a dependency's declared range is). In a dependency graph (one with roots: workspace
 /// members, projects, frameworks or targets), packages installed only transitively and the dependencies between them
 /// may also be added or removed, as a lockfile's churn adds and drops them; but a direct dependency (one a root
-/// declares) added or removed, or a root added, removed or changed other than in its versions, is a real change.
+/// declares, even one nothing uses) added or removed, or a root added, removed or changed other than in its versions,
+/// is a real change.
 pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Value, after: &Value) -> bool {
     let Some(changes) = comparison["comparison"]["changes"]
         .as_array()
@@ -67,23 +68,43 @@ fn root(entity: &Value) -> bool {
     entity["data"]["workspaceMember"] == true || entity["kind"].as_str().is_some_and(|kind| ROOT_KINDS.contains(&kind))
 }
 
-/// Whether a dependency graph's item is only transitive: a package that isn't a root, or a dependency (or membership)
-/// that no root declares. Never, in an extraction without roots: that isn't a dependency graph.
+/// Whether a dependency graph's item is only transitive: a package only other packages need (see [`indirect`]), or a
+/// dependency (or membership) that no root declares. Never, in an extraction without roots: that isn't a dependency
+/// graph.
 fn transitive(document: &Value, collection: Option<&str>, item: &Value) -> bool {
-    let entities = document["extraction"]["entities"].as_array();
-    if !entities.is_some_and(|entities| entities.iter().any(root)) {
+    let entities = document["extraction"]["entities"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if !entities.iter().any(root) {
         return false;
     }
     match collection {
-        Some("entities") => !root(item),
-        Some("relationships") => {
-            item["kind"].as_str().is_some_and(|kind| MEMBERSHIP_KINDS.contains(&kind))
-                || entities
-                    .and_then(|entities| entities.iter().find(|entity| entity["id"] == item["from"]))
-                    .is_some_and(|from| !root(from))
-        }
+        Some("entities") => !root(item) && indirect(document, entities, item),
+        Some("relationships") => membership(item) || from(entities, item).is_some_and(|from| !root(from)),
         _ => false,
     }
+}
+
+/// Whether a dependency graph's package is one only other packages need: its extractor marks it transitive
+/// (`data.transitive`, as Swift's does a pin no manifest declares), or another package depends on it, or a root only
+/// lists it as resolved. A package nothing reaches, such as one a Swift manifest declares but no target uses, was
+/// declared directly.
+fn indirect(document: &Value, entities: &[Value], package: &Value) -> bool {
+    package["data"]["transitive"] == true
+        || document["extraction"]["relationships"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|relationship| relationship["to"] == package["id"])
+            .any(|relationship| membership(relationship) || from(entities, relationship).is_some_and(|from| !root(from)))
+}
+
+/// Whether a relationship records membership rather than a dependency.
+fn membership(relationship: &Value) -> bool {
+    relationship["kind"].as_str().is_some_and(|kind| MEMBERSHIP_KINDS.contains(&kind))
+}
+
+/// The entity a relationship starts from.
+fn from<'a>(entities: &'a [Value], relationship: &Value) -> Option<&'a Value> {
+    entities.iter().find(|entity| entity["id"] == relationship["from"])
 }
 
 /// An item with the versions in its version attributes masked (and its label, where its label is one of their

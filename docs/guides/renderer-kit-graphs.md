@@ -49,14 +49,19 @@ Several props tailor how cards look and behave:
 default, it scales the graph down (never above 1×) and centers it to fit both
 dimensions. If that fit would shrink text below the 8 px opening floor
 (`openingFloorPx`), it opens at the floor instead, anchored to the top row
-(`contentStart`)—centered horizontally for top-to-bottom graphs or aligned to
-the leftmost card for left-to-right graphs—and scrolls. When a focus request
-arrives (`RendererProps.focusRequest`, from the host's `InitPayload.focus` or
-its "changes only" filter), the canvas opens on that region (`focusArea`):
-fitted at up to 1× and never below the floor unless the request specifies `fit`,
-centered or anchored to its reading start when it overflows. In diff mode, if
-the whole graph does not fit at the floor, the view opens on the changed region
-at the floor so a content-sized frame still matches the content's height.
+(`contentStart`)—centered horizontally for top-to-bottom graphs, or at the
+drawing's top-left corner for left-to-right graphs (`'top-left'`) so the first
+layer is never past the left edge—and scrolls. When a focus request arrives
+(`RendererProps.focusRequest`, from the host's `InitPayload.focus` or its
+"changes only" filter), the canvas opens on that region (`focusArea`): fitted at
+up to 1× and never below the floor unless the request specifies `fit`, centered
+or anchored to its reading start when it overflows. A focus on changes frames
+the changed cards and relationships with the cards at their ends; in the Changes
+scope, it adds the context cards one relationship away from a changed card, not
+the rest of the scope's context, which can be far wider than the change (a long
+path that pulls in a dependency, say). In diff mode, if the whole graph does not
+fit at the floor, the view opens on the changed region at the floor so a
+content-sized frame still matches the content's height.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once
@@ -83,7 +88,9 @@ host-drawn `graphCanvasControls` actions (`zoom-in`, `zoom-out`, `zoom-fit`) or
 Ctrl/⌘-wheel and pinch inside the frame, and pan by scrolling. For a single DAG
 extraction of `job`s, each complete shared-prerequisite stage routes through a
 single join/split junction node in the ELK graph with a menu to inspect each
-dependency. Up to `graphEntityLimit` (500) entities are rendered.
+dependency. Up to `graphEntityLimit` (500) entities are rendered; past that the
+canvas keeps changes, then the most connected entities and the relationships
+among them, and its `Notice` says what it left out.
 
 **Graph layout.** Calling
 `layoutGraph(nodes, edges, {orientation, compound, junctions, hints})` runs
@@ -92,7 +99,37 @@ turning containment-only modules—or the kinds specified by `compound` (see
 `boundaryKinds`)—into compound boundaries (`moduleGroups`). Disconnected
 subgraphs share layers, and cards within a layer align along the edge where
 their incoming relationships arrive (top or left) so each layer forms a clean
-baseline.
+baseline. By default ELK picks each card's layer to keep relationships short, so
+a card can sit next to the cards it leads to rather than right after the ones it
+follows. `layering: 'depth'` instead puts every card in the layer of its longest
+chain from a card with no incoming relationships, so each layer is a stage, the
+way github.com draws a workflow run's jobs by `needs`. Cards with no
+relationships go in the first layer, and `junctions` is ignored, since each
+junction would take a layer of its own.
+
+**Mass changes.** In a comparison, a dozen or more sibling cards
+(`massFoldMinimum`, twice `blockMinimum`) removed together fold into one card
+(`foldMassChanges`): cards of one kind with the same status in the same
+container, or at the top level, whose container stays. The card takes their kind
+and status, so it is drawn in the removed style, and counts them with the
+definition's noun (`presentation.kinds.<kind>.noun`, else the renderer's
+`nouns`, else the host's words): "48 tables removed". It stands for the cards,
+the parts they contain and their relationships: a relationship to a card that
+stays is drawn once from the fold for each other end, kind and direction, and
+the fold and its links join the first step that changes any of them. Additions
+fold the same way. The card keeps a `data-entity-id` of its own (`pk-mass:…`)
+and lists everything it stands for in `data-entity-aliases`, so the host's
+selection, hover, filter and annotations of a folded item find it; the canvas
+moves a selection, focus request (`--entity`) or `focus` of a folded item onto
+the card. Activating the card, or one of its links, opens its cards in place;
+the card stays, labeled "Hide 48 removed tables", as the way to fold them again,
+until the document changes. `CardGrid` folds its `EntityCard`s the same way, and
+folds a run of a dozen or more unchanged cards with nothing between them into a
+`Fold` band across the grid ("14 unchanged services"), except under the Changes
+scope, which shows its unchanged cards as context. A grid reads each card's
+status and kind from its `change` row, and a card a fold takes keeps its place,
+hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
+`presents` for a fold the host can find its items on.
 
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one

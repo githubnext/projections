@@ -9,18 +9,24 @@ workflow—or a comparison of two revisions—from the `dag/v0` extraction produ
 by the [`github-actions-jobs`](../../extractors/github-actions-jobs/README.md)
 extractor. It handles the `github-actions` renderer name in definitions and is
 built on the [renderer kit](../kit/README.md), arranging the kit's cards and
-change regions in its layered graph layout.
+change regions in its layered graph layout, left to right as github.com draws a
+run.
 
 ## What it shows
 
+- **Layout.** Left to right: the start card on the left, then one column per
+  stage of `needs`, with the jobs of a stage stacked in their column and arrows
+  flowing right. A long chain grows to the right and a stage with many jobs
+  grows downward; either scrolls at the text floor rather than shrinking text.
+  The view opens on the first column, from the top.
 - **Start card.** Shows the workflow's name and lists each trigger event
   (`push`, `pull_request`, `schedule`, `workflow_dispatch`…) alongside readable
   filters (`branches main nightly`, `not paths .github`). Arrows connect it to
   every job that has no prerequisites.
 - **Job cards.** Laid out in the order defined by `needs`, so jobs with no
-  ordering dependencies sit side by side beneath the start card. Each card shows
-  the job's kind (a job, a matrix job, or a reusable workflow call) above its
-  name. Below the name, a muted line gives the matrix's run count, any
+  ordering dependencies are stacked in the column after the start card. Each
+  card shows the job's kind (a job, a matrix job, or a reusable workflow call)
+  above its name. Below the name, a muted line gives the matrix's run count, any
   non-default policy (`fail-fast off`, `at most 2 at once`), and the timeout.
   The job's facts follow as plain text in one list with a shared column of
   names: the called reusable workflow, runner, steps (each action used, with its
@@ -55,11 +61,11 @@ struck through or dashed in the removed color. Dashed means removed and nothing
 else. A value that changes in place reads old → new. Matrix axes combine the
 values from both revisions, so adding or removing dimension values reads as
 rows, columns, or grids appearing or disappearing, with each run matched by its
-position in the grid (`18 runs → 6 runs`). In a comparison, each layer of jobs
-lists its changed jobs first, and the diff opens on them, so a wide workflow's
-changes are in view rather than past its edge. In Side by side mode, each pane
-renders its own revision and tints what differs from the other side when the
-host's change highlighting is on.
+position in the grid (`18 runs → 6 runs`). In a comparison, each column of jobs
+lists its changed jobs first, at its top, and the diff opens on them, so a large
+workflow's changes are in view rather than past its edge. In Side by side mode,
+each pane renders its own revision and tints what differs from the other side
+when the host's change highlighting is on.
 
 ## Development
 
@@ -69,8 +75,11 @@ npm run tools -- test packages/renderers/github-actions                         
 npm run tools -- test packages/renderers/github-actions --browser chromium-desktop        # layout and diff in the real frame
 ```
 
-[`scenarios.json`](scenarios.json) defines four gallery scenarios from the
+[`scenarios.json`](scenarios.json) defines the gallery scenarios from the
 extractor's fixtures: a build matrix narrowed to one runtime, a release pipeline
-that adds a signing job, a short delivery workflow that updates its Node.js test
-versions and adds a deploy job, and a single revision of a build-and-test
-workflow.
+that adds a signing job (a long chain that grows to the right), a short delivery
+workflow that updates its Node.js test versions and adds a deploy job, that
+workflow added and removed (a side without it says so), a single revision of a
+build-and-test workflow, a release matrix listed by `include`, ten parallel jobs
+stacked in one column, a 22-job workflow that fits a desktop stage across and
+scrolls down, and a checkout update beside an experimental run.

@@ -33,8 +33,11 @@ export interface ColumnStats {
   failed: number
   /** The median change count among the changes it showed something on. */
   median: number
-  /** `noisy`: changes on nearly every change; `rare`: only on a few, structural ones; `quiet`: never, or only on bot changes. */
-  signal: 'noisy' | 'rare' | 'steady' | 'quiet' | 'unknown'
+  /**
+   * `noisy`: changes on nearly every change; `rare`: only on a few, structural ones; `quiet`: never, or only on bot
+   * changes; `partial`: failed on some, so not judged; `failed`: failed on every one.
+   */
+  signal: 'noisy' | 'rare' | 'steady' | 'quiet' | 'unknown' | 'partial' | 'failed'
 }
 
 /** Below this many swept changes, a projection's signal isn't judged. */
@@ -56,14 +59,19 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
   const median = counts.length === 0 ? 0 : counts.length % 2 ? counts[middle]! : (counts[middle - 1]! + counts[middle]!) / 2
   const judgedCells = mine.filter(cell => cell.status !== 'failed')
   const judged = judgedCells.length
+  const failed = mine.length - judged
   const weight = (cell: SweepCell) => (cell.bot ? BOT_WEIGHT : 1)
   const bots = changed.filter(cell => cell.bot).length
   const others = judged - judgedCells.filter(cell => cell.bot).length
   const weighted = changed.reduce((sum, cell) => sum + weight(cell), 0)
   const of = judgedCells.reduce((sum, cell) => sum + weight(cell), 0)
   const ratio = of ? weighted / of : 0
-  const signal =
-    judged < JUDGED_FROM
+  // Any failure is said, never read as a projection that showed nothing.
+  const signal = failed
+    ? judged
+      ? 'partial'
+      : 'failed'
+    : judged < JUDGED_FROM
       ? 'unknown'
       : changed.length === 0 || (changed.length === bots && others >= JUDGED_FROM)
         ? 'quiet'
@@ -72,17 +80,24 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
           : ratio <= 0.25
             ? 'rare'
             : 'steady'
-  return {swept: mine.length, changed: changed.length, bots, weighted, versionOnly, failed: mine.length - judged, median, signal}
+  return {swept: mine.length, changed: changed.length, bots, weighted, versionOnly, failed, median, signal}
 }
 
 /** A column's summary and hint, in words. */
 export function statsText(stats: ColumnStats): {summary: string; hint?: string} {
-  const summary = `Changed in ${stats.changed} of ${plural(stats.swept, 'change')}${
-    stats.changed ? ` · median ${plural(stats.median, 'change')}` : ''
-  }${stats.bots ? ` · ${plural(stats.bots, 'bot update')}` : ''}${stats.versionOnly ? ` · only versions on ${stats.versionOnly}` : ''}${
-    stats.failed ? ` · failed on ${stats.failed}` : ''
-  }`
+  const failed = `Failed ${stats.failed}/${stats.swept}`
+  const changed = stats.failed
+    ? `changed in ${stats.changed} of the ${stats.swept - stats.failed} it ran on`
+    : `Changed in ${stats.changed} of ${plural(stats.swept, 'change')}`
+  const summary =
+    stats.signal === 'failed'
+      ? failed
+      : `${stats.failed ? `${failed} · ` : ''}${changed}${stats.changed ? ` · median ${plural(stats.median, 'change')}` : ''}${
+          stats.bots ? ` · ${plural(stats.bots, 'bot update')}` : ''
+        }${stats.versionOnly ? ` · only versions on ${stats.versionOnly}` : ''}`
   const hint = {
+    failed: 'Failed on every change; a failed cell says why',
+    partial: "Failed on some changes, so it isn't judged; a failed cell says why",
     noisy: 'Changes on nearly every change; may be noisy',
     rare: 'Rarely changes; shows up for structural work',
     quiet: stats.bots
@@ -96,11 +111,14 @@ export function statsText(stats: ColumnStats): {summary: string; hint?: string} 
   return hint ? {summary, hint} : {summary}
 }
 
-const SIGNAL_RANK: Record<ColumnStats['signal'], number> = {rare: 0, steady: 1, unknown: 2, noisy: 3, quiet: 4}
+const SIGNAL_RANK: Record<ColumnStats['signal'], number> = {rare: 0, steady: 1, unknown: 2, partial: 3, noisy: 4, quiet: 5, failed: 6}
 
-/** Projections in signal order: structural ones first, then steady, noisy and quiet ones; skipped ones last. */
+/**
+ * Projections in signal order: structural ones first, then steady, partly failed, noisy, quiet and failed ones; skipped
+ * ones last.
+ */
 export function bySignal(rows: readonly SweepProjection[], cells: readonly SweepCell[]): SweepProjection[] {
-  const rank = (row: SweepProjection) => (row.status === 'ready' ? SIGNAL_RANK[columnStats(row.projection, cells).signal] : 5)
+  const rank = (row: SweepProjection) => (row.status === 'ready' ? SIGNAL_RANK[columnStats(row.projection, cells).signal] : 7)
   return rows.toSorted(
     (a, b) =>
       rank(a) - rank(b) ||

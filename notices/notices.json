@@ -17,6 +17,14 @@
       "note": "A dependency of `verus_builtin_macros`. Its repository has no license file at `0.4.0`; this is the MIT text it added at `0.5.0`."
     },
     {
+      "directory": "pratt",
+      "crates": {"pratt": ["0.4.0"]},
+      "repository": "https://github.com/segeljakt/pratt",
+      "tag": "4a00d5eaf44aabc0856ae4e1d05fcd8eab646a94",
+      "files": {"LICENSE": "LICENSE"},
+      "note": "A dependency of `hcl-edit`, `terraform-modules`' HCL parser. Its Cargo.toml declares MIT with Klas Segeljakt as author, but neither crate nor repository has a license file; this is the standard MIT text with that name. The repository has no tags; this is 0.4.0's commit."
+    },
+    {
       "directory": "verus_builtin_macros",
       "crates": {"verus_builtin_macros": ["0.0.0-2026-11-01-0251"]},
       "repository": "https://github.com/verus-lang/verus",

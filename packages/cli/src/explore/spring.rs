@@ -143,17 +143,96 @@ const PROJECT_FILES: [&str; 5] = [
 /// Whether the Java or Kotlin source `file` in `project` is annotated `@SpringBootApplication`, outside its comments
 /// and string literals.
 fn annotated(project: &Path, file: &str) -> bool {
-    read(&project.join(file)).is_some_and(|text| declares_application(&text))
+    read(&project.join(file)).is_some_and(|text| declares_application(&text, file.ends_with(".kt")))
 }
 
-/// Whether Java or Kotlin `text` has a `@SpringBootApplication` annotation outside its comments and string literals.
-fn declares_application(text: &str) -> bool {
+/// Whether Java or Kotlin (`kotlin`) `text` has a `@SpringBootApplication` annotation outside its comments and string
+/// literals.
+fn declares_application(text: &str, kotlin: bool) -> bool {
     static ANNOTATION: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b").expect("valid pattern")
     });
-    static UNCODE: LazyLock<regex::Regex> =
-        LazyLock::new(|| regex::Regex::new(r#"(?s)/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*""#).expect("valid pattern"));
-    text.contains("SpringBootApplication") && ANNOTATION.is_match(&UNCODE.replace_all(text, " "))
+    text.contains("SpringBootApplication") && ANNOTATION.is_match(&code(text, kotlin))
+}
+
+/// Whether `bytes` holds `token` at `index`.
+fn starts(bytes: &[u8], index: usize, token: &[u8]) -> bool {
+    bytes.get(index..index + token.len()) == Some(token)
+}
+
+/// Java or Kotlin `text` with each comment and string or character literal, text blocks and raw strings included,
+/// blanked to a space. Block comments nest when `nested` (Kotlin's do); Java's end at the first `*/`.
+fn code(text: &str, nested: bool) -> String {
+    let bytes = text.as_bytes();
+    let length = bytes.len();
+    let mut code = String::with_capacity(length);
+    let (mut index, mut kept) = (0, 0);
+    while index < length {
+        // The index just past a comment or literal starting here.
+        let end = if starts(bytes, index, b"//") {
+            Some(
+                bytes[index..]
+                    .iter()
+                    .position(|&byte| byte == b'\n')
+                    .map_or(length, |offset| index + offset),
+            )
+        } else if starts(bytes, index, b"/*") {
+            let (mut depth, mut cursor) = (0_usize, index);
+            loop {
+                if cursor >= length {
+                    break Some(length);
+                }
+                if starts(bytes, cursor, b"/*") && (nested || depth == 0) {
+                    depth += 1;
+                    cursor += 2;
+                } else if starts(bytes, cursor, b"*/") {
+                    depth -= 1;
+                    cursor += 2;
+                    if depth == 0 {
+                        break Some(cursor);
+                    }
+                } else {
+                    cursor += 1;
+                }
+            }
+        } else if starts(bytes, index, b"\"\"\"") {
+            Some(
+                bytes[index + 3..]
+                    .windows(3)
+                    .position(|window| window == b"\"\"\"")
+                    .map_or(length, |offset| index + 3 + offset + 3),
+            )
+        } else if bytes[index] == b'"' || bytes[index] == b'\'' {
+            // A string or character literal ends at its closing quote, or at the end of its line.
+            let quote = bytes[index];
+            let mut cursor = index + 1;
+            loop {
+                match bytes.get(cursor) {
+                    None => break Some(length),
+                    Some(b'\\') => cursor += 2,
+                    Some(&byte) if byte == quote || byte == b'\n' => break Some(cursor + 1),
+                    Some(_) => cursor += 1,
+                }
+            }
+        } else {
+            None
+        };
+        match end {
+            Some(end) => {
+                let mut end = end.min(length);
+                while !text.is_char_boundary(end) {
+                    end += 1;
+                }
+                code.push_str(&text[kept..index]);
+                code.push(' ');
+                index = end;
+                kept = end;
+            }
+            None => index += 1,
+        }
+    }
+    code.push_str(&text[kept..]);
+    code
 }
 
 /// Whether `name` is a Maven or Gradle build file, or a Gradle version catalog
@@ -324,6 +403,19 @@ mod tests {
         let named = [("**/*Application.java", &jhipster)];
         assert_eq!(applications("spring-di", root.path(), &files, named.to_vec()).len(), 2);
         assert!(applications("dotnet-di", root.path(), &files, vec![]).is_empty());
-        assert!(!declares_application("// @SpringBootApplication\nclass Commented {}"));
+        assert!(!declares_application("// @SpringBootApplication\nclass Commented {}", false));
+        // Java text blocks and Kotlin raw strings are literals too, and Kotlin's block comments nest.
+        assert!(!declares_application(
+            "String s = \"\"\"\n  @SpringBootApplication\n  \"\"\";\nclass X {}",
+            false
+        ));
+        assert!(!declares_application("val s = \"\"\"@SpringBootApplication\"\"\"\nclass X", true));
+        let nested = "/* outer /* inner */ @SpringBootApplication */\nclass X";
+        assert!(!declares_application(nested, true));
+        assert!(declares_application(nested, false));
+        assert!(declares_application(
+            "char c = '\"'; // é\n@SpringBootApplication class Y {} // ñ",
+            false
+        ));
     }
 }

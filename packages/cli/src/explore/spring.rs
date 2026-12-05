@@ -6,7 +6,9 @@
 //! (JHipster's `*App.java`) is detected by its annotation instead
 //! ([`applications`]). When every Spring Boot application class
 //! belongs to one Maven or Gradle project below the root, the proposal names it
-//! (`inputs.project`), since the extractor runs the build at the root otherwise.
+//! (`inputs.project`), since the extractor runs the build at the root otherwise;
+//! when they belong to several, or to none, and the root has no build to run,
+//! the proposal needs `inputs.project` set.
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -69,43 +71,66 @@ fn uses_spring_boot(root: &Path, files: &[String], matched: &[(&str, &String)]) 
     })
 }
 
-/// Sets a `spring-di` proposal's `inputs.project` to the [`project`] its
-/// application belongs to, when there is one.
-pub(super) fn name_project(
+/// Prepares a `spring-di` proposal: sets `inputs.project` to the [`project`]
+/// its application belongs to, when there is one, and otherwise returns the
+/// configuration it needs when the root has no Maven or Gradle build to run.
+/// Nothing for any other extractor.
+pub(super) fn prepare(
     definition: &mut serde_json::Value,
     extractor: &str,
     root: &Path,
     files: &[String],
     matched: &[(&str, &String)],
-) {
+) -> Vec<serde_json::Value> {
+    if extractor != EXTRACTOR {
+        return Vec::new();
+    }
     if let Some(project) = project(extractor, root, files, matched) {
         definition["inputs"]["project"] = serde_json::json!(project);
+        return Vec::new();
     }
+    if PROJECT_FILES.iter().any(|name| files.iter().any(|file| file == name)) {
+        return Vec::new();
+    }
+    let listed: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    // Each application's project, or the application itself when no build holds it.
+    let found: std::collections::BTreeSet<String> = boot_applications(root, matched)
+        .into_iter()
+        .map(|application| build_directory(application, &listed).map_or_else(|| application.clone(), str::to_owned))
+        .collect();
+    vec![serde_json::json!({"kind": "configuration", "message": format!(
+        "the repository's root has no Maven or Gradle build to run, and no one project below it holds every Spring Boot application ({}): set inputs.project to the application's project directory",
+        found.iter().take(5).cloned().collect::<Vec<_>>().join(", ")
+    )})]
 }
 
-/// The directory of the one Maven or Gradle project, below the root, that holds
-/// the `matched` Spring Boot application classes (every matched class when none
-/// is annotated) of the project at `root`, whose files are `files`. `None` for
-/// any other extractor, an application at the root, one outside any build, or
-/// applications in several projects.
-fn project(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> Option<String> {
-    if extractor != EXTRACTOR {
-        return None;
-    }
+/// The `matched` Spring Boot application classes of the project at `root`:
+/// those annotated `@SpringBootApplication`, or every matched class when none is.
+fn boot_applications<'a>(root: &Path, matched: &[(&str, &'a String)]) -> Vec<&'a String> {
     let directory = crate::project::directory(root);
     let annotated: Vec<&String> = matched
         .iter()
         .map(|(_, file)| *file)
         .filter(|file| annotated(&directory, file))
         .collect();
-    let applications = if annotated.is_empty() {
+    if annotated.is_empty() {
         matched.iter().map(|(_, file)| *file).collect()
     } else {
         annotated
-    };
+    }
+}
+
+/// The directory of the one Maven or Gradle project, below the root, that holds
+/// the [`boot_applications`] of the project at `root`, whose files are `files`.
+/// `None` for any other extractor, an application at the root, one outside any
+/// build, or applications in several projects.
+fn project(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> Option<String> {
+    if extractor != EXTRACTOR {
+        return None;
+    }
     let listed: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut projects = std::collections::BTreeSet::new();
-    for application in applications {
+    for application in boot_applications(root, matched) {
         projects.insert(build_directory(application, &listed)?);
     }
     let mut projects = projects.into_iter();
@@ -250,7 +275,7 @@ fn read(path: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{applications, declares_application, excluded, project, uses_spring_boot};
+    use super::{applications, declares_application, excluded, prepare, project, uses_spring_boot};
     use std::fs;
 
     #[test]
@@ -345,6 +370,27 @@ mod tests {
         let both = [("**/*Application.java", &customers), ("**/*Application.java", &vets)];
         assert_eq!(project("spring-di", root.path(), &modules, &both), None);
         assert_eq!(project("spring-di", root.path(), &files(&[&api]), &matched), None);
+        // Without a build at the root to run, applications in several projects need one named.
+        let mut definition = serde_json::json!({"id": "spring-di", "extractor": "spring-di"});
+        let monorepo = files(&["customers-service/pom.xml", "vets-service/pom.xml", "web/go.mod", &customers, &vets]);
+        let needs = prepare(&mut definition, "spring-di", root.path(), &monorepo, &both);
+        assert!(definition.get("inputs").is_none(), "{definition}");
+        assert_eq!(needs.len(), 1, "{needs:?}");
+        assert_eq!(needs[0]["kind"], "configuration");
+        let message = needs[0]["message"].as_str().unwrap();
+        assert!(message.contains("(customers-service, vets-service)"), "{message}");
+        // With one, it's named; with a build at the root, the root's build runs them.
+        let needs = prepare(
+            &mut definition,
+            "spring-di",
+            root.path(),
+            &files(&["samples/golang-api/go.mod", "samples/spring-petclinic/api/pom.xml", &api]),
+            &matched,
+        );
+        assert!(needs.is_empty(), "{needs:?}");
+        assert_eq!(definition["inputs"]["project"], "samples/spring-petclinic/api");
+        assert!(prepare(&mut serde_json::json!({}), "spring-di", root.path(), &modules, &both).is_empty());
+        assert!(prepare(&mut serde_json::json!({}), "dotnet-di", root.path(), &monorepo, &both).is_empty());
         // An application class that isn't Spring Boot's doesn't count as another project.
         let android = "app/src/main/kotlin/com/example/NiaApplication.kt".to_owned();
         write(&android, "@HiltAndroidApp\nclass NiaApplication : Application()\n");

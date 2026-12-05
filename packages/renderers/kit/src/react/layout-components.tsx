@@ -11,9 +11,10 @@ import {token, type SpaceStep, type IconName} from '@githubnext/projections-rend
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {Icon} from './icons.js'
-import {useSelectable} from './shell/frame.js'
+import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
+import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
 
 interface StatusChange {
@@ -195,7 +196,10 @@ export interface EntityCardProps {
   selected: boolean
   /** Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. */
   onSelect: (id: string) => void
-  /** The row, for its change status: stated in words in the footer, in proportion to `emphasis`. */
+  /**
+   * The row, for its change status: stated in words in the footer, and its edge and fill in its hue, in proportion to
+   * `emphasis` (in a held pane, only for a change on its side).
+   */
   change?: StatusChange
   /** The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. */
   emphasis?: number
@@ -215,8 +219,10 @@ export interface EntityCardProps {
 /**
  * One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
  * identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
- * reserved, as a graph card's is. In the progress modes its edge takes
- * the change's hue as the step emphasizes it; in diff mode (`mark`) it is filled and edged like any kit region.
+ * reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+ * and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
+ * emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
+ * side (`paneShows`: Before marks removals and changes, After additions and changes).
  */
 export function EntityCard({
   id,
@@ -236,6 +242,8 @@ export function EntityCard({
   children,
 }: EntityCardProps) {
   const selectControl = useSelectControl()
+  const pane = useHeldPane()
+  const {region, footerEmphasis} = cardMarks(change, mark, emphasis, pane)
   const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined), presence, emphasis)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
@@ -260,7 +268,7 @@ export function EntityCard({
         change && 'pk-frame',
         // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
         change && mixedChange(change) && 'pk-mixed-change',
-        mark !== undefined && 'pk-region',
+        region !== undefined && 'pk-region',
         selected && 'selected',
         holdsChanges && 'pk-holds-changes',
       )}
@@ -268,8 +276,8 @@ export function EntityCard({
       data-projections-unit=""
       {...place?.slot}
       hidden={folded}
-      data-status={mark === undefined && change && emphasis > 0 ? (change.renamed ? 'renamed' : change.status) : undefined}
-      {...(mark !== undefined ? changeMark(mark) : {})}
+      data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}
+      {...(region !== undefined ? changeMark(region) : {})}
       style={style as CSSProperties}
     >
       <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>
@@ -285,7 +293,7 @@ export function EntityCard({
       {children}
       {change && (
         <div className="pk-entity-card-foot">
-          <ChangeFooter change={change} emphasis={emphasis} />
+          <ChangeFooter change={change} emphasis={footerEmphasis} />
         </div>
       )}
     </li>

@@ -28,6 +28,14 @@ export function dependencyGraph(model: ComparisonModel) {
     }
   }
   const children = (id: string) => [...(out.get(id) ?? [])].toSorted(compareIds)
+  // Per-revision outgoing edges, used when reachability depends on a single revision's graph.
+  const sides = {before: new Map<string, Set<string>>(), after: new Map<string, Set<string>>()}
+  for (const row of edges) {
+    for (const side of ['before', 'after'] as const) {
+      for (const {from, to} of sideEndpoints(row, side)) sides[side].set(from, (sides[side].get(from) ?? new Set()).add(to))
+    }
+  }
+  const childrenIn = (side: 'before' | 'after', id: string) => [...(sides[side].get(id) ?? [])].toSorted(compareIds)
 
   let roots = ids.filter(id => {
     const row = rows.get(id)!
@@ -51,7 +59,7 @@ export function dependencyGraph(model: ComparisonModel) {
       }
     }
   }
-  return {rows, ids, edges, endpoints, sideEndpoints, children, roots, rootSet, direct, depth, parent}
+  return {rows, ids, edges, endpoints, sideEndpoints, children, childrenIn, roots, rootSet, direct, depth, parent}
 }
 
 export type DependencyGraph = ReturnType<typeof dependencyGraph>

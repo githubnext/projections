@@ -1698,7 +1698,7 @@
     {
       "id": "npm-react-update",
       "title": "React 19.2 and clsx",
-      "description": "A small change to an npm workspace, read from its lockfile: the web app moves to React 19.2, which also updates the scheduler React DOM pulls in, and adds clsx. Unchanged transitive packages stay collapsed into summary cards.",
+      "description": "A small change to an npm workspace, read from its lockfile: the web app moves to React 19.2, which also updates the scheduler React DOM pulls in, and adds clsx. The scheduler's bump is part of React DOM's, so React DOM's card presents it; unchanged transitive packages stay collapsed into summary cards.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
       "after": "fixtures/npm-workspace-v3.json"
@@ -1706,10 +1706,26 @@
     {
       "id": "npm-express-5",
       "title": "Express 5 and React 19",
-      "description": "A major upgrade: the API moves to Express 5, which replaces most of its transitive packages, swaps lodash for zod, and the web app moves to React 19. Every changed package and the path that pulls it in is shown; unchanged transitive packages collapse into summary cards.",
+      "description": "A major upgrade: the API moves to Express 5, which replaces most of its transitive packages, swaps lodash for zod, and the web app moves to React 19. The packages Express 5 replaces fold into its card, so the graph shows the direct changes; unchanged transitive packages collapse into summary cards.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v1.json",
       "after": "fixtures/npm-workspace-v2.json"
+    },
+    {
+      "id": "npm-bundler-migration",
+      "title": "webpack to Rspack",
+      "description": "A bundler migration: the web app drops webpack, its CLI and dev server, and three loaders and plugins for Rspack. About 150 transitive packages leave or arrive with them, and fold into the summary cards of the direct dependencies they came with, so the graph leads with the eight direct changes.",
+      "renderer": "dependencies",
+      "before": "fixtures/npm-bundler-webpack.json",
+      "after": "fixtures/npm-bundler-rspack.json"
+    },
+    {
+      "id": "npm-mass-removal",
+      "title": "A workspace member removed",
+      "description": "The admin app leaves the workspace with the 40 packages only it used. They fold into the summary cards of its removed direct dependencies; what the other members still use stays unchanged.",
+      "renderer": "dependencies",
+      "before": "fixtures/npm-bundler-rspack.json",
+      "after": "fixtures/npm-bundler-cleanup.json"
     },
     {
       "id": "npm-workspace",

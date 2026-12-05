@@ -58,8 +58,14 @@ build does.
 The CLI materializes each revision without ignored files, so `node_modules` is
 never part of an extraction root. Packages are resolved from the **repository's
 working checkout** instead (the one the CLI runs in, or `-C`), and the same
-installation examines every compared revision, exactly as an ecosystem toolchain
-on `PATH` does for other extractors:
+installation examines every compared revision whose JavaScript lockfiles match
+the working checkout's, exactly as an ecosystem toolchain on `PATH` does for
+other extractors. A trusted run (`--trust`) on a commit whose lockfile differs
+installs that commit's own packages, with scripts disabled, in the workspace the
+CLI checks it out in, and resolves them there; if that install fails, the
+working checkout's are used and the extraction is labelled approximate (see
+[Node packages a commit installs itself](../../../docs/runner/environments.md#node-packages-a-commit-installs-itself)).
+Either way, resolution follows these rules in the checkout:
 
 - TypeScript is looked up in `node_modules` directories from the directory of
   `inputs.tsconfig` (or the first `inputs.tsconfigs` entry) up to the checkout
@@ -76,11 +82,13 @@ The extractor uses stable compiler and checker APIs available since TypeScript
 5.0. Signatures are printed by the project's own checker, so different compiler
 versions can print the same declaration differently (for example a new
 TypeScript release may change how it prints a type). Comparisons use one
-installation for both revisions, so upgrading TypeScript between two compared
-commits does not create spurious changes; upgrading the installed compiler
-between separately saved extractions can. Output is identical across 5.0, 5.4,
-5.9, 6.0 and TypeScript 7 with `@typescript/typescript6` for the qualification
-fixture.
+installation for both revisions while their lockfiles match the working
+checkout's, so upgrading TypeScript in the working checkout does not create
+spurious changes between them; upgrading the installed compiler between
+separately saved extractions can, and so can comparing a commit that installs
+its own packages (another TypeScript) with one that borrows the checkout's.
+Output is identical across 5.0, 5.4, 5.9, 6.0 and TypeScript 7 with
+`@typescript/typescript6` for the qualification fixture.
 
 `nestjs-di` additionally uses the repository's own **`@nestjs/core`** (9.3 or
 newer), resolved the same way, and loads the application with it; see
@@ -149,8 +157,12 @@ checkout: links are followed only while they stay inside it. A link into a
 workspace package (`node_modules/@scope/package` → `packages/package`) maps back
 to that package in the examined revision, so workspace sources are always the
 revision's, never the checkout's working copy; only third-party declarations are
-the checkout's. A revision that keeps its own `node_modules` uses it. Without a
-`repository.checkout` (container isolation), the helper does not run.
+the checkout's. A revision that keeps its own `node_modules` uses it. In a
+workspace, only `node_modules` directories holding files Git lists there count
+as the revision's own; packages an earlier install left there are ignored in
+favour of the checkout's, so a revision that borrows the working tree's
+installation never reads another revision's. Without a `repository.checkout`
+(container isolation), the helper does not run.
 
 Program reads are confined to the repository (`containedPath`): a symlink is
 followed only while its real target stays inside the extraction root, so a

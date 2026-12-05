@@ -21,7 +21,10 @@ or removed, and how types, nullability, constraints, and relations shift.
 `projections explore` proposes it only when the project also has a `manage.py`,
 or a Python dependency manifest (`pyproject.toml`, `setup.py`, `setup.cfg`,
 `Pipfile` or a `requirements` text file) that names Django: a `models.py` alone
-may be any Python package's module.
+may be any Python package's module. The proposal sets `inputs.settings` to the
+settings module that the project's `manage.py`, `wsgi.py` or `asgi.py` names for
+`DJANGO_SETTINGS_MODULE`, when the extractor can import it from the project's
+root. Otherwise, the proposal lists a configuration need: set `inputs.settings`.
 
 ## When to use it
 

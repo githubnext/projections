@@ -12,6 +12,7 @@ use std::path::Path;
 pub(crate) use typescript::tsconfig::jsonc;
 
 mod authored;
+mod azure;
 mod django;
 mod dotnet;
 mod efcore;
@@ -22,6 +23,7 @@ mod named;
 mod needs;
 mod nestjs;
 mod rust;
+mod scip;
 mod spring;
 mod templates;
 mod terraform;
@@ -185,7 +187,9 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         }
         if let Some(input) = extractors::per_file_input(id) {
-            specific.extend(per_file(descriptor, input, &matched, &authored));
+            let mut found = per_file(descriptor, input, &matched, &authored);
+            scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
+            specific.extend(found);
             continue;
         }
         if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
@@ -201,9 +205,20 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             "examples": matched.iter().take(EXAMPLES).map(|(_, file)| file).collect::<Vec<_>>(),
         });
         let mut definition = descriptor["template"].clone();
-        spring::name_project(&mut definition, id, root, &files, &matched);
         rust::locate_workspace(&mut definition, id, root, &files);
-        let needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        // Inputs only the project's own files can name, in place of the template's placeholders, or the
+        // configuration the proposal needs when they can't.
+        let configuration = [
+            spring::prepare(&mut definition, id, root, &files, &matched),
+            django::prepare(&mut definition, id, root, &files),
+            terraform::prepare(&mut definition, id, root, &files),
+            azure::prepare(&mut definition, id, root, &matched),
+        ]
+        .concat();
+        if !configuration.is_empty() {
+            needs.get_or_insert_with(Vec::new).extend(configuration);
+        }
         if generic(&patterns) && !marked.is_empty() {
             basis["skipped"] = json!(marked.len());
             if descriptor["inputs"].get("exclude").is_some() && !exclusions.is_empty() {
@@ -402,6 +417,43 @@ mod tests {
         assert!(ignored(".github/projections/map/renderer/tsconfig.json"));
         assert!(!ignored("infra/main.tf"));
         assert!(!ignored("contest/main.tf"));
+    }
+
+    #[test]
+    fn a_committed_scip_index_is_proposed_to_be_read_not_indexed_again() {
+        let catalog = extractors::catalog();
+        let descriptor = catalog["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|descriptor| descriptor["id"] == "scip-file-references")
+            .unwrap();
+        let input = extractors::per_file_input("scip-file-references").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        // An index of src/app.ts, src/lib.ts and src/main.ts, committed beside them in a package.
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/scip-file-references/tests/fixtures/scip-typescript/index.scip");
+        std::fs::create_dir_all(root.path().join("packages/web")).unwrap();
+        std::fs::copy(fixture, root.path().join("packages/web/index.scip")).unwrap();
+        let files: Vec<String> = ["index.scip", "src/app.ts", "src/lib.ts", "src/main.ts"]
+            .iter()
+            .map(|file| format!("packages/web/{file}"))
+            .collect();
+        let index = "packages/web/index.scip".to_owned();
+        let mut found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        scip::locate_roots(root.path(), "scip-file-references", &mut found, &files, |_| true);
+        assert_eq!(found[0]["id"], "scip-file-references-index");
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"index": "packages/web/index.scip", "root": "packages/web"})
+        );
+        assert_eq!(found[0]["requiresTrust"], false);
+        assert!(found[0].get("needs").is_none(), "{}", found[0]);
+        // Documents that aren't under the index's directory or any above it: the root is the user's to set.
+        let mut found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        scip::locate_roots(root.path(), "scip-file-references", &mut found, &files[..1], |_| true);
+        assert_eq!(found[0]["needs"][0]["kind"], "configuration");
+        assert!(found[0]["definition"]["inputs"].get("root").is_none());
     }
 
     #[test]

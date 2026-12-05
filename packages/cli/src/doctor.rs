@@ -336,7 +336,7 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
         items.push(item(
             "warn",
             "Environment",
-            "None declared: toolchain extractors of other commits borrow the working tree's installed dependencies, and are labelled approximate when the lockfiles differ. Declare prepare steps in .github/projections/environment.json",
+            "None declared: toolchain extractors of other commits borrow the working tree's installed dependencies, and are labelled approximate when the lockfiles differ; with --trust, those that read Node packages install a commit's own (scripts disabled) when its JavaScript lockfile differs. Declare prepare steps in .github/projections/environment.json",
         ));
     } else {
         items.push(item("pass", "Environment", "None declared; no projection runs a toolchain"));

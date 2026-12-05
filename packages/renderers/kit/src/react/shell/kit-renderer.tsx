@@ -16,6 +16,7 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  HeldPane,
   DiffEmphasis,
   StageCover,
   StageInset,
@@ -150,6 +151,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     automatic,
     reportSteps,
   )
+  // A held pane is a static comparison of its own revision: the kit's change marks draw it so (`HeldPane`).
+  const held = comparing && !diff ? pane : undefined
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
@@ -163,12 +166,13 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       (init.mode === 'comparison' ? subjectPresence({before: init.before, after: init.after}) : subjectPresence({after: init.extraction})),
     [init],
   )
-  // A held pane or an extraction of a revision without what the projection describes says so rather than drawing it empty.
-  const absentSide = init?.mode === 'comparison' ? pane : undefined
+  // A held pane (`held`) or an extraction of a revision without what the projection describes says so rather than
+  // drawing it empty. It draws `AbsentDomain` in place of the renderer, so it takes none of the pane's change marks.
+  const absentSide = init?.mode === 'comparison' ? held : undefined
   const absent =
     presence !== undefined &&
     options.absent !== 'renderer' &&
-    (init?.mode === 'extraction' || pane !== undefined) &&
+    (init?.mode === 'extraction' || held !== undefined) &&
     sideAbsent(presence, absentSide)
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -259,6 +263,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       data-fill={filling ? '' : undefined}
       data-mode={init?.mode}
       data-comparison-mode={diff ? 'diff' : undefined}
+      data-pane={held}
       data-progress={init ? position.progress : undefined}
       data-highlighting={init ? position.highlighting : undefined}
       data-scope={scope ? 'changes' : undefined}
@@ -269,7 +274,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <DiffEmphasis value={diff ? highlighting : undefined}>{content()}</DiffEmphasis>
+            <HeldPane value={held}>
+              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
+            </HeldPane>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>

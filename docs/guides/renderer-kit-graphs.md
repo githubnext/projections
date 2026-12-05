@@ -87,7 +87,9 @@ host-drawn `graphCanvasControls` actions (`zoom-in`, `zoom-out`, `zoom-fit`) or
 Ctrl/⌘-wheel and pinch inside the frame, and pan by scrolling. For a single DAG
 extraction of `job`s, each complete shared-prerequisite stage routes through a
 single join/split junction node in the ELK graph with a menu to inspect each
-dependency. Up to `graphEntityLimit` (500) entities are rendered.
+dependency. Up to `graphEntityLimit` (500) entities are rendered; past that the
+canvas keeps changes, then the most connected entities and the relationships
+among them, and its `Notice` says what it left out.
 
 **Graph layout.** Calling
 `layoutGraph(nodes, edges, {orientation, compound, junctions, hints})` runs

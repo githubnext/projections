@@ -514,6 +514,62 @@ function fakeWindow(hash = rendererFragment(channel, hostOrigin)) {
   return {view, parent, posted, listeners, deliver, expire}
 }
 
+test('connectRenderer posts ready once the bundled fonts the document declares have loaded', async () => {
+  const fake = fakeWindow()
+  let loaded
+  const face = (family, status) => ({
+    family,
+    status,
+    load: () =>
+      status === 'unloaded'
+        ? new Promise(resolve => {
+            loaded = resolve
+          })
+        : Promise.resolve(),
+  })
+  const faces = [face('"Projector Sans"', 'unloaded'), face('Projector Mono', 'loaded'), face('Inter', 'unloaded')]
+  fake.view.document = {fonts: {forEach: callback => faces.forEach(callback)}}
+  const capabilities = {changeHighlighting: 'supported'}
+  const client = connectRenderer({}, {capabilities, window: fake.view})
+  await Promise.resolve()
+  assert.deepEqual(fake.posted, [], 'no ready while Projector Sans loads')
+  loaded()
+  await new Promise(resolve => {
+    setImmediate(resolve)
+  })
+  assert.deepEqual(
+    fake.posted.map(({data}) => parseRendererMessage(data, channel)),
+    [{type: 'ready', capabilities}],
+  )
+  client.dispose()
+})
+
+test('connectRenderer posts ready without the bundled fonts once they take too long', async () => {
+  const fake = fakeWindow()
+  fake.view.document = {
+    fonts: {
+      forEach: callback =>
+        callback({
+          family: 'Projector Mono',
+          status: 'loading',
+          load: () =>
+            new Promise(() => {
+              // Never settles.
+            }),
+        }),
+    },
+  }
+  const client = connectRenderer({}, {capabilities: {}, window: fake.view})
+  await Promise.resolve()
+  assert.deepEqual(fake.posted, [])
+  fake.expire()
+  await new Promise(resolve => {
+    setImmediate(resolve)
+  })
+  assert.equal(fake.posted[0]?.data.type, 'ready')
+  client.dispose()
+})
+
 test('connectRenderer posts ready to the host origin with the channel envelope', () => {
   const fake = fakeWindow()
   const capabilities = {changeHighlighting: 'supported', ownTimeline: false}

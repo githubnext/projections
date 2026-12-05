@@ -266,7 +266,7 @@ jobs:
           shard: ${{ matrix.shard }}
           grep-invert: ${{ matrix.grepInvert }}
           sharded: ${{ matrix.except }}
-  # @githubnext/projections, the one npm package, as it would be published (docs/contracts/packages.md).
+  # @githubnext/projections-sdk, the one npm package, as it would be published (docs/contracts/packages.md).
   package:
     needs: changes
     if: needs.changes.outputs.package == 'true'

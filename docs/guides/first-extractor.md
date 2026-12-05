@@ -81,17 +81,17 @@ helper module on `PYTHONPATH` and pipe in a request:
 (or in PowerShell,
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).
 
-In JavaScript or TypeScript, `@githubnext/projections/extractor` gives you the
-same helpers, and Projections injects it automatically for extractors run with
-`node`—so there's nothing to install here either. Its accessors use camelCase
-(`request.root`, `request.repositoryRoot`), and `result()` takes a single
-object. With the flags stored in JSON, which Node reads natively:
+In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
+the same helpers, and Projections injects it automatically for extractors run
+with `node`—so there's nothing to install here either. Its accessors use
+camelCase (`request.root`, `request.repositoryRoot`), and `result()` takes a
+single object. With the flags stored in JSON, which Node reads natively:
 
 ```js
 // tools/extract-flags.mjs
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 const flags = JSON.parse(readFileSync(join(request.root, 'flags.json'), 'utf8'))
 result({
@@ -104,9 +104,9 @@ result({
 })
 ```
 
-You only need to install `@githubnext/projections` as a development dependency
-if you want its TypeScript types. To run the extractor by hand while debugging,
-preload the module the same way Projections does:
+You only need to install `@githubnext/projections-sdk` as a development
+dependency if you want its TypeScript types. To run the extractor by hand while
+debugging, preload the module the same way Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout

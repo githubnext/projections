@@ -1,5 +1,5 @@
 // The extractor helpers agree: each case of packages/schemas/fixtures/extractor-helpers.json runs through the Python
-// module, as the runner gives it (on PYTHONPATH), and through @githubnext/projections/extractor, as the runner gives it
+// module, as the runner gives it (on PYTHONPATH), and through @githubnext/projections-sdk/extractor, as the runner gives it
 // (preloaded into `node`), and both give the expected values, extraction or message.
 import assert from 'node:assert/strict'
 import {execFileSync, spawnSync} from 'node:child_process'

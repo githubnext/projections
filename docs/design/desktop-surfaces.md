@@ -45,8 +45,8 @@ had four milestones:
    `projections explore` runs headlessly, printing candidates and pointing to
    **Projections: Explore Repository**. Renderer authors who want a browser with
    hot updates can use the fixtures workbench via `npm run workbench`
-   (`projections-renderer-workbench` in `@githubnext/projections`) instead of
-   `inspect --fixtures`.
+   (`projections-renderer-workbench` in `@githubnext/projections-sdk`) instead
+   of `inspect --fixtures`.
 4. **Docs and the agent skill** (done). The quick start now leads with
    installing the VS Code extension and exploring your repository. The agent
    skill and prompt files steer agents toward the headless CLI while pointing

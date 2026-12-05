@@ -95,9 +95,15 @@ test('a saved comparison plays, selects and discloses its details as a live one 
   // The agent's mode applies, as to a live comparison.
   await expect.poll(async () => (await state()).page?.mode, {timeout: 15_000}).toBe('animated')
 
-  // Progressive disclosure: a summary of transitive packages expands in place.
-  const summary = frame.locator('[data-graph-synthetic^="transitive:"]').first()
-  await expect(summary).toHaveAttribute('aria-expanded', 'false', {timeout: 15_000})
+  // Progressive disclosure: a summary of transitive packages expands in place. The Changes scope lays out only the
+  // changes and the paths that pull them in, which here leaves nothing to summarize, so the whole graph is chosen, as
+  // a reader would.
+  await page.getByRole('radiogroup', {name: 'Scope'}).getByRole('radio', {name: /^All/u}).click()
+  await expect(page.getByRole('radiogroup', {name: 'Scope'}).getByRole('radio', {name: /^All/u})).toBeChecked()
+  const first = frame.locator('[data-graph-synthetic^="transitive:"]').first()
+  await expect(first).toHaveAttribute('aria-expanded', 'false', {timeout: 15_000})
+  // Pinned by its ID: the packages it reveals bring summaries of their own, which may come before it.
+  const summary = frame.locator(`[data-graph-synthetic="${await first.getAttribute('data-graph-synthetic')}"]`)
   const packages = frame.locator('[data-entity-id^="package:"]')
   const shown = await packages.count()
   await summary.click()

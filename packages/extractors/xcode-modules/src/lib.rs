@@ -94,12 +94,26 @@ pub fn collect(cx: &Context) -> Result<Value> {
         .map(|target| target.id.as_str())
         .collect();
     let unread: Vec<&Value> = found.iter().flat_map(|target| &target.unread).collect();
-    let mut metadata =
-        json!({"projects": described, "unresolvedModules": unnamed, "unresolved": graph.unresolved, "unreadSources": unread});
+    let missing: std::collections::BTreeSet<&String> = found.iter().flat_map(|target| &target.missing).collect();
+    let mut metadata = json!({
+        "projects": described, "unresolvedModules": unnamed, "unresolved": graph.unresolved, "unreadSources": unread,
+        "missingSources": missing,
+    });
     if imports {
-        metadata["limitations"] = json!([
-            "Imports are read from the Swift sources' text: imports inside `#if` count whichever branch they're in (marked `conditional`), and `canImport` isn't evaluated."
-        ]);
+        let mut limitations = vec![
+            "Imports are read from the Swift sources' text: imports inside `#if` count whichever branch they're in (marked `conditional`), and `canImport` isn't evaluated.".to_owned(),
+        ];
+        if !missing.is_empty() {
+            limitations.push(format!(
+                "{} Swift source{} the projects list {} in the revision (generated at build time, or ignored by Git), so {} imports aren't read; `missingSources` lists {}.",
+                missing.len(),
+                if missing.len() == 1 { "" } else { "s" },
+                if missing.len() == 1 { "isn't" } else { "aren't" },
+                if missing.len() == 1 { "its" } else { "their" },
+                if missing.len() == 1 { "it" } else { "them" },
+            ));
+        }
+        metadata["limitations"] = json!(limitations);
     }
     Ok(extraction("graph/v0", graph.entities, graph.relationships, Some(metadata)))
 }
@@ -109,20 +123,27 @@ pub fn collect(cx: &Context) -> Result<Value> {
 fn paths(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
     if let Some(declared) = inputs.get("projects") {
         let mut found = Vec::new();
-        for path in strings(declared, "inputs.projects")? {
+        let declared = strings(declared, "inputs.projects")?;
+        ensure!(
+            !declared.is_empty(),
+            "`inputs.projects` must name at least one .xcodeproj directory"
+        );
+        for path in declared {
             let path = path.trim_end_matches('/').to_owned();
             ensure!(
                 path.ends_with(".xcodeproj"),
                 "`inputs.projects` names .xcodeproj directories, not {path}"
             );
-            if cx.input_exists(&join(&path, "project.pbxproj"))? {
+            if cx.subject_exists(&join(&path, "project.pbxproj"))? {
                 found.push(path);
             }
         }
         return Ok(found);
     }
-    Ok(cx
-        .files()?
+    let files = cx.files()?;
+    // A revision without any (before the app was added) has no modules.
+    cx.subject_matches("**/*.xcodeproj/project.pbxproj", files)?;
+    Ok(files
         .iter()
         .filter_map(|file| file.strip_suffix("/project.pbxproj"))
         .filter(|dir| dir.ends_with(".xcodeproj"))

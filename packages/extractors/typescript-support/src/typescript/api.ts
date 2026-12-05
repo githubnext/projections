@@ -9,6 +9,7 @@ import {apiEntries, type Entry} from './entries.js'
 import {MemberNodes} from './members.js'
 import {analysisFailure, toleratedErrors} from './programs.js'
 import {resolve} from './symbols.js'
+import type {Unresolved} from './unresolved.js'
 
 function entrySource(project: Project, entry: Entry): Project['sources'][number] {
   return project.sources.find(item => native(item.source.fileName) === entry.file)!
@@ -80,13 +81,18 @@ export function publicApi(project: Project): Extraction {
   const inApi = (diagnostic: ts.Diagnostic): boolean =>
     diagnostic.file === undefined || diagnostic.file.fileName.endsWith('.json') || declaring.has(relative(diagnostic.file.fileName))
   const fatal = project.errors.filter(inApi)
-  if (unresolved || fatal.length) {
-    throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped)
+  if (unresolved.length || fatal.length) {
+    throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped, unresolved)
   }
   const limitations = [
-    'Conditional exports are combined; conflicting surfaces require explicit subpath entrypoints.',
+    'Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.',
     'Declaration merging and structural types use checker-visible public shape.',
   ]
+  if (entries.some(entry => entry.wildcard)) {
+    limitations.push(
+      'A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it.',
+    )
+  }
   if (project.errors.length) {
     const limitation = toleratedErrors(project.root, project.errors)
     process.stderr.write(`Warning: ${limitation}\n`)
@@ -99,10 +105,46 @@ export function publicApi(project: Project): Extraction {
   })
 }
 
+/**
+ * Which entry reports each declaration a wildcard subpath (`./*`) reaches. A package exposing every module reaches a
+ * declaration through each module that re-exports it, but it is the package's API once: under a subpath of its own
+ * when one exports it, else under the wildcard subpath of the module declaring it, else under the first that
+ * re-exports it. Declarations are compared within a package.
+ */
+function wildcardReporters(project: Project, entries: Entry[]): (entry: Entry, name: string, declaration: ts.Declaration) => boolean {
+  const key = (entry: Entry, declaration: ts.Declaration): string =>
+    `${entry.pkg.name}\0${declaration.getSourceFile().fileName}\0${declaration.pos}`
+  const fixed = new Set<string>()
+  const reporters = new Map<string, {entry: Entry; name: string}>()
+  for (const entry of entries) {
+    const {source, checker} = entrySource(project, entry)
+    const module = checker.getSymbolAtLocation(source)
+    for (const alias of module ? checker.getExportsOfModule(module) : []) {
+      const symbol = resolve(checker, alias)
+      const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0]
+      if (!declaration) continue
+      const found = key(entry, declaration)
+      if (!entry.wildcard) {
+        fixed.add(found)
+        continue
+      }
+      const declaring = (candidate: Entry): boolean => native(declaration.getSourceFile().fileName) === candidate.file
+      const current = reporters.get(found)
+      if (!current || (declaring(entry) && !declaring(current.entry))) reporters.set(found, {entry, name: alias.name})
+    }
+  }
+  return (entry, name, declaration) => {
+    if (!entry.wildcard) return true
+    const found = key(entry, declaration)
+    const reporter = reporters.get(found)
+    return !fixed.has(found) && reporter?.entry === entry && reporter.name === name
+  }
+}
+
 function collect(project: Project): {
   entities: Entity[]
   relationships: Relationship[]
-  unresolved: number
+  unresolved: Unresolved[]
   entries: Entry[]
   named: Set<string>
 } {
@@ -111,8 +153,9 @@ function collect(project: Project): {
   const edges: Relationship[] = []
   const surfaces = new Map<string, string>()
   const exported = exportedSymbols(project, entries)
+  const reports = wildcardReporters(project, entries)
   const packageOf = packages(project)
-  let unresolved = 0
+  const unresolved = new Map<string, Unresolved>()
   const named = new Set<string>()
   for (const entry of entries) {
     const {source, checker} = entrySource(project, entry)
@@ -127,7 +170,18 @@ function collect(project: Project): {
       }
       const declaration = symbol.valueDeclaration ?? symbol.declarations[0]!
       const exportId = id('ts-api', entry.pkg.name, entry.subpath, alias.name)
-      const described = describeExport(checker, render, symbol, alias.name, declaration)
+      // An unresolved type met while rendering an export is looked for in its declaration.
+      const described = render.within(declaration, () => describeExport(checker, render, symbol, alias.name, declaration))
+      // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
+      // conflicting conditions still fail.
+      const surface = surfaces.get(exportId)
+      if (surface !== undefined && surface !== described.surface) {
+        throw new Error(
+          `Conflicting public exports for ${code(`${entry.pkg.name}:${entry.subpath}:${alias.name}`)}; give entrypoints distinct subpath keys`,
+        )
+      }
+      surfaces.set(exportId, described.surface)
+      if (nodes.has(exportId) || !reports(entry, alias.name, declaration)) continue
       const current: Entity = {
         id: exportId,
         kind: described.isType ? 'type' : 'export',
@@ -136,19 +190,11 @@ function collect(project: Project): {
         evidence: evidence(project, declaration),
         confidence: 'authoritative',
       }
-      const previous = nodes.get(exportId)
-      if (previous && surfaces.get(exportId) !== described.surface) {
-        throw new Error(
-          `Conflicting public exports for ${code(`${entry.pkg.name}:${entry.subpath}:${alias.name}`)}; give entrypoints distinct subpath keys`,
-        )
-      }
-      if (previous) continue
-      surfaces.set(exportId, described.surface)
       nodes.set(exportId, current)
-      if (described.structured) members.add(exportId, symbol, declaration, described.declared)
+      if (described.structured) render.within(declaration, () => members.add(exportId, symbol, declaration, described.declared))
     }
-    unresolved += render.unresolved()
+    for (const item of render.unresolved()) unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
     for (const file of render.named()) named.add(file)
   }
-  return {entities: sort([...nodes.values()]), relationships: sort(edges), unresolved, entries, named}
+  return {entities: sort([...nodes.values()]), relationships: sort(edges), unresolved: [...unresolved.values()], entries, named}
 }

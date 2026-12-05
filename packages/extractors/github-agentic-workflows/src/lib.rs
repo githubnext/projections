@@ -21,7 +21,9 @@ mod triggers;
 mod workflow;
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, extraction, globs, relationship, unique_relationships};
+use projections_extractor_sdk::{
+    Access, Context, Descriptor, Determinism, Trust, extraction, globs, relationship, strings, unique_relationships,
+};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use workflow::{Kind, classify, stem};
@@ -64,19 +66,31 @@ pub fn collect(cx: &Context) -> Result<Value> {
     Ok(extraction)
 }
 
-/// The workflow files the inputs select, in path order.
+/// The workflow files the inputs select, in path order. Its globs are the
+/// anchors of the extraction's subject: one that selects none of them is
+/// missing, and with every one missing (before the first workflow was added)
+/// the workflows are absent.
 fn workflow_files(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
-    let paths = match inputs.get("paths").filter(|paths| !paths.is_null()) {
-        Some(paths) => globs(Some(paths), "inputs.paths")?,
-        None => globs(Some(&json!(DEFAULT_PATHS)), "paths")?,
+    let patterns = match inputs.get("paths").filter(|paths| !paths.is_null()) {
+        Some(paths) => strings(paths, "inputs.paths")?,
+        None => DEFAULT_PATHS.iter().map(|pattern| (*pattern).to_owned()).collect(),
     };
+    anyhow::ensure!(!patterns.is_empty(), "inputs.paths must name at least one glob");
     let exclude = globs(inputs.get("exclude").filter(|exclude| !exclude.is_null()), "inputs.exclude")?;
-    Ok(cx
+    let candidates: Vec<String> = cx
         .files()?
         .iter()
         .filter(|file| file.ends_with(".md") && !stem(file).eq_ignore_ascii_case("readme"))
-        .filter(|file| paths.iter().any(|glob| glob.is_match(file)) && !exclude.iter().any(|glob| glob.is_match(file)))
+        .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
         .cloned()
+        .collect();
+    for pattern in &patterns {
+        cx.subject_matches(pattern, &candidates)?;
+    }
+    let paths = globs(Some(&json!(patterns)), "inputs.paths")?;
+    Ok(candidates
+        .into_iter()
+        .filter(|file| paths.iter().any(|glob| glob.is_match(file)))
         .collect())
 }
 

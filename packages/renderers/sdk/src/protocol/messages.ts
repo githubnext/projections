@@ -47,7 +47,8 @@ export type InitPayload<X extends Extraction = Extraction> = RendererEnvironment
 export interface RendererFocus {
   /**
    * `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision
-   * has); `all`: everything. Ignored when `id` names an item.
+   * has); in the Changes scope, with the items next to them, not the rest of the scope's context. `all`: everything.
+   * Ignored when `id` names an item.
    */
   on?: 'changes' | 'all'
   /** The selection ID of one item to open on, centred with what it connects to where they fit. */

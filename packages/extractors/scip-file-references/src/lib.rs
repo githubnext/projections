@@ -62,19 +62,52 @@ pub fn collect(cx: &Context) -> Result<Value> {
         (false, true) => {
             let index = input(definition, "index", None)?;
             // A revision without the declared index (before it was added) references nothing.
-            if !cx.input_exists(index)? {
+            if !cx.subject_exists(index)? {
                 return references(Index::default(), files, &prefix, index, false);
             }
             let file = path(root, index, false, false)?;
             (read_file(&file, MAX_INDEX_BYTES)?, index.to_owned(), false)
         }
-        (true, false) if !prefix.is_empty() && !cx.input_exists(&prefix)? => {
+        (true, false) if !prefix.is_empty() && !cx.subject_exists(&prefix)? => {
             return references(Index::default(), files, &prefix, "indexer", true);
         }
         (true, false) => (index(root, files, &prefix, definition, cx)?, "indexer".into(), true),
     };
     let index = Index::parse_from_bytes(&bytes).context("Invalid SCIP index")?;
-    references(index, files, &prefix, &source, generated)
+    // Present: an indexer run at the repository's root checks no anchor.
+    let mut extraction = references(index, files, &prefix, &source, generated)?;
+    extraction["presence"] = json!("present");
+    Ok(extraction)
+}
+
+/// Of `candidates` (directories, `""` for the root), the first that a committed index's document paths are relative
+/// to: every one of its first documents that `listed` would hold, joined to it, is among `files`. `None` when the
+/// index isn't valid, has no such documents, or no candidate holds them.
+pub fn document_root<'a>(bytes: &[u8], candidates: &[&'a str], files: &BTreeSet<&str>, listed: impl Fn(&str) -> bool) -> Option<&'a str> {
+    const SAMPLE: usize = 20;
+    let index = Index::parse_from_bytes(bytes).ok()?;
+    let documents: Vec<String> = index
+        .documents
+        .iter()
+        .filter_map(|document| repository_path(&document.relative_path).ok())
+        .filter(|relative| !relative.is_empty())
+        .take(SAMPLE)
+        .collect();
+    let join = |prefix: &str, relative: &str| {
+        if prefix.is_empty() {
+            relative.to_owned()
+        } else {
+            format!("{prefix}/{relative}")
+        }
+    };
+    candidates.iter().copied().find(|prefix| {
+        let shown: Vec<String> = documents
+            .iter()
+            .map(|relative| join(prefix, relative))
+            .filter(|file| listed(file))
+            .collect();
+        !shown.is_empty() && shown.iter().all(|file| files.contains(file.as_str()))
+    })
 }
 
 /// Runs the configured indexer in the revision and returns the index it wrote.

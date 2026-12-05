@@ -201,16 +201,23 @@ differently:
   labelled _approximate_ (listing which lockfiles differ) when they don't. Build
   output isn't copied over. If you declare
   [prepare steps](https://github.com/githubnext/projections/blob/main/docs/runner/environments.md), the copy runs them instead to
-  produce a clean install for each extracted commit.
+  produce a clean install for each extracted commit. TypeScript projections (and
+  custom extractors that Node or Bun runs) don't need them for this: when a
+  commit's JavaScript lockfile differs from the checkout's, the copy installs
+  that commit's own packages with scripts disabled, using the package manager's
+  cache, and falls back to the job's installation, labelled _approximate_, if
+  the install fails (see
+  [Node packages a commit installs itself](https://github.com/githubnext/projections/blob/main/docs/runner/environments.md#node-packages-a-commit-installs-itself)).
 
 In the typical case, adding the step to your build job avoids any extra
 installs: the merge base comes from the default branch's artifact, and the head
 borrows the job's dependencies (whose lockfiles match the head unless the base
 branch also changed them). If a pull request edits a lockfile and its merge base
 has no cached artifact, the base is labelled _approximate_ rather than
-triggering a fresh install; declare prepare steps if you'd rather pay for that
-install than see the label. On a push, the checkout already is the target
-commit, so it's extracted in place with everything the job set up.
+triggering a fresh install (except for TypeScript projections, which install
+it); declare prepare steps if you'd rather pay for that install than see the
+label. On a push, the checkout already is the target commit, so it's extracted
+in place with everything the job set up.
 
 ## How it compares
 
@@ -294,6 +301,14 @@ artifact matches its manifest exactly. Snapshot failures are logged as warnings
 and never fail the job. Because a custom renderer is repository code, snapshots
 only use it when `trust: true` is set; otherwise they fall back to the built-in
 renderer for that schema and log a note.
+
+A job that runs as root, such as one in a `container:`, can't start Chrome with
+its sandbox on. Set `browser-no-sandbox: true` there to turn the sandbox off;
+the log then carries a warning saying so. This is a security trade-off: a custom
+renderer the snapshots draw with (with `trust: true`) then runs without the
+browser's process isolation, so a renderer that exploits a browser bug reaches
+the job's container as root. Turn it on only where the container is itself the
+isolation. GitHub-hosted runners without a container don't need it.
 
 ```yaml
 permissions:

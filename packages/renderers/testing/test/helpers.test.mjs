@@ -163,6 +163,123 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {
+  // A package folded into the card of the package that brought it: no element of its own. Only the comparison's card
+  // presents it; an unchanged comparison draws the same card plain and presenting nothing.
+  const card = (paint, aliases) => ({
+    key: 'b',
+    id: 'b',
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: 'b',
+    parts: [],
+    categories: {},
+    aliases,
+  })
+  const check = async (id, aliases, marked = true) => {
+    const {driver, loads} = fakeDriver(['diff'])
+    driver.measure = async call => {
+      if (call !== 'samples') return []
+      const unchanged = loads.at(-1).subject.comparison?.changes.length === 0
+      return [unchanged ? card('plain', []) : card(marked ? 'tinted' : 'plain', aliases)]
+    }
+    const [result] = await runChecks(driver, subject, {checks: [id]})
+    return result
+  }
+  assert.equal((await check('diff-changes', ['a'])).status, 'pass')
+  const missing = await check('diff-changes', [])
+  assert.equal(missing.status, 'fail')
+  assert.match(missing.details[0], /presents it in data-entity-aliases/u)
+  // Presented, but drawn as an unchanged comparison draws the same card: nothing marks the change.
+  const unmarked = await check('diff-changes', ['a'], false)
+  assert.equal(unmarked.status, 'fail')
+  assert.match(unmarked.details[0], /drawn exactly as an unchanged comparison draws it/u)
+  // The card's emphasis is the change's, not an unchanged item's.
+  assert.notEqual((await check('diff-neutral', ['a'])).status, 'fail')
+  assert.equal((await check('diff-neutral', [])).status, 'fail')
+  // After the step that changes it, highlighting may tint the card that presents it.
+  const highlighted = async aliases => {
+    const {driver, loads} = fakeDriver(['animated'])
+    const load = driver.load.bind(driver)
+    driver.load = async (loaded, options) => ({...(await load(loaded, options)), steps: [0, 0.5, 1]})
+    driver.seek = async (progress, options = {}) => {
+      const {subject: loaded, ...rest} = loads.at(-1)
+      return driver.load(loaded, {...rest, ...options, progress})
+    }
+    driver.measure = async call => (call === 'samples' ? [card(loads.at(-1).highlighting === 1 ? 'tinted' : 'plain', aliases)] : [])
+    const [result] = await runChecks(driver, subject, {checks: ['highlight-scope']})
+    return result
+  }
+  assert.equal((await highlighted(['a'])).status, 'pass')
+  assert.equal((await highlighted([])).status, 'fail')
+})
+
+test('quiet-endpoints reads status from status parts, not from an item’s own name', async () => {
+  const route = 'endpoint:POST /Library/Movies/Added'
+  const named = {
+    mode: 'comparison',
+    before: {...extraction([]), entities: [{id: route, kind: 'endpoint', label: 'POST /Library/Movies/Added'}]},
+    after: {
+      ...extraction([]),
+      entities: [
+        {id: route, kind: 'endpoint', label: 'POST /Library/Movies/Added'},
+        {id: 'member:ChangeKind.Removed', kind: 'member', label: 'Removed'},
+        {id: 'job:nightly', kind: 'job', label: 'nightly', data: {steps: [{run: {when: {on: {kind: {name: 'Modified'}}}}}]}},
+      ],
+    },
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        {id: 'member:ChangeKind.Removed', collection: 'entities', before: [], after: ['member:ChangeKind.Removed'], status: 'added'},
+      ],
+      steps: [{changes: ['member:ChangeKind.Removed']}],
+    },
+  }
+  const run = async drawn => {
+    // Endpoints are an animated transition's: a held pane is a static comparison, which quiet-endpoints skips.
+    const driver = fakeDriver(['animated']).driver
+    driver.measure = async call =>
+      call === 'samples'
+        ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, ...sample}))
+        : []
+    return (await runChecks(driver, named, {checks: ['quiet-endpoints']}))[0]
+  }
+  // Labels that hold status words are names, at both endpoints.
+  const names = await run([
+    {key: route, id: route, text: 'POST /Library/Movies/Added', status: []},
+    {key: 'member:ChangeKind.Removed', id: 'member:ChangeKind.Removed', text: 'Removed', status: []},
+    // However deep its data holds the word.
+    {key: 'job:nightly', id: 'job:nightly', text: 'nightly Modified', status: []},
+  ])
+  assert.equal(names.status, 'pass', names.details.join('\n'))
+  // A status badge fails, even beside a name holding the same word.
+  const badged = await run([{key: route, id: route, text: 'POST /Library/Movies/Added Added', status: ['Added']}])
+  assert.equal(badged.status, 'fail')
+  assert.match(
+    badged.details[0],
+    /At Before \(progress 0\), "endpoint:POST \/Library\/Movies\/Added" shows "Added"; endpoints carry no status\./u,
+  )
+  // Status text the item's name doesn't hold still fails, marked or not.
+  const loose = await run([{key: 'member:ChangeKind.Removed', id: 'member:ChangeKind.Removed', text: 'Removed Added', status: []}])
+  assert.equal(loose.status, 'fail')
+  assert.match(loose.details[0], /shows "Added"/u)
+})
+
+test('touching fails a boxed value against its card’s frame, as well as against another box', async () => {
+  const unit = (edges, touching = []) => ({unit: 'li.card', text: 20, boxes: 1, examples: [], touching, edges, mixed: []})
+  const run = async units => {
+    const {driver} = fakeDriver(['diff'])
+    const {measure} = driver
+    driver.measure = async call => (call === 'craft' ? {units, tables: [], bands: []} : measure(call))
+    return (await runChecks(driver, subject, {checks: ['touching']}))[0]
+  }
+  assert.equal((await run([unit([])])).status, 'pass')
+  const flush = await run([unit([{box: 'span.pk-chip', side: 'left', gap: 0}])])
+  assert.equal(flush.status, 'fail')
+  assert.match(flush.details[0], /^In the diff, span\.pk-chip in li\.card is 0px from its left edge: inset boxed values inside a card/u)
+})
+
 test('checks run per declared comparison mode', async () => {
   const status = results => Object.fromEntries(results.map(result => [result.id, result.status]))
   const diffOnly = fakeDriver(['diff'])

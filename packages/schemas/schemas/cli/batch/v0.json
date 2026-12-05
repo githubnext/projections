@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/batch/v0.json",
+  "title": "CLI batch",
+  "description": "Every projection (or bookmark) at once: `show --all`, `compare --all` and `bookmark run` with `--json` or `--output`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "operation", "results", "failed"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.batch"},
+    "version": {"type": "number", "const": 0},
+    "operation": {"enum": ["show", "compare", "bookmarks"]},
+    "results": {"description": "Ordered by ID.", "type": "array", "items": {"$ref": "#/$defs/result"}},
+    "failed": {
+      "description": "Results whose status is `error`.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "$defs": {
+    "result": {
+      "description": "One projection's (or bookmark's) result: its document, or why it failed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status"],
+      "properties": {
+        "id": {
+          "description": "The projection or bookmark, as requested: an error keeps an ID that names neither.",
+          "type": "string"
+        },
+        "status": {
+          "description": "`extracted` (show), `changed` or `unchanged` (compared), `head-only` or `base-only` (one revision defines it, shown alone), or `error`.",
+          "enum": ["extracted", "changed", "unchanged", "head-only", "base-only", "error"]
+        },
+        "projectionId": {
+          "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier",
+          "description": "A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's."
+        },
+        "extraction": {"$ref": "https://schemas.projections.githubnext.com/extraction-document/v0.json"},
+        "comparison": {"$ref": "https://schemas.projections.githubnext.com/comparison-document/v0.json"},
+        "notices": {"type": "array", "items": {"type": "string"}},
+        "review": {
+          "description": "The engine's review counts of a comparison.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reviewable", "content", "identity", "variation"],
+          "properties": {
+            "reviewable": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "content": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "identity": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "variation": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        },
+        "diagnostics": {
+          "description": "Why it failed, for `error`.",
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/error/v0.json#/$defs/diagnostic"}
+        },
+        "definition": {
+          "$ref": "https://schemas.projections.githubnext.com/definition/v0.json",
+          "description": "Its definition, for `error` once it resolved."
+        }
+      }
+    }
+  }
+}

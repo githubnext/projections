@@ -24,13 +24,15 @@ Keys and indexes belong to their table: the table that holds them (a
 relationship from the table), else `data.table`, else the table of the columns
 they constrain. A single-column primary key or foreign-key constraint is its
 column's `PK` or `FK` marker, which is selectable as that constraint and takes
-its status. Every other key (a composite primary key, a unique, an index, a
-check) is a row of its table's card, under the columns and ruled off from them:
-its kind (`PK`, `FK`, `UK`, `IX`, `CK`), the columns it covers, and its own name
-when it isn't just its kind and columns (`loan_member_due`, `IX_Users_Email`). A
-column in a composite primary key that is also a foreign key is marked `FK`; the
-composite key has its own row. Only keys of no table, and kinds the renderer
-doesn't know, are tags: centered, in balanced lines.
+its status; one that arrives or leaves with its column is part of the column's
+change, whose fill shows it, and reads at the row's text strength. Every other
+key (a composite primary key, a unique, an index, a check) is a row of its
+table's card, under the columns and ruled off from them: its kind (`PK`, `FK`,
+`UK`, `IX`, `CK`), the columns it covers, and its own name when it isn't just
+its kind and columns (`loan_member_due`, `IX_Users_Email`). A column in a
+composite primary key that is also a foreign key is marked `FK`; the composite
+key has its own row. Only keys of no table, and kinds the renderer doesn't know,
+are tags: centered, in balanced lines.
 
 A column shows the most specific type it states: its native database type
 (`databaseType`, such as `varchar(200)`) when the extractor knows it, otherwise
@@ -64,8 +66,10 @@ routed around any card it would cross. When the ranks don't fit the frame's
 width, cards stack in one column and links run in lanes along the left gutter.
 The schema, with its keys and indexes, opens fitted to the frame (scaled down to
 fit both dimensions) and centred, unless that draws its text below the kit's 8
-px opening floor: then it opens at the floor, at its top left, and scrolls. Zoom
-in enlarges it and Fit to view returns to all of it.
+px opening floor: then it opens at the floor on its top row of tables (the kit's
+`contentStart`, so a stack's gutter of link lanes can't fill the view), a diff
+on its first change, and scrolls. Zoom in enlarges it and Fit to view returns to
+all of it.
 
 ## Comparisons
 

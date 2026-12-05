@@ -47,6 +47,13 @@ export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status
             line: `${where}, ${a} and ${b} in ${unit.unit} ${how}: keep at least the space scale's first step between boxed values (the kit's \`Chips\` does), or show them as text`,
           })
         }
+        for (const {box, side, gap} of unit.edges ?? []) {
+          const how = gap < 0 ? `crosses its ${side} edge by ${-gap}px` : `is ${gap}px from its ${side} edge`
+          found.push({
+            key: `${where}|${unitName(box)}|${unitName(unit.unit)}|${side}`,
+            line: `${where}, ${box} in ${unit.unit} ${how}: inset boxed values inside a card (the kit's \`Chips\` and \`ValueList\` straight in an \`EntityCard\` are), so none touches its frame`,
+          })
+        }
       }
     }
     return lines(found)

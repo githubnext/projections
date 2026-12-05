@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/check/v0.json",
+  "title": "CLI check",
+  "description": "Projections verified end to end: extraction, comparison and renderer checks (`projections check --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "ok", "projections"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.check"},
+    "version": {"type": "number", "const": 0},
+    "ok": {"type": "boolean"},
+    "projections": {
+      "type": "array",
+      "items": {"anyOf": [{"$ref": "#/$defs/projection"}, {"$ref": "#/$defs/invalidProjection"}]}
+    }
+  },
+  "$defs": {
+    "rendererCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "status", "details", "durationMs"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"enum": ["pass", "fail", "skip", "advice"]},
+        "details": {"type": "array", "items": {"type": "string"}},
+        "durationMs": {"type": "number", "minimum": 0}
+      }
+    },
+    "comparatorTestDiagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pointer", "message", "location"],
+      "properties": {
+        "pointer": {"type": "string"},
+        "message": {"type": "string"},
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "line", "column"],
+          "properties": {
+            "path": {"type": "string"},
+            "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        }
+      }
+    },
+    "comparatorTestCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "status", "location", "failures", "durationMs"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "status": {"enum": ["pass", "fail", "skip"]},
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "line", "column"],
+          "properties": {
+            "path": {"type": "string"},
+            "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["expectation", "message", "location"],
+            "properties": {
+              "expectation": {"description": "The JSON pointer of the expectation that failed.", "type": "string"},
+              "message": {"type": "string"},
+              "location": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "line", "column"],
+                "properties": {
+                  "path": {"type": "string"},
+                  "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                }
+              },
+              "expected": {"description": "What the case expected."},
+              "actual": {"description": "What the comparator produced."},
+              "diff": {"type": "string"}
+            }
+          }
+        },
+        "message": {"description": "Why it failed or was skipped.", "type": "string"},
+        "durationMs": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      }
+    },
+    "comparatorCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["comparator", "summary"],
+      "properties": {
+        "comparator": {"description": "The comparator file.", "type": "string"},
+        "summary": {
+          "description": "Covered of total, by category (functions, expressions, branches); `null` when nothing ran.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["covered", "total", "excluded", "percent"],
+                "properties": {
+                  "covered": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "total": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "excluded": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "percent": {"type": "number", "minimum": 0, "maximum": 100}
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "uncovered": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category", "path", "line", "column", "message"],
+            "properties": {
+              "category": {"type": "string"},
+              "path": {"type": "string"},
+              "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "message": {"type": "string"},
+              "excluded": {
+                "description": "Why it is excluded from coverage (its `coverage-ignore:` reason).",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category", "path", "line", "column", "message"],
+            "properties": {
+              "category": {"type": "string"},
+              "path": {"type": "string"},
+              "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "message": {"type": "string"},
+              "excluded": {
+                "description": "Why it is excluded from coverage (its `coverage-ignore:` reason).",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "entries": {"description": "The rules interpreter's raw coverage."}
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "status", "message"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"enum": ["pass", "fail", "warn", "skip"]},
+        "message": {"type": "string"},
+        "error": {"$ref": "https://schemas.projections.githubnext.com/cli/error/v0.json#/$defs/report"},
+        "details": {"type": "array", "items": {"type": "string"}},
+        "rerun": {"description": "The command that runs the failed renderer checks again.", "type": "string"},
+        "checks": {
+          "description": "Every renderer check, on a renderer step.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/rendererCheck"}
+        },
+        "file": {
+          "description": "The comparator test file, on a comparator tests step, whether or not it exists.",
+          "type": "string"
+        },
+        "cases": {"type": "array", "items": {"$ref": "#/$defs/comparatorTestCase"}},
+        "diagnostics": {
+          "description": "Why the comparator test file is invalid.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/comparatorTestDiagnostic"}
+        },
+        "written": {"description": "The snapshots `--update` wrote.", "type": "array", "items": {"type": "string"}},
+        "coverage": {"$ref": "#/$defs/comparatorCoverage"}
+      }
+    },
+    "projection": {
+      "description": "A projection checked: each step of its check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "ok", "steps"],
+      "properties": {
+        "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "title": {"type": "string"},
+        "ok": {"type": "boolean"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}}
+      }
+    },
+    "invalidProjection": {
+      "description": "A definition file that failed to load.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "path", "ok", "steps", "diagnostics"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "path": {"type": "string"},
+        "ok": {"type": "boolean", "const": false},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.projections.githubnext.com/cli/list/v0.json#/$defs/definitionDiagnostic"
+          }
+        }
+      }
+    }
+  }
+}

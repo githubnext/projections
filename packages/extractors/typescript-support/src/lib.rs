@@ -69,7 +69,8 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
 /// the examined revision has, or `None` when it has none of them (the project
-/// predates them). Each one it lacks is recorded as a missing input.
+/// predates them). They are the anchors of its subject
+/// ([`Context::subject_exists`]); each one it lacks is recorded as a missing input.
 pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     let mut request = cx.request().clone();
     // A definition without inputs (one `explore` proposes) has none to leave out; indexing would add `inputs: null`.
@@ -85,7 +86,7 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
             return Ok(true);
         };
         declared += 1;
-        let exists = cx.input_exists(path)?;
+        let exists = cx.subject_exists(path)?;
         present += usize::from(exists);
         Ok(exists)
     };
@@ -98,8 +99,20 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
         match inputs.get_mut(name) {
             Some(Value::Array(items)) => {
                 let mut kept = vec![];
-                for item in items.drain(..) {
-                    if keep(cx, &item)? {
+                for mut item in items.drain(..) {
+                    // A package's subpath map, among several packages' entry points: its own entries that are present.
+                    if let Value::Object(entries) = &mut item {
+                        let mut present = serde_json::Map::new();
+                        for (key, value) in std::mem::take(entries) {
+                            if keep(cx, &value)? {
+                                present.insert(key, value);
+                            }
+                        }
+                        *entries = present;
+                        if !entries.is_empty() {
+                            kept.push(item);
+                        }
+                    } else if keep(cx, &item)? {
                         kept.push(item);
                     }
                 }
@@ -157,5 +170,27 @@ mod tests {
         let cx = projections_extractor_sdk::testing::context(&root, json!({"id": "api", "extractor": "typescript-public-api"}));
         let request = present_inputs(&cx).unwrap().unwrap();
         assert!(request["projection"]["definition"].get("inputs").is_none(), "{request}");
+    }
+
+    #[test]
+    fn several_packages_entry_points_keep_those_the_revision_has() {
+        let root = tempfile::tempdir().unwrap();
+        for file in ["a/tsconfig.json", "a/src/index.ts", "b/src/index.ts"] {
+            std::fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+            std::fs::write(root.path().join(file), "").unwrap();
+        }
+        let cx = projections_extractor_sdk::testing::context(
+            root.path(),
+            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {
+                "tsconfigs": ["a/tsconfig.json", "c/tsconfig.json"],
+                "entrypoints": [{".": "a/src/index.ts", "./gone": "a/src/gone.ts"}, {".": "b/src/index.ts"}, {".": "c/src/index.ts"}],
+            }}),
+        );
+        let request = present_inputs(&cx).unwrap().unwrap();
+        // A package the revision lacks entirely drops out, and so does an entry point it lacks.
+        assert_eq!(
+            request["projection"]["definition"]["inputs"],
+            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts"}, {".": "b/src/index.ts"}]})
+        );
     }
 }

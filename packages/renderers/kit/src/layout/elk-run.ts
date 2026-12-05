@@ -29,10 +29,12 @@ export type ElkRun = (
 
 /** ELK runs over `input` with layers `gap` apart. */
 export function elkRun(input: ElkInput, gap: number): ElkRun {
-  const {nodes, direction, groups, member, laid, elkId, byElk, elkEdges, stages} = input
+  const {nodes, direction, layering, groups, member, laid, elkId, byElk, elkEdges, stages} = input
   return async (order, ports, alignment = 'BALANCED', ordering = false) => {
     const settings = {
       ...elkOptions(direction, order.size > 0 && !groups.size, gap, alignment),
+      // By depth, each card's layer is its longest chain from a source; a hinted layout keeps its reference's layers.
+      ...(layering === 'depth' && !order.size ? {'elk.layered.layering.strategy': 'LONGEST_PATH_SOURCE'} : {}),
       ...(ordering ? {'elk.layered.nodePlacement.strategy': 'SIMPLE', 'elk.edgeRouting': 'POLYLINE'} : {}),
       // Unconnected parts share the layers, so every layer has one baseline.
       ...(groups.size ? {} : {'elk.separateConnectedComponents': 'false'}),

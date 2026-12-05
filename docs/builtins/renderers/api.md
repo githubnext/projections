@@ -21,7 +21,8 @@ Use the API renderer to review changes to a public surface—a removed export, a
 new parameter, or a widened return type. Because it uses a compact list rather
 than a diagram, it stays readable even across hundreds of changes. It works the
 same way for TypeScript, Rust, Go, Swift, and .NET public APIs, as well as Rails
-routes ([`rails-routes`](../extractors/rails-routes.md)). Pair it with the
+routes ([`rails-routes`](../extractors/rails-routes.md)) and OpenAPI documents
+([`openapi-spec`](../extractors/openapi-spec.md)). Pair it with the
 [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
 comparator file to classify each change using that ecosystem's compatibility
 rules.
@@ -41,6 +42,7 @@ Built-in extractors that use it by default:
 | [`swift-public-api`](../extractors/swift-public-api.md)           | `api`                  |
 | [`dotnet-public-api`](../extractors/dotnet-public-api.md)         | `api`                  |
 | [`rails-routes`](../extractors/rails-routes.md)                   | `api`                  |
+| [`openapi-spec`](../extractors/openapi-spec.md)                   | `api`                  |
 
 <!-- end generated: extractors -->
 
@@ -79,9 +81,16 @@ scrubbing between two lists would just pop rows in and out.
   `→ Renamed`) and highlight how the signature changed: added and removed
   declarations appear as a single `+` or `−` line, small edits strike through
   removed runs and underline added runs inline, and heavily rewritten signatures
-  split into a removed line above an added line. Relabelled declarations strike
-  through the old label before the new one, and changed qualified names show
-  `old → new`.
+  split into a removed line above an added line. A signature of overloads
+  (separated by `;` or line breaks) is compared overload by overload, each
+  matched to its most similar, so a change to one of many marks only that one.
+  Relabelled declarations strike through the old label before the new one, and
+  changed qualified names show `old → new`. When two declarations share a name
+  in either revision, both revisions show the declaration's ID so it doesn't
+  look like a rename. Under its signature, a modified declaration lists other
+  changed `data` fields with the old value struck through before the new one.
+  Fields like `description` always appear; `contract` facts (such as
+  `contract.attributes`) appear when the signature itself didn't change.
 - **Side by side** lists each revision's declarations in its own pane and order.
   When change highlighting is on, each pane marks its own side with the status
   and a `−` (Before) or `+` (After) line for modified signatures, highlighting
@@ -92,8 +101,10 @@ the layout, and removed and added runs use strikethrough and underline rather
 than relying on color alone. Turning highlighting off removes change colors and
 status words while keeping the markers and runs intact.
 
-The **summary bar** totals every declaration regardless of kind into one figure
-(`36 declarations +10 −1 ~6`).
+The **summary bar** totals every declaration into one count, regardless of kind
+(`36 declarations +10 −1 ~6`). A definition's `presentation.kinds.<kind>.noun`
+labels that kind's count instead (`157 tools`), and folds and notices use the
+same noun when all their declarations share it.
 
 **With the `api-compatibility` comparator file**, each change also gets a
 compatibility level:

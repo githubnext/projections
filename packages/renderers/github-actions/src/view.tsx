@@ -1,5 +1,6 @@
-// The workflow as a graph: what starts it, then its jobs in the order their `needs` set, each card sized to what it
-// holds and laid out by the kit's layered layout, with an arrow for every start and every need.
+// The workflow as a graph, left to right as github.com draws a run: what starts it, then a column of jobs per stage of
+// their `needs`, each card sized to what it holds and laid out by the kit's layered layout, with an arrow for every
+// start and every need.
 import {useEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {
   contentStart,
@@ -12,6 +13,7 @@ import {
   type LayoutNode,
 } from '@githubnext/projections-renderer-kit'
 import {
+  AbsentDomain,
   EmptyDomain,
   useCoveredPadding,
   useFitScale,
@@ -22,7 +24,7 @@ import {
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {sideAbsent, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
@@ -32,6 +34,12 @@ import {Arrows, linkChange, type Link} from './arrows.js'
 import {useCardSizes, useStagePadding, type Size, type Style} from './stage.js'
 import {straighten} from './straighten.js'
 import {changesFirst} from './order.js'
+
+/** What the projection describes, for a revision without it (`AbsentDomain`). */
+export const subjectNoun = 'workflow'
+
+/** The workflow runs left to right, a column per stage of its needs, as github.com draws a run. */
+const orientation = 'horizontal'
 
 /** Whether a row is drawn on this side: the diff draws both revisions. */
 const present = (row: EntityChange<unknown>, side: Side) =>
@@ -90,13 +98,16 @@ function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> 
       const size = sizes.get(row.id)
       return size ? [{id: row.id, kind: revision(row, side).kind, ...size}] : []
     })
-    // A single revision merges needs that several jobs share at one point, as the DAG does.
-    void layoutGraph(nodes, graph.edges, {junctions: !graph.comparing})
+    // A column per stage of the needs (each job in the column of its longest chain of needs from the trigger), every job
+    // its own card with its own arrows, as github.com draws a run: no blocks of alike jobs, whose shared arrow would
+    // reach one of them, and no junctions, which would take a column of their own.
+    const options = {orientation, layering: 'depth', blocks: new Map()} as const
+    void layoutGraph(nodes, graph.edges, options)
       .then(result => {
-        // In a comparison, laid out again with each layer's changed jobs first, side by side, so a wide workflow
+        // In a comparison, laid out again with each column's changed jobs first, at its top, so a tall workflow
         // opens on its changes rather than with them scattered past the view's edge.
         const ordered = graph.comparing ? changesFirst(result, graph.nodes, sizes) : undefined
-        return ordered ? layoutGraph(nodes, graph.edges, {junctions: false, ...ordered}) : result
+        return ordered ? layoutGraph(nodes, graph.edges, {...options, hints: ordered.hints}) : result
       })
       .then(result => {
         if (live) setLayout({layout: straighten(result, graph.edges, sizes), sizes, graph})
@@ -109,8 +120,8 @@ function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> 
 }
 
 /**
- * A GitHub Actions workflow: a start card for its events and filters, then a card per job, laid out in the order its
- * `needs` set, so jobs nothing orders sit side by side. A job card says what it runs on, its timeout, condition,
+ * A GitHub Actions workflow, left to right: a start card for its events and filters, then a column of cards per stage
+ * of the jobs' `needs`, so jobs nothing orders stack in one column. A job card says what it runs on, its timeout, condition,
  * environment and the actions its steps use, and a matrix job lays its runs out as a grid. In the diff, jobs, needs,
  * events and runs that arrive are highlighted and those that leave are dashed; a side-by-side pane draws its own
  * revision, tinting what differs.
@@ -134,8 +145,9 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const [drawnScale, setDrawnScale] = useState(0)
   const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, bounds && {content: bounds.height, view: fit.height})
-  // A view that opens at the text floor opens on the top row, centred, with no card cut at its edges (the kit's
-  // `contentStart`): of the cards the host's focus request names (a job, or a need's two jobs), else of them all.
+  // A view that opens at the text floor opens on its top left corner, the first column in view, with no card cut at its
+  // edges (the kit's `contentStart`): of the cards the host's focus request names (a job, or a need's two jobs), else
+  // of them all.
   const focus = props.focusRequest
   const start = useMemo((): ScrollStart => {
     if (!ready) return {x: 0.5, y: 0}
@@ -155,11 +167,18 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
       )
     const focused = cards ? boxes.filter(box => cards.has(box.id)) : []
     const area = {x: 0, y: 0, width: ready.layout.width, height: ready.layout.height}
-    return contentStart(focused.length ? focused : boxes, area, drawnPadding, 12, 'centre')
+    return contentStart(focused.length ? focused : boxes, area, drawnPadding, 12, 'top-left')
   }, [ready, drawnPadding, model, focus, side])
   const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
-  if (!graph.nodes.length) return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
+  if (!graph.nodes.length) {
+    // A side without the workflow file says the change adds or removes it: it isn't a workflow without jobs.
+    const shown = comparing ? (side === 'diff' ? undefined : side) : undefined
+    if (side !== 'diff' && sideAbsent(props.presence, shown)) {
+      return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
+    }
+    return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
+  }
   const place = (id: string): CSSProperties => {
     const point = ready?.layout.points.get(id)
     const size = sizes?.get(id)

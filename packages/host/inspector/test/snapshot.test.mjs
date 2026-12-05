@@ -107,3 +107,17 @@ test("a hugging card's two panes ask for what both need in their arrangement", a
   assert.equal(pairedHeight({...panes, requested: [300, 400], stacked: false}), 500, 'content shorter than its frames hugs closer')
   assert.equal(pairedHeight({...panes, requested: [600, undefined], stacked: false}), undefined, 'until both panes ask')
 })
+
+test("a hugging card's renderers ask for the page width their content takes where they open", async () => {
+  const {requestedWidth} = await import('../dist/ui/snapshot/hug.js')
+  // A 1280 px page whose one frame is 1276 px wide; the content is ten times as wide as tall, and asks for 300 px.
+  const pane = {aspect: 10, requested: 300, actual: 1276}
+  assert.equal(requestedWidth({current: 1280, panes: [pane], columns: false}), 3004, 'one pane: what its frame lacks')
+  assert.equal(requestedWidth({current: 1280, panes: [pane, {...pane, aspect: 2}], columns: true}), 4728, 'side by side: twice the most')
+  assert.equal(requestedWidth({current: 1280, panes: [{...pane, aspect: 1000}], columns: false}), 30004, 'within rendererLimits')
+  assert.equal(
+    requestedWidth({current: 1280, panes: [{...pane, aspect: undefined}], columns: false}),
+    undefined,
+    'until it reports a shape',
+  )
+})

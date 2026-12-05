@@ -24,7 +24,9 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`swift-package-dependencies`](#swift-package-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
 | [`nuget-dependencies`](#nuget-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`python-dependencies`](#python-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
@@ -40,6 +42,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
+| [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -103,7 +106,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `entrypoints` | Source paths or export subpath-to-source map. |
+| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
 | `tsconfig` | tsconfig.json path. |
 | `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 
@@ -174,7 +177,8 @@ A definition to start from:
 |---|---|
 | `goHelperPath` | Optional compatible helper executable. |
 | `goPath` | Go executable. |
-| `patterns` | Go package patterns; default ["./..."]. |
+| `module` | Module directory (holding go.mod), relative to the repository root; default the root. |
+| `patterns` | Go package patterns, relative to the module; default ["./..."]. |
 
 A definition to start from:
 
@@ -343,6 +347,31 @@ A definition to start from:
 }
 ```
 
+## `python-dependencies`
+
+**Python dependencies.** Python projects and the packages uv.lock, poetry.lock, pdm.lock or pinned requirements files resolve for them. See [its page](../builtins/extractors/python-dependencies.md).
+
+- Schema: `graph/v0`
+- Default renderer: `dependencies`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `manager` | uv, poetry, pdm or requirements; default from the lockfile present. |
+| `requirements` | Array of requirements files relative to the root; default requirements*.txt and requirements/*.txt. |
+| `root` | Repository-relative project or workspace root; default ".". |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "python-dependencies",
+  "id": "python-dependencies",
+  "renderer": "dependencies",
+  "title": "Python dependencies"
+}
+```
+
 ## `terraform-infrastructure`
 
 **Terraform infrastructure.** Terraform resources, modules and references, with each resource's planned action. See [its page](../builtins/extractors/terraform-infrastructure.md).
@@ -370,6 +399,30 @@ A definition to start from:
   },
   "renderer": "infrastructure",
   "title": "Terraform infrastructure"
+}
+```
+
+## `terraform-modules`
+
+**Terraform modules.** Resources, data sources, module calls, variables, outputs and locals that a repository's Terraform modules declare, and the references between them, read from .tf files without a plan. See [its page](../builtins/extractors/terraform-modules.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `infrastructure`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip, in addition to .terraform directories. |
+| `include` | Array of globs selecting .tf files to read; default every .tf file. Each directory with a selected file is a module. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "terraform-modules",
+  "id": "terraform-modules",
+  "renderer": "infrastructure",
+  "title": "Terraform modules"
 }
 ```
 
@@ -792,7 +845,7 @@ A definition to start from:
 
 ## `rails-schema`
 
-**Rails schema.** Rails db/schema.rb: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
+**Rails schema.** Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
 
 - Schema: `database/v0`
 - Default renderer: `database`
@@ -801,7 +854,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `inflections` | Inflections initializer; default config/initializers/inflections.rb beside db/. |
-| `schema` | Schema file (db/schema.rb or db/<database>_schema.rb); otherwise discovers the application's schema files. |
+| `schema` | Schema file (db/schema.rb, db/structure.sql or a database's db/<database>_schema.rb or db/<database>_structure.sql); otherwise discovers the application's schema files. |
 | `schemas` | Multiple schema files. |
 | `snapshot` | Pre-exported effective schema. |
 
@@ -837,6 +890,32 @@ A definition to start from:
   "id": "rails-routes",
   "renderer": "api",
   "title": "Rails routes"
+}
+```
+
+## `openapi-spec`
+
+**OpenAPI.** The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "openapi-spec",
+  "id": "openapi-spec",
+  "inputs": {
+    "document": "openapi.yaml"
+  },
+  "renderer": "api",
+  "title": "OpenAPI"
 }
 ```
 

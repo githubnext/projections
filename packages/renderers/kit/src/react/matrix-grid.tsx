@@ -2,7 +2,8 @@
 // each cell only what its headings don't say, by default a mark that one exists there.
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusLabels, type ChangeClassification} from '../emphasis.js'
+import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {useHeldPane} from './shell/frame.js'
 
 /** One value along a `MatrixGrid` axis. */
 export interface MatrixValue {
@@ -48,11 +49,12 @@ const said = (value: ChangeClassification | undefined): value is Exclude<ChangeC
   value !== undefined && value !== 'unchanged'
 
 function Heading({value, code}: {value: MatrixValue; code: boolean}) {
-  const changed = said(value.change)
+  const shown = paneChange(value.change ?? 'unchanged', useHeldPane())
+  const changed = said(shown)
   return (
-    <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(value.change)}>
+    <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(shown)}>
       <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
-        {said(value.change) && <span className="sr-only">{statusLabels[value.change]}: </span>}
+        {said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>}
         {value.label ?? value.key}
       </span>
     </span>
@@ -64,7 +66,8 @@ function Heading({value, code}: {value: MatrixValue; code: boolean}) {
  * edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
  * name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
  * is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
- * through when it leaves, fading with `emphasis` (or the item's around it). Leave out `columns` for a single list of
+ * through when it leaves, fading with `emphasis` (or the item's around it); a held pane marks only its side's changes
+ * (`paneShows`), struck through nowhere. Leave out `columns` for a single list of
  * cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
  * several stand together (one per further dimension).
  */
@@ -98,8 +101,10 @@ export function MatrixGrid({
   emphasis?: number
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
+  const pane = useHeldPane()
   const body = (row: MatrixValue, column: MatrixValue | undefined) => {
-    const found = cell(row.key, column?.key)
+    const given = cell(row.key, column?.key)
+    const found = given && {...given, change: paneChange(given.change ?? 'unchanged', pane)}
     if (!found) {
       return (
         <td key={column?.key ?? row.key}>

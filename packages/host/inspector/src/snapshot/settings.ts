@@ -23,6 +23,8 @@ export interface SnapshotSettings extends SnapshotFrameSettings, SnapshotPlaybac
   withheld: boolean
   /** Where the renderers open their view (`--focus`, `--entity`, `--fit`); omitted, their own choice. */
   focus?: RendererFocus
+  /** A comparison's commit subjects (`before-subject`, `after-subject`), which the CLI reads from the repository. */
+  subjects?: {before?: string; after?: string}
 }
 export type SnapshotMode = Extract<ComparisonMode, 'animated' | 'side-by-side' | 'diff'>
 
@@ -51,6 +53,11 @@ export function snapshotSettings(search: string): SnapshotSettings {
   if (entity !== undefined && !entity) throw new Error('The snapshot entity must be a selection ID')
   const fit = query.get('fit') === '1'
   const focus: RendererFocus = {...(on ? {on} : {}), ...(entity !== undefined ? {id: entity} : {}), ...(fit ? {fit} : {})}
+  const subject = (side: 'before' | 'after') => {
+    const text = query.get(`${side}-subject`)
+    return text ? {[side]: text} : {}
+  }
+  const subjects = {...subject('before'), ...subject('after')}
   return {
     theme,
     ...framing,
@@ -60,6 +67,7 @@ export function snapshotSettings(search: string): SnapshotSettings {
     ...snapshotPlaybackSettings(query),
     ...(mode ? {mode: mode as SnapshotMode} : {}),
     ...(definition ? {definition} : {}),
+    ...(Object.keys(subjects).length ? {subjects} : {}),
   }
 }
 

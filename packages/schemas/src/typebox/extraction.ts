@@ -181,8 +181,24 @@ export const ExtractionSchema = define(
             "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest.",
         }),
       ),
+      presence: Type.Optional(
+        Type.Union([Type.Literal('present'), Type.Literal('absent')], {
+          description:
+            'Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. ' +
+            "`present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the " +
+            'extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is ' +
+            'unknown, never present; v1 will require it. Part of the digest when written.',
+        }),
+      ),
       metadata: Type.Optional(Data),
     },
-    {description: 'One aspect of the code at one revision, as produced by an extractor on stdout.'},
+    {
+      description: 'One aspect of the code at one revision, as produced by an extractor on stdout.',
+      if: {properties: {presence: {const: 'absent'}}, required: ['presence']},
+      then: {
+        properties: {entities: {maxItems: 0}, relationships: {maxItems: 0}, missingInputs: {minItems: 1}},
+        required: ['missingInputs'],
+      },
+    },
   ),
 )

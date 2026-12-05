@@ -71,7 +71,8 @@ test('in a comparison the status states the change in proportion to emphasis, an
       inline(file),
     )
   const css = inline('react.css')
-  assert.match(css, /\.pk \[data-change='removed'\] \.pk-diff-text \{[^}]*text-decoration: line-through/u)
+  // Outside a held pane: a pane shows Before as it is, its removals in their hue, struck through nowhere.
+  assert.match(css, /\.pk:not\(\[data-pane\]\) \[data-change='removed'\] \.pk-diff-text \{[^}]*text-decoration: line-through/u)
 })
 
 test('a group that presents an item is its unit, and its title is the button that selects it', () => {

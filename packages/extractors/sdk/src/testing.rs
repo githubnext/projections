@@ -87,9 +87,23 @@ impl Process {
     }
 }
 
+/// What `collect` returns for `cx` as a runner receives it, with the missing
+/// inputs and `presence` [`Context::finish`] adds, as [`crate::serve`] does.
+pub fn extract(cx: &Context, collect: impl FnOnce(&Context) -> anyhow::Result<Value>) -> anyhow::Result<Value> {
+    collect(cx).and_then(|extraction| cx.finish(extraction))
+}
+
 /// Compares `actual` with the JSON golden file, rewriting it when
-/// `PROJECTIONS_UPDATE_GOLDEN=1`.
+/// `PROJECTIONS_UPDATE_GOLDEN=1`. An extraction must report its `presence`, as
+/// every built-in does on every path.
 pub fn golden(path: &Path, actual: &Value) {
+    if actual.get("protocolVersion").is_some() {
+        assert!(
+            matches!(actual["presence"].as_str(), Some("present" | "absent")),
+            "{} doesn't report presence; built-ins write it on every path (see testing::extract)",
+            path.display()
+        );
+    }
     let rendered = format!("{}\n", serde_json::to_string_pretty(actual).unwrap());
     if std::env::var("PROJECTIONS_UPDATE_GOLDEN").as_deref() == Ok("1") {
         fs::write(path, &rendered).unwrap();

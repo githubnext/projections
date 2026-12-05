@@ -1,0 +1,299 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    { "id": "gateway", "kind": "service", "label": "gateway" },
+    { "id": "orders", "kind": "service", "label": "orders" },
+    { "id": "catalog", "kind": "service", "label": "catalog" },
+    { "id": "postgres", "kind": "database", "label": "postgres" },
+    { "id": "reporting", "kind": "service", "label": "reporting" },
+    {
+      "id": "report:daily-orders",
+      "kind": "report",
+      "label": "report:daily-orders"
+    },
+    {
+      "id": "report:weekly-orders",
+      "kind": "report",
+      "label": "report:weekly-orders"
+    },
+    {
+      "id": "report:monthly-orders",
+      "kind": "report",
+      "label": "report:monthly-orders"
+    },
+    { "id": "report:refunds", "kind": "report", "label": "report:refunds" },
+    {
+      "id": "report:chargebacks",
+      "kind": "report",
+      "label": "report:chargebacks"
+    },
+    {
+      "id": "report:inventory-levels",
+      "kind": "report",
+      "label": "report:inventory-levels"
+    },
+    { "id": "report:stockouts", "kind": "report", "label": "report:stockouts" },
+    {
+      "id": "report:top-products",
+      "kind": "report",
+      "label": "report:top-products"
+    },
+    {
+      "id": "report:slow-movers",
+      "kind": "report",
+      "label": "report:slow-movers"
+    },
+    {
+      "id": "report:customer-churn",
+      "kind": "report",
+      "label": "report:customer-churn"
+    },
+    {
+      "id": "report:new-customers",
+      "kind": "report",
+      "label": "report:new-customers"
+    },
+    { "id": "report:cohorts", "kind": "report", "label": "report:cohorts" },
+    {
+      "id": "report:revenue-by-region",
+      "kind": "report",
+      "label": "report:revenue-by-region"
+    },
+    {
+      "id": "report:tax-summary",
+      "kind": "report",
+      "label": "report:tax-summary"
+    },
+    { "id": "report:payouts", "kind": "report", "label": "report:payouts" },
+    {
+      "id": "report:fraud-review",
+      "kind": "report",
+      "label": "report:fraud-review"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "gateway->orders",
+      "kind": "calls",
+      "from": "gateway",
+      "to": "orders"
+    },
+    {
+      "id": "gateway->catalog",
+      "kind": "calls",
+      "from": "gateway",
+      "to": "catalog"
+    },
+    {
+      "id": "orders->postgres",
+      "kind": "reads",
+      "from": "orders",
+      "to": "postgres"
+    },
+    {
+      "id": "catalog->postgres",
+      "kind": "reads",
+      "from": "catalog",
+      "to": "postgres"
+    },
+    {
+      "id": "gateway->reporting",
+      "kind": "calls",
+      "from": "gateway",
+      "to": "reporting"
+    },
+    {
+      "id": "reporting->report:daily-orders",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:daily-orders"
+    },
+    {
+      "id": "reporting->report:weekly-orders",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:weekly-orders"
+    },
+    {
+      "id": "reporting->report:monthly-orders",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:monthly-orders"
+    },
+    {
+      "id": "reporting->report:refunds",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:refunds"
+    },
+    {
+      "id": "reporting->report:chargebacks",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:chargebacks"
+    },
+    {
+      "id": "reporting->report:inventory-levels",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:inventory-levels"
+    },
+    {
+      "id": "reporting->report:stockouts",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:stockouts"
+    },
+    {
+      "id": "reporting->report:top-products",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:top-products"
+    },
+    {
+      "id": "reporting->report:slow-movers",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:slow-movers"
+    },
+    {
+      "id": "reporting->report:customer-churn",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:customer-churn"
+    },
+    {
+      "id": "reporting->report:new-customers",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:new-customers"
+    },
+    {
+      "id": "reporting->report:cohorts",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:cohorts"
+    },
+    {
+      "id": "reporting->report:revenue-by-region",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:revenue-by-region"
+    },
+    {
+      "id": "reporting->report:tax-summary",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:tax-summary"
+    },
+    {
+      "id": "reporting->report:payouts",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:payouts"
+    },
+    {
+      "id": "reporting->report:fraud-review",
+      "kind": "runs",
+      "from": "reporting",
+      "to": "report:fraud-review"
+    },
+    {
+      "id": "report:daily-orders->postgres",
+      "kind": "reads",
+      "from": "report:daily-orders",
+      "to": "postgres"
+    },
+    {
+      "id": "report:weekly-orders->postgres",
+      "kind": "reads",
+      "from": "report:weekly-orders",
+      "to": "postgres"
+    },
+    {
+      "id": "report:monthly-orders->postgres",
+      "kind": "reads",
+      "from": "report:monthly-orders",
+      "to": "postgres"
+    },
+    {
+      "id": "report:refunds->postgres",
+      "kind": "reads",
+      "from": "report:refunds",
+      "to": "postgres"
+    },
+    {
+      "id": "report:chargebacks->postgres",
+      "kind": "reads",
+      "from": "report:chargebacks",
+      "to": "postgres"
+    },
+    {
+      "id": "report:inventory-levels->postgres",
+      "kind": "reads",
+      "from": "report:inventory-levels",
+      "to": "postgres"
+    },
+    {
+      "id": "report:stockouts->postgres",
+      "kind": "reads",
+      "from": "report:stockouts",
+      "to": "postgres"
+    },
+    {
+      "id": "report:top-products->postgres",
+      "kind": "reads",
+      "from": "report:top-products",
+      "to": "postgres"
+    },
+    {
+      "id": "report:slow-movers->postgres",
+      "kind": "reads",
+      "from": "report:slow-movers",
+      "to": "postgres"
+    },
+    {
+      "id": "report:customer-churn->postgres",
+      "kind": "reads",
+      "from": "report:customer-churn",
+      "to": "postgres"
+    },
+    {
+      "id": "report:new-customers->postgres",
+      "kind": "reads",
+      "from": "report:new-customers",
+      "to": "postgres"
+    },
+    {
+      "id": "report:cohorts->postgres",
+      "kind": "reads",
+      "from": "report:cohorts",
+      "to": "postgres"
+    },
+    {
+      "id": "report:revenue-by-region->postgres",
+      "kind": "reads",
+      "from": "report:revenue-by-region",
+      "to": "postgres"
+    },
+    {
+      "id": "report:tax-summary->postgres",
+      "kind": "reads",
+      "from": "report:tax-summary",
+      "to": "postgres"
+    },
+    {
+      "id": "report:payouts->postgres",
+      "kind": "reads",
+      "from": "report:payouts",
+      "to": "postgres"
+    },
+    {
+      "id": "report:fraud-review->postgres",
+      "kind": "reads",
+      "from": "report:fraud-review",
+      "to": "postgres"
+    }
+  ]
+}

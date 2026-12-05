@@ -3,8 +3,9 @@
 
 use serde_json::{Map, Value};
 
-/// Validation keywords written after a type, in this order: `string($email, maxLength: 254)`.
-const CONSTRAINTS: [&str; 14] = [
+/// Validation keywords written after a type, in this order: `string(minLength: 1, maxLength: 254)`.
+/// `format` and `pattern` are details, read apart from the type (see `types::details`).
+const CONSTRAINTS: [&str; 13] = [
     "minimum",
     "exclusiveMinimum",
     "maximum",
@@ -12,7 +13,6 @@ const CONSTRAINTS: [&str; 14] = [
     "multipleOf",
     "minLength",
     "maxLength",
-    "pattern",
     "minItems",
     "maxItems",
     "uniqueItems",
@@ -21,12 +21,9 @@ const CONSTRAINTS: [&str; 14] = [
     "collectionFormat",
 ];
 
-/// A schema's format and validation keywords, `($uuid, maxLength: 36)`, or nothing.
+/// A schema's validation keywords, `(minLength: 1, maxLength: 36)`, or nothing.
 pub fn constraints(object: &Map<String, Value>) -> String {
     let mut items = Vec::new();
-    if let Some(format) = object.get("format").and_then(Value::as_str) {
-        items.push(format!("${format}"));
-    }
     for key in CONSTRAINTS {
         let Some(value) = object.get(key) else { continue };
         match (key, value) {

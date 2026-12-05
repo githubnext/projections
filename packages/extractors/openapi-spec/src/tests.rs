@@ -44,9 +44,32 @@ fn schemas_read_as_type_expressions() {
     let document = Document::new(&root, "openapi.yaml").unwrap();
     let read = |schema: serde_json::Value| type_of(&document, &schema, 1);
     assert_eq!(read(json!({"$ref": "#/components/schemas/Pet", "description": "ignored"})), "Pet");
+    // `format` and `pattern` are details apart from the type, so a changed pattern leaves the type as it was.
+    document.take_details();
     assert_eq!(
-        read(json!({"type": "string", "format": "uuid", "maxLength": 36})),
-        "string($uuid, maxLength: 36)"
+        read(json!({"type": "string", "format": "uuid", "pattern": "^[0-9a-f-]+$", "maxLength": 36})),
+        "string(maxLength: 36)"
+    );
+    assert_eq!(
+        document.take_details(),
+        [
+            ("format".to_owned(), "uuid".to_owned()),
+            ("pattern".to_owned(), "^[0-9a-f-]+$".to_owned())
+        ]
+    );
+    // An inline object's members' details are named by where they are.
+    assert_eq!(
+        read(
+            json!({"properties": {"id": {"type": "string", "format": "uuid"}, "tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}}}})
+        ),
+        "{ id?: string, tags?: string[] }"
+    );
+    assert_eq!(
+        document.take_details(),
+        [
+            ("id format".to_owned(), "uuid".to_owned()),
+            ("tags pattern".to_owned(), "^[a-z]+$".to_owned())
+        ]
     );
     // 3.0's boolean exclusiveMinimum makes minimum exclusive; 3.1's is the bound itself.
     assert_eq!(

@@ -4,7 +4,7 @@
 
 use crate::document::{Document, Specification};
 use crate::types::{self, member, type_of};
-use crate::{evidence, id_part};
+use crate::{attributes, evidence, id_part};
 use projections_extractor_sdk::relationship;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,16 +31,27 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
     for (name, schema) in named.and_then(Value::as_object).into_iter().flatten() {
         let id = schema_id(name);
         let (properties, required) = own_properties(schema);
+        document.take_details();
+        let mut data = json!({"signature": signature(document, schema, !properties.is_empty())});
+        attributes::set(
+            &mut data,
+            attributes::attributes(None, document.extensions(schema), document.take_details()),
+        );
         entities.push(json!({
             "id": id, "kind": "schema", "label": name, "confidence": "authoritative",
-            "data": {"signature": signature(document, schema, !properties.is_empty())},
+            "data": data,
             "evidence": evidence(source),
         }));
         for (property, definition) in properties {
             let property_id = property_id(name, property);
+            let mut data = json!({"signature": member(document, property, definition, required.contains(property), 1)});
+            attributes::set(
+                &mut data,
+                attributes::attributes(None, document.extensions(definition), document.take_details()),
+            );
             entities.push(json!({
                 "id": property_id, "kind": "property", "label": property, "confidence": "authoritative",
-                "data": {"signature": member(document, property, definition, required.contains(property), 1)},
+                "data": data,
                 "evidence": evidence(source),
             }));
             relationships.push(relationship("contains", &id, &property_id));
@@ -96,6 +107,7 @@ fn signature(document: &Document, schema: &Value, declares_properties: bool) -> 
 
 /// An object schema with properties: `object(additionalProperties: false) extends Pet & (Cat | Dog)`.
 fn object_signature(document: &Document, object: &Map<String, Value>) -> String {
+    types::details(document, object);
     let mut head = types::constraints(object);
     match object.get("additionalProperties") {
         None | Some(Value::Bool(true)) => {}

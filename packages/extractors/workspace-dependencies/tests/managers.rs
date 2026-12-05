@@ -479,7 +479,7 @@ fn an_unnamed_member_is_identified_by_its_directory() {
 }
 
 #[test]
-fn two_members_with_one_name_name_both_manifests() {
+fn two_members_with_one_name_name_both_manifests_where_the_manager_refuses_them() {
     let root = Scratch::new(
         "duplicate-names",
         &[
@@ -493,6 +493,99 @@ fn two_members_with_one_name_name_both_manifests() {
         error.contains("Duplicate workspace package name \"shared\": a/package.json and b/package.json both use it"),
         "{error}"
     );
+}
+
+/// pnpm keeps every member when two share a name (test fixtures that are never published), and links a dependency on
+/// the name to the one the lockfile records.
+#[test]
+fn pnpm_members_sharing_a_name_are_identified_by_their_directories() {
+    const LOCK: &str = "lockfileVersion: '9.0'
+
+importers:
+
+  .: {}
+
+  app:
+    dependencies:
+      mylib:
+        specifier: workspace:*
+        version: link:../fixtures/a
+
+  fixtures/a: {}
+
+  fixtures/b: {}
+
+  tool:
+    dependencies:
+      mylib:
+        specifier: ^3.0.0
+        version: 3.0.0
+
+packages:
+
+  mylib@3.0.0:
+    resolution: {integrity: sha512-NcdALwpXkTm5Zvvbk7owOUSvVvBKDgKP5/ewfXEznmQFfs4ZRmanOeKBTjRVjka3QFoN6XJ+9F3USqfHqTaU5w==}
+
+snapshots:
+
+  mylib@3.0.0: {}
+";
+    let files = [
+        ("package.json", r#"{"name":"root","private":true}"#),
+        ("pnpm-workspace.yaml", "packages:\n  - app\n  - tool\n  - fixtures/*\n"),
+        ("app/package.json", r#"{"name":"app","dependencies":{"mylib":"workspace:*"}}"#),
+        (
+            "fixtures/a/package.json",
+            r#"{"name":"mylib","version":"1.0.0","private":true,"dependencies":{"left-pad":"^1"}}"#,
+        ),
+        ("fixtures/b/package.json", r#"{"name":"mylib","version":"2.0.0","private":true}"#),
+        ("tool/package.json", r#"{"name":"tool","dependencies":{"mylib":"^3.0.0"}}"#),
+        ("pnpm-lock.yaml", LOCK),
+    ];
+    let root = Scratch::new("pnpm-duplicate-names", &files);
+    let extraction = extract(&root.0, json!({})).unwrap();
+    for (id, path) in [("workspace:./fixtures/a", "fixtures/a"), ("workspace:./fixtures/b", "fixtures/b")] {
+        let member = entity(&extraction, id);
+        assert_eq!(
+            (member["label"].as_str(), member["data"]["path"].as_str()),
+            (Some("mylib"), Some(path))
+        );
+    }
+    assert!(!ids(&extraction, "entities").contains(&"workspace:mylib".to_owned()));
+    assert!(
+        ids(&extraction, "relationships").contains(&r#"dependency:["./fixtures/a","dependencies","left-pad"]"#.to_owned()),
+        "{extraction}"
+    );
+    let from = |extraction: &Value, member: &str| {
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["from"] == member)
+            .unwrap()
+            .clone()
+    };
+    let link = |extraction: &Value| from(extraction, "workspace:app")["to"].clone();
+    // The lockfile links the lower version, so that is the one.
+    assert_eq!(link(&extraction), "workspace:./fixtures/a");
+    // A version the lockfile installs from the registry is that package, not a member.
+    let installed = from(&extraction, "workspace:tool");
+    assert_eq!(
+        (installed["to"].as_str(), installed["data"]["resolved"].as_str()),
+        (Some("package:mylib"), Some("3.0.0"))
+    );
+    let limitations = extraction["metadata"]["limitations"].to_string();
+    assert!(limitations.contains(r#"\"mylib\" (fixtures/a, fixtures/b)"#), "{limitations}");
+
+    // Without a lockfile, as pnpm resolves it: any version is the highest, and an exact version is that member.
+    fs::remove_file(root.0.join("pnpm-lock.yaml")).unwrap();
+    assert_eq!(link(&extract(&root.0, json!({})).unwrap()), "workspace:./fixtures/b");
+    fs::write(
+        root.0.join("app/package.json"),
+        r#"{"name":"app","dependencies":{"mylib":"workspace:1.0.0"}}"#,
+    )
+    .unwrap();
+    assert_eq!(link(&extract(&root.0, json!({})).unwrap()), "workspace:./fixtures/a");
 }
 
 #[test]

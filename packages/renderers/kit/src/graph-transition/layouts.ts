@@ -1,5 +1,5 @@
 // The ELK layouts a staged graph transition moves between.
-import type {Entity} from '@githubnext/projections-schemas'
+import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Point} from '../edge-arrows.js'
 import {cardHeight, cardWidth, compareIds, layoutGraph, type GraphLayout, type LayoutEdge, type LayoutNode} from '../layout.js'
@@ -37,26 +37,32 @@ export function stageLayout(
    * replacement arrives never strands a card in a rank that implies a
    * structure neither revision has. Each carries how it is drawn (`LayoutEdge.bundle`), so differently drawn routes
    * never share a port or a trunk: its relationship's change, except that the diff draws a rewired relationship's old
-   * route removed and its new one added (see `diffFrame`) where the animation draws both as the relationship's own.
+   * route removed and its new one added (see `diffFrame`) where the animation draws both as the relationship's own;
+   * then, after `|`, how the renderer draws it (`GraphTransitionOptions.drawn`), such as its kind's color.
    * One key holds in every layout, as a frame of either mode may take its routes from any of them.
    */
   function graphEdges(active: Set<string>, moment: number, bridge = false): LayoutEdge[] {
     const result: LayoutEdge[] = []
     for (const {change, old, next, same, oldEvent, nextEvent} of edgeAliases) {
       const own = classifyChange(change)
-      // How the diff draws it, then the animation, when they differ.
-      const bundle = (diff: string) => (diff === own ? (own === 'unchanged' ? {} : {bundle: own}) : {bundle: `${diff}/${own}`})
+      // How the diff draws it, then the animation, when they differ, then how the renderer draws it (`drawn`).
+      const bundle = (diff: string, relationship: Relationship) => {
+        const changed = diff === own ? (own === 'unchanged' ? undefined : own) : `${diff}/${own}`
+        const look = options.drawn?.(relationship)
+        const key = look === undefined ? changed : `${changed ?? 'unchanged'}|${look}`
+        return key === undefined ? {} : {bundle: key}
+      }
       if (same && old) {
         if (active.has(old.from) && active.has(old.to)) {
-          result.push({...old, id: change.id, kind: displayed(change, moment).kind, ...bundle(own)})
+          result.push({...old, id: change.id, kind: displayed(change, moment).kind, ...bundle(own, displayed(change, 1))})
         }
         continue
       }
       if (old && (bridge || moment < oldEvent) && active.has(old.from) && active.has(old.to)) {
-        result.push({...old, id: `${change.id}:before`, kind: change.before!.kind, ...bundle(next ? 'removed' : own)})
+        result.push({...old, id: `${change.id}:before`, kind: change.before!.kind, ...bundle(next ? 'removed' : own, displayed(change, 0))})
       }
       if (next && (bridge || moment >= nextEvent) && active.has(next.from) && active.has(next.to)) {
-        result.push({...next, id: `${change.id}:after`, kind: change.after!.kind, ...bundle(old ? 'added' : own)})
+        result.push({...next, id: `${change.id}:after`, kind: change.after!.kind, ...bundle(old ? 'added' : own, displayed(change, 1))})
       }
     }
     return result

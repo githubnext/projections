@@ -52,6 +52,17 @@ export function useSelectable(): boolean {
   return use(Selectable)
 }
 
+export const DiffEmphasis = createContext<number | undefined>(undefined)
+
+/**
+ * In diff mode, the host's change emphasis (its highlighting: 1 unless turned off); undefined in every other mode. A
+ * part that marks its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an
+ * unchanged card's emphasis is 0, yet a changed part inside it is still marked.
+ */
+export function useDiffEmphasis(): number | undefined {
+  return use(DiffEmphasis)
+}
+
 export const FrameViewport = createContext<{width: number; height: number} | undefined>(undefined)
 
 /**

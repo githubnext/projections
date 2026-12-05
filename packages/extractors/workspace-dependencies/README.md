@@ -159,7 +159,14 @@ when its name can't identify it, so a named package's ID never changes:
 - **A root whose name a member also uses** (pnpm allows it) is `workspace-root`,
   and the member keeps the name: a dependency on that name, or a `workspace:`
   link to it, points at the member.
-- **Two members with one name** are an error naming both manifests.
+- **Members sharing a name** (pnpm allows it, for packages that aren't
+  published, such as test fixtures) are each `workspace:./<path>`, labelled with
+  the name, and `metadata.limitations` lists them. A dependency on the name
+  points at the member the lockfile links, or the package it installs from a
+  registry; without either, as pnpm picks one: the member whose version the
+  range names, else the highest version for any version (`workspace:*`), else
+  the first by directory. npm, Yarn and Bun refuse such a workspace, so with
+  them two members with one name are an error naming both manifests.
 
 Because identity follows the name, naming a package that had none, renaming one,
 or a member taking the root's name changes its ID: a comparison across that

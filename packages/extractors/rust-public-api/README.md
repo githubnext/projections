@@ -77,6 +77,27 @@ generic arguments, so how the source imports them doesn't matter. Blanket
 implementations, compiler-internal marker traits and `#[doc(hidden)]` items are
 excluded. The extraction declares `metadata.ecosystem: "rust"`.
 
+A glob re-export of another crate (`pub use inner::*`,
+`pub use inner::module::*`) is expanded as rustdoc's HTML shows it: rustdoc JSON
+keeps it as one `use` of an item outside the crate, so the extractor finds the
+crate's package with `cargo metadata` and documents it with `cargo rustdoc` in
+the same target directory. A workspace member gets the features `cargo metadata`
+resolves for it; Cargo unifies them itself for any other package. Its items are
+identified by the facade's paths (`rust:facade::Command`), and an item that is
+both glob- and explicitly re-exported is emitted once. Glob imports resolve as
+in Rust: a name the module declares or imports by name hides the glob's items of
+that name in the same namespace, and a name two glob imports bring for different
+items is ambiguous. An ambiguous name, or a glob item that a module's own item
+in another namespace would share an ID with, is left out with a
+`metadata.limitations` entry. Crates reached that way can glob re-export further
+crates, up to eight in all, each linked to the package `cargo metadata` resolves
+for the crate that names it; two dependencies with one crate name can't be told
+apart. A crate that isn't a Cargo package (`std`), can't be documented or is
+past the limit leaves a `re-export` entity `rust:<module>::*` and a
+`metadata.limitations` entry, as does any glob re-export of another crate in an
+imported `rustdocJson`. `tests/fixtures/glob-reexport` is a facade over a
+builder crate, which the native test below extracts too.
+
 `tests/fixtures/compatibility` holds a before and after crate whose every change
 the native test classifies:
 

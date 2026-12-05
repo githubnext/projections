@@ -2,7 +2,7 @@
 //! and their stable identities.
 
 use crate::manager::Manager;
-use crate::{lockfile, patterns};
+use crate::{installed, lockfile, patterns};
 use anyhow::{Result, bail};
 use projections_extractor_sdk::{Context, object, strings, text};
 use serde_json::{Value, json};
@@ -18,8 +18,10 @@ pub(crate) struct Package {
 pub(crate) struct Workspace {
     /// The root package first, then members by directory.
     pub packages: Vec<Package>,
-    /// Package name to index.
+    /// Package name to index, for names one package uses.
     pub ids: BTreeMap<String, usize>,
+    /// Names several members share (pnpm allows it), each to its members in directory order.
+    pub duplicates: BTreeMap<String, Vec<usize>>,
     /// Each package's entity ID.
     pub package_ids: Vec<String>,
     /// Each package's name as its relationships' IDs say it declares them (see `identities`).
@@ -62,7 +64,14 @@ fn pnpm_patterns(read_text: &dyn Fn(&str) -> Result<Option<String>>) -> Result<V
 
 impl Workspace {
     /// Reads the root package and every selected member's manifest.
-    pub(crate) fn read(cx: &Context, files: &[String], base: &str, selection: &patterns::Selection, root: Package) -> Result<Self> {
+    pub(crate) fn read(
+        cx: &Context,
+        files: &[String],
+        base: &str,
+        manager: Manager,
+        selection: &patterns::Selection,
+        root: Package,
+    ) -> Result<Self> {
         let mut directories: Vec<String> = files
             .iter()
             .filter_map(|file| file.strip_prefix(base))
@@ -83,11 +92,17 @@ impl Workspace {
                 manifest,
             });
         }
-        let Identities { ids, package_ids, owners } = identities(&packages)?;
+        let Identities {
+            ids,
+            duplicates,
+            package_ids,
+            owners,
+        } = identities(&packages, manager == Manager::Pnpm)?;
         let by_directory = packages.iter().enumerate().map(|(i, p)| (p.directory.clone(), i)).collect();
         Ok(Self {
             packages,
             ids,
+            duplicates,
             package_ids,
             owners,
             by_directory,
@@ -96,6 +111,44 @@ impl Workspace {
 
     pub(crate) fn version(&self, index: usize) -> Option<String> {
         self.packages[index].manifest["version"].as_str().map(str::to_owned)
+    }
+
+    /// Of the members sharing `name`, the one a dependency declared with `range` points at when the lockfile links
+    /// none of them, as pnpm picks it: the one whose version the range names, else, for any version (`workspace:*`),
+    /// the highest version, else the first by directory. Ranges aren't evaluated, so another range takes the first.
+    pub(crate) fn namesake(&self, name: &str, range: &str) -> Option<usize> {
+        let members = self.duplicates.get(name)?;
+        let wanted = range.strip_prefix("workspace:").unwrap_or(range);
+        let version = |index: usize| self.packages[index].manifest["version"].as_str();
+        if let Some(exact) = members.iter().copied().find(|index| version(*index) == Some(wanted)) {
+            return Some(exact);
+        }
+        let any = ["", "*", "^", "~", "x"].contains(&wanted);
+        let versioned = members.iter().filter_map(|index| Some((*index, version(*index)?)));
+        let highest = any
+            .then(|| versioned.min_by(|(_, a), (_, b)| installed::compare_versions(b, a)))
+            .flatten()
+            .map(|(index, _)| index);
+        highest.or_else(|| members.first().copied())
+    }
+
+    /// What a limitation says about names several members share, if any do.
+    pub(crate) fn duplicate_names(&self) -> Option<String> {
+        if self.duplicates.is_empty() {
+            return None;
+        }
+        let names: Vec<String> = self
+            .duplicates
+            .iter()
+            .map(|(name, members)| {
+                let places: Vec<&str> = members.iter().map(|index| self.packages[*index].directory.as_str()).collect();
+                format!("\"{name}\" ({})", places.join(", "))
+            })
+            .collect();
+        Some(format!(
+            "Several workspace packages share a name, which pnpm accepts for packages that aren't published, such as test fixtures, so each is identified by its directory: {}. A dependency on a shared name points at the package the lockfile links or installs; without either, at the one whose version it names, else the highest version for any version, else the first by directory.",
+            names.join("; ")
+        ))
     }
 
     pub(crate) fn entities(&self) -> Vec<Value> {
@@ -121,6 +174,7 @@ impl Workspace {
 
 struct Identities {
     ids: BTreeMap<String, usize>,
+    duplicates: BTreeMap<String, Vec<usize>>,
     package_ids: Vec<String>,
     owners: Vec<String>,
 }
@@ -129,8 +183,9 @@ struct Identities {
 /// member (npm's `private: true` without `name`) is `workspace:./<directory>` (a package name never starts with `.`), and
 /// a root whose name a member also uses is `workspace-root`, the member keeping the name and the name referring to it. A
 /// package's owner, which its relationships' IDs name, is its name, `.` for the root identified as `workspace-root`, and
-/// `./<directory>` for an unnamed member. Two members with one name are an error.
-fn identities(packages: &[Package]) -> Result<Identities> {
+/// `./<directory>` for an unnamed member. Members sharing a name are identified by their places too where the manager
+/// accepts them (`shared`, as pnpm does); npm, Yarn and Bun refuse such a workspace, so there they are an error.
+fn identities(packages: &[Package], shared: bool) -> Result<Identities> {
     let names = packages
         .iter()
         .map(|package| match package.manifest.get("name") {
@@ -138,33 +193,41 @@ fn identities(packages: &[Package]) -> Result<Identities> {
             _ => Ok(None),
         })
         .collect::<Result<Vec<Option<String>>>>()?;
-    let mut ids: BTreeMap<String, usize> = BTreeMap::new();
+    let mut members: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (index, name) in names.iter().enumerate().skip(1) {
-        let Some(name) = name else { continue };
-        if let Some(first) = ids.insert(name.clone(), index) {
-            bail!(
-                "Duplicate workspace package name \"{name}\": {} and {} both use it. Workspace members are identified by name, so each needs its own; rename one",
-                packages[first].manifest_path,
-                packages[index].manifest_path
-            );
+        if let Some(name) = name {
+            members.entry(name.clone()).or_default().push(index);
         }
     }
+    let (duplicates, unique): (BTreeMap<String, Vec<usize>>, BTreeMap<String, Vec<usize>>) =
+        members.into_iter().partition(|(_, indexes)| indexes.len() > 1);
+    if let Some((name, indexes)) = duplicates.iter().next().filter(|_| !shared) {
+        bail!(
+            "Duplicate workspace package name \"{name}\": {} and {} both use it. Workspace members are identified by name, so each needs its own; rename one",
+            packages[indexes[0]].manifest_path,
+            packages[indexes[1]].manifest_path
+        );
+    }
+    let mut ids: BTreeMap<String, usize> = unique.into_iter().map(|(name, indexes)| (name, indexes[0])).collect();
     // The root keeps its name unless a member uses it too.
-    let root = names[0].as_ref().filter(|name| !ids.contains_key(*name));
+    let root = names[0]
+        .as_ref()
+        .filter(|name| !ids.contains_key(*name) && !duplicates.contains_key(*name));
     if let Some(name) = root {
         ids.insert(name.clone(), 0);
     }
     let mut package_ids = vec![];
     let mut owners = vec![];
     for (index, (package, name)) in packages.iter().zip(&names).enumerate() {
-        let (id, owner) = match name {
+        let unique = name.as_ref().filter(|name| index == 0 || !duplicates.contains_key(*name));
+        let (id, owner) = match unique {
             Some(name) if index > 0 || root.is_some() => (format!("workspace:{name}"), name.clone()),
             _ if index == 0 => ("workspace-root".to_owned(), ".".to_owned()),
             _ => {
                 let place = format!("./{}", package.directory);
                 if let Some(other) = ids.get(&place) {
                     bail!(
-                        "{} is named \"{place}\", the identity of the unnamed workspace package in {}: name one of them",
+                        "{} is named \"{place}\", the identity of the workspace package in {}, which is unnamed or shares its name: rename one of them",
                         packages[*other].manifest_path,
                         package.directory
                     );
@@ -175,5 +238,10 @@ fn identities(packages: &[Package]) -> Result<Identities> {
         package_ids.push(id);
         owners.push(owner);
     }
-    Ok(Identities { ids, package_ids, owners })
+    Ok(Identities {
+        ids,
+        duplicates,
+        package_ids,
+        owners,
+    })
 }

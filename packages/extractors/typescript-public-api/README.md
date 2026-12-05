@@ -49,9 +49,11 @@ they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. Without entry points, every
 file the tsconfig includes is checked. An error in an entry point or a file
 declaring the public API, or an unresolved type in a signature, fails extraction
-and suggests `inputs.entrypoints`. Other errors don't reach the API's types;
-they are printed as a warning and listed in `metadata.limitations`. When
-`inputs.tsconfig` is omitted, each entry point is checked under the nearest
+and suggests `inputs.entrypoints`. The failure names each unresolved type and
+the file and line that write it, since TypeScript reports no error for one in a
+declaration file it skips under `skipLibCheck`. Other errors don't reach the
+API's types; they are printed as a warning and listed in `metadata.limitations`.
+When `inputs.tsconfig` is omitted, each entry point is checked under the nearest
 `tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
 default options if there is none. A tsconfig inside a package selects only that
 package's API, even if it includes sources from another package.

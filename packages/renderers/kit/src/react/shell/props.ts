@@ -210,7 +210,9 @@ export interface MountOptions {
    * How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds
    * what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the
    * shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every
-   * item. A subset renderer that needs more to place a change than its relationships' endpoints and containers (a
+   * item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from,
+   * whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no
+   * change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a
    * package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given
    * every item, the changes in scope and its renderer name; they show as context. Passing it declares the
    * `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares

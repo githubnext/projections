@@ -82,7 +82,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         manifest_path: root_file,
         manifest: root_manifest,
     };
-    let workspace = Workspace::read(cx, files, &base, &selection, root)?;
+    let workspace = Workspace::read(cx, files, &base, manager, &selection, root)?;
     let lockfile = match lockfile_name {
         Some(name) => Some(Lockfile::parse(manager, name, &read_text(name)?.context("lockfile disappeared")?)?),
         None => None,
@@ -116,16 +116,17 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if let Some(lockfile) = &lockfile {
         metadata["lockfileVersion"] = json!(lockfile.version);
     }
-    let mut limitations = Vec::new();
+    let mut limitations: Vec<String> = Vec::new();
     if !selection.ignored.is_empty() {
         metadata["ignoredPatterns"] = json!(selection.ignored);
-        limitations.push("Yarn classic ignores negated workspace patterns, so the packages they name remain workspaces.");
+        limitations.push("Yarn classic ignores negated workspace patterns, so the packages they name remain workspaces.".to_owned());
     }
     if manager == Manager::Bun && lockfile.is_none() && lockfiles.contains(&manager::BUN_BINARY) {
         limitations.push(
-            "bun.lockb is Bun's binary lockfile, which isn't read, so dependencies show their declared ranges without resolved versions. Bun 1.2 and newer write the text lockfile bun.lock: run `bun install --save-text-lockfile` once to switch.",
+            "bun.lockb is Bun's binary lockfile, which isn't read, so dependencies show their declared ranges without resolved versions. Bun 1.2 and newer write the text lockfile bun.lock: run `bun install --save-text-lockfile` once to switch.".to_owned(),
         );
     }
+    limitations.extend(workspace.duplicate_names());
     if !limitations.is_empty() {
         metadata["limitations"] = json!(limitations);
     }

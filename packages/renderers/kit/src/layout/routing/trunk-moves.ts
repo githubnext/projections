@@ -24,6 +24,9 @@ interface Neighbour {
  */
 export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs: ReadonlyMap<Segment, Run>): void {
   const {along, across} = ctx
+  // A run that couldn't turn on the track it was given (`separateBundles`) lost its S for a corridor or ELK's course:
+  // it is no trunk to move any more, but a fixed neighbour like any other route without a band.
+  const banded = [...runs.keys()].filter(segment => segment.band)
   const fixed: Neighbour[] = all
     .filter(segment => !segment.band && !!segment.route)
     .flatMap(segment =>
@@ -42,12 +45,12 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
   const trunkOf = (segment: Segment) =>
     `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)},${runs.get(segment)!.sign},${middleOf(segment).toFixed(0)}`
   const groups = new Map<string, Segment[]>()
-  for (const segment of runs.keys()) groups.set(trunkOf(segment), [...(groups.get(trunkOf(segment)) ?? []), segment])
+  for (const segment of banded) groups.set(trunkOf(segment), [...(groups.get(trunkOf(segment)) ?? []), segment])
   for (const trunk of groups.values()) {
     // Other trunks' runs where they are now, and the runs of routes around cards.
     const near = [
       ...fixed,
-      ...[...runs.keys()]
+      ...banded
         .filter(segment => !trunk.includes(segment))
         .map(segment => ({
           port: portOf(segment),

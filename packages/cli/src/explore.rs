@@ -135,6 +135,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // vendored files; a projection of the whole repository, and the rest of discovery, skip generated ones too.
     let subjects: Vec<String> = listed.iter().filter(|file| !vendored.contains(*file)).cloned().collect();
     let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
+    // A scaffolding template's files describe projects that don't exist yet, whichever list detection reads.
+    let subjects = templates::without(&crate::project::directory(root), subjects);
     let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();

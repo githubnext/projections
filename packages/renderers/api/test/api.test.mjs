@@ -112,6 +112,52 @@ test('segments merge two signatures, removals before the additions that replace 
   ])
 })
 
+test('a signature of many overloads marks only the overload that changed, matched to its most alike', () => {
+  // A method with 30 overloads, one of which gains a parameter: compared as one text it was one removal and one addition.
+  const overloads = Array.from({length: 30}, (_, index) => `on(event: "event${index}", listener: (payload: Payload${index}) => void): this`)
+  const many = overloads.join('; ')
+  const changed = overloads.with(17, 'on(event: "event17", listener: (payload: Payload17) => void, options?: Options): this')
+  const changedMany = changed.join('; ')
+  const segments = signatureSegments(many, changedMany)
+  assert.deepEqual(
+    segments.filter(segment => segment.kind !== 'same'),
+    [{text: ', options?: Options', kind: 'added'}],
+  )
+  assert.equal(signatureLayout(segments), 'inline')
+  for (const [side, text] of [
+    ['before', many],
+    ['after', changedMany],
+  ]) {
+    assert.equal(
+      signatureTokens(segments, side)
+        .map(token => token.text)
+        .join(''),
+      text,
+    )
+  }
+  // An overload inserted among alike ones is added whole; one removed is removed whole; neither touches the rest.
+  const inserted = signatureSegments(many, overloads.toSpliced(5, 0, 'on(event: "extra", listener: () => void): this').join('; '))
+  assert.deepEqual(
+    inserted.filter(segment => segment.kind !== 'same'),
+    [{text: '; on(event: "extra", listener: () => void): this', kind: 'added'}],
+  )
+  const removed = signatureSegments(many, overloads.toSpliced(29, 1).join('; '))
+  assert.deepEqual(
+    removed.filter(segment => segment.kind !== 'same'),
+    [{text: `; ${overloads[29]}`, kind: 'removed'}],
+  )
+  // An object type's members are not overloads.
+  assert.deepEqual(
+    signatureSegments('f(options: { a: string; b: number }): void', 'f(options: { a: string; c: number }): void').filter(
+      segment => segment.kind !== 'same',
+    ),
+    [
+      {text: 'b', kind: 'removed'},
+      {text: 'c', kind: 'added'},
+    ],
+  )
+})
+
 test('a mostly surviving signature reads inline; a rewritten one splits into removed and added lines', () => {
   assert.equal(signatureLayout(signatureSegments('class Client', 'class Client implements AsyncDisposable')), 'inline')
   assert.equal(

@@ -100,6 +100,8 @@ guessed:
   `path`, `constraints` (those it adds) and `scope` (the constrained scope it is
   in, or `null`). They're recorded here rather than on each route, so changing
   one modifies the scope alone, not the routes or scopes inside it.
+- `unresolved`: identified by application, file and first line of source. Data:
+  `signature` (the reason), `text`, `reason`, `conditions`.
 
 Each item's evidence names its routes file and line. Metadata records the
 applications, whether each is API-only, the number unresolved and the

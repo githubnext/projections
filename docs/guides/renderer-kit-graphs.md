@@ -103,7 +103,9 @@ baseline. By default ELK picks each card's layer to keep relationships short, so
 a card can sit next to the cards it leads to rather than right after the ones it
 follows. `layering: 'depth'` instead puts every card in the layer of its longest
 chain from a card with no incoming relationships, so each layer is a stage, the
-way github.com draws a workflow run's jobs by `needs`.
+way github.com draws a workflow run's jobs by `needs`. Cards with no
+relationships go in the first layer, and `junctions` is ignored, since each
+junction would take a layer of its own.
 
 **Mass changes.** In a comparison, a dozen or more sibling cards
 (`massFoldMinimum`, twice `blockMinimum`) removed together fold into one card

@@ -1375,4 +1375,38 @@ test('by depth, every card takes the layer of its longest chain from a source, w
     const hinted = await layoutGraph(nodes, edges, {orientation, layering: 'depth', hints: deep.points})
     assert.equal(hinted.points.get('w')[flow], hinted.points.get('a')[flow])
   }
+  // A shared-prerequisite stage (a and b each before c and d) would route through a junction of its own layer, putting
+  // c and d a stage after f; by depth there are none, and c, d and f share a layer.
+  const shared = ['s', 'a', 'b', 'e', 'c', 'd', 'f'].map(id => ({id, kind: 'job'}))
+  const links = [
+    ['s', 'a'],
+    ['s', 'b'],
+    ['s', 'e'],
+    ['a', 'c'],
+    ['a', 'd'],
+    ['b', 'c'],
+    ['b', 'd'],
+    ['e', 'f'],
+  ].map(([from, to]) => ({id: `${from}>${to}`, from, to, kind: 'precedes'}))
+  assert.ok((await layoutGraph(shared, links, {junctions: true})).junctions.length, 'the stage has a junction by default')
+  const staged = await layoutGraph(shared, links, {orientation: 'horizontal', layering: 'depth', junctions: true})
+  assert.deepEqual(staged.junctions, [])
+  assert.deepEqual(
+    ['c', 'd'].map(id => staged.points.get(id).x),
+    [staged.points.get('f').x, staged.points.get('f').x],
+  )
+  // Cards with no relationships are sources: by depth, all in the first layer, alone or beside the rest.
+  const loose = ['p', 'q', 'r', 'v', 'x'].map(id => ({id, kind: 'job'}))
+  for (const [cards, links] of [
+    [loose, []],
+    [[...nodes, ...loose], edges],
+  ]) {
+    const placed = await layoutGraph(cards, links, {orientation: 'horizontal', layering: 'depth'})
+    const first = Math.min(...cards.map(card => placed.points.get(card.id).x - placed.sizes.get(card.id).width / 2))
+    for (const card of loose) {
+      assert.equal(placed.points.get(card.id).x - placed.sizes.get(card.id).width / 2, first, `${card.id} starts the first layer`)
+    }
+  }
+  const grid = await layoutGraph(loose, [], {orientation: 'horizontal'})
+  assert.ok(new Set(loose.map(card => Math.round(grid.points.get(card.id).x))).size > 1, 'by default they form a grid')
 })

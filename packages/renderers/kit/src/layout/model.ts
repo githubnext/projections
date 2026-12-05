@@ -85,7 +85,9 @@ export interface GraphLayoutOptions {
    * Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit
    * nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain
    * from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run.
-   * A hinted layout keeps its reference's layers either way.
+   * Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions
+   * (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers
+   * either way.
    */
   layering?: 'balanced' | 'depth'
   /**
@@ -102,7 +104,7 @@ export interface GraphLayoutOptions {
   /**
    * Route each complete shared-prerequisite stage (two or more sources that
    * each precede exactly the same two or more targets) through one join/split
-   * point (DAGs).
+   * point (DAGs). Ignored by `layering: 'depth'`.
    */
   junctions?: boolean
   /**

@@ -61,8 +61,8 @@ interface Place {
  * while its relationships come and go. The rest, like the sources they are, go in the earliest layer (beside the
  * roots), next to a card: each later layer costs a third of growing the layout by a row of cards, so they fill the
  * first layer's room, or grow it a little, and many form a block up to three layers wide past the end across the
- * flow. A card a little off the column of a card in another layer moves onto it where it fits (`alignColumns`). They
- * take their places in reading order. Returns where each unlinked card goes and the layout's new size.
+ * flow; laid out by depth (`GraphLayoutOptions.layering`), only the first layer. A card a little off the column of a
+ * card in another layer moves onto it where it fits (`alignColumns`). They take their places in reading order. Returns where each unlinked card goes and the layout's new size.
  */
 export function placeUnlinked(
   input: ElkInput,
@@ -90,8 +90,8 @@ export function placeUnlinked(
   const placed = new Map<string, Box>()
   const own = new Map<string, Block>()
   const target = relativeHints(input, boxes)
-  // With nothing else laid out, the cards make a grid as many layers wide as it has lines.
-  const grid = !input.laid.length && !hinted.length ? slots.length : 0
+  // With nothing else laid out, the cards make a grid as many layers wide as it has lines (one layer, by depth).
+  const grid = !input.laid.length && !hinted.length ? (input.layering === 'depth' ? 1 : slots.length) : 0
   for (const [index, id] of [...hinted, ...rest].entries()) {
     const card = sizes.get(id)!
     const best = grid
@@ -128,6 +128,8 @@ function bestPlace(
   const layerCost = ((card[breadth] + nodeSpacing) * extent.flow) / 3
   let best: Place | undefined
   for (const [layer, slot] of slots.entries()) {
+    // By depth, a card with no relationships is a source: in the first layer, unless a hint places it.
+    if (input.layering === 'depth' && !hint && layer > 0) break
     // At the start of the layer, like the cards in it (in the middle of a top-to-bottom layer with boundaries).
     const start = direction === 'RIGHT' || !groups.size ? slot.start : (slot.start + slot.end - card[depth]) / 2
     const end = start + card[depth]

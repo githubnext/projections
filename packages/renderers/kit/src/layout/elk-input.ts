@@ -135,7 +135,8 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
     routedAs.set(edge.id, id)
     blocked.set(edge.id, edge)
   }
-  const stages = options.junctions ? sharedStages(placed) : []
+  // A junction is a node of its own, in a layer of its own: by depth, it would push its targets a stage further.
+  const stages = options.junctions && options.layering !== 'depth' ? sharedStages(placed) : []
   const viaJunction = new Map(stages.flatMap((stage, index) => stage.edges.map(edge => [edge.id, index])))
 
   const ordered = nodes.toSorted((a, b) => byOrder(a.id, b.id))

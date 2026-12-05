@@ -94,17 +94,16 @@ function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> 
       const size = sizes.get(row.id)
       return size ? [{id: row.id, kind: revision(row, side).kind, ...size}] : []
     })
-    // A single revision merges needs that several jobs share at one point, as the DAG does.
     // A column per stage of the needs (each job in the column of its longest chain of needs from the trigger), every job
     // its own card with its own arrows, as github.com draws a run: no blocks of alike jobs, whose shared arrow would
-    // reach one of them.
+    // reach one of them, and no junctions, which would take a column of their own.
     const options = {orientation, layering: 'depth', blocks: new Map()} as const
-    void layoutGraph(nodes, graph.edges, {...options, junctions: !graph.comparing})
+    void layoutGraph(nodes, graph.edges, options)
       .then(result => {
         // In a comparison, laid out again with each column's changed jobs first, at its top, so a tall workflow
         // opens on its changes rather than with them scattered past the view's edge.
         const ordered = graph.comparing ? changesFirst(result, graph.nodes, sizes) : undefined
-        return ordered ? layoutGraph(nodes, graph.edges, {...options, junctions: false, hints: ordered.hints}) : result
+        return ordered ? layoutGraph(nodes, graph.edges, {...options, hints: ordered.hints}) : result
       })
       .then(result => {
         if (live) setLayout({layout: straighten(result, graph.edges, sizes), sizes, graph})

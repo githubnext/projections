@@ -129,7 +129,7 @@ for why and how.
   by `npm run watch`); a renderer's development server isn't reachable from a
   webview (for hot updates, use the same workbench in a browser:
   `npm run workbench` in a scaffolded renderer: `projections-renderer-workbench`
-  from `@githubnext/projections`).
+  from `@githubnext/projections-sdk`).
 
 A panel starts `projections serve --stdio` for its workspace folder, with
 `--trust` in a trusted workspace; Adopt… uses the folder's running backend (the

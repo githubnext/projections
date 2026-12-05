@@ -16,7 +16,7 @@
     "typecheck": "tsc -p browser/tsconfig.json"
   },
   "devDependencies": {
-    "@githubnext/projections": "0.3.3",
+    "@githubnext/projections-sdk": "0.3.3",
     "@githubnext/projections-engine": "0.3.3",
     "@githubnext/projections-inspector": "0.3.3",
     "@githubnext/projections-renderer-testing": "0.3.3",

@@ -254,9 +254,16 @@
   color: var(--text);
   background: var(--accent-soft);
 }
-/* A marker whose constraint changes takes the change's color while emphasized; the row's status cell names it. */
+/*
+ * A marker whose constraint changes takes the change's color while emphasized; the row's status cell names it. One that
+ * changes with its column is part of the column's change, which the row's fill shows: it reads at the row's text
+ * strength instead, as change colors never nest.
+ */
 .database-key[data-change] {
   color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis) * 100%), var(--muted));
+}
+.database-key.database-marker-part {
+  color: color-mix(in srgb, var(--text) calc(var(--emphasis) * 100%), var(--muted));
 }
 /* An enum is a card of its values. */
 :is(.database-value, .database-measure-row.value) .database-rowtext code.database-value-name {

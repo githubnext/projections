@@ -95,7 +95,10 @@ Each variance names one file, the specific metrics it exceeds, and why, with the
 limit set to the file's current value so it can't quietly keep growing. Use
 `declarative` for tables, vocabularies, or rule lists that read best in one
 place, and `cohesion` for code that is clearer together than split apart.
-Variances are printed in every report so they stay visible; remove one as soon
-as the file drops back under the standard. (You can also run
-`npm run considered -- variance add`, though be aware it strips comments from
-the YAML file.)
+Variances are printed in every report so they stay visible. A variance only
+steps down: `npm run check:considered` fails when a file's value drops below its
+variance's limit, or when a variance no longer applies (the file is back under
+the standard, excluded or gone), so the change that shrinks a file also lowers
+or removes its variance: `node tools/scripts/considered.mjs lower` does both.
+(You can also run `npm run considered -- variance add`, though be aware it
+strips comments from the YAML file.)

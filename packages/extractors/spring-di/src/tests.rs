@@ -86,6 +86,12 @@ fn argument_files_quote_every_argument() {
 /// Runs the extractor with tools that record their argv instead of running,
 /// answering each like the real tool.
 fn orchestrate(build: &str, java_home: Option<&'static str>) -> Vec<Vec<String>> {
+    let inputs = json!({"build":build,"mainClass":"com.example.App","profiles":["demo"],"properties":{"app.mode":"x"}});
+    orchestrate_with(inputs, java_home).0
+}
+
+/// [`orchestrate`] with `inputs`, also returning the properties the helper starts the application with.
+fn orchestrate_with(inputs: Value, java_home: Option<&'static str>) -> (Vec<Vec<String>>, BTreeMap<String, String>) {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/spring-di-unit-tests")
@@ -98,7 +104,9 @@ fn orchestrate(build: &str, java_home: Option<&'static str>) -> Vec<Vec<String>>
     let root = root.canonicalize().unwrap();
     let runs = Arc::new(Mutex::new(Vec::new()));
     let recorded = runs.clone();
-    let definition = json!({"id":"beans","extractor":ID,"inputs":{"build":build,"mainClass":"com.example.App","profiles":["demo"],"properties":{"app.mode":"x"}}});
+    let properties = Arc::new(Mutex::new(BTreeMap::new()));
+    let started = properties.clone();
+    let definition = json!({"id":"beans","extractor":ID,"inputs":inputs});
     let environment = java_home
         .map(|home| BTreeMap::from([("JAVA_HOME".to_owned(), home.to_owned())]))
         .unwrap_or_default();
@@ -115,6 +123,11 @@ fn orchestrate(build: &str, java_home: Option<&'static str>) -> Vec<Vec<String>>
                 fs::write(file, "/deps/spring-core.jar")?;
                 String::new()
             } else if Path::new(&argv[0]).file_stem().is_some_and(|stem| stem == "java") {
+                let arguments = Path::new(argv[1].trim_start_matches('@'));
+                for line in fs::read_to_string(arguments.with_file_name("properties.txt"))?.lines() {
+                    let (name, value) = line.split_once('=').unwrap();
+                    started.lock().unwrap().insert(name.to_owned(), value.to_owned());
+                }
                 r#"{"protocolVersion":0,"schema":"architecture/v0","entities":[],"relationships":[]}"#.into()
             } else {
                 String::new()
@@ -126,7 +139,9 @@ fn orchestrate(build: &str, java_home: Option<&'static str>) -> Vec<Vec<String>>
         });
     collect(&cx).unwrap();
     let _ = fs::remove_dir_all(&root);
-    runs.lock().unwrap().clone()
+    let runs = runs.lock().unwrap().clone();
+    let properties = properties.lock().unwrap().clone();
+    (runs, properties)
 }
 
 #[test]
@@ -153,10 +168,77 @@ fn gradle_reports_the_classpath_and_the_users_jdk_compiles_and_runs_the_helper()
 fn maven_compiles_and_reports_runtime_dependencies() {
     let runs = orchestrate("maven", None);
     assert_eq!(runs[0][0], "mvn");
-    for flag in ["process-classes", "-Dmdep.includeScope=runtime"] {
+    for flag in ["process-classes", "-DincludeScope=runtime"] {
         assert!(runs[0].contains(&flag.to_owned()), "{:?}", runs[0]);
     }
     assert_eq!([runs[1][0].as_str(), runs[2][0].as_str()], ["javac", "java"]);
+}
+
+#[test]
+fn the_application_starts_without_its_services_unless_the_definitions_properties_say_otherwise() {
+    let (_, started) = orchestrate_with(json!({"build":"maven","profiles":["demo"]}), None);
+    for (name, value) in WITHOUT_SERVICES {
+        assert_eq!(started.get(name).map(String::as_str), Some(value), "{name}");
+    }
+    assert_eq!(started["spring.docker.compose.enabled"], "false");
+    assert_eq!(started["spring.profiles.active"], "demo");
+    let inputs = json!({"build":"maven","properties":{"spring.docker.compose.enabled":"true","app.mode":"x"}});
+    let (_, started) = orchestrate_with(inputs, None);
+    assert_eq!(started["spring.docker.compose.enabled"], "true");
+    assert_eq!(started["spring.kafka.listener.auto-startup"], "false");
+    assert_eq!(started["app.mode"], "x");
+}
+
+/// The helper's MissingService, compiled and run with the user's JDK: a context that fails because a service it
+/// connects to isn't running fails with what it needs; any other failure is Spring's own.
+#[test]
+fn a_context_that_needs_a_missing_service_fails_with_the_limitation() {
+    use std::process::Command;
+    let java_home = std::env::var("JAVA_HOME").ok().filter(|home| !home.is_empty());
+    let jdk = |tool: &str| jdk_tool(java_home.as_deref(), tool, std::env::consts::EXE_SUFFIX);
+    let run = |command: &mut Command| {
+        let output = command
+            .output()
+            .unwrap_or_else(|error| panic!("A JDK (17 or newer) is required to check the Spring helper: {error}"));
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let output = std::env::temp_dir().join(format!("projections-spring-di-missing-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&output);
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    run(Command::new(jdk("javac"))
+        .args(["--release", RELEASE, "-d"])
+        .arg(&output)
+        .arg(manifest.join("helper/projections/spring/MissingService.java"))
+        .arg(manifest.join("tests/MissingServiceCheck.java")));
+    let printed = run(Command::new(jdk("java"))
+        .arg("-cp")
+        .arg(&output)
+        .arg("projections.spring.MissingServiceCheck"));
+    let _ = fs::remove_dir_all(&output);
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(lines.len(), 4, "{printed}");
+    assert!(
+        lines[0].starts_with("com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). spring-di starts the application without its services"),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[0].ends_with("or set inputs.properties to reach a running service."),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[1].contains("(java.sql.SQLException: Communications link failure)"),
+        "{}",
+        lines[1]
+    );
+    assert!(
+        lines[2].contains("name it in inputs.properties (spring.jpa.database-platform)"),
+        "{}",
+        lines[2]
+    );
+    assert_eq!(lines[3], "null");
 }
 
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's

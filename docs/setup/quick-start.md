@@ -58,8 +58,9 @@ projections along with why each one fits—workspace dependencies if it finds
 package manifests, a database schema if it spots a Prisma schema or a Rails
 `db/schema.rb`, Rails routes, your GitHub Actions job graph, and so on.
 
-Next, test those candidates against real history by sweeping the last 20 merges
-into your branch (or your most recent commits if you squash or rebase):
+Next, test those candidates against real history by sweeping the last 20 changes
+into your branch (its first-parent history, so each merge or squash merge is one
+change):
 
 ```sh
 projections explore --sweep
@@ -78,7 +79,7 @@ changes touched most, counted from Git without extracting anything, and lists
 the rest as not swept along with those counts. Pass `--all` to sweep every
 candidate, or `-p <id>` to sweep the ones you name.
 
-In a busy repository, the last 20 merges might cover only a few hours, so every
+In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
 `projections explore --sweep --since 30d` sweeps 20 changes spaced evenly across
 the last 30 days (or pass a date, like `--since 2026-11-01`).
@@ -98,7 +99,9 @@ projections adopt prisma-schema workspace-dependencies
 
 Adopting writes each projection's definition into `.github/projections/` and
 bookmarks the pull requests where it showed the most change, so your team can
-revisit them later with `projections bookmark run`. It never overwrites existing
+revisit them later with `projections bookmark run`. It skips any change too
+large to read, such as one that changed more than 200 items, bookmarks the next
+one instead, and says which it skipped and why. It never overwrites existing
 files, and you can commit the definitions whenever you're ready.
 
 To inspect an adopted projection interactively in the Projections viewer, run:

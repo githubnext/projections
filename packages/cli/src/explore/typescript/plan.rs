@@ -10,13 +10,17 @@ use super::entries::{self, Export};
 use super::tsconfig::{self, Tsconfig};
 use super::versions;
 
-/// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, and, when
-/// it needs nothing, each subpath's sources (`entries`), which name it among several packages' entry points.
+/// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, its entry
+/// points' sources, and, when it needs nothing, each subpath's sources (`subpaths`), which name it among several
+/// packages' entry points.
 pub(super) struct Plan {
     pub inputs: Value,
     pub needs: Vec<Value>,
     pub sources: usize,
-    pub entries: Vec<(String, String)>,
+    /// The source files its entry points come from.
+    pub entries: Vec<String>,
+    /// Each subpath and its source, when it needs nothing.
+    pub subpaths: Vec<(String, String)>,
 }
 
 /// The package a plan is for.
@@ -289,12 +293,12 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         } else if let Some(target) = &sources.missing {
             needs.push(need(format!(
                 "its export {} names {target}, which has no source: {fix}",
-                export.subpath
+                export.label()
             )));
         } else if explicit && sources.files.len() > 1 {
             needs.push(need(format!(
                 "its export {} has several sources ({}), which one entry point can't name: {fix}",
-                export.subpath,
+                export.label(),
                 sources.files.join(", ")
             )));
         }
@@ -303,32 +307,75 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         if expansion.subpaths.is_empty() {
             needs.push(need(format!(
                 "its pattern export {} matches no committed source: {fix}",
-                export.subpath
+                export.label()
             )));
         }
     }
-    let mut entries = Vec::new();
+    let mut subpaths = Vec::new();
     if needs.is_empty() {
         for (export, sources) in fixed.iter().zip(&found) {
-            entries.extend(sources.files.iter().map(|file| (export.subpath.clone(), file.clone())));
+            subpaths.extend(sources.files.iter().map(|file| (export.subpath.clone(), file.clone())));
         }
-        entries.extend(expanded.iter().flat_map(|expansion| expansion.subpaths.iter().cloned()));
+        subpaths.extend(expanded.iter().flat_map(|expansion| expansion.subpaths.iter().cloned()));
     }
     if explicit && needs.is_empty() {
         let mut entrypoints = Map::new();
-        for (export, sources) in fixed.iter().zip(&found) {
-            entrypoints.insert(export.subpath.clone(), json!(sources.files[0]));
-        }
-        for (subpath, file) in expanded.iter().flat_map(|expansion| &expansion.subpaths) {
-            entrypoints.entry(subpath.clone()).or_insert_with(|| json!(file));
+        // Each subpath's condition branches, of which those reaching their own sources are entries.
+        let fixed: Vec<(&str, &[String], Vec<&str>)> = fixed
+            .iter()
+            .zip(&found)
+            .map(|(export, sources)| {
+                let files = sources.files.iter().map(String::as_str).collect();
+                (export.subpath.as_str(), export.conditions.as_slice(), files)
+            })
+            .collect();
+        let patterns: Vec<(&str, &[String], Vec<&str>)> = patterns
+            .iter()
+            .zip(&expanded)
+            .flat_map(|(export, expansion)| {
+                expansion
+                    .subpaths
+                    .iter()
+                    .map(|(subpath, file)| (subpath.as_str(), export.conditions.as_slice(), vec![file.as_str()]))
+            })
+            .collect();
+        for branches in [fixed, patterns] {
+            let mut subpaths: Vec<&str> = Vec::new();
+            for (subpath, _, _) in &branches {
+                if !subpaths.contains(subpath) {
+                    subpaths.push(subpath);
+                }
+            }
+            for subpath in subpaths {
+                let reached: Vec<&(&str, &[String], Vec<&str>)> = branches.iter().filter(|branch| branch.0 == subpath).collect();
+                let sources: Vec<(&[String], BTreeSet<&str>)> = reached
+                    .iter()
+                    .map(|(_, conditions, files)| (*conditions, files.iter().copied().collect()))
+                    .collect();
+                for (label, (_, _, files)) in entries::labels(subpath, &sources).into_iter().zip(reached) {
+                    if let Some(label) = label {
+                        entrypoints.entry(label).or_insert_with(|| json!(files[0]));
+                    }
+                }
+            }
         }
         inputs["entrypoints"] = Value::Object(entrypoints);
     }
+    let entries = found
+        .iter()
+        .flat_map(|sources| sources.files.iter().cloned())
+        .chain(
+            expanded
+                .iter()
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file.clone())),
+        )
+        .collect();
     Some(Plan {
         inputs,
         needs,
         sources: covered.len(),
         entries,
+        subpaths,
     })
 }
 

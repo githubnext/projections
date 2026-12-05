@@ -57,7 +57,16 @@ pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
     ));
     definition["inputs"] = json!({"tsconfigs": tsconfigs});
     if explicit {
-        definition["inputs"]["entrypoints"] = json!(members.iter().flat_map(|item| maps(&item.entries)).collect::<Vec<_>>());
+        // A package that names its entry points keeps its own map (its condition branches labelled); the others name
+        // each subpath's sources.
+        let entrypoints: Vec<Value> = members
+            .iter()
+            .flat_map(|item| match inputs(item).get("entrypoints") {
+                Some(map @ Value::Object(_)) => vec![map.clone()],
+                _ => maps(&item.entries),
+            })
+            .collect();
+        definition["inputs"]["entrypoints"] = json!(entrypoints);
     }
     definition["execution"]["timeoutMs"] = json!(timeout(members.iter().map(|item| item.sources).sum()));
     let manifests: Vec<&Value> = members.iter().map(|item| &item.proposal["basis"]["file"]).collect();

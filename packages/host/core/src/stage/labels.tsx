@@ -29,7 +29,9 @@ function RevisionText({label}: {label: ReactNode}) {
   const rest = [detail, when].filter(Boolean)
   return (
     <>
-      <span style={{fontFamily: 'var(--projections-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace)'}}>{name}</span>
+      <span style={{fontFamily: 'var(--projections-font-family-mono, "Projector Mono", ui-monospace, SFMono-Regular, Menlo, monospace)'}}>
+        {name}
+      </span>
       {rest.length > 0 && ` · ${rest.join(' · ')}`}
     </>
   )

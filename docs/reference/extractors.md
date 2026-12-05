@@ -25,6 +25,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
 | [`nuget-dependencies`](#nuget-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
@@ -174,7 +175,8 @@ A definition to start from:
 |---|---|
 | `goHelperPath` | Optional compatible helper executable. |
 | `goPath` | Go executable. |
-| `patterns` | Go package patterns; default ["./..."]. |
+| `module` | Module directory (holding go.mod), relative to the repository root; default the root. |
+| `patterns` | Go package patterns, relative to the module; default ["./..."]. |
 
 A definition to start from:
 
@@ -370,6 +372,30 @@ A definition to start from:
   },
   "renderer": "infrastructure",
   "title": "Terraform infrastructure"
+}
+```
+
+## `terraform-modules`
+
+**Terraform modules.** Resources, data sources, module calls, variables, outputs and locals that a repository's Terraform modules declare, and the references between them, read from .tf files without a plan. See [its page](../builtins/extractors/terraform-modules.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `infrastructure`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip, in addition to .terraform directories. |
+| `include` | Array of globs selecting .tf files to read; default every .tf file. Each directory with a selected file is a module. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "terraform-modules",
+  "id": "terraform-modules",
+  "renderer": "infrastructure",
+  "title": "Terraform modules"
 }
 ```
 
@@ -792,7 +818,7 @@ A definition to start from:
 
 ## `rails-schema`
 
-**Rails schema.** Rails db/schema.rb: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
+**Rails schema.** Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
 
 - Schema: `database/v0`
 - Default renderer: `database`
@@ -801,7 +827,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `inflections` | Inflections initializer; default config/initializers/inflections.rb beside db/. |
-| `schema` | Schema file (db/schema.rb or db/<database>_schema.rb); otherwise discovers the application's schema files. |
+| `schema` | Schema file (db/schema.rb, db/structure.sql or a database's db/<database>_schema.rb or db/<database>_structure.sql); otherwise discovers the application's schema files. |
 | `schemas` | Multiple schema files. |
 | `snapshot` | Pre-exported effective schema. |
 

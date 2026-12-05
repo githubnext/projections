@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/workspaces/v0.json",
+  "title": "CLI workspace list",
+  "description": "The workspaces Projections keeps for the repository (`projections workspace list --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "directory", "workspaces"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.workspaces"},
+    "version": {"type": "number", "const": 0},
+    "directory": {"type": "string"},
+    "workspaces": {"type": "array", "items": {"$ref": "#/$defs/workspace"}}
+  },
+  "$defs": {
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "strategy", "commit", "at", "scope", "path", "busy", "prepared"],
+      "properties": {
+        "name": {"type": "string"},
+        "strategy": {"anyOf": [{"enum": ["fresh", "worktree", "clone", "sparse", "none"]}, {"type": "null"}]},
+        "commit": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "at": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "scope": {"description": "The scope it holds, for a sparse workspace; `null` otherwise."},
+        "path": {"type": "string"},
+        "busy": {"description": "Whether a run is using it.", "type": "boolean"},
+        "prepared": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "at"],
+            "properties": {
+              "id": {"type": "string"},
+              "status": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+              "at": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+            }
+          }
+        }
+      }
+    }
+  }
+}

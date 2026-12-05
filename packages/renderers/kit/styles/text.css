@@ -93,6 +93,8 @@
   white-space: pre-wrap;
 }
 .graph-notice {
+  /* Its block padding is the label's (status.css), around a line centred on its capitals. */
+  --pk-label-inset: var(--projections-space-3);
   padding: var(--projections-space-3) var(--projections-space-4);
   color: var(--text);
   background: var(--hover);

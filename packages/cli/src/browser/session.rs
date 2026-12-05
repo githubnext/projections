@@ -18,7 +18,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{
-    LaunchOptions, STDERR_TAIL_BYTES, Transport,
+    LaunchOptions, STDERR_TAIL_BYTES, Sandbox, Transport,
     connection::{Commands, Dispatch, EventHook, Writer},
     gate,
     switches::arguments,
@@ -48,6 +48,7 @@ pub(super) struct Launched {
     width: u32,
     height: u32,
     scale: f64,
+    sandbox: Sandbox,
 }
 
 impl Launched {
@@ -58,6 +59,7 @@ impl Launched {
             width: options.width,
             height: options.height,
             scale: options.scale,
+            sandbox: options.sandbox,
         }
     }
 }
@@ -116,6 +118,7 @@ impl Browser {
             .prefix("projections-browser-")
             .tempdir()
             .context("Cannot create a temporary browser profile")?;
+        super::warn_without_sandbox(options.sandbox);
         let mut command = Command::new(options.executable);
         command
             .args(arguments(
@@ -124,6 +127,7 @@ impl Browser {
                 options.width,
                 options.height,
                 options.scale,
+                options.sandbox,
             ))
             .env("TZ", "UTC")
             .env("LANG", "en_US.UTF-8")
@@ -284,12 +288,8 @@ impl Browser {
         let text = text.trim();
         if text.is_empty() {
             String::new()
-        } else if super::as_root() && text.contains("--no-sandbox") {
-            format!(
-                ". Browser output:\n{text}\nChrome won't run as root with its sandbox, and Projections never turns the sandbox off: run projections as a regular user"
-            )
         } else {
-            format!(". Browser output:\n{text}")
+            format!(". Browser output:\n{text}{}", super::root_hint(self.launched.sandbox, text))
         }
     }
 

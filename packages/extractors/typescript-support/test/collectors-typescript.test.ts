@@ -624,6 +624,73 @@ test('conditional exports with conflicting class members fail rather than droppi
   )
   await assert.rejects(collectTypeScript(context), /Conflicting public exports/u)
 })
+test('an environment condition reaching a different source is its own entry, labelled with the condition', async t => {
+  const options = {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler', outDir: 'dist', rootDir: 'src'}
+  const labels = async (exports: Json): Promise<string[]> =>
+    (
+      await collectTypeScript(
+        await fixture(
+          t,
+          {
+            'package.json': JSON.stringify({name: 'library', type: 'module', exports}),
+            'tsconfig.json': JSON.stringify({compilerOptions: options, include: ['src']}),
+            'src/index.ts': 'export function create(): string { return "client"; }\nexport const shared = 1;',
+            'src/server.ts': 'export function create(): number { return 1; }',
+            'src/query/index.ts': 'export const query = 1;',
+            'src/query/server.ts': 'export const serverQuery = 2;',
+          },
+          'typescript-public-api',
+        ),
+      )
+    ).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.label}`)
+      .toSorted()
+  // Nested format conditions under `react-server`, as bundlers emit them, and a subpath of its own.
+  const dual = (stem: string): Record<string, Json> => ({
+    import: {types: `./dist/${stem}.d.mts`, default: `./dist/${stem}.mjs`},
+    require: {types: `./dist/${stem}.d.cts`, default: `./dist/${stem}.cjs`},
+  })
+  assert.deepEqual(
+    await labels({
+      '.': {'react-server': dual('server'), ...dual('index')},
+      './query': {'react-server': './dist/query/server.js', default: './dist/query/index.js'},
+    }),
+    ['. (react-server) create', '. create', '. shared', './query (react-server) serverQuery', './query query'],
+  )
+  // Conditions reaching the default's source, or listed after `types` or `default` where TypeScript never reaches
+  // them, add nothing.
+  const unlabelled = ['. create', '. shared']
+  assert.deepEqual(await labels({'.': {'react-server': './dist/index.js', node: dual('index'), default: './dist/index.js'}}), unlabelled)
+  assert.deepEqual(
+    await labels({'.': {types: './dist/index.d.ts', 'react-server': './dist/server.js', default: './dist/index.js'}}),
+    unlabelled,
+  )
+  assert.deepEqual(await labels({'.': {default: './dist/index.js', 'react-server': './dist/server.js'}}), unlabelled)
+  // That includes the format conditions after them, and the conditions nested in those, whose sources needn't exist.
+  assert.deepEqual(
+    await labels({'.': {default: './dist/index.js', import: {'react-server': './dist/missing.js', default: './dist/index.js'}}}),
+    unlabelled,
+  )
+  // A `default` that can match nothing falls through to the conditions after it.
+  assert.deepEqual(await labels({'.': {default: {'react-server': './dist/server.js'}, browser: './dist/index.js'}}), [
+    '. (browser) create',
+    '. (browser) shared',
+    '. (react-server) create',
+  ])
+  // Conditions that all reach one source, without a default, are the subpath's one entry.
+  assert.deepEqual(await labels({'.': {node: './dist/index.js', browser: {types: './dist/index.d.ts'}}}), unlabelled)
+  // A nested condition reaching its enclosing condition's source is that condition's entry.
+  assert.deepEqual(
+    await labels({'.': {'react-server': {node: './dist/server.js', default: './dist/server.js'}, default: './dist/index.js'}}),
+    ['. (react-server) create', '. create', '. shared'],
+  )
+  // A nested condition reaching a source of its own is labelled with every condition on the way.
+  assert.deepEqual(
+    await labels({'.': {'react-server': {node: './dist/query/server.js', default: './dist/server.js'}, default: './dist/index.js'}}),
+    ['. (react-server) create', '. (react-server, node) serverQuery', '. create', '. shared'],
+  )
+})
 test('tsconfig programs honor JSONC, extends, excludes and checker path aliases', async t => {
   const context = await fixture(
     t,
@@ -784,6 +851,30 @@ test('run on a checkout, installed packages and tagged build caches are not prog
     (await collectTypeScript(context)).entities.map(node => node.label),
     ['value'],
   )
+})
+test('a byte order mark before a manifest is ignored, and only the API packages’ manifests are parsed', async t => {
+  const bom = '\uFEFF'
+  const context = await fixture(
+    t,
+    {
+      'package.json': bom + JSON.stringify({name: '@example/app', types: './index.ts'}),
+      'tsconfig.json': bom + JSON.stringify({compilerOptions: {strict: true, types: [], noEmit: true}, files: ['index.ts']}),
+      'index.ts': 'export const value = 1',
+      // Unrelated fixtures (as in vite's playground): one with a byte order mark, one that isn't JSON.
+      'playground/utf8-bom-package/package.json': bom + JSON.stringify({name: '@example/utf8-bom-package', main: './index.js'}),
+      'fixtures/broken/package.json': '{"name": "broken",',
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json'},
+  )
+  const state = await collectTypeScript(context)
+  assert.deepEqual(
+    state.entities.map(node => [node.label, node.data?.package]),
+    [['value', '@example/app']],
+  )
+  // The API package's own manifest must still be JSON.
+  await writeFile(path.join(context.input.repository.root, 'package.json'), '{"name": "@example/app",')
+  await assert.rejects(collectTypeScript(context), /Invalid package manifest \x60package\.json\x60/u)
 })
 test('a monorepo: workspace symlinks are followed and only the selected packages need unique names', async t => {
   const context = await fixture(
@@ -1059,6 +1150,68 @@ test("errors outside the public API's declarations are recorded; ones in it, or 
     ),
     /src\/index\.ts:1: TS2322/u,
   )
+})
+test('an unresolved type TypeScript reports no error for is named, with where it is written', async t => {
+  // `skipLibCheck` skips declaration files, so the compiler reports nothing for these names.
+  const failure = collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': JSON.stringify({name: 'library', types: './index.d.ts'}),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+          include: ['index.d.ts', 'shape.d.ts'],
+        }),
+        'index.d.ts': [
+          'import type {Thing} from "not-installed";',
+          'export {shape} from "./shape.js";',
+          'export declare function make(options: Missing): {thing: Thing};',
+        ].join('\n'),
+        'shape.d.ts': 'export declare const shape: {inner: Gone};',
+      },
+      'typescript-public-api',
+    ),
+  )
+  await assert.rejects(failure, (error: Error) => {
+    assert.match(error.message, /TypeScript analysis failed/u)
+    assert.match(error.message, /Types the public API uses didn't resolve: .*\x60Missing\x60 \(index\.d\.ts:3\)/u)
+    assert.match(error.message, /\x60Thing\x60 \(index\.d\.ts:3\)/u)
+    // A re-exported declaration's is named where that declaration is written.
+    assert.match(error.message, /\x60Gone\x60 \(shape\.d\.ts:1\)/u)
+    return true
+  })
+  // Each is named where it is written: an inherited index signature in its base, never a private member or an
+  // implementation, and an import type by its file's name rather than a host path.
+  const named = collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': JSON.stringify({name: 'library', types: './index.d.ts'}),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+          include: ['index.d.ts', 'base.d.ts', 'arrow.ts'],
+        }),
+        'base.d.ts': 'export interface Base { [key: string]: Lost }',
+        'arrow.ts': 'export const arrow = (): Wanted => implementationOnly;',
+        'index.d.ts': [
+          'import type {Base} from "./base.js";',
+          'export interface Child extends Base { name: string }',
+          'export declare class Box<T extends Absent> { private hidden: Gone; #secret: Gone; }',
+          'export declare const remote: import("/nonexistent/private/types").Far;',
+          'export {arrow} from "./arrow.js";',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  await assert.rejects(named, (error: Error) => {
+    const listed = /didn't resolve: (.*?)\. Install/u.exec(error.message)?.[1] ?? ''
+    assert.equal(
+      listed,
+      '\x60Wanted\x60 (arrow.ts:1), \x60Lost\x60 (base.d.ts:1), \x60Absent\x60 (index.d.ts:3), \x60import("types").Far\x60 (index.d.ts:4)',
+    )
+    return true
+  })
 })
 test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
   const context = await fixture(

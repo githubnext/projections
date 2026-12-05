@@ -79,8 +79,9 @@ with an explicit error, never a fallback.
 `prisma-schema` parses Prisma schemas itself instead of using the project's
 `prisma` installation, a deliberate exception: Prisma has no stable public API
 for its schema ([Prisma](prisma-schema/README.md)). `rails-schema` and
-`rails-routes` read `db/schema.rb` and `config/routes.rb` themselves instead of
-booting the application, so every revision can be extracted without its gems
+`rails-routes` read `db/schema.rb` (or `db/structure.sql`, with sqlparser) and
+`config/routes.rb` themselves instead of booting the application, so every
+revision can be extracted without its gems
 ([Rails schema](rails-schema/README.md),
 [Rails routes](rails-routes/README.md)).
 

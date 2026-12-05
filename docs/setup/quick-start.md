@@ -71,6 +71,14 @@ and distinguishes noisy ones (changing on nearly every pull request) from
 structural ones (showing up only when a change reshapes something). Pass
 `--json` if you want structured output for scripts or tools.
 
+A monorepo can hold dozens of projects. Where a projection can show them all in
+one picture, explore proposes it once: your TypeScript packages' public APIs are
+one candidate. Where it reads one project at a time (a .NET project, a Rust
+crate, a Spring Boot application), the sweep tries the five projects your swept
+changes touched most, counted from Git without extracting anything, and lists
+the rest as not swept along with those counts. Pass `--all` to sweep every
+candidate, or `-p <id>` to sweep the ones you name.
+
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
 `projections explore --sweep --since 30d` sweeps 20 changes spaced evenly across

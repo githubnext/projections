@@ -68,7 +68,13 @@ pub(super) fn candidates(
         "efcore-schema" => return Some(efcore_candidates(root, descriptor, matched, files, authored)),
         _ => return None,
     };
-    Some(super::per_file(descriptor, "project", &projects, authored))
+    let mut found = super::per_file(descriptor, "project", &projects, authored);
+    // Each reads its project's directory, which a sweep's pre-signal counts the changes to.
+    for candidate in &mut found {
+        let file = candidate["basis"]["file"].as_str().unwrap_or_default();
+        candidate["basis"]["project"] = serde_json::json!(file.rsplit_once('/').map_or("", |(directory, _)| directory));
+    }
+    Some(found)
 }
 
 /// `efcore-schema` proposals, one per project [`efcore_project`] chooses for the contexts in `matched`, with
@@ -103,6 +109,8 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
     }
     // The contexts each chosen project extracts, and those it extracts only as their class library.
     let mut chosen: Vec<(&str, &String, Vec<String>, Vec<String>)> = Vec::new();
+    // The class library holding each chosen project's first context, whose model a change to it moves.
+    let mut libraries: Vec<&String> = Vec::new();
     for (pattern, library, name) in contexts {
         let (project, fallback) = efcore_project(library, &name, &factories, &projects, files);
         let Some(project) = files.iter().find(|candidate| candidate.as_str() == project) else {
@@ -112,6 +120,7 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
             Some(index) => index,
             None => {
                 chosen.push((pattern, project, Vec::new(), Vec::new()));
+                libraries.push(library);
                 chosen.len() - 1
             }
         };
@@ -123,7 +132,9 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
     }
     let projects: Vec<(&str, &String)> = chosen.iter().map(|(pattern, project, _, _)| (*pattern, *project)).collect();
     let mut found = super::per_file(descriptor, "project", &projects, authored);
-    for (candidate, (_, project, names, fallen)) in found.iter_mut().zip(&chosen) {
+    for ((candidate, (_, project, names, fallen)), library) in found.iter_mut().zip(&chosen).zip(&libraries) {
+        // A sweep's pre-signal counts the changes to the library, where the model is, not the startup project.
+        candidate["basis"]["project"] = json!(library.rsplit_once('/').map_or("", |(directory, _)| directory));
         let mut needs = Vec::new();
         if let Some(first) = fallen.first() {
             needs.push(json!({"kind": "configuration", "message": format!(
@@ -396,6 +407,7 @@ mod tests {
         let matched = |names: &[usize]| names.iter().map(|index| ("**/*", &files[*index])).collect::<Vec<_>>();
         let api = candidates(root.path(), &descriptor("dotnet-public-api"), &matched(&[0, 3]), &files, &[]).unwrap();
         assert_eq!(projects(&api), ["src/Api/Api.csproj", "src/Lib/Lib.csproj"]);
+        assert_eq!(api[0]["basis"]["project"], "src/Api");
         // An application without a project beside it (a stub, or an F# one) proposes nothing.
         let di = candidates(root.path(), &descriptor("dotnet-di"), &matched(&[1, 2, 4]), &files, &[]).unwrap();
         assert_eq!(di.len(), 1);
@@ -550,6 +562,8 @@ mod tests {
         ]);
         assert_eq!(found["definition"]["inputs"]["project"], "src/Migrations/Migrations.csproj");
         assert!(found.get("needs").is_none(), "{found}");
+        // A sweep ranks it by changes to the library holding the context, where its model is.
+        assert_eq!(found["basis"]["project"], "src/Data");
         // Else the nearest executable that references the library: the seeding tool directly, before the API through
         // its services; the test project never, nor the unrelated factory.
         let found = one(&[library, context, api, services, tool, tests, other, other_factory]);

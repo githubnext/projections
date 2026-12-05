@@ -65,7 +65,7 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
                             || (item["extractor"] == *extractor && target(extractor, &item["inputs"]).as_deref() == Some(value))
                     })
                     .and_then(|item| item["id"].as_str());
-                let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "projects": top.len()});
+                let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": directory});
                 candidate(descriptor, &id, basis, adopted, definition)
             })
             .collect(),
@@ -126,6 +126,7 @@ mod tests {
         assert_eq!(ids, ["bundler-dependencies-apps-api", "bundler-dependencies-apps-web"]);
         assert_eq!(found[0]["definition"]["inputs"], json!({"lockfile": "apps/api/Gemfile.lock"}));
         assert_eq!(found[0]["definition"]["title"], "Bundler dependencies: apps/api");
+        assert_eq!(found[0]["basis"]["project"], "apps/api");
         assert_eq!(found[0]["requiresTrust"], false);
         // A definition reading the same lockfile, however it spells it, adopts it.
         let mine = json!({"id": "mine", "extractor": "bundler-dependencies", "inputs": {"lockfile": "./apps/web//Gemfile.lock"}});

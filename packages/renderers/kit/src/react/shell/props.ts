@@ -16,7 +16,7 @@ import type {
   RendererLegend,
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFacts} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
@@ -77,6 +77,14 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
    * host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said).
    */
   filtered?: boolean | undefined
+  /**
+   * Where what the projection describes exists: in the extraction, or on each side of the comparison and how the
+   * comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say
+   * so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless
+   * `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for
+   * an absent side where it would say it is empty.
+   */
+  presence: SubjectPresence
   /** 0 (before) to 1 (after); always 1 for an extraction. */
   progress: number
   /**
@@ -201,6 +209,17 @@ export interface MountOptions {
    * `declareNouns` for words that depend on the document.
    */
   nouns?: SummaryNouns
+  /**
+   * What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that
+   * doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet".
+   */
+  subjectNoun?: string
+  /**
+   * Who draws a revision without what the projection describes (`RendererProps.presence`) in a held pane or an
+   * extraction: `shell` (the default) draws `AbsentDomain` in place of the component; `renderer` leaves it to the
+   * component, for one whose empty state already says why.
+   */
+  absent?: 'shell' | 'renderer'
   /**
    * The renderer's domain facts for the host's summary bar (`SummaryFacts`), computed from the document and the
    * control values whenever either changes, and posted after the kind counts. A renderer draws no summary line of its

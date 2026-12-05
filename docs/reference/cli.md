@@ -63,7 +63,8 @@ projections explore [OPTIONS]
 |---|---|
 | `--list` | Print only the candidates. |
 | `--sweep` | Try the candidates (and the projections already adopted) on recent changes and print what each shows. |
-| `-p, --projection <ID>` | With --sweep, the projections to try. Default: the candidates and adopted projections. Repeatable. |
+| `-p, --projection <ID>` | With --sweep, the projections to try. Default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates. Repeatable. |
+| `--all` | With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the swept changes touched most. |
 | `--last <N>` | The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100). Default: `20`. |
 | `--since <DATE\|DURATION>` | Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 changes may span only hours. |
 | `--concurrency <N>` | Extractor processes to run at once. Default: `2`. |

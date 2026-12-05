@@ -19,8 +19,12 @@ for (const {key} of scenarios) {
   test(`${key} opens in the gallery (fixtures mode) without renderer errors`, async ({page}) => {
     await openWorkbench(page, harnessInspector(), {scenario: key})
     const view = page.locator('.ph')
+    const alerts = page.locator('main').getByRole('alert')
     const wait = slowToOpen.has(key) ? {timeout: process.env.CI ? 60_000 : 20_000} : {}
-    await expect(view, key).toHaveAttribute('data-renderer-status', 'ready', wait)
+    // A renderer or comparator that fails shows an alert instead of a ready view: fail with what it says.
+    await expect(view.and(page.locator('[data-renderer-status="ready"]')).or(alerts).first(), key).toBeAttached(wait)
+    expect(await alerts.allInnerTexts(), `${key} reports no renderer or comparator problem`).toEqual([])
+    await expect(view, key).toHaveAttribute('data-renderer-status', 'ready')
     // Every pane paints; a scenario opens in its renderer's default mode (diff when supported, else side by side).
     for (const pane of await view.locator('.ph-frame-host').all()) await expect(pane, key).toHaveAttribute('data-rendered-progress', /\d/u)
     const mode = await view.getAttribute('data-comparison-mode')

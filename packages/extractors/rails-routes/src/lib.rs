@@ -126,8 +126,11 @@ pub fn evaluate(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved
     Ok((routes, unresolved))
 }
 
+/// One application's routes, unresolved declarations and constrained scopes.
+pub type Scoped = (Vec<Route>, Vec<Unresolved>, Vec<Rc<Scope>>);
+
 /// The routes, unresolved declarations and constrained scopes of one application.
-pub fn evaluate_scoped(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved>, Vec<Rc<Scope>>)> {
+pub fn evaluate_scoped(application: &Application) -> Result<Scoped> {
     let statements = parse(application.source, application.path)?;
     let blocks = draw_blocks(&statements);
     if blocks.is_empty() {

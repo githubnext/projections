@@ -1,9 +1,10 @@
 //! .NET proposals name a real project: `dotnet-public-api` once per `.csproj`; `dotnet-di` once per application
 //! (`Program.cs` or `Startup.cs`) whose directory holds exactly one `.csproj` and that builds a host; and
-//! `efcore-schema` once per project holding a `DbContext`. Each sets `inputs.project` to it, rather than proposing
-//! the template's placeholder project, which no repository has.
+//! `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see [`efcore_project`]). Each sets
+//! `inputs.project` to it, rather than proposing the template's placeholder project, which no repository has.
 
-use serde_json::Value;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
 use std::path::Path;
 
@@ -64,14 +65,169 @@ pub(super) fn candidates(
             .map(|(pattern, _, project)| (pattern, project))
             .filter(|(_, project)| seen.insert(*project))
             .collect(),
-        "efcore-schema" => matched
-            .iter()
-            .filter_map(|(pattern, file)| Some((*pattern, project_above(file, files)?)))
-            .filter(|(_, project)| !harness(project) && seen.insert(*project))
-            .collect(),
+        "efcore-schema" => return Some(efcore_candidates(root, descriptor, matched, files, authored)),
         _ => return None,
     };
     Some(super::per_file(descriptor, "project", &projects, authored))
+}
+
+/// `efcore-schema` proposals, one per project [`efcore_project`] chooses for the contexts in `matched`, with a
+/// configuration need when that is only the class library holding them.
+fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)], files: &[String], authored: &[&Value]) -> Vec<Value> {
+    let project_root = crate::project::directory(root);
+    let projects = Projects::read(&project_root, files);
+    let factories = factories(&project_root, files);
+    let mut seen = BTreeSet::new();
+    let mut chosen: Vec<(&str, &String, Option<Value>)> = Vec::new();
+    for (pattern, file) in matched {
+        let Some(library) = project_above(file, files).filter(|library| !harness(library)) else {
+            continue;
+        };
+        let names = read(&project_root.join(file.as_str()))
+            .map(|text| super::efcore::context_names(&text))
+            .unwrap_or_default();
+        let (project, need) = efcore_project(library, &names, &factories, &projects, files);
+        let Some(project) = files.iter().find(|candidate| candidate.as_str() == project) else {
+            continue;
+        };
+        if seen.insert(project) {
+            chosen.push((*pattern, project, need));
+        }
+    }
+    let projects: Vec<(&str, &String)> = chosen.iter().map(|(pattern, project, _)| (*pattern, *project)).collect();
+    let mut found = super::per_file(descriptor, "project", &projects, authored);
+    for (candidate, (_, _, need)) in found.iter_mut().zip(&chosen) {
+        if let Some(need) = need {
+            candidate["needs"] = json!([need]);
+        }
+    }
+    found
+}
+
+/// The project to extract the contexts `names` declared in the class library `library` from, as `dotnet ef` needs
+/// one: a project holding an `IDesignTimeDbContextFactory` for one of them (`dotnet ef` creates the context through
+/// it first, without starting anything); else the startup project, an executable that references `library`,
+/// directly or through other projects, nearest first (`library` itself when it is one); else `library`, with what
+/// it needs, since a class library has neither the runtime dependencies nor the host a context's options come from.
+fn efcore_project<'a>(
+    library: &'a str,
+    names: &[String],
+    factories: &[(String, &'a str)],
+    projects: &Projects<'a>,
+    files: &'a [String],
+) -> (&'a str, Option<Value>) {
+    let factory = factories
+        .iter()
+        .filter(|(name, _)| names.contains(name))
+        .filter_map(|(_, file)| project_above(file, files).map(String::as_str))
+        .filter(|project| !harness(project))
+        .min();
+    if let Some(project) = factory.or_else(|| projects.startup(library)) {
+        return (project, None);
+    }
+    let context = names.first().map_or("the context", String::as_str);
+    let message = format!(
+        "{library} is a class library, which EF Core's design-time tools can't start {context} from: set inputs.project to the application that registers it, or add an IDesignTimeDbContextFactory<{}> to a project and propose from there",
+        names.first().map_or("TContext", String::as_str)
+    );
+    (library, Some(json!({"kind": "configuration", "message": message})))
+}
+
+/// Each design-time factory among the C# `files` of the project at `project_root`: the context it creates, and its file.
+fn factories<'a>(project_root: &Path, files: &'a [String]) -> Vec<(String, &'a str)> {
+    files
+        .iter()
+        .filter(|file| file.ends_with(".cs"))
+        .filter_map(|file| Some((read(&project_root.join(file.as_str()))?, file)))
+        .flat_map(|(text, file)| {
+            super::efcore::factory_contexts(&text)
+                .into_iter()
+                .map(move |name| (name, file.as_str()))
+        })
+        .collect()
+}
+
+/// The repository's `.csproj` projects: which are executables, and which projects reference each one directly.
+struct Projects<'a> {
+    executables: BTreeSet<&'a str>,
+    referenced_by: BTreeMap<String, BTreeSet<&'a str>>,
+}
+
+impl<'a> Projects<'a> {
+    fn read(project_root: &Path, files: &'a [String]) -> Self {
+        let comment = regex::Regex::new(r"(?s)<!--.*?-->").expect("valid pattern");
+        let reference = regex::Regex::new(r#"<ProjectReference\s[^>]*?\bInclude\s*=\s*["']([^"']+)["']"#).expect("valid pattern");
+        let mut executables = BTreeSet::new();
+        let mut referenced_by: BTreeMap<String, BTreeSet<&'a str>> = BTreeMap::new();
+        for project in files.iter().filter(|file| file.ends_with(".csproj")) {
+            let Some(text) = read(&project_root.join(project.as_str())) else {
+                continue;
+            };
+            let text = comment.replace_all(&text, "");
+            if executable(&text) && !harness(project) {
+                executables.insert(project.as_str());
+            }
+            for captures in reference.captures_iter(&text) {
+                if let Some(target) = resolve(directory(project), &captures[1]) {
+                    referenced_by.entry(target).or_default().insert(project.as_str());
+                }
+            }
+        }
+        Self {
+            executables,
+            referenced_by,
+        }
+    }
+
+    /// The executable nearest `library` among it and the projects that reference it, directly or through others;
+    /// the first by path of the nearest.
+    fn startup(&self, library: &'a str) -> Option<&'a str> {
+        let mut visited = BTreeSet::from([library]);
+        let mut level = vec![library];
+        while !level.is_empty() {
+            if let Some(found) = level.iter().copied().filter(|project| self.executables.contains(*project)).min() {
+                return Some(found);
+            }
+            let mut next: Vec<&'a str> = level
+                .iter()
+                .flat_map(|project| self.referenced_by.get(*project).into_iter().flatten().copied())
+                .filter(|project| visited.insert(*project))
+                .collect();
+            next.sort();
+            level = next;
+        }
+        None
+    }
+}
+
+/// Whether a `.csproj` builds an executable: the web or worker SDK, or an `Exe` or `WinExe` output type.
+fn executable(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    ["microsoft.net.sdk.web", "microsoft.net.sdk.worker"]
+        .iter()
+        .any(|sdk| text.contains(sdk))
+        || ["exe", "winexe"]
+            .iter()
+            .any(|kind| text.contains(&format!("<outputtype>{kind}</outputtype>")))
+}
+
+/// A project reference's `include`, relative to the referencing project's `directory`, as a repository-relative path;
+/// `None` for one that uses MSBuild properties or leaves the repository.
+fn resolve(directory: &str, include: &str) -> Option<String> {
+    if include.contains("$(") {
+        return None;
+    }
+    let mut parts: Vec<&str> = directory.split('/').filter(|part| !part.is_empty()).collect();
+    for part in include.trim().split(['/', '\\']) {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part),
+        }
+    }
+    Some(parts.join("/"))
 }
 
 /// The directory of a repository-relative path; `""` at the top.
@@ -278,5 +434,73 @@ mod tests {
         // One proposal per project, never the template's placeholder; a context outside any project, or in a directory
         // with several, proposes nothing.
         assert_eq!(projects(&schema), ["src/Data/Data.csproj"]);
+    }
+
+    #[test]
+    fn efcore_schema_starts_from_a_design_time_factory_else_the_startup_project_else_the_library() {
+        let library = ("src/Data/Data.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        let context = (
+            "src/Data/ShopDb.cs",
+            "public class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options) {}",
+        );
+        let api = (
+            "src/Api/Api.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk.Web\"><ItemGroup><ProjectReference Include=\"..\\Services\\Services.csproj\" /></ItemGroup></Project>",
+        );
+        let services = (
+            "src/Services/Services.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"../Data/Data.csproj\" /></ItemGroup></Project>",
+        );
+        let tool = (
+            "tools/Seed/Seed.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup><ItemGroup><ProjectReference Include=\"../../src/Data/Data.csproj\" /></ItemGroup></Project>",
+        );
+        // A test project that references the library directly and runs as a web app exercises it; it never starts it.
+        let tests = (
+            "src/Data.Tests/Data.Tests.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk.Web\"><ItemGroup><ProjectReference Include=\"..\\Data\\Data.csproj\" /></ItemGroup></Project>",
+        );
+        let migrations = (
+            "src/Migrations/Migrations.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"../Data/Data.csproj\" /></ItemGroup></Project>",
+        );
+        let factory = (
+            "src/Migrations/ShopDbFactory.cs",
+            "public class ShopDbFactory : IDesignTimeDbContextFactory<ShopDb> { public ShopDb CreateDbContext(string[] args) => new(Options()); }",
+        );
+        let propose = |entries: &[(&str, &str)]| {
+            let (root, files) = repository(entries);
+            let contexts: Vec<_> = files
+                .iter()
+                .filter(|file| file.ends_with("ShopDb.cs"))
+                .map(|file| ("**/*.cs", file))
+                .collect();
+            let found = candidates(root.path(), &descriptor("efcore-schema"), &contexts, &files, &[]).unwrap();
+            assert_eq!(found.len(), 1, "{found:?}");
+            found[0].clone()
+        };
+        // A design-time factory for the context wins, wherever it is.
+        let found = propose(&[library, context, api, services, tool, tests, migrations, factory]);
+        assert_eq!(found["definition"]["inputs"]["project"], "src/Migrations/Migrations.csproj");
+        assert!(found.get("needs").is_none(), "{found}");
+        // Else the nearest executable that references the library: the seeding tool directly, before the API through
+        // its services; the test project never.
+        let found = propose(&[library, context, api, services, tool, tests]);
+        assert_eq!(found["definition"]["inputs"]["project"], "tools/Seed/Seed.csproj");
+        let found = propose(&[library, context, api, services, tests]);
+        assert_eq!(found["definition"]["inputs"]["project"], "src/Api/Api.csproj");
+        // A context in the application itself is extracted from there.
+        let found = propose(&[("src/Data/Data.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"), context]);
+        assert_eq!(found["definition"]["inputs"]["project"], "src/Data/Data.csproj");
+        assert!(found.get("needs").is_none(), "{found}");
+        // Else the library, saying what it needs.
+        let found = propose(&[library, context, tests]);
+        assert_eq!(found["definition"]["inputs"]["project"], "src/Data/Data.csproj");
+        assert_eq!(found["needs"][0]["kind"], "configuration");
+        let message = found["needs"][0]["message"].as_str().unwrap();
+        assert!(
+            message.contains("class library") && message.contains("IDesignTimeDbContextFactory<ShopDb>"),
+            "{message}"
+        );
     }
 }

@@ -48,7 +48,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let empty = || Ok(extraction("api/v0", vec![], vec![], Some(json!({"ecosystem": "go"}))));
     // A revision without the module (before it was added) has no API.
     if let Some(module) = &module
-        && !cx.input_exists(&format!("{module}/go.mod"))?
+        && !cx.subject_exists(&format!("{module}/go.mod"))?
     {
         return empty();
     }
@@ -64,12 +64,15 @@ pub fn collect(cx: &Context) -> Result<Value> {
         // was added) has no packages there. Import paths aren't checked.
         let directory = pattern.strip_suffix("/...").unwrap_or(&pattern);
         let local = directory == "." || directory.starts_with("./");
-        if !local || cx.input_exists(&in_repository(directory))? {
+        if !local || cx.subject_exists(&in_repository(directory))? {
             present.push(pattern);
         }
     }
+    // None of the selected packages is there: the API is absent, even in a module that is.
     if present.is_empty() {
-        return empty();
+        let mut absent = empty()?;
+        absent["presence"] = json!("absent");
+        return Ok(absent);
     }
     let model = exported(run_helper(cx, "api", present)?, "api/v0")?;
     let mut entities = array(&model["entities"], "entities")?.clone();
@@ -95,12 +98,15 @@ pub fn collect(cx: &Context) -> Result<Value> {
         metadata.get("ecosystem") == Some(&json!("go")),
         "The Go helper's `api` mode must declare the `go` ecosystem"
     );
-    Ok(extraction(
+    // Present, though import-path patterns aren't checked and some local ones may be missing.
+    let mut extraction = extraction(
         "api/v0",
         entities,
         array(&model["relationships"], "relationships")?.clone(),
         Some(Value::Object(metadata)),
-    ))
+    );
+    extraction["presence"] = json!("present");
+    Ok(extraction)
 }
 
 #[cfg(test)]
@@ -162,6 +168,7 @@ mod tests {
         assert_eq!(extraction["entities"][0]["evidence"][0]["source"], "samples/golang-api/ledger.go");
         // A declaration without evidence gains none.
         assert!(extraction["entities"][1].get("evidence").is_none());
+        assert_eq!(extraction["presence"], "present");
 
         // Patterns are relative to the module; one naming a directory it lacks matches nothing.
         let (extraction, directory) = collect_with(&root, json!({"module": "samples/golang-api", "patterns": ["./api/..."]}));
@@ -169,6 +176,7 @@ mod tests {
         assert_eq!(directory, None);
         assert_eq!(extraction["entities"], json!([]));
         assert_eq!(extraction["missingInputs"], json!(["samples/golang-api/api"]));
+        assert_eq!(extraction["presence"], "absent");
 
         // A revision without the module has no API.
         let (extraction, directory) = collect_with(&root, json!({"module": "services/ledger"}));
@@ -176,6 +184,7 @@ mod tests {
         assert_eq!(directory, None);
         assert_eq!(extraction["entities"], json!([]));
         assert_eq!(extraction["missingInputs"], json!(["services/ledger/go.mod"]));
+        assert_eq!(extraction["presence"], "absent");
 
         // The module must stay inside the repository.
         for outside in ["..", "../other", "/tmp"] {
@@ -191,7 +200,14 @@ mod tests {
         let root = scratch();
         let (extraction, directory) = collect_with(&root, json!({}));
         assert_eq!(directory.as_deref(), root.to_str());
-        assert_eq!(extraction.unwrap()["entities"][0]["evidence"][0]["source"], "ledger.go");
+        let extraction = extraction.unwrap();
+        assert_eq!(extraction["entities"][0]["evidence"][0]["source"], "ledger.go");
+        assert_eq!(extraction["presence"], "present");
+        // An import path isn't checked, so a pattern of one is taken as present.
+        let (extraction, _) = collect_with(&root, json!({"patterns": ["example.com/ledger", "./missing"]}));
+        let extraction = extraction.unwrap();
+        assert_eq!(extraction["presence"], "present");
+        assert_eq!(extraction["missingInputs"], json!(["missing"]));
         fs::remove_dir_all(&root).unwrap();
     }
 }

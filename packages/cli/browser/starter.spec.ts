@@ -43,3 +43,27 @@ test('the starter renderer lays out only what the Changes scope shows', async ({
   await stage.filter({query: '', changesOnly: false, ids: null, scope: null})
   await expect(card('service:orders')).toBeVisible()
 })
+
+test('the starter renderer folds a run of unchanged cards into a band in All, which opens in place', async ({page, inspector}) => {
+  const stage = await openStage(page, inspector, {
+    scenario: 'renderer/catalog',
+    comparisonMode: 'diff',
+    filter: {query: '', changesOnly: false, ids: null, scope: null},
+  })
+  const band = stage.frame.locator('.pk-grid-band')
+  await expect(band).toHaveCount(1)
+  await expect(band).toHaveText(/14 unchanged services/u)
+  await expect(stage.frame.locator('[data-entity-id="service:search"]')).toBeHidden()
+  await expect(stage.frame.locator('[data-entity-id="service:wallet"]')).toBeVisible()
+  // The host's selection of a folded service finds the band.
+  await stage.select('service:search')
+  await expect(band).toHaveAttribute('data-projections-ring-selected', /.*/u)
+  await stage.select(null)
+  await band.getByRole('button').click()
+  await expect(stage.frame.locator('[data-entity-id="service:search"]')).toBeVisible()
+  await expect(band).toHaveText(/Hide 14 unchanged services/u)
+  // The Changes scope shows only the changes and their context: nothing to fold.
+  await stage.filter({query: '', changesOnly: true, ids: null, scope: ['service:accounts', 'service:wallet', 'calls:accounts->wallet']})
+  await expect(stage.frame.locator('.pk-grid-band')).toHaveCount(0)
+  await expect(stage.frame.locator('[data-entity-id="service:wallet"]')).toBeVisible()
+})

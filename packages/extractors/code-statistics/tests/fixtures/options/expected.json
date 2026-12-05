@@ -103,6 +103,7 @@
       "unrecognized": 0
     }
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [],
   "schema": "metrics/v0"

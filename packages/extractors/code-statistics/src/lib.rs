@@ -75,7 +75,10 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
-    statistics(cx, cx.files()?, cx.definition())
+    let mut extraction = statistics(cx, cx.files()?, cx.definition())?;
+    // The repository is what it describes, so it is always present.
+    extraction["presence"] = json!("present");
+    Ok(extraction)
 }
 
 /// The language tokei assigns a path by filename or extension.

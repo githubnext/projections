@@ -198,12 +198,14 @@ revisions—maybe the base predates it, or the head deleted it. Built-in
 extractors handle this gracefully by emitting an empty extraction for the
 missing side and recording the path in `missingInputs`, so the comparison shows
 the contents as added or removed alongside a notice like
-"`packages/api/prisma/schema.prisma` doesn't exist at `07f32353`, so its
-contents show as added." That only applies when a file, folder, or glob is
-absent; a file that exists but fails to read or parse still raises an error. On
-its own, `projections show` notes that there is nothing to display at that
-revision, and `projections check` still fails since a missing input at the
-checked revision indicates a broken definition.
+"`packages/api/prisma/schema.prisma` is new at `d9ac67b0`: it doesn't exist at
+`07f32353`, so everything in it shows as added." The renderer's pane for that
+side says the change adds (or removes) it, rather than that it is empty. That
+only applies when a file, folder, or glob is absent; a file that exists but
+fails to read or parse still raises an error. On its own, `projections show`
+notes that there is nothing to display at that revision, and `projections check`
+still fails since a missing input at the checked revision indicates a broken
+definition.
 
 Custom extractors get the same behavior from the helpers. Check whether the file
 the projection describes exists before reading it. If it doesn't, return no
@@ -314,7 +316,9 @@ Projections never runs prepare steps in your working tree automatically; run
 `projections doctor` to see what's declared, prepared, or stale. If you don't
 provide an environment file, other commits borrow your working tree's installed
 dependencies, and any extraction whose lockfile differs is marked _approximate_.
-See
+An extractor that Node or Bun runs (`node extract.mjs`) is the exception: with
+`--trust`, a commit whose JavaScript lockfile differs installs its own packages
+in its workspace, with scripts disabled. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 

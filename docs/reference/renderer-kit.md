@@ -1665,6 +1665,30 @@ A list with every run of items `shown` leaves out folded into one entry, keyed b
 names is listed after its fold, `open`. A run of one item stays, as its fold would take as much room. Every item is shown when `shown` is
 undefined. Fold the union of a comparison (or each pane's list in the union's order) so both revisions fold alike.
 
+### `foldMassChanges`
+
+```ts
+foldMassChanges<X extends Extraction>(model: ComparisonModel<X>, options?: MassFoldOptions): MassFolded<X>
+```
+
+Folds every run of `minimum` or more sibling items removed together, or added together, into one card: items of
+one kind with the same status in the same container (or at the top level, outside any) when the container itself
+stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
+definition's noun (`48 tables removed`). It stands for the items, the parts they contain and the relationships among
+them; a relationship from one of them to an item that stays is drawn once from the card, for each item, kind and
+direction. Steps place the card and its links in the first step that changes what they stand for. A fold in `open`
+draws its items, and its card stays, labeled `Hide 48 removed tables`, as the way to fold them again. A model with no
+such run is returned as it is.
+
+### `foldMassSteps`
+
+```ts
+foldMassSteps<S extends PresentedStep>(steps: Array<S>, folding: Pick<MassFolded<Extraction>, "folded" | "folds" | "stands">): Array<S>
+```
+
+Steps (a model's, or a schedule) with a fold's cards and links in place of what they stand for: each in the first
+step that changes any of it, and in no other. A step left with nothing keeps its place, so timing doesn't move.
+
 ### `foldPrefix`
 
 ```ts
@@ -1994,6 +2018,14 @@ isKind(change: EntityChange<Entity>, ...kinds: Array<string>): false | true
 
 Whether either version of the row has one of `kinds`, so a row that changed kind matches both.
 
+### `isMassFold`
+
+```ts
+isMassFold(id: string): false | true
+```
+
+Whether an item is a card or link `foldMassChanges` adds.
+
 ### `isSortable`
 
 ```ts
@@ -2047,6 +2079,15 @@ kindNote(kind: KindLineText | undefined, inferred: false | true): string
 ```
 
 The note after a kind line (the renderer's, then `Inferred`), or nothing.
+
+### `kindNoun`
+
+```ts
+kindNoun(kind: string, kinds?: Record<string, RendererKind> | undefined, nouns?: Readonly<Record<string, SummaryKindCount | SummaryNoun | false>> | undefined | { (kind: string, collection: "entities" | "relationships"): SummaryKindCount | SummaryNoun | false | undefined }): SummaryNoun
+```
+
+A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
+the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
 
 ### `kindText`
 
@@ -2242,6 +2283,89 @@ The members a list gained and lost (see `listMembers`), each as written (`format
 |---|---|---|
 | `added` | `"added": Array<string>` | Members the After list has more of than the Before one. |
 | `removed` | `"removed": Array<string>` | Members the Before list has more of than the After one. |
+
+### `MassFold`
+
+```ts
+interface MassFold
+```
+
+One fold of sibling items removed or added together.
+
+| Member | Signature | Description |
+|---|---|---|
+| `id` | `"id": string` | The fold card's row ID (`massFoldPrefix`). |
+| `items` | `"items": Array<string>` | The sibling entity rows it folds, in the model's order. |
+| `kind` | `"kind": string` | The folded items' kind, which the card takes. |
+| `label` | `"label": string` | The card's label: `48 tables removed`, or open, `Hide 48 removed tables`. |
+| `open` | `"open": false \| true` | Whether it is open: its items drawn on their own, and the card the way to fold them again. |
+| `presents` | `"presents": Array<string>` | Every row the card presents while closed: the siblings, the parts they contain and the relationships among them or to them, for the card's `data-entity-aliases`. |
+| `status` | `"status": MassStatus` | Whether its items were removed or added: the card's status, and so its style. |
+
+### `MassFolded`
+
+```ts
+interface MassFolded<X extends Extraction = Extraction>
+```
+
+A model with its mass changes folded (`foldMassChanges`), and what each fold stands for.
+
+| Member | Signature | Description |
+|---|---|---|
+| `folded` | `"folded": ReadonlyMap<string, string>` | Each row a closed fold hides (entity or relationship), and the card or link drawn for it. |
+| `folds` | `"folds": ReadonlyMap<string, MassFold>` | Each fold, by its card's ID; empty when nothing folds (and `model` is the one passed). |
+| `model` | `"model": ComparisonModel<X>` | The model with each fold's card and links in place of what they stand for, steps included. |
+| `stands` | `"stands": ReadonlyMap<string, Array<string>>` | Each card and link a fold adds, and the rows it stands for: their step and emphasis are its. |
+
+### `massFoldLabel`
+
+```ts
+massFoldLabel(count: number, status: MassStatus, noun: SummaryNoun, open?: false | true, locale?: string): string
+```
+
+A fold's card label: `48 tables removed`; open, `Hide 48 removed tables`.
+
+### `massFoldMinimum`
+
+```ts
+massFoldMinimum: 12
+```
+
+The fewest sibling items removed (or added) together that fold into one card: twice a sibling block's
+`blockMinimum`, two full lines of its tray, past which more cards add height without saying more than their count.
+It is also where a stack of removed database tables alone outgrows a frame: on one schema, 48 removed tables drew a
+frame 81,546 px tall, about 1,700 px a table, so a dozen pass the 20,000 px most hosts render.
+
+### `MassFoldOptions`
+
+```ts
+interface MassFoldOptions
+```
+
+How `foldMassChanges` folds.
+
+| Member | Signature | Description |
+|---|---|---|
+| `locale` | `"locale"?: string` | BCP 47 locale for the count (`en-US` by default). |
+| `minimum` | `"minimum"?: number` | The fewest siblings that fold (`massFoldMinimum` by default). |
+| `noun` | `"noun"?: { (kind: string): SummaryNoun \| undefined }` | A kind's words (the definition's noun); `humanizeKind` by default. |
+| `open` | `"open"?: ReadonlySet<string>` | Folds the person opened, by card ID: their items are drawn, and the card stays as the way to fold them again. |
+
+### `massFoldPrefix`
+
+```ts
+massFoldPrefix: "pk-mass:"
+```
+
+The ID prefix of the cards and links `foldMassChanges` adds.
+
+### `MassStatus`
+
+```ts
+type MassStatus = "added" | "removed"
+```
+
+The statuses that fold: items that only one revision has.
 
 ### `maxZoom`
 
@@ -2456,6 +2580,33 @@ How `categoryPalette` assigns colors beyond its defaults.
 |---|---|---|
 | `distinct` | `"distinct"?: false \| true` | Choose each free slot to be as far as possible from every color already used (OKLab, in both themes), rather than by its preferred slot: for categories with no conventional color, such as entity kinds, so no two look alike. |
 | `pinned` | `"pinned"?: ReadonlyMap<string, ThemeTokenName>` | Categories whose color is set (a definition's kind colors), by key: they keep it, and the rest keep clear of it. |
+
+### `Pane`
+
+```ts
+type Pane = "after" | "before"
+```
+
+One held pane of side by side or swipe (`RendererProps.pane`): the revision it shows.
+
+### `paneChange`
+
+```ts
+paneChange<C extends ChangeClassification>(change: C, pane: "after" | "before" | undefined): "unchanged" | C
+```
+
+The change a value or item shows in a held pane (`paneShows`), else unchanged; outside a pane, its own change.
+
+### `paneShows`
+
+```ts
+paneShows(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }, pane: "after" | "before" | undefined): false | true
+```
+
+Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
+changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
+in both, so a removed item is marked only in Before and an added one only in After. Outside a pane (`undefined`: the
+diff, a transition), every change is marked.
 
 ### `parseStageCover`
 
@@ -3340,9 +3491,10 @@ it), rises over the start of the window, then follows the host's
 highlighting, which is exactly 0 at both endpoints. Earlier steps never
 pre-tint later changes. Rows no step places use the host's highlighting.
 A held pane of side by side or swipe (`pane`) is a static comparison, not a
-moment of the transition: every change it shows follows the host's
-highlighting alike, so Before marks its removals as After marks its
-additions.
+moment of the transition, so the neutral endpoints of the animation don't
+apply to it: every change on its side (`paneShows`) follows the host's
+highlighting alike, so Before marks its removals and changes as After marks
+its additions and changes, and the other side's changes show none.
 
 ### `stepEnds`
 
@@ -4046,6 +4198,24 @@ legible size.
 
 ## React (`@githubnext/projections-sdk/kit/react`)
 
+### `AbsentDomain`
+
+```ts
+AbsentDomain(__0: { "noun"?: string | undefined; "presence": Pick<SubjectPresence, "change" | "missing">; "side": "after" | "before" | undefined }): Element
+```
+
+The state of a pane whose revision doesn't have what the projection describes (`SubjectPresence`), in place of an
+empty state that would say it is empty. `side` is the pane's revision (`before` or `after`; undefined for one
+extraction) and `noun` what the projection describes (`MountOptions.subjectNoun`, for example `workflow`):
+
+- Before a change that adds it: "Workflow not added yet", "`v2-router.yml` doesn't exist at this revision. This
+  change adds it."
+- After a change that removes it: "Workflow removed", "… This change removes it."
+- Otherwise (absent on both sides, or one extraction): "No workflow at this revision".
+
+Without a noun the titles are "Not added yet", "Removed" and "Not in this revision". It names the missing inputs by
+their file names, each with its full path as a tooltip.
+
 ### `Badge`
 
 ```ts
@@ -4087,7 +4257,10 @@ The corner radius a graph card's shape is drawn with, in card units, where the t
 CardGrid(__0: { "children": ReactNode; "label"?: string }): Element
 ```
 
-Cards in a responsive grid: as many columns as fit, one on a phone.
+Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
+`EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
+(`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
+under the Changes scope.
 
 ### `CategoriesView`
 
@@ -4145,7 +4318,8 @@ Chip(__0: ChipProps): Element
 One small item as a pill: an optional category dot, its label (monospace by default) and trailing content, in a
 neutral edge. A changed chip is painted in its change's hue (fading with `emphasis`), struck through when removed,
 and can carry its sign and a status tab; assistive technology hears its change in words. With `id` and `onSelect`
-it is a button that selects the item.
+it is a button that selects the item. In a held pane it is painted only for its side's changes (`paneShows`), with
+no sign and nothing struck through.
 
 ### `ChipProps`
 
@@ -4170,7 +4344,7 @@ Props of `Chip`.
 | `onSelect` | `"onSelect"?: undefined \| { (id: string): void }` | Selects the chip's item (`RendererProps.onSelect`). |
 | `paint` | `"paint"?: false \| true \| undefined` | Paints the change: the chip's edge and fill in its hue (the default). Turn it off for a chip that arrives or leaves with an item already marked around it, so change colors never nest; its sign and words still say it. |
 | `selected` | `"selected"?: false \| true \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
-| `sign` | `"sign"?: false \| true \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does. |
+| `sign` | `"sign"?: false \| true \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. |
 | `status` | `"status"?: undefined \| { "renamed"?: false \| true \| undefined; "status": ChangeStatus; "varied"?: Array<Varied> \| undefined }` | A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. The chip reserves the tab's width from `status`, so the chip's width doesn't change as the tab fades in or out. Pass `status` to every chip in a comparison at every progress, including the endpoints: either the item's change row or `{status: 'unchanged'}` (which reserves nothing and shows no tab). Passing `status` only while a change is visible makes the chip narrow when the tab disappears. |
 | `tone` | `"tone"?: "default" \| "flag" \| "quiet" \| undefined` | How much the chip asks for attention apart from its change (`Tone`). |
 | `unit` | `"unit"?: false \| true \| undefined` | Marks the chip as a ring unit of its own (`data-projections-unit`), for a chip that is an item. By default a selectable chip is a part (`pk-part`) of the unit around it. |
@@ -4334,8 +4508,10 @@ EntityCard(__0: EntityCardProps): Element
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
 identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
-reserved, as a graph card's is. In the progress modes its edge takes
-the change's hue as the step emphasizes it; in diff mode (`mark`) it is filled and edged like any kit region.
+reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
+emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
+side (`paneShows`: Before marks removals and changes, After additions and changes).
 
 ### `EntityCardProps`
 
@@ -4348,7 +4524,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | Member | Signature | Description |
 |---|---|---|
 | `aside` | `"aside"?: ReactNode` | A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). |
-| `change` | `"change"?: { "renamed"?: false \| true \| undefined; "status": ChangeStatus }` | The row, for its change status: stated in words in the footer, in proportion to `emphasis`. |
+| `change` | `"change"?: { "renamed"?: false \| true \| undefined; "status": ChangeStatus }` | The row, for its change status: stated in words in the footer, and its edge and fill in its hue, in proportion to `emphasis` (in a held pane, only for a change on its side). |
 | `children` | `"children"?: ReactNode` | Relationships and fields, below the name. |
 | `emphasis` | `"emphasis"?: number` | The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `holdsChanges` | `"holdsChanges"?: false \| true` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): the card is drawn neutral (`pk-holds-changes`), so change colors never nest. |
@@ -4371,7 +4547,8 @@ Fact(__0: { "change"?: ChangeClassification; "children"?: ReactNode; "emphasis"?
 
 One row of `Facts`: its label, its value and, optionally, a muted note after the value (`meta`: "and 8 run steps"),
 so a count or a note sits beside a label rather than alone on a line. A row that arrives or leaves as a whole takes
-`change`: its label is marked in the change's hue, struck through when it leaves, and said in words.
+`change`: its label is marked in the change's hue, struck through when it leaves, and said in words. In a held pane
+it is marked only on its side (`paneShows`), and never struck through.
 
 ### `Facts`
 
@@ -4403,12 +4580,14 @@ labels ("Runs on"), use `Facts` and `Fact`.
 ### `Fold`
 
 ```ts
-Fold(__0: { "as"?: ElementType; "className"?: string; "columns"?: number; "count": number; "noun": string; "onToggle": { (): void }; "open"?: false | true | undefined }): Element
+Fold(__0: { "as"?: ElementType; "className"?: string; "columns"?: number; "count": number; "id"?: string | undefined; "noun": string; "onToggle": { (): void }; "open"?: false | true | undefined; "presents"?: Array<string> | undefined }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
 above the opened run, which folds it again. `as` sets its element (`div` by default, `tr` or `li` in tables and lists;
-a `tr` puts the button in one cell spanning `columns`).
+a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold is an item the host sees, and while
+closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
+filter of one find it.
 
 ### `GeneratedMark`
 
@@ -4463,7 +4642,9 @@ The staged graph canvas shared by the graph, DAG and architecture renderers:
 ELK layouts per comparison step (laid out off the main thread before the
 first paint), identity-stable cards, spline relationships that morph on the
 same clock as their cards, stable framing across the whole transition, and
-host-driven change emphasis.
+host-driven change emphasis. A dozen or more sibling cards removed (or added)
+together fold into one card that counts them and opens in place
+(`foldMassChanges`).
 
 ### `graphCanvasControls`
 
@@ -4514,7 +4695,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, the two crossfade with the card's own step; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
 | `diff` | `"diff": false \| true` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `"direction": -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
-| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
+| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `"environment": RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `"filtered"?: false \| true \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
 | `focus` | `"focus"?: undefined \| { "ids": ReadonlySet<string>; "label": string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip under it. Passing `focus`, as `undefined` while nothing is focused, keeps that strip from the start, so a focus never refits the graph. |
@@ -4532,7 +4713,8 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `onSelect` | `"onSelect": { (id: null \| string): void }` | Selects an item, as the person activating it: activating the selected item again clears the selection, as an `aria-pressed` toggle does, and `null` clears it. The shell also clears the selection when the person clicks the renderer's background, and toggles an item when they click its element anywhere outside a control. |
 | `options` | `"options": RendererOptions` | The host's latest `options`, such as `showRelationships`; empty until it sends any. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
-| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. |
+| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
+| `presence` | `"presence": SubjectPresence` | Where what the projection describes exists: in the extraction, or on each side of the comparison and how the comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for an absent side where it would say it is empty. |
 | `progress` | `"progress": number` | 0 (before) to 1 (after); always 1 for an extraction. |
 | `prose` | `"prose"?: undefined \| { (entity: Entity): false \| true }` | Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. |
 | `reducedMotion` | `"reducedMotion": false \| true` | Whether the person prefers reduced motion: present each frame without decorative movement. |
@@ -4601,6 +4783,16 @@ Props of `Group`: only `title` and `children` are required.
 | `style` | `"style"?: CSSProperties` | Inline style, such as custom properties the body reads. |
 | `title` | `"title": ReactNode` | What the group holds, in a few words or as a code name. |
 | `titleFont` | `"titleFont"?: "code" \| "text"` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. |
+
+### `HeldPane`
+
+```ts
+HeldPane(props: ProviderProps<"after" | "before" | undefined>): ReactNode
+```
+
+The held pane of side by side or swipe this frame shows (`RendererProps.pane`), undefined in the diff, an animated
+transition or a single extraction. The kit's change marks read it, so a pane marks only its side's changes, each
+value as that side has it, in its change's hue, with no signs and nothing struck through.
 
 ### `Icon`
 
@@ -4695,7 +4887,8 @@ A grid over two axes, as a table: the axes' names in its corner (`os × compiler
 edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
 name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
 is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
-through when it leaves, fading with `emphasis` (or the item's around it). Leave out `columns` for a single list of
+through when it leaves, fading with `emphasis` (or the item's around it); a held pane marks only its side's changes
+(`paneShows`), struck through nowhere. Leave out `columns` for a single list of
 cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
 several stand together (one per further dimension).
 
@@ -4723,6 +4916,7 @@ How `mountRenderer` connects a renderer component to its host.
 
 | Member | Signature | Description |
 |---|---|---|
+| `absent` | `"absent"?: "renderer" \| "shell"` | Who draws a revision without what the projection describes (`RendererProps.presence`) in a held pane or an extraction: `shell` (the default) draws `AbsentDomain` in place of the component; `renderer` leaves it to the component, for one whose empty state already says why. |
 | `accepts` | `"accepts"?: Array<RendererAccepts>` | The extractions the renderer presents, the same list its `vite.config.ts` passes to `rendererConfig`. An extraction outside it shows a failure naming what the renderer accepts. Omit it to accept any. |
 | `capabilities` | `"capabilities": RendererCapabilities` | What the renderer supports, declared to the host in `ready` (see `RendererCapabilities`); the shell adds the interaction capabilities unless `interactions` is `false`. |
 | `controls` | `"controls"?: Array<RendererControl>` | Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). |
@@ -4732,6 +4926,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `nouns` | `"nouns"?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `declareNouns` for words that depend on the document. |
 | `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `"steps"?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
+| `subjectNoun` | `"subjectNoun"?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". |
 
 ### `mountRenderer`
 
@@ -4758,11 +4953,12 @@ width on the same line, never wrapping below or clipping at the edge.
 ### `Notice`
 
 ```ts
-Notice(__0: { "noun": string; "shown": number; "total": number }): Element | null
+Notice(__0: { "children"?: ReactNode; "noun": string; "shown": number; "total": number }): Element | null
 ```
 
-A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), pointing
-to search and the host's table for the rest. Renders nothing when everything is shown.
+A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), then
+`children` when given (which items it kept and what it left out), pointing to search and the host's table for the
+rest. Renders nothing when everything is shown.
 
 ### `PillItem`
 
@@ -4871,7 +5067,7 @@ Everything a kit renderer component receives for one host state.
 | `declareNouns` | `"declareNouns": { (nouns: Readonly<Record<string, SummaryKindCount \| SummaryNoun \| false>> \| undefined \| { (kind: string, collection: "entities" \| "relationships"): SummaryKindCount \| SummaryNoun \| false \| undefined }): void }` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `diff` | `"diff": false \| true` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `"direction": -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
-| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
+| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `"environment": RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `"filtered"?: false \| true \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
 | `focusRequest` | `"focusRequest": RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
@@ -4884,7 +5080,8 @@ Everything a kit renderer component receives for one host state.
 | `onOpen` | `"onOpen": { (path: string, line?: number \| undefined): void }` | Ask the host to navigate to source evidence; the host decides. |
 | `onSelect` | `"onSelect": { (id: null \| string): void }` | Selects an item, as the person activating it: activating the selected item again clears the selection, as an `aria-pressed` toggle does, and `null` clears it. The shell also clears the selection when the person clicks the renderer's background, and toggles an item when they click its element anywhere outside a control. |
 | `options` | `"options": RendererOptions` | The host's latest `options`, such as `showRelationships`; empty until it sends any. |
-| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. |
+| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
+| `presence` | `"presence": SubjectPresence` | Where what the projection describes exists: in the extraction, or on each side of the comparison and how the comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for an absent side where it would say it is empty. |
 | `progress` | `"progress": number` | 0 (before) to 1 (after); always 1 for an extraction. |
 | `reducedMotion` | `"reducedMotion": false \| true` | Whether the person prefers reduced motion: present each frame without decorative movement. |
 | `rendererName` | `"rendererName": string` | Definition renderer name the host matched, for example `graph-horizontal`. |
@@ -5016,7 +5213,8 @@ SvgValueChange(__0: { "after": string; "anchor"?: "end" | "middle" | "start"; "b
 `ValueChange` inside SVG: one text line at `x`, `y` (the baseline) with
 the old value struck through in the removed hue, an arrow, then the new
 value in the added hue. Pass identifier attributes (the SDK's
-`identifier`) for code values such as versions.
+`identifier`) for code values such as versions. A held pane draws only its
+side's value, in the modified hue.
 
 ### `Swatch`
 
@@ -5128,9 +5326,10 @@ move as the frame grows (see `coveredBottom`).
 useDiffEmphasis(): number | undefined
 ```
 
-In diff mode, the host's change emphasis (its highlighting: 1 unless turned off); undefined in every other mode. A
-part that marks its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an
-unchanged card's emphasis is 0, yet a changed part inside it is still marked.
+In a static comparison, the diff or a held pane of side by side or swipe, the host's change emphasis (its
+highlighting: 1 unless turned off); undefined in an animated transition and a single extraction. A part that marks
+its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an unchanged card's
+emphasis is 0, yet a changed part inside it is still marked (in a held pane, only on its side).
 
 ### `useDomainIndex`
 
@@ -5204,6 +5403,14 @@ useFrameViewport(): undefined | { "height": number; "width": number }
 The frame's width and the host window's height, CSS px, as the host last reported them (`viewport`); undefined
 until it has. A content-sized frame lies in its host's scrolling page, so the window's height bounds how tall a
 stage that pans and zooms should ask to be (see `useFitScale`).
+
+### `useHeldPane`
+
+```ts
+useHeldPane(): "after" | "before" | undefined
+```
+
+The held pane this frame shows (`HeldPane`), or undefined.
 
 ### `useLegend`
 
@@ -5421,7 +5628,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `ValueChange`
 
 ```ts
-ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string; "code"?: false | true; "layout"?: "inline" | "stacked"; "variant"?: "pills" | "text" }): Element
+ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string; "code"?: false | true; "layout"?: "inline" | "stacked"; "variant"?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
@@ -5431,7 +5638,8 @@ only the other pill. `code` marks the values as identifiers (a type, a
 version), in the monospace font. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
 arrow, then the new one in the added hue (always on one line); use it in
-key-value lists and running text, where pills would be loud.
+key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
+change's hue (modified when both sides have one), struck through nowhere.
 
 ### `ValueItem`
 
@@ -5458,7 +5666,9 @@ ValueList(__0: { "className"?: string; "code"?: false | true; "display"?: "chips
 A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, or one per
 line (`layout="stack"`). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
 hue after a `−`, and a modified one its old value struck through, an arrow, then its new one; each fades with
-`emphasis` (left out, the `--emphasis` of the item around it) and is said in words. No item is boxed: for a few
+`emphasis` (left out, the `--emphasis` of the item around it) and is said in words. A held pane shows each item as
+its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
+(`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
 items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
 (`ChangePills`), keeping each item's change, sign, previous value and code font.
 
@@ -5470,16 +5680,18 @@ ValueMark(__0: { "change"?: ChangeClassification; "children": ReactNode; "emphas
 
 One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
 before it (`sign`), struck through when it leaves, said in words, fading with `emphasis` (or the item's around it).
-Unchanged, it is the value alone.
+Unchanged, it is the value alone. In a held pane it is marked only on its side (`paneShows`), in its hue alone: no
+sign and nothing struck through, whatever `sign` says.
 
 ### `ValueText`
 
 ```ts
-ValueText(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string }): Element
+ValueText(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
-in the added hue, with no pills. `ValueChange variant="text"` is this.
+in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
+its change's hue (modified when both sides have one), struck through nowhere.
 
 ### `VariedMarker`
 
@@ -5497,7 +5709,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; nouns?: SummaryNouns; facts?: SummaryFacts; interactions?: false; }
+type ViewOptions = { absent?: "renderer" | "shell"; steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; nouns?: SummaryNouns; subjectNoun?: string; facts?: SummaryFacts; interactions?: false; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

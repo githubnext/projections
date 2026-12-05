@@ -68,7 +68,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         format!("{}/Package.swift", package.trim_end_matches('/'))
     };
     // A revision without the package or the graphs (before they were added) has no API.
-    if !cx.input_exists(if imported { declared } else { manifest.as_str() })? {
+    if !cx.subject_exists(if imported { declared } else { manifest.as_str() })? {
         return Ok(projections_extractor_sdk::extraction(
             "api/v0",
             vec![],

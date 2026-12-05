@@ -14,7 +14,7 @@ fn case(name: &str) -> Value {
         .map(|text| serde_json::from_str(&text).unwrap())
         .unwrap_or_else(|_| json!({}));
     let definition = json!({"id":"statistics","extractor":"code-statistics","inputs":inputs});
-    let extraction = collect(&testing::context(&root, definition)).unwrap();
+    let extraction = testing::extract(&testing::context(&root, definition), collect).unwrap();
     golden(&directory.join("expected.json"), &extraction);
     extraction
 }

@@ -730,7 +730,7 @@ fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
     let repo = repository(None);
     let root = repo.path();
     let deep = "src/installer/managed/Microsoft.NET.HostModel/templates/application-host/apphost-native/App.csproj";
-    for project in ["src/App/App.csproj", "tools/App/App.csproj", deep] {
+    for project in ["a/App.csproj", "b/App.csproj", deep] {
         fs::create_dir_all(root.join(project).parent().unwrap()).unwrap();
         fs::write(root.join(project), "<Project Sdk=\"Microsoft.NET.Sdk\" />\n").unwrap();
     }

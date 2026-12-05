@@ -42,10 +42,11 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   language names in their GitHub colors), **Relationships** (`relationships`:
   `all` or one kind) draws one kind of relationship, and **Relationship colors**
   (`relationshipColors`, offered when two or more relationship kinds are drawn,
-  off by default) colors each relationship kind. The host legend lists the
-  colors and what width means. Only fields the document has are offered
-  (`src/facts.ts`); the kit's `GraphCanvas` draws them (`subtitle`, `icon`,
-  `weight`, `badges`, `accent`).
+  on by default only when two cards are linked by relationships of different
+  kinds) colors each relationship kind. The host legend lists the colors and
+  what width means. Only fields the document has are offered (`src/facts.ts`);
+  the kit's `GraphCanvas` draws them (`subtitle`, `icon`, `weight`, `badges`,
+  `accent`).
 - `architecture` uses compound mode: an unambiguous, containment-only `module`
   becomes a dashed boundary around its children instead of `contains` arrows.
   Boundaries are ELK compound nodes, laid out with their children, and
@@ -202,6 +203,14 @@ the structure that explains a change and summarizes the rest:
   Upgraded or Downgraded, beside the `upgraded` or `downgraded` icon, in the
   card's reserved status footer (Modified when the versions can't be ordered),
   and its accessible name says so; the summary label is sans.
+- **Declared ranges:** a package with no resolved version in either revision (no
+  lockfile, or one that doesn't record it) shows the ranges its dependents
+  declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
+  from the whole comparison, so every scope shows the same ranges. When a
+  declaration changes its range, or one is added or removed, the package is
+  modified with it: its card reads `^1.2 → ^1.3`, it is counted with the
+  upgrades and downgrades (or as changed otherwise), and it changes in the first
+  step that changes one of its declarations (`src/dependencies/ranges.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
 - **Target frameworks:** when every NuGet project targets exactly one, the same

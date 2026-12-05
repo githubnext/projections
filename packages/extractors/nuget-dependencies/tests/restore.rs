@@ -1,7 +1,7 @@
 //! Importing a revision's assets, and restoring each revision when they aren't part of it.
 
 use projections_extractor_nuget_dependencies::{collect, requires_trust};
-use projections_extractor_sdk::{Context, Output, canonical, testing};
+use projections_extractor_sdk::{Context, Failure, Output, canonical, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -188,4 +188,56 @@ fn a_project_that_needs_a_missing_workload_is_skipped_with_a_limitation() {
     let error = format!("{:#}", collect(&context(&mobile.0)).unwrap_err());
     assert!(error.contains("Every project needs a .NET workload"), "{error}");
     assert!(error.contains("maui-android"), "{error}");
+}
+
+#[test]
+fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
+    let fixture = Fixture::new("feed");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("docs/Sample/Sample.csproj", "<Project />");
+    let extraction = collect(&testing::trusted(&fixture.0, definition(json!({}))).with_tools(|call| {
+        let stdout = match call.argv[1].as_str() {
+            "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+            "restore" if call.argv[2].ends_with("Sample.csproj") => {
+                // As `dotnet restore` reports a private feed it has no credentials for, when NuGet ignores the
+                // failed source: the packages it would have provided can't be found, and only after many of those, a
+                // warning says why.
+                let mut said: String = (0..60)
+                    .map(|index| format!("{} : error NU1101: Unable to find package Docs.Sample.Package{index}. No packages exist with this id in source(s): nuget.org\n", call.argv[2]))
+                    .collect();
+                said.push_str(&format!(
+                    "{0} : warning NU1801: Unable to load the service index for source https://build:secret@pkgs.example.test/org/_packaging/docs/nuget/v3/index.json. [{0}]\n\
+                     {0} : warning NU1801:   Response status code does not indicate success: 401 (Unauthorized). [{0}]\n",
+                    call.argv[2]
+                ));
+                return Err(Failure {
+                    message: "dotnet exited with exit status: 1".into(),
+                    stdout: said.into_bytes(),
+                    stderr: Vec::new(),
+                }
+                .into());
+            }
+            "restore" => {
+                let output = call
+                    .argv
+                    .iter()
+                    .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                    .unwrap();
+                fs::create_dir_all(output)?;
+                fs::copy(ASSETS, Path::new(output).join("project.assets.json"))?;
+                String::new()
+            }
+            other => panic!("Unexpected dotnet {other}"),
+        };
+        Ok(Output {
+            stdout,
+            stderr: String::new(),
+        })
+    }))
+    .unwrap();
+    assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
+    assert_eq!(
+        extraction["metadata"]["limitations"][2],
+        "Skipped docs/Sample/Sample.csproj (NU1801: Unable to load the service index for source https://pkgs.example.test/org/_packaging/docs/nuget/v3/index.json.): a package feed it restores from couldn't be reached or refused access."
+    );
 }

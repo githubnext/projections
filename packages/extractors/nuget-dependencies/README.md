@@ -17,11 +17,13 @@ renderer's
   `projects` array), with `dotnet` (default `dotnet`) and the repository's NuGet
   configuration. Each restore writes only its own project's assets, outside the
   checkout; the environment and packages folder follow the
-  [.NET support](../dotnet-support/README.md) rules. A project that needs a .NET
-  workload the installation lacks (MAUI, Android or iOS, reported as
-  `NETSDK1147` or `NETSDK1139`) is skipped, and the extraction's limitations
-  name it and the workload error; the extraction fails only when every project
-  needs one.
+  [.NET support](../dotnet-support/README.md) rules. A project is skipped when
+  it needs a .NET workload the installation lacks (MAUI, Android or iOS,
+  reported as `NETSDK1147` or `NETSDK1139`) or restores from a package feed that
+  can't be reached or refuses access (`NU1301` or `NU1801`, or a 401, 403 or 407
+  response), such as a sample's private feed. The extraction's limitations name
+  it and the error, without any credentials in the feed's URL; the extraction
+  fails only when every project is skipped.
 
 Consumes NuGet assets schema versions 3 and 4. Project entities use
 `project.restore.projectName`; names must be unique across supplied assets. Each

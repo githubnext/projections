@@ -433,6 +433,11 @@ export interface CraftUnitMeasurement {
   /** Pairs of its boxes that face each other with less than a hairline between them, with the gap in CSS px. */
   touching: {a: string; b: string; gap: number}[]
   /**
+   * Its boxes nearer than a hairline to the inside of its own frame (a card's border), with the side and the gap in CSS
+   * px; only for a unit framed on all four sides, or filled and rounded, and taller than a pill.
+   */
+  edges?: {box: string; side: string; gap: number}[]
+  /**
    * Its lines that add a decorative color (a hue that isn't a change's or a category's) to code or bold, or use all
    * three, with the emphases each uses (`code`, `bold`, `color`); change marks are left out.
    */

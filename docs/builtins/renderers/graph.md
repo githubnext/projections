@@ -71,9 +71,12 @@ at the top-left changed card. Hosts can also request a specific opening focus
 via `RendererFocus` (changes fitted at 8 px–100%, a single item with its
 neighbors, or the full graph), and image exports can force-fit everything
 regardless of text size (`projections compare --png … --focus changes --fit`).
-At most 500 entities are drawn. Past that, the graph keeps every change first,
-then the most connected entities (its hubs) with the relationships among them,
-and a notice says how many entities, changes and relationships it left out.
+In the Changes scope, a focus on changes frames the changed cards and the cards
+next to them, not the rest of the scope's context, so a change at the end of a
+long dependency path stays in view. At most 500 entities are drawn. Past that,
+the graph keeps every change first, then the most connected entities (its hubs)
+with the relationships among them, and a notice says how many entities, changes
+and relationships it left out.
 
 When many arrows converge on a single hub card, each gets its own port: the card
 widens (up to four times its base width) so arrowheads stay at least 12 units
@@ -212,7 +215,7 @@ The host provides these controls; set their starting values by ID in
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Tags (offered with Badges) | `tags` | `none`, or a field (`/data/runs`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Color by | `colorBy` | `none`, `kind`, or a field of strings, numbers or booleans (`/data/scope`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationships (offered when two or more relationship kinds are drawn) | `relationships` | `all`, or one relationship kind (`depends-on`) | `all` |
-| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `false` |
+| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds, otherwise `false` |
 | `infrastructure` | Dependents | `dependents` | `true`, `false` | `true` |
 | `dependencies` | All packages | `transitive` | `true`, `false` | `false` |
 | `dependencies` | Every dependency | `paths` | `true`, `false` | `false` |
@@ -285,6 +288,8 @@ rest.
 - **Relationships** filters the canvas to a single relationship kind (while
   always keeping containment boundaries), which helps untangle dense graphs.
 - **Relationship colors** gives each relationship kind its own distinct color.
+  It starts on when two cards are linked by relationships of different kinds,
+  which would otherwise look the same.
 
 Colors come from the theme's categorical palette—never from change colors—and
 card values never collide with relationship colors. If every value in a field is

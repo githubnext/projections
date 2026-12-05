@@ -11,12 +11,14 @@ export function dependencyGraph(model: ComparisonModel) {
   const rows = new Map(model.entities.map(row => [row.id, row]))
   const ids = [...rows.keys()].toSorted(compareIds)
   const edges = model.relationships.filter(row => !membershipKinds.has(sideOf(row).kind))
-  const endpoints = (row: EntityChange<Relationship>) => {
-    const pairs: {from: string | undefined; to: string | undefined}[] = []
-    if (row.before) pairs.push({from: model.entityRow.before.get(row.before.from), to: model.entityRow.before.get(row.before.to)})
-    if (row.after) pairs.push({from: model.entityRow.after.get(row.after.from), to: model.entityRow.after.get(row.after.to)})
-    return pairs.filter((pair): pair is {from: string; to: string} => pair.from !== undefined && pair.to !== undefined)
+  // A relationship's ends, as rows, in one revision: none when it isn't in that revision.
+  const sideEndpoints = (row: EntityChange<Relationship>, side: 'before' | 'after') => {
+    const version = row[side]
+    const from = version && model.entityRow[side].get(version.from),
+      to = version && model.entityRow[side].get(version.to)
+    return from !== undefined && to !== undefined ? [{from, to}] : []
   }
+  const endpoints = (row: EntityChange<Relationship>) => [...sideEndpoints(row, 'before'), ...sideEndpoints(row, 'after')]
   const out = new Map<string, Set<string>>(ids.map(id => [id, new Set()]))
   const incoming = new Set<string>()
   for (const row of edges) {
@@ -49,7 +51,7 @@ export function dependencyGraph(model: ComparisonModel) {
       }
     }
   }
-  return {rows, ids, edges, endpoints, children, roots, rootSet, direct, depth, parent}
+  return {rows, ids, edges, endpoints, sideEndpoints, children, roots, rootSet, direct, depth, parent}
 }
 
 export type DependencyGraph = ReturnType<typeof dependencyGraph>

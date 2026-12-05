@@ -41,7 +41,7 @@ pub fn main(extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) ->
 pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode {
     let (result, diagnostics) = match context {
         Ok(cx) => (
-            collect(&cx).and_then(|value| Ok(serde_json::to_string(&cx.finish(value))?)),
+            collect(&cx).and_then(|value| Ok(serde_json::to_string(&cx.finish(value)?)?)),
             cx.diagnostics(),
         ),
         Err(error) => (Err(error), String::new()),

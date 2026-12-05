@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue on main: a fast subset (the rules' queue), since each pull request already ran what its change
+  # reaches and main runs everything once it merges.
+  merge_group:
   workflow_dispatch:
   # Nightly, everything: what a pull request's plan left out still runs every day.
   schedule:
@@ -22,16 +25,19 @@ env:
   # tests those binaries.
   CARGO_PROFILE_RELEASE_LTO: 'false'
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-# A newer commit on a pull request cancels the older one's run; runs on main are never cancelled.
+# A newer commit on a pull request cancels the older one's run; runs on main are never cancelled. Each merge group has a
+# group of its own (its gh-readonly-queue ref), so no other run, not even main's push of the same commit, waits on or
+# cancels it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && github.ref || github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # What runs (CONTRIBUTING.md#what-ci-runs): a pull request runs the jobs its change reaches, which `changes` works out
 # by applying the rules in .github/ci-rules.json to the workspace and crate graph (tools/scripts/ci-plan.mjs). Pushes to
 # main, the nightly run, a manual run, the `ci:full` label and any change to CI itself, a toolchain, a lockfile, a root
-# manifest or the repository's tooling run everything. `ci-ok` is the one required check: it passes when every job
-# passed or was left out.
+# manifest or the repository's tooling run everything. A merge group runs the merge queue's subset alone
+# (`merge-queue`, with `dollarlint`). `ci-ok` is the one required check: it passes when every job passed or was left
+# out.
 jobs:
   changes:
     timeout-minutes: 10
@@ -54,6 +60,7 @@ jobs:
       actions-lock: ${{ steps.plan.outputs.actions-lock }}
       browser: ${{ steps.plan.outputs.browser }}
       browser-macos: ${{ steps.plan.outputs.browser-macos }}
+      merge-queue: ${{ steps.plan.outputs.merge-queue }}
     steps:
       # A pull request checks out its merge commit: its first parent is the base branch, so the change is HEAD^1..HEAD.
       - uses: actions/checkout@v6.1.0
@@ -150,7 +157,7 @@ jobs:
           npm run --silent check:readmes
   # Every JSON, YAML and TOML file against its schema (.dollarlint.toml, CONTRIBUTING.md#schemas-for-data-files), on
   # every change: it takes seconds and needs no build. Findings go to code scanning too, except from forks, whose token
-  # can't upload them.
+  # can't upload them, and from merge groups, whose pull requests already uploaded theirs.
   dollarlint:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
@@ -178,7 +185,7 @@ jobs:
           restore-keys: dollarlint-schemas-
       - uses: dollarlint/dollarlint@v0.1.28
         with:
-          upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          upload-sarif: ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
   # The vulnerability gate: a pull request may not add a dependency with a known high or critical advisory (npm, Cargo
   # and the other manifests GitHub's dependency graph reads). It uses the dependency graph, not an npm audit endpoint;
   # Dependabot (.github/dependabot.yml) covers what is already locked.
@@ -216,9 +223,10 @@ jobs:
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify --ignore-local-actions
   # Known advisories in what is already locked: OSV (GitHub's advisories for npm, RustSec's for crates) against the root
-  # package-lock.json and Cargo.lock, nightly and on main. Pull requests rely on dependency review above.
+  # package-lock.json and Cargo.lock, nightly and on main. Pull requests rely on dependency review above, and merge
+  # groups on their pull requests'.
   advisories:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
@@ -494,6 +502,31 @@ jobs:
           base-ref: ${{ github.base_ref }}
           shard: ${{ matrix.shard }}/6
           artifact: mutants-diff-${{ matrix.shard }}
+  # The merge queue's fast subset (the rules' queue in .github/ci-rules.json), on merge groups alone: five parallel
+  # Linux jobs of about 10 minutes each (merge-queue's matrix). checks: the static checks (boundaries, file standards,
+  # format, icons, the versions gate), the build, types and lint, without the self-projection. node: the Node suites,
+  # the installed CLI proofs and the generated reference docs. rust-tests: the Rust suites over the workspace, without
+  # the native tool suites. rust-checks: the rules coverage gate, rustfmt and Clippy. browser: the CLI's browser suite
+  # in Chromium. The pull request ran what its change reaches before it was queued, and main runs everything after.
+  # One failure fails the group, so it cancels the rest (fail-fast) and the queue moves on sooner.
+  merge-queue:
+    needs: changes
+    if: needs.changes.outputs.merge-queue != '[]'
+    name: merge-queue (${{ matrix.name }})
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include: ${{ fromJson(needs.changes.outputs.merge-queue) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/check
+        with:
+          reference-docs: ${{ matrix.part == 'node' }}
+          self-projection: 'false'
+          part: ${{ matrix.part }}
   # The miss detector (CONTRIBUTING.md#what-ci-runs), on a push to main once every other job has finished: for each job
   # that failed, did the merged pull request's plan (its `ci-plan` artifact) skip it, and did it pass on the parent
   # commit? Then the rules probably missed what the change reaches. Report-only: it writes the run's summary and a
@@ -518,6 +551,7 @@ jobs:
       - browser-macos
       - coverage
       - mutants-diff
+      - merge-queue
     continue-on-error: true
     timeout-minutes: 10
     runs-on: ubuntu-24.04
@@ -558,6 +592,7 @@ jobs:
       - browser-macos
       - coverage
       - mutants-diff
+      - merge-queue
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:

@@ -10,6 +10,8 @@ import type {
   Extraction,
   Json,
   PairingSide,
+  PresenceChange,
+  PresenceSide,
   ProjectionEngine,
   Variation,
 } from '@githubnext/projections-schemas'
@@ -25,6 +27,16 @@ function pairingSide(document: PairingSide): unknown {
     projection: present({id: side?.projection?.id}),
     provenance: present({definition: side?.provenance?.definition, definitionDigest: side?.provenance?.definitionDigest}),
   }
+}
+
+/** Only what presence reads: an extraction's presence, missing inputs and at most one item of each collection. */
+function presenceSide(extraction: PresenceSide): unknown {
+  if (typeof extraction !== 'object' || (extraction as unknown) === null) return extraction
+  const {presence, missingInputs, entities, relationships} = extraction
+  // Presence reads only whether a collection has an item; one that isn't an array goes as it is, for the engine to report.
+  const first = (items: unknown) => (Array.isArray(items) ? items.slice(0, 1) : items)
+  const side = {presence, missingInputs, entities: first(entities), relationships: first(relationships)}
+  return Object.fromEntries(Object.entries(side).filter(([, field]) => field !== undefined))
 }
 
 /**
@@ -76,6 +88,8 @@ export function engine(
       const changes = (comparison as Partial<Comparison> | undefined)?.changes
       return result<ComparisonReview>({version: 0, operation: 'review', comparison: changes === undefined ? {} : {changes}})
     },
+    presence: (before, after) =>
+      result<PresenceChange>({version: 0, operation: 'presence', before: presenceSide(before), after: presenceSide(after)}),
     pair: (before, after) =>
       result<DefinitionPairing>({version: 0, operation: 'pair', before: pairingSide(before), after: pairingSide(after)}),
     async compare(before, after, options: DefaultComparatorOptions = {}) {

@@ -6,7 +6,7 @@ import type {RendererControl} from '@githubnext/projections-renderer-sdk/protoco
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
 import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
-import {versionOf, versionStatus} from './versions.js'
+import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
@@ -57,7 +57,10 @@ export function DependencyGraph(props: RendererProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
-  const view = useMemo(() => dependencyView(model, schedule, all ? 'all' : expanded, paths), [model, schedule, all, expanded, paths])
+  const view = useMemo(
+    () => dependencyView(model, schedule, all ? 'all' : expanded, paths, whole),
+    [model, schedule, all, expanded, paths, whole],
+  )
   const emphasis = useMemo(
     () => stepEmphasis(view.schedule, progress, highlighting, props.pane),
     [view.schedule, progress, highlighting, props.pane],
@@ -91,7 +94,7 @@ export function DependencyGraph(props: RendererProps) {
     rest.delete(owner)
     setExpanded(rest)
     // A selected package the collapse hides is no longer selected.
-    if (selectedId && !shows(dependencyView(model, schedule, rest, paths), selectedId)) onSelect(null)
+    if (selectedId && !shows(dependencyView(model, schedule, rest, paths, whole), selectedId)) onSelect(null)
   }
   // A summary card names what it opens or closes: `Collapse 6 transitive packages of body-parser`.
   const syntheticAction = (entity: Entity) => {
@@ -139,7 +142,7 @@ export function DependencyGraph(props: RendererProps) {
       emphasis={emphasis}
       onSelect={select}
       orientation="horizontal"
-      detail={entity => (entity.kind === 'transitive' ? undefined : (versionOf(entity) ?? foldedFramework(entity)))}
+      detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
       focus={focus}
       describeStatus={diff ? bumpStatus : versionStatus}

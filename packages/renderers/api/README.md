@@ -38,6 +38,8 @@ pop rows in and out.
   - an added or removed declaration's signature is one `+` or `−` line;
   - a changed signature that mostly survives is one line with its removed and
     added runs in place; a rewritten one is a removed line above an added line;
+    a signature of overloads is compared overload by overload, each matched to
+    its most similar, so only the overloads that changed are marked;
   - a relabelled declaration shows its previous label struck out before its
     current one, and a changed ID shows `old → new`.
 

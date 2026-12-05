@@ -59,7 +59,7 @@ impl Builder<'_> {
             .filter_map(|bound| bound["trait_bound"]["trait"]["id"].as_u64())
             .any(|bound| {
                 let bound = bound.to_string();
-                self.local(&json!(bound)) && !self.reachable.contains(&bound)
+                self.local(&json!(bound)) && !self.reachable.contains(&self.scoped(&bound))
             })
     }
 

@@ -167,7 +167,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             })
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let (matched, same_api) = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
@@ -191,6 +191,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
         if let Some(input) = extractors::per_file_input(id) {
             let mut found = per_file(descriptor, input, &matched, &authored);
+            openapi::note_same_api(&mut found, &same_api);
             scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
             specific.extend(found);
             continue;
@@ -369,6 +370,10 @@ pub fn text(candidates: &[Value]) -> String {
                 .as_array()
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
+        if let Some(same) = candidate["basis"]["sameApi"].as_array() {
+            let files: Vec<String> = same.iter().filter_map(Value::as_str).map(|file| format!("`{file}`")).collect();
+            notes.push(format!("the same API as {}, not proposed", files.join(", ")));
+        }
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }

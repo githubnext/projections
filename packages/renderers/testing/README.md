@@ -371,13 +371,16 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
   formats failures. `scenarioKeys(path)` lists a file's keys, and
   `samples(n, {roundTrip})` makes evenly spaced progress values.
 
-`./webkit-wasm` works around a WebKit crash on Apple silicon: Playwright's
-WebKit sometimes runs a WebAssembly function's new optimized tier while
-JavaScriptCore is still publishing it, so the web process dies of `SIGILL` or a
-module traps where its code can't. WebKit changed that publication upstream
-after the latest build Playwright has released. `webkitWasmRetries` (1 there,
-else 0) is a WebKit project's `retries`, and its default export, a reporter,
-fails the run when a test passed only on a retry after failing any other way.
+`./webkit-wasm` works around a WebKit bug on Apple silicon: Playwright's WebKit
+sometimes runs a WebAssembly function's new optimized tier while JavaScriptCore
+is still publishing it, so the web process dies of `SIGILL`, a module traps
+where its code can't, or a test gets wrong results. WebKit changed that
+publication upstream after the latest build Playwright has released, and a test
+can't turn tier-up off. `webkitWasmRetries` (1 there, else 0) is a WebKit
+project's `retries`. Its default export, a reporter, accepts a test that failed
+and then passed on that retry, listing it with its first error on the console
+and in the GitHub Actions job summary. It fails the run for a test that timed
+out before passing, and for a retry anywhere else; `retryVerdict` is its rule.
 Remove both once Playwright's WebKit includes the fix.
 
 Inside this repository, the internal workspace's browser-safe entry

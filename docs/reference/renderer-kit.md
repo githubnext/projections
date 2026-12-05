@@ -3863,7 +3863,7 @@ textBreaks(text: string): Array<number>
 Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
 `, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
 camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
-The browser's `<wbr>` breaks the same way where HTML shows these (see `textSegments`).
+The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
 
 ### `textPill`
 
@@ -4284,11 +4284,11 @@ endpoints carry no change decoration and release the badge's footprint.
 BreakableText(__0: { "text": string }): Element | string
 ```
 
-Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a `<wbr>`
-after each space or `, . _ / - :` and before a capital inside a camelCase name (`textSegments`), and nowhere inside a
+Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
+opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name (`textSegments`), and nowhere inside a
 word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
-that is one run of a longer value (a changed run of a signature) ends in a `<wbr>` when the value may break after it.
+that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may break after it.
 
 ### `CardChangeMarks`
 

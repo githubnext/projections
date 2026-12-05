@@ -100,7 +100,8 @@
   display: block;
   color: var(--muted);
   font-size: var(--projections-font-size-xs);
-  overflow-wrap: anywhere;
+  /* It breaks only between words and separators (`BreakableText`), never inside a name. */
+  overflow-wrap: normal;
 }
 .api-declaration-signature {
   min-width: 0;

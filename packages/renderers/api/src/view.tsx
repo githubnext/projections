@@ -4,6 +4,7 @@ import {identifier, type EntityChange} from '@githubnext/projections-renderer-sd
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {changeMark, statusParts} from '@githubnext/projections-renderer-kit'
 import {
+  BreakableText,
   ChangeFooter,
   EmptyDomain,
   Fold,
@@ -48,13 +49,15 @@ function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
     <code className="semantic-id" {...identifier}>
       {ids.length > 1 && ids[0] !== ids[1] ? (
         <>
-          <del>{ids[0]}</del>
+          <del>
+            <BreakableText text={ids[0] ?? ''} />
+          </del>
           <span aria-hidden="true"> → </span>
           <span className="sr-only"> now </span>
-          {ids[1]}
+          <BreakableText text={ids[1] ?? ''} />
         </>
       ) : (
-        ids.at(-1)
+        <BreakableText text={ids.at(-1) ?? ''} />
       )}
     </code>
   )

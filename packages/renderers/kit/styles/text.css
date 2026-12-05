@@ -60,14 +60,18 @@
   font-size: inherit;
 }
 /*
- * Data text that breaks only at its <wbr>s (kit `BreakableText`): after a separator or before a capital inside a
- * camelCase name, never inside a word. A segment too long for any line is set whole and cut with an ellipsis; its
- * title has the whole text. `top` keeps a cut segment on its line's box, as a clipped inline block's baseline is its
- * bottom edge.
+ * Data text that breaks only at its break opportunities (kit `BreakableText`): after a separator or before a capital
+ * inside a camelCase name, never inside a word. Each opportunity is a zero-width space drawn here (`pk-wbr`), which,
+ * unlike `<wbr>` in Chromium, keeps to `white-space: nowrap` and isn't part of the text. A segment too long for any line
+ * is set whole and cut with an ellipsis; its title has the whole text. `top` keeps a cut segment on its line's box, as
+ * a clipped inline block's baseline is its bottom edge.
  */
 .pk .pk-breakable {
   overflow-wrap: normal;
   word-break: normal;
+}
+.pk .pk-wbr::before {
+  content: '\200b';
 }
 .pk .pk-unbreakable {
   display: inline-block;

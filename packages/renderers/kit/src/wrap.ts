@@ -129,7 +129,7 @@ const upper = /\p{Lu}/u
  * Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
  * `, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
  * camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
- * The browser's `<wbr>` breaks the same way where HTML shows these (see `textSegments`).
+ * The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
  */
 export function textBreaks(text: string): number[] {
   const breaks: number[] = []

@@ -295,7 +295,7 @@ what broke and where), or skipped:
   text you wrap yourself: lay it out with the kit's `wrapText` and mark each
   line of one value with the same `wrapped(key)` (`data-projections-wrap`), as
   the kit's cards do. HTML identifiers: put them in the kit's `Identifier` or
-  `BreakableText`, which adds a `<wbr>` where a line may break.
+  `BreakableText`, which adds a break opportunity where a line may break.
 - **Kind labels cut at their end, after their note** — A card's kind label
   (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
   the note gives way first, and a kind still too long is cut at its end, never

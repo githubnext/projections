@@ -211,9 +211,9 @@ Build the bundle before the tests. The checks:
   (`order|Service`). A word longer than its line is cut with an ellipsis
   instead. Read on each pair of lines of a value an SVG drawing wraps itself
   (marked `data-projections-wrap`, the SDK's `wrapAttribute`), and on HTML
-  identifiers as the browser wraps them (the kit's `BreakableText` puts a
-  `<wbr>` where a line may break). Checked in the extraction or diff at full and
-  phone width, and at both ends of a progress mode.
+  identifiers as the browser wraps them (the kit's `BreakableText` puts a break
+  opportunity where a line may break). Checked in the extraction or diff at full
+  and phone width, and at both ends of a progress mode.
 - `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.

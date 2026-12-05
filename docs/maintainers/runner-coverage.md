@@ -249,6 +249,14 @@ but missing tools or broken native tests fail explicitly when enabled.
   nesting, namespaces, scopes, concerns, `draw`, mounts, redirects, constraints,
   API-only apps, custom inflections, plus unresolved gem macros, loops, computed
   arguments, and conditions.
+- `openapi-spec`: Golden extractions of an OpenAPI 3.0 YAML document at two
+  revisions and a Swagger 2.0 JSON document: operations by `operationId` (or
+  method and path), shared parameters, responses and path items read through
+  local `$ref`s, schemas read as their names, `allOf` (inline members'
+  properties as the schema's own), `oneOf`, `anyOf`, discriminators, enums,
+  constraints, nullability, form and body parameters, security schemes and
+  requirements, webhooks, shared `operationId`s, a missing document and
+  unsupported versions; explore's detection by name or top-level version.
 - `django-schema`: Live Django registry execution, implicit objects, stable
   model moves, constraints, semantic changes, explicit settings precedence, and
   database-access rejection.

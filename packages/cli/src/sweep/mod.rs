@@ -22,8 +22,11 @@ use std::{
 };
 
 mod reason;
+pub mod results;
+mod reuse;
 mod run;
 pub mod signal;
+mod timeouts;
 mod titles;
 mod window;
 
@@ -32,7 +35,10 @@ use titles::{number, subject_of, title};
 
 use reason::context;
 pub use reason::failure_reason;
+pub use results::Results;
+pub use reuse::Swept;
 pub use run::run;
+pub use timeouts::{keep_row, warn_timed_out};
 pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
@@ -43,6 +49,9 @@ pub const MAX_LAST: usize = 100;
 pub const DEFAULT_CONCURRENCY: usize = 2;
 /// Cached extractions kept at most; the oldest are dropped first.
 const MAX_CACHED: usize = 2000;
+/// Consecutive revisions a projection's extraction may time out on before a
+/// sweep that stops on timeouts skips its remaining revisions.
+pub const CONSECUTIVE_TIMEOUTS: usize = 3;
 
 /// One change to sweep: a revision compared with the one before it.
 #[derive(Clone, Debug)]
@@ -170,15 +179,20 @@ pub fn recorded(runner: &Runner) -> Option<(usize, Option<String>)> {
 }
 
 /// The projections a sweep tries by default: in a repository that defines its
-/// own, those plus the candidates; otherwise just the candidates.
+/// own, those plus the candidates; otherwise just the candidates. A definition
+/// file that isn't valid is tried too, so its row fails with the validation
+/// error, as it does when `-p` names it, rather than being left out.
 pub fn projections(runner: &Runner, candidates: &[Value]) -> Result<Vec<String>> {
     let root = runner.repository_root()?;
     let authored = crate::workspace::authored(&root);
-    Ok(runner
-        .discover("working-tree")?
-        .into_iter()
+    let (definitions, invalid) = runner.discover_all("working-tree")?;
+    let mut seen = std::collections::BTreeSet::new();
+    Ok(definitions
+        .iter()
         .filter(|definition| authored || candidates.iter().any(|candidate| candidate["id"] == definition["id"]))
-        .filter_map(|definition| definition["id"].as_str().map(str::to_owned))
+        .chain(&invalid)
+        .filter_map(|item| item["id"].as_str().map(str::to_owned))
+        .filter(|id| seen.insert(id.clone()))
         .collect())
 }
 
@@ -229,6 +243,12 @@ pub struct Request<'a> {
     pub changes: Vec<Change>,
     pub cache: &'a Cache,
     pub concurrency: usize,
+    /// Skip a projection's remaining revisions once its extraction has timed
+    /// out on [`CONSECUTIVE_TIMEOUTS`] consecutive ones, and report its row
+    /// again, as `timedOut`, when the sweep ends.
+    pub stop_on_timeouts: bool,
+    /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
+    pub reuse: Option<&'a Results>,
 }
 
 /// A finished cell: one projection on one change.
@@ -251,7 +271,12 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
     for (row, tally) in &ranked {
         let id = row["projection"].as_str().unwrap_or_default();
         let Some(tally) = tally else {
-            text.push_str(&format!("  {id}: skipped. {}\n", row["error"].as_str().unwrap_or_default()));
+            let outcome = match row["status"].as_str() {
+                Some("failed") => "failed",
+                Some("timedOut") => "timed out",
+                _ => "skipped",
+            };
+            text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));
             continue;
         };
         row_text(&mut text, id, tally, changes, cells);

@@ -154,6 +154,53 @@ fn merges_and_squashes_are_each_one_change_with_or_without_a_window() {
 }
 
 #[test]
+fn an_invalid_definition_is_swept_and_fails_with_its_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    std::fs::create_dir_all(root.join(".github/projections")).unwrap();
+    std::fs::write(
+        root.join(".github/projections/map.json"),
+        r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join(".github/projections/broken.json"),
+        r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
+    )
+    .unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "Define projections"]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let projections = super::projections(&runner, &[]).unwrap();
+    assert_eq!(projections, ["map", "broken"]);
+    let rows = std::sync::Mutex::new(Vec::new());
+    super::run(
+        &runner,
+        super::Request {
+            projections,
+            changes: Vec::new(),
+            cache: &Cache::default(),
+            concurrency: 1,
+            stop_on_timeouts: false,
+            reuse: None,
+        },
+        &|row| rows.lock().unwrap().push(row),
+        &|_| {},
+    )
+    .unwrap();
+    let rows = rows.into_inner().unwrap();
+    let broken = rows.iter().find(|row| row["projection"] == "broken").unwrap();
+    assert_eq!(broken["status"], "failed", "{broken}");
+    assert!(
+        broken["error"].as_str().unwrap().contains(".github/projections/broken.json:1:"),
+        "{broken}"
+    );
+    let text = super::text(&[], &rows, &[]);
+    assert!(text.contains("  broken: failed. .github/projections/broken.json:1:"), "{text}");
+}
+
+#[test]
 fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     assert_eq!(super::run::tail("short", 10), "short");
     let long = format!("{}é{}", "a".repeat(10), "z".repeat(5));
@@ -441,6 +488,42 @@ fn a_sweep_counts_its_failed_extractions() {
 }
 
 #[test]
+fn only_timeouts_on_consecutive_revisions_run_together() {
+    let run = |revisions: &[usize], index| super::timeouts::consecutive(&revisions.iter().copied().collect(), index);
+    assert_eq!(run(&[0, 1, 2], 2), 3);
+    // Revisions finishing out of order still make a run once the middle one does.
+    assert_eq!(run(&[0, 2, 1], 1), 3);
+    assert_eq!(run(&[0, 2, 4, 6], 4), 1);
+    assert_eq!(run(&[0, 1, 3, 4], 3), 2);
+    assert_eq!(run(&[1], 0), 0, "a revision that didn't time out runs nothing");
+}
+
+#[test]
+fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
+    let timeout = json!({"error": "sh timed out after 300 ms"});
+    let skipped = json!({"error": "Skipped", "skipped": true});
+    // Its before revision timed out while its after revision, finished later, was skipped.
+    let failure = super::timeouts::either(Some(timeout.clone()), Some(skipped.clone()));
+    assert_eq!(
+        (failure["error"].as_str(), failure["skipped"].as_bool()),
+        (Some("sh timed out after 300 ms"), Some(true))
+    );
+    assert_eq!(super::timeouts::either(None, Some(skipped))["skipped"], true);
+    assert!(super::timeouts::either(Some(timeout), None).get("skipped").is_none());
+}
+
+#[test]
+fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
+    let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
+    assert!(super::timeouts::extractor_timed_out(&timeout("/bin/sh")));
+    // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
+    assert!(!super::timeouts::extractor_timed_out(&timeout("git")));
+    assert!(!super::timeouts::extractor_timed_out(&anyhow::anyhow!(
+        "sh exited with exit status: 1"
+    )));
+}
+
+#[test]
 fn a_change_that_only_moves_versions_is_told_apart() {
     let document = |reference: &str, version: &str| {
         json!({"extraction": {"entities": [
@@ -630,6 +713,174 @@ fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
     let changes = super::changes(&runner, root, 1, None).unwrap();
     assert_eq!(changes[0].number, Some(7156));
     assert_eq!(changes[0].title, "Fix the layer switcher");
+}
+
+/// Sweeps `changes` with the counting projections `a` and `b`, reusing `results`: its cells, sorted, and what it reused.
+#[cfg(unix)]
+fn counted_sweep(
+    runner: &crate::runtime::Runner,
+    changes: &[Change],
+    results: Option<&super::Results>,
+) -> (Vec<serde_json::Value>, super::Swept) {
+    let cells = std::sync::Mutex::new(Vec::new());
+    let swept = super::run(
+        runner,
+        super::Request {
+            projections: vec!["a".to_owned(), "b".to_owned()],
+            changes: changes.to_vec(),
+            cache: &Cache::default(),
+            concurrency: 2,
+            stop_on_timeouts: false,
+            reuse: results,
+        },
+        &|_| {},
+        &|cell| cells.lock().unwrap().push(cell.value),
+    )
+    .unwrap();
+    let mut cells = cells.into_inner().unwrap();
+    cells.sort_by_key(|cell| format!("{}|{}|{}", cell["projection"], cell["before"], cell["after"]));
+    (cells, swept)
+}
+
+#[test]
+#[cfg(unix)]
+fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
+    use super::results::{Reuse, Why};
+    let repository = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+    };
+    // Each commit has its own tree, which a sweep extracts once.
+    let commit = |number: usize| {
+        std::fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        git(&["add", "file.txt"]);
+        git(&["commit", "-q", "-m", &format!("Change (#{number})")]);
+    };
+    git(&["init", "-q", "-b", "main"]);
+    (1..=3).for_each(commit);
+    // Each projection's extractor counts its runs in its own log.
+    let log = |id: &str| cache.path().join(format!("{id}.log"));
+    let runs = |id: &str| std::fs::read_to_string(log(id)).map_or(0, |text| text.lines().count());
+    // Pure, unless `determinism` says otherwise: only a pure projection's results are reused.
+    let define = |id: &str, title: &str, determinism: &str| {
+        let extraction =
+            r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+        let script = format!("echo run >> '{}'; printf '%s' '{extraction}'", log(id).display());
+        std::fs::create_dir_all(root.join(".projections")).unwrap();
+        std::fs::write(
+            root.join(format!(".projections/{id}.json")),
+            json!({"id": id, "title": title, "renderer": "graph", "execution": {"determinism": determinism},
+                "extractor": {"command": ["/bin/sh", "-c", script]}})
+            .to_string(),
+        )
+        .unwrap();
+    };
+    define("a", "A", "pure");
+    define("b", "B", "pure");
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let two = super::changes(&runner, root, 2, None).unwrap();
+    assert_eq!(two.len(), 2);
+
+    let (cells, swept) = counted_sweep(&runner, &two, None);
+    assert_eq!((cells.len(), runs("a"), runs("b")), (4, 3, 3), "{cells:?}");
+    assert!(swept.reuse.is_empty());
+    let results = super::Results::new(&swept.digests, &cells);
+    let reuse = |swept: &super::Swept, id: &str| swept.reuse.iter().find(|reuse| reuse.projection == id).cloned().unwrap();
+
+    // The same changes and definitions: every cell reused, nothing extracted.
+    let (reused, swept) = counted_sweep(&runner, &two, Some(&results));
+    assert_eq!(reused, cells);
+    assert_eq!((runs("a"), runs("b")), (3, 3));
+    let whole = |id: &str, changes| Reuse {
+        projection: id.to_owned(),
+        why: Why::Matched,
+        reused: changes,
+        changes,
+    };
+    assert_eq!(swept.reuse, vec![whole("a", 2), whole("b", 2)]);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results)),
+        ["Reused the latest `explore --sweep` results for a, b on all 2 changes, extracting nothing again"]
+    );
+
+    // A newer change: only its revisions are extracted.
+    commit(4);
+    let three = super::changes(&runner, root, 3, None).unwrap();
+    let (cells, swept) = counted_sweep(&runner, &three, Some(&results));
+    assert_eq!(cells.len(), 6);
+    assert_eq!((runs("a"), runs("b")), (5, 5));
+    assert_eq!(reuse(&swept, "a").reused, 2);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results))[0],
+        "Reused the latest `explore --sweep` results for a on 2 of 3 changes, and swept the other 1"
+    );
+
+    // A changed definition: only that projection is extracted again.
+    define("a", "Another title", "pure");
+    let (_, swept) = counted_sweep(&runner, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 5));
+    assert_eq!(reuse(&swept, "a").why, Why::Definition);
+    assert_eq!(reuse(&swept, "b").reused, 2);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results)),
+        [
+            "Reused the latest `explore --sweep` results for b on all 2 changes, extracting nothing again",
+            "a's definition changed since the latest `explore --sweep`, so it was swept again",
+        ]
+    );
+    define("a", "A", "pure");
+
+    // An environmental projection: its results depend on more than the files, so it is extracted again.
+    define("b", "B", "environmental");
+    let (_, swept) = counted_sweep(&runner, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 8));
+    assert_eq!(reuse(&swept, "b").why, Why::Environment);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results)),
+        [
+            "Reused the latest `explore --sweep` results for a on all 2 changes, extracting nothing again",
+            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again",
+        ]
+    );
+    assert!(!swept.digests.iter().any(|(id, _)| id == "b"), "its results aren't kept");
+    define("b", "B", "pure");
+
+    // Another CLI version's results: everything is extracted again.
+    let older = super::Results {
+        cli_version: "0.0.0-older".to_owned(),
+        ..results.clone()
+    };
+    let (_, swept) = counted_sweep(&runner, &two, Some(&older));
+    assert_eq!((runs("a"), runs("b")), (11, 11));
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&older)),
+        [format!(
+            "The latest `explore --sweep` ran with projections 0.0.0-older, not {}, so its results were not reused",
+            super::results::cli_version()
+        )]
+    );
+
+    // Kept and read back as they were; a failed cell isn't kept, so it is retried.
+    let path = cache.path().join("sweeps/repository.results.json");
+    super::results::keep_at(&path, &results).unwrap();
+    assert_eq!(super::results::latest_at(&path), Some(results.clone()));
+    let mut failed = cells.clone();
+    failed[0]["status"] = json!("failed");
+    let kept = super::Results::new(&swept.digests, &failed);
+    assert_eq!(
+        (failed[0]["projection"].as_str(), kept.projections["a"].cells.len()),
+        (Some("a"), 2)
+    );
 }
 
 #[test]

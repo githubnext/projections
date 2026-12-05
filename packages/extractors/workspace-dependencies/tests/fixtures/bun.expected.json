@@ -194,6 +194,7 @@
     "packageManager": "bun",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

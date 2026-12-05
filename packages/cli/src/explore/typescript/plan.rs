@@ -10,13 +10,17 @@ use super::entries::{self, Export};
 use super::tsconfig::{self, Tsconfig};
 use super::versions;
 
-/// What a package's proposal reads (`inputs`), what it still needs, and how many sources its tsconfig includes.
+/// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, its entry
+/// points' sources, and, when it needs nothing, each subpath's sources (`subpaths`), which name it among several
+/// packages' entry points.
 pub(super) struct Plan {
     pub inputs: Value,
     pub needs: Vec<Value>,
     pub sources: usize,
     /// The source files its entry points come from.
     pub entries: Vec<String>,
+    /// Each subpath and its source, when it needs nothing.
+    pub subpaths: Vec<(String, String)>,
 }
 
 /// The package a plan is for.
@@ -307,6 +311,13 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             )));
         }
     }
+    let mut subpaths = Vec::new();
+    if needs.is_empty() {
+        for (export, sources) in fixed.iter().zip(&found) {
+            subpaths.extend(sources.files.iter().map(|file| (export.subpath.clone(), file.clone())));
+        }
+        subpaths.extend(expanded.iter().flat_map(|expansion| expansion.subpaths.iter().cloned()));
+    }
     if explicit && needs.is_empty() {
         // Each subpath's condition branches, of which those reaching their own sources are entries, by label.
         let labelled = |branches: Vec<(&str, &[String], Vec<&str>)>| -> Vec<(String, String)> {
@@ -390,6 +401,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         needs,
         sources: covered.len(),
         entries,
+        subpaths,
     })
 }
 

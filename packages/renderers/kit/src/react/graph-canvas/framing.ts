@@ -89,10 +89,10 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
 
 /**
  * Fit (everything in view) is the least zoom and the opening view, unless it would draw text below the kit's opening
- * floor: then the view opens at the floor on the top row of the cards it draws (`drawn`) and scrolls, centred across a
- * graph laid out top to bottom (whose layers spread out from the middle) where that row fits the view, from the
- * leftmost card of one laid out left to right or whose top row doesn't fit, never cutting a card at its left or top
- * edge (see `contentStart`). A focus (`area`, see
+ * floor: then the view opens at the floor on the cards it draws (`drawn`) and scrolls: on their top row, centred across a
+ * graph laid out top to bottom (whose layers spread out from the middle) where that row fits the view, else from its
+ * leftmost card; on the top left corner of one laid out left to right, so its first layer is in view; never cutting a
+ * card at its left or top edge (see `contentStart`). A focus (`area`, see
  * `focusArea`) opens on its area instead: fitted to it, at most at full size and, unless `request.fit`, no smaller
  * than the floor, where it opens on the area's reading start. Diff mode's own focus on its changes applies only when
  * everything doesn't fit at the floor: fitted to the changes when that keeps text at the floor, else at the floor on
@@ -144,7 +144,7 @@ export function useGraphZoom(
       width: box.width,
       height: box.height,
     }))
-    const align = orientation === 'vertical' ? 'centre' : 'left'
+    const align = orientation === 'vertical' ? 'centre' : 'top-left'
     // Flush with the host's stage inset, the leftmost card opens that inset from the view's edge.
     return view =>
       contentStart(shown.current.length ? shown.current : all, content, drawnPadding, 12, align, flush ? drawnPadding.x : 0)(view)

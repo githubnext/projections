@@ -1,0 +1,241 @@
+openapi: 3.0.3
+info:
+  title: Pet store
+  version: 1.1.0
+  description: Adopt a pet.
+servers:
+  - url: https://petstore.example.com/v1
+security:
+  - petstore_auth:
+      - read:pets
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: List all pets
+      tags:
+        - pets
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/Status'
+      responses:
+        '200':
+          description: A page of pets.
+          headers:
+            x-next:
+              description: A link to the next page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createPets
+      summary: Create a pet
+      tags:
+        - pets
+      security:
+        - petstore_auth:
+            - write:pets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPet'
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/NewPet'
+      responses:
+        '201':
+          description: Created.
+        default:
+          $ref: '#/components/responses/Error'
+  /pets/{petId}:
+    parameters:
+      - name: petId
+        in: path
+        required: true
+        description: The pet's ID.
+        schema:
+          type: string
+    get:
+      operationId: showPetById
+      tags:
+        - pets
+      responses:
+        '200':
+          description: The pet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deletePet
+      tags:
+        - pets
+      security:
+        - petstore_auth:
+            - write:pets
+        - api_key: []
+      responses:
+        '204':
+          description: Deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /pets/{petId}/photo:
+    post:
+      tags:
+        - photos
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Request-ID
+          in: header
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                caption:
+                  type: string
+                  maxLength: 140
+      responses:
+        '204':
+          description: Uploaded.
+components:
+  parameters:
+    limit:
+      name: limit
+      in: query
+      description: How many pets to return at most.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 50
+        default: 20
+  responses:
+    Error:
+      description: Something went wrong.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: No such pet.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Pet:
+      type: object
+      required:
+        - id
+        - name
+        - petType
+      discriminator:
+        propertyName: petType
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+        name:
+          type: string
+        tag:
+          type: string
+        petType:
+          type: string
+        status:
+          $ref: '#/components/schemas/Status'
+    NewPet:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        tag:
+          type: string
+    Cat:
+      allOf:
+        - $ref: '#/components/schemas/Pet'
+        - type: object
+          properties:
+            indoor:
+              type: boolean
+              default: true
+    Dog:
+      allOf:
+        - $ref: '#/components/schemas/Pet'
+        - type: object
+          required:
+            - bark
+          properties:
+            bark:
+              type: string
+              enum:
+                - quiet
+                - loud
+                - howl
+    AnyPet:
+      oneOf:
+        - $ref: '#/components/schemas/Cat'
+        - $ref: '#/components/schemas/Dog'
+      discriminator:
+        propertyName: petType
+    Status:
+      type: string
+      enum:
+        - available
+        - pending
+        - sold
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+  securitySchemes:
+    petstore_auth:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://petstore.example.com/oauth/authorize
+          scopes:
+            read:pets: Read your pets
+            write:pets: Change your pets
+    api_key:
+      type: apiKey
+      in: header
+      name: X-API-Key

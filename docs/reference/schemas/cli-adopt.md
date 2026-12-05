@@ -25,6 +25,8 @@ No other properties are allowed.
 
 ### `note`
 
+How adopt chose bookmarks: the range it swept, the latest `explore --sweep` results it reused (and which projections it swept again, and why), or why a projection has no bookmarks.
+
 Type: string.
 
 ### `skipped`

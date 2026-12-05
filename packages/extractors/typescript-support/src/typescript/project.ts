@@ -1,7 +1,7 @@
 import path from 'node:path'
-import {containedPath, record, sourcePath, type ExtractorContext} from '../shared.js'
+import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
-import {inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
+import {entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
@@ -56,21 +56,13 @@ function patternFiles(tracked: readonly string[], pattern: string): string[] {
   })
 }
 
-/** The files `inputs.entrypoints` names, as an array or a subpath-to-path object, with each pattern's matches. */
+/**
+ * The files `inputs.entrypoints` names, as an array (of paths and subpath-to-path objects) or a subpath-to-path object,
+ * with each pattern's matches.
+ */
 function selectedEntryFiles(options: ReturnType<typeof inputs>, tracked: readonly string[]): string[] {
-  const explicit = options.entrypoints
-  const entryFiles =
-    explicit === undefined
-      ? []
-      : Array.isArray(explicit)
-        ? strings(explicit, 'inputs.entrypoints')
-        : Object.values(record(explicit, 'inputs.entrypoints')).map(value => {
-            if (typeof value !== 'string' || !value.trim()) {
-              throw new Error('`inputs.entrypoints` values must be repository-relative filenames')
-            }
-            return value
-          })
-  if (explicit !== undefined && !entryFiles.length) throw new Error('`inputs.entrypoints` must not be empty')
+  if (options.entrypoints === undefined) return []
+  const entryFiles = [...new Set(entryMappings(options.entrypoints).map(([, file]) => file))]
   return entryFiles.flatMap(file => (file.includes('*') ? patternFiles(tracked, file) : [file]))
 }
 

@@ -9,11 +9,13 @@ import type {FieldLine} from '../../diff/lines.js'
 import type {KindLineText} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {badgeText} from '../../graph-canvas/badges.js'
+import type {GraphCap} from '../../graph-canvas/cap.js'
 
 export type LaidOutGraphProps = GraphCanvasProps & {
   transition: GraphTransition
   orientation: 'vertical' | 'horizontal'
-  count: number
+  /** What the graph lays out of the rows it presents, and what it leaves out (see `graphCap`). */
+  cap: GraphCap
   fields: ReadonlyMap<string, readonly FieldLine[]> | undefined
   cards: ReadonlyMap<string, DiffCardText> | undefined
   textScale: number

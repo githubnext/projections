@@ -1,0 +1,264 @@
+//! The latest sweep's results, kept so `adopt` needn't sweep the same changes
+//! again for its bookmarks.
+//!
+//! `explore --sweep` keeps, per repository, a summary of each cell it found:
+//! each pure projection's definition digest and, for every change it extracted
+//! both sides of, the cell (its status and counts, never the extractions or
+//! comparisons). `adopt` reuses a cell when it was kept by this version of the
+//! CLI, for a projection whose definition still has the same digest, on the
+//! same change (the same commits before and after). Anything else is swept
+//! again: a projection whose definition changed, a change the sweep didn't
+//! cover, and a failed extraction, which may well succeed now. Only pure
+//! projections' results are kept: an environmental or observed one's
+//! extractions also depend on its toolchain, variables and borrowed
+//! dependencies, which the kept results don't record, so it is always swept.
+//!
+//! The file is `sweeps/<repository>.results.json` under the per-user cache
+//! directory, beside the sweep's range ([`super::record`]). Each sweep
+//! replaces it, so it holds at most one sweep: [`super::MAX_LAST`] changes for
+//! each projection swept. One larger than [`MAX_BYTES`] isn't kept. Removing it
+//! is always safe.
+
+use anyhow::{Context, Result};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, path::Path};
+
+use super::Change;
+use crate::runtime::Runner;
+
+/// The largest results file kept or read.
+pub const MAX_BYTES: usize = 16 * 1024 * 1024;
+
+const FORMAT: &str = "projections.sweep-results";
+
+/// The version of the CLI that keeps and reuses results.
+pub fn cli_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+/// A sweep's kept results.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Results {
+    /// The CLI version that swept them.
+    pub cli_version: String,
+    /// Each projection's digest and its cells, by ID.
+    pub projections: BTreeMap<String, Kept>,
+}
+
+/// One projection's kept results.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Kept {
+    pub digest: String,
+    /// Cells by `<before>..<after>`.
+    pub cells: BTreeMap<String, Value>,
+}
+
+/// Why a projection's results were or weren't reused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// Kept results matched; `reused` says on how many changes.
+    Matched,
+    /// The latest sweep didn't try it.
+    NotSwept,
+    /// Its definition's digest differs from the one swept.
+    Definition,
+    /// Another CLI version swept it.
+    Version,
+    /// Its extractions depend on the environment it runs in, which kept results don't record.
+    Environment,
+}
+
+/// What a sweep reused for one projection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reuse {
+    pub projection: String,
+    pub why: Why,
+    /// Changes whose cell was reused.
+    pub reused: usize,
+    /// Changes swept, reused or not.
+    pub changes: usize,
+}
+
+fn change_key(before: &str, after: &str) -> String {
+    format!("{before}..{after}")
+}
+
+impl Results {
+    /// The results of a sweep that just ran: each ready projection's `digests`, and its cells that didn't fail.
+    pub fn new(digests: &[(String, String)], cells: &[Value]) -> Self {
+        let mut projections: BTreeMap<String, Kept> = digests
+            .iter()
+            .map(|(id, digest)| {
+                (
+                    id.clone(),
+                    Kept {
+                        digest: digest.clone(),
+                        cells: BTreeMap::new(),
+                    },
+                )
+            })
+            .collect();
+        for cell in cells.iter().filter(|cell| cell["status"] != "failed") {
+            let (Some(id), Some(before), Some(after)) = (cell["projection"].as_str(), cell["before"].as_str(), cell["after"].as_str())
+            else {
+                continue;
+            };
+            if let Some(kept) = projections.get_mut(id) {
+                kept.cells.insert(change_key(before, after), cell.clone());
+            }
+        }
+        Self {
+            cli_version: cli_version().to_owned(),
+            projections,
+        }
+    }
+
+    /// The kept cell of `id`, with definition digest `digest`, on `change`, when it can be reused.
+    pub fn cell(&self, id: &str, digest: &str, change: &Change) -> Option<&Value> {
+        if self.cli_version != cli_version() {
+            return None;
+        }
+        let kept = self.projections.get(id).filter(|kept| kept.digest == digest)?;
+        kept.cells.get(&change_key(&change.before, &change.after))
+    }
+
+    /// Why `id`, with definition digest `digest`, can or can't reuse these results.
+    pub fn why(&self, id: &str, digest: &str) -> Why {
+        match self.projections.get(id) {
+            _ if self.cli_version != cli_version() => Why::Version,
+            None => Why::NotSwept,
+            Some(kept) if kept.digest != digest => Why::Definition,
+            Some(_) => Why::Matched,
+        }
+    }
+
+    fn json(&self) -> Value {
+        let projections: serde_json::Map<String, Value> = self
+            .projections
+            .iter()
+            .map(|(id, kept)| {
+                (
+                    id.clone(),
+                    json!({"digest": kept.digest, "cells": kept.cells.values().collect::<Vec<_>>()}),
+                )
+            })
+            .collect();
+        json!({"format": FORMAT, "version": 0, "cliVersion": self.cli_version, "projections": projections})
+    }
+
+    fn from_json(value: &Value) -> Option<Self> {
+        if value["format"] != FORMAT || value["version"] != 0 {
+            return None;
+        }
+        let mut projections = BTreeMap::new();
+        for (id, kept) in value["projections"].as_object()? {
+            let mut cells = BTreeMap::new();
+            for cell in kept["cells"].as_array()? {
+                cells.insert(change_key(cell["before"].as_str()?, cell["after"].as_str()?), cell.clone());
+            }
+            projections.insert(
+                id.clone(),
+                Kept {
+                    digest: kept["digest"].as_str()?.to_owned(),
+                    cells,
+                },
+            );
+        }
+        Some(Self {
+            cli_version: value["cliVersion"].as_str()?.to_owned(),
+            projections,
+        })
+    }
+}
+
+/// Where this repository's latest sweep results are kept.
+fn path(runner: &Runner) -> Option<std::path::PathBuf> {
+    super::recorded_path(runner).map(|path| path.with_extension("results.json"))
+}
+
+/// Keeps a finished sweep's results for `adopt`, replacing the last sweep's.
+pub fn keep(runner: &Runner, results: &Results) -> Result<()> {
+    path(runner).map_or(Ok(()), |path| keep_at(&path, results))
+}
+
+pub(super) fn keep_at(path: &Path, results: &Results) -> Result<()> {
+    (|| {
+        let text = results.json().to_string();
+        let directory = path.parent().unwrap_or(path);
+        crate::cache::private_directory(directory)?;
+        if text.len() > MAX_BYTES {
+            // Too large to keep: no results beat an older sweep's.
+            return match std::fs::remove_file(path) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+                _ => Ok(()),
+            };
+        }
+        let mut file = tempfile::NamedTempFile::new_in(directory)?;
+        std::io::Write::write_all(&mut file, text.as_bytes())?;
+        crate::replace::replace(file, path)?;
+        anyhow::Ok(())
+    })()
+    .context("Cannot keep this sweep's results, so `adopt` will sweep its changes again")
+}
+
+/// This repository's latest sweep results, if any were kept and can be read.
+pub fn latest(runner: &Runner) -> Option<Results> {
+    latest_at(&path(runner)?)
+}
+
+pub(super) fn latest_at(path: &Path) -> Option<Results> {
+    let bytes = crate::runtime::read_regular(path, MAX_BYTES).ok()?;
+    Results::from_json(&serde_json::from_slice(&bytes).ok()?)
+}
+
+/// What a sweep reused, said in a sentence or two; nothing when there were no results to reuse.
+pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
+    let Some(results) = results else {
+        return Vec::new();
+    };
+    if reuse.is_empty() {
+        return Vec::new();
+    }
+    let mut notes = Vec::new();
+    if reuse.iter().any(|reuse| reuse.why == Why::Version) {
+        notes.push(format!(
+            "The latest `explore --sweep` ran with projections {}, not {}, so its results were not reused",
+            results.cli_version,
+            cli_version()
+        ));
+    }
+    let whole: Vec<&str> = reuse
+        .iter()
+        .filter(|reuse| reuse.why == Why::Matched && reuse.reused == reuse.changes)
+        .map(|reuse| reuse.projection.as_str())
+        .collect();
+    if !whole.is_empty() {
+        notes.push(format!(
+            "Reused the latest `explore --sweep` results for {} on {}, extracting nothing again",
+            whole.join(", "),
+            match reuse[0].changes {
+                1 => "the 1 change".to_owned(),
+                changes => format!("all {changes} changes"),
+            }
+        ));
+    }
+    for reuse in reuse.iter().filter(|reuse| !whole.contains(&reuse.projection.as_str())) {
+        let id = &reuse.projection;
+        notes.push(match reuse.why {
+            Why::Matched if reuse.reused > 0 => format!(
+                "Reused the latest `explore --sweep` results for {id} on {} of {} changes, and swept the other {}",
+                reuse.reused,
+                reuse.changes,
+                reuse.changes - reuse.reused
+            ),
+            Why::Matched => format!("The latest `explore --sweep` covered none of these changes for {id}, so it was swept"),
+            Why::NotSwept => format!("The latest `explore --sweep` didn't try {id}, so it was swept"),
+            Why::Definition => format!("{id}'s definition changed since the latest `explore --sweep`, so it was swept again"),
+            Why::Environment => format!(
+                "{id} depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again"
+            ),
+            Why::Version => continue,
+        });
+    }
+    notes
+}

@@ -5,7 +5,8 @@ import {comparisonModel, createGraphTransition, layerGap, layoutGraph, scheduleS
 import {layoutRuns} from '../dist/engine/node.js'
 import {crossingWork} from '../dist/routes/crossing-work.js'
 import {routingWork} from '../dist/layout/routing-work.js'
-import {layerGapGrowth} from '../dist/layout/placement.js'
+import {layOut} from '../dist/layout/lay-out.js'
+import {layerGapAttempts, layerGapGrowth} from '../dist/layout/placement.js'
 import {compare, entity, extraction, relationship, sizedNodes} from './engine.mjs'
 
 /**
@@ -159,6 +160,43 @@ test('a first try that must grow to the widest gap stops routing, and the layout
   const quiet = {...routingWork}
   await layoutGraph(await sizedNodes(chain.entities), chain.relationships, {})
   assert.deepEqual({routed: routingWork.routed - quiet.routed, stopped: routingWork.stopped - quiet.stopped}, {routed: 1, stopped: 0})
+})
+
+/** The layout `layoutGraph` gave before tries stopped early: every try routed to the end, the last one kept. */
+async function routedToTheEnd(nodes, edges) {
+  const widest = layerGap + layerGapGrowth
+  let gap = layerGap
+  let laid = await layOut(nodes, edges, {}, gap)
+  for (let attempt = 0; attempt < layerGapAttempts && laid.crowding > 0.5 && gap < widest; attempt++) {
+    gap = Math.min(widest, gap + Math.ceil(laid.crowding / 2) * 2)
+    laid = await layOut(nodes, edges, {}, gap, {...laid.plan, alignment: laid.alignment})
+  }
+  return laid.layout
+}
+
+/**
+ * A try a little too crowded is redone at a gap its final crowding sets, so it routes on until that is known, untangling
+ * the routes that converge on its cards, and stops there, before swapping trunks and unhiding routes. Whichever way a
+ * try stops, the layout is the one routing every try to the end gives.
+ */
+test('a try that is redone stops routing once its crowding is final, and the layout is the same', async () => {
+  for (const [name, stops] of [
+    ['mcp-tools-after', 1],
+    ['terraform-before', 1],
+    ['module-graph-hub-heavy', 1],
+  ]) {
+    const graph = JSON.parse(await readFile(new URL(`graph/fixtures/${name}.json`, renderers), 'utf8'))
+    // Renamed, so the layout runs here rather than coming from the recent layouts other tests left.
+    const renamed = id => `redone:${id}`
+    const entities = graph.entities.map(node => ({...node, id: renamed(node.id)}))
+    const relationships = graph.relationships.map(row => ({...row, id: renamed(row.id), from: renamed(row.from), to: renamed(row.to)}))
+    const nodes = await sizedNodes(entities)
+    const before = {...routingWork}
+    const layout = await layoutGraph(nodes, relationships, {})
+    assert.equal(routingWork.stopped - before.stopped, stops, `${name}: tries stopped early`)
+    assert.equal(routingWork.routed - before.routed, 1, `${name}: tries routed to the end`)
+    assert.deepEqual(layout, await routedToTheEnd(nodes, relationships), name)
+  }
 })
 
 /**

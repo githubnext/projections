@@ -242,7 +242,7 @@ fn extract(cx: &Context) -> Result<Value> {
     let absent = || Ok(projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None));
     if d["inputs"].get("snapshot").is_some() {
         let snapshot = input(d, "snapshot", None)?;
-        if !cx.input_exists(snapshot)? {
+        if !cx.subject_exists(snapshot)? {
             return absent();
         }
         return exported(read_json(root, snapshot)?, SCHEMA);
@@ -250,7 +250,7 @@ fn extract(cx: &Context) -> Result<Value> {
     // The main method, the build and every bean's construction are repository code.
     cx.require_trust()?;
     let relative = input(d, "project", Some("."))?;
-    if !cx.input_exists(relative)? {
+    if !cx.subject_exists(relative)? {
         return absent();
     }
     let project = path(root, relative, false, false)?;

@@ -54,6 +54,16 @@ source, up to five minutes. Proposals also note when TypeScript isn't installed
 or when the repository uses TypeScript 7's native compiler without
 `@typescript/typescript6`.
 
+When a package's sources import another package of the repository whose types
+are build output Git doesn't track (such as `dist/index.d.ts`), the proposal
+needs a build. Building it once in your working tree doesn't change that: every
+other revision a sweep or comparison reads lacks the output too. Declare a
+prepare step that builds it in `.github/projections/environment.json` (see
+[Environments](../../runner/environments.md)), which runs in each revision's
+workspace with `--trust`, or map the package to its sources with
+`compilerOptions.paths`. The need stays listed while the types aren't committed,
+since explore can't tell which packages a prepare step builds.
+
 If Node runs out of memory checking the program, the error reports it. Narrow
 the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
 set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
@@ -93,6 +103,11 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   doesn't bundle a compiler, so run your package manager install (`npm ci`)
   first. Third-party declarations come from your checkout's installed packages,
   while workspace source files always come from the revision being extracted.
+  With `--trust`, a past commit whose JavaScript lockfile differs from your
+  checkout's installs its own packages in a workspace, with scripts disabled, so
+  a package it imports that you no longer install still resolves; if that
+  install fails, it borrows your checkout's and is labelled approximate (see
+  [Node packages a commit installs itself](../../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 Each export becomes an `export` entity (or `type` for interfaces and type
 aliases) with `member` children for public or protected instance and static
@@ -158,11 +173,11 @@ these labelled subpaths as well, and `inputs.entrypoints` accepts them as keys.
 
 <!-- generated: inputs -->
 
-| Input         | Meaning                                           |
-| ------------- | ------------------------------------------------- |
-| `entrypoints` | Source paths or export subpath-to-source map.     |
-| `tsconfig`    | tsconfig.json path.                               |
-| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig. |
+| Input         | Meaning                                                                               |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
+| `tsconfig`    | tsconfig.json path.                                                                   |
+| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig.                                     |
 
 <!-- end generated: inputs -->
 
@@ -258,8 +273,10 @@ for the complete rule list.
   generic instantiations, or conditional, mapped, and template literal types;
   those come back as `unknown`. Function overloads are matched pairwise by
   position.
-- Both revisions in a comparison use the same installed TypeScript compiler, so
-  bumping TypeScript in a PR won't create false diffs. Comparing saved
+- Both revisions in a comparison use the same installed TypeScript compiler
+  while their lockfiles match your checkout's, so bumping TypeScript in a PR
+  won't create false diffs. A commit that installs its own packages uses its own
+  compiler, which can print an unchanged type differently. Comparing saved
   extractions produced by different TypeScript versions can add formatting
   noise, since compiler versions print some types differently.
 - Project references aren't built; the extractor reads their sources instead.

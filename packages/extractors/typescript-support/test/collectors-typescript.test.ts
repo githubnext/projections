@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdir, readFile, rm, symlink, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
+import {execFileSync} from 'node:child_process'
 import {test, type TestContext} from 'node:test'
 import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
@@ -864,6 +865,39 @@ test('a materialized revision reads installed dependencies from the checkout, an
   await symlink(outside, path.join(checkout, 'node_modules/money'), 'dir')
   await assert.rejects(collectTypeScript({...context, checkout}), /symlinks that leave the repository/u)
 })
+test('a workspace reads installed packages from the checkout it names, never packages earlier installs left there', async t => {
+  const context = await fixture(
+    t,
+    {
+      'index.ts': 'import type {Money} from "money"; export function total(rate: Money): Money["amount"] { return rate.amount }',
+      // Left by an earlier install in the workspace: ignored, so the revision doesn't list it.
+      'node_modules/money/package.json': JSON.stringify({name: 'money', types: './index.d.ts'}),
+      'node_modules/money/index.d.ts': 'export interface Money { amount: string }',
+    },
+    'typescript-public-api',
+  )
+  // A workspace lists its files with Git, which ignores the leftover packages.
+  const root = context.input.repository.root
+  execFileSync('git', ['init', '--quiet', '--template='], {cwd: root})
+  await writeFile(path.join(root, '.gitignore'), 'node_modules/\n')
+  const workspace = {...context, input: {...context.input, repository: {...context.input.repository, mode: 'workspace' as const}}}
+  const checkout = path.join(fixtureDirectory, `.checkout-${randomUUID()}`)
+  t.after(() => rm(checkout, {recursive: true, force: true}))
+  await installToolchain(checkout)
+  for (const [file, text] of Object.entries({
+    'node_modules/money/package.json': JSON.stringify({name: 'money', types: './index.d.ts'}),
+    'node_modules/money/index.d.ts': 'export interface Money { amount: number }',
+  })) {
+    await mkdir(path.dirname(path.join(checkout, file)), {recursive: true})
+    await writeFile(path.join(checkout, file), text)
+  }
+  const signature = async () =>
+    (await collectTypeScript({...workspace, checkout})).entities.find(node => node.label === 'total')?.data?.signature
+  assert.equal(await signature(), 'total(rate: Money): number')
+  // Packages the revision lists are its own.
+  await rm(path.join(root, '.gitignore'))
+  assert.equal(await signature(), 'total(rate: Money): string')
+})
 test("inherited library members cite the repository declaration, never the compiler's lib files", async t => {
   const context = await fixture(
     t,
@@ -1009,6 +1043,15 @@ test('composite projects reference unbuilt projects by source, and entry points 
     JSON.stringify({files: [], references: [{path: 'packages/core'}, {path: 'packages/client'}]}),
   )
   assert.deepEqual(await labels({tsconfig: 'tsconfig.json'}), ['@acme/client area', '@acme/client runtime', '@acme/core Shape'])
+  // Several packages in one program: their tsconfigs, and each package's own subpath map, which may name `.` again.
+  const both = ['@acme/client area', '@acme/client runtime', '@acme/core Shape']
+  const tsconfigs = ['packages/core/tsconfig.json', 'packages/client/tsconfig.json']
+  assert.deepEqual(await labels({tsconfigs}), both)
+  assert.deepEqual(
+    await labels({tsconfigs, entrypoints: [{'.': 'packages/core/src/index.ts'}, {'.': 'packages/client/src/index.ts'}]}),
+    both,
+  )
+  await assert.rejects(labels({tsconfigs, entrypoints: [{'.': 7}]}), /\x60inputs\.entrypoints\x60 values must be/u)
 })
 test("a package's own tsconfig selects only that package, even when it includes another's sources", async t => {
   const context = await fixture(

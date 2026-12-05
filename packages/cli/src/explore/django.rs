@@ -1,8 +1,14 @@
 //! `django-schema` proposals need Django: a `models.py` alone is any Python
 //! package's module of that name. The project must have a `manage.py` or a
-//! Python dependency manifest that names Django.
+//! Python dependency manifest that names Django. A proposal's settings module
+//! is the one the project's `manage.py`, `wsgi.py` or `asgi.py` names, when the
+//! extractor can import it from the project's root; otherwise the proposal
+//! needs `inputs.settings` set, never the template's placeholder.
 
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::LazyLock;
 
 const EXTRACTOR: &str = "django-schema";
 
@@ -28,6 +34,58 @@ fn uses_django(root: &Path, files: &[String]) -> bool {
     })
 }
 
+/// Prepares a `django-schema` proposal for the project in the repository at
+/// `root`, whose files are `files`: sets `inputs.settings` to the one settings
+/// module its entry points name, or returns the configuration it needs. Nothing
+/// for any other extractor.
+pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, files: &[String]) -> Vec<Value> {
+    if extractor != EXTRACTOR {
+        return Vec::new();
+    }
+    if let Some(inputs) = definition["inputs"].as_object_mut() {
+        inputs.remove("settings");
+    }
+    let named = settings(&crate::project::directory(root), files);
+    let importable: Vec<&String> = named.iter().filter(|module| importable(module, files)).collect();
+    let message = match (importable.as_slice(), named.len()) {
+        ([module], _) => {
+            definition["inputs"]["settings"] = json!(module);
+            return Vec::new();
+        }
+        ([], 0) => "no manage.py, wsgi.py or asgi.py names a settings module: set inputs.settings to the Django settings module, such as mysite.settings".to_owned(),
+        ([], _) => format!(
+            "the settings module the project names ({}) can't be imported from its root, where the extractor runs: set inputs.settings to the module's path from the root",
+            named.iter().cloned().collect::<Vec<_>>().join(", ")
+        ),
+        (several, _) => format!(
+            "the project names several settings modules ({}): set inputs.settings to the one to read",
+            several.iter().map(|module| module.as_str()).collect::<Vec<_>>().join(", ")
+        ),
+    };
+    vec![json!({"kind": "configuration", "message": message})]
+}
+
+/// The settings modules the project's `manage.py`, `wsgi.py` and `asgi.py` files name for `DJANGO_SETTINGS_MODULE`.
+fn settings(project: &Path, files: &[String]) -> BTreeSet<String> {
+    static NAMED: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r#"DJANGO_SETTINGS_MODULE['"]\s*(?:,|\]\s*=)\s*['"]([A-Za-z_][\w.]*)['"]"#).expect("valid pattern")
+    });
+    files
+        .iter()
+        .filter(|file| matches!(file.rsplit('/').next(), Some("manage.py" | "wsgi.py" | "asgi.py")))
+        .filter_map(|file| read(&project.join(file)))
+        .flat_map(|text| NAMED.captures_iter(&text).map(|found| found[1].to_owned()).collect::<Vec<_>>())
+        .collect()
+}
+
+/// Whether the module `module` is one of `files`: Python imports it from the project's root.
+fn importable(module: &str, files: &[String]) -> bool {
+    let path = module.replace('.', "/");
+    files
+        .iter()
+        .any(|file| *file == format!("{path}.py") || *file == format!("{path}/__init__.py"))
+}
+
 /// Whether `file` (named `name`) declares Python dependencies.
 fn manifest(file: &str, name: &str) -> bool {
     ["pyproject.toml", "setup.py", "setup.cfg", "Pipfile"].contains(&name)
@@ -35,8 +93,12 @@ fn manifest(file: &str, name: &str) -> bool {
         || (file.contains("requirements/") && name.ends_with(".txt"))
 }
 
+/// The start of a regular file, never following a symbolic link: a FIFO or device in the checkout would block discovery.
 fn read(path: &Path) -> Option<String> {
     use std::io::Read;
+    if !std::fs::symlink_metadata(path).ok()?.file_type().is_file() {
+        return None;
+    }
     let mut text = String::new();
     std::fs::File::open(path).ok()?.take(MAX_MANIFEST).read_to_string(&mut text).ok()?;
     Some(text)
@@ -44,8 +106,67 @@ fn read(path: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{excluded, uses_django};
+    use super::{excluded, prepare, uses_django};
+    use serde_json::json;
     use std::fs;
+
+    #[test]
+    fn settings_are_the_module_the_project_names_never_a_placeholder() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        let files = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+        let template = || json!({"id": "django-schema", "extractor": "django-schema", "inputs": {"settings": "app.settings"}});
+        write(
+            "manage.py",
+            "def main():\n    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'shop.settings.dev')\n",
+        );
+        let mut definition = template();
+        let project = files(&["manage.py", "shop/settings/dev.py", "shop/orders/models.py"]);
+        assert!(prepare(&mut definition, "django-schema", root.path(), &project).is_empty());
+        assert_eq!(definition["inputs"], json!({"settings": "shop.settings.dev"}));
+
+        // A module the extractor can't import from the root, or none named, needs setting; the placeholder never stays.
+        let mut definition = template();
+        let needs = prepare(
+            &mut definition,
+            "django-schema",
+            root.path(),
+            &files(&["manage.py", "src/shop/settings/dev.py"]),
+        );
+        assert_eq!(definition["inputs"], json!({}));
+        assert_eq!(needs[0]["kind"], "configuration");
+        assert!(
+            needs[0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("(shop.settings.dev) can't be imported"),
+            "{needs:?}"
+        );
+        let needs = prepare(
+            &mut template(),
+            "django-schema",
+            root.path(),
+            &files(&["requirements.txt", "app/models.py"]),
+        );
+        assert!(needs[0]["message"].as_str().unwrap().starts_with("no manage.py"), "{needs:?}");
+
+        // Several the project can import: it says which.
+        write("asgi.py", "os.environ[\"DJANGO_SETTINGS_MODULE\"] = \"shop.settings.prod\"\n");
+        let several = files(&["asgi.py", "manage.py", "shop/settings/dev.py", "shop/settings/prod.py"]);
+        let needs = prepare(&mut template(), "django-schema", root.path(), &several);
+        assert!(
+            needs[0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("(shop.settings.dev, shop.settings.prod)"),
+            "{needs:?}"
+        );
+        assert!(prepare(&mut template(), "prisma-schema", root.path(), &several).is_empty());
+    }
 
     #[test]
     fn django_needs_a_manage_py_or_a_manifest_that_names_it() {

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import {comparisonModel, extractionModel, layoutGraph, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
 import {matrixView} from '../node_modules/.cache/test/grid.js'
 import {asText, entries, jobData, mergeOrder} from '../node_modules/.cache/test/model.js'
@@ -12,7 +12,7 @@ import {workflowFacts} from '../node_modules/.cache/test/summary.js'
 import {JobCard} from '../node_modules/.cache/test/job.js'
 import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
 import {straighten} from '../node_modules/.cache/test/straighten.js'
-import {changesFirst, paneOrder} from '../node_modules/.cache/test/order.js'
+import {changesFirst} from '../node_modules/.cache/test/order.js'
 import {valueText} from '../node_modules/.cache/test/runs.js'
 
 const engine = createNativeEngine()
@@ -320,232 +320,111 @@ test('a matrix diff says in words which runs and values leave', async () => {
   )
 })
 
-/** A laid-out graph: a trigger over job `a` (the arrow's end at 200, off the trigger's middle), and `b` beside it. */
+/** A point given across then along the layers: the layout runs left to right, so along is `x` and across is `y`. */
+const at = (across, along) => ({x: along, y: across})
+/** A route of points given as `at` takes them. */
+const path = (...points) => points.map(([across, along]) => at(across, along))
+
+/** A laid-out graph: a trigger left of job `a` (the arrow's end at 200, off the trigger's middle), and `b` in its column. */
 function jogging(b) {
-  const points = new Map([['trigger', {x: 300, y: 40}], ['a', {x: 200, y: 200}], ...(b ? [['b', b]] : [])])
+  const points = new Map([['trigger', at(300, 40)], ['a', at(200, 200)], ...(b ? [['b', at(...b)]] : [])])
   const sizes = new Map([
-    ['trigger', {width: 120, height: 60}],
-    ['a', {width: 300, height: 100}],
-    ['b', {width: 120, height: 60}],
+    ['trigger', {width: 60, height: 120}],
+    ['a', {width: 100, height: 300}],
+    ['b', {width: 60, height: 120}],
   ])
-  const route = [
-    {x: 300, y: 70},
-    {x: 300, y: 110},
-    {x: 200, y: 110},
-    {x: 200, y: 150},
-  ]
-  const layout = {
-    points,
-    routes: new Map([['t', route]]),
-    shared: new Set(),
-    junctions: [],
-    blocks: new Map(),
-    wraps: new Map(),
-    width: 500,
-    height: 300,
-  }
+  const route = path([300, 70], [300, 110], [200, 110], [200, 150])
+  const layout = {points, routes: new Map([['t', route]]), shared: new Set(), junctions: [], width: 300, height: 500}
   return {layout, sizes, edges: [{id: 't', from: 'trigger', to: 'a'}]}
 }
 
 test('a card with one arrow slides into line with its other end, and the arrow runs straight', () => {
   const {layout, sizes, edges} = jogging()
   const out = straighten(layout, edges, sizes)
-  assert.deepEqual(out.points.get('trigger'), {x: 200, y: 40})
+  assert.deepEqual(out.points.get('trigger'), at(200, 40))
   assert.deepEqual(
-    out.routes.get('t').map(point => point.x),
+    out.routes.get('t').map(point => point.y),
     [200, 200, 200, 200],
   )
   // Two cards competing for one place: whichever edge comes first in ID order wins, whatever the input order.
-  const competing = jogging({x: 420, y: 40})
-  competing.sizes.set('b', {width: 120, height: 60})
-  competing.layout.routes.set('s', [
-    {x: 420, y: 70},
-    {x: 420, y: 110},
-    {x: 220, y: 110},
-    {x: 220, y: 150},
-  ])
+  const competing = jogging([420, 40])
+  competing.sizes.set('b', {width: 60, height: 120})
+  competing.layout.routes.set('s', path([420, 70], [420, 110], [220, 110], [220, 150]))
   const both = [...competing.edges, {id: 's', from: 'b', to: 'c'}]
   competing.sizes.set('c', {width: 10, height: 10})
-  competing.layout.points.set('c', {x: 220, y: 155})
+  competing.layout.points.set('c', at(220, 155))
   const places = [both, both.toReversed()].map(order => {
     const placed = straighten(competing.layout, order, competing.sizes)
     return [placed.points.get('trigger'), placed.points.get('b')]
   })
   assert.deepEqual(places[0], places[1])
   // The layout is shared: the original is untouched.
-  assert.deepEqual(layout.points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(layout.points.get('trigger'), at(300, 40))
 })
 
-test('a card stays put where sliding would crowd a neighbour in its row or leave the drawing', () => {
-  const crowded = jogging({x: 90, y: 40})
-  for (const {layout, sizes, edges} of [crowded, {...jogging(), layout: {...jogging().layout, width: 250}}]) {
+test('a card stays put where sliding would crowd a neighbour in its column or leave the drawing', () => {
+  const crowded = jogging([90, 40])
+  for (const {layout, sizes, edges} of [crowded, {...jogging(), layout: {...jogging().layout, height: 250}}]) {
     const out = straighten(layout, edges, sizes)
-    assert.deepEqual(out.points.get('trigger'), {x: 300, y: 40})
+    assert.deepEqual(out.points.get('trigger'), at(300, 40))
     assert.equal(out.routes.get('t'), layout.routes.get('t'))
   }
   // A card that has more than one arrow, or an arrow sharing a junction, isn't moved either.
   const shared = jogging()
   shared.layout.shared.add('t')
-  assert.deepEqual(straighten(shared.layout, shared.edges, shared.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(shared.layout, shared.edges, shared.sizes).points.get('trigger'), at(300, 40))
   // An unrelated arrow running down through where the card would go.
   const crossed = jogging()
-  crossed.layout.routes.set('v', [
-    {x: 180, y: 0},
-    {x: 180, y: 20},
-    {x: 180, y: 60},
-    {x: 180, y: 80},
-  ])
+  crossed.layout.routes.set('v', path([180, 0], [180, 20], [180, 60], [180, 80]))
   crossed.edges.push({id: 'v', from: 'x', to: 'y'})
-  assert.deepEqual(straighten(crossed.layout, crossed.edges, crossed.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(crossed.layout, crossed.edges, crossed.sizes).points.get('trigger'), at(300, 40))
   // A card between the two ends that the straight arrow would run through.
-  const between = jogging({x: 200, y: 115})
-  between.sizes.set('b', {width: 40, height: 10})
-  assert.deepEqual(straighten(between.layout, between.edges, between.sizes).points.get('trigger'), {x: 300, y: 40})
+  const between = jogging([200, 115])
+  between.sizes.set('b', {width: 10, height: 40})
+  assert.deepEqual(straighten(between.layout, between.edges, between.sizes).points.get('trigger'), at(300, 40))
   // An arrow crossing the straight one between the cards, and one running along it before turning away.
-  for (const route of [
-    [
-      {x: 150, y: 110},
-      {x: 180, y: 110},
-      {x: 220, y: 110},
-      {x: 250, y: 110},
-    ],
-    [
-      {x: 200, y: 80},
-      {x: 200, y: 110},
-      {x: 230, y: 120},
-      {x: 260, y: 140},
-    ],
-  ]) {
+  for (const route of [path([150, 110], [180, 110], [220, 110], [250, 110]), path([200, 80], [200, 110], [230, 120], [260, 140])]) {
     const along = jogging()
     along.layout.routes.set('w', route)
     along.edges.push({id: 'w', from: 'x', to: 'y'})
-    assert.deepEqual(straighten(along.layout, along.edges, along.sizes).points.get('trigger'), {x: 300, y: 40})
+    assert.deepEqual(straighten(along.layout, along.edges, along.sizes).points.get('trigger'), at(300, 40))
   }
   // An unrelated arrow crossing near the straight one's end, just beyond the card's clearance, also blocks it.
   const unrelated = jogging()
-  unrelated.layout.routes.set('w', [
-    {x: 150, y: 79},
-    {x: 180, y: 79},
-    {x: 220, y: 79},
-    {x: 250, y: 79},
-  ])
+  unrelated.layout.routes.set('w', path([150, 79], [180, 79], [220, 79], [250, 79]))
   unrelated.edges.push({id: 'w', from: 'x', to: 'y'})
-  assert.deepEqual(straighten(unrelated.layout, unrelated.edges, unrelated.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(unrelated.layout, unrelated.edges, unrelated.sizes).points.get('trigger'), at(300, 40))
   // Another arrow meeting the straight one only where both reach job a still lets the trigger slide.
   const meeting = jogging()
-  meeting.layout.routes.set('w', [
-    {x: 120, y: 120},
-    {x: 160, y: 130},
-    {x: 195, y: 140},
-    {x: 200, y: 150},
-  ])
+  meeting.layout.routes.set('w', path([120, 120], [160, 130], [195, 140], [200, 150]))
   meeting.edges.push({id: 'w', from: 'x', to: 'a'})
-  assert.deepEqual(straighten(meeting.layout, meeting.edges, meeting.sizes).points.get('trigger'), {x: 200, y: 40})
-  const forked = jogging({x: 420, y: 200})
+  assert.deepEqual(straighten(meeting.layout, meeting.edges, meeting.sizes).points.get('trigger'), at(200, 40))
+  const forked = jogging([420, 200])
   forked.edges.push({id: 'u', from: 'trigger', to: 'b'})
-  assert.deepEqual(straighten(forked.layout, forked.edges, forked.sizes).points.get('trigger'), {x: 300, y: 40})
+  assert.deepEqual(straighten(forked.layout, forked.edges, forked.sizes).points.get('trigger'), at(300, 40))
 })
 
-test('changed jobs taken out of a block keep its reading order, across its lines', () => {
-  const ids = ['a', 'b', 'c', 'd', 'e', 'f']
-  const row = (id, status) => ({id, before: {id}, after: {id}, status})
-  const rows = ids.map(id => row(id, ['c', 'd'].includes(id) ? 'modified' : 'unchanged'))
-  // Three columns of two lines: c ends the first line and d starts the second, left of it.
-  const points = new Map(ids.map((id, index) => [id, {x: 100 + (index % 3) * 100, y: index < 3 ? 100 : 200}]))
-  const layout = {points, blocks: new Map([['block', {x: 200, y: 150, width: 300, height: 200, members: ids}]])}
-  const sizes = new Map(ids.map(id => [id, {width: 80, height: 80}]))
-  const ordered = changesFirst(layout, rows, sizes)
-  const across = id => ordered.hints.get(id).x
-  assert.ok(across('c') < across('d'), 'c reads before d')
-  assert.ok(across('d') < across('a'), 'the changed jobs come first')
-  assert.deepEqual(ordered.blocks.get('block'), ['a', 'b', 'e', 'f'])
-})
-
-test('the hints keep each layer on one centre line and the layers apart, whatever the jobs’ heights', () => {
+test('the hints keep each layer on one centre line and the layers apart, whatever the jobs’ widths', () => {
   const ids = ['a', 'b', 'c', 'd']
   const rows = ids.map(id => ({id, before: {id}, after: {id}, status: id === 'b' ? 'modified' : 'unchanged'}))
-  // Two jobs of different heights in a layer, and a layer one card below.
+  // Two jobs of different widths in a layer (a column), and a layer one card to the right.
   const points = new Map([
-    ['a', {x: 100, y: 140}],
-    ['b', {x: 300, y: 100}],
-    ['c', {x: 100, y: 300}],
+    ['a', {x: 140, y: 100}],
+    ['b', {x: 100, y: 300}],
+    ['c', {x: 300, y: 100}],
     ['d', {x: 300, y: 300}],
   ])
   const sizes = new Map([
-    ['a', {width: 80, height: 160}],
+    ['a', {width: 160, height: 80}],
     ['b', {width: 80, height: 80}],
     ['c', {width: 80, height: 80}],
     ['d', {width: 80, height: 80}],
   ])
-  const {hints} = changesFirst({points, blocks: new Map()}, rows, sizes)
-  assert.equal(hints.get('a').y, hints.get('b').y)
-  assert.ok(hints.get('b').x < hints.get('a').x, 'the changed job comes first')
-  assert.equal(hints.get('c').y, hints.get('d').y)
-  assert.ok(hints.get('c').y - hints.get('a').y > 100, 'the layers stay apart')
-})
-
-test('a changed job in a block of a wrapped layer stays in the block, which keeps its cell', () => {
-  const ids = ['a', 'b', 'c', 'd', 'e', 'f']
-  const rows = [...ids, 'g', 'h'].map(id => ({id, before: {id}, after: {id}, status: id === 'c' ? 'modified' : 'unchanged'}))
-  // The block takes the first three columns of the first row, g the fourth, and h the second row.
-  const points = new Map([
-    ...ids.map((id, index) => [id, {x: 100 + (index % 3) * 100, y: index < 3 ? 100 : 200}]),
-    ['g', {x: 500, y: 150}],
-    ['h', {x: 100, y: 400}],
-  ])
-  const layout = {
-    points,
-    blocks: new Map([['block', {x: 200, y: 150, width: 300, height: 200, members: ids}]]),
-    wraps: new Map([
-      [
-        'wrap',
-        {
-          cells: new Map([
-            ['block', {row: 0, column: 0}],
-            ['g', {row: 0, column: 3}],
-            ['h', {row: 1, column: 0}],
-          ]),
-          start: 0,
-        },
-      ],
-    ]),
-  }
-  const sizes = new Map([...ids, 'g', 'h'].map(id => [id, {width: 80, height: 80}]))
-  // Nothing to reorder: c keeps its place in the block, and the block its cell.
-  assert.equal(changesFirst(layout, rows, sizes), undefined)
-})
-
-test('side-by-side panes take the union’s wrapped cells, so a job keeps its cell when another leaves', async () => {
-  // A trigger starts seven jobs, each needed by one of five gates (no six alike); After drops job 6, so After alone
-  // would lay its six out in one row.
-  const jobs = Array.from({length: 7}, (_, index) => `pane:job${index}`)
-  const gates = Array.from({length: 5}, (_, index) => `pane:gate${index}`)
-  const row = (id, status) => ({id, before: {id, kind: 'job'}, after: status === 'removed' ? undefined : {id, kind: 'job'}, status})
-  const rows = [row('pane:on', 'unchanged'), ...[...jobs, ...gates].map(id => row(id, id.endsWith('job6') ? 'removed' : 'unchanged'))]
-  const edges = jobs.flatMap((id, index) => [
-    {id: `on->${id}`, from: 'pane:on', to: id, kind: 'triggers'},
-    {id: `${id}->gate`, from: id, to: gates[index % 5], kind: 'precedes'},
-  ])
-  const union = {nodes: rows.map(item => ({id: item.id, kind: 'job'})), edges}
-  const size = {width: 240, height: 120}
-  const laidOut = []
-  for (const present of [rows, rows.filter(item => item.status !== 'removed')]) {
-    const sizes = new Map(present.map(item => [item.id, size]))
-    const nodes = present.map(item => ({id: item.id, kind: 'job', ...size}))
-    const own = edges.filter(edge => sizes.has(edge.from) && sizes.has(edge.to))
-    const order = await paneOrder(union, rows, sizes)
-    assert.ok(order, 'the union of seven jobs wraps')
-    laidOut.push(await layoutGraph(nodes, own, {junctions: false, ...order}))
-  }
-  const [before, after] = laidOut
-  const cells = layout =>
-    new Map([...layout.wraps.values()].flatMap(wrap => [...wrap.cells].map(([id, cell]) => [id, `${cell.row}/${cell.column}`])))
-  assert.equal(cells(before).size, 7)
-  for (const id of jobs.slice(0, 6)) {
-    assert.equal(cells(after).get(id), cells(before).get(id), `${id} keeps its cell`)
-    assert.equal(after.points.get(id).x, before.points.get(id).x, `${id} keeps its column`)
-  }
-  assert.equal(new Set(jobs.slice(0, 6).map(id => Math.round(after.points.get(id).y))).size, 2, 'After keeps two rows')
+  const {hints} = changesFirst({points}, rows, sizes)
+  assert.equal(hints.get('a').x, hints.get('b').x)
+  assert.ok(hints.get('b').y < hints.get('a').y, 'the changed job comes first, at the top')
+  assert.equal(hints.get('c').x, hints.get('d').x)
+  assert.ok(hints.get('c').x - hints.get('a').x > 100, 'the layers stay apart')
 })
 
 test('a matrix value that is an object reads as its keys and values, not JSON', () => {

@@ -3,6 +3,7 @@ import {useCallback, useState, createElement, type ElementType} from 'react'
 import {ChevronsDownUp, ChevronsUpDown} from 'lucide'
 import {foldList, type ChangesScope, type Folded} from '../scope.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
 /**
  * Folds a list for the Changes scope (`foldList`) and keeps which folds the person expanded, until the scope's shown
@@ -35,7 +36,9 @@ export function useFolds<T>(
 /**
  * A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
  * above the opened run, which folds it again. `as` sets its element (`div` by default, `tr` or `li` in tables and lists;
- * a `tr` puts the button in one cell spanning `columns`).
+ * a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold is an item the host sees, and while
+ * closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
+ * filter of one find it.
  */
 export function Fold({
   count,
@@ -45,6 +48,8 @@ export function Fold({
   as: Element = 'div',
   columns,
   className,
+  id,
+  presents,
 }: {
   count: number
   /**
@@ -58,6 +63,10 @@ export function Fold({
   as?: ElementType
   columns?: number
   className?: string
+  /** The fold's own `data-entity-id`, when it presents the items it folds to the host. */
+  id?: string | undefined
+  /** The IDs of the items it folds, presented while it is closed (with `id`). */
+  presents?: readonly string[] | undefined
 }) {
   warnUnchangedNoun(noun)
   const label = `${open ? 'Hide ' : ''}${count.toLocaleString()} unchanged ${noun}`
@@ -68,7 +77,14 @@ export function Fold({
     </button>
   )
   return (
-    <Element className={`pk-fold${className ? ` ${className}` : ''}`} data-fold={open ? 'open' : 'closed'}>
+    <Element
+      className={`pk-fold${className ? ` ${className}` : ''}`}
+      data-fold={open ? 'open' : 'closed'}
+      {...(id === undefined ? {} : {'data-entity-id': id, 'data-projections-action': ''})}
+      {...(id === undefined || open || presents === undefined || presents.length === 0
+        ? {}
+        : {[entityAliasesAttribute]: JSON.stringify(presents)})}
+    >
       {Element === 'tr' ? <td colSpan={columns}>{button}</td> : button}
     </Element>
   )
@@ -78,7 +94,7 @@ export function Fold({
  * The fold's glyph: chevrons pointing apart (Lucide's `chevrons-up-down`), the run opens both ways; open, chevrons
  * pointing together (`chevrons-down-up`).
  */
-function FoldGlyph({open}: {open: boolean}) {
+export function FoldGlyph({open}: {open: boolean}) {
   return (
     <svg
       className="pk-fold-icon"

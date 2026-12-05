@@ -92,6 +92,17 @@ fn highlights_are_the_most_changed() {
         ["b", "a"]
     );
     assert_eq!(bookmark_id(&found[0]), "p-pr-2");
+    // Equal counts keep the newest change first, even when its cell comes last, as a swept one does after reused ones.
+    let changes = vec![change("d", None), change("e", None), change("f", None), change("g", None)];
+    let cells: Vec<Value> = ["e", "f", "g", "d"]
+        .iter()
+        .map(|after| json!({"projection": "p", "before": format!("{after}0"), "after": after, "status": "changed", "changes": 2}))
+        .collect();
+    let found = highlights("p", &changes, &cells, 3).found;
+    assert_eq!(
+        found.iter().map(|highlight| highlight.change.after.as_str()).collect::<Vec<_>>(),
+        ["d", "e", "f"]
+    );
 }
 
 #[test]

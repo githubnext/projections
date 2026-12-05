@@ -17,13 +17,17 @@ export {
   usePaintGate,
   usePaintHold,
   useSelectable,
+  HeldPane,
+  useHeldPane,
   useDiffEmphasis,
 } from './react/shell/frame.js'
 export * from './react/select-control.js'
 export * from './react/components.js'
+export * from './react/absent.js'
 export * from './react/shared-scale.js'
 export * from './react/categories.js'
 export * from './react/chip.js'
+export * from './react/chips.js'
 export * from './react/status-tab.js'
 export * from './react/generated.js'
 export * from './react/diff-components.js'

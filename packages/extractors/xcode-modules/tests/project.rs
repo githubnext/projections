@@ -22,7 +22,7 @@ fn extract(inputs: Value) -> Value {
     let root = fixture();
     let files = repository_files(&root).unwrap();
     let definition = json!({"id": "xcode", "extractor": "xcode-modules", "inputs": inputs});
-    collect(&testing::context(&root, definition).with_files(files)).unwrap()
+    testing::extract(&testing::context(&root, definition).with_files(files), collect).unwrap()
 }
 
 fn find<'a>(items: &'a Value, predicate: impl Fn(&Value) -> bool, what: &str) -> &'a Value {

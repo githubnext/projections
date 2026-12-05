@@ -358,6 +358,137 @@
       }
     },
     {
+      "id": "long-identifiers",
+      "title": "Long identifiers",
+      "description": "Long camelCase and `::` names, member lists of long identifiers, and long kinds with an Inferred note: lines break only between words, and a kind line drops its note before it cuts the kind, at its end.",
+      "renderer": "graph",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "gateway",
+            "kind": "service",
+            "label": "ApiGateway"
+          },
+          {
+            "id": "coordinator",
+            "kind": "ApplicationServiceRegistrationDependency",
+            "label": "OrderFulfillmentCoordinatorService",
+            "confidence": "inferred",
+            "data": {
+              "exports": ["handleIncomingPaymentAuthorizationRequest", "reconcileSettlementBatchWithLedger", "publishOrderFulfillmentEvent"]
+            }
+          },
+          {
+            "id": "ledger",
+            "kind": "InfrastructureMessageQueueSubscription",
+            "label": "Payments::Ledger::ReconciliationEntryProcessor",
+            "confidence": "inferred",
+            "data": {
+              "consumers": ["SettlementReconciliationWorker", "LedgerSnapshotExporter"]
+            }
+          },
+          {
+            "id": "store",
+            "kind": "database",
+            "label": "order_fulfillment_events_partitioned_by_region"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "gateway->coordinator",
+            "kind": "calls",
+            "from": "gateway",
+            "to": "coordinator"
+          },
+          {
+            "id": "coordinator->ledger",
+            "kind": "calls",
+            "from": "coordinator",
+            "to": "ledger"
+          },
+          {
+            "id": "coordinator->store",
+            "kind": "writes",
+            "from": "coordinator",
+            "to": "store"
+          }
+        ]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "gateway",
+            "kind": "service",
+            "label": "ApiGateway"
+          },
+          {
+            "id": "coordinator",
+            "kind": "ApplicationServiceRegistrationDependency",
+            "label": "OrderFulfillmentCoordinatorService",
+            "confidence": "inferred",
+            "data": {
+              "exports": [
+                "handleIncomingPaymentAuthorizationRequest",
+                "publishOrderFulfillmentEvent",
+                "computeCrossBorderSettlementFeeSchedule",
+                "Payments::Ledger::ReconciliationEntry"
+              ]
+            }
+          },
+          {
+            "id": "ledger",
+            "kind": "InfrastructureMessageQueueSubscription",
+            "label": "Payments::Ledger::ReconciliationEntryProcessor",
+            "confidence": "inferred",
+            "data": {
+              "consumers": ["SettlementReconciliationWorker", "LedgerSnapshotExporter", "CrossBorderSettlementFeeCalculator"]
+            }
+          },
+          {
+            "id": "store",
+            "kind": "database",
+            "label": "order_fulfillment_events_partitioned_by_region"
+          },
+          {
+            "id": "fees",
+            "kind": "ApplicationServiceRegistrationDependency",
+            "label": "CrossBorderSettlementFeeScheduleCalculator",
+            "confidence": "inferred"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "gateway->coordinator",
+            "kind": "calls",
+            "from": "gateway",
+            "to": "coordinator"
+          },
+          {
+            "id": "coordinator->ledger",
+            "kind": "calls",
+            "from": "coordinator",
+            "to": "ledger"
+          },
+          {
+            "id": "coordinator->store",
+            "kind": "writes",
+            "from": "coordinator",
+            "to": "store"
+          },
+          {
+            "id": "coordinator->fees",
+            "kind": "calls",
+            "from": "coordinator",
+            "to": "fees"
+          }
+        ]
+      }
+    },
+    {
       "id": "feature-flags",
       "title": "Feature flags",
       "description": "Identity arrives with passkeys, which payments co-owns: each team sits over the flag it owns, and passkeys takes its two owners at separate ports.",

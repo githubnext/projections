@@ -2,14 +2,17 @@ import {useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, type ChangeClassification} from '@githubnext/projections-renderer-kit'
-import {Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
+import {BreakableText, Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
 import {dataChanges} from './model.js'
 import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Segment, type Side, type Token} from './signature.js'
 
 type Tone = Exclude<ChangeClassification, 'unchanged'>
 const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
 
-/** One signature line; a diff's added or removed line carries a `+` or `−` marker in its gutter. */
+/**
+ * One signature line; a diff's added or removed line carries a `+` or `−` marker in its gutter. It wraps only between
+ * words and separators (the kit's `BreakableText`), never inside a name.
+ */
 function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?: boolean; children: ReactNode}) {
   const mark = signed && tone ? toneMarks[tone] : undefined
   return (
@@ -19,7 +22,7 @@ function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?
           {mark}
         </span>
       )}
-      {children}
+      {typeof children === 'string' ? <BreakableText text={children} /> : children}
     </pre>
   )
 }
@@ -27,21 +30,31 @@ function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?
 /** A revision's runs, marking the ones the other revision lacks. */
 function Marked({tokens}: {tokens: Token[]}) {
   return keyed(tokens, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token]) =>
-    token.changed ? <mark key={key}>{token.text}</mark> : <span key={key}>{token.text}</span>,
+    token.changed ? (
+      <mark key={key}>
+        <BreakableText text={token.text} />
+      </mark>
+    ) : (
+      <span key={key}>
+        <BreakableText text={token.text} />
+      </span>
+    ),
   )
 }
 
 const segmentElement = (segment: Segment, index: number) =>
   segment.kind === 'removed' ? (
     <del key={index} data-change-hue="removed">
-      {segment.text}
+      <BreakableText text={segment.text} />
     </del>
   ) : segment.kind === 'added' ? (
     <ins key={index} data-change-hue="added">
-      {segment.text}
+      <BreakableText text={segment.text} />
     </ins>
   ) : (
-    <span key={index}>{segment.text}</span>
+    <span key={index}>
+      <BreakableText text={segment.text} />
+    </span>
   )
 
 /**
@@ -131,7 +144,7 @@ function FieldChange({before, after, code}: {before: string | undefined; after: 
       {before !== undefined && (
         <del className="pk-value-mark" data-change-hue="removed">
           <span className="sr-only">was </span>
-          <span {...label}>{before}</span>
+          <span {...label}>{code ? <BreakableText text={before} /> : before}</span>
         </del>
       )}
       {before !== undefined && after !== undefined && (
@@ -142,7 +155,7 @@ function FieldChange({before, after, code}: {before: string | undefined; after: 
       {after !== undefined && (
         <ins className="pk-value-mark" data-change-hue="added">
           <span className="sr-only">{before !== undefined ? ', now ' : 'now '}</span>
-          <span {...label}>{after}</span>
+          <span {...label}>{code ? <BreakableText text={after} /> : after}</span>
         </ins>
       )}
     </span>

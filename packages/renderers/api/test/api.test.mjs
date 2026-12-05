@@ -209,28 +209,31 @@ test('the diff renders every change with its status footer and signature diff, a
   assert.equal(statusOf(rows.added), 'Added')
   assert.match(
     rows.added,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span>added\(\): void/u,
+    /class="api-signature pk-label added" data-change-hue="added" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span><span class="pk-breakable">added\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.legacy), 'Removed')
   assert.match(
     rows.legacy,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span>legacy\(\): void/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span><span class="pk-breakable">legacy\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.greet), 'Modified')
   assert.match(
     rows.greet,
-    /<pre class="api-signature pk-label" data-projections-identifier=""><span>greet\(<\/span><ins data-change-hue="added">name: string<\/ins><span>\): string<\/span><\/pre>/u,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span><span class="pk-breakable">greet\(<\/span><\/span><ins data-change-hue="added"><span class="pk-breakable">name: <span class="pk-wbr"><\/span>string<\/span><\/ins><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span><\/pre>/u,
   )
   assert.match(rows.greet, /Signature changed from “greet\(\): string” to “greet\(name: string\): string”/u)
   // A rewritten signature splits into a removed line above an added one.
   assert.match(
     rows.parse,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*>parse\(text: string\): Node<\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*>tokenize\(input: Buffer\): Token\[\]<\/pre>/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-identifier="">.*>parse\(text: <span class="pk-wbr"><\/span>string\): <span class="pk-wbr"><\/span>Node<\/span><\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-identifier="">.*>tokenize\(input:<\/span> <span class="pk-wbr"><\/span>Buffer\): <span class="pk-wbr"><\/span>Token\[\]<\/span><\/pre>/u,
   )
   assert.ok(!rows.stable.includes('pk-status') && !rows.stable.includes('<del') && !rows.stable.includes('<ins'))
   // The unchanged row still reserves its footer, so every row has the same rhythm.
   assert.ok(rows.stable.endsWith(footer))
-  assert.match(rows.stable, /<pre class="api-signature pk-label" data-projections-identifier="">stable\(\): void<\/pre>/u)
+  assert.match(
+    rows.stable,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span class="pk-breakable">stable\(\): <span class="pk-wbr"><\/span>void<\/span><\/pre>/u,
+  )
 })
 
 test('a renamed declaration shows its previous label and its renamed signature', async () => {
@@ -242,7 +245,10 @@ test('a renamed declaration shows its previous label and its renamed signature',
     rows.getJson,
     /Previously <\/span><span data-projections-identifier="" class="pk-identifier pk-truncate" title="fetchJson"><del>fetchJson<\/del><\/span>/u,
   )
-  assert.match(rows.getJson, /<del data-change-hue="removed">fetchJson<\/del><ins data-change-hue="added">getJson<\/ins>/u)
+  assert.match(
+    rows.getJson,
+    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<\/span><\/ins>/u,
+  )
   // Side-by-side, the before pane names it as the before revision did, under its row ID.
   assert.match(rowsOf(render(props(model, {progress: 0, highlighting: 0}))).getJson, />fetchJson<\/button>/u)
 })
@@ -287,7 +293,10 @@ function member(name) {
 test('a nested declaration is named as code spells it, not by its encoded ID', async () => {
   const model = await comparison(member('headers'), member('headers'))
   const html = render(props(model, {diff: true}))
-  assert.match(html, /<code class="semantic-id"[^>]*>Response\.headers<\/code>/u)
+  assert.match(
+    html,
+    /<code class="semantic-id"[^>]*><span class="pk-breakable">Response\.<span class="pk-wbr"><\/span>headers<\/span><\/code>/u,
+  )
   assert.doesNotMatch(plain(html), /%3A/u)
   // A top-level declaration's name is its label, so no second line repeats it.
   assert.equal(html.match(/class="semantic-id"/gu).length, 1)
@@ -372,11 +381,11 @@ test("side-by-side panes list each revision; with highlighting each marks its si
   // A changed signature is in the modified hue in both panes, with no sign: each its side's own, marking what it adds.
   assert.match(
     start.greet,
-    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span>greet\(<\/span><span>\): string<\/span>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier=""><span><span class="pk-breakable">greet\(<\/span><\/span><span><span class="pk-breakable">\): <span class="pk-wbr"><\/span>string<\/span><\/span>/u,
   )
   assert.match(
     end.greet,
-    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier="">.*<mark>name: string<\/mark>/u,
+    /class="api-signature pk-label modified" data-change-hue="modified" data-projections-identifier="">.*<mark><span class="pk-breakable">name: <span class="pk-wbr"><\/span>string<\/span><\/mark>/u,
   )
   assert.ok(![start.greet, end.greet, start.legacy, end.added].some(row => row.includes('api-line-mark')), 'a pane draws no sign')
   assert.ok(!start.parse.includes('<mark'), 'a rewrite is not marked run by run')
@@ -434,13 +443,13 @@ test('a classified diff keeps its notices, lists breaking changes first and stat
   // The rules name and notices are prose with inline code too.
   assert.match(
     markup,
-    /<p class="api-compatibility-notice">One revision lacks <code class="pk-code" data-projections-identifier="">data.contract<\/code>.<\/p>/u,
+    /<p class="api-compatibility-notice">One revision lacks <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">data.<span class="pk-wbr"><\/span>contract<\/span><\/code>.<\/p>/u,
   )
   assert.ok(!markup.includes('`'), 'no code marker is ever shown')
   assert.equal(compatibilityOfRow(rows.added), 'Additive')
   assert.match(
     rows.parse,
-    /<p class="api-compatibility-reason" data-compatibility="breaking" style="visibility:visible;opacity:1" aria-hidden="false">Binary and source: Parameter <code class="pk-code" data-projections-identifier="">text<\/code> no longer accepts <code class="pk-code" data-projections-identifier="">string<\/code><\/p>/u,
+    /<p class="api-compatibility-reason" data-compatibility="breaking" style="visibility:visible;opacity:1" aria-hidden="false">Binary and source: Parameter <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">text<\/span><\/code> no longer accepts <code class="pk-code" data-projections-identifier=""><span class="pk-breakable">string<\/span><\/code><\/p>/u,
   )
   // Change status keeps its own fixed cell before the compatibility.
   assert.match(

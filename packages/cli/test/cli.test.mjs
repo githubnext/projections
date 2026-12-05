@@ -151,6 +151,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'xcode-modules',
       'nuget-dependencies',
       'terraform-infrastructure',
+      'terraform-modules',
       'azure-what-if',
       'github-actions-jobs',
       'github-agentic-workflows',

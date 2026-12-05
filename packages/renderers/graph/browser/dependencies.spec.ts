@@ -308,7 +308,18 @@ test('the first paint the renderer acknowledges is drawn at its final fit', asyn
     const document = page.frames().find(frame => frame !== page.mainFrame())!
     const scale = () => document.evaluate(() => globalThis.document.querySelector('svg.graph')?.getAttribute('data-scale'))
     const acknowledged = await scale()
-    await page.waitForTimeout(300)
+    // Ten painted frames later, a late refit would have landed.
+    await document.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          let frames = 10
+          const paint = () => {
+            if (--frames > 0) requestAnimationFrame(paint)
+            else resolve()
+          }
+          requestAnimationFrame(paint)
+        }),
+    )
     expect(await scale(), `run ${run}`).toBe(acknowledged)
   }
 })

@@ -67,10 +67,11 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   Otherwise it reads each package's `package.json` `exports` field (including
   subpaths, conditions prioritizing `types`, and wildcards), falling back to
   `types` and `typings` if `exports` is absent. Subpaths exporting only data or
-  styles (like `./package.json`) are skipped. Unbuilt output targets such as
-  `dist/index.d.mts` map back to source files via `outDir` (or `declarationDir`)
-  and `rootDir`, or `typesVersions`. When nothing maps a target, set
-  `entrypoints` to the source files.
+  styles (like `./package.json`) are skipped. See
+  [Export conditions](#export-conditions) for how conditions become entries.
+  Unbuilt output targets such as `dist/index.d.mts` map back to source files via
+  `outDir` (or `declarationDir`) and `rootDir`, or `typesVersions`. When nothing
+  maps a target, set `entrypoints` to the source files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
   a list). Without one, each entry point is checked under the nearest
   `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
@@ -112,6 +113,41 @@ unresolved types reaching a signature, fail extraction rather than emitting
 `any`. Errors elsewhere, like a test whose dependency isn't installed, don't
 affect the API's types. Extraction still succeeds, printing a warning and
 listing them in its limitations.
+
+### Export conditions
+
+Format conditions (`import`, `require`, `module`, `module-sync`, and `default`)
+and type conditions (`types` and `types@<range>`) never create entries of their
+own: their sources are combined under the subpath, with `types` taking
+precedence where present. Any other condition, such as `react-server`, `node`,
+or `browser`, gets its own entry when it resolves to a different source file
+than the default, labelled with the condition, for example
+`./query (react-server)`. Nested conditions are listed in order, as in
+`. (react-server, node)`. A condition that resolves to the same source as the
+default (or as the condition enclosing it) adds nothing, and when every
+condition of a subpath resolves to the same sources they form its one entry.
+Because TypeScript takes the first matching condition whose target resolves, a
+condition listed after a `types` or `default` that always resolves (a path, or
+conditions with a `types` or `default` of their own) is never reached and adds
+nothing, and neither do the conditions nested in it. A `types` or `default`
+whose nested conditions can all fail to match falls through to the conditions
+after it, which then count.
+
+```json
+{
+  "exports": {
+    "./query": {
+      "react-server": "./dist/query/server.js",
+      "default": "./dist/query/index.js"
+    }
+  }
+}
+```
+
+This package has two entries, `./query` from `src/query/index.ts` and
+`./query (react-server)` from `src/query/server.ts`, so the API that server
+components import is compared too. When explore names entry points, it names
+these labelled subpaths as well, and `inputs.entrypoints` accepts them as keys.
 
 ## Options
 
@@ -222,8 +258,9 @@ for the complete rule list.
   extractions produced by different TypeScript versions can add formatting
   noise, since compiler versions print some types differently.
 - Project references aren't built; the extractor reads their sources instead.
-- Conflicting definitions for the same export across export conditions fail
-  rather than arbitrarily picking one—give them distinct subpaths instead.
+- Conflicting definitions for the same export across format conditions (an
+  `import` and a `require` source) fail rather than arbitrarily picking one—give
+  them distinct subpaths instead.
 - Yarn Plug'n'Play has no `node_modules` directory; set
   `nodeLinker: node-modules` to use this extractor.
 

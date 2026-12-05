@@ -624,6 +624,73 @@ test('conditional exports with conflicting class members fail rather than droppi
   )
   await assert.rejects(collectTypeScript(context), /Conflicting public exports/u)
 })
+test('an environment condition reaching a different source is its own entry, labelled with the condition', async t => {
+  const options = {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler', outDir: 'dist', rootDir: 'src'}
+  const labels = async (exports: Json): Promise<string[]> =>
+    (
+      await collectTypeScript(
+        await fixture(
+          t,
+          {
+            'package.json': JSON.stringify({name: 'library', type: 'module', exports}),
+            'tsconfig.json': JSON.stringify({compilerOptions: options, include: ['src']}),
+            'src/index.ts': 'export function create(): string { return "client"; }\nexport const shared = 1;',
+            'src/server.ts': 'export function create(): number { return 1; }',
+            'src/query/index.ts': 'export const query = 1;',
+            'src/query/server.ts': 'export const serverQuery = 2;',
+          },
+          'typescript-public-api',
+        ),
+      )
+    ).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.label}`)
+      .toSorted()
+  // Nested format conditions under `react-server`, as bundlers emit them, and a subpath of its own.
+  const dual = (stem: string): Record<string, Json> => ({
+    import: {types: `./dist/${stem}.d.mts`, default: `./dist/${stem}.mjs`},
+    require: {types: `./dist/${stem}.d.cts`, default: `./dist/${stem}.cjs`},
+  })
+  assert.deepEqual(
+    await labels({
+      '.': {'react-server': dual('server'), ...dual('index')},
+      './query': {'react-server': './dist/query/server.js', default: './dist/query/index.js'},
+    }),
+    ['. (react-server) create', '. create', '. shared', './query (react-server) serverQuery', './query query'],
+  )
+  // Conditions reaching the default's source, or listed after `types` or `default` where TypeScript never reaches
+  // them, add nothing.
+  const unlabelled = ['. create', '. shared']
+  assert.deepEqual(await labels({'.': {'react-server': './dist/index.js', node: dual('index'), default: './dist/index.js'}}), unlabelled)
+  assert.deepEqual(
+    await labels({'.': {types: './dist/index.d.ts', 'react-server': './dist/server.js', default: './dist/index.js'}}),
+    unlabelled,
+  )
+  assert.deepEqual(await labels({'.': {default: './dist/index.js', 'react-server': './dist/server.js'}}), unlabelled)
+  // That includes the format conditions after them, and the conditions nested in those, whose sources needn't exist.
+  assert.deepEqual(
+    await labels({'.': {default: './dist/index.js', import: {'react-server': './dist/missing.js', default: './dist/index.js'}}}),
+    unlabelled,
+  )
+  // A `default` that can match nothing falls through to the conditions after it.
+  assert.deepEqual(await labels({'.': {default: {'react-server': './dist/server.js'}, browser: './dist/index.js'}}), [
+    '. (browser) create',
+    '. (browser) shared',
+    '. (react-server) create',
+  ])
+  // Conditions that all reach one source, without a default, are the subpath's one entry.
+  assert.deepEqual(await labels({'.': {node: './dist/index.js', browser: {types: './dist/index.d.ts'}}}), unlabelled)
+  // A nested condition reaching its enclosing condition's source is that condition's entry.
+  assert.deepEqual(
+    await labels({'.': {'react-server': {node: './dist/server.js', default: './dist/server.js'}, default: './dist/index.js'}}),
+    ['. (react-server) create', '. create', '. shared'],
+  )
+  // A nested condition reaching a source of its own is labelled with every condition on the way.
+  assert.deepEqual(
+    await labels({'.': {'react-server': {node: './dist/query/server.js', default: './dist/server.js'}, default: './dist/index.js'}}),
+    ['. (react-server) create', '. (react-server, node) serverQuery', '. create', '. shared'],
+  )
+})
 test('tsconfig programs honor JSONC, extends, excludes and checker path aliases', async t => {
   const context = await fixture(
     t,

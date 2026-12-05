@@ -1,7 +1,7 @@
 import {useEffect, useMemo, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
+import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {changeMark, statusParts} from '@githubnext/projections-renderer-kit'
 import {
   ChangeFooter,
@@ -14,11 +14,20 @@ import {
   type RendererProps,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
-import {changesFirst, comparisonRows, declarationLimit, limitEntries, limitScope, qualifiedNames, revisionRows} from './model.js'
+import {
+  changesFirst,
+  comparisonNames,
+  comparisonRows,
+  declarationLimit,
+  declarationNoun,
+  limitEntries,
+  limitScope,
+  revisionRows,
+} from './model.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
-import {DiffSignature, RevisionSignature} from './signature-view.js'
+import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
 
 /** Offered when the comparison is classified: list only its breaking changes. */
@@ -185,7 +194,15 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit), [folded.entries])
   // In scope but past the limit, or opened beyond it: what the notice counts as not drawn.
   const total = shownScope ? folded.entries.filter(entry => entry.type === 'item').length + (scopeTotal - rows.length) : all.length
-  const names = useMemo(() => ({before: qualifiedNames(model.before), after: qualifiedNames(model.after)}), [model])
+  const names = useMemo(() => comparisonNames(model), [model])
+  // The definition's words for its kinds, as the summary bar counts them (`presentation.kinds.<kind>.noun`).
+  const kinds = (init.projection as RendererProjection | undefined)?.kinds
+  const noun = (items: readonly EntityChange<Entity>[], count: number) =>
+    declarationNoun(
+      items.flatMap(row => row[side] ?? row.after ?? row.before ?? []),
+      kinds,
+      count,
+    )
   // One status cell width for every row, from the longest change status this comparison can show.
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
   const style = compatibility ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
@@ -193,7 +210,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style}>
       <div className="api-panel pk-frame" data-projections-content="">
         {compatibility && <CompatibilityNotices compatibility={compatibility} />}
-        <Notice shown={drawn} total={total} noun="declarations" />
+        <Notice shown={drawn} total={total} noun={noun(all, total)} />
         {/* Folded wholly (a pane whose declarations are all context elsewhere), a pane still lists its folds. */}
         {!(shownScope ? all.length : rows.length) ? (
           breakingOnly ? (
@@ -211,7 +228,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                   <Fold
                     key={`fold:${entry.key}`}
                     count={entry.items.length}
-                    noun="declarations"
+                    noun={noun(entry.items, entry.items.length)}
                     open={entry.open}
                     onToggle={() => (entry.open ? collapse : expand)(entry.key)}
                   />
@@ -229,6 +246,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                     emphasis={emphasisOf(row)}
                   >
                     <DiffSignature row={row} />
+                    <DataChanges row={row} emphasis={emphasisOf(row)} />
                   </Declaration>
                 )
               }

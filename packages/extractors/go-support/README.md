@@ -11,16 +11,18 @@ JSON output.
 
 ```rust
 let patterns = projections_extractor_go_support::patterns(definition)?;
+// Runs in `inputs.module` (see `module(definition)`), default the repository root.
 let output = projections_extractor_go_support::run_helper(cx, "<mode>", patterns)?;
 ```
 
 ## Inputs
 
-| Key            | Meaning                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `patterns`     | Go package pattern array, default `["./..."]`, interpreted from the repository root. Flags are rejected.                  |
-| `goPath`       | Go executable, default `go`. An absolute override also adds its directory to the helper's PATH for the `go list` it runs. |
-| `goHelperPath` | Optional already-built helper executable, bypassing `go run`.                                                             |
+| Key            | Meaning                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module`       | The module's directory (holding `go.mod`), relative to the repository root; default the root. It must stay inside the repository, without `..` or symlinks; the helper loads it. |
+| `patterns`     | Go package pattern array, default `["./..."]`, interpreted from the module directory. Flags are rejected.                                                                        |
+| `goPath`       | Go executable, default `go`. An absolute override also adds its directory to the helper's PATH for the `go list` it runs.                                                        |
+| `goHelperPath` | Optional already-built helper executable, bypassing `go run`.                                                                                                                    |
 
 Running the helper requires `--trust`.
 
@@ -32,8 +34,8 @@ Running the helper requires `--trust`.
 - Nothing else. The `helper/` module uses only the Go standard library (no
   `go.sum`, no vendored modules), and Projections ships its source with the
   executable (`helpers/go`). It runs
-  `go run -mod=mod . <mode> -dir <repository> <patterns...>` from the helper
-  module, so building the helper needs no network access or module cache.
+  `go run -mod=mod . <mode> -dir <module directory> <patterns...>` from the
+  helper module, so building the helper needs no network access or module cache.
 
 Go uses **your existing caches**: the `GOMODCACHE` and `GOCACHE` granted through
 `execution.environment`, otherwise those `go env GOMODCACHE` and

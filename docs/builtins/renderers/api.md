@@ -81,7 +81,12 @@ scrubbing between two lists would just pop rows in and out.
   removed runs and underline added runs inline, and heavily rewritten signatures
   split into a removed line above an added line. Relabelled declarations strike
   through the old label before the new one, and changed qualified names show
-  `old → new`.
+  `old → new`. When two declarations share a name in either revision, both
+  revisions show the declaration's ID so it doesn't look like a rename. Under
+  its signature, a modified declaration lists other changed `data` fields with
+  the old value struck through before the new one. Fields like `description`
+  always appear; `contract` facts (such as `contract.attributes`) appear when
+  the signature itself didn't change.
 - **Side by side** lists each revision's declarations in its own pane and order.
   When change highlighting is on, each pane marks its own side with the status
   and a `−` (Before) or `+` (After) line for modified signatures, highlighting
@@ -92,8 +97,10 @@ the layout, and removed and added runs use strikethrough and underline rather
 than relying on color alone. Turning highlighting off removes change colors and
 status words while keeping the markers and runs intact.
 
-The **summary bar** totals every declaration regardless of kind into one figure
-(`36 declarations +10 −1 ~6`).
+The **summary bar** totals every declaration into one count, regardless of kind
+(`36 declarations +10 −1 ~6`). A definition's `presentation.kinds.<kind>.noun`
+labels that kind's count instead (`157 tools`), and folds and notices use the
+same noun when all their declarations share it.
 
 **With the `api-compatibility` comparator file**, each change also gets a
 compatibility level:

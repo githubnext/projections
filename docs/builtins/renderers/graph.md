@@ -45,6 +45,7 @@ Built-in extractors that use it by default:
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
+| [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
 | [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
@@ -131,12 +132,16 @@ component** to expand all boundaries at once.
 
 Draws cloud resources following the
 [infrastructure model](../../models/infrastructure-model.md) used by
-[`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+[`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+[`terraform-modules`](../extractors/terraform-modules.md) and
 [`azure-what-if`](../extractors/azure-what-if.md). Each card's kind line shows
 its resource type (`aws_db_instance`, `virtualNetworks/subnets`, or
 `data.<type>` for data sources), and its label shows the resource name. Modules,
 resource groups, and parent resources with containment-only relationships (such
-as a virtual network around its subnets) render as boundaries.
+as a virtual network around its subnets) render as boundaries. An extraction of
+what configuration declares rather than a plan (`metadata.planned: false`, as
+`terraform-modules` writes) keeps the plain change words (Added, Removed,
+Modified) and states no plan in the summary bar.
 
 Changes use planned-action icons and labels directly on each card—**Create**,
 **Destroy**, **Replace** (**Replace, create first** when the replacement is
@@ -394,7 +399,8 @@ inside the `invoicing` module along with its new dependencies.
   [`workspace-dependencies`](../extractors/workspace-dependencies.md),
   [`cargo-dependencies`](../extractors/cargo-dependencies.md), and
   [`nuget-dependencies`](../extractors/nuget-dependencies.md) (`dependencies`);
-  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+  [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);
   [`github-actions-jobs`](../extractors/github-actions-jobs.md) (`dag`); and
   [`scip-file-references`](../extractors/scip-file-references.md) (`graph`).

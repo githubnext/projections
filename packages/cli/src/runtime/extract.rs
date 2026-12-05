@@ -249,7 +249,7 @@ impl Runner {
         let node = (custom && argv.first().is_some_and(|program| program == "node"))
             .then(|| self.node_module())
             .flatten();
-        let timeout = definition["execution"]["timeoutMs"].as_u64().unwrap_or(30_000);
+        let timeout = timeout_ms(definition);
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
                 engine,
@@ -403,6 +403,19 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
 /// The longest `execution.timeoutMs` a definition may set.
 pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
 
+/// How long an extractor may run when neither its definition nor its built-in
+/// extractor says otherwise.
+const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+
+/// How long a definition's extractor may run: its `execution.timeoutMs`, else
+/// its built-in extractor's own default, else [`DEFAULT_TIMEOUT_MS`].
+fn timeout_ms(definition: &Value) -> u64 {
+    definition["execution"]["timeoutMs"]
+        .as_u64()
+        .or_else(|| definition["extractor"].as_str().and_then(extractors::default_timeout_ms))
+        .unwrap_or(DEFAULT_TIMEOUT_MS)
+}
+
 /// The determinism class that applies to a definition: a custom extractor's
 /// declared class (default `environmental`); a built-in's declared class, or a
 /// less reproducible one the definition declares.
@@ -474,4 +487,20 @@ fn record_generations(store: &crate::generation_store::GenerationStore, placemen
         document = artifact::validate_extraction(&document)?;
     }
     Ok(document)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extractors_run_for_their_definitions_timeout_else_their_own_default() {
+        let spring = json!({"id":"beans","extractor":"spring-di"});
+        assert_eq!(timeout_ms(&spring), 180_000);
+        let mut shorter = spring.clone();
+        shorter["execution"] = json!({"timeoutMs": 45_000});
+        assert_eq!(timeout_ms(&shorter), 45_000);
+        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 30_000);
+        assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+    }
 }

@@ -197,22 +197,27 @@ adopt.
    lists the projections whose built-in extractors apply here, each with its
    `basis` (the files that suggested it, such as `prisma/schema.prisma`).
    Nothing runs.
-2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json`,
+2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json-lines`,
    runs each candidate, and every projection already defined, on the last 20
    changes into this branch (its first-parent commits, each merge or squash
    one change; `--last N`), with the working
-   tree's definitions. The tool summarizes it per projection; the command's
-   result lists the `changes` (pull request `number`, `title`, `before`,
-   `after`), each projection's row (`status` `ready`; `trust` when it runs
+   tree's definitions. The tool summarizes it per projection. The command
+   writes a JSON line as each part finishes, so read its output as it comes:
+   a large repository's sweep can take many minutes, and if it's stopped, the
+   lines already written still hold what it finished (ignore a last line
+   that doesn't end in a newline: it was cut off). Each line has a `type`:
+   `start` lists the `changes` (pull request `number`, `title`, `before`,
+   `after`); `cell` is one projection on one change (`status` `changed`,
+   `unchanged` or `failed`, with `changes`, `steps` and `counts` by kind; a
+   failed cell marked `skipped` was never extracted); `projection` is a
+   candidate once it has finished (`status` `ready`; `trust` when it runs
    repository code and needs `--trust`: ask before passing it; or `timedOut`
    when its extraction timed out on 3 consecutive revisions, so the sweep
-   skipped the rest and says how many in `skipped`), and a cell per
-   projection and change (`status` `changed`, `unchanged` or `failed`, with
-   `changes`, `steps` and `counts` by kind; a failed cell marked `skipped`
-   was never extracted). A timed-out projection isn't quiet: it showed
-   nothing because it never finished, so raise its `execution.timeoutMs` or
-   leave it out. Ready rows come best first,
-   each with its `signal`: `rare` (changed on a quarter of the changes or
+   skipped the rest and says how many in `skipped`); and the last, `summary`,
+   is the whole result, as `--json` prints it, with ready rows best first. A
+   timed-out projection isn't quiet: it showed nothing because it never
+   finished, so raise its `execution.timeoutMs` or leave it out. Each ready
+   row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never), `unknown` (fewer than four changes swept),
    `partial` (failed on some changes, so not judged) or `failed` (failed on

@@ -581,6 +581,7 @@ export type {
   CliPullRequest,
   CliScreenshot,
   CliSweep,
+  CliSweepLine,
   CliValidation,
   CliView,
   CliWorkspaceClean,

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {Fact, Facts, Field, Fields, ValueChange, ValueList, ValueMark} from '../dist/react.js'
+import {Chip, EntityCard, Fact, Facts, Field, Fields, HeldPane, ValueChange, ValueList, ValueMark} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const html = element => renderToStaticMarkup(element)
@@ -99,4 +99,66 @@ test('one value marks its own change, or is the value alone', () => {
     html(createElement(ValueMark, {change: 'removed', sign: false, emphasis: 0.2}, 'a')),
     '<del class="pk-value-mark" data-change="removed" style="--emphasis:0.2"><span class="sr-only">Removed: </span>a</del>',
   )
+})
+
+test("a held pane shows each value as its side has it, in its change's hue, with no sign and nothing struck through", () => {
+  const inPane = (pane, element) => html(createElement(HeldPane, {value: pane}, element))
+  const items = [
+    {key: 'a', label: 'checkout@v5'},
+    {key: 'b', label: 'setup-node@v5', change: 'added'},
+    {key: 'c', label: 'cache@v3', change: 'removed'},
+    {key: 'd', label: 'upload@v4', was: 'upload@v3', change: 'modified'},
+  ]
+  const before = inPane('before', createElement(ValueList, {label: 'Steps', items}))
+  const after = inPane('after', createElement(ValueList, {label: 'Steps', items}))
+  for (const markup of [before, after]) assert.doesNotMatch(markup, /<del|<ins|pk-value-sign|→/u)
+  // Before marks its removal and the change, After its addition and the change: each value as its side has it.
+  assert.equal(plain(before), 'checkout@v5setup-node@v5Removed: cache@v3Modified: upload@v3')
+  assert.equal(plain(after), 'checkout@v5Added: setup-node@v5cache@v3Modified: upload@v4')
+  assert.match(after, /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span>upload@v4<\/span>/u)
+  assert.equal(
+    inPane('before', createElement(ValueMark, {change: 'removed', sign: true}, 'a')),
+    '<span class="pk-value-mark" data-change="removed"><span class="sr-only">Removed: </span>a</span>',
+  )
+  assert.equal(inPane('after', createElement(ValueMark, {change: 'removed'}, 'a')), 'a')
+  assert.equal(
+    plain(inPane('before', createElement(Fact, {label: 'Container', change: 'removed'}, 'node:22'))),
+    'Removed: Containernode:22',
+  )
+  // A changed value shows its side's value only, in the modified hue; a side without one shows nothing.
+  const text = inPane('before', createElement(ValueChange, {before: '8.x', after: '10.x', variant: 'text'}))
+  assert.match(text, /<span class="pk-value-mark" data-change="modified">/u)
+  assert.equal(plain(text), 'Modified: 8.x')
+  assert.match(
+    inPane('after', createElement(ValueChange, {before: '8.x', after: '10.x'})),
+    /<span class="pk-change-pill" data-change="modified">/u,
+  )
+  assert.equal(inPane('before', createElement(ValueChange, {after: '10.x'})), '')
+  const chip = inPane('before', createElement(Chip, {label: 'gone', change: 'removed', sign: true}))
+  assert.match(chip, /data-change="removed" data-chip-change="removed" data-pane="before"/u)
+  assert.doesNotMatch(chip, /pk-chip-sign/u)
+  assert.doesNotMatch(inPane('before', createElement(Chip, {label: 'new', change: 'added'})), /data-change/u)
+})
+
+test('a changed card is a change region in every mode: the diff, a transition and its side of a held pane', () => {
+  const card = (change, pane, emphasis = 1) =>
+    html(
+      createElement(
+        HeldPane,
+        {value: pane},
+        createElement(EntityCard, {id: 'job', label: 'job', selected: false, onSelect: () => undefined, change, emphasis}),
+      ),
+    )
+  const added = {status: 'added'}
+  assert.match(
+    card(added, 'after'),
+    /class="pk-entity-card pk-frame pk-region" data-entity-id="job"[^>]* data-status="added" data-change="added"/u,
+  )
+  // A transition's card is the same region, at its step's emphasis: none at an endpoint, so it reads plain there.
+  assert.match(card(added, undefined, 0), /class="pk-entity-card pk-frame pk-region"[^>]* data-change="added" style="--emphasis:0"/u)
+  // A pane never marks the other side's change, and an unchanged card is no region.
+  const opening = markup => /^<li[^>]*>/u.exec(markup)[0]
+  assert.doesNotMatch(opening(card({status: 'removed'}, 'after')), /pk-region|data-change/u)
+  assert.doesNotMatch(opening(card({status: 'unchanged'}, 'after')), /pk-region|data-change/u)
+  assert.match(card({status: 'modified'}, 'before'), /data-change="modified"/u)
 })

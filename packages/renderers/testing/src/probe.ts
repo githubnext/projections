@@ -11,6 +11,7 @@ import {
   unremovedDashes,
   offCentreLabels,
   offPixelChildren,
+  paneMarks,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -76,6 +77,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   lines: () => hiddenLines(),
   routes: () => linkRoutes(),
   craft: () => craft(),
+  paneMarks: () => paneMarks(),
 }
 
 addEventListener('message', event => {

@@ -2,21 +2,17 @@
 // arrive, leave or change, marked inline in their change's hue rather than each drawn as a pill (`ValueList`).
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {paneChange, statusLabels, type ChangeClassification, type Pane} from '../emphasis.js'
+import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
 import {Chip, Chips} from './chip.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
-const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
+/** The element a change is set in outside a held pane: struck through (`del`) when it leaves, `ins` when it arrives. */
+const markTags: Partial<Record<ChangeClassification, 'del' | 'ins'>> = {removed: 'del', added: 'ins'}
 
-/**
- * The element a changed value is set in: in the diff and a transition, `del` (struck through) when it leaves and `ins`
- * when it arrives; in a held pane, which shows one revision, plain text in its change's hue.
- */
-const markTag = (change: ChangeClassification, pane: Pane | undefined) =>
-  pane === undefined && change === 'removed' ? 'del' : pane === undefined && change === 'added' ? 'ins' : 'span'
+const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
 const emphasisStyle = (emphasis: number | undefined) =>
   emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
@@ -69,7 +65,8 @@ export function Fact({
   const pane = useHeldPane()
   const shown = paneChange(change, pane)
   const changed = shown !== 'unchanged'
-  const Label = markTag(shown, pane)
+  // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
+  const Label = markTags[pane ? 'unchanged' : shown] ?? 'span'
   return (
     <div className="pk-fact" style={emphasisStyle(emphasis)}>
       <dt className="pk-type-label">
@@ -263,7 +260,8 @@ export function ValueMark({
   const pane = useHeldPane()
   const shown = paneChange(change, pane)
   if (shown === 'unchanged') return <>{children}</>
-  const Tag = markTag(shown, pane)
+  // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
+  const Tag = markTags[pane ? 'unchanged' : shown] ?? 'span'
   return (
     <Tag className="pk-value-mark" data-change={shown} style={emphasisStyle(emphasis)}>
       <span className="sr-only">{statusLabels[shown]}: </span>

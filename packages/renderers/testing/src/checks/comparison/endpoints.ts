@@ -1,15 +1,18 @@
-// The checks of a comparison's endpoints: neutral at progress 0 and 1, with no status text.
-import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
+// The checks of a comparison's endpoints: neutral at progress 0 and 1, with no status text. Only an animated
+// transition has endpoints: a side-by-side or swipe pane is a static comparison of its revision, which marks its side's
+// changes (see `pane-marks`).
+import {Skip, limit, samples, label, type Checks} from '../support.js'
 import {acrossRevisions, difference, looks} from './support.js'
 import {statusWords} from './status.js'
 import {scaleFailures} from './scales.js'
 
+const withoutAnimation =
+  'The renderer has no animated mode, so no endpoints: its side-by-side and swipe panes are static comparisons, which mark their changes (pane-marks).'
+
 export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints'> = {
   async 'neutral-endpoints'(driver, subject, {modes}) {
     if (subject.mode !== 'comparison') throw new Skip('Single extractions have no endpoints.')
-    if (!modes.some(mode => progressModes.includes(mode))) {
-      throw new Skip('The renderer presents comparisons only in diff mode, which has no endpoints.')
-    }
+    if (!modes.includes('animated')) throw new Skip(withoutAnimation)
     const failures: string[] = []
     let compared = 0
     // Categorical colours may be ranked over both revisions; what matters is that each keeps one colour.
@@ -58,9 +61,7 @@ export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints
 
   async 'quiet-endpoints'(driver, subject, {modes}) {
     if (subject.mode !== 'comparison') throw new Skip('Single extractions have no endpoints.')
-    if (!modes.some(mode => progressModes.includes(mode))) {
-      throw new Skip('The renderer presents comparisons only in diff mode, which has no endpoints.')
-    }
+    if (!modes.includes('animated')) throw new Skip(withoutAnimation)
     const failures: string[] = []
     for (const progress of [0, 1]) {
       await driver.load(subject, {progress})

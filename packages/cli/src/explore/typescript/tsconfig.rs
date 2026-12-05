@@ -27,7 +27,7 @@ pub(super) struct Tsconfig {
 }
 
 /// `text` without comments and trailing commas, parsed: tsconfig files are JSON with both.
-pub(super) fn jsonc(text: &str) -> Option<Value> {
+pub(crate) fn jsonc(text: &str) -> Option<Value> {
     let mut plain = String::with_capacity(text.len());
     let mut characters = text.chars().peekable();
     let mut string = false;
@@ -101,7 +101,7 @@ impl Tsconfig {
     }
 
     fn read_at(project: &Path, path: &str, depth: usize) -> Option<Self> {
-        let value = jsonc(&std::fs::read_to_string(project.join(path)).ok()?)?;
+        let value = jsonc(&super::json_text(&project.join(path))?)?;
         let directory = parent(path);
         let resolve = |items: Vec<String>| items.iter().filter_map(|item| join(directory, item)).collect::<Vec<_>>();
         let mut config = Self::default();

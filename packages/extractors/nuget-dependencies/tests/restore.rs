@@ -141,3 +141,51 @@ fn restoring_needs_trust_and_a_revision_without_projects_has_no_packages() {
     assert_eq!(extraction["entities"], json!([]));
     assert!(runs.lock().unwrap().is_empty(), "nothing runs without a project");
 }
+
+#[test]
+fn a_project_that_needs_a_missing_workload_is_skipped_with_a_limitation() {
+    let fixture = Fixture::new("workload");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Mobile/Mobile.csproj", "<Project />");
+    let context = |root: &Path| {
+        testing::trusted(root, definition(json!({}))).with_tools(|call| {
+            let stdout = match call.argv[1].as_str() {
+                "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+                "restore" if call.argv[2].ends_with("Mobile.csproj") => {
+                    // As `dotnet restore` reports it, with the checkout's paths around it.
+                    anyhow::bail!(
+                        "dotnet exited with exit status: 1: {0} : error NETSDK1147: To build this project, the following workloads must be installed: maui-android [{0}]",
+                        call.argv[2]
+                    )
+                }
+                "restore" => {
+                    let output = call
+                        .argv
+                        .iter()
+                        .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                        .unwrap();
+                    fs::create_dir_all(output)?;
+                    fs::copy(ASSETS, Path::new(output).join("project.assets.json"))?;
+                    String::new()
+                }
+                other => panic!("Unexpected dotnet {other}"),
+            };
+            Ok(Output {
+                stdout,
+                stderr: String::new(),
+            })
+        })
+    };
+    let extraction = collect(&context(&fixture.0)).unwrap();
+    assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
+    assert_eq!(
+        extraction["metadata"]["limitations"][2],
+        "Skipped src/Mobile/Mobile.csproj (NETSDK1147: To build this project, the following workloads must be installed: maui-android): it needs a .NET workload this installation lacks."
+    );
+    // With nothing left to restore, the extraction fails rather than showing an empty graph.
+    let mobile = Fixture::new("workload-only");
+    mobile.put("src/Mobile/Mobile.csproj", "<Project />");
+    let error = format!("{:#}", collect(&context(&mobile.0)).unwrap_err());
+    assert!(error.contains("Every project needs a .NET workload"), "{error}");
+    assert!(error.contains("maui-android"), "{error}");
+}

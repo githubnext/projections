@@ -9,14 +9,17 @@ use anyhow::{Context, Result};
 pub use named::adoptable;
 use serde_json::{Value, json};
 use std::path::Path;
+pub(crate) use typescript::tsconfig::jsonc;
 
 mod authored;
 mod django;
 mod dotnet;
+mod efcore;
 mod evidence;
 mod go;
 mod ids;
 mod named;
+mod needs;
 mod nestjs;
 mod rust;
 mod spring;
@@ -125,8 +128,12 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         prefix => path.strip_prefix(&format!("{prefix}/")).unwrap_or(path).to_owned(),
     };
     let listed: Vec<String> = listed.iter().map(project).collect();
-    let marked: std::collections::BTreeSet<String> = marked.iter().map(project).collect();
+    let vendored: std::collections::BTreeSet<String> = marked.vendored.iter().map(project).collect();
+    let marked: std::collections::BTreeSet<String> = marked.all().iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
+    // A built-in's subject may be generated (a schema dump, a lockfile, a migration snapshot), so detection skips only
+    // vendored files; a projection of the whole repository, and the rest of discovery, skip generated ones too.
+    let subjects: Vec<String> = listed.iter().filter(|file| !vendored.contains(*file)).cloned().collect();
     let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
     let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
@@ -143,7 +150,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .map(|pattern| Ok((pattern.as_str().unwrap_or_default(), glob(pattern.as_str().unwrap_or_default())?)))
             .collect::<Result<Vec<_>>>()?;
         // Every file any pattern matches, each under the first pattern that matched.
-        let matched: Vec<(&str, &String)> = files
+        let matched: Vec<(&str, &String)> = vendored::detectable(generic(&patterns), &files, &subjects)
             .iter()
             .filter_map(|file| {
                 matchers
@@ -153,6 +160,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             })
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
         };
@@ -168,7 +176,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(per_file(descriptor, input, &matched, &authored));
             continue;
         }
-        if let Some(found) = dotnet::candidates(descriptor, &matched, &files, &authored)
+        if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
             .or_else(|| go::candidates(descriptor, &matched, &authored))
         {
@@ -208,6 +216,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    needs::toolchains(root, &mut specific);
     Ok(specific)
 }
 

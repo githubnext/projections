@@ -72,7 +72,17 @@ export const stepChecks: Pick<Checks, 'step-holds' | 'highlight-scope'> = {
       for (const [key, sample] of on) {
         const neutral = off.get(key)
         // A unit may show its parts' emphasis (a card tinting the zone of a changed part).
-        if (!neutral || looks(neutral) === looks(sample) || allowed.has(sample.id) || sample.parts.some(part => allowed.has(part))) continue
+        // A card presenting a changed item (`data-entity-aliases`) may show its emphasis too.
+        const presents = (sample.aliases ?? []).some(alias => allowed.has(alias))
+        if (
+          !neutral ||
+          looks(neutral) === looks(sample) ||
+          allowed.has(sample.id) ||
+          sample.parts.some(part => allowed.has(part)) ||
+          presents
+        ) {
+          continue
+        }
         const step = stepOf(sample.id)
         failures.push(
           `After step ${index + 1} of ${ordered.length}, "${key}" is emphasized, but ${step < 0 ? (varied.has(sample.id) ? 'it varied only within tolerance, so it is unchanged' : 'no step changes it') : `step ${step + 1} changes it`}.`,

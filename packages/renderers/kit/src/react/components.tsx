@@ -357,15 +357,16 @@ export function EmptyDomain({title = 'No visible entities', children}: {title?: 
 }
 
 /**
- * A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), pointing
- * to search and the host's table for the rest. Renders nothing when everything is shown.
+ * A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), then
+ * `children` when given (which items it kept and what it left out), pointing to search and the host's table for the
+ * rest. Renders nothing when everything is shown.
  */
-export function Notice({shown, total, noun}: {shown: number; total: number; noun: string}) {
+export function Notice({shown, total, noun, children}: {shown: number; total: number; noun: string; children?: ReactNode}) {
   if (total <= shown) return null
   return (
     <p className="graph-notice" role="status">
-      Showing {shown.toLocaleString()} of {total.toLocaleString()} {noun}. Search to narrow this view, or use the host's table for the
-      complete model.
+      Showing {shown.toLocaleString()} of {total.toLocaleString()} {noun}. {children === undefined ? null : <>{children} </>}Search to
+      narrow this view, or use the host's table for the complete model.
     </p>
   )
 }

@@ -137,7 +137,7 @@ mod tests {
         ];
         let (root, mut listed) = repository(&files);
         listed.sort();
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
         let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
         assert_eq!(ids, [EXTRACTOR, "typescript-public-api-lost"]);
         let group = &found[0];
@@ -170,7 +170,7 @@ mod tests {
         files.push(("packages/other/src/main.ts", "export const other = 1;"));
         let (root, mut listed) = repository(&files);
         listed.sort();
-        let found = super::super::candidates(root.path(), &descriptor(), &listed, &[], "**/tsconfig.json", 3);
+        let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[], "**/tsconfig.json", 3);
         assert_eq!(
             found[0]["definition"]["inputs"],
             json!({"tsconfigs": ["packages/other/tsconfig.json", "packages/plain/tsconfig.json"]})
@@ -183,7 +183,7 @@ mod tests {
             json!({"tsconfigs": ["packages/plain/tsconfig.json"]}),
         ] {
             let adopted = json!({"id": "plain", "extractor": EXTRACTOR, "inputs": inputs});
-            let found = super::super::candidates(root.path(), &descriptor(), &listed, &[&adopted], "**/tsconfig.json", 3);
+            let found = super::super::candidates(root.path(), &descriptor(), &listed, &listed, &[&adopted], "**/tsconfig.json", 3);
             let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
             assert_eq!(
                 ids,

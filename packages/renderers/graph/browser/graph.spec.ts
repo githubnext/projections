@@ -1,6 +1,7 @@
 import {expect, test} from '@playwright/test'
-import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
-import {featureFlags, fileReflow, layeredWaves, wideFanOut} from '../../kit/browser/fixtures.js'
+import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {openStage} from '@githubnext/projections-renderer-testing/playwright'
+import {featureFlags, fileReflow, layeredWaves, massRemoval, wideFanOut} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
 
@@ -11,6 +12,7 @@ scrubSuite([
   featureFlags(),
   wideFanOut(),
   wideFanOut('graph-horizontal'),
+  massRemoval(),
 ])
 selectionSuite(fileReflow('graph'), 'file:src/api.ts')
 statusSuite(fileReflow('graph'))
@@ -280,4 +282,36 @@ test('a wide fan-out wraps into a block whose relationships enter and leave its 
     expect(new Set(out.map(link => link.d)).size).toBe(1)
     expect(into.every(link => link.toBlock !== undefined) && out.every(link => link.fromBlock !== undefined)).toBe(true)
   }
+})
+
+test('16 reports removed together fold into one card that presents them to the host and opens in place', async ({page}) => {
+  const fold = 'pk-mass:removed:report:'
+  for (const comparisonMode of ['animated', 'diff'] as const) {
+    const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/mass-removal', comparisonMode, progress: 0})
+    const card = renderer.frame.locator(`.graph-node[data-entity-id="${fold}"]`)
+    await expect(card).toHaveCount(1)
+    await expect(card).toHaveAttribute('aria-label', 'Show 16 reports removed')
+    await expect(card).toHaveAttribute('aria-expanded', 'false')
+    await expect(renderer.frame.locator('.graph-node[data-entity-id^="report:"]')).toHaveCount(0)
+    const aliases: unknown = JSON.parse((await card.getAttribute('data-entity-aliases')) ?? '[]')
+    expect(aliases).toEqual(expect.arrayContaining(['report:refunds', 'report:refunds->postgres', 'reporting->report:refunds']))
+    // The host's selection and hover of a folded report find the card.
+    await renderer.select('report:refunds')
+    await expect(card).toHaveClass(/\bselected\b/u)
+    await expect(card).toHaveAttribute('data-projections-ring-selected', /.*/u)
+    await renderer.select(null)
+    await renderer.hover('report:refunds')
+    await expect(card).toHaveAttribute('data-projections-ring-hover', /.*/u)
+    await renderer.hover(null)
+    // Activating it opens the reports in place and selects nothing; again folds them.
+    await card.click()
+    await expect(renderer.frame.locator('.graph-node[data-entity-id^="report:"]')).toHaveCount(16)
+    await expect(card).toHaveAttribute('aria-expanded', 'true')
+    expect((await renderer.state()).selections).toEqual([])
+    await card.click()
+    await expect(renderer.frame.locator('.graph-node[data-entity-id^="report:"]')).toHaveCount(0)
+  }
+  // `--entity` on a folded report opens on its card.
+  const focused = await openStage(page, harnessInspector(), {scenario: 'graph/mass-removal', progress: 0, focus: {id: 'report:refunds'}})
+  await expect(focused.frame.locator(`.graph-node[data-entity-id="${fold}"]`)).toBeInViewport()
 })

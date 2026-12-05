@@ -209,6 +209,27 @@
 .pk .pk-entity-card:is([data-status='renamed'], [data-status='moved'], [data-status='unchanged']) {
   --change: var(--violet);
 }
+/*
+ * A fold of a dozen or more cards removed (or added) together (`GridFoldCard`): a card in their style whose button,
+ * the fold's glyph beside its count, opens them in place.
+ */
+.pk .pk-mass-fold .pk-mass-fold-button {
+  align-self: stretch;
+  padding-bottom: var(--projections-space-2);
+}
+.pk .pk-mass-fold .pk-entity-card-top {
+  align-items: center;
+}
+.pk .pk-mass-fold .pk-fold-icon {
+  color: var(--muted);
+}
+/* A run of unchanged cards folded into a band across the grid (`GridBand`); a card a fold takes keeps its place, hidden. */
+.pk .pk-card-grid > .pk-grid-band {
+  grid-column: 1 / -1;
+}
+.pk .pk-card-grid > [hidden] {
+  display: none;
+}
 /* Hover, keyboard focus and selection rings are the renderer SDK's, on the card's own element. */
 .pk .pk-entity-card-select {
   display: flex;

@@ -507,3 +507,133 @@ fn a_sparse_workspace_holds_only_the_scope() {
     assert_eq!(fs::read_to_string(root.join("api/schema.txt")).unwrap(), "v1");
     assert!(!root.join("src.txt").exists());
 }
+
+/// Whether npm runs here; the Node install tests need it.
+fn npm() -> bool {
+    Command::new("npm")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+/// Turns `repository`'s probe into a Node extractor of an npm project at
+/// `version`, whose lockfile is in sync with its manifest unless `broken`.
+/// Its `preinstall` script would leave `script-ran` behind.
+fn node_project(repository: &Repository, version: &str, broken: bool) {
+    let path = repository.path();
+    fs::write(path.join(".gitignore"), "deps/\nnode_modules/\n").unwrap();
+    fs::write(
+        path.join(".projections/probe.mjs"),
+        format!(
+            "import {{readFileSync, writeFileSync}} from 'node:fs'\n\
+             writeFileSync(process.env.PROBE, readFileSync(0))\n\
+             process.stdout.write({EXTRACTION:?})\n"
+        ),
+    )
+    .unwrap();
+    fs::write(
+        path.join(".projections/probe.json"),
+        serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["node",".projections/probe.mjs"]},
+            "execution":{"environment":["PROBE"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut manifest = json!({"name":"probe","version":version,
+        "scripts":{"preinstall":"node -e \"require('fs').writeFileSync('script-ran', '')\""}});
+    if broken {
+        manifest["dependencies"] = json!({"local": "file:local"});
+    }
+    fs::write(path.join("package.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
+    fs::write(
+        path.join("package-lock.json"),
+        serde_json::to_vec(&json!({"name":"probe","version":version,"lockfileVersion":3,"requires":true,
+            "packages":{"":{"name":"probe","version":version}}}))
+        .unwrap(),
+    )
+    .unwrap();
+}
+
+/// A runner with its own npm home, so installs share no cache with the machine's.
+fn node_runner(repository: &Repository, home: &Path) -> Runner {
+    repository
+        .runner(true)
+        .with_workspace(Some(Strategy::Worktree))
+        .with_variables(BTreeMap::from([
+            (
+                "PROBE".to_owned(),
+                repository.requests.path().join("request.json").to_string_lossy().into_owned(),
+            ),
+            ("HOME".to_owned(), home.to_string_lossy().into_owned()),
+        ]))
+}
+
+fn limitations(document: &Value) -> String {
+    document["provenance"]["limitations"].to_string()
+}
+
+#[test]
+fn a_node_extractor_installs_a_commit_whose_lockfile_differs_with_scripts_disabled() {
+    if !npm() {
+        eprintln!("skipped: npm is not on PATH");
+        return;
+    }
+    let repository = Repository::new(INSTALL, false);
+    let home = tempfile::tempdir().unwrap();
+    node_project(&repository, "1.0.0", false);
+    let old = commit(repository.path());
+    node_project(&repository, "2.0.0", false);
+    let same = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "third").unwrap();
+    commit(repository.path());
+    let runner = node_runner(&repository, home.path());
+    let checkout = json!(projections_extractor_sdk::canonical(repository.path()).unwrap());
+
+    // The old commit's lockfile differs: its workspace installs it, without running its scripts.
+    let document = runner.show("probe", &old, None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "exact", "{document}");
+    assert_eq!(execution["prepared"][0]["id"], "node-install", "{execution}");
+    let request = repository.request();
+    assert_eq!(request["repository"]["checkout"], request["repository"]["root"]);
+    let root = PathBuf::from(request["repository"]["root"].as_str().unwrap());
+    assert!(!root.join("script-ran").exists());
+    assert!(limitations(&document).contains("npm ci --ignore-scripts"), "{document}");
+    // Again: the workspace's install is current, so nothing runs.
+    let installed = projections_cli::workspaces::list(&runner).unwrap()[0]["prepared"].clone();
+    runner.show("probe", &old, None).unwrap();
+    assert_eq!(projections_cli::workspaces::list(&runner).unwrap()[0]["prepared"], installed);
+
+    // A commit whose lockfile matches the working tree's borrows its installation.
+    let document = runner.show("probe", &same, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
+    assert!(document["provenance"]["execution"]["prepared"].as_array().is_none_or(Vec::is_empty));
+    assert_eq!(repository.request()["repository"]["checkout"], checkout);
+}
+
+#[test]
+fn a_failed_node_install_is_a_limitation_and_borrows_the_working_trees_packages() {
+    if !npm() {
+        eprintln!("skipped: npm is not on PATH");
+        return;
+    }
+    let repository = Repository::new(INSTALL, false);
+    let home = tempfile::tempdir().unwrap();
+    // npm ci refuses a lockfile out of sync with its manifest, before reaching any registry.
+    node_project(&repository, "1.0.0", true);
+    let broken = commit(repository.path());
+    node_project(&repository, "2.0.0", false);
+    commit(repository.path());
+    let runner = node_runner(&repository, home.path());
+    let document = runner.show("probe", &broken, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate");
+    let limitations = limitations(&document);
+    assert!(
+        limitations.contains("installing its own Node packages failed") && limitations.contains("Prepare step node-install"),
+        "{limitations}"
+    );
+    assert_eq!(
+        repository.request()["repository"]["checkout"],
+        json!(projections_extractor_sdk::canonical(repository.path()).unwrap())
+    );
+}

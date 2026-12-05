@@ -2,6 +2,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldLines, formatValue, leafChanges, type FieldLine} from '@githubnext/projections-renderer-kit'
+import {compactNumbers} from './numbers.js'
 
 const isRecord = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -21,7 +22,8 @@ export function fieldWords(field: string): string {
 /**
  * A modified card's data changes in the diff, leaving out the fields in `shown`, which the card draws and marks itself
  * (its size, `40K → 48K`, and its badges, labels, highlights and tags, gained and lost). Each field is named in plain
- * words (`test tokens`), and numbers of a thousand or more read compactly in `locale` (`12K → 14K`). Fields holding
+ * words (`test tokens`), and numbers of a thousand or more read compactly in `locale` (`12K → 14K`), as precisely as it
+ * takes to tell the two apart (`1.8T → 1.83T`). Fields holding
  * objects are too bulky for a card: the first two are named (`capability modules changed`), any more counted in one
  * line after them (`2 more fields changed`), and the host's details show them. A list of strings, numbers or booleans
  * shows the members it gained and lost; another list that changed in one or two places shows each place by its path
@@ -30,8 +32,13 @@ export function fieldWords(field: string): string {
 export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] = [], locale?: string): FieldLine[] {
   const lines = fieldLines(row, {exclude: shown})
   const bulky = (line: FieldLine) => [row.before, row.after].some(side => isRecord(side?.data?.[line.key]))
-  const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1})
-  const number = (text: string) => (/^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000 ? compact.format(Number(text)) : text)
+  // A number of a thousand or more reads compactly, as precisely as it takes to tell its two values apart.
+  const large = (text: string) => /^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000
+  const numbers = (line: FieldLine) => {
+    const compact = compactNumbers([line.before, line.after].filter(large).map(Number), locale)
+    const number = (text: string) => (large(text) ? compact(Number(text)) : text)
+    return {before: number(line.before), after: number(line.after)}
+  }
   const places = (line: FieldLine) => {
     // A list of strings, numbers or booleans shows the members it gained and lost instead (see `listMembers`).
     if (line.members) return undefined
@@ -46,7 +53,7 @@ export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] 
     .flatMap((line): FieldLine[] => {
       const changed = places(line)
       if (changed) return changed.map(change => ({key: change.key, before: formatValue(change.before), after: formatValue(change.after)}))
-      return [{...line, key: fieldWords(line.key), before: number(line.before), after: number(line.after), prose: true}]
+      return [{...line, key: fieldWords(line.key), ...numbers(line), prose: true}]
     })
   const objects = lines.filter(bulky)
   const named = objects.slice(0, objects.length > namedBulky ? namedBulky - 1 : namedBulky)

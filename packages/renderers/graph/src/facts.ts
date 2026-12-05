@@ -14,6 +14,7 @@ import {
   type RendererLegend,
 } from '@githubnext/projections-renderer-kit'
 import {badgeValues, colorValue, iconValue, numberValue, pointerField, textValue} from './facts/fields.js'
+import {compactNumbers} from './facts/numbers.js'
 
 export * from './facts/fields.js'
 export * from './facts/controls.js'
@@ -59,6 +60,22 @@ export interface CardFacts {
   legend: RendererLegend | undefined
 }
 
+/**
+ * How each card writes its size field's number: compactly (`12K`), and for an item whose number changed, as precisely
+ * as it takes to tell its two values apart (`1.8T → 1.83T`), both revisions alike.
+ */
+function sizeFormats(model: ComparisonModel, field: string, locale: string | undefined) {
+  const plain = compactNumbers([], locale)
+  const changed = new Map<string, (value: number) => string>()
+  for (const {before, after} of model.entities) {
+    const values = [before && numberValue(before, field), after && numberValue(after, field)]
+    if (!before || !after || values[0] === undefined || values[1] === undefined || values[0] === values[1]) continue
+    const format = compactNumbers([values[0], values[1]], locale)
+    changed.set(before.id, format).set(after.id, format)
+  }
+  return (entity: Entity) => changed.get(entity.id) ?? plain
+}
+
 /** The card fact control values (pointers or `none`) a document's cards are drawn with. */
 export interface CardFactOptions {
   badges: string
@@ -83,7 +100,7 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
   const subtitleField = pointerField(options.subtitle ?? 'none')
   const iconField = pointerField(options.icon ?? 'none')
   const sizeField = pointerField(options.sizeBy ?? 'none')
-  const compact = new Intl.NumberFormat(options.locale, {notation: 'compact', maximumFractionDigits: 1})
+  const compact = sizeField === undefined ? undefined : sizeFormats(model, sizeField, options.locale)
   const colorBy = options.colorBy === 'kind' || pointerField(options.colorBy) !== undefined ? options.colorBy : undefined
   const palette = factPalette(model, colorBy, options.kinds, options.colorMode)
   const field = colorBy && colorBy !== 'kind' ? pointerField(colorBy) : undefined
@@ -110,12 +127,12 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
     ...(badgeParts.length ? {badges: (entity: Entity) => badgeParts.flatMap(part => part(entity))} : {}),
     ...(subtitleField === undefined ? {} : {subtitle: (entity: Entity) => textValue(entity, subtitleField)}),
     ...(iconField === undefined ? {} : {icon: (entity: Entity) => iconValue(entity, iconField)}),
-    ...(sizeField === undefined
+    ...(compact === undefined || sizeField === undefined
       ? {}
       : {
           detail: (entity: Entity) => {
             const value = numberValue(entity, sizeField)
-            return value === undefined ? undefined : compact.format(value)
+            return value === undefined ? undefined : compact(entity)(value)
           },
         }),
     ...(colorBy && palette

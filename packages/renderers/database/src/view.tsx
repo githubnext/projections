@@ -8,6 +8,7 @@ import {
   useFrameSizing,
   useOpeningFloor,
   useStageHeightCap,
+  useMassFolds,
   useStageZoom,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
@@ -25,6 +26,7 @@ import type {SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
 import {morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
+import {FoldAliases} from './mass-folds.js'
 
 /** How long cards, rows and links move to a new layout of the schema. */
 const moveMs = 320
@@ -68,7 +70,23 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
   return [shown, move !== undefined]
 }
 
-export function DatabaseRenderer(props: RendererProps<typeof accepts>) {
+/**
+ * A dozen or more tables (or other siblings) removed or added together fold into one card that counts them and opens in
+ * place (`useMassFolds`), so a comparison that drops a whole schema stays one frame a host can draw.
+ */
+export function DatabaseRenderer(given: RendererProps<typeof accepts>) {
+  // Folds stay open, and the schema glides as one opens, while the same document is shown.
+  const document = given.filtered === false ? undefined : (given.scope?.all ?? given.model)
+  // A schema's tables share one namespace: removed together, they fold whatever their foreign keys reach.
+  const folding = useMassFolds(given, document ?? given.model, {byNeighbours: false})
+  return (
+    <FoldAliases value={folding.aliases}>
+      <Schema props={folding.props} document={document} />
+    </FoldAliases>
+  )
+}
+
+function Schema({props, document: shownDocument}: {props: RendererProps<typeof accepts>; document: unknown}) {
   const {model, schedule, progress} = props
   const view = useRef<HTMLDivElement>(null)
   const {available, stage} = useViewSize(view)
@@ -101,7 +119,7 @@ export function DatabaseRenderer(props: RendererProps<typeof accepts>) {
   // Before the host's filter, every table is drawn provisionally, as a document of its own for each model: the first
   // scope the host chooses is drawn at once, and so is every new model while no filter comes (a host without one).
   const provisional = useMemo(() => ({provisional: model}), [model])
-  const document = props.filtered === false ? provisional : (props.scope?.all ?? model)
+  const document = shownDocument ?? provisional
   const [frame, moving] = useFrameMorph(union ? union.frame : transition!(progress), model, document, props.reducedMotion)
   const tagSource = union ?? transition!
   const tableCount = (union ? union.layout : transition!.layouts.at(-1)!).tables.size

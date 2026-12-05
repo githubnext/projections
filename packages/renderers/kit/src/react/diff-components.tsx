@@ -1,6 +1,20 @@
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js'
 import {Chip, Chips} from './chip.js'
+import {useHeldPane} from './shell/frame.js'
+
+const present = (value: ReactNode) => value !== undefined && value !== null && value !== false
+
+/**
+ * A value change as a held pane shows it: only its side's value, in its change's hue (modified when both sides have
+ * one, else removed in Before or added in After), or nothing when its side has none.
+ */
+function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: ReactNode; change: ChangeClassification} | undefined {
+  const value = pane === 'before' ? before : after
+  if (!present(value)) return undefined
+  return {value, change: present(before) && present(after) ? 'modified' : pane === 'before' ? 'removed' : 'added'}
+}
 
 /**
  * A value that changed: the old one struck through in a removed pill, then
@@ -10,7 +24,8 @@ import {Chip, Chips} from './chip.js'
  * version), in the monospace font. `variant="text"` draws the same change as
  * text, with no pills: the old value struck through in the removed hue, an
  * arrow, then the new one in the added hue (always on one line); use it in
- * key-value lists and running text, where pills would be loud.
+ * key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
+ * change's hue (modified when both sides have one), struck through nowhere.
  */
 export function ValueChange({
   before,
@@ -28,8 +43,23 @@ export function ValueChange({
   variant?: 'pills' | 'text'
   className?: string
 }) {
-  const has = (value: ReactNode) => value !== undefined && value !== null && value !== false
+  const has = present
   const label = code ? identifierAttributes : {}
+  const pane = useHeldPane()
+  if (pane && variant === 'pills') {
+    const shown = paneValue(before, after, pane)
+    if (!shown) return null
+    return (
+      <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
+        <span className="pk-change-pill" data-change={shown.change}>
+          <span className="sr-only">{statusLabels[shown.change]}: </span>
+          <span className="pk-label" {...label}>
+            {shown.value}
+          </span>
+        </span>
+      </span>
+    )
+  }
   if (variant === 'text') {
     const text = (value: ReactNode) => (has(value) ? <span {...label}>{value}</span> : undefined)
     return <ValueText before={text(before)} after={text(after)} {...(className !== undefined ? {className} : {})} />
@@ -113,7 +143,8 @@ export function ChangePills({
  * `ValueChange` inside SVG: one text line at `x`, `y` (the baseline) with
  * the old value struck through in the removed hue, an arrow, then the new
  * value in the added hue. Pass identifier attributes (the SDK's
- * `identifier`) for code values such as versions.
+ * `identifier`) for code values such as versions. A held pane draws only its
+ * side's value, in the modified hue.
  */
 export function SvgValueChange({
   before,
@@ -131,6 +162,16 @@ export function SvgValueChange({
   anchor?: 'start' | 'middle' | 'end'
   className?: string
 } & Record<`data-${string}`, string>) {
+  const pane = useHeldPane()
+  if (pane) {
+    return (
+      <text x={x} y={y} textAnchor={anchor} className={`pk-svg-value-change${className ? ` ${className}` : ''}`} {...rest}>
+        <tspan className="pk-svg-own" data-change-hue="modified">
+          {pane === 'before' ? before : after}
+        </tspan>
+      </text>
+    )
+  }
   return (
     <text x={x} y={y} textAnchor={anchor} className={`pk-svg-value-change${className ? ` ${className}` : ''}`} {...rest}>
       <tspan className="pk-svg-was">{before}</tspan>
@@ -142,10 +183,24 @@ export function SvgValueChange({
 
 /**
  * A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
- * in the added hue, with no pills. `ValueChange variant="text"` is this.
+ * in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
+ * its change's hue (modified when both sides have one), struck through nowhere.
  */
 export function ValueText({before, after, className}: {before?: ReactNode; after?: ReactNode; className?: string}) {
-  const has = (value: ReactNode) => value !== undefined && value !== null && value !== false
+  const has = present
+  const pane = useHeldPane()
+  if (pane) {
+    const shown = paneValue(before, after, pane)
+    if (!shown) return null
+    return (
+      <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
+        <span className="pk-value-mark" data-change={shown.change}>
+          <span className="sr-only">{statusLabels[shown.change]}: </span>
+          {shown.value}
+        </span>
+      </span>
+    )
+  }
   return (
     <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
       {has(before) && (

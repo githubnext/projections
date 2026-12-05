@@ -326,6 +326,31 @@ CSP and runs in its own opaque origin, so it has no privileges beyond yours; it
 fills `container` (`sizing: 'fill'`) and stays transparent until its first
 paint.
 
+## Absent subjects
+
+A revision may not have what a projection describes at all: the workflow a
+change adds, or a schema file it deletes. Its extraction is then empty and names
+the missing input in `missingInputs`, and reports `presence: "absent"` (see
+[presence](../contracts/extractions.md#presence)).
+`subjectPresence({before, after})` (from `/renderer/presentation`) says where
+the subject exists: `added` (absent before, present after), `removed`, `absent`
+(on both sides, or in the one extraction), `present` or `unknown`, with each
+absent side's missing inputs. It reads each side with `presenceChange` from
+`/schemas`, the engine's rule: a reported `presence` wins, and an extraction
+that omits it is inferred absent when it names missing inputs and has no items.
+
+Kit renderers receive it as `RendererProps.presence`. In a held pane (side by
+side or swipe) and for one extraction, the shell draws `AbsentDomain` for an
+absent revision instead of the component: "Workflow not added yet" before a
+change that adds it ("`v2-router.yml` doesn't exist at this revision. This
+change adds it."), "Workflow removed" after one that removes it, and otherwise
+"No workflow at this revision". Name the subject with `MountOptions.subjectNoun`
+(`workflow`); without it the titles are "Not added yet", "Removed" and "Not in
+this revision". A renderer that draws its sides through a transition draws
+`AbsentDomain` where it would otherwise say it is empty, and one whose empty
+state already says why sets `absent: 'renderer'` to draw absent revisions
+itself.
+
 ## Theme tokens
 
 Both `init.theme` and `environment.theme` carry `{colorMode, version, tokens}`,

@@ -13,7 +13,7 @@ Type: [`start`](#start) or [`cell`](#cell) or [`projection`](#projection) or [`s
 
 ### `start`
 
-The first line: the changes the sweep tries and its notes.
+The first line: the changes the sweep tries, the candidates it leaves out and its notes.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
@@ -21,6 +21,7 @@ The first line: the changes the sweep tries and its notes.
 | `format` | `"projections.sweep"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `changes` | array of [`change`](cli-sweep.md#change) | Yes |  |
+| `notSwept` | array of [`notSwept`](cli-sweep.md#notswept) |  |  |
 | `notes` | array of [`note`](cli-sweep.md#note) | Yes |  |
 
 No other properties are allowed.
@@ -61,6 +62,7 @@ A finished candidate and its tally (`cli/sweep#/$defs/projection`).
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only version strings moved. At least 0. At most 9007199254740991. |
 | `failed` | integer |  | Changes it failed on. At least 0. At most 9007199254740991. |
+| `touched` | integer |  | For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files. At least 0. At most 9007199254740991. |
 
 No other properties are allowed.
 
@@ -75,6 +77,7 @@ The whole sweep, as `projections explore --sweep --json` prints it (`cli/sweep`)
 | `version` | `0` | Yes |  |
 | `changes` | array of [`change`](cli-sweep.md#change) | Yes |  |
 | `projections` | array of [`projection`](cli-sweep.md#projection) | Yes |  |
+| `notSwept` | array of [`notSwept`](cli-sweep.md#notswept) |  |  |
 | `cells` | array of [`cell`](cli-sweep.md#cell) | Yes |  |
 | `notes` | array of [`note`](cli-sweep.md#note) | Yes |  |
 

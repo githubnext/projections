@@ -65,7 +65,7 @@ repository. `projections explore` proposes the root module when there is a root
 
 Source locations are always relative to the repository root, including for a
 module below it. A revision without the module's `go.mod` (before it was added)
-yields an empty API rather than failing.
+yields an absent, empty API rather than failing.
 
 Each importable package becomes a `package` entity, and each exported symbol
 becomes a `constant`, `variable`, `function`, or `type`, with `method` entities

@@ -13,6 +13,7 @@ definitions into [`packages/schemas/schemas/cli/sweep/v0.json`](../../../package
 | `version` | `0` | Yes |  |
 | `changes` | array of [`change`](#change) | Yes |  |
 | `projections` | array of [`projection`](#projection) | Yes |  |
+| `notSwept` | array of [`notSwept`](#notswept) |  |  |
 | `cells` | array of [`cell`](#cell) | Yes |  |
 | `notes` | array of [`note`](#note) | Yes |  |
 
@@ -51,6 +52,7 @@ One projection of the sweep, and its tally over the swept changes.
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only version strings moved. At least 0. At most 9007199254740991. |
 | `failed` | integer |  | Changes it failed on. At least 0. At most 9007199254740991. |
+| `touched` | integer |  | For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files. At least 0. At most 9007199254740991. |
 
 No other properties are allowed.
 
@@ -75,6 +77,18 @@ One projection on one change: its comparison counts, or why it failed.
 | `versionOnly` | `true` |  | Changed, but only version strings moved (a dependency or action bump). |
 | `error` | string |  |  |
 | `stderr` | string |  | The end of a failed extractor's stderr. |
+
+No other properties are allowed.
+
+### `notSwept`
+
+A candidate left out of the sweep: `--all`, or `-p` with its ID, sweeps it.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `projection` | [`identifier`](definition.md#identifier) | Yes |  |
+| `extractor` | string | Yes |  |
+| `touched` | integer | Yes | The swept changes that touched its project's files. At least 0. At most 9007199254740991. |
 
 No other properties are allowed.
 

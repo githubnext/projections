@@ -2,11 +2,11 @@
 // status tab under it, and `Chips`, a wrapping list of them that keeps room for those tabs.
 import {Children, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {classifyChange, describeChange, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {classifyChange, describeChange, paneChange, paneShows, statusLabels, type ChangeClassification} from '../emphasis.js'
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
-import {useSelectable} from './shell/frame.js'
+import {useHeldPane, useSelectable} from './shell/frame.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -23,7 +23,7 @@ export interface ChipProps {
    * leaves with an item already marked around it, so change colors never nest; its sign and words still say it.
    */
   paint?: boolean | undefined
-  /** Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does. */
+  /** Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. */
   sign?: boolean | undefined
   /**
    * How strongly the change is shown (`RendererProps.emphasis`), 0 to 1: the hue and the status tab fade with it. Left
@@ -72,14 +72,15 @@ export interface ChipProps {
  * One small item as a pill: an optional category dot, its label (monospace by default) and trailing content, in a
  * neutral edge. A changed chip is painted in its change's hue (fading with `emphasis`), struck through when removed,
  * and can carry its sign and a status tab; assistive technology hears its change in words. With `id` and `onSelect`
- * it is a button that selects the item.
+ * it is a button that selects the item. In a held pane it is painted only for its side's changes (`paneShows`), with
+ * no sign and nothing struck through.
  */
 export function Chip({
   label,
   font = 'code',
-  change = 'unchanged',
+  change: own = 'unchanged',
   paint = true,
-  sign = false,
+  sign: signed = false,
   emphasis,
   status,
   dot,
@@ -93,9 +94,15 @@ export function Chip({
   description,
   className,
 }: ChipProps) {
+  const pane = useHeldPane()
+  const change = paneChange(own, pane)
+  const sign = signed && !pane
   const changed = change !== 'unchanged'
+  // The status the tab shows: in a held pane, only a change on its side (`status` still reserves the tab's width).
+  const shownStatus = status && pane && !paneShows(status, pane) ? undefined : status
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
-  const said = status && classifyChange(status) !== 'unchanged' ? describeChange(status) : changed ? statusLabels[change] : undefined
+  const said =
+    shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus) : changed ? statusLabels[change] : undefined
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.
@@ -104,6 +111,8 @@ export function Chip({
     className: classes,
     ...(painted ? {'data-change': change} : {}),
     ...(changed ? {'data-chip-change': change} : {}),
+    // A held pane shows one revision: what it marks is in its hue, never struck through (chips.css).
+    ...(pane ? {'data-pane': pane} : {}),
     ...(id !== undefined ? {'data-entity-id': id} : {}),
     ...(unit ? {'data-projections-unit': ''} : {}),
     // Without its own emphasis, a chip's status tab fades with the item's around it, as its paint does.
@@ -135,7 +144,7 @@ export function Chip({
         {Children.toArray(children).some(child => child !== '') && <span className="pk-chip-trailing pk-label">{children}</span>}
         {description && <span className="sr-only">, {description}</span>}
       </span>
-      {status && <StatusTab change={status} emphasis={emphasis ?? 1} />}
+      {status && <StatusTab change={shownStatus ?? {status: 'unchanged'}} emphasis={emphasis ?? 1} />}
     </>
   )
   if (id !== undefined && onSelect && selectable) {

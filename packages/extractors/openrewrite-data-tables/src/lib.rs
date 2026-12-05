@@ -102,7 +102,7 @@ fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
     let mut any = false;
     for path in declared {
         let path = path.trim_start_matches("./").trim_end_matches('/').to_owned();
-        if !cx.input_exists(&path)? {
+        if !cx.subject_exists(&path)? {
             continue;
         }
         any = true;
@@ -214,7 +214,10 @@ pub fn collect(cx: &Context) -> Result<Value> {
             "Some build projects matched no module directory, so they are drawn outside the modules: map their names to directories in inputs.projects."
         ]);
     }
-    Ok(extraction(SCHEMA, graph.entities, graph.relationships, Some(metadata)))
+    // Present, also when the tables were found rather than declared.
+    let mut extraction = extraction(SCHEMA, graph.entities, graph.relationships, Some(metadata));
+    extraction["presence"] = json!("present");
+    Ok(extraction)
 }
 
 #[cfg(test)]

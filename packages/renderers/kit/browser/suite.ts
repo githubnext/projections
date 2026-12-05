@@ -5,8 +5,19 @@ import {arrowContacts, contactIssues} from './invariants/contacts.js'
 import {measureFrame, type FrameMeasurement} from './invariants/frame.js'
 import {scrubFailures} from './invariants/scrub.js'
 
-const ids = (frame: FrameMeasurement) =>
-  [...new Set([...frame.cards.filter(card => card.opacity > 0.999).map(card => card.id), ...frame.groups])].toSorted()
+/**
+ * The items a frame draws in full: its cards and groups, and the items a card presents (`data-entity-aliases`) among
+ * `items`, such as the cards a fold of mass changes stands for, which is no item itself.
+ */
+const ids = (frame: FrameMeasurement, items: ReadonlySet<string> = new Set()) =>
+  [
+    ...new Set([
+      ...frame.cards.flatMap(card =>
+        card.opacity > 0.999 ? [card.id, ...card.presents.filter(id => items.has(id))].filter(id => !id.startsWith('pk-mass:')) : [],
+      ),
+      ...frame.groups,
+    ]),
+  ].toSorted()
 
 /**
  * Dense-scrub suite for staged graph-family renderers in the real host frame:
@@ -55,8 +66,9 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
           .map(entity => (side === 'before' ? (renamed.get(entity.id) ?? entity.id) : entity.id))
           .filter(id => !undrawn.has(id))
           .toSorted()
-      expect(ids(at(0))).toEqual(changedIds('before'))
-      expect(ids(at(1))).toEqual(changedIds('after'))
+      const items = new Set([...changedIds('before'), ...changedIds('after')])
+      expect(ids(at(0), items)).toEqual(changedIds('before'))
+      expect(ids(at(1), items)).toEqual(changedIds('after'))
       expect(
         frames.some(frame => frame.decorated.length > 0),
         'changes are emphasized mid-transition',

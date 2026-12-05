@@ -223,7 +223,11 @@ adopt.
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
-   `-p ID` limits it.
+   `-p ID` limits it. Of the candidates proposed once per project (a .NET
+   project, a Rust crate), the command tries the 5 per extractor whose files
+   the swept changes touched most and lists the rest in `notSwept` with that
+   count (`touched`); `--all` sweeps them all. A candidate with
+   `basis.packages` shows those TypeScript packages in one picture.
 3. **Report.** Tell the person, per projection, on which pull requests it
    changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
    something characteristic of this codebase (see "Aim for recognition" above)
@@ -454,9 +458,14 @@ for another commit installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ. `projections prepare --trust`
-runs the steps in the working tree; `projections doctor` shows what is
-prepared.
+labelled approximate when the lockfiles differ, except that an extractor Node or
+Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
+own packages when its JavaScript lockfile differs: with `--trust`, the runner
+installs them with scripts disabled (`npm ci --ignore-scripts` or the package
+manager's equivalent), and a failed install is a limitation that borrows the
+working tree's instead. Declare prepare steps when the install needs its
+scripts or a build. `projections prepare --trust` runs the steps in the working
+tree; `projections doctor` shows what is prepared.
 
 ```json
 {"protocolVersion": 0, "schema": "graph/v0",

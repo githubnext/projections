@@ -265,3 +265,27 @@ end
     );
     assert!(routes[2].endpoint.as_deref().unwrap().starts_with("redirect { |params, _|"));
 }
+
+#[test]
+fn discovered_or_declared_routes_files_are_the_subject_and_a_revision_without_them_is_absent() {
+    use projections_extractor_sdk::testing;
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("web/config")).unwrap();
+    fs::write(root.path().join("web/config/routes.rb"), "Rails.application.routes.draw do\nend\n").unwrap();
+    let run = |inputs: Value| {
+        let definition = serde_json::json!({"id": "routes", "extractor": "rails-routes", "inputs": inputs});
+        testing::extract(
+            &testing::context(root.path(), definition),
+            projections_extractor_rails_routes::collect,
+        )
+        .unwrap()
+    };
+    let discovered = run(serde_json::json!({}));
+    assert_eq!(discovered["presence"], "present");
+    assert!(discovered.get("missingInputs").is_none());
+    let declared = run(serde_json::json!({"routes": ["web/config/routes.rb", "api/config/routes.rb"]}));
+    assert_eq!(declared["presence"], "present");
+    assert_eq!(declared["missingInputs"], serde_json::json!(["api/config/routes.rb"]));
+    let absent = run(serde_json::json!({"routes": "api/config/routes.rb"}));
+    assert_eq!(absent["presence"], "absent");
+}

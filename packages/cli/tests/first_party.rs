@@ -90,6 +90,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("prisma-schema").join("schema.prisma"), &root.join("prisma/schema.prisma"));
     copy(&fixtures("rails-schema").join("storefront/db"), &root.join("rails/db"));
     copy(&fixtures("rails-routes").join("storefront/config"), &root.join("rails/config"));
+    copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
     copy(&fixtures("scip-file-references").join("scip-typescript"), &root.join("scip"));
     copy(&fixtures("tetragon-policies").join("library/repo/policies"), &root.join("tetragon"));
     copy(
@@ -146,6 +147,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("prisma-schema", json!({"schema": "prisma/schema.prisma"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
+        ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
         (
             "tetragon-policies",

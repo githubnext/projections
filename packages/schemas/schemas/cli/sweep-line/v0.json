@@ -6,7 +6,7 @@
   "anyOf": [{"$ref": "#/$defs/start"}, {"$ref": "#/$defs/cell"}, {"$ref": "#/$defs/projection"}, {"$ref": "#/$defs/summary"}],
   "$defs": {
     "start": {
-      "description": "The first line: the changes the sweep tries and its notes.",
+      "description": "The first line: the changes the sweep tries, the candidates it leaves out and its notes.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "format", "version", "changes", "notes"],
@@ -17,6 +17,10 @@
         "changes": {
           "type": "array",
           "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/change"}
+        },
+        "notSwept": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/notSwept"}
         },
         "notes": {
           "type": "array",
@@ -94,6 +98,12 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "touched": {
+          "description": "For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       }
     },
@@ -113,6 +123,10 @@
         "projections": {
           "type": "array",
           "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/projection"}
+        },
+        "notSwept": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/notSwept"}
         },
         "cells": {
           "type": "array",

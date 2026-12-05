@@ -162,7 +162,8 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
                     .iter()
                     .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && item["inputs"]["package"] == name))
                     .and_then(|item| item["id"].as_str());
-                let basis = json!({"pattern": "**/Cargo.toml", "count": 1, "examples": [manifest.path], "file": manifest.path, "crates": crates.len()});
+                let project = manifest.path.strip_suffix("Cargo.toml").unwrap_or_default().trim_end_matches('/');
+                let basis = json!({"pattern": "**/Cargo.toml", "count": 1, "examples": [manifest.path], "file": manifest.path, "project": project, "crates": crates.len()});
                 candidate(descriptor, &id, basis, adopted, definition)
             })
             .collect(),
@@ -289,6 +290,7 @@ mod tests {
             json!({"toolchain": "nightly", "package": "acme-core"})
         );
         assert_eq!(found[0]["basis"]["file"], "crates/core/Cargo.toml");
+        assert_eq!(found[0]["basis"]["project"], "crates/core");
         assert_eq!(found[0]["basis"]["crates"], 3);
         // A crate the workspace excludes is documented through its own manifest.
         assert_eq!(

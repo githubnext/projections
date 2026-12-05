@@ -67,9 +67,11 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// ignores isn't part of the revision, so it is named rather than treated as missing.
 fn imported(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
     let mut assets = vec![];
-    for filename in strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")? {
+    let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")?;
+    ensure!(!declared.is_empty(), "inputs.assetsPaths must name at least one assets file");
+    for filename in declared {
         // A revision without a declared assets file (before its project was added) has no packages there.
-        if cx.input_exists(&filename)? {
+        if cx.subject_exists(&filename)? {
             assets.push((filename.clone(), cx.read_json(&filename)?));
         } else if ignored(cx, &filename) {
             bail!(
@@ -102,19 +104,27 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     let projects = match d["inputs"].get("projects") {
         Some(value) => {
             let mut present = vec![];
-            for project in strings(value, "inputs.projects")? {
-                if cx.input_exists(&project)? {
+            let declared = strings(value, "inputs.projects")?;
+            ensure!(!declared.is_empty(), "inputs.projects must name at least one project file");
+            for project in declared {
+                if cx.subject_exists(&project)? {
                     present.push(project);
                 }
             }
             present
         }
-        None => cx
-            .files()?
-            .iter()
-            .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
-            .cloned()
-            .collect(),
+        None => {
+            let found: Vec<String> = cx
+                .files()?
+                .iter()
+                .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
+                .cloned()
+                .collect();
+            // A revision without any (before the first was added) has no packages.
+            let patterns = PROJECT_EXTENSIONS.map(|extension| format!("**/*{extension}"));
+            cx.subject_matches_any(&patterns.each_ref().map(String::as_str), &found)?;
+            found
+        }
     };
     // A revision without projects (before the first was added) has no packages.
     if projects.is_empty() {

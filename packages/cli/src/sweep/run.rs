@@ -4,7 +4,10 @@
 //! as that projection has both of the change's revisions, whatever the other
 //! projections are still doing.
 
-use super::{Cache, Cell, Change, Request};
+use super::{
+    Cache, Cell, Change, Request,
+    reuse::{Plan, Swept, pure},
+};
 use crate::{
     artifact,
     runtime::{Prepared, Runner, TrustRequired},
@@ -22,14 +25,25 @@ use std::{
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, reason?, stderr?}`,
-/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it.
-pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<()> {
+/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
+/// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
+/// that need them.
+pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
-    if prepared.is_empty() {
-        return Ok(());
+    let digests = prepared
+        .iter()
+        .filter(|(_, definition)| pure(definition))
+        .map(|(id, definition)| (id.clone(), definition.digest.clone()))
+        .collect();
+    let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, on_cell);
+    let swept = Swept { digests, reuse };
+    // With no projection prepared, none needs a change.
+    let changes = plan.changes(&request.changes);
+    if changes.is_empty() {
+        return Ok(swept);
     }
-    let commits = revisions(&request.changes);
+    let commits = revisions(&changes);
     let trees: HashMap<String, String> = commits
         .iter()
         .map(|commit| Ok((commit.clone(), runner.tree(&root, commit)?)))
@@ -40,6 +54,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         changes: &request.changes,
         cache: request.cache,
         prepared,
+        plan,
         commits,
         trees,
         failures: Mutex::new(HashMap::new()),
@@ -56,6 +71,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         Ok(())
     })
     .context("The sweep failed")
+    .map(|()| swept)
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
@@ -101,6 +117,8 @@ struct Sweep<'a> {
     changes: &'a [Change],
     cache: &'a Cache,
     prepared: Vec<(String, Prepared)>,
+    /// Which cells each prepared projection needs swept (those not reused).
+    plan: Plan,
     /// The revisions to extract, in order.
     commits: Vec<String>,
     /// Each revision's Git tree.
@@ -140,12 +158,13 @@ impl Sweep<'_> {
         }
     }
 
-    /// Extracts `commit` for every projection the cache lacks it for,
-    /// recording failures, and finishes each projection's revision as soon as
-    /// it's done. Stops when the sweep is cancelled.
+    /// Extracts `commit` for every projection that needs it and the cache
+    /// lacks it for, recording failures, and finishes each projection's
+    /// revision as soon as it's done. Stops when the sweep is cancelled.
     fn extract(&self, commit: &str) {
-        let (cached, missing): (Vec<usize>, Vec<usize>) =
-            (0..self.prepared.len()).partition(|&index| self.cache.get(&self.key(&self.prepared[index].1, commit)).is_some());
+        let (cached, missing): (Vec<usize>, Vec<usize>) = (0..self.prepared.len())
+            .filter(|&index| self.plan.needs(index, self.changes, commit))
+            .partition(|&index| self.cache.get(&self.key(&self.prepared[index].1, commit)).is_some());
         for index in cached {
             self.finish(index, commit);
         }
@@ -206,7 +225,7 @@ impl Sweep<'_> {
                         .into_iter()
                         .all(|side| done.contains(&(index, side.clone())))
                 })
-                .filter(|(position, _)| emitted.insert((index, *position)))
+                .filter(|(position, _)| self.plan.cell(index, *position) && emitted.insert((index, *position)))
                 .map(|(_, change)| change)
                 .collect()
         };

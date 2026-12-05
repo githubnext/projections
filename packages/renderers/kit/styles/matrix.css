@@ -89,7 +89,7 @@
 .pk .pk-matrix .pk-matrix-cell.pk-region[data-change='removed'] {
   box-shadow: inset 0 0 0 var(--stroke) color-mix(in srgb, var(--border) calc((1 - var(--emphasis, 1)) * 100%), transparent);
 }
-.pk .pk-matrix [data-change='removed'] .pk-diff-text {
+.pk:not([data-pane]) .pk-matrix [data-change='removed'] .pk-diff-text {
   color: color-mix(in srgb, var(--muted) calc(var(--emphasis, 1) * 100%), var(--text));
   text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
 }

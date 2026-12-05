@@ -3,7 +3,8 @@
 //! leaves those it finished. Each line is written in one call and flushed at
 //! once. A line is complete once its newline is written; killed mid-write, a
 //! long line (over the 4 KiB a pipe takes whole) can be left without one,
-//! which readers discard. The lines: a `start` line with the changes and notes; a `cell` line per projection and
+//! which readers discard. The lines: a `start` line with the changes, the
+//! candidates left out (`notSwept`) and the notes; a `cell` line per projection and
 //! change; a `projection` line per candidate once it's finished (at once when
 //! it can't run, else after its last change, with its signal so far); then the
 //! `summary`, the `--json` document.
@@ -12,7 +13,7 @@ use super::signal::{self, Tally};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     io::{self, Write},
     sync::{
         Arc, Mutex,
@@ -22,9 +23,13 @@ use std::{
 
 /// A projection row with its tally across the sweep, when it was ready: its
 /// `signal`, and how many changes it `changed`, only moved versions on
-/// (`versionOnly`) and `failed` on.
-pub fn signalled(row: &Value, tally: Option<Tally>) -> Value {
+/// (`versionOnly`) and `failed` on; and, for a candidate whose extractor's
+/// candidates were capped, how many swept changes `touched` its project.
+pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>) -> Value {
     let mut row = row.clone();
+    if let Some(touched) = row["projection"].as_str().and_then(|id| touched.get(id)) {
+        row["touched"] = json!(touched);
+    }
     if let Some(tally) = tally {
         row["signal"] = json!(tally.signal.name());
         row["changed"] = json!(tally.changed);
@@ -34,9 +39,13 @@ pub fn signalled(row: &Value, tally: Option<Tally>) -> Value {
     row
 }
 
-/// A sweep's JSON Lines on stdout.
+/// A sweep's JSON Lines on stdout, or nothing when the sweep isn't streamed.
 pub struct Lines {
+    /// Whether the sweep is streamed: when not, every line is left out.
+    streamed: bool,
     changes: usize,
+    /// How many swept changes touched each capped candidate's project, by ID.
+    touched: HashMap<String, usize>,
     /// Candidates whose `projection` line was written.
     finished: Mutex<BTreeSet<String>>,
     /// The first write that failed, reported once the sweep ends.
@@ -46,16 +55,22 @@ pub struct Lines {
 }
 
 impl Lines {
-    /// Lines for a sweep of `changes` changes, starting with the `start` line.
-    /// A failed write cancels the sweep through `cancel`.
-    pub fn start(changes: Value, notes: &[String], cancel: Arc<AtomicBool>) -> Self {
+    /// Lines for a sweep, when `streamed`, starting with the `start` line:
+    /// `start` holds its `changes`, `notSwept` and `notes`. A failed write
+    /// cancels the sweep through `cancel`.
+    pub fn start(streamed: bool, mut start: Value, touched: HashMap<String, usize>, cancel: Arc<AtomicBool>) -> Self {
         let lines = Self {
-            changes: changes.as_array().map_or(0, Vec::len),
+            streamed,
+            changes: start["changes"].as_array().map_or(0, Vec::len),
+            touched,
             finished: Mutex::default(),
             error: Mutex::default(),
             cancel,
         };
-        lines.write(json!({"type": "start", "format": "projections.sweep", "version": 0, "changes": changes, "notes": notes}));
+        start["type"] = json!("start");
+        start["format"] = json!("projections.sweep");
+        start["version"] = json!(0);
+        lines.write(start);
         lines
     }
 
@@ -64,7 +79,7 @@ impl Lines {
     /// nothing more.
     fn write(&self, line: Value) {
         let mut error = self.error.lock().unwrap();
-        if error.is_some() {
+        if !self.streamed || error.is_some() {
             return;
         }
         let mut bytes = serde_json::to_vec(&line).expect("a JSON value serializes");
@@ -80,7 +95,7 @@ impl Lines {
     /// failed to prepare) is finished.
     pub fn row(&self, row: &Value) {
         if row["status"] != "ready" {
-            self.finished(row);
+            self.finished(&signalled(row, None, &self.touched));
         }
     }
 
@@ -95,7 +110,7 @@ impl Lines {
             return;
         }
         if let Some(row) = rows.iter().find(|row| row["projection"] == id) {
-            self.finished(&signalled(row, Some(signal::tally(id, cells))));
+            self.finished(&signalled(row, Some(signal::tally(id, cells)), &self.touched));
         }
     }
 

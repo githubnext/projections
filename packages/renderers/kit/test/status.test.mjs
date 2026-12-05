@@ -58,3 +58,28 @@ test('a held pane of side by side or swipe emphasizes every change it shows by t
   assert.equal(stepEmphasis(schedule, 1, 1, 'after')(fresh), 1)
   assert.equal(stepEmphasis(schedule, 0, 0, 'before')(gone), 0)
 })
+
+test("each held pane marks only its side's changes: Before removals and changes, After additions and changes", async () => {
+  const {paneChange, paneShows, stepEmphasis} = await import('../dist/index.js')
+  const changed = {id: 'changed', status: 'modified'}
+  const renamed = {id: 'renamed', status: 'unchanged', renamed: true}
+  const kept = {id: 'kept', status: 'unchanged'}
+  const before = stepEmphasis([], 0, 1, 'before')
+  const after = stepEmphasis([], 1, 1, 'after')
+  assert.deepEqual(
+    [{status: 'removed'}, changed, renamed, {status: 'added'}, kept].map(change => [before(change), after(change)]),
+    [
+      [1, 0],
+      [1, 1],
+      [1, 1],
+      [0, 1],
+      [0, 0],
+    ],
+  )
+  assert.equal(paneShows('removed', 'after'), false)
+  assert.equal(paneShows('added', 'after'), true)
+  assert.equal(paneChange('added', 'before'), 'unchanged')
+  assert.equal(paneChange('modified', 'before'), 'modified')
+  // Outside a pane (the diff, a transition) every change is its own.
+  assert.equal(paneChange('removed', undefined), 'removed')
+})

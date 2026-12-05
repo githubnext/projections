@@ -157,7 +157,8 @@ export function draw(font, theme) {
   const y = markY + mark.lens.y * unit
   const radians = degrees => (degrees * Math.PI) / 180
   const ray = (degrees, length) => [x + Math.cos(radians(degrees)) * length, y - Math.sin(radians(degrees)) * length]
-  const points = (...rays) => [[x, y], ...rays.map(([degrees, length]) => ray(degrees, length))].map(p => p.map(v => number(v)).join(',')).join(' ')
+  const points = (...rays) =>
+    [[x, y], ...rays.map(([degrees, length]) => ray(degrees, length))].map(p => p.map(v => number(v)).join(',')).join(' ')
   const glow = 7 * unit
   const motes = dust()
     .map(({distance, offset, radius, opacity}) => {
@@ -214,7 +215,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const stale = []
   for (const [path, image] of Object.entries(await render())) {
     const file = new URL(path, root)
-    const current = await readFile(file).catch(() => undefined)
+    // A missing image is out of date; any other read error is reported.
+    const current = await readFile(file).catch(error => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
     if (current?.equals(image)) continue
     if (check) stale.push(path)
     else {

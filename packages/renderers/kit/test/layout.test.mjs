@@ -884,6 +884,8 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
   const corner = contentStart(columns, bounds, 16, 12, 'top-left')
   assert.deepEqual(corner({scale: 0.5, width: 400, height: 300}), {left: 16, top: (20 - 12) * 0.5 + 16})
   assert.deepEqual(corner({scale: 0}), {left: 0, top: 0})
+  // A view too narrow to reach the top row opens on the first column's top instead of empty canvas above it.
+  assert.deepEqual(corner({scale: 2 / 3, width: 180, height: 120}), {left: 16, top: (260 - 12) * (2 / 3) + 16})
   // Flush with a host's stage inset, the first column opens that inset from the view's left edge.
   assert.equal(contentStart(columns, bounds, {x: 8, y: 16}, 12, 'top-left', 8)({scale: 0.5, width: 300}).left, 0)
 })

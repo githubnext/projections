@@ -8,6 +8,15 @@ export function versionOf(entity: Entity | undefined): string | undefined {
   return typeof version === 'string' && version.length > 0 ? version : undefined
 }
 
+/** Data key of the ranges a version-less package is declared with, which its card shows (see `withDeclaredRanges`). */
+export const declaredRangeKey = 'declaredRange'
+
+/** What a package's card shows as its version: its resolved version, else the range it is declared with. */
+export function shownVersionOf(entity: Entity | undefined): string | undefined {
+  const range = entity?.data?.[declaredRangeKey]
+  return versionOf(entity) ?? (typeof range === 'string' && range.length > 0 ? range : undefined)
+}
+
 interface ParsedVersion {
   core: number[]
   pre: string[]
@@ -64,8 +73,8 @@ export function compareVersions(before: string, after: string): 'upgraded' | 'do
  */
 export function versionStatus(change: EntityChange<Entity>, options: {bump?: boolean} = {}): StatusPart[] | undefined {
   if (change.status !== 'modified' || change.renamed) return undefined
-  const before = versionOf(change.before),
-    after = versionOf(change.after)
+  const before = shownVersionOf(change.before),
+    after = shownVersionOf(change.after)
   if (!before || !after || before === after) return undefined
   const direction = compareVersions(before, after)
   if (direction === 'changed') return undefined

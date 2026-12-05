@@ -26,6 +26,116 @@ fn native_cargo_resolves_actual_workspace_dependencies() {
     assert!(!state.to_string().contains(root.to_str().unwrap()));
 }
 
+/// One commit extracted in place and in a worktree gives one extraction: a
+/// lockfile Git ignores (a developer's, or one an earlier extraction left in a
+/// reused workspace) never decides the versions, and a doc-only change shows no
+/// dependency changes. The registry is a vendored directory, so Cargo resolves
+/// offline: the ignored lockfile pins `dep` 1.0.0 and the revision's resolution is 1.1.0.
+#[test]
+fn native_cargo_extracts_a_commit_alike_in_place_and_in_a_worktree() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(
+        "Cargo.toml",
+        "[workspace]\n\n[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\ndep = \"1\"\n",
+    );
+    write("src/lib.rs", "");
+    write(
+        ".cargo/config.toml",
+        "[source.crates-io]\nreplace-with = \"vendored\"\n\n[source.vendored]\ndirectory = \"vendor\"\n",
+    );
+    for version in ["1.0.0", "1.1.0"] {
+        write(
+            &format!("vendor/dep-{version}/Cargo.toml"),
+            &format!("[package]\nname = \"dep\"\nversion = \"{version}\"\nedition = \"2021\"\n"),
+        );
+        write(&format!("vendor/dep-{version}/src/lib.rs"), "");
+        write(&format!("vendor/dep-{version}/.cargo-checksum.json"), r#"{"files":{}}"#);
+    }
+    write(".gitignore", "/Cargo.lock\n/target/\n");
+    let mut deps = ecosystem("cargo-dependencies", json!({"cargoPath": tool("PROJECTIONS_CARGO", "cargo")}));
+    deps["id"] = json!("deps");
+    write(".projections/deps.json", &deps.to_string());
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .args([
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "user.name=Fixture",
+            ])
+            .args(["-c", "user.email=fixture@example.invalid"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "--quiet", "--template="]);
+    git(&["add", "--all"]);
+    git(&["commit", "--quiet", "-m", "dependencies"]);
+    let first = git(&["rev-parse", "HEAD"]);
+    write("README.md", "Documentation only.\n");
+    git(&["add", "--all"]);
+    git(&["commit", "--quiet", "-m", "docs"]);
+    let stale = "version = 4\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\n \"dep\",\n]\n\n[[package]]\nname = \"dep\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n";
+    write("Cargo.lock", stale);
+    let cache = Scratch::new();
+    let show = |revision: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args([
+                "show",
+                revision,
+                "-p",
+                "deps",
+                "--trust",
+                "--workspace",
+                "worktree",
+                "--no-cache",
+                "--json",
+            ])
+            .current_dir(root)
+            .env("PROJECTIONS_CACHE_DIR", &cache.0)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let in_place = show("HEAD");
+    let materialized = show(&first);
+    assert_eq!(in_place["provenance"]["execution"]["source"], "local-in-place");
+    assert_eq!(materialized["provenance"]["execution"]["source"], "local-workspace");
+    let graph = |document: &serde_json::Value| {
+        (
+            document["extraction"]["entities"].clone(),
+            document["extraction"]["relationships"].clone(),
+        )
+    };
+    assert_eq!(graph(&in_place), graph(&materialized));
+    let dep = items(&in_place["extraction"], "entities")
+        .iter()
+        .find(|entity| entity["label"] == "dep")
+        .unwrap();
+    assert_eq!(dep["data"]["version"], "1.1.0", "{dep}");
+    assert!(dep["id"].as_str().unwrap().ends_with("@1"), "{dep}");
+    // A worktree reused for the same commit agrees too, and the developer's lockfile is untouched.
+    assert_eq!(graph(&show(&first)), graph(&in_place));
+    assert_eq!(fs::read_to_string(root.join("Cargo.lock")).unwrap(), stale);
+}
+
 /// rust-public-api on a facade crate whose API is a workspace crate's, re-exported
 /// with `pub use inner::*` and one explicit `pub use`: the builder crate's items
 /// are the facade's, at the paths users import them by. Requires a nightly

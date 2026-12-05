@@ -10,6 +10,7 @@ use anyhow::Result;
 use projections_extractor_sdk::{Context, key};
 use projections_extractor_swift_support::{Import, imports};
 use serde_json::{Map, Value, json};
+use std::collections::HashSet;
 
 pub(crate) struct Target {
     pub id: String,
@@ -28,6 +29,8 @@ pub(crate) struct Target {
     /// `{file, reason}` for each source whose imports were read only up to a
     /// part the reader can't read.
     pub unread: Vec<Value>,
+    /// Sources the project lists that the revision doesn't have: generated at build time, or ignored by Git.
+    pub missing: Vec<String>,
 }
 
 pub(crate) fn id(project: &Project, name: &str) -> String {
@@ -41,6 +44,7 @@ pub(crate) struct Options<'a> {
 
 pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> Result<Vec<Target>> {
     let files = cx.files()?;
+    let present: HashSet<&str> = files.iter().map(String::as_str).collect();
     let mut found = Vec::new();
     for (index, project) in projects.iter().enumerate() {
         let locals = local_products(cx, project)?;
@@ -52,9 +56,13 @@ pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> 
                 None => Default::default(),
             };
             let module = settings.get("PRODUCT_MODULE_NAME").and_then(|value| expand(&settings, value));
-            let (mut imported, mut unread) = (Vec::new(), Vec::new());
+            let (mut imported, mut unread, mut missing) = (Vec::new(), Vec::new(), Vec::new());
             if options.imports {
                 for file in swift_files(project, object_id, target, files) {
+                    if !present.contains(file.as_str()) {
+                        missing.push(file);
+                        continue;
+                    }
                     let (found, reason) = imports(&cx.read_source(&file)?);
                     imported.extend(found);
                     if let Some(reason) = reason {
@@ -76,6 +84,7 @@ pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> 
                 products,
                 imports: imported,
                 unread,
+                missing,
                 name,
             });
         }

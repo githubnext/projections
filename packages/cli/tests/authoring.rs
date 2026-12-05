@@ -642,6 +642,10 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     fs::create_dir_all(root.join("tests/fixtures")).unwrap();
     fs::write(root.join("tests/fixtures/main.tf"), "resource \"x\" \"y\" {}\n").unwrap();
+    // An API document, found by its top level wherever it lives; one in fixtures describes another system.
+    fs::create_dir_all(root.join("services/billing")).unwrap();
+    fs::write(root.join("services/billing/api.yaml"), "openapi: 3.1.0\npaths: {}\n").unwrap();
+    fs::write(root.join("tests/fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let before = fs::read_dir(root).unwrap().count();
@@ -655,6 +659,11 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     // Fixtures describe other systems.
     assert!(!ids.contains(&"terraform-infrastructure"), "{ids:?}");
     assert!(!ids.contains(&"terraform-modules"), "{ids:?}");
+    let openapi: Vec<&Value> = candidates.iter().filter(|item| item["extractor"] == "openapi-spec").collect();
+    assert_eq!(openapi.len(), 1, "{ids:?}");
+    assert_eq!(openapi[0]["id"], "openapi-spec-api");
+    assert_eq!(openapi[0]["definition"]["inputs"]["document"], "services/billing/api.yaml");
+    assert_eq!(openapi[0]["requiresTrust"], false);
     // Demonstrations that apply to every repository are never proposed.
     assert!(!ids.contains(&"repository-map") && !ids.contains(&"code-statistics"), "{ids:?}");
     let prisma = candidates.iter().find(|item| item["id"] == "prisma-schema").unwrap();

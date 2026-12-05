@@ -167,6 +167,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'prisma-schema',
       'rails-schema',
       'rails-routes',
+      'openapi-spec',
       'renderer-scenarios',
       'scip-file-references',
       'command-output',

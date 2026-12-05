@@ -35,16 +35,21 @@ Built-in extractors that use it by default:
 
 ## What it draws
 
-- **Start card.** Placed at the top, it names the workflow and lists each event
+- **Layout.** The workflow reads left to right, as github.com draws a run: the
+  start card on the left, then a column per stage of `needs`, with jobs in the
+  same stage stacked in their column and arrows flowing to the right. A long
+  chain of jobs grows to the right and a stage with many jobs grows downward;
+  either scrolls at a readable size rather than shrinking the text.
+- **Start card.** Placed on the left, it names the workflow and lists each event
   that triggers it (`push`, `pull_request`, `schedule`, `workflow_dispatch`…)
   with readable filters: `branches main nightly`, `not paths .github .vscode`,
   `types opened`, a schedule's `cron`, or a dispatch's `inputs`. Arrows connect
   it to every job with no prerequisites.
-- **Job cards.** Laid out in layers according to `needs`, with an arrow from
-  each job to every job that waits on it. Jobs with no ordering dependencies sit
-  side by side beneath the start card. Each card shows the job's kind (a job, a
-  matrix job, or a reusable workflow call) above its name. Below the name, a
-  muted line gives the matrix's run count, any non-default policy
+- **Job cards.** Laid out in columns according to `needs`, with an arrow from
+  each job to every job that waits on it. Jobs with no ordering dependencies are
+  stacked in the column after the start card. Each card shows the job's kind (a
+  job, a matrix job, or a reusable workflow call) above its name. Below the
+  name, a muted line gives the matrix's run count, any non-default policy
   (`fail-fast off`, `at most 2 at once`), and the timeout
   (`6 runs · fail-fast off · times out after 40 min`). The job's facts follow as
   plain text in one list, with a shared column of names and identifiers in
@@ -86,7 +91,9 @@ dimension values reads as rows, columns, or entire grids appearing or
 disappearing. For example, narrowing `dotnet-version: [8.x, 9.x, 10.x]` to
 `[10.x]` removes the `8.x` and `9.x` columns, and the run count reads
 `18 runs → 6 runs`. Each run is matched by its position in the grid and marked
-modified when its name, runner, or other values change.
+modified when its name, runner, or other values change. Each column lists its
+changed jobs first, at its top, and the diff opens on them, so a large
+workflow's changes are in view.
 
 In **Side by side** mode, each pane renders its own revision and tints elements
 that differ from the other side whenever the host's change highlighting is on.

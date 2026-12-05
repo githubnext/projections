@@ -22,6 +22,8 @@ export interface LaidBlock {
 export interface ElkInput {
   nodes: readonly LayoutNode[]
   direction: 'DOWN' | 'RIGHT'
+  /** Which layer each card takes (see `GraphLayoutOptions.layering`). */
+  layering: 'balanced' | 'depth'
   /** The coordinate across the layers. */
   across: 'x' | 'y'
   /** Compound boundaries and their children. */
@@ -172,6 +174,7 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   return {
     nodes,
     direction,
+    layering: options.layering ?? 'balanced',
     across,
     groups,
     member,

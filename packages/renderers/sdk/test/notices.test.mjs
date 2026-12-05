@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build, loadConfigFromFile} from 'vite'
-import {bundleNotices, bundledPackages, mergeNotices, noticeSections, packageNotice} from '../build/notices.mjs'
+import {bundleNotices, bundledFontFiles, bundledPackages, mergeNotices, noticeSections, packageNotice} from '../build/notices.mjs'
 import {rendererConfig} from '../dist/vite.js'
 
 const workspace = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -87,6 +87,28 @@ test("the graph renderer bundle carries ELK's full EPL-2.0 license, copyrights a
   assert.match(section, /Exhibit A/u)
 })
 
+test("the graph renderer bundle inlines the SDK's fonts and carries their OFL licenses", async () => {
+  const html = await readFile(join(workspace, 'packages/renderers/graph/dist/index.html'), 'utf8')
+  assert.match(html, /@font-face\{font-family:"?Projector Sans"?;src:url\(data:font\/woff2;base64,/u)
+  assert.match(html, /@font-face\{font-family:"?Projector Mono"?;src:url\(data:font\/woff2;base64,/u)
+  const text = await readFile(join(workspace, 'packages/renderers/graph/dist/THIRD_PARTY_NOTICES.txt'), 'utf8')
+  const section = [...noticeSections(text)].find(([heading]) => heading.startsWith('===== Projector Sans and Projector Mono '))?.[1]
+  assert.ok(section, 'the fonts are listed')
+  assert.match(section, /--- LICENSE-Projector-Sans\.txt ---\nCopyright \d{4} The Mona Sans Project Authors/u)
+  assert.match(section, /--- LICENSE-Projector-Mono\.txt ---\n[\s\S]*Monaspace/u)
+  assert.match(section, /SIL OPEN FONT LICENSE Version 1\.1/u)
+})
+
+test('only a face of one of their families attributes the fonts', () => {
+  const faces = bundledFontFiles(
+    '@font-face{font-family:Projector Mono;src:url(data:x)}.a{font-family:"Projector Sans"}@font-face{font-family:Other;src:url(x)}',
+  )
+  assert.deepEqual(
+    faces.map(file => file.split(/[\\/]/u).slice(-3).join('/')),
+    ['vendor/fonts/projector-mono.woff2'],
+  )
+})
+
 test('a renderer build fails when it bundles a package that declares no license', {timeout: 60_000}, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'projections-notices-'))
   try {
@@ -124,10 +146,13 @@ test('merged notices list each package version once', () => {
 test('vendored data is attributed inside an installed package too, and @githubnext packages are not', async () => {
   const root = await mkdtemp(join(tmpdir(), 'projections-notices-'))
   try {
-    const installed = join(root, 'node_modules/@githubnext/projections')
+    const installed = join(root, 'node_modules/@githubnext/projections-sdk')
     await mkdir(join(installed, 'vendor/linguist'), {recursive: true})
     await mkdir(join(installed, 'dist'), {recursive: true})
-    await writeFile(join(installed, 'package.json'), JSON.stringify({name: '@githubnext/projections', version: '1.0.0', license: 'MIT'}))
+    await writeFile(
+      join(installed, 'package.json'),
+      JSON.stringify({name: '@githubnext/projections-sdk', version: '1.0.0', license: 'MIT'}),
+    )
     await writeFile(join(installed, 'vendor/linguist/vendor.json'), JSON.stringify({name: 'linguist', version: 'v9', license: 'MIT'}))
     await writeFile(join(installed, 'vendor/linguist/languages.js'), 'export {}')
     const found = bundledPackages([join(installed, 'vendor/linguist/languages.js'), join(installed, 'dist/kit.js')])

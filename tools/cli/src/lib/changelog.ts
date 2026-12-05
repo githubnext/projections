@@ -27,7 +27,7 @@ export const sections = [
     key: 'renderer-authors',
     title: 'For renderer authors',
     versioned: true,
-    description: 'What a custom renderer on @githubnext/projections must or can change',
+    description: 'What a custom renderer on @githubnext/projections-sdk must or can change',
   },
   {key: 'highlights', title: 'Highlights', versioned: false, description: "The release's few biggest features"},
   {key: 'built-ins', title: 'New built-ins', versioned: false, description: 'New built-in extractors, renderers, comparators and themes'},

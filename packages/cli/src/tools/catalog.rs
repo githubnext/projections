@@ -77,7 +77,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "explore",
             title: "Explore projections",
-            description: "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, or an install such as the repository's own TypeScript). Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
+            description: "Find the built-in projections that apply to this repository, each with the files that suggested it (its reason), whether it is already adopted, whether it runs repository code, and what it needs first (configuration, an install such as the repository's own TypeScript, or a build of a package it imports). Runs nothing. Follow with sweep to see what each shows on recent changes; adopt only what the person chooses.",
             input_schema: object(json!({}), &[]),
             read_only: true,
             destructive: false,
@@ -87,7 +87,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "sweep",
             title: "Find recent changes",
-            description: "Try projections on the repository's recent changes (the last merges into this branch, else its commits) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. Projections that run repository code are skipped without trust. It can take a minute.",
+            description: "Try projections on the repository's recent changes (this branch's last first-parent commits, each merge or squash one change) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. Projections that run repository code are skipped without trust. It can take a minute.",
             input_schema: object(
                 json!({
                     "projections": projection_ids("The projections to sweep; default every explore candidate and defined projection"),

@@ -11,6 +11,18 @@ Discovery precedence:
    precedence over runtime conditions), or `types`/`typings` when `exports` is
    absent.
 
+Format conditions (`import`, `require`, `module`, `module-sync`, `default`) and
+type conditions (`types`, `types@<range>`) never label an entry; their sources
+are combined under the subpath. Any other condition (`react-server`, `node`,
+`browser`) that resolves to a different source than the default is its own
+entry, its subpath labelled with the conditions leading to it:
+`./query (react-server)`, or `. (react-server, node)` when nested. A condition
+resolving to the same sources as the default, or as its enclosing condition,
+adds nothing; a subpath whose conditions all resolve to the same sources is one
+unlabelled entry, default or not. TypeScript takes the first matching key, so a
+condition after `types` or `default` is never reached and adds nothing. Labelled
+subpaths are valid `inputs.entrypoints` keys.
+
 Example:
 
 ```json
@@ -37,9 +49,11 @@ they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. Without entry points, every
 file the tsconfig includes is checked. An error in an entry point or a file
 declaring the public API, or an unresolved type in a signature, fails extraction
-and suggests `inputs.entrypoints`. Other errors don't reach the API's types;
-they are printed as a warning and listed in `metadata.limitations`. When
-`inputs.tsconfig` is omitted, each entry point is checked under the nearest
+and suggests `inputs.entrypoints`. The failure names each unresolved type and
+the file and line that write it, since TypeScript reports no error for one in a
+declaration file it skips under `skipLibCheck`. Other errors don't reach the
+API's types; they are printed as a warning and listed in `metadata.limitations`.
+When `inputs.tsconfig` is omitted, each entry point is checked under the nearest
 `tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
 default options if there is none. A tsconfig inside a package selects only that
 package's API, even if it includes sources from another package.
@@ -58,7 +72,7 @@ same-stem TS/declaration files. Subpaths exporting only data or styles
 tsconfig's `outDir` or `declarationDir` and `rootDir` (or the common source
 directory), or via `package.json` `typesVersions`. Sources are never guessed
 from directory names; if nothing maps a target, the error says so and suggests
-source entrypoints. Conditional surfaces are combined, and conflicting
+source entrypoints. Format conditions' surfaces are combined, and conflicting
 definitions of the same public export fail instead of arbitrarily choosing one
 condition. Unsupported/unresolvable export targets need explicit entrypoints.
 

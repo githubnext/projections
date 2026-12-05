@@ -174,18 +174,12 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 530
-  packages/integrations/copilot-canvas/extension.mjs:
-    kind: declarative
-    reason: "The canvas's instructions to the agent are one literal, sent verbatim as the tool's description. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 541
   packages/renderers/testing/src/checks/catalog.ts:
     kind: declarative
     reason: "The renderer check catalog: each check's explanation is one string, shown verbatim in check reports and the docs. A catalog reads best as one list; oxfmt can't wrap a string."
     metrics:
       filesystem.longest_line:
-        max: 815
+        max: 770
   packages/schemas/src/typebox/comparator-tests.ts:
     kind: declarative
     reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."
@@ -197,25 +191,19 @@ variances:
     reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."
     metrics:
       filesystem.longest_line:
-        max: 415
+        max: 414
   tools/scripts/reference-docs/agents.mjs:
     kind: declarative
     reason: "The agent prompt files' task steps: each step is one string, written verbatim as one list item of docs/agents/*.md. oxfmt can't wrap a string."
     metrics:
       filesystem.longest_line:
         max: 487
-  packages/cli/templates/SKILL.md:
-    kind: declarative
-    reason: 'The agent skill template: its front-matter `description` is one YAML line, the form skill loaders document and match on. The CLI writes the template into repositories and prints it with `projections help authoring`.'
-    metrics:
-      filesystem.longest_line:
-        max: 776
   docs/setup/quick-start.md:
     kind: cohesion
     reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."
     metrics:
       filesystem.longest_line:
-        max: 498
+        max: 490
   packages/engine/verified/src/components.rs:
     kind: cohesion
     reason: &verus-proofs 'Verus proofs: scc counts every `&&`, `||`, `==>` and `if` in a `requires`, `ensures`, invariant or spec function as a branch, though these are logical formulas Verus checks and erases, not code that runs. A proof stays beside the function it proves, as Verus requires. packages/engine/VERIFICATION.md measures proof against code.'

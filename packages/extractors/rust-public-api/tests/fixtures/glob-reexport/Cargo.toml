@@ -1,0 +1,5 @@
+# A facade crate that re-exports a builder crate with `pub use inner::*`, as
+# large libraries split themselves; rust-public-api expands the glob.
+[workspace]
+members = ["facade", "inner"]
+resolver = "2"

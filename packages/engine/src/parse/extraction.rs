@@ -7,6 +7,7 @@ use super::volatile::declarations;
 use crate::canonical::{canonical_order, word};
 use crate::data_rules::VOCABULARIES;
 use crate::model::{Extraction, Number};
+use crate::presence;
 use crate::validate::{MAX_ENTITIES, MAX_EXTRACTION_BYTES, MAX_RELATIONSHIPS, SCHEMAS, check_identities, sort_items, validate_domain};
 use crate::volatility::check_bases;
 use crate::{Failure, fail, pointer};
@@ -30,6 +31,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
             "relationships",
             "volatile",
             "missingInputs",
+            "presence",
             "metadata",
         ],
         path,
@@ -50,6 +52,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         schema,
         vocabularies,
         missing_inputs: optional(value, "missingInputs", path, missing_inputs)?.unwrap_or_default(),
+        presence: optional(value, "presence", path, presence::read)?,
         volatile: optional(value, "volatile", path, declarations)?.unwrap_or_default(),
         entities: Vec::new(),
         relationships: Vec::new(),
@@ -58,6 +61,8 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     let mut ids = HashSet::new();
     extraction.entities = collection(value, path, "entities", MAX_ENTITIES, &mut ids, entity)?;
     extraction.relationships = collection(value, path, "relationships", MAX_RELATIONSHIPS, &mut ids, relationship)?;
+    let items = !extraction.entities.is_empty() || !extraction.relationships.is_empty();
+    presence::check(extraction.presence, !extraction.missing_inputs.is_empty(), items, path)?;
     check_identities(&extraction, path)?;
     extraction.metadata = optional(value, "metadata", path, |metadata, path| data_fields(object(metadata, path)?, path))?;
     validate_domain(&extraction, path)?;

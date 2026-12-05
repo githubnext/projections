@@ -60,8 +60,8 @@ const forbiddenScope = name => forbiddenScopes.find(([scope]) => name.startsWith
 const textFiles = new Set(['.md', '.json', '.yml', '.yaml', '.toml', '.rs', '.html', '.css', '.txt', '.sh'])
 // First-party components get no privileges: built-in extractors, comparators and
 // renderers depend on the public SDKs third parties use, never on the runner,
-// CLI, host or runtime that runs them.
-const projectionsPackage = /^@githubnext\/projections-/u
+// CLI, host or runtime that runs them. The published SDK, which third parties use too, is not one of them.
+const projectionsPackage = /^@githubnext\/projections-(?!sdk$)/u
 const rendererPackages = {
   // Package: allowed Projections production dependencies; development
   // dependencies may also use the public Engine and renderer testing tools.

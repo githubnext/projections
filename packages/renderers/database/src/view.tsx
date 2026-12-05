@@ -17,19 +17,17 @@ import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
 import {DatabaseTags, tagLimit} from './tags.js'
-import {changesStart} from './diff-start.js'
+import {changesStart, tablesStart} from './diff-start.js'
 import {Link, LinkHead} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
 import type {SchemaFrame} from './frame.js'
+import type {SchemaBox} from './schema.js'
 import {morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
 
 /** How long cards, rows and links move to a new layout of the schema. */
 const moveMs = 320
-
-/** Where a view that isn't a diff opens: its top left. */
-const topLeft: ScrollStart = {x: 0, y: 0}
 
 /**
  * The frame to draw: `frame`, or while the schema moves to a new layout of the same `document` (a new `layout`, as
@@ -123,8 +121,19 @@ export function DatabaseRenderer(props: RendererProps<typeof accepts>) {
   // A diff opens on its first change: a schema whose changes are far down (a new tag below the tables) still shows one.
   // Another comparison in the same frame is a new start, so the view opens on its changes, not where the last one was.
   // Read from the drawing when the view is placed; each comparison (tagSource) starts afresh.
+  // Any other view, or a diff without a change, opens on its first table: stacked at a narrow width, a large schema's top left is the gutter its links
+  // run in, which can be wider than the view.
+  const opening = useRef<{tables: SchemaBox[]; bounds: SchemaBox}>({tables: [], bounds: {x: 0, y: 0, width: 0, height: 0}})
+  useLayoutEffect(() => {
+    opening.current = {
+      tables: frame.tables.filter(table => table.opacity > 0.01).map(table => table.box),
+      bounds: {x: 0, y: 0, width, height: natural ?? frame.height},
+    }
+  })
   const start = useMemo(
-    (): ScrollStart => (diff ? ({scale}) => changesStart(view.current, content.current, scale) : topLeft),
+    (): ScrollStart => place =>
+      (diff ? changesStart(view.current, content.current, place.scale) : undefined) ??
+      tablesStart(view.current, opening.current.tables, opening.current.bounds)(place),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each comparison (tagSource) starts afresh
     [diff, tagSource],
   )

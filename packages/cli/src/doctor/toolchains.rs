@@ -104,7 +104,7 @@ pub(super) fn environment(definition: &Value, variable: impl Fn(&str) -> Option<
 
 /// The extractor's view of `variable`: only what the definition grants, except the home directory,
 /// which rustup finds from the account when the variable isn't there.
-pub(super) fn granted<'a>(definition: &'a Value, variable: impl Fn(&str) -> Option<String> + 'a) -> impl Fn(&str) -> Option<String> + 'a {
+pub(crate) fn granted<'a>(definition: &'a Value, variable: impl Fn(&str) -> Option<String> + 'a) -> impl Fn(&str) -> Option<String> + 'a {
     move |name| {
         let grants = definition["execution"]["environment"].as_array();
         (["HOME", "USERPROFILE"].contains(&name) || grants.is_some_and(|grants| grants.iter().any(|grant| grant == name)))
@@ -115,7 +115,7 @@ pub(super) fn granted<'a>(definition: &'a Value, variable: impl Fn(&str) -> Opti
 
 /// The toolchain a project's `rust-toolchain.toml` (or legacy `rust-toolchain`) file pins, if any: the nearest one in
 /// the project's directory or above it, as rustup finds it.
-pub(super) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
+pub(crate) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
     let text = project.ancestors().find_map(|directory| {
         ["rust-toolchain", "rust-toolchain.toml"]
             .iter()
@@ -143,7 +143,7 @@ pub(super) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
 /// `inputs.toolchain`, else `RUSTUP_TOOLCHAIN`, else the one the project `pinned`. `variable`
 /// reads the extractor's environment. Nothing to say without a rustup
 /// home, or without a toolchain named.
-pub(super) fn rustup_toolchain(definition: &Value, pinned: Option<String>, variable: impl Fn(&str) -> Option<String>) -> Option<Value> {
+pub(crate) fn rustup_toolchain(definition: &Value, pinned: Option<String>, variable: impl Fn(&str) -> Option<String>) -> Option<Value> {
     if !["rust-public-api", "cargo-dependencies"].contains(&definition["extractor"].as_str().unwrap_or_default()) {
         return None;
     }

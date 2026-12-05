@@ -3,11 +3,11 @@
 # Renderer messages
 
 The messages between a host and a renderer's sandboxed frame, as the renderer SDK's
-protocol module (exported by `@githubnext/projections/renderer`) defines and validates them. The
+protocol module (exported by `@githubnext/projections-sdk/renderer`) defines and validates them. The
 [renderer frame protocol](../contracts/renderer-frames.md) explains the exchange; most renderers use the
 SDK's client instead of these messages directly.
 
-## Protocol (`@githubnext/projections/renderer`)
+## Protocol (`@githubnext/projections-sdk/renderer`)
 
 ### `AcceptedExtraction`
 

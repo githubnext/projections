@@ -1,6 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
-import {escape, slash, sourceExtension} from './model.js'
+import {code, escape, slash, sourceExtension} from './model.js'
+import type {Unresolved} from './unresolved.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 
@@ -197,13 +198,41 @@ export async function buildPrograms(
   return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)}
 }
 
-/** Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program. */
-export function analysisFailure(root: string, errors: readonly ts.Diagnostic[], scoped: boolean): Error {
+/** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */
+function unresolvedText(root: string, items: readonly Unresolved[]): string {
+  const place = (file: string): string => {
+    const relative = slash(path.relative(root, file))
+    return relative.startsWith('../') || path.isAbsolute(relative) ? path.basename(file) : relative
+  }
+  return items
+    .map(item => ({...item, file: item.file && place(item.file)}))
+    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+    .slice(0, 20)
+    .map(item => `${code(item.name)}${item.file ? ` (${escape(item.file)}:${item.line})` : ''}`)
+    .join(', ')
+}
+
+/**
+ * Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program; and the
+ * types the public API uses that didn't resolve, which TypeScript may not report (it doesn't check a declaration file
+ * under `skipLibCheck`).
+ */
+export function analysisFailure(
+  root: string,
+  errors: readonly ts.Diagnostic[],
+  scoped: boolean,
+  unresolvedTypes: readonly Unresolved[] = [],
+): Error {
   const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
   // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
   const guidance = [
     'Public API collection requires resolved dependencies and valid types.',
     ...(unresolved ? ["Some modules didn't resolve: install the repository's dependencies."] : []),
+    ...(unresolvedTypes.length
+      ? [
+          `Types the public API uses didn't resolve: ${unresolvedText(root, unresolvedTypes)}. Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under \`skipLibCheck\`.`,
+        ]
+      : []),
     ...(scoped
       ? []
       : [

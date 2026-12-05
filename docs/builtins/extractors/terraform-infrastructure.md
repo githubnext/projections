@@ -31,7 +31,9 @@ Because it reads Terraform's actual plan rather than parsing `.tf` files, it
 always reflects what Terraform decided to do. It complements rather than
 replaces the text plan—you can inspect attribute values here, while still
 checking the raw plan for full details. For Azure Resource Manager templates and
-Bicep, see [`azure-what-if`](azure-what-if.md).
+Bicep, see [`azure-what-if`](azure-what-if.md). For a repository of reusable
+modules, which has no root configuration to plan, see
+[`terraform-modules`](terraform-modules.md).
 
 ## What it reads
 
@@ -162,6 +164,9 @@ references it and notes the total number of dependents in the caption.
 
 ## Related
 
+- [`terraform-modules`](terraform-modules.md) — what a repository's modules
+  declare, read from `.tf` files without a plan, for module libraries that have
+  no root configuration to plan.
 - [`graph`](../renderers/graph.md) — draws this graph using its `infrastructure`
   presentation.
 - [`azure-what-if`](azure-what-if.md) — the same model for Azure Resource

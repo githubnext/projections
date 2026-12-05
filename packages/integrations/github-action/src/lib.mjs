@@ -414,8 +414,8 @@ export function snapshotNotes(stderr) {
   return String(stderr ?? '')
     .split(/\r?\n/u)
     .flatMap(line => {
-      const match = /^projections: (note|warning): (.+)$/u.exec(line)
-      return match ? [{severity: match[1], message: truncate(match[2].trim(), 4096)}] : []
+      const [, severity, message] = /^projections: (note|warning): (.+)$/u.exec(line) ?? []
+      return severity && message ? [{severity, message: truncate(message.trim(), 4096)}] : []
     })
 }
 

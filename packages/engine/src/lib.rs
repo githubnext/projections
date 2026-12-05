@@ -8,6 +8,7 @@ mod data_rules;
 pub mod model;
 pub mod pairing;
 mod parse;
+pub mod presence;
 pub mod review;
 mod validate;
 pub mod volatility;
@@ -28,6 +29,7 @@ pub use parse::{
 };
 /// The Engine's formally verified decisions (see `VERIFICATION.md`).
 pub use projections_engine_verified as verified;
+pub use presence::{Presence, PresenceChange, SidePresence, Transition, presence_change};
 pub use review::{Review, review};
 pub use validate::{MAX_ENTITIES, MAX_EXTRACTION_BYTES, MAX_RELATIONSHIPS, SCHEMAS};
 

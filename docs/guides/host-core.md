@@ -143,9 +143,16 @@ appear. `paneLabels: 'chips'` overlays a quiet 28px chip on each pane's stage
 without consuming vertical height (top-start in side by side, top-left and
 top-right in swipe, none in single-frame modes), inset evenly from the frame's
 top and side edges in the utility bar's fill, border, radius, and muted text
-(`--ph-utility-*`), with the revision name in regular monospace and its commit
-subject in the text face (the age sits in the tooltip). The stage sends each
-covered frame `stage-cover` (the covered rectangles in frame coordinates) and
+(`--ph-utility-*`). Every pane label (chip, band, or `PaneLabel`) draws one
+shared heading: its side in words ("Before", "After") at weight 600 in the
+default text colour at the label's outer edge (the left for a left pane, the
+right for a right pane), a full-height 1px rule in the label's edge colour, then
+the revision name in regular monospace and its commit subject in the text face
+(the age sits in the tooltip). Edge, side, rule, and revision sit one gap apart,
+the label's own inline padding (10px in a chip). Narrowed, the subject truncates
+first, then the name; the side never does. A label that only names its side
+(`Before`) shows the side alone. The stage sends each covered frame
+`stage-cover` (the covered rectangles in frame coordinates) and
 `stage-inset-top` (plus `stage-inset-bottom` for `foot` overlays at the stage's
 bottom) so renderers keep content clear of overlays. You can restyle chips
 individually with `--ph-pane-chip-bg`, `--ph-pane-chip-border`,

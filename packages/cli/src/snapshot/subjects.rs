@@ -2,12 +2,20 @@
 
 use std::path::Path;
 
+use anyhow::Result;
 use serde_json::Value;
+
+/// The query parameters naming a comparison's commit subjects (`subjects`), read from the repository off the runtime.
+pub(super) async fn parameters(repo: &Path, document: &Value) -> Result<String> {
+    let (repo, document) = (repo.to_path_buf(), document.clone());
+    let found = tokio::task::spawn_blocking(move || subjects(&repo, &document)).await?;
+    Ok(found.iter().map(|(name, subject)| super::query(name, subject)).collect())
+}
 
 /// The subjects of a comparison's two commits, as `before-subject` and `after-subject`, so its panes' headings name
 /// each commit as a pair picker does (`2749e6e7 · "Add auth"`). A side the repository doesn't hold (a saved comparison
 /// from elsewhere, a supplied extraction, the working tree) has none and keeps its commit alone.
-pub(super) fn subjects(repo: &Path, document: &Value) -> Vec<(&'static str, String)> {
+fn subjects(repo: &Path, document: &Value) -> Vec<(&'static str, String)> {
     if document["format"] != "projections.comparison" {
         return Vec::new();
     }

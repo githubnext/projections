@@ -1,4 +1,4 @@
-import {test, expect, type Page} from '@playwright/test'
+import {test, expect, type Locator, type Page} from '@playwright/test'
 import {explorer, story} from './harness.js'
 
 /**
@@ -225,5 +225,96 @@ test('without chips the frames get no top inset', async ({page}) => {
       .locator('html')
       .evaluate(html => getComputedStyle(html).getPropertyValue('--projections-stage-inset-top'))
     expect(inset).toBe('')
+  }
+})
+
+/**
+ * Where a pane heading's parts are (`PaneHeading`, stage/pane-heading.tsx), CSS px from the page's left: the chip's
+ * inner edges (inside its border), the side's word, the rule, and the revision's text, which is the union of the
+ * revision's shown parts (a part cut to nothing is left out).
+ */
+async function headingParts(chip: Locator) {
+  return chip.evaluate(element => {
+    const box = (node: Element) => {
+      const {left, right, top, bottom, width} = node.getBoundingClientRect()
+      return {left, right, top, bottom, width}
+    }
+    const outer = box(element),
+      style = getComputedStyle(element)
+    const border = (side: string) => Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0
+    const [word, rule, revision] = ['[data-pane-side]', '[data-pane-rule]', '[data-pane-revision]'].map(selector =>
+      element.querySelector(selector),
+    )
+    if (!word || !rule || !revision) throw new Error('The chip has no side, rule or revision')
+    const parts = [...revision.children].filter(part => part.getBoundingClientRect().width > 0)
+    const text = parts.map(box)
+    return {
+      chip: {
+        left: outer.left + border('left'),
+        right: outer.right - border('right'),
+        top: outer.top + border('top'),
+        bottom: outer.bottom - border('bottom'),
+      },
+      word: {
+        ...box(word),
+        text: word.firstChild?.textContent,
+        weight: getComputedStyle(word).fontWeight,
+        cut: word.scrollWidth > word.clientWidth,
+      },
+      rule: box(rule),
+      text: {left: Math.min(...text.map(part => part.left)), right: Math.max(...text.map(part => part.right))},
+      cut: parts.map(part => part.scrollWidth > part.clientWidth),
+      shown: parts.length,
+    }
+  })
+}
+
+for (const width of [1440, 768, 390]) {
+  test(`side by side at ${width}px with paneLabels="chips": each chip says its side at its outer edge, its parts evenly apart`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900})
+    await page.goto(story('harness-default-ui--core-only', 'paneLabels=chips&labels=revisions'))
+    await expect(page.getByLabel('Custom status')).toHaveText('ready')
+    await expect(page.locator('[data-pane-chip]')).toHaveCount(2)
+    const stacked = (await page.locator('.ph-panes[data-stacked]').count()) > 0
+    for (const side of ['before', 'after'] as const) {
+      const chip = page.locator(`section[data-side="${side}"] [data-pane-chip]`)
+      // The side is said once, and the revision's name and subject follow it for assistive technology.
+      await expect(
+        page.getByRole('region', {
+          name:
+            side === 'before' ? /^Before revision: 2749e6e7 ?Parse relative dates/u : /^After revision: d0c4770e ?Keep the reference date/u,
+        }),
+      ).toBeVisible()
+      const parts = await headingParts(chip)
+      const measured = JSON.stringify(parts)
+      expect(parts.word, measured).toMatchObject({text: side === 'before' ? 'Before' : 'After', weight: '600', cut: false})
+      // The side at the chip's outer edge: the left pane's at its left, the right pane's at its right (stacked, both left).
+      const outward = side === 'after' && !stacked
+      const gaps = outward
+        ? [parts.chip.right - parts.word.right, parts.word.left - parts.rule.right, parts.rule.left - parts.text.right]
+        : [parts.word.left - parts.chip.left, parts.rule.left - parts.word.right, parts.text.left - parts.rule.right]
+      // Edge to side, side to rule and rule to text are one gap, the chip's padding.
+      for (const gap of gaps) expect(Math.abs(gap - 10), `${side}: ${JSON.stringify(gaps)}`).toBeLessThanOrEqual(0.5)
+      // A 1px rule on a whole pixel, from the chip's top edge to its bottom.
+      expect(parts.rule.width, measured).toBe(1)
+      expect(parts.rule.left % 1, measured).toBe(0)
+      expect([parts.rule.top, parts.rule.bottom], measured).toEqual([parts.chip.top, parts.chip.bottom])
+      // Narrowed, the subject is cut first, then the name; the side never is.
+      if (parts.shown === 2) expect(parts.cut[0], `${side}: the name is cut only once the subject is gone: ${measured}`).toBe(false)
+      if (width === 1440) expect(parts.shown, measured).toBe(2)
+    }
+  })
+}
+
+test('a chip says only its side when its label only names it', async ({page}) => {
+  await page.goto(story('harness-default-ui--core-only', 'paneLabels=chips&labels=sides'))
+  await expect(page.getByLabel('Custom status')).toHaveText('ready')
+  for (const side of ['Before', 'After']) {
+    const chip = page.locator(`section[data-side="${side.toLowerCase()}"] [data-pane-chip]`)
+    await expect(chip).toHaveText(`${side} revision`)
+    await expect(chip.locator('[data-pane-rule]')).toHaveCount(0)
+    await expect(page.getByRole('region', {name: `${side} revision`, exact: true})).toBeVisible()
   }
 })

@@ -70,7 +70,10 @@ export function PaneHeading({side, label, rule, colour}: {side: Side; label: Rea
       {detailed && (
         <>
           <span aria-hidden="true" data-pane-rule="" style={{flex: 'none', alignSelf: 'stretch', width: 0, borderInlineStart: rule}} />
-          <ChipText label={label} words={text !== undefined && genericLabels.has(text)} hidden={srOnly} />
+          {/* Its own row, so a reversed header still reads name, then subject, with the header's gap between them. */}
+          <span data-pane-revision="" style={{display: 'flex', alignItems: 'center', gap: 'inherit', flex: '0 1 auto', minWidth: 0}}>
+            <ChipText label={label} words={text !== undefined && genericLabels.has(text)} hidden={srOnly} />
+          </span>
         </>
       )}
     </>

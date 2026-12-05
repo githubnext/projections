@@ -13,10 +13,12 @@ use std::path::Path;
 use super::{EXAMPLES, candidate, slug};
 
 mod entries;
+mod imports;
 mod plan;
 mod tsconfig;
 mod versions;
 
+use imports::{placeholder_module, unbuilt, workspace_packages};
 use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
@@ -39,6 +41,7 @@ pub(super) fn candidates(
         .filter(|file| file.rsplit('/').next() == Some("package.json"))
         .collect();
     let depended = workspace_dependencies(&project, &manifests);
+    let workspace = workspace_packages(&project, &manifests);
     let mut found: Vec<Value> = manifests
         .into_iter()
         .filter_map(|manifest| {
@@ -62,6 +65,11 @@ pub(super) fn candidates(
                 version: version(&project, directory),
             };
             let plan = plan(&project, files, &listed, &package)?;
+            // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
+            // the extractor nothing to read, however long it takes.
+            if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
+                return None;
+            }
             let name = value["name"]
                 .as_str()
                 .unwrap_or(if directory.is_empty() { "root" } else { directory });
@@ -80,6 +88,7 @@ pub(super) fn candidates(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory));
+            needs.extend(unbuilt(&project, files, &workspace, directory, &value, tsconfig.as_str()));
             proposal["needs"] = json!(needs);
             Some(proposal)
         })
@@ -161,7 +170,7 @@ fn version(project: &Path, directory: &str) -> [u32; 3] {
 }
 
 /// The manifest of `package` installed for `directory` (project-relative), found as Node resolves it.
-fn package(project: &Path, directory: &str, package: &str) -> Option<Value> {
+pub(super) fn package(project: &Path, directory: &str, package: &str) -> Option<Value> {
     project
         .join(directory)
         .ancestors()
@@ -170,33 +179,43 @@ fn package(project: &Path, directory: &str, package: &str) -> Option<Value> {
         .map(|bytes| serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
-/// Why the extractor can't run yet in `directory` (project-relative): the repository's own `typescript` isn't installed
-/// there or above it, as Node resolves it, or it is TypeScript 7's native compiler, which has no compiler API, without
-/// the TypeScript 6 API package beside it.
-fn installed(project: &Path, directory: &str) -> Option<Value> {
+/// Why the extractor can't load a compiler API in `directory` (project-relative), resolving packages from there as it
+/// does: the repository's own `typescript` must be TypeScript 5 or 6; TypeScript 7 (or only its native compiler's
+/// package) is the native compiler, which has no compiler API, and needs the TypeScript 6 API package, itself 5 or 6,
+/// beside it; and without either, nothing is installed. A version that can't be read is taken as one that works.
+pub(super) fn installed(project: &Path, directory: &str) -> Option<Value> {
+    let major = |manifest: &Value| {
+        manifest["version"]
+            .as_str()
+            .and_then(|version| version.split(['.', '-']).next()?.parse::<u32>().ok())
+    };
+    let works = |manifest: &Value| major(manifest).is_none_or(|major| (5..=6).contains(&major));
     let typescript = package(project, directory, "typescript");
-    let native = typescript
-        .as_ref()
-        .and_then(|manifest| manifest["version"].as_str())
-        .and_then(|version| version.split('.').next()?.parse::<u32>().ok())
-        .is_some_and(|major| major >= 7)
-        || (typescript.is_none()
-            && ["@typescript/native-preview", "@typescript/native"]
-                .iter()
-                .any(|name| package(project, directory, name).is_some()));
-    if native {
-        return package(project, directory, "@typescript/typescript6").is_none().then(|| {
-            json!({"kind": "install", "message": format!(
-                "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, {}",
-                add_command(project, directory, "@typescript/typescript6"))})
-        });
-    }
     // The TypeScript 6 API package is a compiler API by itself.
-    let api = package(project, directory, "@typescript/typescript6").is_some();
-    (typescript.is_none() && !api).then(|| {
-        json!({"kind": "install", "message":
-            format!("the repository's own TypeScript isn't installed: run {}", install_command(project, directory))})
-    })
+    let api = package(project, directory, "@typescript/typescript6").is_some_and(|manifest| works(&manifest));
+    match &typescript {
+        Some(manifest) if works(manifest) => None,
+        Some(manifest) if major(manifest).is_some_and(|major| major < 5) => Some(json!({"kind": "install", "message": format!(
+            "the repository's TypeScript is {}, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it",
+            manifest["version"].as_str().unwrap_or_default())})),
+        _ if api => None,
+        Some(_) => Some(native(project, directory)),
+        None if ["@typescript/native-preview", "@typescript/native"]
+            .iter()
+            .any(|name| package(project, directory, name).is_some()) =>
+        {
+            Some(native(project, directory))
+        }
+        None => Some(json!({"kind": "install", "message":
+            format!("the repository's own TypeScript isn't installed: run {}", install_command(project, directory))})),
+    }
+}
+
+/// The need of a repository whose TypeScript in `directory` is TypeScript 7's native compiler.
+fn native(project: &Path, directory: &str) -> Value {
+    json!({"kind": "install", "message": format!(
+        "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, {}",
+        add_command(project, directory, "@typescript/typescript6"))})
 }
 
 /// The command that adds `package` as a development dependency with the repository's package manager.
@@ -211,7 +230,7 @@ fn add_command(project: &Path, directory: &str, package: &str) -> String {
 
 /// The command that installs the dependencies of `directory` (project-relative) with the package manager the
 /// repository uses: the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
-fn install_command(project: &Path, directory: &str) -> &'static str {
+pub(super) fn install_command(project: &Path, directory: &str) -> &'static str {
     const LOCKFILES: [(&str, &str); 6] = [
         ("bun.lock", "bun install"),
         ("bun.lockb", "bun install"),
@@ -689,6 +708,94 @@ mod tests {
         // The TypeScript 6 API package alone is a compiler API too.
         std::fs::remove_dir_all(root.path().join("node_modules/typescript")).unwrap();
         assert_eq!(proposals(root.path(), &files)[0]["needs"], json!([]));
+        // As the extractor reads them: an API package that is itself TypeScript 7 isn't one, and TypeScript 4 is too old.
+        std::fs::write(
+            root.path().join("node_modules/@typescript/typescript6/package.json"),
+            r#"{"name": "@typescript/typescript6", "version": "7.0.0"}"#,
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.path().join("node_modules/@typescript/native-preview")).unwrap();
+        std::fs::write(root.path().join("node_modules/@typescript/native-preview/package.json"), "{}").unwrap();
+        let needs = &proposals(root.path(), &files)[0]["needs"];
+        assert!(
+            needs[0]["message"].as_str().unwrap().contains("TypeScript 7's native compiler"),
+            "{needs}"
+        );
+        std::fs::create_dir_all(root.path().join("node_modules/typescript")).unwrap();
+        std::fs::write(root.path().join("node_modules/typescript/package.json"), r#"{"version": "4.9.5"}"#).unwrap();
+        assert_eq!(
+            proposals(root.path(), &files)[0]["needs"][0]["message"],
+            "the repository's TypeScript is 4.9.5, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it"
+        );
+    }
+
+    #[test]
+    fn a_package_whose_entry_point_only_says_it_is_a_module_is_not_proposed() {
+        let (root, files) = repository(&[
+            // Consumers import its files by deep paths; its index exports nothing.
+            ("packages/deep/package.json", r#"{"name": "deep", "types": "./src/index.ts"}"#),
+            ("packages/deep/tsconfig.json", "{}"),
+            (
+                "packages/deep/src/index.ts",
+                "// Import the files under src directly.\nexport {};\n",
+            ),
+            ("packages/deep/src/button.ts", "export const button = 1;"),
+            ("packages/sdk/package.json", r#"{"name": "sdk", "types": "./src/index.ts"}"#),
+            ("packages/sdk/tsconfig.json", "{}"),
+            ("packages/sdk/src/index.ts", "export {};\nexport const sdk = 1;\n"),
+        ]);
+        let ids: Vec<Value> = proposals(root.path(), &files)
+            .iter()
+            .map(|proposal| proposal["id"].clone())
+            .collect();
+        assert_eq!(ids, [json!("typescript-public-api-sdk")]);
+    }
+
+    #[test]
+    fn importing_an_unbuilt_package_of_the_repository_needs_a_build() {
+        let core = r#"{"name": "@acme/core", "exports": {".": {"types": "./dist/index.d.ts", "default": "./dist/index.js"}}}"#;
+        let (root, files) = repository(&[
+            ("packages/core/package.json", core),
+            (
+                "packages/core/tsconfig.json",
+                r#"{"compilerOptions": {"outDir": "dist"}, "include": ["src"]}"#,
+            ),
+            ("packages/core/src/index.ts", "export const core = 1;"),
+            (
+                "packages/sdk/package.json",
+                r#"{"name": "@acme/sdk", "types": "./src/index.ts", "dependencies": {"@acme/core": "workspace:*", "@acme/ui": "workspace:*"}}"#,
+            ),
+            ("packages/sdk/tsconfig.json", "{}"),
+            (
+                "packages/sdk/src/index.ts",
+                "import {core} from '@acme/core';\nexport const sdk = core;\n",
+            ),
+            // Depended on, unbuilt, but never imported.
+            ("packages/ui/package.json", r#"{"name": "@acme/ui", "types": "./dist/index.d.ts"}"#),
+            ("packages/ui/tsconfig.json", "{}"),
+        ]);
+        let sdk = |found: Vec<Value>| {
+            found
+                .into_iter()
+                .find(|proposal| proposal["id"] == "typescript-public-api-sdk")
+                .unwrap()
+        };
+        let needs = sdk(proposals(root.path(), &files))["needs"].clone();
+        assert_eq!(
+            needs,
+            json!([{"kind": "build", "message": "its sources import @acme/core, a package of this repository whose types aren't built (packages/core/dist/index.d.ts doesn't exist yet): build packages/core first, or map @acme/core to its sources with compilerOptions.paths in packages/sdk/tsconfig.json"}])
+        );
+        // Mapped to its sources, or built, it needs nothing.
+        std::fs::write(
+            root.path().join("packages/sdk/tsconfig.json"),
+            r#"{"compilerOptions": {"paths": {"@acme/*": ["../*/src"]}}}"#,
+        )
+        .unwrap();
+        assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
+        std::fs::write(root.path().join("packages/sdk/tsconfig.json"), "{}").unwrap();
+        std::fs::create_dir_all(root.path().join("packages/core/dist")).unwrap();
+        std::fs::write(root.path().join("packages/core/dist/index.d.ts"), "export declare const core = 1;").unwrap();
+        assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
     }
 
     #[test]

@@ -726,6 +726,38 @@ fn explore_proposes_go_public_api_for_a_module_below_the_root() {
 }
 
 #[test]
+fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
+    let repo = repository(None);
+    let root = repo.path();
+    let deep = "src/installer/managed/Microsoft.NET.HostModel/templates/application-host/apphost-native/App.csproj";
+    for project in ["src/App/App.csproj", "tools/App/App.csproj", deep] {
+        fs::create_dir_all(root.join(project).parent().unwrap()).unwrap();
+        fs::write(root.join(project), "<Project Sdk=\"Microsoft.NET.Sdk\" />\n").unwrap();
+    }
+    fs::create_dir_all(root.join("db")).unwrap();
+    fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n  name String\n}\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Name users"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let ids: Vec<&str> = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["id"].as_str())
+        .collect();
+    let long = *ids
+        .iter()
+        .find(|id| id.starts_with("dotnet-public-api-src-installer"))
+        .unwrap_or_else(|| panic!("{ids:?}"));
+    assert!(long.len() <= 100, "{long}");
+    // Trying another candidate sweeps with every candidate as a trial, the shortened one included.
+    succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--last", "1"]));
+    succeed(cli(root, &["adopt", long, "--dry-run", "--bookmarks", "0"]));
+}
+
+#[test]
 fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_trees() {
     let repo = repository(None);
     let root = repo.path();

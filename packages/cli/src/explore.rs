@@ -15,9 +15,12 @@ mod django;
 mod dotnet;
 mod evidence;
 mod go;
+mod ids;
 mod named;
+mod nestjs;
 mod rust;
 mod spring;
+mod templates;
 mod terraform;
 mod tetragon;
 mod typescript;
@@ -125,6 +128,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     let marked: std::collections::BTreeSet<String> = marked.iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
     let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
+    let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
     let mut specific = Vec::new();
@@ -178,6 +182,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         });
         let mut definition = descriptor["template"].clone();
         spring::name_project(&mut definition, id, root, &files, &matched);
+        rust::locate_workspace(&mut definition, id, root, &files);
+        let needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
         if generic(&patterns) && !marked.is_empty() {
             basis["skipped"] = json!(marked.len());
             if descriptor["inputs"].get("exclude").is_some() && !exclusions.is_empty() {
@@ -188,7 +194,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .iter()
             .find(|item| item["extractor"] == id || item["id"] == id)
             .and_then(|item| item["id"].as_str());
-        let candidate = candidate(descriptor, id, basis, adopted, definition);
+        let mut candidate = candidate(descriptor, id, basis, adopted, definition);
+        if let Some(needs) = needs {
+            candidate["needs"] = json!(needs);
+        }
         if generic(&patterns) {
             general.push(candidate);
         } else {
@@ -196,6 +205,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
     }
     specific.extend(general);
+    let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     Ok(specific)
@@ -320,7 +330,11 @@ pub fn text(candidates: &[Value]) -> String {
         for need in candidate["needs"].as_array().into_iter().flatten() {
             notes.push(format!(
                 "needs {}: {}",
-                if need["kind"] == "install" { "an install" } else { "configuration" },
+                match need["kind"].as_str() {
+                    Some("install") => "an install",
+                    Some("build") => "a build",
+                    _ => "configuration",
+                },
                 need["message"].as_str().unwrap_or_default()
             ));
         }
@@ -345,12 +359,14 @@ pub fn text(candidates: &[Value]) -> String {
     text
 }
 
-/// The trial definitions for `candidates` that aren't adopted yet.
+/// The trial definitions for `candidates` that aren't adopted yet, each valid: an invalid one is left out rather than
+/// failing the others.
 pub fn trials(candidates: &[Value]) -> Vec<Value> {
     candidates
         .iter()
         .filter(|candidate| candidate["adopted"].is_null())
         .map(|candidate| candidate["definition"].clone())
+        .filter(|definition| crate::artifact::validate_definition(definition).is_ok())
         .collect()
 }
 

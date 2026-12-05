@@ -66,7 +66,10 @@ test('a value list follows the emphasis around it unless given its own, and can 
       items: [{key: 'a', label: 'b', was: 'a', change: 'modified'}],
     }),
   )
-  assert.match(chips, /class="pk-chip" data-change="modified" data-chip-change="modified" style="--emphasis:0.5"/u)
+  assert.match(
+    chips,
+    /class="pk-chip" data-projections-surface="chip" data-change="modified" data-chip-change="modified" style="--emphasis:0.5"/u,
+  )
   assert.match(chips, /pk-value-change/u)
   assert.match(chips, /data-projections-identifier/u)
 })

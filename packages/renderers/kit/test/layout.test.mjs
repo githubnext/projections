@@ -1337,7 +1337,10 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
     }),
   )
   assert.match(changed, /<li class="pk-entity-card pk-frame pk-mixed-change pk-region"/u)
-  assert.match(changed, /<div class="pk-entity-card-foot"><div class="pk-change-footer" data-change-footer="">/u)
+  assert.match(
+    changed,
+    /<div class="pk-entity-card-foot"><div class="pk-change-footer" data-change-footer="" data-projections-surface="band">/u,
+  )
   // Without a kind, the name is the first line.
   const plain = renderToStaticMarkup(createElement(EntityCard, {id: 'a', label: 'a', selected: false, onSelect: () => undefined}))
   assert.match(

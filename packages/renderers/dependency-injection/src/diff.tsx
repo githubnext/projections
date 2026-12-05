@@ -27,6 +27,7 @@ import {
   useStageZoom,
   type RendererProps,
   useSelectControl,
+  StatusNotice,
 } from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {unitParts} from './model.js'
@@ -436,9 +437,9 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   return (
     <div className="di-view" data-diff="">
       {diff.units.length > diUnitLimit && (
-        <p className="graph-notice" role="status">
+        <StatusNotice>
           Showing {diUnitLimit} of {diff.units.length} registrations. Use the host's table for the complete model.
-        </p>
+        </StatusNotice>
       )}
       <div
         className="di-scroll pk-dot-grid"

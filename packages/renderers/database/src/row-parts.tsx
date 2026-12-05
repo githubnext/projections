@@ -1,7 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {describeChange, statusParts} from '@githubnext/projections-renderer-kit'
-import {Icon, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {describeChange} from '@githubnext/projections-renderer-kit'
+import {ChangeGlyph, ValueChange} from '@githubnext/projections-renderer-kit/react'
 import {Breakable} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
@@ -21,22 +21,7 @@ export const oneLine = (height: number) => height <= 2 * textMetrics.rowPad + te
  * assistive technology, and as the cell's tooltip; table headers show it.
  */
 export function GlyphStatus({change, emphasis}: {change: EntityChange<Entity>; emphasis: number}) {
-  const parts = emphasis > 0.01 ? statusParts(change) : []
-  const word = parts.length ? describeColumn(change) : undefined
-  return (
-    <span className="database-glyph" data-change-footer="" title={word}>
-      {word && (
-        <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={emphasis < 0.05}>
-          {parts.slice(-1).map(part => (
-            <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status} aria-hidden="true">
-              <Icon name={part.icon} />
-            </span>
-          ))}
-          <span className="sr-only">{word}</span>
-        </span>
-      )}
-    </span>
-  )
+  return <ChangeGlyph className="database-glyph" change={change} emphasis={emphasis} description={describeColumn(change)} />
 }
 
 /** A column's change in words, with its type change: `Modified, type varchar(120) to varchar(200)`. */

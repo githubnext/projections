@@ -42,6 +42,8 @@ pub(super) fn candidates(
         .collect();
     let depended = workspace_dependencies(&project, &manifests);
     let workspace = workspace_packages(&project, &manifests);
+    // Packages left out because their entry points export nothing: the repository has an API, just none to read.
+    let mut empty = 0;
     let mut found: Vec<Value> = manifests
         .into_iter()
         .filter_map(|manifest| {
@@ -68,6 +70,7 @@ pub(super) fn candidates(
             // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
             // the extractor nothing to read, however long it takes.
             if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
+                empty += 1;
                 return None;
             }
             let name = value["name"]
@@ -93,7 +96,7 @@ pub(super) fn candidates(
             Some(proposal)
         })
         .collect();
-    if found.is_empty() {
+    if found.is_empty() && empty == 0 {
         let basis = json!({
             "pattern": pattern,
             "count": count,
@@ -749,6 +752,9 @@ mod tests {
             .map(|proposal| proposal["id"].clone())
             .collect();
         assert_eq!(ids, [json!("typescript-public-api-sdk")]);
+        // Alone, it proposes nothing: not even the extractor's own proposal, which says no package declares an API.
+        let deep: Vec<String> = files.iter().filter(|file| !file.contains("sdk")).cloned().collect();
+        assert_eq!(proposals(root.path(), &deep), Vec::<Value>::new());
     }
 
     #[test]
@@ -785,7 +791,20 @@ mod tests {
             needs,
             json!([{"kind": "build", "message": "its sources import @acme/core, a package of this repository whose types aren't built (packages/core/dist/index.d.ts doesn't exist yet): build packages/core first, or map @acme/core to its sources with compilerOptions.paths in packages/sdk/tsconfig.json"}])
         );
-        // Mapped to its sources, or built, it needs nothing.
+        // A mapping of its subpaths doesn't resolve the package itself.
+        std::fs::write(
+            root.path().join("packages/sdk/tsconfig.json"),
+            r#"{"compilerOptions": {"paths": {"@acme/core/*": ["../core/src/*"]}}}"#,
+        )
+        .unwrap();
+        assert_eq!(sdk(proposals(root.path(), &files))["needs"][0]["kind"], "build");
+        // Referencing its project, mapping it to its sources, or building it, it needs nothing.
+        std::fs::write(
+            root.path().join("packages/sdk/tsconfig.json"),
+            r#"{"references": [{"path": "../core"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
         std::fs::write(
             root.path().join("packages/sdk/tsconfig.json"),
             r#"{"compilerOptions": {"paths": {"@acme/*": ["../*/src"]}}}"#,
@@ -796,6 +815,46 @@ mod tests {
         std::fs::create_dir_all(root.path().join("packages/core/dist")).unwrap();
         std::fs::write(root.path().join("packages/core/dist/index.d.ts"), "export declare const core = 1;").unwrap();
         assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
+    }
+
+    #[test]
+    fn only_real_imports_of_unbuilt_subpaths_need_a_build() {
+        let (root, files) = repository(&[
+            (
+                "packages/feat/package.json",
+                r#"{"name": "@acme/feat", "exports": {"./*": "./dist/*.js"}}"#,
+            ),
+            ("packages/feat/src/button.ts", "export const button = 1;"),
+            (
+                "packages/core/package.json",
+                r#"{"name": "@acme/core", "types": "./dist/index.d.ts"}"#,
+            ),
+            (
+                "packages/sdk/package.json",
+                r#"{"name": "@acme/sdk", "types": "./src/index.ts", "dependencies": {"@acme/core": "1", "@acme/feat": "1"}}"#,
+            ),
+            ("packages/sdk/tsconfig.json", "{}"),
+            // Its name in a string or a comment is no import of it.
+            (
+                "packages/sdk/src/index.ts",
+                "// from '@acme/core'\nexport const core = '@acme/core';\nexport {button} from '@acme/feat/button';\n",
+            ),
+        ]);
+        let found = proposals(root.path(), &files);
+        let sdk = found.iter().find(|proposal| proposal["id"] == "typescript-public-api-sdk").unwrap();
+        let messages: Vec<&str> = sdk["needs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|need| need["message"].as_str().unwrap())
+            .collect();
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        assert!(
+            messages[0].starts_with(
+                "its sources import @acme/feat, a package of this repository whose types aren't built (packages/feat/dist/button.js doesn't exist yet)"
+            ),
+            "{messages:?}"
+        );
     }
 
     #[test]

@@ -71,6 +71,8 @@ fn bootstraps(project: &Path, files: &[String], matched: &[(&str, &String)]) -> 
                 directory = parent;
                 found.push(directory);
             }
+            // The root too: an application at the top of the repository may bootstrap from `main.ts` there.
+            found.push("");
             found
         })
         .collect();
@@ -204,5 +206,12 @@ mod tests {
             "{needs:?}"
         );
         assert!(prepare(&mut definition, "spring-di", root.path(), &files, &matched).is_none());
+        // A bootstrap file at the root is found from a module below it.
+        write("main.ts", "NestFactory.create(AppModule)");
+        let files: Vec<String> = ["main.ts".to_owned(), "app/app.module.ts".to_owned()].into();
+        let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[1])];
+        let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
+        prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
+        assert_eq!(definition["inputs"]["entry"], "main.ts");
     }
 }

@@ -312,8 +312,8 @@ export type AccentFamily = 'added' | 'removed' | 'modified' | 'moved' | 'accent'
 export type ChangeFamily = Exclude<AccentFamily, 'accent'>
 
 /**
- * One item of a held pane that shows status words (probe call `paneMarks`): the words, and the change hues its edge
- * (all the way round it) and the band behind its words are painted in.
+ * One item of a held pane that states a status or paints a change hue (probe call `paneMarks`): its status words, and
+ * the change hues its edge (all the way round it) and the band behind its shown words are painted in.
  */
 export interface PaneMark {
   /** Its `data-entity-id`. */
@@ -322,8 +322,10 @@ export interface PaneMark {
   element: string
   /** Whether it is a card, taller than a chip, pill or tag (which may hang its status in a tab of its own). */
   card: boolean
-  /** The status words it shows (Added, Removed, Modified, Renamed, Moved). */
+  /** The status words it states (Added, Removed, Modified, Renamed, Moved), on screen or to assistive technology. */
   words: string[]
+  /** Those it shows on screen, each a text of its own (a name that contains one isn't status). */
+  shown: string[]
   /** The change hues its edge is drawn in. */
   edge: ChangeFamily[]
   /** The change hues of the surfaces behind its status words: its band, and its own tint. */

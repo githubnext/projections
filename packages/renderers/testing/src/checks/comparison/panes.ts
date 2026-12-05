@@ -13,8 +13,10 @@ export const paneChecks: Pick<Checks, 'pane-marks'> = {
     }
     if (!changedEntities(subject.comparison).length) throw new Skip('The comparison changes no entities.')
     const failures: string[] = []
+    // As a host presents its held panes: in one of the two-pane modes the renderer declares.
+    const comparisonMode = modes.includes('side-by-side') ? 'side-by-side' : 'swipe'
     for (const pane of ['before', 'after'] as const) {
-      await driver.load(subject, {progress: pane === 'before' ? 0 : 1, highlighting: 1, pane})
+      await driver.load(subject, {progress: pane === 'before' ? 0 : 1, highlighting: 1, pane, comparisonMode})
       await driver.measure('settle')
       const where = pane === 'before' ? 'In the Before pane' : 'In the After pane'
       // Before marks removals and changes; After additions and changes. The other side's arrivals or departures are
@@ -30,9 +32,10 @@ export const paneChecks: Pick<Checks, 'pane-marks'> = {
           )
         }
         const disagree = mark.band.some(family => !mark.edge.includes(family)) || mark.edge.some(family => !mark.band.includes(family))
-        if (mark.card && disagree) {
+        // Only a card that shows its status has a band to agree with its edge.
+        if (mark.card && mark.shown.length && disagree) {
           failures.push(
-            `${where}, "${mark.id}" (${mark.element}) says ${mark.words.join(', ')} with its band ${named(mark.band)} but its edge ${named(mark.edge)}: a changed card carries its status border, band and tint in one hue, as in the diff (the kit's EntityCard and graph cards do), or all neutral when it holds changes.`,
+            `${where}, "${mark.id}" (${mark.element}) says ${mark.shown.join(', ')} with its band ${named(mark.band)} but its edge ${named(mark.edge)}: a changed card carries its status border, band and tint in one hue, as in the diff (the kit's EntityCard and graph cards do), or all neutral when it holds changes.`,
           )
         }
         if (failures.length >= limit) break

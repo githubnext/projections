@@ -138,6 +138,14 @@ test("a held pane shows each value as its side has it, in its change's hue, with
   assert.match(chip, /data-change="removed" data-chip-change="removed" data-pane="before"/u)
   assert.doesNotMatch(chip, /pk-chip-sign/u)
   assert.doesNotMatch(inPane('before', createElement(Chip, {label: 'new', change: 'added'})), /data-change/u)
+  // Its status tab and what assistive technology hears follow the pane too; the tab's room stays reserved.
+  const tabbed = inPane('before', createElement(Chip, {label: 'new', change: 'added', status: {status: 'added'}, emphasis: 1}))
+  assert.doesNotMatch(plain(tabbed.replace(/<span class="pk-chip-reserve".*?<\/span><\/span>/u, '')), /Added/u)
+  assert.match(tabbed, /pk-chip-reserve/u)
+  assert.match(
+    plain(inPane('after', createElement(Chip, {label: 'new', change: 'added', status: {status: 'added'}, emphasis: 1}))),
+    /Added/u,
+  )
 })
 
 test('a changed card is a change region in every mode: the diff, a transition and its side of a held pane', () => {
@@ -165,4 +173,9 @@ test('a changed card is a change region in every mode: the diff, a transition an
   assert.doesNotMatch(opening(card({status: 'removed'}, 'after')), /pk-region|data-change/u)
   assert.doesNotMatch(opening(card({status: 'unchanged'}, 'after')), /pk-region|data-change/u)
   assert.match(card({status: 'modified'}, 'before'), /data-change="modified"/u)
+  // Nor does its footer state the other side's change, though the footer keeps its room.
+  const removed = card({status: 'removed'}, 'after')
+  assert.match(removed, /class="pk-entity-card-foot"/u)
+  assert.doesNotMatch(plain(removed), /Removed/u)
+  assert.match(plain(card({status: 'removed'}, 'before')), /Removed/u)
 })

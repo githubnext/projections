@@ -38,13 +38,29 @@ test("the pane-marks probe reads a card's edge and band, and a held pane's cards
       </div>
       <div data-entity-id="fixture-badge" style="width:240px;border:1px solid #888">
         <p style="margin:8px">holds changes <span style="padding:0 4px;background:${green};color:white">Modified</span></p>
+      </div>
+      <div data-entity-id="fixture-named" style="width:240px;border:1px solid #888">
+        <p style="margin:8px">Added fields</p><p style="margin:8px">Removed</p>
+      </div>
+      <div data-entity-id="fixture-said" style="width:240px;border:1px solid #888">
+        <p style="margin:8px"><span style="position:absolute;width:1px;height:1px;overflow:hidden">Removed: </span>gone</p>
+      </div>
+      <div data-entity-id="fixture-faded" style="position:relative;width:240px;border:1px solid #888">
+        <p style="margin:8px">faded</p>
+        <span style="position:absolute;inset:0;border:1px solid var(--projections-color-removed);opacity:0"></span>
       </div>`
     body.prepend(fixture)
   })
   const fixtures = new Map(
     (await stage.measure<PaneMark[]>('paneMarks')).filter(mark => mark.id.startsWith('fixture-')).map(mark => [mark.id, mark]),
   )
-  expect(fixtures.get('fixture-stripe')).toMatchObject({card: true, words: ['Added'], edge: [], band: ['added']})
-  expect(fixtures.get('fixture-region')).toMatchObject({words: ['Added'], edge: ['added'], band: ['added']})
-  expect(fixtures.get('fixture-badge')).toMatchObject({words: ['Modified'], edge: [], band: []})
+  expect(fixtures.get('fixture-stripe')).toMatchObject({card: true, shown: ['Added'], edge: [], band: ['added']})
+  expect(fixtures.get('fixture-region')).toMatchObject({shown: ['Added'], edge: ['added'], band: ['added']})
+  expect(fixtures.get('fixture-badge')).toMatchObject({shown: ['Modified'], edge: [], band: []})
+  // A name that contains a status word isn't status; a word alone in its text is, though nothing else marks it.
+  expect(fixtures.get('fixture-named')).toMatchObject({words: ['Removed'], shown: ['Removed']})
+  // Status said only to assistive technology counts, but it shows nothing for a band to agree with.
+  expect(fixtures.get('fixture-said')).toMatchObject({words: ['Removed'], shown: [], edge: [], band: []})
+  // A transparent edge paints nothing, so the item states and paints no change at all.
+  expect(fixtures.has('fixture-faded')).toBe(false)
 })

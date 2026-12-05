@@ -237,6 +237,8 @@ export function EntityCard({
   // At no emphasis (a transition's endpoints) the card is drawn as an unchanged one, band and all.
   const region =
     mark ?? (change && emphasis > 0 && isChanged(change) && (pane === undefined || paneShows(change, pane)) ? change : undefined)
+  // In a held pane the footer states only a change on its side; its room stays reserved either way.
+  const footerEmphasis = pane && mark === undefined && change && !paneShows(change, pane) ? 0 : emphasis
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
@@ -279,7 +281,7 @@ export function EntityCard({
       {children}
       {change && (
         <div className="pk-entity-card-foot">
-          <ChangeFooter change={change} emphasis={emphasis} />
+          <ChangeFooter change={change} emphasis={footerEmphasis} />
         </div>
       )}
     </li>

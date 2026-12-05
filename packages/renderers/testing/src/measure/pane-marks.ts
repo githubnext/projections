@@ -4,7 +4,10 @@ import type {AccentFamily, ChangeFamily, PaneMark} from '../types.js'
 import {describe, normalizeColors, px, visible, visuallyHidden} from './paint.js'
 import {familyHues, familyOf, paintsOf} from './accents/hues.js'
 
-const statusWords = /\b(?:Added|Removed|Modified|Renamed|Moved)\b/gu
+/** A status shown on screen: a text node that is only a status word, so a name that contains one isn't status. */
+const shownStatus = /^\s*(Added|Removed|Modified|Renamed|Moved)\s*$/u
+/** A status said to assistive technology: hidden text that starts with one ("Added: ", "Renamed and modified"). */
+const saidStatus = /^\s*(Added|Removed|Modified|Renamed|Moved)\b/u
 const changeFamilies: ReadonlySet<AccentFamily> = new Set(['added', 'removed', 'modified', 'moved'])
 /** How far, in CSS px, an edge's box may lie inside or outside its item's and still be that item's edge. */
 const edgeSlack = 4
@@ -55,35 +58,42 @@ const contains = (outer: DOMRect, inner: DOMRect) =>
   inner.left >= outer.left - 1 && inner.top >= outer.top - 1 && inner.right <= outer.right + 1 && inner.bottom <= outer.bottom + 1
 
 /**
- * Every visible item (an element with `data-entity-id` that isn't part of another) that shows status words: those words,
+ * Every visible item (an element with `data-entity-id`; an item inside another, such as a chip, is measured on its own)
+ * that states a status or paints a change hue: the status words it shows on screen and says to assistive technology,
  * the change hues its edge is painted in (a border, inset shadow or SVG stroke on an element as large as the item, or
- * its `::before` or `::after`), and the change hues of the surfaces across it behind its words (a band's fill or
- * background, the item's own tint; not a badge's). A rule or tint that has faded out paints no hue.
+ * its `::before` or `::after`), and the change hues of the surfaces across it behind its shown words (a band's fill or
+ * background, the item's own tint; not a badge's). What isn't painted (hidden, transparent, faded out) paints no hue.
  */
 export function paneMarks(): PaneMark[] {
   const hues = familyHues()
   const marks: PaneMark[] = []
   for (const unit of document.querySelectorAll('[data-entity-id]')) {
-    if (unit.parentElement?.closest('[data-entity-id]') || !visible(unit)) continue
-    const words: string[] = []
+    if (!visible(unit)) continue
+    const shown: string[] = []
+    const said: string[] = []
     const wordBoxes: DOMRect[] = []
     const walker = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement
-      if (!parent || !ownPart(unit, parent) || !visible(parent) || visuallyHidden(parent, getComputedStyle(parent))) continue
-      const found = node.textContent?.match(statusWords)
-      if (!found) continue
-      words.push(...found)
+      if (!parent || !ownPart(unit, parent) || getComputedStyle(parent).display === 'none') continue
+      const text = node.textContent ?? ''
+      if (visuallyHidden(parent, getComputedStyle(parent))) {
+        const word = saidStatus.exec(text)?.[1]
+        if (word) said.push(word)
+        continue
+      }
+      const word = visible(parent) ? shownStatus.exec(text)?.[1] : undefined
+      if (!word) continue
+      shown.push(word)
       const range = document.createRange()
       range.selectNodeContents(node)
       wordBoxes.push(range.getBoundingClientRect())
     }
-    if (!words.length) continue
     const box = unit.getBoundingClientRect()
     const edge = new Set<ChangeFamily>()
     const band = new Set<ChangeFamily>()
     for (const element of [unit, ...unit.querySelectorAll('*')]) {
-      if (!ownPart(unit, element)) continue
+      if (!ownPart(unit, element) || !visible(element)) continue
       const own = element.getBoundingClientRect()
       const framing = sameBox(own, box)
       // A band spans the item, as its tint does; a badge or pill holding the words is not the item's band.
@@ -95,7 +105,8 @@ export function paneMarks(): PaneMark[] {
       if (element instanceof HTMLElement) {
         for (const pseudo of ['::before', '::after']) {
           const style = getComputedStyle(element, pseudo)
-          if (style.content !== 'none' && style.content !== 'normal') sources.push([style, true])
+          const painted = style.visibility !== 'hidden' && Number(style.opacity) > 0.01
+          if (style.content !== 'none' && style.content !== 'normal' && painted) sources.push([style, true])
         }
       }
       for (const [style, pseudo] of sources) {
@@ -106,11 +117,13 @@ export function paneMarks(): PaneMark[] {
         }
       }
     }
+    if (!shown.length && !said.length && !edge.size && !band.size) continue
     marks.push({
       id: unit.getAttribute('data-entity-id') ?? '',
       element: describe(unit),
       card: box.height > tallestChip,
-      words: [...new Set(words)],
+      words: [...new Set([...shown, ...said])],
+      shown: [...new Set(shown)],
       edge: [...edge],
       band: [...band],
     })

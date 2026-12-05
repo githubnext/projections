@@ -2,7 +2,7 @@
 // status tab under it, and `Chips`, a wrapping list of them that keeps room for those tabs.
 import {Children, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {classifyChange, describeChange, paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {classifyChange, describeChange, paneChange, paneShows, statusLabels, type ChangeClassification} from '../emphasis.js'
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
@@ -98,8 +98,11 @@ export function Chip({
   const change = paneChange(own, pane)
   const sign = signed && !pane
   const changed = change !== 'unchanged'
+  // The status the tab shows: in a held pane, only a change on its side (`status` still reserves the tab's width).
+  const shownStatus = status && pane && !paneShows(status, pane) ? undefined : status
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
-  const said = status && classifyChange(status) !== 'unchanged' ? describeChange(status) : changed ? statusLabels[change] : undefined
+  const said =
+    shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus) : changed ? statusLabels[change] : undefined
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.
@@ -141,7 +144,7 @@ export function Chip({
         {Children.toArray(children).some(child => child !== '') && <span className="pk-chip-trailing pk-label">{children}</span>}
         {description && <span className="sr-only">, {description}</span>}
       </span>
-      {status && <StatusTab change={status} emphasis={emphasis ?? 1} />}
+      {status && <StatusTab change={shownStatus ?? {status: 'unchanged'}} emphasis={emphasis ?? 1} />}
     </>
   )
   if (id !== undefined && onSelect && selectable) {

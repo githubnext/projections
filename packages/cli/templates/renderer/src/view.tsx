@@ -1,7 +1,7 @@
 import {useMemo} from 'react'
-import {createStagedTimeline, current, isChanged} from '@githubnext/projections/kit'
-import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList} from '@githubnext/projections/kit/react'
-import type {RendererProps, ViewOptions} from '@githubnext/projections/kit/react'
+import {createStagedTimeline, current, isChanged} from '@githubnext/projections-sdk/kit'
+import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList} from '@githubnext/projections-sdk/kit/react'
+import type {RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
 import {DiffView} from './diff.js'
 
 // The kit's shell, which the build mounts `View` in, connects to the host,

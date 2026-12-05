@@ -93,7 +93,7 @@
       "include": ["packages/cli"]
     },
     "sdk": {
-      "description": "The SDK, @githubnext/projections",
+      "description": "The SDK, @githubnext/projections-sdk",
       "include": ["packages/sdk"]
     },
     "inspector": {
@@ -255,7 +255,7 @@
       ]
     },
     "package": {
-      "description": "@githubnext/projections as published, with a scaffolded renderer the CLI checks in the Inspector: the SDK, Rust, or the CLI and what it serves",
+      "description": "@githubnext/projections-sdk as published, with a scaffolded renderer the CLI checks in the Inspector: the SDK, Rust, or the CLI and what it serves",
       "when": {
         "any": [
           {

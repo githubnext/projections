@@ -10,7 +10,7 @@ private repositories, machine-specific paths, or credentials.
 Anything that ships, or that shipped code depends on, lives under `packages/`.
 That includes the CLI, Engine, schemas, comparators, extractors, renderers, the
 host (`packages/host/core`, its VS Code UI `packages/host/vscode-ui`, and the
-Inspector `packages/host/inspector`), `@githubnext/projections`
+Inspector `packages/host/inspector`), `@githubnext/projections-sdk`
 (`packages/sdk`), the VS Code extension, the GitHub Action's scripts, and the
 agent integrations.
 
@@ -304,7 +304,7 @@ packages/
   comparators/   the default comparator, the comparator rules interpreter and its sandboxed runtime, and the API compatibility and runtime policy rules
   extractors/    one Rust crate per built-in extractor, with shared support, the catalog and helpers
   renderers/     one package per built-in renderer (sandboxed frame bundles) and renderers/sdk for authors
-  sdk/           @githubnext/projections, the one package renderer and extractor authors install
+  sdk/           @githubnext/projections-sdk, the one package renderer and extractor authors install
   host/core/     the browser host: renderer frames, playback, selection, in-browser comparison, table and text views
   host/vscode-ui/  the host's optional VS Code UI (VSCode Elements, codicons, VS Code's theme variables)
   host/inspector/  the Inspector UI, a mountable package (its assets are embedded in the CLI)
@@ -529,9 +529,9 @@ The versioned [contracts](docs/contracts.md) define our wire formats. Their JSON
 Schemas only evolve additively within a major version, and each release
 publishes them to their own host (see
 [schema publishing](docs/maintainers/schema-publishing.md)). Our single npm
-package, `@githubnext/projections` (`packages/sdk/`), bundles the renderer SDK,
-kit, testing, and schemas workspaces for renderer authors; every other workspace
-stays private (see [Packages](docs/contracts/packages.md) and
+package, `@githubnext/projections-sdk` (`packages/sdk/`), bundles the renderer
+SDK, kit, testing, and schemas workspaces for renderer authors; every other
+workspace stays private (see [Packages](docs/contracts/packages.md) and
 [npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change its
 exports, run `npm run build` and `npm run check:pack --workspace packages/sdk`.
 

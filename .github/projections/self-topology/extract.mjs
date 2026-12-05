@@ -32,7 +32,7 @@
 //
 // Deterministic for a revision and toolchain: files are listed the way Git does, output is sorted, and nothing reads
 // the clock, the network or randomness. `cargo metadata --no-deps --offline` reads only manifests.
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 import {unitFacts} from './facts.mjs'
 import {releaseChannels} from './releases.mjs'
 import {byText, listFiles, reader, sortedUnique} from './files.mjs'

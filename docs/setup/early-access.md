@@ -22,8 +22,8 @@ CLI) and sets up three things:
   `code --install-extension`. Pass `--editor code-insiders` for Insiders, or
   `--editor none` to only write `dist/dogfood/projections-vscode.vsix`. Reload
   VS Code afterward to pick up the new build.
-- It packs `@githubnext/projections`, the package custom renderers depend on,
-  into a stable path at `dist/dogfood/githubnext-projections.tgz`.
+- It packs `@githubnext/projections-sdk`, the package custom renderers depend
+  on, into a stable path at `dist/dogfood/githubnext-projections-sdk.tgz`.
 
 You can limit what gets installed with `--only cli,vscode,npm`, or pass
 `--dry-run` to preview the plan without making changes. When you want to update,
@@ -46,7 +46,7 @@ npm run tools -- install --only npm --project ../my-repo/.github/projections/fla
 ```
 
 That command sets
-`"@githubnext/projections": "file:…/dist/dogfood/githubnext-projections.tgz"`
+`"@githubnext/projections-sdk": "file:…/dist/dogfood/githubnext-projections-sdk.tgz"`
 (using a relative path when the project lives beside your clone) and clears out
 any conflicting `overrides` entry. Re-run it after every update—each pack bumps
 the version so npm reinstalls cleanly. Always use the tarball rather than
@@ -59,5 +59,5 @@ leave the renderer with duplicate copies.
 To remove the source install, delete the binary with
 `rm ~/.local/bin/projections`, uninstall the extension with
 `code --uninstall-extension githubnext.projections-vscode`, and in any renderer
-project switch back with `npm install @githubnext/projections@<version>` once
-the package is published on npm.
+project switch back with `npm install @githubnext/projections-sdk@<version>`
+once the package is published on npm.

@@ -2,13 +2,13 @@
 
 # Renderer kit API
 
-The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections/kit`,
+The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections-sdk/kit`,
 framework-free (the comparison model, step timeline, staged motion, graph layout, diff mode, status and colors), and
-`@githubnext/projections/kit/react` (the shell, graph canvas, components and hooks). Read with the
+`@githubnext/projections-sdk/kit/react` (the shell, graph canvas, components and hooks). Read with the
 `typescript-public-api` extractor; descriptions are the sources' documentation comments. Start with
 [the kit's guide](../guides/renderer-kit.md).
 
-## Framework-free (`@githubnext/projections/kit`)
+## Framework-free (`@githubnext/projections-sdk/kit`)
 
 ### `ArrowBox`
 
@@ -407,12 +407,12 @@ With `max` 1 (the default) a longer label is cut to one line.
 ### `cardTextMetrics`
 
 ```ts
-cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "labelLine": 16; "monoAdvance": 7.4; "proseAdvance": 6.6 }
+cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "labelLine": 16; "monoAdvance": 7.5; "proseAdvance": 6.6 }
 ```
 
 Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
-the advances (`textScale`, its size over 12). Advances are rounded up from monospace's 0.6 em and the sans fonts'
-average, so text never needs more room than a card makes for it.
+the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
+Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
 
 ### `CardTextStyle`
 
@@ -515,7 +515,7 @@ Colors for categories of files and languages, shared by every built-in
 renderer so a language is the same color everywhere:
 
 - Programming and markup languages take their GitHub Linguist color
-  (`@githubnext/projections/renderer`), adjusted per theme
+  (`@githubnext/projections-sdk/renderer`), adjusted per theme
   for contrast. TypeScript is Linguist's blue in file packing and in code
   statistics alike. Two languages whose colors look alike (TSX is drawn as
   TypeScript) don't share it: the heavier keeps it and the other takes a
@@ -1057,7 +1057,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 ### `diffCardMetrics`
 
 ```ts
-diffCardMetrics: { "bottom": 15; "charWidth": 7.4; "fieldGap": 2; "fieldLineLimit": 3; "fieldsGap": 6; "fileTextLeft": 40; "firstBaseline": 21; "labelGap": 6; "line": 14; "proseCharWidth": 6.6; "textInset": 16; "textLeft": 16; "valueLineLimit": 6 }
+diffCardMetrics: { "bottom": 15; "charWidth": 7.5; "fieldGap": 2; "fieldLineLimit": 3; "fieldsGap": 6; "fileTextLeft": 40; "firstBaseline": 21; "labelGap": 6; "line": 14; "proseCharWidth": 6.6; "textInset": 16; "textLeft": 16; "valueLineLimit": 6 }
 ```
 
 Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
@@ -2491,7 +2491,7 @@ pillMetrics: { "baseline": 13; "height": 17; "padding": 3 }
 A pill around one line of card text at the type scale's default size (12), aligned optically rather than by its box:
 the space above a capital E's top, below its baseline, left of its stem and right of a last capital H's right stem is
 about the same (to within a card unit: the pill is a whole number of them wide), with every edge on a whole card unit. The text's baseline is `baseline` under the
-pill's top: the sans fonts' cap height is about 8.6 card units, which leaves about 4.4 above it and 4 below. Its
+pill's top: Projector Sans's cap height is about 8.75 card units, which leaves about 4.25 above it and 4 below. Its
 `padding` beyond the text's advance on each side is 3, which the glyphs' own side bearings (about 1 card unit) make
 about 4 to their stems. Measured from rendered pixels with the renderer testing package's `opticalInsets`. See
 `textPill`.
@@ -4031,7 +4031,7 @@ the most is `max` times the fit or `readable` (CSS px per content unit),
 whichever is larger, so a fit too small to read can always be zoomed to a
 legible size.
 
-## React (`@githubnext/projections/kit/react`)
+## React (`@githubnext/projections-sdk/kit/react`)
 
 ### `Badge`
 

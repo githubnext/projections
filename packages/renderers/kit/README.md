@@ -6,7 +6,7 @@ description: The shared kit renderers are built from, with and without React
 
 The renderer kit is the shared kit for the built-in Projections renderers, and
 the default way to write a custom one: renderer authors import it from
-[`@githubnext/projections`](../../sdk/README.md) (`/kit`, `/kit/react`,
+[`@githubnext/projections-sdk`](../../sdk/README.md) (`/kit`, `/kit/react`,
 `/kit/base.css` and `/kit/react.css`). This directory is the internal workspace
 it is bundled from, `@githubnext/projections-renderer-kit`, with the same
 entries. It adds presentation machinery on top of the
@@ -18,10 +18,10 @@ bundles. It has no design-system, GitHub or network dependency.
 <!-- prettier-ignore -->
 | Import | What it is |
 |---|---|
-| `@githubnext/projections/kit` (`.`, `src/index.ts`) | Framework-free: the comparison model, step timeline and staged motion, ELK graph layout and arrow routing, diff mode, card text metrics, change status, palettes and presentation helpers |
-| `@githubnext/projections/kit/react` (`./react`, `src/react.ts`) | React: `mountRenderer` and `RendererProps`, the graph canvas, presentation and layout components, and the hooks (`useStageZoom`, `useFitScale`, `useLegend`, …). React and react-dom are optional peers |
-| `@githubnext/projections/kit/base.css` (`./base.css`) | Plain CSS, the shared look for any renderer: the `.pk` root's aliases of the host's theme tokens (with the icon tokens), change regions, content buttons, badges, status lines and text |
-| `@githubnext/projections/kit/react.css` (`./react.css`) | `base.css`, then the React components' rules: generated fields, the graph canvas, diff mode and the layout components |
+| `@githubnext/projections-sdk/kit` (`.`, `src/index.ts`) | Framework-free: the comparison model, step timeline and staged motion, ELK graph layout and arrow routing, diff mode, card text metrics, change status, palettes and presentation helpers |
+| `@githubnext/projections-sdk/kit/react` (`./react`, `src/react.ts`) | React: `mountRenderer` and `RendererProps`, the graph canvas, presentation and layout components, and the hooks (`useStageZoom`, `useFitScale`, `useLegend`, …). React and react-dom are optional peers |
+| `@githubnext/projections-sdk/kit/base.css` (`./base.css`) | Plain CSS, the shared look for any renderer: the `.pk` root's aliases of the host's theme tokens (with the icon tokens), change regions, content buttons, badges, status lines and text |
+| `@githubnext/projections-sdk/kit/react.css` (`./react.css`) | `base.css`, then the React components' rules: generated fields, the graph canvas, diff mode and the layout components |
 | `browser/` (this workspace) | Playwright helpers for graph-family renderers' browser suites, and the badge icons' pixel suite |
 
 **The main entry never imports React.** Only `src/react.ts` and the modules

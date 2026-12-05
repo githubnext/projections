@@ -4,13 +4,13 @@ import {code, outDir, to} from './shared.mjs'
 
 export async function rendererSdk() {
   const {sdk, kit, docs} = await typescriptOnce()
-  const publicName = '@githubnext/projections'
+  const publicName = '@githubnext/projections-sdk'
   const isExport = entity => entity.kind !== 'member'
   const skip = entity => !isExport(entity)
   // The package root re-exports several modules; each export is listed once, under the module that defines it.
   const roots = sdk.entities.filter(entity => isExport(entity) && entity.data?.subpath !== '.')
   const named = new Set(roots.map(entity => entity.label))
-  // Authors import the SDK from `@githubnext/projections`: `/vite` and `/renderer/react` are entries of their own,
+  // Authors import the SDK from `@githubnext/projections-sdk`: `/vite` and `/renderer/react` are entries of their own,
   // `/renderer` everything else.
   // Sections follow the SDK's modules, each named with the entry that exports it.
   const moduleName = subpath => {
@@ -39,9 +39,9 @@ APIs; descriptions are the sources' documentation comments. Start with [the rend
     }),
     [`${outDir}/renderer-kit.md`]: apiPage({
       title: 'Renderer kit API',
-      intro: `The public API of the renderer kit the built-in renderers use, by entry: \`@githubnext/projections/kit\`,
+      intro: `The public API of the renderer kit the built-in renderers use, by entry: \`@githubnext/projections-sdk/kit\`,
 framework-free (the comparison model, step timeline, staged motion, graph layout, diff mode, status and colors), and
-\`@githubnext/projections/kit/react\` (the shell, graph canvas, components and hooks). Read with the
+\`@githubnext/projections-sdk/kit/react\` (the shell, graph canvas, components and hooks). Read with the
 \`typescript-public-api\` extractor; descriptions are the sources' documentation comments. Start with
 [the kit's guide](${to('docs/guides/renderer-kit.md')}).`,
       sources: ['packages/renderers/kit/src', 'via typescript-public-api'],
@@ -59,7 +59,7 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
     [`${outDir}/renderer-messages.md`]: apiPage({
       title: 'Renderer messages',
       intro: `The messages between a host and a renderer's sandboxed frame, as the renderer SDK's
-protocol module (exported by \`@githubnext/projections/renderer\`) defines and validates them. The
+protocol module (exported by \`@githubnext/projections-sdk/renderer\`) defines and validates them. The
 [renderer frame protocol](${to('docs/contracts/renderer-frames.md')}) explains the exchange; most renderers use the
 SDK's client instead of these messages directly.`,
       sources: ['packages/renderers/sdk/src/protocol.ts', 'via typescript-public-api'],

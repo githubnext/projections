@@ -46,3 +46,25 @@ test('without a scope, and for other focus requests, framing is unchanged', () =
   assert.equal(focusArea(transition, false, model, undefined, shown), undefined)
   assert.deepEqual(framed(focusArea(transition, true, model, {id: 'b'}, shown)), ['a', 'b', 'c'])
 })
+
+test("in the Changes scope, identity changes and changed containment links are framed though they don't change status", () => {
+  const changes = ['leaf', 'new', 'parent']
+  // A split's further part keeps `unchanged`: it is framed with its neighbours, in scope only.
+  const split = {...model, entities: model.entities.map(row => (row.id === 'b' ? {...row, correspondence: 'split'} : row))}
+  assert.deepEqual(framed(focusArea(transition, true, split, {on: 'changes'}, shown)), ['a', 'b', 'c', ...changes].toSorted())
+  assert.deepEqual(framed(focusArea(transition, true, split, {on: 'changes'})), ['new', 'parent'])
+  // So is a relationship's further part, with the cards at its ends.
+  const part = {...frame, edges: frame.edges.map(edge => (edge.id === 'c>d' ? {...edge, correspondence: 'split'} : edge))}
+  const parted = Object.assign(() => part, {diff: part})
+  assert.deepEqual(framed(focusArea(parted, true, model, {on: 'changes'}, shown)), ['c', 'd', ...changes].toSorted())
+  // A changed containment link has no route: its boundary draws it, and its member card is framed.
+  const boxed = {
+    nodes: [...frame.nodes, {id: 'box', group: true, x: 0, y: 0, width: 400, height: 200}],
+    edges: [...frame.edges, {id: 'box>root', fromId: 'box', toId: 'root', status: 'added', containment: true, points: []}],
+  }
+  const contained = Object.assign(() => boxed, {diff: boxed})
+  assert.deepEqual(
+    framed(focusArea(contained, true, model, {on: 'changes'}, new Set([...shown, 'box', 'box>root']))),
+    ['root', ...changes].toSorted(),
+  )
+})

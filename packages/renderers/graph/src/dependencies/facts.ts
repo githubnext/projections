@@ -1,20 +1,22 @@
 import {isChanged, type ComparisonModel, type IconName, type SummaryFactItem} from '@githubnext/projections-renderer-kit'
 import {isRootEntity, membershipKinds, sideOf} from './kinds.js'
-import {compareVersions, versionBump, versionOf, type VersionBump} from './versions.js'
+import {withDeclaredRanges} from './ranges.js'
+import {compareVersions, shownVersionOf, versionBump, type VersionBump} from './versions.js'
 
 const versionBumps: readonly VersionBump[] = ['major', 'minor', 'patch', 'prerelease']
 const noun = (singular: string, plural: string) => ({singular, plural})
 
 /**
  * The summary bar's dependency facts, what the kind counts can't say about a comparison, counted from the comparison
- * and each package's versions, each filtering to its packages: packages upgraded and downgraded by the part of the
+ * and each package's versions (or, without one, its declared ranges), each filtering to its packages: packages upgraded and downgraded by the part of the
  * version that moved, in the cards' words (`18 major upgrades`, `1 patch downgrade`), packages whose versions can't
  * be ordered or that changed otherwise, packages renamed, and the changed packages a workspace member or project
  * depends on directly, in either revision. Packages, workspace members and dependencies added, removed and modified
  * are the bar's kind counts.
  */
-export function dependencyFacts(model: ComparisonModel): SummaryFactItem[] {
-  if (model.mode !== 'comparison') return []
+export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
+  if (input.mode !== 'comparison') return []
+  const {model} = withDeclaredRanges(input)
   const roots = new Set(model.entities.filter(row => isRootEntity(sideOf(row))).map(row => row.id))
   const direct = new Set<string>()
   for (const row of model.relationships) {
@@ -44,8 +46,8 @@ export function dependencyFacts(model: ComparisonModel): SummaryFactItem[] {
       add('renamed', ['package renamed', 'packages renamed'], 'renamed', row.id)
       continue
     }
-    const before = versionOf(row.before),
-      after = versionOf(row.after)
+    const before = shownVersionOf(row.before),
+      after = shownVersionOf(row.after)
     const direction = before && after && before !== after ? compareVersions(before, after) : 'changed'
     if (direction === 'changed') {
       add('changed', ['package changed otherwise', 'packages changed otherwise'], 'changed', row.id)

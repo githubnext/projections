@@ -142,6 +142,17 @@ fn a_release_matrix_lists_its_targets_by_include_alone() {
 }
 
 #[test]
+fn an_include_entry_beside_a_grid_adds_a_run_of_its_own() {
+    case("include", "before");
+    let after = case("include", "after");
+    let runs = entity(&after, "job:test")["data"]["matrix"]["runs"].as_array().unwrap().clone();
+    assert_eq!(runs.len(), 5);
+    let added: Vec<&Value> = runs.iter().filter(|run| run["added"] == true).collect();
+    assert_eq!(added.len(), 1, "{runs:?}");
+    assert_eq!(added[0]["values"]["node"], 24);
+}
+
+#[test]
 fn a_wide_workflow_loses_two_of_its_parallel_jobs() {
     let before = case("wide", "before");
     let after = case("wide", "after");

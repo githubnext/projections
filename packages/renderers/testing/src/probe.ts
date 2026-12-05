@@ -45,6 +45,7 @@ import type {ProbeCall} from './types.js'
 const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   samples: () => entitySamples(),
   entities: () => visibleEntities(),
+  selectable: () => visibleEntities(document.body, true),
   affordances: () => affordanceFailures(document.body),
   overflow: () => horizontalOverflow(),
   legends: () => legends(),

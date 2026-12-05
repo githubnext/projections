@@ -23,16 +23,54 @@ pub(super) fn contexts<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, 
 
 /// A class whose base is a context: `class AppDb : DbContext`, `partial class Store(DbContextOptions<Store> options)
 /// : IdentityDbContext<User>(options)`, `class Db : Microsoft.EntityFrameworkCore.DbContext`. A generic constraint
-/// (`where T : DbContext`) or `DbContextOptions` isn't one.
+/// (`where T : DbContext`) or `DbContextOptions` isn't one. The first group is the class's name.
 fn declaration() -> regex::Regex {
     regex::Regex::new(
-        r"\bclass\s+\w+\s*(?:<[^>{;]*>)?\s*(?:\([^){;]*\))?\s*:\s*(?:global::)?(?:\w+\.)*(?:\w*DbContext|IdentityUserContext)\b",
+        r"\bclass\s+(\w+)\s*(?:<[^>{;]*>)?\s*(?:\([^){;]*\))?\s*:\s*(?:global::)?(?:\w+\.)*(?:\w*DbContext|IdentityUserContext)\b",
     )
     .expect("valid pattern")
 }
 
 fn declares_context(class: &regex::Regex, text: &str) -> bool {
     text.contains("Context") && class.is_match(&code(text))
+}
+
+/// The names of the context classes C# `text` declares.
+pub(super) fn context_names(text: &str) -> Vec<String> {
+    if !text.contains("Context") {
+        return Vec::new();
+    }
+    declaration()
+        .captures_iter(&code(text))
+        .map(|captures| captures[1].to_owned())
+        .collect()
+}
+
+/// The contexts the design-time factories in C# `text` create: for each class that implements
+/// `IDesignTimeDbContextFactory<T>` and isn't abstract, the name of `T` without its namespace. `dotnet ef` creates a
+/// context through one before anything else, so the project holding it extracts without the application's startup. A
+/// field or parameter of the interface's type isn't one.
+pub(super) fn factory_contexts(text: &str) -> Vec<String> {
+    static FACTORY: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"\bclass\s+\w+\s*(?:<[^>{;]*>)?\s*(?:\([^){;]*\))?\s*:[^{;]*?\bIDesignTimeDbContextFactory\s*<\s*(?:global::)?(?:\w+\.)*(\w+)\s*>",
+        )
+        .expect("valid pattern")
+    });
+    if !text.contains("IDesignTimeDbContextFactory") {
+        return Vec::new();
+    }
+    let source = code(text);
+    FACTORY
+        .captures_iter(&source)
+        .filter(|captures| {
+            // The declaration's modifiers: what precedes `class` since the previous statement, block or line.
+            let start = captures.get(0).map_or(0, |declaration| declaration.start());
+            let modifiers = source[..start].rfind(['\n', ';', '{', '}']).map_or(0, |end| end + 1);
+            !source[modifiers..start].split_whitespace().any(|word| word == "abstract")
+        })
+        .map(|captures| captures[1].to_owned())
+        .collect()
 }
 
 /// C# `text` with its comments and string and character literals (regular, verbatim, interpolated and raw) blanked,
@@ -112,7 +150,7 @@ fn string(chars: &[char], start: usize, verbatim: bool) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{contexts, declaration, declares_context};
+    use super::{context_names, contexts, declaration, declares_context, factory_contexts};
     use std::fs;
 
     #[test]
@@ -161,5 +199,30 @@ mod tests {
             vec![("**/*.cs", &files[0])]
         );
         assert_eq!(contexts("dotnet-di", root.path(), matched.clone()), matched);
+    }
+
+    #[test]
+    fn context_names_and_the_contexts_design_time_factories_create_are_read_from_code() {
+        assert_eq!(
+            context_names(
+                "public class ShopDb : DbContext {}\n// class Old : DbContext {}\ninternal class Audit : IdentityDbContext<User> {}"
+            ),
+            ["ShopDb", "Audit"]
+        );
+        assert!(context_names("public class Users {}").is_empty());
+        assert_eq!(
+            factory_contexts(
+                "public class ShopFactory : IDesignTimeDbContextFactory<App.Data.ShopDb>\n{\n    public ShopDb CreateDbContext(string[] args) => new();\n}\n// IDesignTimeDbContextFactory<Commented>"
+            ),
+            ["ShopDb"]
+        );
+        assert!(factory_contexts("services.AddDbContext<ShopDb>();").is_empty());
+        // Only a class that implements the interface and can be created is a factory.
+        assert!(factory_contexts("private readonly IDesignTimeDbContextFactory<ShopDb> factory;").is_empty());
+        assert!(factory_contexts("public abstract class Base : IDesignTimeDbContextFactory<ShopDb> {}").is_empty());
+        assert_eq!(
+            factory_contexts("internal sealed class F : Base,\n    IDesignTimeDbContextFactory<global::A.ShopDb> {}"),
+            ["ShopDb"]
+        );
     }
 }

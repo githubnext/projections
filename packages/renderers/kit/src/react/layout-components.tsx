@@ -14,6 +14,7 @@ import {Icon} from './icons.js'
 import {useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
+import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
 
 interface StatusChange {
   status: Status
@@ -157,12 +158,20 @@ export function Group({
   )
 }
 
-/** Cards in a responsive grid: as many columns as fit, one on a phone. */
+/**
+ * Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
+ * `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
+ * (`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
+ * under the Changes scope.
+ */
 export function CardGrid({children, label}: {children: ReactNode; label?: string}) {
+  const {folds, attach} = useGridFolds()
   return (
-    <ul className="pk-card-grid" aria-label={label}>
-      {children}
-    </ul>
+    <GridFoldsProvider value={folds}>
+      <ul ref={attach} className="pk-card-grid" aria-label={label}>
+        {children}
+      </ul>
+    </GridFoldsProvider>
   )
 }
 
@@ -227,6 +236,7 @@ export function EntityCard({
   children,
 }: EntityCardProps) {
   const selectControl = useSelectControl()
+  const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined), presence, emphasis)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
@@ -238,7 +248,11 @@ export function EntityCard({
       </span>
     </NameLine>
   )
-  return (
+  const fold = place?.fold
+  // A card a closed fold takes keeps its place, hidden, with its parts (the fold presents them); the fold is drawn in
+  // the place of its first card.
+  const folded = fold !== undefined && !fold.open
+  const card = (
     <li
       className={join(
         'pk-entity-card',
@@ -252,6 +266,8 @@ export function EntityCard({
       )}
       data-entity-id={id}
       data-projections-unit=""
+      {...place?.slot}
+      hidden={folded}
       data-status={mark === undefined && change && emphasis > 0 ? (change.renamed ? 'renamed' : change.status) : undefined}
       {...(mark !== undefined ? changeMark(mark) : {})}
       style={style as CSSProperties}
@@ -273,6 +289,18 @@ export function EntityCard({
         </div>
       )}
     </li>
+  )
+  if (!fold || !place.leads) return card
+  // The fold keeps its place whether open or closed, so its button stays the same element.
+  return (
+    <>
+      {fold.type === 'mass' ? (
+        <GridFoldCard fold={fold} onToggle={place.toggle} mark={mark} />
+      ) : (
+        <GridBand fold={fold} onToggle={place.toggle} />
+      )}
+      {card}
+    </>
   )
 }
 

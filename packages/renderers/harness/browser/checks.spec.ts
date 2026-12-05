@@ -17,6 +17,14 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'neutral-endpoints':
       'A package\'s "+N dependents" note counts the removed admin app\'s edges at After, and cards share one width from both revisions, so @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
   },
+  'graph/bundler-rails-update': {
+    'neutral-endpoints':
+      'Cards share one width from both revisions: Rails\'s Before version, 7.1.3.4, is longer than 7.1.4, so at After its card is wider than After alone draws it and its "+1 dependents" note wraps at a different point.',
+  },
+  'graph/mix-phoenix-update': {
+    'neutral-endpoints':
+      'A package\'s "+N dependents" note counts the dependents whose edges aren\'t drawn, and an added edge is drawn: Oban arrives depending on ecto_sql, jason and postgrex, so at After their notes count one fewer than After alone, where those edges are unchanged and undrawn. Cards also share one width from both revisions, so LiveView (0.20.17 Before, 1.0.1 After) wraps its note at a different point.',
+  },
   'database/prisma-licensing': {
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',

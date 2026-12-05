@@ -8,7 +8,7 @@ import type {Paths} from './model.js'
  * The edges drawn between shown rows: every one, or with `primary` paths each package's primary path and every edge
  * added or removed. Also each shown row's neighbours, every edge included, and the dependents whose edges aren't drawn.
  */
-export function shownEdges({edges, endpoints, roots, rootSet}: DependencyGraph, visible: ReadonlySet<string>, paths: Paths) {
+export function shownEdges({edges, endpoints, sideEndpoints, roots, rootSet}: DependencyGraph, visible: ReadonlySet<string>, paths: Paths) {
   const between = (row: EntityChange<Relationship>) => endpoints(row).every(({from, to}) => visible.has(from) && visible.has(to))
   const neighbors = new Map<string, {dependents: string[]; dependencies: string[]}>(
     [...visible].map(id => [id, {dependents: [], dependencies: []}]),
@@ -46,7 +46,16 @@ export function shownEdges({edges, endpoints, roots, rootSet}: DependencyGraph, 
     row.status === 'added' ||
     row.status === 'removed' ||
     endpoints(row).some(({from, to}) => !primary.has(to) || primary.get(to) === from)
-  const shown = edges.filter(row => between(row) && onPath(row))
+  const onShownPath = edges.filter(row => between(row) && onPath(row))
+  // A package whose every edge in a revision would be left out (a second workspace member that uses only a package
+  // another pulls in first) would stand apart there, its dependency counting it as `+1 dependent`: it keeps its edges.
+  // Each revision on its own, so an edge only one of them has never stands in for the other's.
+  const linkedIn = (side: 'before' | 'after') =>
+    new Set(onShownPath.flatMap(row => sideEndpoints(row, side).flatMap(({from, to}) => [from, to])))
+  const linked = {before: linkedIn('before'), after: linkedIn('after')}
+  const orphaned = (row: EntityChange<Relationship>) =>
+    (['before', 'after'] as const).some(side => sideEndpoints(row, side).some(({from}) => !linked[side].has(from)))
+  const shown = paths === 'all' ? onShownPath : edges.filter(row => between(row) && (onPath(row) || orphaned(row)))
   // The dependents whose edges aren't drawn.
   const drawn = new Map<string, Set<string>>()
   for (const row of shown) for (const {from, to} of endpoints(row)) drawn.set(to, (drawn.get(to) ?? new Set()).add(from))

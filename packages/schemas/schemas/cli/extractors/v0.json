@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/extractors/v0.json",
+  "title": "CLI extractor list",
+  "description": "The built-in extractors (`projections extractor list --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "extractors"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.extractors"},
+    "version": {"type": "number", "const": 0},
+    "extractors": {"type": "array", "items": {"$ref": "#/$defs/extractor"}}
+  },
+  "$defs": {
+    "extractor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "description", "schema", "renderer", "trust", "access", "determinism", "inputs", "template", "detects"],
+      "properties": {
+        "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "schema": {"description": "The domain schema its extractions use, such as `graph/v0`.", "type": "string"},
+        "renderer": {"description": "The built-in renderer its definition template uses.", "type": "string"},
+        "trust": {
+          "description": "Whether it runs repository code (anything but `none`).",
+          "enum": ["none", "when-executing-tools"]
+        },
+        "access": {"description": "File reads only, or a checkout.", "enum": ["files", "checkout"]},
+        "determinism": {"enum": ["pure", "environmental", "observed"]},
+        "inputs": {
+          "description": "Its inputs, each with what it means.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
+        "template": {
+          "$ref": "https://schemas.projections.githubnext.com/definition/v0.json",
+          "description": "The definition `projections init --extractor` writes."
+        },
+        "detects": {
+          "description": "The file patterns that mean it may apply.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -162,7 +162,7 @@ fn a_declared_input_the_revision_lacks_is_recorded_as_missing_however_it_is_read
         assert!(!cx.input_exists("./deploy/").unwrap());
         cx.missing_input("deploy/*.yaml");
         assert_eq!(cx.missing_inputs(), ["deploy", "deploy/*.yaml", "packages/api/schema.prisma"]);
-        let finished = cx.finish(json!({"entities": []}));
+        let finished = cx.finish(json!({"entities": []})).unwrap();
         assert_eq!(
             finished["missingInputs"],
             json!(["deploy", "deploy/*.yaml", "packages/api/schema.prisma"])
@@ -183,5 +183,68 @@ fn a_declared_input_the_revision_lacks_is_recorded_as_missing_however_it_is_read
     assert!(!in_place.exists("ignored.log").unwrap());
     // Nothing missing adds nothing.
     let clean = Context::new("t", request(json!({"mode": "in-place", "root": root.path()}))).unwrap();
-    assert_eq!(clean.finish(json!({"entities": []})), json!({"entities": []}));
+    assert_eq!(clean.finish(json!({"entities": []})).unwrap(), json!({"entities": []}));
+}
+
+fn checkout(root: &Path) -> Context {
+    Context::new("t", request(json!({"mode": "in-place", "root": root}))).unwrap()
+}
+
+fn empty() -> Value {
+    json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []})
+}
+
+#[test]
+fn a_subject_none_of_whose_anchors_exists_is_absent() {
+    let (root, _) = repository();
+    let cx = checkout(root.path());
+    assert!(!cx.subject_exists(".github/workflows/ci.yml").unwrap());
+    assert!(!cx.subject_matches("deploy/*.yaml", cx.files().unwrap()).unwrap());
+    let absent = cx.finish(empty()).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert_eq!(absent["missingInputs"], json!([".github/workflows/ci.yml", "deploy/*.yaml"]));
+    assert!(projections_engine::normalize(&absent, "").is_ok());
+    // Returning items anyway is the extractor's error, naming what it didn't find.
+    let mut items = empty();
+    items["entities"] = json!([{"id": "a", "kind": "entity", "label": "a"}]);
+    let error = cx.finish(items).unwrap_err().to_string();
+    assert_eq!(
+        error,
+        "t found none of its subject (.github/workflows/ci.yml, deploy/*.yaml) but returned items; return none when its subject is absent"
+    );
+}
+
+#[test]
+fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
+    let (root, _) = repository();
+    let cx = checkout(root.path());
+    assert!(cx.subject_exists("a.txt").unwrap());
+    assert!(!cx.subject_exists("./b.txt").unwrap());
+    assert!(cx.subject_matches("src/*.json", cx.files().unwrap()).unwrap());
+    // Written from the project, as the Node and Python helpers accept it.
+    assert!(cx.subject_matches("./src/*.json", cx.files().unwrap()).unwrap());
+    assert!(cx.subject_matches("./", cx.files().unwrap()).is_err());
+    // An auxiliary input's absence is recorded but leaves the subject as it is.
+    assert!(!cx.input_exists("values.yaml").unwrap());
+    let mut items = empty();
+    items["entities"] = json!([{"id": "a", "kind": "entity", "label": "a"}]);
+    let present = cx.finish(items).unwrap();
+    assert_eq!(present["presence"], "present");
+    assert_eq!(present["missingInputs"], json!(["b.txt", "values.yaml"]));
+    // Present and empty is present too.
+    assert_eq!(cx.finish(empty()).unwrap()["presence"], "present");
+}
+
+#[test]
+fn presence_is_left_unreported_without_anchors_and_as_written_when_the_extractor_reports_it() {
+    let (root, _) = repository();
+    let cx = checkout(root.path());
+    assert!(!cx.input_exists("values.yaml").unwrap());
+    let unreported = cx.finish(empty()).unwrap();
+    assert!(unreported.get("presence").is_none());
+    assert_eq!(unreported["missingInputs"], json!(["values.yaml"]));
+    assert!(!cx.subject_exists("ci.yml").unwrap());
+    let mut reported = empty();
+    reported["presence"] = json!("present");
+    assert_eq!(cx.finish(reported).unwrap()["presence"], "present");
 }

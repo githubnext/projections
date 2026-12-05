@@ -324,3 +324,336 @@ fn discovers_an_applications_databases_and_inflections() {
     let extraction = collect(&testing::context(root.path(), definition).with_files(files)).unwrap();
     assert_eq!(extraction["entities"], json!([]));
 }
+
+/// Entities by ID without their evidence, whose lines differ between files.
+fn declared(extraction: &Value) -> BTreeMap<String, Value> {
+    entities(extraction)
+        .into_iter()
+        .map(|(id, mut entity)| {
+            entity.as_object_mut().unwrap().remove("evidence");
+            (id, entity)
+        })
+        .collect()
+}
+
+#[test]
+fn a_structure_sql_reads_as_the_equivalent_schema_rb() {
+    let ruby = extracted("storefront/db/schema.rb");
+    let sql = extracted("storefront-sql/db/structure.sql");
+    assert_eq!(sql["metadata"]["skipped"], json!([]));
+    assert_eq!(
+        sql["metadata"]["schemaVersions"][0],
+        json!({"source":"storefront-sql/db/structure.sql","format":null,"version":"20240918101500","dialect":"postgresql"})
+    );
+    let (ruby_entities, mut sql_entities) = (declared(&ruby), declared(&sql));
+    // pg_dump writes a check as PostgreSQL deparses it; schema.rb has Rails' pretty-printed form.
+    let check = "constraint:table%3A%2Faccounts/check/accounts_name_present";
+    assert_eq!(sql_entities[check]["data"]["expression"], "char_length((name)::text) > 0");
+    sql_entities.get_mut(check).unwrap()["data"]["expression"] = ruby_entities[check]["data"]["expression"].clone();
+    assert_eq!(sql_entities.keys().collect::<Vec<_>>(), ruby_entities.keys().collect::<Vec<_>>());
+    for (id, entity) in &ruby_entities {
+        assert_eq!(&sql_entities[id], entity, "{id}");
+    }
+    let ids = |extraction: &Value| -> Vec<String> {
+        let mut ids: Vec<String> = extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(&sql), ids(&ruby));
+    assert_eq!(
+        entities(&sql)["column:table%3A%2Forders/status"]["evidence"][0],
+        json!({"kind":"rails-schema","source":"storefront-sql/db/structure.sql","location":{"line":180}})
+    );
+}
+
+const DUMP: &str = r#"SET statement_timeout = 0;
+CREATE FUNCTION public.touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at := now(); RETURN NEW; END; $$;
+CREATE TABLE public.authors (id integer NOT NULL, name text NOT NULL);
+CREATE SEQUENCE public.authors_id_seq AS integer START WITH 1;
+ALTER SEQUENCE public.authors_id_seq OWNED BY public.authors.id;
+ALTER TABLE ONLY public.authors ALTER COLUMN id SET DEFAULT nextval('public.authors_id_seq'::regclass);
+CREATE TABLE public.books (
+    id bigint NOT NULL,
+    author_id integer,
+    editor_id integer,
+    isbn character varying(13),
+    serial_number bigint NOT NULL,
+    title text,
+    published_on date DEFAULT ('now'::text)::date
+);
+ALTER TABLE ONLY public.books ALTER COLUMN serial_number SET DEFAULT nextval('public.books_serial_number_seq'::regclass);
+ALTER TABLE ONLY public.authors ADD CONSTRAINT authors_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.books ADD CONSTRAINT books_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.books ADD CONSTRAINT books_isbn_unique UNIQUE (isbn);
+CREATE INDEX index_books_on_title ON public.books USING btree (title text_pattern_ops) INCLUDE (isbn) WHERE (title IS NOT NULL);
+CREATE TRIGGER books_touch BEFORE UPDATE ON public.books FOR EACH ROW EXECUTE FUNCTION public.touch();
+ALTER TABLE public.books ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ONLY public.books
+    ADD CONSTRAINT fk_rails_0a1b2c3d4e FOREIGN KEY (author_id) REFERENCES public.authors(id) ON DELETE SET NULL ON UPDATE CASCADE NOT VALID;
+ALTER TABLE ONLY public.books
+    ADD CONSTRAINT books_editor_fk FOREIGN KEY (editor_id) REFERENCES public.authors(id) DEFERRABLE INITIALLY DEFERRED;
+COMMENT ON COLUMN public.books.isbn IS 'ISBN-13';
+CREATE VIEW public.prolific_authors AS
+ SELECT authors.id,
+    count(*) AS books
+   FROM (public.authors
+     JOIN public.books ON ((books.author_id = authors.id)))
+  GROUP BY authors.id;
+CREATE MATERIALIZED VIEW public.titles AS
+ SELECT books.title
+   FROM public.books
+  WITH NO DATA;
+INSERT INTO "schema_migrations" (version) VALUES
+('20240102000000'),
+('20231231000000');
+"#;
+
+fn from_sql(source: &str) -> Value {
+    extract(&[("db/structure.sql".to_owned(), source.to_owned())], &Inflections::default()).unwrap()
+}
+
+#[test]
+fn reads_a_dumps_keys_indexes_and_views_and_lists_the_statements_it_does_not() {
+    let extraction = from_sql(DUMP);
+    let entities = entities(&extraction);
+    // A sequence makes integer Rails' serial, and a bigint other than the key bigserial.
+    assert_eq!(column(&entities, "authors", "id"), ("serial".into(), false, true, Value::Null));
+    assert_eq!(column(&entities, "books", "id"), ("bigint".into(), false, true, Value::Null));
+    assert_eq!(column(&entities, "books", "serial_number").0, "bigserial");
+    assert_eq!(column(&entities, "books", "published_on").3, json!({"sql":"('now'::text)::date"}));
+    assert_eq!(entities["column:table%3A%2Fbooks/isbn"]["data"]["comment"], "ISBN-13");
+    let author = &entities["constraint:table%3A%2Fbooks/foreign-key/%5B%22author_id%22%5D/table%3A%2Fauthors"]["data"];
+    assert_eq!(
+        (&author["onDelete"], &author["onUpdate"], &author["validate"], author.get("name")),
+        (&json!("nullify"), &json!("cascade"), &json!(false), None)
+    );
+    let editor = &entities["constraint:table%3A%2Fbooks/foreign-key/%5B%22editor_id%22%5D/table%3A%2Fauthors"]["data"];
+    assert_eq!(
+        (&editor["name"], &editor["deferrable"]),
+        (&json!("books_editor_fk"), &json!("deferred"))
+    );
+    assert!(relationships(&extraction).contains(&(
+        "foreign-key".into(),
+        "column:table%3A%2Fbooks/editor_id".into(),
+        "column:table%3A%2Fauthors/id".into()
+    )));
+    assert_eq!(
+        entities["constraint:table%3A%2Fbooks/unique/books_isbn_unique"]["data"]["columns"],
+        json!(["isbn"])
+    );
+    let title = &entities["constraint:table%3A%2Fbooks/index/index_books_on_title"]["data"];
+    assert_eq!(
+        (&title["columns"], &title["opclass"], &title["include"], &title["where"]),
+        (
+            &json!(["title"]),
+            &json!("text_pattern_ops"),
+            &json!(["isbn"]),
+            &json!("(title IS NOT NULL)")
+        )
+    );
+    assert!(
+        entities["view:/prolific_authors"]["data"]["definition"]
+            .as_str()
+            .unwrap()
+            .starts_with("SELECT authors.id,\n    count(*) AS books")
+    );
+    assert_eq!(
+        entities["view:/titles"]["data"],
+        json!({"database":null,"definition":"SELECT books.title\n   FROM public.books","materialized":true})
+    );
+    assert_eq!(extraction["metadata"]["schemaVersions"][0]["version"], "20240102000000");
+    let skipped: Vec<(i64, &str)> = extraction["metadata"]["skipped"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["line"].as_i64().unwrap(), s["text"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        skipped,
+        [
+            (
+                2,
+                "CREATE FUNCTION public.touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at := now(); RETURN NEW; END; $$;"
+            ),
+            (
+                21,
+                "CREATE TRIGGER books_touch BEFORE UPDATE ON public.books FOR EACH ROW EXECUTE FUNCTION public.touch();"
+            ),
+            (22, "ALTER TABLE public.books ENABLE ROW LEVEL SECURITY;"),
+        ]
+    );
+    let limitations = extraction["metadata"]["limitations"].as_array().unwrap();
+    assert_eq!(
+        limitations.last().unwrap(),
+        "db/structure.sql: 3 statements aren't read (1 ALTER TABLE, 1 CREATE FUNCTION, 1 CREATE TRIGGER); metadata.skipped lists each."
+    );
+}
+
+#[test]
+fn reads_a_mysql_structure_dump() {
+    let extraction = from_sql(
+        "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+DROP TABLE IF EXISTS `categories`;
+CREATE TABLE `categories` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `position` smallint unsigned DEFAULT '0',
+  `visible` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` datetime(6) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `index_categories_on_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `people` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) DEFAULT NULL,
+  `bio` mediumtext,
+  `category_id` int DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `index_people_on_category_id` (`category_id`),
+  FULLTEXT KEY `index_people_on_name` (`name`),
+  CONSTRAINT `fk_rails_0a1b2c3d4e` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO `schema_migrations` (version) VALUES ('20200101000000');
+",
+    );
+    assert_eq!(extraction["metadata"]["skipped"], json!([]));
+    assert_eq!(extraction["metadata"]["schemaVersions"][0]["dialect"], "mysql");
+    let entities = entities(&extraction);
+    assert_eq!(column(&entities, "categories", "id"), ("integer".into(), false, true, Value::Null));
+    assert_eq!(column(&entities, "categories", "name").0, "string");
+    assert_eq!(
+        column(&entities, "categories", "position"),
+        ("integer(2)".into(), true, false, json!(0))
+    );
+    assert_eq!(entities["column:table%3A%2Fcategories/position"]["data"]["unsigned"], true);
+    assert_eq!(
+        column(&entities, "categories", "visible"),
+        ("boolean".into(), false, false, json!(true))
+    );
+    assert_eq!(column(&entities, "categories", "created_at").0, "datetime(6)");
+    assert_eq!(
+        column(&entities, "people", "name"),
+        ("string(100)".into(), true, false, Value::Null)
+    );
+    assert_eq!(entities["column:table%3A%2Fpeople/bio"]["data"]["size"], "medium");
+    assert_eq!(
+        entities["constraint:table%3A%2Fcategories/unique/index_categories_on_name"]["data"]["columns"],
+        json!(["name"])
+    );
+    assert!(entities.contains_key("constraint:table%3A%2Fpeople/index/index_people_on_category_id"));
+    assert_eq!(
+        entities["constraint:table%3A%2Fpeople/index/index_people_on_name"]["data"]["indexType"],
+        "fulltext"
+    );
+    assert!(entities.contains_key("constraint:table%3A%2Fpeople/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories"));
+    assert!(entities.contains_key("constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D"));
+}
+
+#[test]
+fn reads_quoted_enums_array_nulls_omitted_reference_columns_and_every_version() {
+    let extraction = from_sql(
+        r#"-- A `backtick` in a comment isn't mysqldump's.
+SELECT pg_catalog.set_config('search_path', '', false);
+CREATE TYPE public."OrderStatus" AS ENUM ('open', 'closed');
+CREATE UNLOGGED TABLE public.parents (
+    code text NOT NULL,
+    tags text[] DEFAULT '{NULL,"NULL",\NULL}'::text[],
+    status public."OrderStatus",
+    history public."OrderStatus"[]
+);
+ALTER TABLE ONLY public.parents ADD CONSTRAINT parents_pkey PRIMARY KEY (code);
+COMMENT ON COLUMN public.parents.code IS 'The `code`';
+CREATE TABLE public.children (id bigint NOT NULL, parent_code text REFERENCES public.parents);
+INSERT INTO "schema_migrations" (version) VALUES ('20240102000000');
+INSERT INTO "schema_migrations" (version) VALUES ('20231231000000');
+"#,
+    );
+    let version = &extraction["metadata"]["schemaVersions"][0];
+    assert_eq!(
+        (&version["dialect"], &version["version"]),
+        (&json!("postgresql"), &json!("20240102000000"))
+    );
+    let entities = entities(&extraction);
+    assert_eq!(entities["table:/parents"]["data"]["unlogged"], true);
+    assert_eq!(column(&entities, "parents", "tags").3, json!([null, "NULL", "NULL"]));
+    for name in ["status", "history"] {
+        let data = &entities[&format!("column:table%3A%2Fparents/{name}")]["data"];
+        assert_eq!((&data["railsType"], &data["enum_type"]), (&json!("enum"), &json!("OrderStatus")));
+    }
+    assert_eq!(entities["column:table%3A%2Fparents/history"]["data"]["array"], true);
+    // A reference without columns is to the referenced table's primary key.
+    assert!(relationships(&extraction).contains(&(
+        "foreign-key".into(),
+        "column:table%3A%2Fchildren/parent_code".into(),
+        "column:table%3A%2Fparents/code".into()
+    )));
+}
+
+#[test]
+fn keeps_mysql_table_options_as_schema_rb_does() {
+    let extraction = from_sql(
+        "CREATE TABLE `people` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Everyone';
+CREATE TABLE `logs` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  PRIMARY KEY (`id`)
+) ENGINE=MyISAM DEFAULT CHARSET=latin1;
+",
+    );
+    let entities = entities(&extraction);
+    let people = &entities["table:/people"]["data"];
+    assert_eq!(
+        (&people["charset"], &people["collation"], &people["comment"], people.get("options")),
+        (&json!("utf8mb4"), &json!("utf8mb4_0900_ai_ci"), &json!("Everyone"), None)
+    );
+    let logs = &entities["table:/logs"]["data"];
+    assert_eq!((&logs["charset"], &logs["options"]), (&json!("latin1"), &json!("ENGINE=MyISAM")));
+}
+
+#[test]
+fn follows_the_applications_schema_format_when_it_keeps_both_files() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |path: &str, source: &str| {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, source).unwrap();
+    };
+    write(
+        "db/schema.rb",
+        "ActiveRecord::Schema[7.1].define(version: 1) do\n  create_table \"from_ruby\"\nend\n",
+    );
+    write("db/structure.sql", "CREATE TABLE public.from_sql (id bigint NOT NULL);\n");
+    let sources = |files: &[&str]| {
+        let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
+        let cx = testing::context(root.path(), definition).with_files(files.iter().map(|f| f.to_string()).collect());
+        collect(&cx).unwrap()["metadata"]["sources"].clone()
+    };
+    let both = ["config/application.rb", "db/schema.rb", "db/structure.sql"];
+    // Without a format it can read, schema.rb.
+    assert_eq!(sources(&both[1..]), json!(["db/schema.rb"]));
+    write(
+        "config/application.rb",
+        "module Shop\n  class Application < Rails::Application\n    config.active_record.schema_format = :sql unless ENV[\"RUBY\"]\n  end\nend\n",
+    );
+    assert_eq!(sources(&both), json!(["db/schema.rb"]));
+    // Nor inside a conditional block.
+    write(
+        "config/application.rb",
+        "module Shop\n  class Application < Rails::Application\n    if ENV[\"USE_SQL\"]\n      config.active_record.schema_format = :sql\n    end\n  end\nend\n",
+    );
+    assert_eq!(sources(&both), json!(["db/schema.rb"]));
+    write(
+        "config/application.rb",
+        "module Shop\n  class Application < Rails::Application\n    config.active_record.schema_format = :sql # pg_dump\n  end\nend\n",
+    );
+    assert_eq!(sources(&both), json!(["db/structure.sql"]));
+    // An application with only db/structure.sql.
+    assert_eq!(sources(&["db/structure.sql"]), json!(["db/structure.sql"]));
+}

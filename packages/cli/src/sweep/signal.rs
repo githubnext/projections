@@ -16,10 +16,14 @@ pub enum Signal {
     Steady,
     /// Too few changes to judge.
     Unknown,
+    /// Failed on some changes, so not judged: what it showed on the rest may not be all it would show.
+    Partial,
     /// Changed on four in five changes or more: likely noise.
     Noisy,
     /// Never changed.
     Quiet,
+    /// Failed on every change it was swept on.
+    Failed,
 }
 
 impl Signal {
@@ -28,8 +32,10 @@ impl Signal {
             Self::Rare => "rare",
             Self::Steady => "steady",
             Self::Unknown => "unknown",
+            Self::Partial => "partial",
             Self::Noisy => "noisy",
             Self::Quiet => "quiet",
+            Self::Failed => "failed",
         }
     }
 }
@@ -45,6 +51,18 @@ pub struct Tally {
     pub judged: usize,
     pub failed: usize,
     pub signal: Signal,
+}
+
+impl Tally {
+    /// Changes it was swept on: judged or failed.
+    pub fn swept(&self) -> usize {
+        self.judged + self.failed
+    }
+
+    /// How many changes it failed on, of those it was swept on: `failed 13/20`.
+    pub fn failed_text(&self) -> String {
+        format!("failed {}/{}", self.failed, self.swept())
+    }
 }
 
 /// The tally of `projection`'s cells.
@@ -64,7 +82,12 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
             _ => judged += 1,
         }
     }
-    let signal = if judged < JUDGED_FROM {
+    // Any failure is said, never read as a projection that showed nothing.
+    let signal = if failed > 0 && judged == 0 {
+        Signal::Failed
+    } else if failed > 0 {
+        Signal::Partial
+    } else if judged < JUDGED_FROM {
         Signal::Unknown
     } else if changed == 0 {
         Signal::Quiet
@@ -85,9 +108,19 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
 }
 
 /// What a tally means, in words, when it means something: why a noisy
-/// projection is likely noise, and that a quiet one showed nothing.
+/// projection is likely noise, that a quiet one showed nothing, and that one
+/// that failed isn't judged.
 pub fn note(tally: &Tally) -> Option<String> {
     match tally.signal {
+        Signal::Failed => Some(format!(
+            "failed on every one of these {} changes, so it shows nothing yet: fix the failure and sweep again",
+            tally.swept()
+        )),
+        Signal::Partial => Some(format!(
+            "failed on {} of {} changes, so it isn't judged: fix the failures and sweep again",
+            tally.failed,
+            tally.swept()
+        )),
         Signal::Noisy => Some(format!(
             "likely noise: it changed on {} of {} changes, so it doesn't single out the ones that reshape what it shows. \
              Adopt it only if every change really does; for a custom extractor, look for data that changes for unrelated reasons",
@@ -106,7 +139,7 @@ pub fn note(tally: &Tally) -> Option<String> {
     }
 }
 
-/// Ready rows in signal order (rare, steady, unknown, noisy, quiet), then by
+/// Ready rows in signal order (rare, steady, unknown, partial, noisy, quiet, failed), then by
 /// how often they changed and by ID; rows that didn't run come last, as they came.
 pub fn ranked<'a>(rows: impl IntoIterator<Item = &'a Value>, cells: &[&Value]) -> Vec<(&'a Value, Option<Tally>)> {
     let mut ready: Vec<(&Value, Option<Tally>)> = Vec::new();
@@ -131,7 +164,7 @@ pub fn ranked<'a>(rows: impl IntoIterator<Item = &'a Value>, cells: &[&Value]) -
 }
 
 /// The closing advice for a ranked sweep: which projections are worth a look,
-/// which are likely noise and which never changed.
+/// which are likely noise, which never changed and which failed.
 pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
     let names = |wanted: &[Signal]| -> Vec<&str> {
         ranked
@@ -166,6 +199,21 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
     let quiet = quiet(false);
     if !quiet.is_empty() {
         lines.push(format!("Never changed here: {}.", quiet.join(", ")));
+    }
+    let failed = |signal: Signal| -> Vec<String> {
+        ranked
+            .iter()
+            .filter_map(|(row, tally)| Some((row["projection"].as_str()?, tally.filter(|tally| tally.signal == signal)?)))
+            .map(|(id, tally)| format!("{id} ({})", tally.failed_text()))
+            .collect()
+    };
+    let partial = failed(Signal::Partial);
+    if !partial.is_empty() {
+        lines.push(format!("Failed on some changes, so not judged: {}.", partial.join(", ")));
+    }
+    let failed = failed(Signal::Failed);
+    if !failed.is_empty() {
+        lines.push(format!("Failed on every change: {}.", failed.join(", ")));
     }
     if worth.is_empty() && !(noisy.is_empty() && quiet.is_empty() && bumped.is_empty()) {
         lines.push(

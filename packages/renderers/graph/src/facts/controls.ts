@@ -24,12 +24,33 @@ export function drawnKinds(model: ComparisonModel, rendererName: string): string
 }
 
 /**
+ * Whether two cards are linked one way by relationships of more than one of the drawn `kinds`, in either revision:
+ * drawn alike, the two arrows would say nothing of which is which, so the **Relationship colors** control starts on.
+ */
+export function parallelKinds(model: ComparisonModel, kinds: readonly string[]): boolean {
+  const drawn = new Set(kinds)
+  for (const side of ['before', 'after'] as const) {
+    const pairs = new Map<string, string>()
+    for (const row of model.relationships) {
+      const relationship = row[side]
+      if (!relationship || !drawn.has(relationship.kind)) continue
+      const pair = JSON.stringify([relationship.from, relationship.to])
+      const kind = pairs.get(pair)
+      if (kind === undefined) pairs.set(pair, relationship.kind)
+      else if (kind !== relationship.kind) return true
+    }
+  }
+  return false
+}
+
+/**
  * The card fact controls a document offers: **Subtitle**, **Size by**, **Badges**, **Labels** and **Color by** when it
  * has fields for them (Color by also offers the entity kind), **Icon** always (the `icon` field, and any other field
- * naming a card icon), and **Relationships** and **Relationship colors** when two or more relationship kinds are drawn. Field values are JSON pointers to data fields, so a definition presets them
- * in `presentation.rendererOptions` (`{"badges": "/data/capabilities", "colorBy": "/data/scope"}`).
+ * naming a card icon), and **Relationships** and **Relationship colors** when two or more relationship kinds are drawn
+ * (colors on from the start with `colored`, see `parallelKinds`). Field values are JSON pointers to data fields, so a
+ * definition presets them in `presentation.rendererOptions` (`{"badges": "/data/capabilities", "colorBy": "/data/scope"}`).
  */
-export function factControls(fields: FactFields, kinds: readonly string[]): RendererControl[] {
+export function factControls(fields: FactFields, kinds: readonly string[], colored = false): RendererControl[] {
   const group = {group: 'cards', groupLabel: 'Cards'}
   const choices = (names: readonly string[]) => names.slice(0, fieldLimit).map(field => ({value: fieldPointer(field), label: field}))
   const none = {value: 'none', label: 'None'}
@@ -134,7 +155,7 @@ export function factControls(fields: FactFields, kinds: readonly string[]): Rend
       description: 'Draw each relationship kind in its own color, with a legend',
       type: 'toggle',
       ...group,
-      default: false,
+      default: colored,
     })
   }
   return controls

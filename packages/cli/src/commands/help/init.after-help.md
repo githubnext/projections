@@ -14,13 +14,13 @@ Examples:
 
 Then: projections check -p ID --trust, and projections help authoring.
 
-@githubnext/projections, the package custom renderers depend on, is not on npm
-yet: a custom renderer depends on the tarball attached to this CLI's GitHub
+@githubnext/projections-sdk, the package custom renderers depend on, is not on
+npm yet: a custom renderer depends on the tarball attached to this CLI's GitHub
 release, by URL:
-https://github.com/githubnext/projections/releases/download/v<version>/githubnext-projections-<version>.tgz.
+https://github.com/githubnext/projections/releases/download/v<version>/githubnext-projections-sdk-<version>.tgz.
 If you can't download release assets, add the repository as a Git submodule,
 build and pack the package there (docs/guides/develop-a-renderer.md, "Install
-@githubnext/projections") and set PROJECTIONS_RENDERER_PACKAGES to the directory
-holding the tarball; it takes precedence. A development build from a clone (npm
-run tools -- install there) instead references the tarball packed there,
-dist/dogfood/githubnext-projections.tgz, with a file: specifier.
+@githubnext/projections-sdk") and set PROJECTIONS_RENDERER_PACKAGES to the
+directory holding the tarball; it takes precedence. A development build from a
+clone (npm run tools -- install there) instead references the tarball packed
+there, dist/dogfood/githubnext-projections-sdk.tgz, with a file: specifier.

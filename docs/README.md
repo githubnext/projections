@@ -63,7 +63,7 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [renderer SDK API](reference/renderer-sdk.md),
   [renderer messages](reference/renderer-messages.md), and
   [theme tokens](reference/theme-tokens.md). All of these ship in
-  [`@githubnext/projections`](../packages/sdk/README.md).
+  [`@githubnext/projections-sdk`](../packages/sdk/README.md).
 - **Embedding** lets you host Projections inside your own application. Start
   with
   [embedding Projections](guides/embedding.md#embedding-projections-in-your-own-app)

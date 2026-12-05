@@ -93,11 +93,12 @@ test('a label wraps after its dots onto as many lines as it may, on a card no wi
   assert.equal(graphCardWidth(file, {labelLines: 3}), graphCardWidth(file))
 })
 
-test('text cut short keeps its start, and a kind line its end', () => {
+test('text cut short keeps its start, a kind line too', () => {
   assert.equal(cutText('payments', 20), 'payments')
   assert.equal(cutText('@typescript-eslint/eslint-plugin', 12), '@typescript…')
-  assert.equal(kindText('Microsoft.Compute/virtualMachines/extensions', 22), '…/extensions')
-  assert.equal(kindText('aws_secretsmanager_secret_version', 12), '…ret_version')
+  assert.equal(kindText('Microsoft.Compute/virtualMachines/extensions', 22), 'Microsoft.Compute/vir…')
+  assert.equal(kindText('aws_secretsmanager_secret_version', 12), 'aws_secrets…')
+  assert.equal(kindText('Service', 12), 'Service')
 })
 
 test('cards keep one width through a transition, and one revision has no status footer', async () => {

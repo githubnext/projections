@@ -231,3 +231,28 @@ test("a held pane marks a value list's items as the diff does, even inside an un
   assert.equal(plain(before), 'Modified: ac')
   assert.equal(plain(inPane('after')), 'Modified: bAdded: c')
 })
+
+test("a fold of added or removed cards marks itself as its cards do: a region while emphasized, on its pane's side", async () => {
+  const {GridFoldCard} = await import('../dist/react/grid-folds.js')
+  const fold = (status, emphasis) => ({
+    id: 'fold',
+    type: 'mass',
+    status,
+    members: ['a'],
+    presents: ['a'],
+    label: '12 jobs',
+    open: false,
+    presence: 1,
+    emphasis,
+  })
+  const draw = (status, emphasis, pane) =>
+    html(createElement(HeldPane, {value: pane}, createElement(GridFoldCard, {fold: fold(status, emphasis), onToggle: () => undefined})))
+  const opening = markup => /^<li[^>]*>/u.exec(markup)[0]
+  assert.match(opening(draw('added', 1, 'after')), /pk-region[^>]* data-status="added" data-change="added"/u)
+  // At no emphasis (an endpoint of the transition) it is an unchanged card.
+  assert.doesNotMatch(opening(draw('added', 0, undefined)), /pk-region|data-change/u)
+  // A pane never marks, or states, the other side's change.
+  const other = draw('removed', 1, 'after')
+  assert.doesNotMatch(opening(other), /pk-region|data-change/u)
+  assert.doesNotMatch(plain(other), /Removed/u)
+})

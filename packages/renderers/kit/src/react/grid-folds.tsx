@@ -7,7 +7,7 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {massFoldLabel, massFoldMinimum, massFoldPrefix, type MassStatus} from '../mass-fold.js'
 import {foldPrefix} from '../scope-parts.js'
 import {changeMark} from '../diff/model.js'
-import {paneShows} from '../emphasis.js'
+import {cardMarks} from './card-marks.js'
 import {useHeldPane} from './shell/frame.js'
 import {ChangeFooter} from './components.js'
 import {Fold, FoldGlyph} from './fold.js'
@@ -293,8 +293,7 @@ export function GridFoldCard({
   }
   const change = {status: fold.status}
   // As `EntityCard` marks one card: a change region while emphasized, in a held pane only for a change on its side.
-  const shown = paneShows(change, useHeldPane())
-  const region = mark ?? (emphasis > 0 && shown ? change : undefined)
+  const {region, footerEmphasis} = cardMarks(change, mark, emphasis, useHeldPane())
   return (
     <li
       className={`pk-entity-card pk-frame pk-mass-fold${region !== undefined ? ' pk-region' : ''}`}
@@ -320,7 +319,7 @@ export function GridFoldCard({
         </span>
       </button>
       <div className="pk-entity-card-foot">
-        <ChangeFooter change={change} emphasis={mark !== undefined || shown ? emphasis : 0} />
+        <ChangeFooter change={change} emphasis={footerEmphasis} />
       </div>
     </li>
   )

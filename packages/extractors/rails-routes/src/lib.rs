@@ -13,7 +13,7 @@ mod resource;
 mod scope;
 
 pub use build::signature;
-pub use mapper::{Route, Unresolved};
+pub use mapper::{Route, Scope, Unresolved};
 
 use anyhow::{Result, bail};
 use projections_extractor_ruby_support::{Stmt, inflect::Inflections, parse};

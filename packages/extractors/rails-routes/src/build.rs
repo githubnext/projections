@@ -1,5 +1,6 @@
 //! The `api/v0` extraction of a route table: one entity per route, mount and
-//! unresolved declaration, listed by path.
+//! unresolved declaration, listed by path, and one per block that constrains
+//! the routes inside it, whose constraints are recorded there, not on each route.
 
 use crate::mapper::{Route, Unresolved};
 use serde_json::{Value, json};
@@ -30,8 +31,9 @@ pub fn signature(route: &Route) -> String {
     if let Some(name) = &route.name {
         signature.push_str(&format!(" as {name}"));
     }
-    if !route.constraints.is_empty() {
-        signature.push_str(&format!(" constraints {}", route.constraints.join(", ")));
+    let constraints = route.own_constraints();
+    if !constraints.is_empty() {
+        signature.push_str(&format!(" constraints {}", constraints.join(", ")));
     }
     if !route.defaults.is_empty() {
         signature.push_str(&format!(" defaults {}", route.defaults.join(", ")));
@@ -56,7 +58,23 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved]) -> Vec<V
         if *count == 1 { identity } else { format!("{identity} #{count}") }
     };
     let mut entities = Vec::new();
+    // Each constrained scope's ID, by its index; its entity comes before its first route's.
+    let mut scopes: BTreeMap<usize, String> = BTreeMap::new();
     for route in routes {
+        if let Some(scope) = &route.scope
+            && !scopes.contains_key(&scope.index)
+        {
+            let identity = unique(id("scope", app, &scope.path, ""));
+            scopes.insert(scope.index, identity.clone());
+            entities.push(json!({
+                "id": identity, "kind": "scope", "label": scope.path, "confidence": "authoritative",
+                "data": {
+                    "signature": format!("constraints {}", scope.constraints.join(", ")),
+                    "path": scope.path, "constraints": scope.constraints,
+                },
+                "evidence": evidence(&scope.source, scope.line),
+            }));
+        }
         let verbs = route.verbs.join("|");
         let (kind, label) = if route.mount {
             ("mount", route.path.clone())
@@ -69,7 +87,8 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved]) -> Vec<V
             "data": {
                 "signature": signature(route), "verbs": route.verbs, "path": route.path, "pattern": route.pattern,
                 "controller": route.controller, "action": route.action, "endpoint": route.endpoint, "name": route.name,
-                "constraints": route.constraints, "defaults": route.defaults, "conditions": route.conditions,
+                "constraints": route.own_constraints(), "defaults": route.defaults, "conditions": route.conditions,
+                "scope": route.scope.as_ref().map(|scope| &scopes[&scope.index]),
             },
             "evidence": evidence(&route.source, route.line),
         }));

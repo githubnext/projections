@@ -2,6 +2,7 @@
 //! block contributes to the routes inside it, as ActionDispatch's
 //! `Mapper::Scope` merges it.
 
+use crate::mapper::Scope;
 use crate::resource::Resource;
 use regex::Regex;
 use std::rc::Rc;
@@ -53,6 +54,8 @@ pub struct Frame {
     pub except: Option<Vec<String>>,
     pub via: Option<Vec<String>>,
     pub format: Option<Format>,
+    /// The innermost block that gives its routes constraints (see `Mapper::constrained`).
+    pub scope: Option<Rc<Scope>>,
 }
 
 static SQUEEZE: LazyLock<Regex> = LazyLock::new(|| Regex::new("/+").unwrap());

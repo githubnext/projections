@@ -79,6 +79,7 @@ impl Mapper<'_> {
             mount: true,
             source: self.source.clone(),
             line: expr.line,
+            scope: frame.scope.clone(),
         });
         Ok(())
     }

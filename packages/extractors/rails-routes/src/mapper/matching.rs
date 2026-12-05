@@ -265,6 +265,7 @@ impl Mapper<'_> {
             mount: false,
             source: self.source.clone(),
             line: expr.line,
+            scope: frame.scope.clone(),
         });
     }
 

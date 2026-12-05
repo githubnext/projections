@@ -15,6 +15,7 @@ use anyhow::Result;
 use options::{entries, literal_arguments, pair_text};
 use projections_extractor_ruby_support::{Call, Expr, Kind, Stmt, inflect::Inflections};
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Route {
@@ -29,10 +30,33 @@ pub struct Route {
     /// A non-controller endpoint as written: `redirect("/new")`, a Rack app, a mounted engine.
     pub endpoint: Option<String>,
     pub name: Option<String>,
+    /// Every constraint the route has: its scope's (`scope`), then its own.
     pub constraints: Vec<String>,
     pub defaults: Vec<String>,
     pub conditions: Vec<String>,
     pub mount: bool,
+    pub source: String,
+    pub line: usize,
+    /// The innermost `scope`, `namespace`, `controller` or `constraints` block that gives its routes constraints.
+    pub scope: Option<Rc<Scope>>,
+}
+
+impl Route {
+    /// The constraints the route declares itself, or its resource does: those its scope doesn't give it.
+    pub fn own_constraints(&self) -> &[String] {
+        let inherited = self.scope.as_ref().map_or(0, |scope| scope.constraints.len());
+        &self.constraints[inherited.min(self.constraints.len())..]
+    }
+}
+
+/// A block that gives every route inside it constraints, recorded once rather than as a change of each route.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scope {
+    /// Its place among the application's constrained scopes, in the order they're drawn.
+    pub index: usize,
+    pub path: String,
+    /// The constraints in effect inside it, the enclosing scopes' first.
+    pub constraints: Vec<String>,
     pub source: String,
     pub line: usize,
 }
@@ -64,6 +88,8 @@ pub struct Mapper<'a> {
     merged: Vec<Options>,
     /// `with_options` block parameters, whose calls are the mapper's own.
     aliases: Vec<String>,
+    /// Constrained scopes drawn so far.
+    scopes: usize,
 }
 
 const VERBS: [&str; 6] = ["get", "post", "put", "patch", "delete", "options"];
@@ -106,7 +132,27 @@ impl<'a> Mapper<'a> {
             drawing: vec![],
             merged: vec![],
             aliases: vec![],
+            scopes: 0,
         }
+    }
+
+    /// `frame`, a block's scope declared at `line`, as a constrained scope when it gives its routes constraints.
+    fn constrained(&mut self, mut frame: Frame, line: usize) -> Frame {
+        if frame.constraints.len() > self.top().constraints.len() {
+            frame.scope = Some(Rc::new(Scope {
+                index: self.scopes,
+                path: if frame.path.is_empty() {
+                    "/".to_owned()
+                } else {
+                    frame.path.clone()
+                },
+                constraints: frame.constraints.clone(),
+                source: self.source.clone(),
+                line,
+            }));
+            self.scopes += 1;
+        }
+        frame
     }
 
     fn top(&self) -> &Frame {
@@ -213,6 +259,7 @@ impl<'a> Mapper<'a> {
                     return Ok(());
                 };
                 let frame = self.scope(&options, (!path.is_empty()).then(|| path.join("/")));
+                let frame = self.constrained(frame, expr.line);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "controller" => {
@@ -221,6 +268,7 @@ impl<'a> Mapper<'a> {
                     options.0.push(("controller".into(), controller.clone()));
                 }
                 let frame = self.scope(&options, None);
+                let frame = self.constrained(frame, expr.line);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "defaults" | "constraints" => {
@@ -239,6 +287,7 @@ impl<'a> Mapper<'a> {
                 } else {
                     frame.constraints.extend(added);
                 }
+                let frame = self.constrained(frame, expr.line);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "shallow" => {
@@ -331,6 +380,7 @@ impl<'a> Mapper<'a> {
         ]);
         self.within(frame, |m| {
             let frame = m.scope(&scoped, None);
+            let frame = m.constrained(frame, expr.line);
             m.within(frame, |m| m.run(Self::block(call)))
         })
     }

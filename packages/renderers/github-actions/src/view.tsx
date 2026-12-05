@@ -31,7 +31,7 @@ import {JobCard} from './job.js'
 import {Arrows, linkChange, type Link} from './arrows.js'
 import {useCardSizes, useStagePadding, type Size, type Style} from './stage.js'
 import {straighten} from './straighten.js'
-import {changesFirst} from './order.js'
+import {changesFirst, paneOrder} from './order.js'
 
 /** Whether a row is drawn on this side: the diff draws both revisions. */
 const present = (row: EntityChange<unknown>, side: Side) =>
@@ -80,8 +80,15 @@ function useGraph(model: RendererProps['model'], side: Side, comparing: boolean)
 /**
  * The layout of the cards at the sizes they draw at, once each is measured: only the one laid out for this very graph
  * and these sizes, so a new graph (a need added) never draws with the last one's routes, nor reports itself painted.
+ * A side-by-side pane takes its order and wrapped cells from the comparison's union (`union`, the diff's graph; see
+ * `paneOrder`), so a job keeps its cell in both panes.
  */
-function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> | undefined, side: Side) {
+function useLayout(
+  graph: ReturnType<typeof useGraph>,
+  sizes: Map<string, Size> | undefined,
+  side: Side,
+  union: ReturnType<typeof useGraph>,
+) {
   const [layout, setLayout] = useState<{layout: GraphLayout; sizes: Map<string, Size>; graph: ReturnType<typeof useGraph>}>()
   useEffect(() => {
     if (sizes?.size !== graph.nodes.length) return undefined
@@ -91,20 +98,25 @@ function useLayout(graph: ReturnType<typeof useGraph>, sizes: Map<string, Size> 
       return size ? [{id: row.id, kind: revision(row, side).kind, ...size}] : []
     })
     // A single revision merges needs that several jobs share at one point, as the DAG does.
-    void layoutGraph(nodes, graph.edges, {junctions: !graph.comparing})
-      .then(result => {
+    const own = () =>
+      layoutGraph(nodes, graph.edges, {junctions: !graph.comparing}).then(result => {
         // In a comparison, laid out again with each layer's changed jobs first, side by side, so a wide workflow
         // opens on its changes rather than with them scattered past the view's edge.
         const ordered = graph.comparing ? changesFirst(result, graph.nodes, sizes) : undefined
         return ordered ? layoutGraph(nodes, graph.edges, {junctions: false, ...ordered}) : result
       })
-      .then(result => {
-        if (live) setLayout({layout: straighten(result, graph.edges, sizes), sizes, graph})
-      })
+    const pane = async () => {
+      const unionNodes = union.nodes.map((row): LayoutNode => ({id: row.id, kind: revision(row, 'diff').kind}))
+      const order = await paneOrder({nodes: unionNodes, edges: union.edges}, union.nodes, sizes)
+      return order ? layoutGraph(nodes, graph.edges, {junctions: false, ...order}) : own()
+    }
+    void (graph.comparing && side !== 'diff' ? pane() : own()).then(result => {
+      if (live) setLayout({layout: straighten(result, graph.edges, sizes), sizes, graph})
+    })
     return () => {
       live = false
     }
-  }, [graph, sizes, side])
+  }, [graph, sizes, side, union])
   return layout && layout.sizes === sizes && layout.graph === graph ? layout : undefined
 }
 
@@ -119,13 +131,14 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const {model, comparing, diff} = props
   const side: Side = !comparing ? 'after' : diff ? 'diff' : props.progress < 0.5 ? 'before' : 'after'
   const graph = useGraph(model, side, comparing)
+  const union = useGraph(model, 'diff', comparing)
   const strength = (row: EntityChange<Entity> | EntityChange<Relationship>) =>
     !comparing || !isChanged(row) ? 0 : props.emphasis(row, row.id)
   const frame: Frame = {props, side, comparing, strength}
   const canvas = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const sizes = useCardSizes(canvas, graph)
-  const ready = useLayout(graph, sizes, side)
+  const ready = useLayout(graph, sizes, side, union)
   usePaintGate(ready !== undefined || !graph.nodes.length)
   const bounds = ready ? {width: ready.layout.width, height: ready.layout.height} : undefined
   const floor = useOpeningFloor(scroller, ready)

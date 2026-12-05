@@ -9,8 +9,8 @@ import {elkRun} from './elk-run.js'
 import {placeCards, type Plan} from './elk-placement.js'
 import {placeUnlinked, type Box} from './unlinked.js'
 import {arrangeBlocks, placeBlocks, routeBlocks} from './block-layout.js'
+import {alignWraps, columnGrid, gridCourses, placedWraps, snapToGrid} from './grid.js'
 import type {LayoutWrap} from './wraps.js'
-import {alignWraps, columnGrid, gridCourses, snapToGrid} from './grid.js'
 
 /**
  * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `enough`, it gives up on
@@ -70,7 +70,7 @@ export async function layOut(
   let width = result.width ?? 0,
     height = result.height ?? 0
   // Cards snap to a grid of columns (see `snapToGrid`), whose courses around the cards replace ELK's.
-  const grid = columnGrid(input, boxes)
+  const grid = columnGrid(input, boxes, options.columnPitch)
   let trunks: Map<string, Point[]> | undefined
   if (grid) {
     const snapped = snapToGrid(input, boxes, grid, gap, plan.wraps)
@@ -103,15 +103,16 @@ export async function layOut(
     for (const chain of [...polylines.values(), ...(trunks?.values() ?? [])]) for (const point of chain) point[across] += shift
     if (direction === 'DOWN') width += shift
     else height += shift
-    // Its wrapped layers keep the reference layout's cells, and its routes' courses go round them there.
-    if (grid && alignWraps(input, boxes, grid, plan.wraps, laidHints)) {
-      const settled = gridCourses(input, boxes, grid, gap)
-      trunks = settled.reaches
-      polylines.clear()
-      for (const [id, course] of settled.courses) polylines.set(id, course)
-      width = Math.max(width, ...[...boxes.values()].map(box => box.x + box.width + rootPadding))
-    }
   }
+  // Wrapped layers keep the reference layout's cells and columns, and routes' courses go round them there.
+  if (grid && alignWraps(input, boxes, grid, plan.wraps)) {
+    const settled = gridCourses(input, boxes, grid, gap)
+    trunks = settled.reaches
+    polylines.clear()
+    for (const [id, course] of settled.courses) polylines.set(id, course)
+    width = Math.max(width, ...[...boxes.values()].map(box => box.x + box.width + rootPadding))
+  }
+  const wraps = grid ? placedWraps(input, boxes, grid, plan.wraps) : new Map<string, LayoutWrap>()
   const placedUnlinked = unlinked.size ? placeUnlinked(input, boxes, trunks ?? polylines, {width, height}, grid) : undefined
   if (placedUnlinked) ({width, height} = placedUnlinked)
   const {inBlocks, laidBlocks} = placeBlocks(input, boxes, arrangements)
@@ -168,7 +169,8 @@ export async function layOut(
       groups,
       blocks: laidBlocks,
       // Wrapped only on a grid, where its cells are columns.
-      wraps: new Map<string, LayoutWrap>(grid ? plan.wraps : []),
+      wraps,
+      ...(grid ? {columnPitch: grid.pitch} : {}),
       junctions,
       shared: new Set([
         ...[...viaJunction.keys()].filter(id => routes.has(id)),

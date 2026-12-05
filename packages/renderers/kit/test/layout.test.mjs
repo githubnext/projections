@@ -1320,6 +1320,79 @@ test('a wrapped layer keeps its cards in their cells through a comparison, in bo
   }
 })
 
+/**
+ * Seven wide jobs a root starts, each needed by one of five checks (no six alike), and `narrow` narrow cards with no
+ * relationships, which set the grid's median breadth when there are enough of them.
+ */
+function narrowGrid(prefix, narrow) {
+  const jobs = Array.from({length: 7}, (_, index) => `${prefix}:job${index}`)
+  const checks = Array.from({length: 5}, (_, index) => `${prefix}:check${index}`)
+  const loose = Array.from({length: narrow}, (_, index) => `${prefix}:loose${String(index).padStart(2, '0')}`)
+  const graph = extraction(
+    'graph/v0',
+    [entity(`${prefix}:root`), ...jobs.map(id => entity(id)), ...checks.map(id => entity(id)), ...loose.map(id => entity(id))],
+    [
+      ...jobs.map(id => relationship(`${prefix}:root->${id}`, `${prefix}:root`, id)),
+      ...jobs.map((id, index) => relationship(`${id}->check`, id, checks[index % 5])),
+    ],
+  )
+  const widths = new Map(graph.entities.map(node => [node.id, node.id.includes(':loose') ? 112 : 300]))
+  return {graph, jobs, widths}
+}
+
+/** Each wrapped card's left edge, against where its cell puts it: the wrap's start and the cell's column along. */
+function cellIssues(layout) {
+  const issues = []
+  for (const wrap of layout.wraps.values()) {
+    for (const [id, cell] of wrap.cells) {
+      const left = box(layout, id).left
+      const at = 32 + (wrap.start + cell.column) * layout.columnPitch
+      if (Math.abs(left - at) > 0.5) issues.push(`${id} at ${left}, its cell at ${at}`)
+    }
+  }
+  return issues
+}
+
+test('a wrapped layer counts its cards’ columns as the grid does, narrow cards with no relationships included', async () => {
+  const {graph, jobs, widths} = narrowGrid('narrow', 14)
+  const nodes = graph.entities.map(node => ({id: node.id, kind: node.kind, width: widths.get(node.id)}))
+  const layout = await layoutGraph(nodes, graph.relationships, {})
+  // The 14 narrow cards make the grid's columns narrow: each job spans three of them, so two fit in a row.
+  assert.equal(layout.columnPitch, 112 + columnGap)
+  const [wrap] = layout.wraps.values()
+  assert.deepEqual([...wrap.cells.keys()].toSorted(), jobs.toSorted())
+  assert.deepEqual(
+    [...Map.groupBy([...wrap.cells.values()], cell => cell.row).values()].map(row => row.length),
+    [2, 2, 2, 1],
+  )
+  assert.deepEqual(cellIssues(layout), [])
+  for (const row of Map.groupBy(jobs, id => wrap.cells.get(id).row).values()) {
+    const span = Math.max(...row.map(id => box(layout, id).right)) - Math.min(...row.map(id => box(layout, id).left))
+    assert.ok(span <= wrapAcross * layout.columnPitch, `a row ${span} across, at most ${wrapAcross} columns`)
+  }
+  assert.deepEqual(layoutIssues(layout, graph.relationships, 'vertical'), [])
+})
+
+test('a step keeps its reference’s column pitch, so wrapped cards keep their places when removals change the cards’ breadths', async () => {
+  // Before has 14 narrow cards, which set its columns; After has none, and its own median breadth would be 300.
+  const {graph: before, jobs, widths} = narrowGrid('pitch', 14)
+  const after = {...before, entities: before.entities.filter(node => !node.id.includes(':loose'))}
+  for (const [from, to] of [
+    [before, after],
+    [after, before],
+  ]) {
+    const model = comparisonModel(from, to, await compare(from, to))
+    const transition = await createGraphTransition(model, scheduleSteps(model), {widths})
+    const union = transition.layouts.find(layout => layout.points.size === model.entities.length)
+    assert.ok(union.wraps.size > 0)
+    for (const layout of transition.layouts) {
+      assert.equal(layout.columnPitch, union.columnPitch)
+      assert.deepEqual(cellIssues(layout), [])
+      for (const id of jobs) assert.equal(layout.points.get(id).x, union.points.get(id).x, `${id} keeps its column`)
+    }
+  }
+})
+
 test('type roles carry their class; code is an identifier; plain Text keeps the body size', async () => {
   const {Text, Code, Slot, Tag} = await import('../dist/react.js')
   const {typeRoleClass} = await import('../dist/index.js')

@@ -6,7 +6,7 @@ import {identifyAlignment, type Alignment, type LayeredEdge, type LayeredNode} f
 import {alignedEdgeLimit, median} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import type {ElkRun} from './elk-run.js'
-import {wrapLayers, type LayoutWrap} from './wraps.js'
+import {wrapLayers, type WrapCells} from './wraps.js'
 
 /** What a layout's ELK placement run was given (see `layOut`), so a wider gap places the cards the same way. */
 export interface Plan {
@@ -14,7 +14,7 @@ export interface Plan {
   /** `NONE`: ELK's narrowest of the four. */
   alignment: Alignment | 'NONE'
   /** The layers `order` wraps into rows (see `wrapLayers`), or a reference layout's, by wrap ID. */
-  wraps: ReadonlyMap<string, LayoutWrap>
+  wraps: ReadonlyMap<string, WrapCells>
 }
 
 export interface Placement {
@@ -40,7 +40,7 @@ export function placeCards(
   const kept = new Map(
     [...(options.wraps ?? [])].flatMap(([id, wrap]) => {
       const cells = new Map([...wrap.cells].filter(([card]) => elkId.has(card)))
-      return cells.size ? [[id, {cells}] as const] : []
+      return cells.size ? [[id, {cells, start: wrap.start}] as const] : []
     }),
   )
   /**
@@ -94,7 +94,7 @@ export function placeCards(
     if (reference) return place({order: reference, alignment: options.alignment ?? 'NONE', wraps: kept})
     // The ordering run's wide layers wrap into rows (see `wrapLayers`), which the placement keeps.
     const ordering = await run(new Map(), false, 'BALANCED', true)
-    const wrapped = wrapLayers(input, ordering, gap)
+    const wrapped = wrapLayers(input, ordering, gap, options.columnPitch)
     return place({order: wrapped?.order ?? centres(ordering), alignment: options.alignment ?? 'NONE', wraps: wrapped?.wraps ?? kept})
   }
   /** One placement run with a plan's order and alignment, and the alignment it used. */

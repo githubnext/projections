@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {comparisonModel, extractionModel, layoutGraph, stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
 import {matrixView} from '../node_modules/.cache/test/grid.js'
 import {asText, entries, jobData, mergeOrder} from '../node_modules/.cache/test/model.js'
@@ -12,7 +12,7 @@ import {workflowFacts} from '../node_modules/.cache/test/summary.js'
 import {JobCard} from '../node_modules/.cache/test/job.js'
 import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
 import {straighten} from '../node_modules/.cache/test/straighten.js'
-import {changesFirst} from '../node_modules/.cache/test/order.js'
+import {changesFirst, paneOrder} from '../node_modules/.cache/test/order.js'
 import {valueText} from '../node_modules/.cache/test/runs.js'
 
 const engine = createNativeEngine()
@@ -482,6 +482,70 @@ test('the hints keep each layer on one centre line and the layers apart, whateve
   assert.ok(hints.get('b').x < hints.get('a').x, 'the changed job comes first')
   assert.equal(hints.get('c').y, hints.get('d').y)
   assert.ok(hints.get('c').y - hints.get('a').y > 100, 'the layers stay apart')
+})
+
+test('a changed job in a block of a wrapped layer stays in the block, which keeps its cell', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f']
+  const rows = [...ids, 'g', 'h'].map(id => ({id, before: {id}, after: {id}, status: id === 'c' ? 'modified' : 'unchanged'}))
+  // The block takes the first three columns of the first row, g the fourth, and h the second row.
+  const points = new Map([
+    ...ids.map((id, index) => [id, {x: 100 + (index % 3) * 100, y: index < 3 ? 100 : 200}]),
+    ['g', {x: 500, y: 150}],
+    ['h', {x: 100, y: 400}],
+  ])
+  const layout = {
+    points,
+    blocks: new Map([['block', {x: 200, y: 150, width: 300, height: 200, members: ids}]]),
+    wraps: new Map([
+      [
+        'wrap',
+        {
+          cells: new Map([
+            ['block', {row: 0, column: 0}],
+            ['g', {row: 0, column: 3}],
+            ['h', {row: 1, column: 0}],
+          ]),
+          start: 0,
+        },
+      ],
+    ]),
+  }
+  const sizes = new Map([...ids, 'g', 'h'].map(id => [id, {width: 80, height: 80}]))
+  // Nothing to reorder: c keeps its place in the block, and the block its cell.
+  assert.equal(changesFirst(layout, rows, sizes), undefined)
+})
+
+test('side-by-side panes take the union’s wrapped cells, so a job keeps its cell when another leaves', async () => {
+  // A trigger starts seven jobs, each needed by one of five gates (no six alike); After drops job 6, so After alone
+  // would lay its six out in one row.
+  const jobs = Array.from({length: 7}, (_, index) => `pane:job${index}`)
+  const gates = Array.from({length: 5}, (_, index) => `pane:gate${index}`)
+  const row = (id, status) => ({id, before: {id, kind: 'job'}, after: status === 'removed' ? undefined : {id, kind: 'job'}, status})
+  const rows = [row('pane:on', 'unchanged'), ...[...jobs, ...gates].map(id => row(id, id.endsWith('job6') ? 'removed' : 'unchanged'))]
+  const edges = jobs.flatMap((id, index) => [
+    {id: `on->${id}`, from: 'pane:on', to: id, kind: 'triggers'},
+    {id: `${id}->gate`, from: id, to: gates[index % 5], kind: 'precedes'},
+  ])
+  const union = {nodes: rows.map(item => ({id: item.id, kind: 'job'})), edges}
+  const size = {width: 240, height: 120}
+  const laidOut = []
+  for (const present of [rows, rows.filter(item => item.status !== 'removed')]) {
+    const sizes = new Map(present.map(item => [item.id, size]))
+    const nodes = present.map(item => ({id: item.id, kind: 'job', ...size}))
+    const own = edges.filter(edge => sizes.has(edge.from) && sizes.has(edge.to))
+    const order = await paneOrder(union, rows, sizes)
+    assert.ok(order, 'the union of seven jobs wraps')
+    laidOut.push(await layoutGraph(nodes, own, {junctions: false, ...order}))
+  }
+  const [before, after] = laidOut
+  const cells = layout =>
+    new Map([...layout.wraps.values()].flatMap(wrap => [...wrap.cells].map(([id, cell]) => [id, `${cell.row}/${cell.column}`])))
+  assert.equal(cells(before).size, 7)
+  for (const id of jobs.slice(0, 6)) {
+    assert.equal(cells(after).get(id), cells(before).get(id), `${id} keeps its cell`)
+    assert.equal(after.points.get(id).x, before.points.get(id).x, `${id} keeps its column`)
+  }
+  assert.equal(new Set(jobs.slice(0, 6).map(id => Math.round(after.points.get(id).y))).size, 2, 'After keeps two rows')
 })
 
 test('a matrix value that is an object reads as its keys and values, not JSON', () => {

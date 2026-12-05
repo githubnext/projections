@@ -6,7 +6,7 @@ import {cardWidth, cardHeight} from './model.js'
 import type {Alignment} from './alignment.js'
 import {elkOptions, hintedPlaces, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
-import type {LayoutWrap} from './wraps.js'
+import type {WrapCells} from './wraps.js'
 
 let engine: ReturnType<typeof createLayoutEngine> | undefined
 
@@ -26,7 +26,7 @@ export type ElkRun = (
   ports: boolean,
   alignment?: Alignment | 'NONE',
   ordering?: boolean,
-  wraps?: ReadonlyMap<string, LayoutWrap>,
+  wraps?: ReadonlyMap<string, WrapCells>,
 ) => Promise<ElkNode>
 
 /** ELK runs over `input` with layers `gap` apart. */
@@ -133,7 +133,7 @@ function cardPorts(direction: 'DOWN' | 'RIGHT', ports: boolean, id: string, widt
  * leaving its column's bottom card, so no relationship runs through the rows and spreads them apart. The kit routes
  * the relationships themselves between the cells, so these only place the cards.
  */
-function placingEdges(input: ElkInput, wraps: ReadonlyMap<string, LayoutWrap>): ElkExtendedEdge[] {
+function placingEdges(input: ElkInput, wraps: ReadonlyMap<string, WrapCells>): ElkExtendedEdge[] {
   if (!wraps.size) return input.elkEdges
   const top = new Map<string, string>(),
     bottom = new Map<string, string>()

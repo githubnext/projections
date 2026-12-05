@@ -2,7 +2,9 @@
 import type {ElkNode} from 'elkjs/lib/elk-api.js'
 import type {Point} from '../edge-arrows.js'
 import type {ElkInput} from './elk-input.js'
-import {alignedEdgeLimit, median, nodeSpacing} from './placement.js'
+import {alignedEdgeLimit} from './placement.js'
+import {columnGrid, columnSpan} from './grid.js'
+import type {Box} from './unlinked.js'
 
 /**
  * The most columns a row of a wrapped layer takes. Six is where a layer of alike cards already wraps into a block
@@ -19,13 +21,25 @@ export interface WrapCell {
   column: number
 }
 
-/**
- * A layer wrapped into rows (see `GraphLayout.wraps`): the cell of each of its cards, by card ID (a sibling block's by
- * block ID). Each row is a layer of its own, its cards in the layer's order from the block's first column.
- */
-export interface LayoutWrap {
+/** A wrapped layer's cells, before its block has a place on the grid. */
+export interface WrapCells {
   /** Each card's cell, by card ID (a sibling block's by block ID). */
   cells: ReadonlyMap<string, WrapCell>
+  /** The block's first column on the grid, once it has one (see `LayoutWrap.start`). */
+  start?: number
+}
+
+/**
+ * A layer wrapped into rows (see `GraphLayout.wraps`): the cell of each of its cards, by card ID (a sibling block's by
+ * block ID), and where the block starts. Each row is a layer of its own, its cards in the layer's order from the
+ * block's first column.
+ */
+export interface LayoutWrap extends WrapCells {
+  /**
+   * The block's first column, counted from the grid's first (see `GraphLayout.columnPitch`): a card in column `c` of
+   * its row starts `start + c` columns along.
+   */
+  start: number
 }
 
 /**
@@ -59,14 +73,16 @@ export function wrapRows(spans: readonly number[]): number[][] {
 /**
  * Wraps the wide layers of an ELK result laid out top to bottom without boundaries: the order to place it in again,
  * each wrapped layer's rows a layer apart in its order and every later layer after them, and the wraps' cells; or
- * undefined when no layer is wider than `wrapAcross` columns. A column is a card's breadth at the median card's pitch.
+ * undefined when no layer is wider than `wrapAcross` columns. A card takes as many columns as it will on the grid the
+ * layout snaps to (`columnGrid` and `columnSpan`, at `pitch` when given), so its cells are where it lands.
  */
 export function wrapLayers(
   input: ElkInput,
   result: ElkNode,
   gap: number,
-): {order: Map<string, Point>; wraps: Map<string, LayoutWrap>} | undefined {
-  const {direction, groups, byElk, blocks, placed, routedAs} = input
+  pitch?: number,
+): {order: Map<string, Point>; wraps: Map<string, WrapCells>} | undefined {
+  const {direction, groups, byElk, placed, routedAs} = input
   // The largest graphs keep one row a layer, as they keep one placement run (see `alignedEdgeLimit`): routes between
   // the rows of their many wide layers would cost them many times what laying them out does now.
   const relationships = placed.length - new Set(routedAs.values()).size + routedAs.size
@@ -75,10 +91,16 @@ export function wrapLayers(
     const id = byElk.get(child.id)
     return id === undefined ? [] : [{id, x: child.x ?? 0, y: child.y ?? 0, width: child.width ?? 0, height: child.height ?? 0}]
   })
-  const breadths = laid.filter(node => !blocks.has(node.id)).map(node => node.width)
-  if (!breadths.length) return undefined
-  const pitch = median(breadths) + nodeSpacing
-  const span = (width: number) => Math.max(1, Math.ceil((width + nodeSpacing) / pitch - 1e-6))
+  const boxes = new Map<string, Box>(
+    (result.children ?? []).map(child => [
+      child.id,
+      {x: child.x ?? 0, y: child.y ?? 0, width: child.width ?? 0, height: child.height ?? 0},
+    ]),
+  )
+  const grid = columnGrid(input, boxes, pitch)
+  if (!grid) return undefined
+  // As snapping counts them (see `snapToGrid`): a sibling block too, by its breadth as ELK laid it out.
+  const span = (width: number) => columnSpan(grid, width)
   const layers: (typeof laid)[] = []
   for (const node of laid.toSorted((a, b) => a.y - b.y || a.x - b.x)) {
     const layer = layers.at(-1)
@@ -86,7 +108,7 @@ export function wrapLayers(
     else layers.push([node])
   }
   const order = new Map<string, Point>()
-  const wraps = new Map<string, LayoutWrap>()
+  const wraps = new Map<string, WrapCells>()
   let along = layers[0]?.[0]?.y ?? 0
   for (const layer of layers) {
     layer.sort((a, b) => a.x - b.x)

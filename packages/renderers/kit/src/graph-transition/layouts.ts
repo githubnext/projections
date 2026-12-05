@@ -101,6 +101,7 @@ export function stageLayout(
     boundaries: new Set(reference.groups.keys()),
     blocks: new Map([...reference.blocks].map(([id, block]) => [id, block.members])),
     wraps: reference.wraps,
+    ...(reference.columnPitch === undefined ? {} : {columnPitch: reference.columnPitch}),
   })
   return (active, moment, hints, bridge, reference) =>
     layoutGraph(nodesOf(active, moment), graphEdges(active, moment ?? 1, bridge), {

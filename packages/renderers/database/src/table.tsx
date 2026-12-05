@@ -240,8 +240,10 @@ function MassFoldRow({card, row}: {card: Card; row: FrameColumn}) {
   const emphasis = props.emphasis(fold)
   const marked = mark(card, fold, undefined, emphasis)
   return (
+    // As wide as the card, the whole row opens or closes the fold, as its button does.
     <div
       role="presentation"
+      onClick={select(props, fold.id)}
       data-entity-id={fold.id}
       {...useFoldAttributes(version)}
       className={`database-column database-row database-mass-fold-row${props.selectedId === fold.id ? ' selected' : ''}${marked.className}`}
@@ -253,10 +255,7 @@ function MassFoldRow({card, row}: {card: Card; row: FrameColumn}) {
         className="database-fold-button"
         aria-expanded={open}
         title={open ? version.label : `Show ${version.label}`}
-        onClick={event => {
-          event.stopPropagation()
-          props.onSelect(fold.id)
-        }}
+        onClick={select(props, fold.id)}
       >
         <FoldIcon open={open} />
         <span className="pk-label">{version.label}</span>
@@ -393,6 +392,8 @@ function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number
       aria-label={entity.label}
       data-entity-id={change.id}
       {...useFoldAttributes(entity)}
+      // The whole card opens or closes the fold, as its button does.
+      onClick={select(props, change.id)}
       style={{left: box.x, top: box.y, width: box.width, height: box.height, opacity, ...(diff ? {'--emphasis': emphasis} : {})}}
       {...(diff ? changeMark(change) : {})}
     >
@@ -406,10 +407,7 @@ function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number
           className="database-fold-button"
           aria-expanded={open}
           title={open ? entity.label : `Show ${entity.label}`}
-          onClick={event => {
-            event.stopPropagation()
-            props.onSelect(change.id)
-          }}
+          onClick={select(props, change.id)}
         >
           <FoldIcon open={open} />
           <span className="database-name pk-label">{entity.label}</span>

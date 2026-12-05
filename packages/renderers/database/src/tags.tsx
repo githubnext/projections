@@ -1,11 +1,11 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {balancedWrap, changeMark, classifyChange, describeChange, easeWithin, isChanged} from '@githubnext/projections-renderer-kit'
+import {balancedWrap, changeMark, classifyChange, describeChange, easeWithin, isChanged, isMassFold} from '@githubnext/projections-renderer-kit'
 import {StatusTab, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
-import {useFoldAttributes} from './mass-folds.js'
+import {isOpenFold, useFoldAttributes} from './mass-folds.js'
 
 export const tagLimit = 500
 
@@ -178,7 +178,11 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
   // overflow after the slots move (to a narrower width), so the block would still scroll to where it was.
   const geometry: CSSProperties = slot ? {left: slot.x, top: slot.y, width: slot.width} : {visibility: 'hidden'}
   const status = emphasis > 0.01 && isChanged(tag.change) ? `, ${describeChange(tag.change)}` : ''
-  const foldAttributes = useFoldAttributes(tag.change.after ?? tag.change.before)
+  const version = tag.change.after ?? tag.change.before
+  const foldAttributes = useFoldAttributes(version)
+  // A fold opens and closes, even where nothing can be selected: an expander, not a selection control.
+  const control =
+    version && isMassFold(version.id) ? {'aria-expanded': isOpenFold(version)} : selectControl(props.selectedId === id)
   return (
     <div
       role="listitem"
@@ -190,7 +194,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
         data-entity-id={id}
         {...foldAttributes}
         aria-label={`${shown}${status}${former ? `, was ${former}` : ''}`}
-        {...selectControl(props.selectedId === id)}
+        {...control}
         onClick={() => props.onSelect(id)}
         className={`${tagClass} ${classifyChange(tag.change)}${props.selectedId === id ? ' selected' : ''}`}
         {...(classifyChange(tag.change) === 'unchanged' ? {} : {'data-change-hue': classifyChange(tag.change)})}

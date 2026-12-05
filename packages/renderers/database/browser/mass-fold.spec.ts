@@ -34,6 +34,12 @@ test('14 tables removed together fold into one card that presents them to the ho
     expect((await renderer.state()).selections).toEqual([])
     await button.click()
     await expect(program).toHaveCount(0)
+    // A click on the card outside its button (its status) does the same, and reports no item of its own.
+    await card.locator('.database-status').dispatchEvent('click')
+    await expect(program).toHaveCount(1)
+    expect((await renderer.state()).selections).toEqual([])
+    await button.click()
+    await expect(program).toHaveCount(0)
   }
   // `--entity` on a folded table opens on its card.
   const focused = await openStage(page, harnessInspector(), {

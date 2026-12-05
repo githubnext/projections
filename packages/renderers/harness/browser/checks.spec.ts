@@ -12,8 +12,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'graph/npm-bundler-migration': {
     'neutral-endpoints':
       "A package's \"+N dependents\" note counts the dependents of both revisions whose edges aren't drawn, so at either endpoint it can differ from that revision alone: html-webpack-plugin's removed edge to lodash is drawn, so Before shows lodash without the note its unchanged Before has.",
-    'diff-neutral':
-      'The same note counts dependents among the cards either revision shows: the web app depended on webpack-dev-server directly in Before, so the comparison draws it and express gains "+1 dependent", while After alone folds it into @rspack/cli\'s packages.',
   },
   'graph/npm-mass-removal': {
     'neutral-endpoints':

@@ -1,10 +1,20 @@
-import {useMemo, type ReactNode} from 'react'
+import {Fragment, useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, type ChangeClassification} from '@githubnext/projections-renderer-kit'
 import {Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
-import {dataChanges} from './model.js'
-import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Segment, type Side, type Token} from './signature.js'
+import {attributeChanges, dataChanges, type AttributeChange} from './model.js'
+import {
+  signatureLayout,
+  signatureOf,
+  signatureSegments,
+  signatureTokens,
+  parameterBreaks,
+  partsAt,
+  type Segment,
+  type Side,
+  type Token,
+} from './signature.js'
 
 type Tone = Exclude<ChangeClassification, 'unchanged'>
 const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
@@ -24,13 +34,6 @@ function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?
   )
 }
 
-/** A revision's runs, marking the ones the other revision lacks. */
-function Marked({tokens}: {tokens: Token[]}) {
-  return keyed(tokens, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token]) =>
-    token.changed ? <mark key={key}>{token.text}</mark> : <span key={key}>{token.text}</span>,
-  )
-}
-
 const segmentElement = (segment: Segment, index: number) =>
   segment.kind === 'removed' ? (
     <del key={index} data-change-hue="removed">
@@ -45,6 +48,46 @@ const segmentElement = (segment: Segment, index: number) =>
   )
 
 /**
+ * Runs that wrap only between parameters (`parameterBreaks`): each part between break points is one unit, which moves
+ * to the next line whole (and wraps inside only when it alone is too long). Runs with no break point are drawn as they
+ * are.
+ */
+function Parts<T extends {text: string}>({runs, draw}: {runs: readonly T[]; draw: (runs: readonly T[]) => ReactNode}) {
+  const breaks = parameterBreaks(runs.map(run => run.text).join(''))
+  if (!breaks.length) return draw(runs)
+  return keyed(partsAt(runs, breaks), part => part.map(run => run.text).join('')).map(([key, part], index) => (
+    <Fragment key={key}>
+      {index > 0 && ' '}
+      <span className="api-part">{draw(part)}</span>
+    </Fragment>
+  ))
+}
+
+/** A plain signature, wrapping between its parameters. */
+function Plain({text}: {text: string}) {
+  return <Parts runs={[{text}]} draw={runs => runs.map(run => run.text).join('')} />
+}
+
+/** A revision's runs, marking the ones the other revision lacks. */
+function Marked({tokens}: {tokens: Token[]}) {
+  return (
+    <Parts
+      runs={tokens}
+      draw={part =>
+        keyed(part, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token]) =>
+          token.changed ? <mark key={key}>{token.text}</mark> : <span key={key}>{token.text}</span>,
+        )
+      }
+    />
+  )
+}
+
+/** Merged runs, wrapping between parameters. */
+function Segments({segments}: {segments: readonly Segment[]}) {
+  return <Parts runs={segments} draw={part => part.map(segmentElement)} />
+}
+
+/**
  * A declaration's signature in the diff: a whole added or removed line, the
  * unchanged line, or the changed line: inline with its removed and added
  * runs when most of it survives, otherwise a removed line above an added one
@@ -57,9 +100,27 @@ export function DiffSignature({row}: {row: EntityChange<Entity>}) {
     () => (before !== undefined && after !== undefined && before !== after ? signatureSegments(before, after) : undefined),
     [before, after],
   )
-  if (after === undefined) return <Line tone="removed">{before}</Line>
-  if (before === undefined) return <Line tone="added">{after}</Line>
-  if (!segments) return <Line>{after}</Line>
+  if (after === undefined) {
+    return (
+      <Line tone="removed">
+        <Plain text={before ?? ''} />
+      </Line>
+    )
+  }
+  if (before === undefined) {
+    return (
+      <Line tone="added">
+        <Plain text={after} />
+      </Line>
+    )
+  }
+  if (!segments) {
+    return (
+      <Line>
+        <Plain text={after} />
+      </Line>
+    )
+  }
   return (
     <div className="api-signature-change">
       <p className="sr-only">
@@ -67,11 +128,17 @@ export function DiffSignature({row}: {row: EntityChange<Entity>}) {
       </p>
       <div aria-hidden="true">
         {signatureLayout(segments) === 'inline' ? (
-          <Line>{segments.map(segmentElement)}</Line>
+          <Line>
+            <Segments segments={segments} />
+          </Line>
         ) : (
           <>
-            <Line tone="removed">{before}</Line>
-            <Line tone="added">{after}</Line>
+            <Line tone="removed">
+              <Plain text={before} />
+            </Line>
+            <Line tone="added">
+              <Plain text={after} />
+            </Line>
           </>
         )}
       </div>
@@ -96,11 +163,78 @@ export function RevisionSignature({row, side, emphasized}: {row: EntityChange<En
     return signatureLayout(segments) === 'inline' ? signatureTokens(segments, side) : undefined
   }, [emphasized, own, otherSignature, side])
   const change = classifyChange(row)
-  if (!emphasized || otherSignature === own || change === 'unchanged') return <Line>{own}</Line>
+  if (!emphasized || otherSignature === own || change === 'unchanged') {
+    return (
+      <Line>
+        <Plain text={own} />
+      </Line>
+    )
+  }
   return (
     <Line tone={change} signed={false}>
-      {tokens ? <Marked tokens={tokens} /> : own}
+      {tokens ? <Marked tokens={tokens} /> : <Plain text={own} />}
     </Line>
+  )
+}
+
+/** One attribute: its name, then its value as code, or the runs of a changed value. */
+function AttributeItem({change, children}: {change: AttributeChange; children: ReactNode}) {
+  return (
+    <span className="api-attribute" {...(change.quiet ? {'data-quiet': ''} : {})}>
+      <span className="api-attribute-name">{change.name}</span> <code className="api-attribute-value">{children}</code>
+    </span>
+  )
+}
+
+/**
+ * A declaration's attributes after its signature (`data.attributes`): its security, the extensions its extractor keeps
+ * and, quieter, its types' details (`format`, `pattern`). In the diff an attribute only one revision has is struck out
+ * or underlined whole, and a changed value shows its removed and added runs in place, as the signature does; a pane marks
+ * the attributes the other revision lacks or gives another value. A quiet attribute's change is drawn with less
+ * emphasis, so a changed pattern never dominates its row.
+ */
+export function Attributes({row, side, emphasized}: {row: EntityChange<Entity>; side?: Side | undefined; emphasized: boolean}) {
+  const changes = useMemo(() => attributeChanges(row.before, row.after), [row.before, row.after])
+  const shown = side ? changes.filter(change => change[side] !== undefined) : changes
+  if (!shown.length) return null
+  return (
+    <span className="api-attributes" {...identifier}>
+      {shown.map(change => {
+        const key = change.name
+        if (side) {
+          const value = change[side] ?? ''
+          return (
+            <AttributeItem key={key} change={change}>
+              {emphasized && change.status !== 'unchanged' ? <mark>{value}</mark> : value}
+            </AttributeItem>
+          )
+        }
+        if (change.status === 'added' || change.status === 'removed') {
+          const Mark = change.status === 'added' ? 'ins' : 'del'
+          return (
+            <Mark key={key} className="api-attribute-change" data-change-hue={change.status}>
+              <span className="sr-only">{change.status === 'added' ? 'Added: ' : 'Removed: '}</span>
+              <AttributeItem change={change}>{change.after ?? change.before}</AttributeItem>
+            </Mark>
+          )
+        }
+        if (change.status === 'modified') {
+          return (
+            <AttributeItem key={key} change={change}>
+              <span className="sr-only">
+                changed from “{change.before}” to “{change.after}”
+              </span>
+              <span aria-hidden="true">{signatureSegments(change.before ?? '', change.after ?? '').map(segmentElement)}</span>
+            </AttributeItem>
+          )
+        }
+        return (
+          <AttributeItem key={key} change={change}>
+            {change.after ?? change.before}
+          </AttributeItem>
+        )
+      })}
+    </span>
   )
 }
 

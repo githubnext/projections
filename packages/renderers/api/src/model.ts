@@ -119,7 +119,55 @@ export interface DataChange {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
- * What changed in a modified declaration's `data` besides its signature, which the row draws itself: every other field
+ * One of a declaration's attributes (`data.attributes`): what its contract says beside its signature, a name and a
+ * value (`security` `petstore_auth(read:pets)`). A quiet one (a type's `format` or `pattern`) is drawn with less
+ * emphasis, so a change to it doesn't dominate its row.
+ */
+export interface Attribute {
+  name: string
+  value: string
+  quiet: boolean
+}
+
+/** A declaration's attributes, in order: the well-formed items of `data.attributes`, each name once. */
+export function attributesOf(entity: Entity | undefined): Attribute[] {
+  const items = entity?.data?.attributes
+  if (!Array.isArray(items)) return []
+  const seen = new Set<string>()
+  return items.flatMap(item => {
+    if (!isRecord(item) || typeof item.name !== 'string' || typeof item.value !== 'string' || seen.has(item.name)) return []
+    seen.add(item.name)
+    return [{name: item.name, value: item.value, quiet: item.quiet === true}]
+  })
+}
+
+/** An attribute in a comparison: in both revisions (its value the same or changed), or only in one. */
+export interface AttributeChange {
+  name: string
+  quiet: boolean
+  status: 'unchanged' | 'modified' | 'added' | 'removed'
+  before?: string
+  after?: string
+}
+
+/** Two revisions' attributes by name: After's in its order, then those only Before has, in its. */
+export function attributeChanges(before: Entity | undefined, after: Entity | undefined): AttributeChange[] {
+  const was = new Map(attributesOf(before).map(attribute => [attribute.name, attribute]))
+  const now = attributesOf(after)
+  const changes: AttributeChange[] = now.map(({name, value, quiet}) => {
+    const previous = was.get(name)
+    if (!previous) return {name, quiet, status: before ? 'added' : 'unchanged', after: value}
+    return {name, quiet, status: previous.value === value ? 'unchanged' : 'modified', before: previous.value, after: value}
+  })
+  const names = new Set(now.map(attribute => attribute.name))
+  for (const {name, value, quiet} of was.values()) {
+    if (!names.has(name)) changes.push({name, quiet, status: after ? 'removed' : 'unchanged', before: value})
+  }
+  return changes
+}
+
+/**
+ * What changed in a modified declaration's `data` besides its signature and attributes, which the row draws itself: every other field
  * (a `description`), and the `contract` facts too when the signature is the same, since then nothing else shows the
  * change (an attribute added, `contract.attributes`). Nested objects are compared field by field, in path order.
  */
@@ -135,7 +183,8 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
   const a = before.data ?? {},
     b = after.data ?? {}
   for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].toSorted()) {
-    if (key === 'signature' || (key === 'contract' && signatureChanged)) continue
+    // The row draws its signature and its attributes itself.
+    if (key === 'signature' || key === 'attributes' || (key === 'contract' && signatureChanged)) continue
     walk(key, a[key], b[key])
   }
   return changes

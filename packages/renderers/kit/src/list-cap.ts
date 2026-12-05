@@ -2,6 +2,8 @@
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from './model.js'
 
+type Row = EntityChange<{id: string; kind: string}>
+
 /** What a list draws of the rows it presents, and what it leaves out (see `listCap`). */
 export interface ListCap {
   /** The rows drawn. */
@@ -19,15 +21,15 @@ export interface ListCap {
  * list order, so a few added declarations are never crowded out by many modified ones. `changes` names the changes
  * (a Changes scope's); by default every row whose status isn't `unchanged`. Up to `limit`, every row is drawn.
  */
-export function listCap<T extends EntityChange<{id: string; kind: string}>>(
+export function listCap(
   model: Pick<ComparisonModel, 'relationships' | 'entityRow'>,
-  rows: readonly T[],
+  rows: readonly Row[],
   limit: number,
   changes?: ReadonlySet<string>,
 ): ListCap {
   const presented = new Set(rows.map(row => row.id))
   if (rows.length <= limit) return {include: presented, leftOut: 0, changesLeftOut: 0}
-  const isChange = (row: T) => (changes ? changes.has(row.id) : row.status !== 'unchanged')
+  const isChange = (row: Row) => (changes ? changes.has(row.id) : row.status !== 'unchanged')
   const parents = new Map<string, Set<string>>()
   for (const change of model.relationships) {
     for (const side of ['before', 'after'] as const) {
@@ -40,16 +42,21 @@ export function listCap<T extends EntityChange<{id: string; kind: string}>>(
     }
   }
   // Each kind of change in list order, the kinds in the order they first appear, taking turns.
-  const kinds = new Map<string, T[]>()
+  const kinds = new Map<string, Row[]>()
   for (const row of rows) {
     if (!isChange(row)) continue
     const key = `${row.status} ${(row.after ?? row.before)?.kind ?? ''}`
     kinds.set(key, [...(kinds.get(key) ?? []), row])
   }
-  const turns: T[] = []
+  const turns: Row[] = []
   const queues = [...kinds.values()]
   const longest = Math.max(0, ...queues.map(queue => queue.length))
-  for (let turn = 0; turn < longest; turn++) for (const queue of queues) if (turn < queue.length) turns.push(queue[turn]!)
+  for (let turn = 0; turn < longest; turn++) {
+    for (const queue of queues) {
+      const row = queue[turn]
+      if (row) turns.push(row)
+    }
+  }
   const include = new Set<string>()
   for (const row of turns) {
     if (include.size >= limit) break

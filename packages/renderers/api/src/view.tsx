@@ -18,7 +18,7 @@ import {comparisonNames, comparisonRows, declarationLimit, declarationNoun, limi
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
-import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
+import {Attributes, DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
 
 /** Offered when the comparison is classified: list only its breaking changes. */
@@ -202,7 +202,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     )
   // One status cell width for every row, from the longest change status this comparison can show.
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
-  const style = compatibility ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
+  const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
   return (
     <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style}>
       <div className="api-panel pk-frame" data-projections-content="">
@@ -218,7 +218,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
             </EmptyDomain>
           )
         ) : (
-          <div className="api-declarations">
+          // Without a classification, a comparison's status is a column beside the signature, not a line under it.
+          <div className="api-declarations" {...(comparing && !compatibility ? {'data-status-column': ''} : {})}>
             {entries.map(entry => {
               if (entry.type === 'fold') {
                 return (
@@ -242,7 +243,10 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                     previous={row.after && row.before}
                     emphasis={emphasisOf(row)}
                   >
-                    <DiffSignature row={row} />
+                    <div className="api-signature-line">
+                      <DiffSignature row={row} />
+                      <Attributes row={row} emphasized={emphasisOf(row) > 0} />
+                    </div>
                     <DataChanges row={row} emphasis={emphasisOf(row)} />
                   </Declaration>
                 )
@@ -251,7 +255,10 @@ export function ApiView(props: RendererProps<typeof accepts>) {
               const emphasis = emphasisOf(row)
               return (
                 <Declaration key={row.id} {...common} entity={row[side]!} emphasis={emphasis}>
-                  <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />
+                  <div className="api-signature-line">
+                    <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />
+                    <Attributes row={row} side={side} emphasized={emphasis > 0} />
+                  </div>
                 </Declaration>
               )
             })}

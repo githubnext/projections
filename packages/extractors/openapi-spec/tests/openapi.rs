@@ -17,13 +17,17 @@ fn fixtures() -> PathBuf {
 }
 
 fn try_extract(directory: &str, document: &str) -> anyhow::Result<Value> {
+    extract_with(directory, json!({"document": document}))
+}
+
+fn extract_with(directory: &str, inputs: Value) -> anyhow::Result<Value> {
     let root = fixtures().join(directory);
     let mut files: Vec<String> = std::fs::read_dir(&root)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     files.sort();
-    let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": document}});
+    let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": inputs});
     let context = Process::new(&root).context(&root, definition).with_files(files);
     let extraction = context.finish(collect(&context)?)?;
     Ok(projections_engine::normalize(&extraction, "").unwrap())
@@ -437,4 +441,54 @@ fn security_and_kept_extensions_are_attributes() {
     let failure = projections_extractor_openapi_spec::extensions(&definition(json!(["acme"]))).unwrap_err();
     assert!(failure.to_string().contains("doesn't start with x-"), "{failure}");
     assert!(projections_extractor_openapi_spec::extensions(&definition(json!("x-acme"))).is_err());
+}
+
+#[test]
+fn a_swagger_release_reads_as_its_few_changes() {
+    // Twelve operations share three responses and two parameters; the release changes one shared response, tightens
+    // a shared parameter's pattern, widens one operation's scopes and changes another's kept extension, adds a status
+    // and adds a warehouse resource.
+    let inputs = json!({"document": "swagger.yaml", "extensions": ["x-acme-*"]});
+    let base = extract_with("inventory/before", inputs.clone()).unwrap();
+    let head = extract_with("inventory/after", inputs).unwrap();
+    // The api renderer's Swagger scenario is this extraction pair.
+    let scenario = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renderers/api/fixtures");
+    golden(&scenario.join("openapi-swagger-before.json"), &base);
+    golden(&scenario.join("openapi-swagger-after.json"), &head);
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    let mut changed = modified(&comparison);
+    changed.sort();
+    assert_eq!(
+        changed,
+        [
+            "added operation:Warehouses_List",
+            "added schema:ProblemDetails",
+            "added schema:ProblemDetails detail",
+            "added schema:ProblemDetails title",
+            "added schema:ProblemDetails type",
+            "added schema:Warehouse",
+            "added schema:Warehouse id",
+            "added schema:Warehouse region",
+            "modified operation:Orders_Create",
+            "modified operation:Suppliers_Create",
+            "modified parameter:id",
+            "modified response:Problem",
+            "modified schema:Status",
+        ]
+    );
+    assert_eq!(
+        signature(&head, "operation:Items_Get"),
+        "Items_Get(id) → 200: Item, 404: NotFound, default: Problem"
+    );
+    assert_eq!(
+        signature(&head, "schema:Status"),
+        "\"draft\" | \"active\" | \"paused\" | \"archived\" | \"recalled\""
+    );
+    assert_eq!(
+        entity(&head, "operation:Suppliers_Create")["data"]["attributes"],
+        json!([
+            {"name": "security", "value": "oauth(inventory:write, inventory:audit)"},
+            {"name": "x-acme-permission", "value": "suppliers.write"},
+        ])
+    );
 }

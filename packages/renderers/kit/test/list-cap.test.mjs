@@ -10,11 +10,18 @@ const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to
 test('a capped list draws every kind of change first, each with what contains it, then the rest in list order', async () => {
   const operations = response => Array.from({length: 8}, (_, index) => entity(`op${index}`, 'operation', `→ ${response}`))
   const schema = entity('schema', 'schema', 'object')
-  const before = extraction([...operations('Error'), schema, entity('schema id', 'property', 'id: string'), entity('z', 'schema', 'z')], [
-    contains('schema', 'schema id'),
-  ])
+  const before = extraction(
+    [...operations('Error'), schema, entity('schema id', 'property', 'id: string'), entity('z', 'schema', 'z')],
+    [contains('schema', 'schema id')],
+  )
   const after = extraction(
-    [...operations('NotFound'), schema, entity('schema id', 'property', 'id: integer'), entity('schema new', 'property', 'n'), entity('z', 'schema', 'z')],
+    [
+      ...operations('NotFound'),
+      schema,
+      entity('schema id', 'property', 'id: integer'),
+      entity('schema new', 'property', 'n'),
+      entity('z', 'schema', 'z'),
+    ],
     [contains('schema', 'schema id'), contains('schema', 'schema new')],
   )
   const model = comparisonModel(before, after, await compare(before, after))

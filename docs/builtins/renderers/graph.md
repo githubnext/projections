@@ -71,7 +71,9 @@ at the top-left changed card. Hosts can also request a specific opening focus
 via `RendererFocus` (changes fitted at 8 px–100%, a single item with its
 neighbors, or the full graph), and image exports can force-fit everything
 regardless of text size (`projections compare --png … --focus changes --fit`).
-At most 500 entities are drawn, with a notice if more exist.
+At most 500 entities are drawn. Past that, the graph keeps every change first,
+then the most connected entities (its hubs) with the relationships among them,
+and a notice says how many entities, changes and relationships it left out.
 
 When many arrows converge on a single hub card, each gets its own port: the card
 widens (up to four times its base width) so arrowheads stay at least 12 units
@@ -376,9 +378,9 @@ inside the `invoicing` module along with its new dependencies.
 
 ## Limitations
 
-- At most 500 entities are drawn. For larger graphs, filter at the extractor
-  (using its include/exclude inputs where available) or inspect everything in
-  the host's table.
+- At most 500 entities are drawn: changes first, then the most connected. For
+  larger graphs, filter at the extractor (using its include/exclude inputs where
+  available) or inspect everything in the host's table.
 - Layout is automatic—you can't pin cards or assign custom layers, and grouping
   is limited to containment-only `module`s in `architecture` and the boundary
   kinds in `infrastructure`.

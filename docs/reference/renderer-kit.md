@@ -4718,11 +4718,12 @@ width on the same line, never wrapping below or clipping at the edge.
 ### `Notice`
 
 ```ts
-Notice(__0: { "noun": string; "shown": number; "total": number }): Element | null
+Notice(__0: { "children"?: ReactNode; "noun": string; "shown": number; "total": number }): Element | null
 ```
 
-A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), pointing
-to search and the host's table for the rest. Renders nothing when everything is shown.
+A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), then
+`children` when given (which items it kept and what it left out), pointing to search and the host's table for the
+rest. Renders nothing when everything is shown.
 
 ### `PillItem`
 

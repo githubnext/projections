@@ -33,8 +33,8 @@ The extraction is a function of the revision, whether it is extracted in place
 or in a workspace: Cargo reads the workspace's `Cargo.lock` only when the
 revision holds it, never one Git ignores (a developer's, or one an earlier
 extraction left in a reused workspace). With Cargo 1.97 or later it resolves
-against a scratch copy, so the checkout is never written; without a lockfile,
-or with one that doesn't match the manifests, the versions Cargo had to choose
+against a scratch copy, so the checkout is never written; without a lockfile, or
+with one that doesn't match the manifests, the versions Cargo had to choose
 follow the registry at extraction time, and the extraction says so. An older
 Cargo reads and may update the workspace's own lockfile, and in place it can't
 ignore one Git ignores: that extraction is marked approximate.

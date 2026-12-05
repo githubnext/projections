@@ -842,6 +842,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         grow: false,
         browser: browser.clone(),
         transport,
+        sandbox: browser::Sandbox::On,
         timeout: Duration::from_secs(60),
         cancel: Arc::new(AtomicBool::new(false)),
     };
@@ -884,6 +885,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         grow: false,
         browser: browser.clone(),
         transport: Transport::default(),
+        sandbox: browser::Sandbox::On,
         timeout: Duration::from_secs(60),
         cancel: Arc::new(AtomicBool::new(false)),
     };
@@ -973,4 +975,75 @@ fn a_side_keeps_the_definition_revision_that_explained_the_comparison() {
     let (_, revision) = snapshot::side(&comparison, false, DefinitionSource::Head).unwrap();
     assert_eq!(revision.as_deref(), Some(head.as_str()));
     assert!(snapshot::side(&side("commit", &base), true, DefinitionSource::Base).is_err());
+}
+
+/// `--browser-no-sandbox` and `PROJECTIONS_BROWSER_NO_SANDBOX=1` each start the browser with `--no-sandbox` and warn
+/// once; without either the browser keeps its sandbox, nothing warns and, as root, the failure says how to opt in.
+#[cfg(unix)]
+#[test]
+fn the_browser_sandbox_is_off_only_when_asked() {
+    use std::os::unix::fs::PermissionsExt;
+    let (repo, _, head) = repository();
+    let directory = tempfile::tempdir().unwrap();
+    let (fake, switches) = (directory.path().join("browser"), directory.path().join("switches"));
+    // Records its switches, then exits as Chrome does when it runs as root with its sandbox.
+    fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\necho 'Running as root without --no-sandbox is not supported' >&2\nexit 1\n",
+            switches.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    // Inspector assets that pass validation; the browser exits before it would load them.
+    let assets = tempfile::tempdir().unwrap();
+    fs::create_dir_all(assets.path().join("engine")).unwrap();
+    for name in [
+        "mount.js",
+        "mount.css",
+        "engine/worker-entry.js",
+        "engine/wasm-transport.js",
+        "engine/transport.js",
+    ] {
+        fs::write(assets.path().join(name), "export {};").unwrap();
+    }
+    fs::write(assets.path().join("engine/engine.wasm"), b"\0asm\x01\0\0\0").unwrap();
+    let run = |flag: bool, variable: Option<&str>| {
+        let _ = fs::remove_file(&switches);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));
+        command
+            .arg("-C")
+            .arg(repo.path())
+            .args(["show", &head, "-p", "files", "--png"])
+            .arg(directory.path().join("image.png"))
+            .arg("--browser")
+            .arg(&fake)
+            .args(flag.then_some("--browser-no-sandbox"))
+            .current_dir(repo.path())
+            .env("PROJECTIONS_INSPECTOR_ASSETS", assets.path())
+            .env_remove(browser::NO_SANDBOX_VARIABLE);
+        if let Some(value) = variable {
+            command.env(browser::NO_SANDBOX_VARIABLE, value);
+        }
+        let output = command.output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(!output.status.success(), "{stderr}");
+        let switches = fs::read_to_string(&switches).unwrap_or_else(|_| panic!("the browser was not started: {stderr}"));
+        (switches.lines().any(|switch| switch == "--no-sandbox"), stderr)
+    };
+    for (flag, variable) in [(true, None), (false, Some("1"))] {
+        let (no_sandbox, stderr) = run(flag, variable);
+        assert!(no_sandbox, "{flag} {variable:?}: {stderr}");
+        assert_eq!(stderr.matches(browser::NO_SANDBOX_WARNING).count(), 1, "{stderr}");
+        assert!(!stderr.contains(browser::NO_SANDBOX_OPT_IN), "{stderr}");
+    }
+    for variable in [None, Some("0")] {
+        let (no_sandbox, stderr) = run(false, variable);
+        assert!(!no_sandbox, "{variable:?}: {stderr}");
+        assert!(!stderr.contains(browser::NO_SANDBOX_WARNING), "{stderr}");
+        if browser::as_root() {
+            assert!(stderr.contains(browser::NO_SANDBOX_OPT_IN), "{stderr}");
+        }
+    }
 }

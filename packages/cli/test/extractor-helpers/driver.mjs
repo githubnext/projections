@@ -1,8 +1,8 @@
 // Runs one case of packages/schemas/fixtures/extractor-helpers.json (its JSON is the argument) through
-// `@githubnext/projections/extractor`, as an extractor imports it: the accessors' values, what the methods named in
+// `@githubnext/projections-sdk/extractor`, as an extractor imports it: the accessors' values, what the methods named in
 // `calls` return, or the extraction on stdout, or
 // `error: <message>` on stderr. extractor-helpers.test.mjs runs it with the runner's preload.
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 const testCase = JSON.parse(process.argv[2])
 try {

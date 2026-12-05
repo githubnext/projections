@@ -4,13 +4,15 @@
 // It uses the pinned release: the copy `install` downloaded (from GitHub, checksum verified, into the user cache), or
 // a `considered` on PATH at the pinned version. CONSIDERED names a binary to use instead.
 //
-//   node tools/scripts/considered.mjs [check] [--json|--sarif]   check the repository (npm run check:considered)
+//   node tools/scripts/considered.mjs [check] [--json|--sarif]   check the repository (npm run check:considered), and
+//                                                                 that no variance allows more than its file has
+//   node tools/scripts/considered.mjs lower                      step each variance down to its file's actual value
 //   node tools/scripts/considered.mjs install                    download the pinned release for this platform
 //   node tools/scripts/considered.mjs --where                    print the binary it would run, or fail
 //   node tools/scripts/considered.mjs --version                  print the pinned version
 //   node tools/scripts/considered.mjs <args…>                    any other considered command, such as `variance add`
 import {createHash} from 'node:crypto'
-import {existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter, dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -53,7 +55,7 @@ function resolve() {
   return {reason: onPath ? `considered on PATH is ${onPath}, not the pinned ${version}` : `considered ${version} is not installed`}
 }
 
-function run(args) {
+function considered(args, options = {stdio: 'inherit'}) {
   const found = resolve()
   if (!found.binary) {
     console.error(`${found.reason}. Run \`node tools/scripts/considered.mjs install\` (it downloads the pinned release from GitHub and`)
@@ -63,9 +65,70 @@ function run(args) {
   // considered runs its companion considered-scc from PATH; it ships beside the binary.
   const directory = dirname(found.binary)
   const env = directory === '.' ? process.env : {...process.env, PATH: `${directory}${delimiter}${process.env['PATH'] ?? ''}`}
-  const result = spawnSync(found.binary, args, {cwd: root, stdio: 'inherit', env})
+  const result = spawnSync(found.binary, args, {cwd: root, env, maxBuffer: 64 * 1024 * 1024, ...options})
   if (result.error) throw result.error
-  process.exit(result.status ?? 1)
+  return result
+}
+
+const run = args => process.exit(considered(args).status ?? 1)
+
+/** The JSON report of `considered check` and the variances in .considered.yaml it shows to be stale. */
+/**
+ * The variance checks (tools/scripts/considered-variances.mjs), which read YAML: undefined before `npm ci`, as when CI
+ * checks the standards first, before installing anything (npm run check:considered checks them after).
+ */
+async function variances() {
+  try {
+    return await import('./considered-variances.mjs')
+  } catch (error) {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
+    console.error('Variances not checked: they need the dependencies installed (npm ci); npm run check:considered checks them.')
+    return undefined
+  }
+}
+
+/** The JSON report of `considered check` and, with `checks`, the variances in .considered.yaml it shows to be stale. */
+function measure(checks) {
+  const result = considered(['check', '--json'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']})
+  let report
+  try {
+    report = JSON.parse(result.stdout)
+  } catch {
+    process.stderr.write(result.stderr)
+    process.exit(result.status || 2)
+  }
+  const config = readFileSync(join(root, '.considered.yaml'), 'utf8')
+  return {result, report, config, stale: checks ? checks.staleVariances(checks.configuration(config), report) : []}
+}
+
+// The repository's standards, then its variances: each only steps down (tools/scripts/considered-variances.mjs).
+async function check(args) {
+  if (args.includes('--sarif')) run(['check', ...args])
+  const json = args.includes('--json')
+  if (!json) {
+    const status = considered(['check', ...args]).status
+    if (status !== 0) process.exit(status ?? 1)
+  }
+  const checks = await variances()
+  if (!json && !checks) return
+  const {result, report, stale} = measure(checks)
+  if (json) {
+    process.stderr.write(result.stderr)
+    console.log(JSON.stringify({...report, stale}, null, 2))
+  } else for (const variance of stale) console.log(checks.describe(variance))
+  // Not process.exit, which would cut a long report off before a pipe takes it all.
+  process.exitCode = result.status || (stale.length ? 1 : 0)
+}
+
+async function stepDown() {
+  const checks = await variances()
+  if (!checks) process.exit(2)
+  const {config, stale} = measure(checks)
+  if (!stale.length) return console.log('Every variance in .considered.yaml is at its file’s actual value')
+  writeFileSync(join(root, '.considered.yaml'), checks.lower(config, stale))
+  for (const {subject, metric, approved, actual} of stale) {
+    console.log(`${subject}: ${metric} ${actual === undefined ? 'variance removed' : `${approved.max ?? approved.min} → ${actual}`}`)
+  }
 }
 
 async function install() {
@@ -98,6 +161,7 @@ async function install() {
 
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'install') await install()
+else if (command === 'lower') await stepDown()
 else if (command === '--version') console.log(version)
 else if (command === '--where') {
   const found = resolve()
@@ -106,5 +170,6 @@ else if (command === '--where') {
     process.exit(1)
   }
   console.log(found.binary)
-} else if (command === undefined || command.startsWith('-')) run(['check', ...process.argv.slice(2)])
+} else if (command === undefined || command.startsWith('-')) await check(process.argv.slice(2))
+else if (command === 'check') await check(rest)
 else run([command, ...rest])

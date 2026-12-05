@@ -3,6 +3,7 @@ import {expect, test} from '@playwright/test'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {scenarios} from './scenarios.js'
+import {settled} from './settled.js'
 
 /**
  * Diff mode: one static union of both revisions in each renderer's own form,
@@ -57,8 +58,11 @@ for (const directory of renderers) {
           mkdirSync(shots, {recursive: true})
           const width = mobile ? 390 : 1440
           await page.setViewportSize({width, height: mobile ? 844 : 900})
-          await stage.measure('settle')
-          await page.waitForTimeout(300)
+          // The frame takes the new width and the renderer refits before the picture.
+          await settled(async () => {
+            await stage.measure('settle')
+            return stage.frame.locator('body').evaluate(body => [innerWidth, body.scrollWidth, body.scrollHeight])
+          })
           await stage.frame.locator('body').screenshot({path: `${shots}/${key.replace('/', '-')}-${colorMode}-${width}.png`})
         }
       }

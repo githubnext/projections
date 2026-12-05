@@ -7,7 +7,7 @@
 //! mode turns them into one JSON document; extractors choose the mode.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, run, strings};
+use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,8 +39,20 @@ pub fn patterns(definition: &Value) -> Result<Vec<String>> {
     Ok(patterns)
 }
 
-/// Runs the helper's `mode` over `patterns` in `root` and returns its parsed
-/// JSON output.
+/// `inputs.module`: the Go module's directory relative to the repository root,
+/// `/`-separated, or `None` for the root itself (the default). It must stay
+/// inside the repository.
+pub fn module(definition: &Value) -> Result<Option<String>> {
+    if definition["inputs"].get("module").is_none_or(Value::is_null) {
+        return Ok(None);
+    }
+    let module = input(definition, "module", None)?;
+    let module = repository_path(module).context("inputs.module must be a directory inside the repository")?;
+    Ok((!module.is_empty()).then_some(module))
+}
+
+/// Runs the helper's `mode` over `patterns` in the module directory
+/// ([`module`], default the repository root) and returns its parsed JSON output.
 ///
 /// With `inputs.goHelperPath` the prebuilt helper runs directly. Otherwise the
 /// shipped helper source runs with `go run` using the repository's Go
@@ -53,7 +65,12 @@ pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Val
     let (root, d) = (cx.root(), cx.definition());
     let extractor = cx.extractor();
     let requirement = requirement(extractor);
-    let mut args = vec![mode.to_owned(), "-dir".into(), root.to_string_lossy().into_owned()];
+    let directory = match module(d)? {
+        // Refuses symlinks on the way, so the module stays inside the repository.
+        Some(module) => path(root, &module, false, false)?,
+        None => root.to_path_buf(),
+    };
+    let mut args = vec![mode.to_owned(), "-dir".into(), directory.to_string_lossy().into_owned()];
     args.extend(patterns);
     if d["inputs"].get("goHelperPath").is_some() {
         let executable = input(d, "goHelperPath", None)?;
@@ -299,6 +316,22 @@ mod tests {
     }
 
     #[test]
+    fn the_module_defaults_to_the_root_and_stays_inside_the_repository() {
+        let module_of = |value: Value| module(&json!({"inputs":{"module":value}}));
+        assert_eq!(module(&json!({"inputs":{}})).unwrap(), None);
+        for root in [json!(null), json!("."), json!("./")] {
+            assert_eq!(module_of(root).unwrap(), None);
+        }
+        assert_eq!(
+            module_of(json!("./samples/golang-api/")).unwrap().as_deref(),
+            Some("samples/golang-api")
+        );
+        for bad in [json!("../sibling"), json!("samples/../../x"), json!("/etc"), json!(""), json!(3)] {
+            assert!(module_of(bad.clone()).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn go_versions_parse_major_and_minor() {
         assert_eq!(go_version("go1.24.0\n"), Some((1, 24)));
         assert_eq!(go_version("go1.25rc1"), Some((1, 25)));
@@ -495,5 +528,18 @@ mod tests {
             runs[0].0,
             ["/opt/go-helper", "packages", "-dir", root.to_str().unwrap(), "./api/..."]
         );
+        drop(runs);
+
+        // A module below the root is the directory the helper loads.
+        fs::create_dir_all(root.join("samples/golang-api")).unwrap();
+        let definition = json!({"id":"go","extractor":"go-example",
+            "inputs":{"goHelperPath":"/opt/go-helper","module":"samples/golang-api"}});
+        run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
+        let module = root.join("samples").join("golang-api");
+        assert_eq!(go.runs.lock().unwrap()[1].0[3], module.to_str().unwrap());
+        // A missing module directory fails rather than loading another.
+        let definition = json!({"id":"go","extractor":"go-example","inputs":{"goHelperPath":"/opt/go-helper","module":"missing"}});
+        assert!(run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).is_err());
+        fs::remove_dir_all(&root).unwrap();
     }
 }

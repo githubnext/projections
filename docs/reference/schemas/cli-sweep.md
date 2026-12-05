@@ -71,6 +71,7 @@ One projection on one change: its comparison counts, or why it failed.
 | `changes` | integer |  | At least 0. At most 9007199254740991. |
 | `steps` | integer |  | At least 0. At most 9007199254740991. |
 | `counts` | map of integer |  | Changes by status (`added`, `removed`, `modified`, …). |
+| `items` | integer |  | The items the comparison's picture draws: those of either side, each once. At least 0. At most 9007199254740991. |
 | `versionOnly` | `true` |  | Changed, but only version strings moved (a dependency or action bump). |
 | `error` | string |  |  |
 | `stderr` | string |  | The end of a failed extractor's stderr. |

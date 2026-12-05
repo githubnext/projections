@@ -2,13 +2,13 @@
 
 # Renderer kit API
 
-The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections/kit`,
+The public API of the renderer kit the built-in renderers use, by entry: `@githubnext/projections-sdk/kit`,
 framework-free (the comparison model, step timeline, staged motion, graph layout, diff mode, status and colors), and
-`@githubnext/projections/kit/react` (the shell, graph canvas, components and hooks). Read with the
+`@githubnext/projections-sdk/kit/react` (the shell, graph canvas, components and hooks). Read with the
 `typescript-public-api` extractor; descriptions are the sources' documentation comments. Start with
 [the kit's guide](../guides/renderer-kit.md).
 
-## Framework-free (`@githubnext/projections/kit`)
+## Framework-free (`@githubnext/projections-sdk/kit`)
 
 ### `ArrowBox`
 
@@ -407,12 +407,12 @@ With `max` 1 (the default) a longer label is cut to one line.
 ### `cardTextMetrics`
 
 ```ts
-cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "labelLine": 16; "monoAdvance": 7.4; "proseAdvance": 6.6 }
+cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "labelLine": 16; "monoAdvance": 7.5; "proseAdvance": 6.6 }
 ```
 
 Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
-the advances (`textScale`, its size over 12). Advances are rounded up from monospace's 0.6 em and the sans fonts'
-average, so text never needs more room than a card makes for it.
+the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
+Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
 
 ### `CardTextStyle`
 
@@ -515,7 +515,7 @@ Colors for categories of files and languages, shared by every built-in
 renderer so a language is the same color everywhere:
 
 - Programming and markup languages take their GitHub Linguist color
-  (`@githubnext/projections/renderer`), adjusted per theme
+  (`@githubnext/projections-sdk/renderer`), adjusted per theme
   for contrast. TypeScript is Linguist's blue in file packing and in code
   statistics alike. Two languages whose colors look alike (TSX is drawn as
   TypeScript) don't share it: the heavier keeps it and the other takes a
@@ -1057,7 +1057,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 ### `diffCardMetrics`
 
 ```ts
-diffCardMetrics: { "bottom": 15; "charWidth": 7.4; "fieldGap": 2; "fieldLineLimit": 3; "fieldsGap": 6; "fileTextLeft": 40; "firstBaseline": 21; "labelGap": 6; "line": 14; "proseCharWidth": 6.6; "textInset": 16; "textLeft": 16; "valueLineLimit": 6 }
+diffCardMetrics: { "bottom": 15; "charWidth": 7.5; "fieldGap": 2; "fieldLineLimit": 3; "fieldsGap": 6; "fileTextLeft": 40; "firstBaseline": 21; "labelGap": 6; "line": 14; "proseCharWidth": 6.6; "textInset": 16; "textLeft": 16; "valueLineLimit": 6 }
 ```
 
 Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
@@ -1403,6 +1403,26 @@ until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
 shows the host's highlighting unscaled.
 
+### `Entity`
+
+```ts
+interface Entity extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }
+```
+
+A thing an extraction describes: a unique nonblank `id`, its `kind`, a `label` (required, may be empty) and optional
+`data`, `previousIds` (identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique
+across entities and relationships.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
+| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `id` | `"id": string` |  |
+| `kind` | `"kind": string` |  |
+| `label` | `"label": string` |  |
+| `previousIds` | `"previousIds"?: Array<string>` |  |
+
 ### `entityKindLine`
 
 ```ts
@@ -1421,6 +1441,25 @@ entityPresence(change: EntityChange<unknown>, progress: number): number
 ```
 
 Linear presence for renderers without staged timing: arrivals fade in, departures out.
+
+### `Extraction`
+
+```ts
+interface Extraction extends Omit<{ vocabularies?: ("dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "agentic-workflows/v0" | "scenarios/v0")[]; volatile?: { collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }[]; missingInputs?: string[]; metadata?: Record<string, Json>; protocolVersion: 0; schema: "graph/v0" | "dag/v0" | "treemap/v0" | "metrics/v0" | "api/v0" | "database/v0" | "architecture/v0"; entities: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; id: string; kind: string; label: string; }[]; relationships: { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }[]; }, "entities" | "relationships">
+```
+
+One aspect of the code at one revision, as an extractor writes it to stdout.
+
+| Member | Signature | Description |
+|---|---|---|
+| `entities` | `"entities": Array<Entity>` |  |
+| `metadata` | `"metadata"?: Record<string, Json>` |  |
+| `missingInputs` | `"missingInputs"?: Array<string>` |  |
+| `protocolVersion` | `"protocolVersion": 0` |  |
+| `relationships` | `"relationships": Array<Relationship>` |  |
+| `schema` | `"schema": "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
+| `vocabularies` | `"vocabularies"?: Array<"agentic-workflows/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
+| `volatile` | `"volatile"?: Array<{ collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; tolerance?: { absolute?: number; relative?: number; spread?: string; factor?: number; }; basis?: string; path: string; }>` |  |
 
 ### `extractionModel`
 
@@ -2426,7 +2465,7 @@ pillMetrics: { "baseline": 13; "height": 17; "padding": 3 }
 A pill around one line of card text at the type scale's default size (12), aligned optically rather than by its box:
 the space above a capital E's top, below its baseline, left of its stem and right of a last capital H's right stem is
 about the same (to within a card unit: the pill is a whole number of them wide), with every edge on a whole card unit. The text's baseline is `baseline` under the
-pill's top: the sans fonts' cap height is about 8.6 card units, which leaves about 4.4 above it and 4 below. Its
+pill's top: Projector Sans's cap height is about 8.75 card units, which leaves about 4.25 above it and 4 below. Its
 `padding` beyond the text's advance on each side is 3, which the glyphs' own side bearings (about 1 card unit) make
 about 4 to their stems. Measured from rendered pixels with the renderer testing package's `opticalInsets`. See
 `textPill`.
@@ -2609,6 +2648,28 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `Relationship`
+
+```ts
+interface Relationship extends { data?: Record<string, Json>; previousIds?: string[]; evidence?: { location?: { column?: number; line: number; }; kind: string; source: string; }[]; confidence?: "authoritative" | "derived" | "inferred"; label?: string; id: string; kind: string; from: string; to: string; }
+```
+
+A directed connection `from` one entity `to` another, both of which must exist in the extraction, with a unique
+`id`, its `kind`, an optional `label` and the same optional `data`, `previousIds`, `evidence` and `confidence` as an
+entity.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `"confidence"?: "authoritative" \| "derived" \| "inferred"` |  |
+| `data` | `"data"?: Record<string, Json>` |  |
+| `evidence` | `"evidence"?: Array<{ location?: { column?: number; line: number; }; kind: string; source: string; }>` |  |
+| `from` | `"from": string` |  |
+| `id` | `"id": string` |  |
+| `kind` | `"kind": string` |  |
+| `label` | `"label"?: string` |  |
+| `previousIds` | `"previousIds"?: Array<string>` |  |
+| `to` | `"to": string` |  |
 
 ### `RendererLegend`
 
@@ -3943,7 +4004,7 @@ the most is `max` times the fit or `readable` (CSS px per content unit),
 whichever is larger, so a fit too small to read can always be zoomed to a
 legible size.
 
-## React (`@githubnext/projections/kit/react`)
+## React (`@githubnext/projections-sdk/kit/react`)
 
 ### `Badge`
 

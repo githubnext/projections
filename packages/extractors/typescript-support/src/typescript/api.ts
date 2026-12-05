@@ -84,7 +84,7 @@ export function publicApi(project: Project): Extraction {
     throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped)
   }
   const limitations = [
-    'Conditional exports are combined; conflicting surfaces require explicit subpath entrypoints.',
+    'Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.',
     'Declaration merging and structural types use checker-visible public shape.',
   ]
   if (project.errors.length) {

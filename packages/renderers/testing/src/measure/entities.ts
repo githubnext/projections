@@ -36,11 +36,16 @@ export function visibleEntities(root: Element = document.body): string[] {
  * Visible identifier elements (`data-projections-identifier`) and those whose
  * computed font isn't monospace. A font is monospace when narrow and wide
  * glyphs measure the same in it, so the check needs no list of font names.
+ * They are measured unhinted (`geometricPrecision`): an engine that grid-fits
+ * an unhinted font without subpixel positioning, such as headless Chromium on
+ * Linux, rounds each glyph's advance its own way, a pixel either side.
  */
 export function identifierFonts(root: Element = document.body): IdentifierMeasurement {
   const context = canvasContext()
   const proportional: string[] = []
   let count = 0
+  const rendering = context?.textRendering
+  if (context) context.textRendering = 'geometricPrecision'
   for (const element of root.querySelectorAll('[data-projections-identifier]')) {
     if (!visible(element) || !element.textContent.trim()) continue
     count++
@@ -53,6 +58,7 @@ export function identifierFonts(root: Element = document.body): IdentifierMeasur
       proportional.push(`${describe(element)} "${element.textContent.trim().slice(0, 40)}" is in ${style.fontFamily}`)
     }
   }
+  if (context && rendering) context.textRendering = rendering
   return {count, proportional}
 }
 

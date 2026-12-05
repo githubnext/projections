@@ -16,6 +16,7 @@ definitions into [`packages/schemas/schemas/cli/adopt/v0.json`](../../../package
 | `written` | boolean | Yes | `false` for `--dry-run`. |
 | `adopted` | array of [`identifier`](definition.md#identifier) | Yes |  |
 | `bookmarked` | array of object | Yes |  |
+| `skipped` | array of [`skipped`](#skipped) | Yes | Changes too large to read, which adopt did not bookmark. |
 | `notes` | array of [`note`](#note) | Yes |  |
 
 No other properties are allowed.
@@ -25,3 +26,15 @@ No other properties are allowed.
 ### `note`
 
 Type: string.
+
+### `skipped`
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `projection` | [`identifier`](definition.md#identifier) | Yes |  |
+| `change` | [`change`](cli-sweep.md#change) | Yes |  |
+| `changes` | integer | Yes | At least 0. At most 9007199254740991. |
+| `reason` | `"changes"` or `"steps"` or `"items"` | Yes | Which bound it exceeds: more changed items than adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`. |
+| `message` | string | Yes |  |
+
+No other properties are allowed.

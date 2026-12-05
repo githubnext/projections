@@ -295,6 +295,14 @@ and never fail the job. Because a custom renderer is repository code, snapshots
 only use it when `trust: true` is set; otherwise they fall back to the built-in
 renderer for that schema and log a note.
 
+A job that runs as root, such as one in a `container:`, can't start Chrome with
+its sandbox on. Set `browser-no-sandbox: true` there to turn the sandbox off;
+the log then carries a warning saying so. This is a security trade-off: a custom
+renderer the snapshots draw with (with `trust: true`) then runs without the
+browser's process isolation, so a renderer that exploits a browser bug reaches
+the job's container as root. Turn it on only where the container is itself the
+isolation. GitHub-hosted runners without a container don't need it.
+
 ```yaml
 permissions:
   contents: write       # snapshots-commit and snapshots-branch

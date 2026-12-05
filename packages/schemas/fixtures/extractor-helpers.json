@@ -1,6 +1,6 @@
 {
   "version": 0,
-  "description": "The extractor helpers' shared behaviour: the Python module (packages/cli/python/projections) and @githubnext/projections/extractor (packages/sdk/src/extractor) read each request, answer each accessor and write each extraction alike, failing with the same messages. A case reads `stdin` (or the text `stdinText`) as the request, then either reads the `accessors` named (JavaScript's names; Python's in snake_case) or calls result() with `result`; it expects their values or the extraction (`expected`), or an `error` message (or one starting with `errorStartsWith`). Paths are written with `/`, which Windows separators are compared as.",
+  "description": "The extractor helpers' shared behaviour: the Python module (packages/cli/python/projections) and @githubnext/projections-sdk/extractor (packages/sdk/src/extractor) read each request, answer each accessor and write each extraction alike, failing with the same messages. A case reads `stdin` (or the text `stdinText`) as the request, then either reads the `accessors` named (JavaScript's names; Python's in snake_case) or calls result() with `result`; it expects their values or the extraction (`expected`), or an `error` message (or one starting with `errorStartsWith`). Paths are written with `/`, which Windows separators are compared as.",
   "cases": [
     {
       "id": "accessors-at-the-root",

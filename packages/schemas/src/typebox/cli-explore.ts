@@ -116,6 +116,7 @@ export const SweepCellSchema = define(
       changes: Type.Optional(Count),
       steps: Type.Optional(Count),
       counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
+      items: Type.Optional(annotated(Count, {description: "The items the comparison's picture draws: those of either side, each once."})),
       versionOnly: Type.Optional(
         Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
       ),
@@ -150,6 +151,22 @@ export const CliSweepSchema = define(
 /** Something about how adopt chose bookmarks, or why a projection has none. */
 export const AdoptNoteSchema = define('cli/adopt', 'note', Type.String())
 
+/** A change adopt passed over for a bookmark because its picture is too large to read, and which bound it exceeds. */
+export const AdoptSkipSchema = define(
+  'cli/adopt',
+  'skipped',
+  Closed({
+    projection: Identifier,
+    change: SweepChangeSchema,
+    changes: Count,
+    reason: Type.Enum(['changes', 'steps', 'items'], {
+      description:
+        'Which bound it exceeds: more changed items than adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+    }),
+    message: Type.String(),
+  }),
+)
+
 /** The JSON Schema of `projections.adopt`, what `projections adopt --json` prints. */
 export const CliAdoptSchema = define(
   'cli/adopt',
@@ -171,6 +188,7 @@ export const CliAdoptSchema = define(
       written: Type.Boolean({description: '`false` for `--dry-run`.'}),
       adopted: Type.Array(Identifier),
       bookmarked: Type.Array(Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema})),
+      skipped: Type.Array(AdoptSkipSchema, {description: 'Changes too large to read, which adopt did not bookmark.'}),
       notes: Type.Array(AdoptNoteSchema),
     },
     {description: 'The definitions and bookmarks adopting projections writes (`projections adopt --json`).'},

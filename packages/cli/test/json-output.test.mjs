@@ -208,7 +208,8 @@ test('the viewer commands print their documents', async t => {
   conforms('cli/view', await ok(root, ['view', 'current', '--json']))
   conforms('cli/view', await ok(root, ['view', 'refresh', '--json']))
   // Both captures must succeed wherever the CLI can run a browser, which its doctor reports with the same discovery
-  // (`pass`; `warn` when none is found or Chrome would run as root). Where it can't, they may fail: the renderer's
+  // (`pass`; `warn` when none is found or Chrome would run as root, since this environment never turns the sandbox
+  // off with PROJECTIONS_BROWSER_NO_SANDBOX). Where it can't, they may fail: the renderer's
   // capture then prints the refusal its schema allows, the page's nothing.
   const doctor = JSON.parse((await run(root, ['doctor', '--json'])).stdout)
   const browser = doctor.items.find(item => item.title === 'Browser')?.status === 'pass'

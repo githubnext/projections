@@ -6,7 +6,7 @@
 //! compatibility rules inspect. The helper uses only the Go standard library.
 
 use anyhow::{Result, ensure};
-use projections_extractor_go_support::{patterns, run_helper};
+use projections_extractor_go_support::{module, patterns, run_helper};
 use projections_extractor_sdk::{Context, Descriptor, Trust, array, exported, extraction, object};
 use serde_json::{Value, json};
 
@@ -22,7 +22,12 @@ pub fn descriptor() -> Descriptor {
         trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
-        inputs: json!({"patterns":"Go package patterns; default [\"./...\"]","goHelperPath":"Optional compatible helper executable","goPath":"Go executable"}),
+        inputs: json!({
+            "module": "Module directory (holding go.mod), relative to the repository root; default the root",
+            "patterns": "Go package patterns, relative to the module; default [\"./...\"]",
+            "goHelperPath": "Optional compatible helper executable",
+            "goPath": "Go executable"
+        }),
         template_inputs: None,
         // Go finds the user's module cache through HOME, or on Windows these. Type-checking a mid-size module with a
         // cold build cache takes longer than the default 30 s.
@@ -39,21 +44,48 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let d = cx.definition();
+    let module = module(d)?;
+    let empty = || Ok(extraction("api/v0", vec![], vec![], Some(json!({"ecosystem": "go"}))));
+    // A revision without the module (before it was added) has no API.
+    if let Some(module) = &module
+        && !cx.input_exists(&format!("{module}/go.mod"))?
+    {
+        return empty();
+    }
+    // A path relative to the module, relative to the repository instead.
+    let in_repository = |relative: &str| match &module {
+        Some(module) if relative == "." => module.clone(),
+        Some(module) => format!("{module}/{}", relative.trim_start_matches("./")),
+        None => relative.to_owned(),
+    };
     let mut present = vec![];
     for pattern in patterns(d)? {
         // `./pkg/...` and `./pkg` name a directory; a revision without it (before it
         // was added) has no packages there. Import paths aren't checked.
         let directory = pattern.strip_suffix("/...").unwrap_or(&pattern);
         let local = directory == "." || directory.starts_with("./");
-        if !local || cx.input_exists(directory)? {
+        if !local || cx.input_exists(&in_repository(directory))? {
             present.push(pattern);
         }
     }
     if present.is_empty() {
-        return Ok(extraction("api/v0", vec![], vec![], Some(json!({"ecosystem": "go"}))));
+        return empty();
     }
     let model = exported(run_helper(cx, "api", present)?, "api/v0")?;
-    let entities = array(&model["entities"], "entities")?.clone();
+    let mut entities = array(&model["entities"], "entities")?.clone();
+    // The helper names source files relative to the module it loaded.
+    if module.is_some() {
+        for evidence in entities
+            .iter_mut()
+            .filter_map(|entity| entity.get_mut("evidence").and_then(Value::as_array_mut))
+        {
+            for item in evidence {
+                if let Some(source) = item["source"].as_str() {
+                    item["source"] = json!(in_repository(source));
+                }
+            }
+        }
+    }
     ensure!(
         entities.iter().all(|entity| entity["data"]["signature"].is_string()),
         "Every Go API declaration must have `data.signature`"
@@ -69,4 +101,97 @@ pub fn collect(cx: &Context) -> Result<Value> {
         array(&model["relationships"], "relationships")?.clone(),
         Some(Value::Object(metadata)),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use projections_extractor_sdk::{Output, testing};
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::sync::{Arc, Mutex};
+
+    fn scratch() -> PathBuf {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/go-public-api-unit-tests")
+            .join(format!(
+                "{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            ));
+        fs::create_dir_all(&root).unwrap();
+        projections_extractor_sdk::canonical(&root).unwrap()
+    }
+
+    /// Collects with `inputs` and a prebuilt helper that reports one declaration in
+    /// `ledger.go`; returns the extraction (or error) and the helper's `-dir`.
+    fn collect_with(root: &Path, inputs: Value) -> (Result<Value>, Option<String>) {
+        let mut inputs = inputs;
+        inputs["goHelperPath"] = json!("/opt/go-helper");
+        let definition = json!({"id": ID, "extractor": ID, "inputs": inputs});
+        let directory = Arc::new(Mutex::new(None));
+        let seen = directory.clone();
+        let cx = testing::trusted(root, definition).with_tools(move |call| {
+            *seen.lock().unwrap() = Some(call.argv[3].clone());
+            let entity = json!({"id": "go:example.com/ledger.New", "kind": "function", "label": "New",
+                "data": {"signature": "func New() *Ledger", "contract": {}}, "confidence": "authoritative",
+                "evidence": [{"kind": "source", "source": "ledger.go", "location": {"line": 3}}]});
+            let package = json!({"id": "go:example.com/ledger", "kind": "package", "label": "ledger",
+                "data": {"signature": "package ledger", "contract": {}}, "confidence": "authoritative"});
+            let model = json!({"protocolVersion": 0, "schema": "api/v0", "entities": [entity, package], "relationships": [],
+                "metadata": {"ecosystem": "go"}});
+            Ok(Output {
+                stdout: model.to_string(),
+                stderr: String::new(),
+            })
+        });
+        let result = collect(&cx).map(|extraction| cx.finish(extraction));
+        let directory = directory.lock().unwrap().clone();
+        (result, directory)
+    }
+
+    #[test]
+    fn a_module_below_the_root_is_loaded_and_its_sources_named_from_the_root() {
+        let root = scratch();
+        fs::create_dir_all(root.join("samples/golang-api")).unwrap();
+        fs::write(root.join("samples/golang-api/go.mod"), "module example.com/ledger\n").unwrap();
+        let (extraction, directory) = collect_with(&root, json!({"module": "./samples/golang-api/"}));
+        let extraction = extraction.unwrap();
+        assert_eq!(directory.as_deref(), root.join("samples").join("golang-api").to_str());
+        assert_eq!(extraction["entities"][0]["evidence"][0]["source"], "samples/golang-api/ledger.go");
+        // A declaration without evidence gains none.
+        assert!(extraction["entities"][1].get("evidence").is_none());
+
+        // Patterns are relative to the module; one naming a directory it lacks matches nothing.
+        let (extraction, directory) = collect_with(&root, json!({"module": "samples/golang-api", "patterns": ["./api/..."]}));
+        let extraction = extraction.unwrap();
+        assert_eq!(directory, None);
+        assert_eq!(extraction["entities"], json!([]));
+        assert_eq!(extraction["missingInputs"], json!(["samples/golang-api/api"]));
+
+        // A revision without the module has no API.
+        let (extraction, directory) = collect_with(&root, json!({"module": "services/ledger"}));
+        let extraction = extraction.unwrap();
+        assert_eq!(directory, None);
+        assert_eq!(extraction["entities"], json!([]));
+        assert_eq!(extraction["missingInputs"], json!(["services/ledger/go.mod"]));
+
+        // The module must stay inside the repository.
+        for outside in ["..", "../other", "/tmp"] {
+            let (extraction, directory) = collect_with(&root, json!({"module": outside}));
+            assert!(extraction.is_err(), "{outside}");
+            assert_eq!(directory, None);
+        }
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn without_a_module_the_root_is_loaded() {
+        let root = scratch();
+        let (extraction, directory) = collect_with(&root, json!({}));
+        assert_eq!(directory.as_deref(), root.to_str());
+        assert_eq!(extraction.unwrap()["entities"][0]["evidence"][0]["source"], "ledger.go");
+        fs::remove_dir_all(&root).unwrap();
+    }
 }

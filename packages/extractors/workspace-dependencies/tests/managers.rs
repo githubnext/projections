@@ -247,7 +247,7 @@ fn a_missing_root_manifest_is_named_as_missing_instead_of_extracting_nothing_sil
             &scratch.0,
             json!({"id":"workspace-dependencies","extractor":"workspace-dependencies","inputs":inputs}),
         );
-        let extraction = cx.finish(collect(&cx).unwrap());
+        let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
         assert_eq!(extraction["entities"], json!([]));
         assert_eq!(extraction["missingInputs"], json!([missing]));
     }
@@ -479,7 +479,7 @@ fn an_unnamed_member_is_identified_by_its_directory() {
 }
 
 #[test]
-fn two_members_with_one_name_name_both_manifests() {
+fn two_members_with_one_name_name_both_manifests_where_the_manager_refuses_them() {
     let root = Scratch::new(
         "duplicate-names",
         &[
@@ -495,6 +495,99 @@ fn two_members_with_one_name_name_both_manifests() {
     );
 }
 
+/// pnpm keeps every member when two share a name (test fixtures that are never published), and links a dependency on
+/// the name to the one the lockfile records.
+#[test]
+fn pnpm_members_sharing_a_name_are_identified_by_their_directories() {
+    const LOCK: &str = "lockfileVersion: '9.0'
+
+importers:
+
+  .: {}
+
+  app:
+    dependencies:
+      mylib:
+        specifier: workspace:*
+        version: link:../fixtures/a
+
+  fixtures/a: {}
+
+  fixtures/b: {}
+
+  tool:
+    dependencies:
+      mylib:
+        specifier: ^3.0.0
+        version: 3.0.0
+
+packages:
+
+  mylib@3.0.0:
+    resolution: {integrity: sha512-NcdALwpXkTm5Zvvbk7owOUSvVvBKDgKP5/ewfXEznmQFfs4ZRmanOeKBTjRVjka3QFoN6XJ+9F3USqfHqTaU5w==}
+
+snapshots:
+
+  mylib@3.0.0: {}
+";
+    let files = [
+        ("package.json", r#"{"name":"root","private":true}"#),
+        ("pnpm-workspace.yaml", "packages:\n  - app\n  - tool\n  - fixtures/*\n"),
+        ("app/package.json", r#"{"name":"app","dependencies":{"mylib":"workspace:*"}}"#),
+        (
+            "fixtures/a/package.json",
+            r#"{"name":"mylib","version":"1.0.0","private":true,"dependencies":{"left-pad":"^1"}}"#,
+        ),
+        ("fixtures/b/package.json", r#"{"name":"mylib","version":"2.0.0","private":true}"#),
+        ("tool/package.json", r#"{"name":"tool","dependencies":{"mylib":"^3.0.0"}}"#),
+        ("pnpm-lock.yaml", LOCK),
+    ];
+    let root = Scratch::new("pnpm-duplicate-names", &files);
+    let extraction = extract(&root.0, json!({})).unwrap();
+    for (id, path) in [("workspace:./fixtures/a", "fixtures/a"), ("workspace:./fixtures/b", "fixtures/b")] {
+        let member = entity(&extraction, id);
+        assert_eq!(
+            (member["label"].as_str(), member["data"]["path"].as_str()),
+            (Some("mylib"), Some(path))
+        );
+    }
+    assert!(!ids(&extraction, "entities").contains(&"workspace:mylib".to_owned()));
+    assert!(
+        ids(&extraction, "relationships").contains(&r#"dependency:["./fixtures/a","dependencies","left-pad"]"#.to_owned()),
+        "{extraction}"
+    );
+    let from = |extraction: &Value, member: &str| {
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["from"] == member)
+            .unwrap()
+            .clone()
+    };
+    let link = |extraction: &Value| from(extraction, "workspace:app")["to"].clone();
+    // The lockfile links the lower version, so that is the one.
+    assert_eq!(link(&extraction), "workspace:./fixtures/a");
+    // A version the lockfile installs from the registry is that package, not a member.
+    let installed = from(&extraction, "workspace:tool");
+    assert_eq!(
+        (installed["to"].as_str(), installed["data"]["resolved"].as_str()),
+        (Some("package:mylib"), Some("3.0.0"))
+    );
+    let limitations = extraction["metadata"]["limitations"].to_string();
+    assert!(limitations.contains(r#"\"mylib\" (fixtures/a, fixtures/b)"#), "{limitations}");
+
+    // Without a lockfile, as pnpm resolves it: any version is the highest, and an exact version is that member.
+    fs::remove_file(root.0.join("pnpm-lock.yaml")).unwrap();
+    assert_eq!(link(&extract(&root.0, json!({})).unwrap()), "workspace:./fixtures/b");
+    fs::write(
+        root.0.join("app/package.json"),
+        r#"{"name":"app","dependencies":{"mylib":"workspace:1.0.0"}}"#,
+    )
+    .unwrap();
+    assert_eq!(link(&extract(&root.0, json!({})).unwrap()), "workspace:./fixtures/a");
+}
+
 #[test]
 fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
     let scratch = Scratch::new(
@@ -506,4 +599,41 @@ fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
     );
     let extraction = extract(&scratch.0, json!({})).unwrap();
     assert_eq!(entity(&extraction, "workspace:a")["label"], "a");
+}
+
+#[test]
+fn lockfiles_and_workspace_files_with_a_byte_order_mark_read_as_their_managers_read_them() {
+    const BOM: &str = "\u{feff}";
+    let npm = Scratch::new(
+        "bom-npm",
+        &[
+            (
+                "package.json",
+                &format!(r#"{BOM}{{"name":"x","dependencies":{{"is-number":"^7.0.0"}}}}"#),
+            ),
+            (
+                "package-lock.json",
+                &format!(r#"{BOM}{{"lockfileVersion":3,"packages":{{"":{{"name":"x"}},"node_modules/is-number":{{"version":"7.0.0"}}}}}}"#),
+            ),
+        ],
+    );
+    let extraction = extract(&npm.0, json!({})).unwrap();
+    assert_eq!(entity(&extraction, "package:is-number")["data"]["version"], "7.0.0");
+    // A fixture package like vite's `playground/resolve/utf8-bom-package`, a member through pnpm-workspace.yaml.
+    let pnpm = Scratch::new(
+        "bom-pnpm",
+        &[
+            ("package.json", r#"{"name":"x","packageManager":"pnpm@10.0.0"}"#),
+            ("pnpm-workspace.yaml", &format!("{BOM}packages:\n  - playground/**\n")),
+            (
+                "playground/resolve/utf8-bom-package/package.json",
+                &format!(r#"{BOM}{{"name":"@vitejs/test-utf8-bom-package"}}"#),
+            ),
+        ],
+    );
+    let extraction = extract(&pnpm.0, json!({})).unwrap();
+    assert_eq!(
+        entity(&extraction, "workspace:@vitejs/test-utf8-bom-package")["data"]["path"],
+        "playground/resolve/utf8-bom-package"
+    );
 }

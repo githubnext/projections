@@ -59,3 +59,17 @@ fn validation_errors_name_their_field() {
     let error = validate_definition(&json!({"id": "x", "extractor": "repository-map", "renderer": "graph", "colour": 1})).unwrap_err();
     assert_eq!(error_pointer(&error).as_deref(), Some("/colour"));
 }
+
+#[test]
+fn an_invalid_id_is_named_in_its_error() {
+    let id = format!("dotnet-public-api-{}", "tools-packaging-projects-reference".repeat(4));
+    let error = validate_definition(&json!({"id": id, "extractor": "dotnet-public-api", "renderer": "api"})).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "projection.id must be 1-100 filename-safe ASCII characters, but \"{}\" is {} characters",
+            &id[..120],
+            id.len()
+        )
+    );
+}

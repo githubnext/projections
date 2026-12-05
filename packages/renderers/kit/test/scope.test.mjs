@@ -9,6 +9,7 @@ import {
   isFold,
   layoutFilter,
   partOwners,
+  placingContext,
   scopedModel,
 } from '../dist/index.js'
 
@@ -210,4 +211,73 @@ test("a split's further parts are kept and receded with the change the host's fi
   for (const part of parts) assert.equal(owners.get(part), 'handler')
   assert.equal(owners.has('handler'), false)
   assert.equal(partOwners(undefined).size, 0)
+})
+
+test("a subset's changes bring their owner, whatever the relationship's kind, but not every item pointing to them", () => {
+  const cli = (flags, dependents = []) =>
+    api(
+      [
+        entity('command:deploy'),
+        entity('command:build'),
+        ...flags.map(([id]) => ({id, kind: 'flag', label: id})),
+        entity('lib'),
+        entity('policy'),
+        entity('param'),
+        entity('db'),
+        ...dependents.map(entity),
+      ],
+      [
+        {id: 'deploy-force', kind: 'flag', from: 'command:deploy', to: 'flag:force'},
+        {id: 'build-watch', kind: 'flag', from: 'command:build', to: 'flag:watch'},
+        ...dependents.map(id => ({id: `${id}-lib`, kind: 'depends', from: id, to: 'lib'})),
+        // A parameter a policy reads, which a database uses: related to two, so neither owns it.
+        {id: 'reads', kind: 'reads', from: 'policy', to: 'param'},
+        {id: 'uses', kind: 'uses', from: 'param', to: 'db'},
+      ],
+    )
+  const flags = [['flag:force'], ['flag:watch']]
+  const modified = id => ({id, collection: 'entities', before: [id], after: [id], status: 'modified', correspondence: 'exact'})
+  const all = comparisonModel(cli(flags, ['app', 'tool']), cli(flags, ['app', 'tool']), {
+    protocolVersion: 0,
+    changes: [modified('flag:force'), modified('lib'), modified('param')],
+    steps: [{changes: ['flag:force', 'lib', 'param']}],
+  })
+  const changes = new Set(['flag:force', 'lib', 'param'])
+  // The flag's command, through an unchanged `flag` relationship; `lib` has two dependents, and `param` two neighbours, so no owner.
+  assert.deepEqual([...placingContext(all, changes, changes)], ['command:deploy'])
+  const scoped = scopedModel(all, new Set([...changes, 'command:deploy'])).model
+  assert.deepEqual(
+    scoped.relationships.map(row => row.id),
+    ['deploy-force'],
+  )
+})
+
+test('a subset holds the containers of everything shown, though the scope it was given left them out', () => {
+  const tree = api(
+    [entity('package'), entity('package/module'), entity('package/module/fn')],
+    [
+      {id: 'p-m', kind: 'contains', from: 'package', to: 'package/module'},
+      {id: 'm-f', kind: 'contains', from: 'package/module', to: 'package/module/fn'},
+    ],
+  )
+  const all = comparisonModel(tree, tree, {
+    protocolVersion: 0,
+    changes: [
+      {
+        id: 'package/module/fn',
+        collection: 'entities',
+        before: ['package/module/fn'],
+        after: ['package/module/fn'],
+        status: 'modified',
+        correspondence: 'exact',
+      },
+    ],
+    steps: [{changes: ['package/module/fn']}],
+  })
+  const changes = new Set(['package/module/fn'])
+  // The fn's only incoming relationship is its module's `contains`, so it is the owner too; the package comes as its container.
+  assert.deepEqual([...placingContext(all, changes, changes)].toSorted(), ['package', 'package/module'])
+  // Containers of shown context climb too, and nothing already shown is named again.
+  assert.deepEqual([...placingContext(all, new Set(), new Set(['package/module']))], ['package'])
+  assert.deepEqual([...placingContext(all, changes, new Set(['package', 'package/module', 'package/module/fn']))], [])
 })

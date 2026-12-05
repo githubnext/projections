@@ -207,5 +207,26 @@ pub fn text(result: &Value, contents: bool) -> String {
     text
 }
 
+/// The changes a result passed over for bookmarks (its `skipped`), one line each.
+pub fn skipped_text(result: &Value) -> String {
+    result["skipped"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|skipped| {
+            let change = &skipped["change"];
+            let label = change["number"].as_u64().map_or_else(
+                || change["after"].as_str().unwrap_or_default().chars().take(8).collect(),
+                |number| format!("#{number}"),
+            );
+            format!(
+                "  skipped {label} for {}: {}\n",
+                skipped["projection"].as_str().unwrap_or_default(),
+                skipped["message"].as_str().unwrap_or_default()
+            )
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests;

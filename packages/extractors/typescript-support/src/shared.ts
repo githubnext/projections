@@ -1,6 +1,6 @@
 import {lstat, readFile, realpath} from 'node:fs/promises'
 import path from 'node:path'
-import {parseJson} from './json/parse.js'
+import {parseJson, withoutBom} from './json/parse.js'
 import type {ExtractorRequest, Entity, Relationship, Extraction, Json, DomainSchema} from './types.js'
 import type {Toolchain} from './toolchain.js'
 import type {WorkerExtractorId} from './ids.js'
@@ -84,7 +84,7 @@ export async function readSource(context: ExtractorContext, relative: string): P
 
 export async function readJson(context: ExtractorContext, relative: string): Promise<unknown> {
   try {
-    return parseJson(await readSource(context, relative))
+    return parseJson(withoutBom(await readSource(context, relative)))
   } catch (error) {
     throw new Error(`Cannot read JSON input ${relative}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
   }

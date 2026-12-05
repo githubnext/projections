@@ -100,10 +100,14 @@ test('the generated workflow pins every action and announces only after every pr
   assert.deepEqual(release.jobs['custom-release-proof'].permissions, {contents: 'read'})
   // dist attests the CLI archives as it builds them, so its build jobs' token is read-only.
   assert.deepEqual(release.jobs['build-local-artifacts'].permissions, {attestations: 'write', contents: 'read', 'id-token': 'write'})
-  // The JSON Schemas and the npm package are published only once the release is announced.
-  for (const job of ['custom-publish-schemas', 'custom-publish-npm']) {
+  // The JSON Schemas and the npm package are published only once the release is announced. The npm job dispatches
+  // publish-npm.yml at the release's tag, so npm's trusted publishing sees that workflow rather than release.yml.
+  for (const [job, permissions] of [
+    ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
+  ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
-    assert.deepEqual(release.jobs[job].permissions, {contents: 'read', 'id-token': 'write'}, job)
+    assert.deepEqual(release.jobs[job].permissions, permissions, job)
   }
   // The major version tag moves after the release is announced, with a deploy key rather than the workflow's token.
   assert.deepEqual(release.jobs['custom-move-major-tag'].needs, ['plan', 'announce'])

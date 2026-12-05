@@ -248,7 +248,14 @@ export function useSummaryFit(
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     if (room?.current) observer.observe(room.current)
-    return () => observer.disconnect()
+    // The measuring row is out of the bar's flow, so a face that finishes loading (the bundled fonts, while they load)
+    // changes the figures' widths without resizing the bar: measure again then.
+    const fonts = element.ownerDocument.fonts as FontFaceSet | undefined
+    fonts?.addEventListener('loadingdone', measure)
+    return () => {
+      observer.disconnect()
+      fonts?.removeEventListener('loadingdone', measure)
+    }
   }, [bar, count, key, room])
   return Math.min(shown, count)
 }

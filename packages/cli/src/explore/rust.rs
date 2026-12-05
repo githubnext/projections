@@ -169,6 +169,36 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
     )
 }
 
+/// Sets `inputs.manifestPath` of a `cargo-dependencies` `definition` (the extractor `id`) for a project in the
+/// repository at `root` whose `files` hold no root `Cargo.toml` (a native extension's crate under `gems/`, say), which
+/// would make every revision's metadata empty: to the outermost manifest, a workspace's first. A manifest that names its
+/// package with a template placeholder is left out with its directory before this ([`super::templates`]).
+pub(super) fn locate_workspace(definition: &mut Value, id: &str, root: &Path, files: &[String]) {
+    if id != "cargo-dependencies" || definition["inputs"].get("manifestPath").is_some() || files.iter().any(|file| file == "Cargo.toml") {
+        return;
+    }
+    let project = crate::project::directory(root);
+    let outermost = files
+        .iter()
+        .filter(|file| file.rsplit('/').next() == Some("Cargo.toml"))
+        .map(|file| {
+            (
+                file,
+                std::fs::read_to_string(project.join(file)).map(|text| read(file, &text, files)),
+            )
+        })
+        .min_by_key(|(file, manifest)| {
+            let workspace = manifest.as_ref().is_ok_and(|manifest| manifest.workspace);
+            (file.matches('/').count(), !workspace, (*file).clone())
+        });
+    if let Some((manifest, _)) = outermost {
+        if !definition["inputs"].is_object() {
+            definition["inputs"] = json!({});
+        }
+        definition["inputs"]["manifestPath"] = json!(manifest);
+    }
+}
+
 /// Whether `workspace` is a workspace whose `members` include `manifest`'s crate, which its `exclude` doesn't leave out.
 fn member(workspace: &Manifest, manifest: &Manifest) -> bool {
     let (Some(root), Some(directory)) = (workspace.path.strip_suffix("Cargo.toml"), manifest.path.strip_suffix("/Cargo.toml")) else {
@@ -268,5 +298,34 @@ mod tests {
         // A root package keeps the extractor's own proposal.
         write("Cargo.toml", "[package]\nname = \"acme\"\n[workspace]\n");
         assert!(candidates(root.path(), &descriptor, &files, &[]).is_none());
+    }
+
+    #[test]
+    fn cargo_dependencies_reads_a_nested_workspace() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write("gems/fast/Cargo.toml", "[package]\nname = \"fast\"\n");
+        write("ext/Cargo.toml", "[workspace]\nmembers = [\"a\"]\n");
+        write("ext/a/Cargo.toml", "[package]\nname = \"a\"\n");
+        let files: Vec<String> = ["ext/Cargo.toml", "ext/a/Cargo.toml", "gems/fast/Cargo.toml"]
+            .map(str::to_owned)
+            .into();
+        let mut definition = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies"});
+        locate_workspace(&mut definition, "cargo-dependencies", root.path(), &files);
+        // The outermost manifest, a workspace before a package as deep.
+        assert_eq!(definition["inputs"]["manifestPath"], "ext/Cargo.toml");
+        let mut definition = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies", "inputs": {}});
+        locate_workspace(&mut definition, "cargo-dependencies", root.path(), &files[1..]);
+        assert_eq!(definition["inputs"]["manifestPath"], "ext/a/Cargo.toml");
+        // A root manifest is the default, and other extractors are left alone.
+        let files: Vec<String> = ["Cargo.toml", "ext/Cargo.toml"].map(str::to_owned).into();
+        let mut definition = json!({"id": "cargo-dependencies", "extractor": "cargo-dependencies"});
+        locate_workspace(&mut definition, "cargo-dependencies", root.path(), &files);
+        locate_workspace(&mut definition, "rust-public-api", root.path(), &files[1..]);
+        assert!(definition.get("inputs").is_none());
     }
 }

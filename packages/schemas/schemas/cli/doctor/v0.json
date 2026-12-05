@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/doctor/v0.json",
+  "title": "CLI doctor",
+  "description": "What the checkout needs to run its projections, found without running anything (`projections doctor --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "ok", "items", "projections"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.doctor"},
+    "version": {"type": "number", "const": 0},
+    "ok": {"type": "boolean"},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+    "projections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "ok", "items"],
+        "properties": {
+          "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+          "title": {"type": "string"},
+          "ok": {"type": "boolean"},
+          "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}
+        }
+      }
+    },
+    "environment": {"$ref": "#/$defs/environment"}
+  },
+  "$defs": {
+    "workspaceStrategy": {
+      "description": "The workspace strategy in effect, where it was set, and why.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strategy", "source", "reason"],
+      "properties": {
+        "strategy": {"enum": ["fresh", "worktree", "clone", "sparse", "none"]},
+        "source": {"enum": ["flag", "config", "environment", "automatic"]},
+        "reason": {"type": "string"}
+      }
+    },
+    "workspaceError": {
+      "description": "Why the workspace strategy couldn't be chosen.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {"error": {"type": "string"}}
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace"],
+      "properties": {
+        "workspace": {"anyOf": [{"$ref": "#/$defs/workspaceStrategy"}, {"$ref": "#/$defs/workspaceError"}]},
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.projections.githubnext.com/cli/workspaces/v0.json#/$defs/workspace"
+          }
+        },
+        "workspacesError": {"type": "string"},
+        "declared": {
+          "description": "The environment file, or `null` when none is declared.",
+          "anyOf": [{"type": "string"}, {"type": "null"}]
+        },
+        "error": {"type": "string"},
+        "prepare": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "run", "directory", "key", "state"],
+            "properties": {
+              "id": {"type": "string"},
+              "run": {"type": "array", "items": {"type": "string"}},
+              "directory": {"type": "string"},
+              "key": {"type": "string"},
+              "state": {"enum": ["current", "stale", "failed", "never"]},
+              "last": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "at", "durationMs", "log", "status"],
+                "properties": {
+                  "key": {"type": "string"},
+                  "at": {"type": "string"},
+                  "durationMs": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "log": {"type": "string"},
+                  "status": {"enum": ["succeeded", "failed"]},
+                  "error": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "toolchain": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
+        "devcontainer": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "missing": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "title", "message"],
+      "properties": {
+        "status": {"enum": ["pass", "warn", "fail"]},
+        "title": {"type": "string"},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

@@ -57,9 +57,8 @@ fn adopted(authored: &[Value], id: &str, extractor: &str, inputs: &Value) -> Val
 }
 
 /// What a definition of the built-in extractor `id` with `inputs` reads, when it reads one file or project: its
-/// workflow, its .NET project, its Rust crate, or its TypeScript program (its configurations, the root `tsconfig.json` when unset,
-/// and entrypoints). `None` for an
-/// extractor that reads the whole project.
+/// workflow, its .NET project, its Rust crate, its Go module, or its TypeScript program (its configurations, the root
+/// `tsconfig.json` when unset, and entrypoints). `None` for an extractor that reads the whole project.
 fn target(id: &str, inputs: &Value) -> Option<Value> {
     if id == super::typescript::EXTRACTOR {
         // Its program: the configurations, as the extractor selects them (`tsconfig`, else `tsconfigs`, else the
@@ -77,6 +76,9 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
             inputs.get("manifestPath").unwrap_or(&json!("Cargo.toml")),
             inputs.get("package")
         ]));
+    }
+    if id == super::go::EXTRACTOR {
+        return Some(json!(super::go::module(inputs)));
     }
     let input = extractors::per_file_input(id)
         .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;

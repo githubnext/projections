@@ -71,6 +71,10 @@ pub struct Schema {
     pub extensions: Vec<Named>,
     /// Statements that aren't schema declarations Projections reads: line and text.
     pub skipped: Vec<(usize, String)>,
+    /// A `db/structure.sql`'s database: `postgresql`, `mysql` or `sqlite`.
+    pub dialect: Option<&'static str>,
+    /// What reading this file left out, in words.
+    pub limitations: Vec<String>,
 }
 
 impl Schema {

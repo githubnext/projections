@@ -20,14 +20,14 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
       // Two loads of one diff that differ: say how each was framed, so a difference the frame makes shows.
       if (moved.length) moved.push(`In the diff, the frame with highlighting ${framedOn}; without it ${await framed(driver)}.`)
       failures.push(...moved)
-      failures.push(...(await grown(driver, 'In the diff')))
     }
     const progresses = progressSamples(modes)
     if (progresses.length) await driver.load(subject, {progress: progresses[0]!})
     for (const progress of progresses) {
       await driver.seek(progress, {highlighting: 1})
       const on = await samples(driver)
-      failures.push(...(await grown(driver, `At ${label(progress)}`)))
+      // Signs grow only while a comparison plays: elsewhere they are whole or absent.
+      if (modes.includes('animated')) failures.push(...(await grown(driver, `At ${label(progress)}`)))
       await driver.seek(progress, {highlighting: 0})
       failures.push(...shifted(on, await samples(driver), `At ${label(progress)}`))
       if (failures.length >= limit) break

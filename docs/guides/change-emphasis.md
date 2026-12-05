@@ -16,10 +16,10 @@ words, a status tab) follows it.**
   renderer with side by side but no animation, at progress 0 (Before names
   removals) and 1 (After names additions and changes).
 - **No layout shift** (`stable-layout`): turning highlighting on or off moves or
-  resizes nothing, in the diff and through the transition. A growing mark (a
-  chip's sign growing in, `data-projections-grows`) may change its width and
-  slide what shares its line, but the rows, lines and cards holding it keep the
-  size they have with every mark at its widest.
+  resizes nothing, in the diff and through the transition. While a comparison
+  plays, a growing mark (a chip's sign growing in, `data-projections-grows`) may
+  change its width and slide what shares its line, but the rows, lines and cards
+  holding it keep the size they have with every mark at its widest.
 
 The recipe:
 
@@ -120,9 +120,10 @@ its signs haven't taken yet, so a growing chip slides its neighbours along its
 line while the lines, the list and the card holding it keep their size. A
 growing chip outside `Chips` (in a row or a table cell) keeps that room after it
 instead, so its row, card or column never resizes. `stable-layout` checks it: at
-each sampled progress, and in the diff, it draws every growing mark
-(`data-projections-grows`) at its widest (`--projections-grow: 1`) and fails
-when anything holding one moves or resizes, or anything moves up or down.
+each progress it samples while an animated comparison plays, it draws every
+growing mark (`data-projections-grows`) at its widest (`--projections-grow: 1`)
+and fails when anything holding one moves or resizes, or anything moves up or
+down.
 
 When `neutral-endpoints` fails, its message names the property that changed, or
 the part one side draws and the other doesn't. Run just that check while you fix

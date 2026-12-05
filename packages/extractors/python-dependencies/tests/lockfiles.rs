@@ -20,9 +20,7 @@ fn fixture(name: &str) -> PathBuf {
 fn extract(root: &Path, inputs: Value) -> anyhow::Result<Value> {
     let files = repository_files(root).unwrap();
     let definition = json!({"id":"python","extractor":"python-dependencies","inputs":inputs});
-    // As `serve` runs it: `finish` adds the missing inputs and the subject's presence.
-    let cx = testing::context(root, definition).with_files(files);
-    cx.finish(collect(&cx)?)
+    testing::extract(&testing::context(root, definition).with_files(files), collect)
 }
 
 fn manager(name: &str) -> Value {

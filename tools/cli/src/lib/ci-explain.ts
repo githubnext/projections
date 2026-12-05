@@ -92,8 +92,12 @@ export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explana
   const full = plan.full.length ? [`Everything runs: ${plan.full.join('; ')}`] : undefined
   // A merge queue run: the queue's jobs by their own `when`, everything else left out.
   const outside = plan.queue.length ? [`✗ not in the merge queue's subset: ${plan.queue.join('; ')}`] : undefined
-  const traced = (job: string, when: When) =>
-    full ?? (outside && !rules.queue?.jobs.includes(job) ? outside : traceLines(trace(when, context, plan)))
+  // A job limited to other events never runs for this one, full run or not, whatever its `when`.
+  const traced = (job: string, when: When) => {
+    const events = rules.jobs[job]?.events
+    if (events && !events.includes(plan.event)) return [`✗ runs for ${events.join(', ')} only, not ${plan.event}`]
+    return full ?? (outside && !rules.queue?.jobs.includes(job) ? outside : traceLines(trace(when, context, plan)))
+  }
   const jobs = Object.entries(rules.jobs).flatMap(([job, definition]) =>
     'when' in definition
       ? [{check: job, runs: plan.jobs[job] === true, why: traced(job, definition.when)}]

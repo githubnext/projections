@@ -42,11 +42,21 @@ test("explain names each file's rule, the chain that reached each unit, and why 
 test('explain says a full run runs everything, and why', () => {
   const explanation = explain(ciPlan(facts, rules, {paths: ['README.md'], labels: ['ci:full']}), rules, facts)
   assert.deepEqual(why(explanation, 'verus'), ['Everything runs: the ci:full label'])
-  // Every job but the merge queue's, which runs for merge groups alone.
+  // Every job but the merge queue's, which runs for merge groups alone, and says so rather than that everything runs.
+  const queue = ['checks', 'Node', 'Rust', 'Rust checks', 'browser'].map(entry => `merge-queue (${entry})`)
   assert.deepEqual(
     explanation.jobs.filter(job => !job.runs).map(job => job.check),
-    ['checks', 'Node', 'Rust', 'Rust checks', 'browser'].map(entry => `merge-queue (${entry})`),
+    queue,
   )
+  for (const check of queue) assert.deepEqual(why(explanation, check), ['✗ runs for merge_group only, not pull_request'])
+})
+
+test('explain says a job limited to other events is left out for that reason, not by its `when`', () => {
+  const explanation = explain(ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs']}), rules, facts)
+  assert.deepEqual(why(explanation, 'merge-queue (browser)'), ['✗ runs for merge_group only, not pull_request'])
+  assert.ok(explanation.jobs.filter(job => why(explanation, job.check)?.[0]?.startsWith('✓')).every(job => job.runs))
+  const push = explain(ciPlan(facts, rules, {paths: [], event: 'push'}), rules, facts)
+  assert.deepEqual(why(push, 'mutants-diff'), ['✗ runs for pull_request only, not push'])
 })
 
 test("explain says a merge group runs the queue's jobs alone, and leaves out the rest", () => {

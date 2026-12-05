@@ -28,6 +28,8 @@ export interface Change {
 }
 
 export interface CiPlan {
+  /** The GitHub Actions event planned for. */
+  event: string
   /** Why everything runs; empty when the plan follows the change or is the merge queue's. */
   full: string[]
   /** Why only the merge queue's subset runs (the rules' `queue`); empty otherwise. */
@@ -173,6 +175,7 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
   )
   const changed = [...state.touched].toSorted()
   return {
+    event,
     full,
     queue,
     files,

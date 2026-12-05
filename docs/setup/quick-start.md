@@ -81,6 +81,13 @@ Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until
 you pass `--trust`. Review what those extractors run before trusting them.
 
+TypeScript projections use your repository's installed packages. With `--trust`,
+a merge whose JavaScript lockfile differs from your working tree's gets its own
+packages, installed in a workspace with scripts disabled; a merge whose lockfile
+matches borrows yours. Without `--trust`, every merge borrows yours, so one that
+imports a package you no longer install can fail to compile (see
+[Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
+
 ## Step 3: Adopt the useful ones
 
 Once you've decided which projections are worth keeping, adopt them by ID:
@@ -95,6 +102,14 @@ revisit them later with `projections bookmark run`. It skips any change too
 large to read, such as one that changed more than 200 items, bookmarks the next
 one instead, and says which it skipped and why. It never overwrites existing
 files, and you can commit the definitions whenever you're ready.
+
+To find those pull requests, `adopt` reuses what the latest
+`projections explore --sweep` found, as long as it swept the same changes with
+the same definitions and the same version of the CLI, so adopting right after
+sweeping doesn't sweep again. Projections whose extractors depend on your
+toolchain or environment, not just the repository's files, are always swept. It
+sweeps only what doesn't match (a projection whose definition changed, or
+changes the sweep didn't cover) and says what it reused.
 
 To inspect an adopted projection interactively in the Projections viewer, run:
 

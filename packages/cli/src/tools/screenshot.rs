@@ -131,6 +131,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
             width,
             height,
             scale: 1.0,
+            fit_width: false,
             grow: false,
             browser: crate::browser::find(None)?,
             transport: Default::default(),
@@ -159,12 +160,15 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     for notice in &rendered.notices {
         let _ = writeln!(text, "Note: {notice}");
     }
+    for warning in &rendered.warnings {
+        let _ = writeln!(text, "Warning: {warning}");
+    }
     let mut outcome = Outcome::new(
         text,
         json!({"projection": projection, "scenario": input["scenario"], "before": before.filter(|_| !input["scenario"].is_string()),
             "after": (!input["scenario"].is_string()).then_some(&after), "mode": mode.map(|mode| mode.name()),
             "progress": progress, "theme": theme.name(), "width": width, "height": height,
-            "notices": rendered.notices, "bytes": rendered.png.len()}),
+            "notices": rendered.notices.iter().chain(&rendered.warnings).collect::<Vec<_>>(), "bytes": rendered.png.len()}),
     );
     outcome.image = Some(rendered.png);
     Ok(outcome)

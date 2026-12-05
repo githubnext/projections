@@ -642,6 +642,10 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     fs::create_dir_all(root.join("tests/fixtures")).unwrap();
     fs::write(root.join("tests/fixtures/main.tf"), "resource \"x\" \"y\" {}\n").unwrap();
+    // An API document, found by its top level wherever it lives; one in fixtures describes another system.
+    fs::create_dir_all(root.join("services/billing")).unwrap();
+    fs::write(root.join("services/billing/api.yaml"), "openapi: 3.1.0\npaths: {}\n").unwrap();
+    fs::write(root.join("tests/fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let before = fs::read_dir(root).unwrap().count();
@@ -655,6 +659,11 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     // Fixtures describe other systems.
     assert!(!ids.contains(&"terraform-infrastructure"), "{ids:?}");
     assert!(!ids.contains(&"terraform-modules"), "{ids:?}");
+    let openapi: Vec<&Value> = candidates.iter().filter(|item| item["extractor"] == "openapi-spec").collect();
+    assert_eq!(openapi.len(), 1, "{ids:?}");
+    assert_eq!(openapi[0]["id"], "openapi-spec-api");
+    assert_eq!(openapi[0]["definition"]["inputs"]["document"], "services/billing/api.yaml");
+    assert_eq!(openapi[0]["requiresTrust"], false);
     // Demonstrations that apply to every repository are never proposed.
     assert!(!ids.contains(&"repository-map") && !ids.contains(&"code-statistics"), "{ids:?}");
     let prisma = candidates.iter().find(|item| item["id"] == "prisma-schema").unwrap();
@@ -1115,12 +1124,64 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         "{notes}"
     );
     assert!(notes.contains("showed no change in the last 1 changes"), "{notes}");
-    // Adopt sweeps the range again for its bookmarks, and reports its progress as explore --sweep does.
+    assert!(
+        notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
+        "{notes}"
+    );
+    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
-    assert_eq!(adopted["notes"], json!([]), "{adopted}");
+    let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
+    assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
+    assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
+}
+
+#[test]
+fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
+    let repo = swept_repository();
+    let root = repo.path();
+    let cache = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap()
+    };
+    succeed(run(&["explore", "--sweep", "--json", "-p", "prisma-schema"]));
+    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
+    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(stderr.contains(&format!("projections: note: {reused}\n")), "{stderr}");
+    assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
+    // The reused results bookmark what a sweep would: #7, which changed the schema.
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    // In text, the note is said once, on stderr.
+    let output = run(&["adopt", "prisma-schema", "--dry-run"]);
+    assert!(String::from_utf8_lossy(&output.stderr).contains(reused), "{output:?}");
+    assert!(!succeed(output).contains(reused));
+
+    // Results another CLI version kept are swept again.
+    let kept = fs::read_dir(cache.path().join("sweeps"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.to_string_lossy().ends_with(".results.json"))
+        .unwrap();
+    let mut results: Value = serde_json::from_slice(&fs::read(&kept).unwrap()).unwrap();
+    results["cliVersion"] = json!("0.0.0-older");
+    fs::write(&kept, results.to_string()).unwrap();
+    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert!(stderr.contains("Swept 2 of 2 changes"), "{stderr}");
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("ran with projections 0.0.0-older, not "), "{notes}");
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
 }
 
 #[test]

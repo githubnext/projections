@@ -206,7 +206,7 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
       holdsChanges={changed && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}
     >
       <Facts before={before} after={after} view={view} frame={frame} strength={marked} />
-      {view?.kind === 'grid' && <Runs view={view} frame={frame} strength={marked} job={key} />}
+      {view?.kind === 'grid' && <Runs view={view} frame={frame} job={key} />}
     </EntityCard>
   )
 }

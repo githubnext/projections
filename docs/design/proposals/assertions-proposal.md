@@ -20,8 +20,10 @@ Where the content went:
 - The CEL rule sketch, now a `*.rules.yaml` file with `must` and `enforcement`
   in place of `assert` and `level`:
   [Rule format](verification-proposal.md#rule-format).
-- Facts from the extractor, graph rules and recorded exceptions for existing
-  debt: [Shape of the feature](verification-proposal.md#shape-of-the-feature).
+- Facts from the extractor and graph rules:
+  [Shape of the feature](verification-proposal.md#shape-of-the-feature).
+- Recorded exceptions for existing debt:
+  [Exceptions](verification-proposal.md#exceptions).
 - Worked examples, surfaces and open questions: the sections of the same names.
 
 What was dropped: ratchets that flag only violations a change introduces, and CI

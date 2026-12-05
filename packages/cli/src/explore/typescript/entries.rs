@@ -270,8 +270,39 @@ pub(super) fn discoverable(target: &str) -> Vec<String> {
     ]
 }
 
+/// Directories of tests and tooling, whose files a pattern doesn't expose as API.
+pub(super) const TOOLING: [&str; 11] = [
+    "test",
+    "tests",
+    "__tests__",
+    "spec",
+    "specs",
+    "e2e",
+    "scripts",
+    "script",
+    "examples",
+    "fixtures",
+    "bench",
+];
+
+/// Whether a file a pattern matched is one the package exposes, as the extractor decides: not a test, nor in a tests or
+/// tooling directory below the directory the pattern's fixed start names, nor a declaration file a pattern of sources
+/// (`*.ts`) caught.
+fn exposed(pattern: &str, file: &str) -> bool {
+    let start = &pattern[..pattern.find('*').unwrap_or(pattern.len())];
+    let below = file.get(start.rfind('/').map_or(0, |slash| slash + 1)..).unwrap_or(file);
+    let mut directories: Vec<&str> = below.split('/').collect();
+    let name = directories.pop().unwrap_or(file);
+    let declaration = |path: &str| [".d.ts", ".d.mts", ".d.cts"].iter().any(|extension| path.ends_with(extension));
+    !name.contains(".test.")
+        && !name.contains(".spec.")
+        && !directories.iter().any(|directory| TOOLING.contains(directory))
+        && (!declaration(file) || declaration(pattern))
+}
+
 /// The subpaths a pattern export (`./features/*` to `src/features/*.ts`) has among `files`, each with its file: as in
 /// Node's subpath patterns, every `*` in the pattern stands for the same text, which takes the subpath's `*`'s place.
+/// Tests and tooling directories under the pattern aren't the package's API, so they are left out.
 pub(super) fn expand<'a>(subpath: &str, pattern: &str, files: impl IntoIterator<Item = &'a str>) -> Vec<(String, String)> {
     let pieces: Vec<&str> = pattern.split('*').collect();
     let fixed: usize = pieces.iter().map(|piece| piece.len()).sum();
@@ -290,7 +321,7 @@ pub(super) fn expand<'a>(subpath: &str, pattern: &str, files: impl IntoIterator<
                 return None;
             }
             let star = file.get(first.len()..first.len() + extra / (pieces.len() - 1))?;
-            (pieces.join(star) == file).then(|| (subpath.replacen('*', star, 1), file.to_owned()))
+            (pieces.join(star) == file && exposed(pattern, file)).then(|| (subpath.replacen('*', star, 1), file.to_owned()))
         })
         .collect()
 }
@@ -372,12 +403,32 @@ mod tests {
             expand(
                 "./features/*",
                 "a/src/features/*.ts",
-                ["a/src/features/one.ts", "a/src/features/deep/two.ts", "a/src/x.ts"]
+                [
+                    "a/src/features/one.ts",
+                    "a/src/features/deep/two.ts",
+                    "a/src/x.ts",
+                    "a/src/features/one.test.ts",
+                    "a/src/features/__tests__/three.ts",
+                    "a/src/features/one.d.ts",
+                ]
             ),
             [
                 ("./features/one".to_owned(), "a/src/features/one.ts".to_owned()),
                 ("./features/deep/two".to_owned(), "a/src/features/deep/two.ts".to_owned()),
             ]
+        );
+        // A tests directory the `*` stands for is no more the API than one below it.
+        assert_eq!(
+            expand(
+                "./*",
+                "a/src/*/index.ts",
+                ["a/src/one/index.ts", "a/src/__tests__/index.ts", "a/src/one/fixtures/index.ts"]
+            ),
+            [("./one".to_owned(), "a/src/one/index.ts".to_owned())]
+        );
+        assert_eq!(
+            expand("./*", "a/fixtures/*.ts", ["a/fixtures/one.ts"]),
+            [("./one".to_owned(), "a/fixtures/one.ts".to_owned())]
         );
         assert_eq!(discoverable("a/index.mjs"), ["a/index.mjs", "a/index.mts", "a/index.d.mts"]);
     }

@@ -128,6 +128,7 @@ export interface StageState {
 export type ProbeCall =
   | 'samples'
   | 'entities'
+  | 'selectable'
   | 'affordances'
   | 'overflow'
   | 'legends'
@@ -158,6 +159,7 @@ export type ProbeCall =
   | 'lines'
   | 'routes'
   | 'craft'
+  | 'paneMarks'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -177,6 +179,8 @@ export interface EntitySample {
   status?: string[]
   /** IDs of entity elements nested inside it (a unit's parts), whose emphasis it may show. */
   parts: string[]
+  /** The other items it presents (`data-entity-aliases`), such as a project drawn on its target framework's card. */
+  aliases?: string[]
   /**
    * Categorical colours it paints, by category key: parts marked
    * `data-projections-category`. Their fill and background read as
@@ -312,6 +316,30 @@ export interface StyleMeasurement {
 
 /** A hue family of the theme: a change color, or the accent. */
 export type AccentFamily = 'added' | 'removed' | 'modified' | 'moved' | 'accent'
+
+/** A change's hue family: an accent family other than the accent. */
+export type ChangeFamily = Exclude<AccentFamily, 'accent'>
+
+/**
+ * One item of a held pane that states a status or paints a change hue (probe call `paneMarks`): its status words, and
+ * the change hues its edge (all the way round it) and the band behind its shown words are painted in.
+ */
+export interface PaneMark {
+  /** Its `data-entity-id`. */
+  id: string
+  /** The item's element, described. */
+  element: string
+  /** Whether it is a card, taller than a chip, pill or tag (which may hang its status in a tab of its own). */
+  card: boolean
+  /** The status words it states (Added, Removed, Modified, Renamed, Moved), on screen or to assistive technology. */
+  words: string[]
+  /** Those it shows on screen, each a text of its own (a name that contains one isn't status). */
+  shown: string[]
+  /** The change hues its edge is drawn in. */
+  edge: ChangeFamily[]
+  /** The change hues of the surfaces behind its status words: its band, and its own tint. */
+  band: ChangeFamily[]
+}
 
 /** One hued paint of an element (probe call `accents`): the element, its family, the property and its entity, if any. */
 export interface AccentPaint {
@@ -489,6 +517,7 @@ export type CheckId =
   | 'touching'
   | 'repeated-headers'
   | 'status-bands'
+  | 'pane-marks'
   | 'chip-density'
   | 'mixed-treatments'
 

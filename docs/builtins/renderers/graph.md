@@ -71,7 +71,12 @@ at the top-left changed card. Hosts can also request a specific opening focus
 via `RendererFocus` (changes fitted at 8 px–100%, a single item with its
 neighbors, or the full graph), and image exports can force-fit everything
 regardless of text size (`projections compare --png … --focus changes --fit`).
-At most 500 entities are drawn, with a notice if more exist.
+In the Changes scope, a focus on changes frames the changed cards and the cards
+next to them, not the rest of the scope's context, so a change at the end of a
+long dependency path stays in view. At most 500 entities are drawn. Past that,
+the graph keeps every change first, then the most connected entities (its hubs)
+with the relationships among them, and a notice says how many entities, changes
+and relationships it left out.
 
 When many arrows converge on a single hub card, each gets its own port: the card
 widens (up to four times its base width) so arrowheads stay at least 12 units
@@ -170,6 +175,16 @@ what explains a change and summarizes the rest:
 - **Always visible.** Roots, their direct dependencies, every changed package,
   both ends of every changed dependency, and the shortest path from a root to
   each of them stay expanded.
+- **Churn folded.** A changed transitive package folds into the summary card of
+  the package that pulls it in when it only changes with a direct dependency
+  that changes (arrives, leaves or moves to another version), or when it only
+  moves to another version itself (a bump, or npm installing it under another
+  key). The card counts it in each revision and presents it, so selecting or
+  finding the package lands there. Replacing webpack with Rspack then reads as
+  eight direct dependency changes rather than 150 transitive packages, even
+  across a pull request that also refreshes the lockfile. A transitive package
+  new to the dependency tree, or gone from it, under an unchanged dependency
+  stays visible.
 - **Collapsed subtrees.** Remaining packages group under the first visible
   package that pulls them in as a single summary card ("12 more packages").
   Selecting it expands that package by one level and turns the card into
@@ -378,9 +393,9 @@ inside the `invoicing` module along with its new dependencies.
 
 ## Limitations
 
-- At most 500 entities are drawn. For larger graphs, filter at the extractor
-  (using its include/exclude inputs where available) or inspect everything in
-  the host's table.
+- At most 500 entities are drawn: changes first, then the most connected. For
+  larger graphs, filter at the extractor (using its include/exclude inputs where
+  available) or inspect everything in the host's table.
 - Layout is automatic—you can't pin cards or assign custom layers, and grouping
   is limited to containment-only `module`s in `architecture` and the boundary
   kinds in `infrastructure`.

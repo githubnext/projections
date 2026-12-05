@@ -150,8 +150,15 @@ export const CliSweepSchema = define(
 
 // Adopt ----------------------------------------------------------------------------------------------------------
 
-/** Something about how adopt chose bookmarks, or why a projection has none. */
-export const AdoptNoteSchema = define('cli/adopt', 'note', Type.String())
+/** Something about how adopt chose bookmarks, what it reused from the latest sweep, or why a projection has none. */
+export const AdoptNoteSchema = define(
+  'cli/adopt',
+  'note',
+  Type.String({
+    description:
+      'How adopt chose bookmarks: the range it swept, the latest `explore --sweep` results it reused (and which projections it swept again, and why), or why a projection has no bookmarks.',
+  }),
+)
 
 /** A change adopt passed over for a bookmark because its picture is too large to read, and which bound it exceeds. */
 export const AdoptSkipSchema = define(

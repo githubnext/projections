@@ -83,9 +83,10 @@
 }
 /*
  * Removed: struck through and muted, painted or not, so removal never rests on color alone. Both fade with the
- * chip's emphasis, so a removed chip at an endpoint reads plain.
+ * chip's emphasis, so a removed chip at an endpoint reads plain. A held pane (`data-pane`) shows only Before's chips
+ * there, which strikes nothing: its removals are in their hue, as Before has them.
  */
-.pk .pk-chip[data-chip-change='removed'] .pk-chip-label {
+.pk .pk-chip[data-chip-change='removed']:not([data-pane]) .pk-chip-label {
   color: color-mix(in srgb, var(--muted) calc(var(--emphasis, 1) * 100%), var(--text));
   text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
 }

@@ -2,9 +2,13 @@
 //! `*Application.kt` alone is any JVM application's entry point, such as an
 //! Android `Application`. A detected application class must be annotated
 //! `@SpringBootApplication`, or a Maven or Gradle build file must name
-//! `org.springframework.boot`. When every Spring Boot application class
+//! `org.springframework.boot`. A main class that isn't named `*Application`
+//! (JHipster's `*App.java`) is detected by its annotation instead
+//! ([`applications`]). When every Spring Boot application class
 //! belongs to one Maven or Gradle project below the root, the proposal names it
-//! (`inputs.project`), since the extractor runs the build at the root otherwise.
+//! (`inputs.project`), since the extractor runs the build at the root otherwise;
+//! when they belong to several, or to none, and the root has no build to run,
+//! the proposal needs `inputs.project` set.
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -13,6 +17,40 @@ const EXTRACTOR: &str = "spring-di";
 
 /// Bytes read at most from one file, for the Spring Boot evidence.
 const MAX_FILE: u64 = 1024 * 1024;
+
+/// The pattern a source detected by its annotation, rather than its name, is reported under.
+const ANNOTATED: &str = "@SpringBootApplication";
+
+/// The `matched` application classes, and, for `spring-di`, every other Java or Kotlin source among `files` (not a
+/// test's) in the project at `root` that declares a `@SpringBootApplication` class: the extractor's `*Application`
+/// patterns miss a main class named otherwise, such as JHipster's `*App.java`. A cheap text scan, comments and
+/// string literals left out.
+pub(super) fn applications<'a>(
+    extractor: &str,
+    root: &Path,
+    files: &'a [String],
+    mut matched: Vec<(&'a str, &'a String)>,
+) -> Vec<(&'a str, &'a String)> {
+    if extractor != EXTRACTOR {
+        return matched;
+    }
+    let project = crate::project::directory(root);
+    let known: std::collections::BTreeSet<&str> = matched.iter().map(|(_, file)| file.as_str()).collect();
+    let found: Vec<&'a String> = files
+        .iter()
+        .filter(|file| (file.ends_with(".java") || file.ends_with(".kt")) && !known.contains(file.as_str()) && !test_source(file))
+        .filter(|file| annotated(&project, file))
+        .collect();
+    matched.extend(found.into_iter().map(|file| (ANNOTATED, file)));
+    matched
+}
+
+/// Whether `file` is in a test source set (`src/test`, `src/integrationTest`, `src/testFixtures`) or a `test` or
+/// `tests` directory.
+fn test_source(file: &str) -> bool {
+    file.split('/')
+        .any(|part| matches!(part, "test" | "tests" | "testFixtures") || part.ends_with("Test"))
+}
 
 /// Whether `extractor` is `spring-di` and the project doesn't use Spring Boot.
 pub(super) fn excluded(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> bool {
@@ -33,43 +71,66 @@ fn uses_spring_boot(root: &Path, files: &[String], matched: &[(&str, &String)]) 
     })
 }
 
-/// Sets a `spring-di` proposal's `inputs.project` to the [`project`] its
-/// application belongs to, when there is one.
-pub(super) fn name_project(
+/// Prepares a `spring-di` proposal: sets `inputs.project` to the [`project`]
+/// its application belongs to, when there is one, and otherwise returns the
+/// configuration it needs when the root has no Maven or Gradle build to run.
+/// Nothing for any other extractor.
+pub(super) fn prepare(
     definition: &mut serde_json::Value,
     extractor: &str,
     root: &Path,
     files: &[String],
     matched: &[(&str, &String)],
-) {
+) -> Vec<serde_json::Value> {
+    if extractor != EXTRACTOR {
+        return Vec::new();
+    }
     if let Some(project) = project(extractor, root, files, matched) {
         definition["inputs"]["project"] = serde_json::json!(project);
+        return Vec::new();
     }
+    if PROJECT_FILES.iter().any(|name| files.iter().any(|file| file == name)) {
+        return Vec::new();
+    }
+    let listed: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    // Each application's project, or the application itself when no build holds it.
+    let found: std::collections::BTreeSet<String> = boot_applications(root, matched)
+        .into_iter()
+        .map(|application| build_directory(application, &listed).map_or_else(|| application.clone(), str::to_owned))
+        .collect();
+    vec![serde_json::json!({"kind": "configuration", "message": format!(
+        "the repository's root has no Maven or Gradle build to run, and no one project below it holds every Spring Boot application ({}): set inputs.project to the application's project directory",
+        found.iter().take(5).cloned().collect::<Vec<_>>().join(", ")
+    )})]
 }
 
-/// The directory of the one Maven or Gradle project, below the root, that holds
-/// the `matched` Spring Boot application classes (every matched class when none
-/// is annotated) of the project at `root`, whose files are `files`. `None` for
-/// any other extractor, an application at the root, one outside any build, or
-/// applications in several projects.
-fn project(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> Option<String> {
-    if extractor != EXTRACTOR {
-        return None;
-    }
+/// The `matched` Spring Boot application classes of the project at `root`:
+/// those annotated `@SpringBootApplication`, or every matched class when none is.
+fn boot_applications<'a>(root: &Path, matched: &[(&str, &'a String)]) -> Vec<&'a String> {
     let directory = crate::project::directory(root);
     let annotated: Vec<&String> = matched
         .iter()
         .map(|(_, file)| *file)
         .filter(|file| annotated(&directory, file))
         .collect();
-    let applications = if annotated.is_empty() {
+    if annotated.is_empty() {
         matched.iter().map(|(_, file)| *file).collect()
     } else {
         annotated
-    };
+    }
+}
+
+/// The directory of the one Maven or Gradle project, below the root, that holds
+/// the [`boot_applications`] of the project at `root`, whose files are `files`.
+/// `None` for any other extractor, an application at the root, one outside any
+/// build, or applications in several projects.
+fn project(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> Option<String> {
+    if extractor != EXTRACTOR {
+        return None;
+    }
     let listed: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut projects = std::collections::BTreeSet::new();
-    for application in applications {
+    for application in boot_applications(root, matched) {
         projects.insert(build_directory(application, &listed)?);
     }
     let mut projects = projects.into_iter();
@@ -104,12 +165,99 @@ const PROJECT_FILES: [&str; 5] = [
     "settings.gradle.kts",
 ];
 
-/// Whether the application class `file` in `project` is annotated `@SpringBootApplication`.
+/// Whether the Java or Kotlin source `file` in `project` is annotated `@SpringBootApplication`, outside its comments
+/// and string literals.
 fn annotated(project: &Path, file: &str) -> bool {
+    read(&project.join(file)).is_some_and(|text| declares_application(&text, file.ends_with(".kt")))
+}
+
+/// Whether Java or Kotlin (`kotlin`) `text` has a `@SpringBootApplication` annotation outside its comments and string
+/// literals.
+fn declares_application(text: &str, kotlin: bool) -> bool {
     static ANNOTATION: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b").expect("valid pattern")
     });
-    read(&project.join(file)).is_some_and(|text| ANNOTATION.is_match(&text))
+    text.contains("SpringBootApplication") && ANNOTATION.is_match(&code(text, kotlin))
+}
+
+/// Whether `bytes` holds `token` at `index`.
+fn starts(bytes: &[u8], index: usize, token: &[u8]) -> bool {
+    bytes.get(index..index + token.len()) == Some(token)
+}
+
+/// Java or Kotlin `text` with each comment and string or character literal, text blocks and raw strings included,
+/// blanked to a space. Block comments nest when `nested` (Kotlin's do); Java's end at the first `*/`.
+fn code(text: &str, nested: bool) -> String {
+    let bytes = text.as_bytes();
+    let length = bytes.len();
+    let mut code = String::with_capacity(length);
+    let (mut index, mut kept) = (0, 0);
+    while index < length {
+        // The index just past a comment or literal starting here.
+        let end = if starts(bytes, index, b"//") {
+            Some(
+                bytes[index..]
+                    .iter()
+                    .position(|&byte| byte == b'\n')
+                    .map_or(length, |offset| index + offset),
+            )
+        } else if starts(bytes, index, b"/*") {
+            let (mut depth, mut cursor) = (0_usize, index);
+            loop {
+                if cursor >= length {
+                    break Some(length);
+                }
+                if starts(bytes, cursor, b"/*") && (nested || depth == 0) {
+                    depth += 1;
+                    cursor += 2;
+                } else if starts(bytes, cursor, b"*/") {
+                    depth -= 1;
+                    cursor += 2;
+                    if depth == 0 {
+                        break Some(cursor);
+                    }
+                } else {
+                    cursor += 1;
+                }
+            }
+        } else if starts(bytes, index, b"\"\"\"") {
+            Some(
+                bytes[index + 3..]
+                    .windows(3)
+                    .position(|window| window == b"\"\"\"")
+                    .map_or(length, |offset| index + 3 + offset + 3),
+            )
+        } else if bytes[index] == b'"' || bytes[index] == b'\'' {
+            // A string or character literal ends at its closing quote, or at the end of its line.
+            let quote = bytes[index];
+            let mut cursor = index + 1;
+            loop {
+                match bytes.get(cursor) {
+                    None => break Some(length),
+                    Some(b'\\') => cursor += 2,
+                    Some(&byte) if byte == quote || byte == b'\n' => break Some(cursor + 1),
+                    Some(_) => cursor += 1,
+                }
+            }
+        } else {
+            None
+        };
+        match end {
+            Some(end) => {
+                let mut end = end.min(length);
+                while !text.is_char_boundary(end) {
+                    end += 1;
+                }
+                code.push_str(&text[kept..index]);
+                code.push(' ');
+                index = end;
+                kept = end;
+            }
+            None => index += 1,
+        }
+    }
+    code.push_str(&text[kept..]);
+    code
 }
 
 /// Whether `name` is a Maven or Gradle build file, or a Gradle version catalog
@@ -127,7 +275,7 @@ fn read(path: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{excluded, project, uses_spring_boot};
+    use super::{applications, declares_application, excluded, prepare, project, uses_spring_boot};
     use std::fs;
 
     #[test]
@@ -222,6 +370,27 @@ mod tests {
         let both = [("**/*Application.java", &customers), ("**/*Application.java", &vets)];
         assert_eq!(project("spring-di", root.path(), &modules, &both), None);
         assert_eq!(project("spring-di", root.path(), &files(&[&api]), &matched), None);
+        // Without a build at the root to run, applications in several projects need one named.
+        let mut definition = serde_json::json!({"id": "spring-di", "extractor": "spring-di"});
+        let monorepo = files(&["customers-service/pom.xml", "vets-service/pom.xml", "web/go.mod", &customers, &vets]);
+        let needs = prepare(&mut definition, "spring-di", root.path(), &monorepo, &both);
+        assert!(definition.get("inputs").is_none(), "{definition}");
+        assert_eq!(needs.len(), 1, "{needs:?}");
+        assert_eq!(needs[0]["kind"], "configuration");
+        let message = needs[0]["message"].as_str().unwrap();
+        assert!(message.contains("(customers-service, vets-service)"), "{message}");
+        // With one, it's named; with a build at the root, the root's build runs them.
+        let needs = prepare(
+            &mut definition,
+            "spring-di",
+            root.path(),
+            &files(&["samples/golang-api/go.mod", "samples/spring-petclinic/api/pom.xml", &api]),
+            &matched,
+        );
+        assert!(needs.is_empty(), "{needs:?}");
+        assert_eq!(definition["inputs"]["project"], "samples/spring-petclinic/api");
+        assert!(prepare(&mut serde_json::json!({}), "spring-di", root.path(), &modules, &both).is_empty());
+        assert!(prepare(&mut serde_json::json!({}), "dotnet-di", root.path(), &monorepo, &both).is_empty());
         // An application class that isn't Spring Boot's doesn't count as another project.
         let android = "app/src/main/kotlin/com/example/NiaApplication.kt".to_owned();
         write(&android, "@HiltAndroidApp\nclass NiaApplication : Application()\n");
@@ -236,5 +405,63 @@ mod tests {
             .as_deref(),
             Some("samples/spring-petclinic/api")
         );
+    }
+
+    #[test]
+    fn a_spring_boot_application_named_otherwise_is_found_by_its_annotation() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        // A JHipster application's main class is `<base name>App.java`.
+        let jhipster = "src/main/java/com/mycompany/store/StoreApp.java".to_owned();
+        write(
+            &jhipster,
+            "package com.mycompany.store;\n\n@SpringBootApplication\n@EnableConfigurationProperties({ LiquibaseProperties.class })\npublic class StoreApp {\n    public static void main(String[] args) {}\n}\n",
+        );
+        // Mentions in comments and strings, and test sources, aren't applications.
+        let commented = "src/main/java/com/mycompany/store/Notes.java".to_owned();
+        write(
+            &commented,
+            "/* @SpringBootApplication */\n// @SpringBootApplication\nclass Notes { String s = \"@SpringBootApplication\"; String url = \"http://example.com\"; }\n",
+        );
+        let test = "src/test/java/com/mycompany/store/TestApp.java".to_owned();
+        write(&test, "@SpringBootApplication\nclass TestApp {}\n");
+        let kotlin = "service/src/main/kotlin/com/example/Main.kt".to_owned();
+        write(
+            &kotlin,
+            "@org.springframework.boot.autoconfigure.SpringBootApplication\nclass Main\n",
+        );
+        let files = vec![
+            "pom.xml".to_owned(),
+            kotlin.clone(),
+            jhipster.clone(),
+            commented.clone(),
+            test.clone(),
+        ];
+        let found = applications("spring-di", root.path(), &files, vec![]);
+        assert_eq!(found, [("@SpringBootApplication", &kotlin), ("@SpringBootApplication", &jhipster)]);
+        assert!(uses_spring_boot(root.path(), &files, &found));
+        assert!(!excluded("spring-di", root.path(), &files, &found));
+        // A detected `*Application` class isn't found twice, and other extractors are left alone.
+        let named = [("**/*Application.java", &jhipster)];
+        assert_eq!(applications("spring-di", root.path(), &files, named.to_vec()).len(), 2);
+        assert!(applications("dotnet-di", root.path(), &files, vec![]).is_empty());
+        assert!(!declares_application("// @SpringBootApplication\nclass Commented {}", false));
+        // Java text blocks and Kotlin raw strings are literals too, and Kotlin's block comments nest.
+        assert!(!declares_application(
+            "String s = \"\"\"\n  @SpringBootApplication\n  \"\"\";\nclass X {}",
+            false
+        ));
+        assert!(!declares_application("val s = \"\"\"@SpringBootApplication\"\"\"\nclass X", true));
+        let nested = "/* outer /* inner */ @SpringBootApplication */\nclass X";
+        assert!(!declares_application(nested, true));
+        assert!(declares_application(nested, false));
+        assert!(declares_application(
+            "char c = '\"'; // é\n@SpringBootApplication class Y {} // ñ",
+            false
+        ));
     }
 }

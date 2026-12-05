@@ -11,6 +11,7 @@ import {
   unremovedDashes,
   offCentreLabels,
   offPixelChildren,
+  paneMarks,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -45,6 +46,7 @@ import type {ProbeCall} from './types.js'
 const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   samples: () => entitySamples(),
   entities: () => visibleEntities(),
+  selectable: () => visibleEntities(document.body, true),
   affordances: () => affordanceFailures(document.body),
   overflow: () => horizontalOverflow(),
   legends: () => legends(),
@@ -76,6 +78,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   lines: () => hiddenLines(),
   routes: () => linkRoutes(),
   craft: () => craft(),
+  paneMarks: () => paneMarks(),
 }
 
 addEventListener('message', event => {

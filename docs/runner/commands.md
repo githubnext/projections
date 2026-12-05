@@ -85,15 +85,24 @@ projections validate /tmp/services.extraction.json
   changes where each moved the most to `.projections-bookmarks.json`. It finds
   them by sweeping `--last N` changes (spread across `--since` when given),
   defaulting to the latest `explore --sweep` range or the last 20, and writes
-  the sweep's progress to standard error as `explore --sweep` does. It skips a
-  change too large to read and bookmarks the next most changed instead: one that
-  changed more than 200 items, or whose picture would have more steps than a
-  renderer may declare (`rendererLimits.steps`, 1,000) or draw more items than a
-  host can filter (`rendererLimits.filterIds`, 20,000). Each skipped change is
-  reported on standard error and, with `--json`, in `skipped` as
-  `{projection, change, changes, reason, message}`, where `reason` is `changes`,
-  `steps` or `items`. Pass `--dry-run` to preview the files without writing
-  them.
+  the sweep's progress to standard error as `explore --sweep` does. It reuses
+  the latest `explore --sweep` results for each pure projection (one whose
+  extractions depend only on the repository's files) whose definition digest,
+  change (the commits before and after) and CLI version still match, sweeping
+  only the rest (environmental and observed projections are always swept), and
+  notes what it reused on standard error and in `--json` output's `notes`. Each
+  `explore --sweep` keeps its results (each cell's status and counts, never the
+  extractions; failed cells aren't kept, so they are retried) in the per-user
+  cache as `sweeps/<repository>.results.json`, replacing the last sweep's: at
+  most 100 changes per projection swept, and none over 16 MiB. Deleting it is
+  always safe. It skips a change too large to read and bookmarks the next most
+  changed instead: one that changed more than 200 items, or whose picture would
+  have more steps than a renderer may declare (`rendererLimits.steps`, 1,000) or
+  draw more items than a host can filter (`rendererLimits.filterIds`, 20,000).
+  Each skipped change is reported on standard error and, with `--json`, in
+  `skipped` as `{projection, change, changes, reason, message}`, where `reason`
+  is `changes`, `steps` or `items`. Pass `--dry-run` to preview the files
+  without writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,
@@ -325,7 +334,10 @@ If a declared input (a file, folder, or glob named in a built-in's `inputs`)
 does not exist at a revision, the built-in produces an empty extraction and
 records the path in `missingInputs` instead of failing. In a comparison,
 `compare` then shows the contents as added (if missing before) or removed (if
-missing after) with a notice naming the input and revision. `show` prints a
+missing after) with a notice naming the input and revision. When the extraction
+on that side is empty, the projection's subject is absent there, and the notice
+says the change adds it ("`ci.yml` is new at `d0c4770e`: it doesn't exist at
+`2749e6e7`, so everything in it shows as added.") or removes it. `show` prints a
 note, and explains that the projection has nothing to show when the extraction
 is empty. `check` still fails its extraction step, since a missing input at the
 checked revision is a misconfiguration. An input file that exists but fails to
@@ -367,7 +379,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--theme light\|dark` | `light` | Host theme passed to the renderer. |
 | `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners, shrinking vertically to hug the content up to `--height` (`--frames` keeps every frame at the full viewport size). `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. |
 | `--matte COLOR` | | Card frame only: fills outside the rounded corners with `#rgb` or `#rrggbb` instead of transparency, for image formats without alpha (see animations below). |
-| `--width N`, `--height N` | `1280`, `800` | Viewport dimensions in CSS pixels (64–4096). In card mode, the image hugs the content. Without `--height`, it grows to fit (up to 4096 CSS pixels and 8192 device pixels) and prints a note if the content still doesn't fit. Passing `--height` sets the maximum height and clips taller content. |
+| `--width N`, `--height N` | fitted, `800` | Viewport dimensions in CSS pixels (64–4096). Without `--width`, a card fits content that 1280 would cut off (see below). A given `--width` is kept, with a warning if it cuts the content off. The card hugs the content's height: without `--height` it grows to fit (up to 4096 CSS pixels), with a note if it still doesn't; `--height` caps it. |
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
 | `--mode animated\|side-by-side\|diff` | the renderer's default | Comparisons only. Without `--mode`, it defaults to the mode the Inspector opens in: the renderer's diff if it supports one, otherwise side by side. Choosing an unsupported mode fails and lists the available modes. |
 | `--progress 0..1` | `1` | Animated comparisons only (implies `--mode animated`): transition progress, from 0 (base) to 1 (head). |
@@ -375,10 +387,18 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--browser PATH` | | Path to the browser executable (see below). |
 | `--timeout SECONDS` | `60`, plus a second for every five entities (at most 600) | Maximum time the renderer has to finish painting. |
 
+**Wide content.** Without `--width`, a card image is 1280 pixels wide unless the
+renderer would cut its content off at that width. Then the image is drawn again
+as wide as the content at its own size, up to 4000 CSS pixels (and 8192 device
+pixels), and wider content is scaled down to fit rather than cut off, however
+wide it is. Below 60% of its size, where body text drops under the 8 pixels a
+renderer ever opens at, a warning names the projection and suggests `--entity`
+or `--focus` to narrow the view. `--frames` keeps 1280.
+
 On `show`, `--from FILE` renders a saved extraction or comparison without
 running any extractor; `--definition`, `--trust`, and the container options
 behave as usual. `projections check --png FILE` renders a projection the same
-way.
+way, at a fixed 1280 × 800.
 
 **Animations.** Passing `--frames DIR` captures an animated comparison exactly
 as the viewer loops it at 1× speed: forward from base to head, a hold, backward

@@ -134,7 +134,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // A built-in's subject may be generated (a schema dump, a lockfile, a migration snapshot), so detection skips only
     // vendored files; a projection of the whole repository, and the rest of discovery, skip generated ones too.
     let subjects: Vec<String> = listed.iter().filter(|file| !vendored.contains(*file)).cloned().collect();
-    let files: Vec<String> = listed.into_iter().filter(|file| !marked.contains(file)).collect();
+    let files: Vec<String> = listed.iter().filter(|file| !marked.contains(*file)).cloned().collect();
     let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
@@ -169,7 +169,15 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         }
         if id == typescript::EXTRACTOR {
-            specific.extend(typescript::candidates(root, descriptor, &files, &authored, pattern, matched.len()));
+            specific.extend(typescript::candidates(
+                root,
+                descriptor,
+                &files,
+                &listed,
+                &authored,
+                pattern,
+                matched.len(),
+            ));
             continue;
         }
         if let Some(input) = extractors::per_file_input(id) {

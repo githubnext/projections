@@ -61,8 +61,8 @@ other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. Once a prepare step runs `tsc` or a build, the proposal
-no longer lists the need.
+`compilerOptions.paths`. The need stays listed while the types aren't committed,
+since explore can't tell which packages a prepare step builds.
 
 If Node runs out of memory checking the program, the error reports it. Narrow
 the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:

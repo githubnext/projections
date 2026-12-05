@@ -19,17 +19,18 @@ mod plan;
 pub(super) mod tsconfig;
 mod versions;
 
-use imports::{placeholder_module, prepares_builds, unbuilt, workspace_packages};
+use imports::{placeholder_module, unbuilt, workspace_packages};
 use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
 /// The proposals for `files` (paths relative to the project in the repository at `root`), which the descriptor's
-/// detection `pattern` matched `count` of.
+/// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too.
 pub(super) fn candidates(
     root: &Path,
     descriptor: &Value,
     files: &[String],
+    tracked: &[String],
     authored: &[&Value],
     pattern: &str,
     count: usize,
@@ -43,8 +44,6 @@ pub(super) fn candidates(
         .collect();
     let depended = workspace_dependencies(&project, &manifests);
     let workspace = workspace_packages(&project, &manifests);
-    // A declared prepare step builds the repository's packages at each revision, so their types are there to read.
-    let prepared = prepares_builds(root);
     // Packages left out because their entry points export nothing: the repository has an API, just none to read.
     let mut empty = 0;
     let mut found: Vec<Value> = manifests
@@ -94,9 +93,7 @@ pub(super) fn candidates(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory));
-            if !prepared {
-                needs.extend(unbuilt(&project, files, &workspace, directory, &value, tsconfig.as_str()));
-            }
+            needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
             proposal["needs"] = json!(needs);
             Some(proposal)
         })
@@ -334,21 +331,21 @@ mod tests {
             .find(|item| item["id"] == EXTRACTOR)
             .unwrap()
             .clone();
-        let found = candidates(root.path(), &descriptor, &files, &[], "**/tsconfig.json", 3);
+        let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0]["id"], "typescript-public-api-sdk");
         assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "packages/sdk/tsconfig.json"}));
         assert_eq!(found[0]["needs"], json!([]));
         // Without TypeScript installed it says so; without a declared API, it needs configuration.
         std::fs::remove_dir_all(root.path().join("node_modules")).unwrap();
-        let found = candidates(root.path(), &descriptor, &files, &[], "**/tsconfig.json", 3);
+        let found = candidates(root.path(), &descriptor, &files, &files, &[], "**/tsconfig.json", 3);
         assert_eq!(found[0]["needs"][0]["kind"], "install");
         assert_eq!(
             found[0]["needs"][0]["message"],
             "the repository's own TypeScript isn't installed: run npm install"
         );
         let bare: Vec<String> = files.iter().filter(|file| !file.contains("sdk")).cloned().collect();
-        let found = candidates(root.path(), &descriptor, &bare, &[], "**/tsconfig.json", 2);
+        let found = candidates(root.path(), &descriptor, &bare, &bare, &[], "**/tsconfig.json", 2);
         assert_eq!(found[0]["id"], EXTRACTOR);
         let kinds: Vec<&Value> = found[0]["needs"].as_array().unwrap().iter().map(|need| &need["kind"]).collect();
         assert_eq!(kinds, [&json!("configuration"), &json!("install")]);
@@ -377,7 +374,7 @@ mod tests {
             .find(|item| item["id"] == EXTRACTOR)
             .unwrap()
             .clone();
-        candidates(root, &descriptor, files, &[], "**/tsconfig.json", 1)
+        candidates(root, &descriptor, files, files, &[], "**/tsconfig.json", 1)
     }
 
     #[test]
@@ -855,25 +852,19 @@ mod tests {
             message.contains("(packages/core/dist/index.d.ts is build output, built only in this working tree)"),
             "{message}"
         );
-        // Committed, every revision has it; built by a declared prepare step, every revision's workspace builds it.
+        // Committed, every revision has it, even when explore leaves it out of discovery as generated.
         let mut committed = files.clone();
         committed.push("packages/core/dist/index.d.ts".to_owned());
         assert_eq!(sdk(proposals(root.path(), &committed))["needs"], json!([]));
-        std::fs::create_dir_all(root.path().join(".github/projections")).unwrap();
-        std::fs::write(
-            root.path().join(".github/projections/environment.json"),
-            r#"{"format": "projections.environment", "version": 0,
-                "prepare": [{"id": "install", "run": ["npm", "ci"], "key": ["package-lock.json"]}]}"#,
-        )
-        .unwrap();
-        assert_eq!(sdk(proposals(root.path(), &files))["needs"][0]["kind"], "build");
-        std::fs::write(
-            root.path().join(".github/projections/environment.json"),
-            r#"{"format": "projections.environment", "version": 0,
-                "prepare": [{"id": "build", "run": ["npm", "run", "build", "--workspaces"], "key": ["packages/*/src/**"]}]}"#,
-        )
-        .unwrap();
-        assert_eq!(sdk(proposals(root.path(), &files))["needs"], json!([]));
+        let descriptor = crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone();
+        let generated = candidates(root.path(), &descriptor, &files, &committed, &[], "**/tsconfig.json", 1);
+        assert_eq!(sdk(generated)["needs"], json!([]));
     }
 
     #[test]

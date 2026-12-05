@@ -123,19 +123,20 @@ fn matches(pattern: &str, specifier: &str) -> bool {
 }
 
 /// What the package in `directory` (its manifest `manifest`), read with `tsconfig`, needs built first: each package of
-/// the repository (`workspace`) it depends on whose types, for a specifier its sources import, aren't there to read
-/// at every revision because none of the files that import reaches is among `files` (build output that isn't
-/// committed, though it may be built in the working tree). An import that `compilerOptions.paths` maps, or of a
+/// the repository (`workspace`) it depends on whose types, for a specifier its sources (among `files`) import, aren't
+/// there to read at every revision because none of the files that import reaches is `tracked` (build output that
+/// isn't committed, though it may be built in the working tree). An import that `compilerOptions.paths` maps, or of a
 /// package whose project the tsconfig references (which the extractor reads from its sources), needs nothing.
 pub(super) fn unbuilt(
     project: &Path,
     files: &[String],
+    tracked: &[String],
     workspace: &BTreeMap<String, Workspace>,
     directory: &str,
     manifest: &Value,
     tsconfig: Option<&str>,
 ) -> Vec<Value> {
-    let listed: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let listed: std::collections::BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
     let config = tsconfig
         .and_then(|path| tsconfig::Tsconfig::read(project, path))
         .unwrap_or_default();
@@ -205,26 +206,6 @@ pub(super) fn unbuilt(
 /// The project's environment file, where prepare steps are declared.
 fn environment_file() -> String {
     format!("{}/{}", crate::project::directories()[0], crate::environment::FILE)
-}
-
-/// Whether the project's environment file, in the repository at `root`, declares a prepare step that builds: one
-/// whose command runs `tsc` or names a build (`npm run build`, `tsc --build`, `turbo build`). Each revision's
-/// workspace runs it before the extractor reads that revision, so its packages' types are there to read.
-pub(super) fn prepares_builds(root: &Path) -> bool {
-    crate::project::directories().iter().any(|directory| {
-        let path = format!("{directory}/{}", crate::environment::FILE);
-        std::fs::read_to_string(root.join(&path))
-            .ok()
-            .and_then(|text| crate::environment::parse(&path, &text).ok())
-            .is_some_and(|environment| {
-                environment.prepare.iter().any(|step| {
-                    step.run.iter().any(|argument| {
-                        let program = argument.rsplit(['/', '\\']).next().unwrap_or(argument);
-                        argument.contains("build") || matches!(program, "tsc" | "tsc.cmd" | "tsc.exe")
-                    })
-                })
-            })
-    })
 }
 
 /// A line comment or block comment.

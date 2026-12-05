@@ -5,6 +5,7 @@
 
 use super::{
     Cache, Cell, Change, Request,
+    reuse::{Plan, Swept, pure},
     timeouts::{Timeouts, either},
 };
 use crate::{
@@ -24,18 +25,28 @@ use std::{
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, reason?, stderr?, skipped?}`,
-/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. With
-/// `stop_on_timeouts`, a projection that timed out on [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS)
-/// consecutive revisions has the rest skipped (their cells `failed` and
-/// `skipped`) and its row reported again once the sweep ends:
+/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
+/// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
+/// that need them. With `stop_on_timeouts`, a projection that timed out on
+/// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
+/// `failed` and `skipped`) and its row reported again once the sweep ends:
 /// `{projection, status: "timedOut", timeouts, skipped, error}`.
-pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<()> {
+pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
-    if prepared.is_empty() {
-        return Ok(());
+    let digests = prepared
+        .iter()
+        .filter(|(_, definition)| pure(definition))
+        .map(|(id, definition)| (id.clone(), definition.digest.clone()))
+        .collect();
+    let (plan, reuse) = Plan::new(&prepared, &request.changes, request.reuse, on_cell);
+    let swept = Swept { digests, reuse };
+    // With no projection prepared, none needs a change.
+    let changes = plan.changes(&request.changes);
+    if changes.is_empty() {
+        return Ok(swept);
     }
-    let commits = revisions(&request.changes);
+    let commits = revisions(&changes);
     let trees: HashMap<String, String> = commits
         .iter()
         .map(|commit| Ok((commit.clone(), runner.tree(&root, commit)?)))
@@ -46,6 +57,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         changes: &request.changes,
         cache: request.cache,
         prepared,
+        plan,
         commits,
         trees,
         failures: Mutex::new(HashMap::new()),
@@ -64,7 +76,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
     })
     .context("The sweep failed")?;
     sweep.timeouts.report(&sweep.prepared, on_row);
-    Ok(())
+    Ok(swept)
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
@@ -110,6 +122,8 @@ struct Sweep<'a> {
     changes: &'a [Change],
     cache: &'a Cache,
     prepared: Vec<(String, Prepared)>,
+    /// Which cells each prepared projection needs swept (those not reused).
+    plan: Plan,
     /// The revisions to extract, in order.
     commits: Vec<String>,
     /// Each revision's Git tree.
@@ -154,13 +168,16 @@ impl Sweep<'_> {
         }
     }
 
-    /// Extracts `commit`, the `index`th revision, for every projection the
-    /// cache lacks it for, recording failures and skipping projections that
-    /// stopped on timeouts. False when the sweep was cancelled meanwhile.
+    /// Extracts `commit`, the `index`th revision, for every projection that
+    /// needs it and the cache lacks it for, recording failures and skipping
+    /// projections that stopped on timeouts. False when the sweep was cancelled meanwhile.
     fn extract(&self, index: usize, commit: &str) -> bool {
         let missing: Vec<&(String, Prepared)> = self
             .prepared
             .iter()
+            .enumerate()
+            .filter(|(index, _)| self.plan.needs(*index, self.changes, commit))
+            .map(|(_, prepared)| prepared)
             .filter(|(_, definition)| self.cache.get(&self.key(definition, commit)).is_none())
             .filter(|(id, _)| !self.skipped(id, commit))
             .collect();
@@ -232,7 +249,13 @@ impl Sweep<'_> {
             if !self.emitted.lock().unwrap().insert(index) {
                 continue;
             }
-            for (id, definition) in &self.prepared {
+            for (id, definition) in self
+                .prepared
+                .iter()
+                .enumerate()
+                .filter(|(projection, _)| self.plan.cell(*projection, index))
+                .map(|(_, prepared)| prepared)
+            {
                 (self.on_cell)(self.cell(id, definition, change));
             }
         }

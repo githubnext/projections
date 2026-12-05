@@ -7,6 +7,8 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {massFoldLabel, massFoldMinimum, massFoldPrefix, type MassStatus} from '../mass-fold.js'
 import {foldPrefix} from '../scope-parts.js'
 import {changeMark} from '../diff/model.js'
+import {cardMarks} from './card-marks.js'
+import {useHeldPane} from './shell/frame.js'
 import {ChangeFooter} from './components.js'
 import {Fold, FoldGlyph} from './fold.js'
 import {TouchedRows, useKindNoun} from './kind-nouns.js'
@@ -290,16 +292,18 @@ export function GridFoldCard({
     ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? ('visible' as const) : ('hidden' as const)} : {}),
   }
   const change = {status: fold.status}
+  // As `EntityCard` marks one card: a change region while emphasized, in a held pane only for a change on its side.
+  const {region, footerEmphasis} = cardMarks(change, mark, emphasis, useHeldPane())
   return (
     <li
-      className={`pk-entity-card pk-frame pk-mass-fold${mark !== undefined ? ' pk-region' : ''}`}
+      className={`pk-entity-card pk-frame pk-mass-fold${region !== undefined ? ' pk-region' : ''}`}
       data-entity-id={fold.id}
       {...(fold.open ? {} : {[entityAliasesAttribute]: JSON.stringify(fold.presents)})}
       data-projections-unit=""
       data-fold={fold.open ? 'open' : 'closed'}
       data-projections-action=""
-      data-status={mark === undefined && emphasis > 0 ? fold.status : undefined}
-      {...(mark !== undefined ? changeMark(mark) : {})}
+      data-status={mark === undefined && region !== undefined ? fold.status : undefined}
+      {...(region !== undefined ? changeMark(region) : {})}
       style={style}
     >
       <button
@@ -315,7 +319,7 @@ export function GridFoldCard({
         </span>
       </button>
       <div className="pk-entity-card-foot">
-        <ChangeFooter change={change} emphasis={emphasis} />
+        <ChangeFooter change={change} emphasis={footerEmphasis} />
       </div>
     </li>
   )

@@ -52,7 +52,10 @@ candidates, test them against real history, and keep the ones that carry signal.
    uses that folder) from the extractor's template after showing a preview. It
    also saves each projection's three most-changed swept items into
    `.projections-bookmarks.json` (`<id>-pr-<number>`, titled by the pull
-   request) so your team can jump straight to good examples.
+   request) so your team can jump straight to good examples. It reuses the
+   latest sweep's results while they still match (the same changes, definition
+   digests and CLI version), so adopting right after sweeping sweeps nothing
+   again.
 4. **Add to CI.** Only after you have useful projections does CI come in.
    Deciding where the Action step belongs is a judgment call about the
    repository's existing workflows that no canned command can make. Usually it

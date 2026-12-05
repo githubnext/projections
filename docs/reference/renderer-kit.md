@@ -2581,6 +2581,33 @@ How `categoryPalette` assigns colors beyond its defaults.
 | `distinct` | `"distinct"?: false \| true` | Choose each free slot to be as far as possible from every color already used (OKLab, in both themes), rather than by its preferred slot: for categories with no conventional color, such as entity kinds, so no two look alike. |
 | `pinned` | `"pinned"?: ReadonlyMap<string, ThemeTokenName>` | Categories whose color is set (a definition's kind colors), by key: they keep it, and the rest keep clear of it. |
 
+### `Pane`
+
+```ts
+type Pane = "after" | "before"
+```
+
+One held pane of side by side or swipe (`RendererProps.pane`): the revision it shows.
+
+### `paneChange`
+
+```ts
+paneChange<C extends ChangeClassification>(change: C, pane: "after" | "before" | undefined): "unchanged" | C
+```
+
+The change a value or item shows in a held pane (`paneShows`), else unchanged; outside a pane, its own change.
+
+### `paneShows`
+
+```ts
+paneShows(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }, pane: "after" | "before" | undefined): false | true
+```
+
+Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
+changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
+in both, so a removed item is marked only in Before and an added one only in After. Outside a pane (`undefined`: the
+diff, a transition), every change is marked.
+
 ### `parseStageCover`
 
 ```ts
@@ -3464,9 +3491,10 @@ it), rises over the start of the window, then follows the host's
 highlighting, which is exactly 0 at both endpoints. Earlier steps never
 pre-tint later changes. Rows no step places use the host's highlighting.
 A held pane of side by side or swipe (`pane`) is a static comparison, not a
-moment of the transition: every change it shows follows the host's
-highlighting alike, so Before marks its removals as After marks its
-additions.
+moment of the transition, so the neutral endpoints of the animation don't
+apply to it: every change on its side (`paneShows`) follows the host's
+highlighting alike, so Before marks its removals and changes as After marks
+its additions and changes, and the other side's changes show none.
 
 ### `stepEnds`
 
@@ -4272,7 +4300,8 @@ Chip(__0: ChipProps): Element
 One small item as a pill: an optional category dot, its label (monospace by default) and trailing content, in a
 neutral edge. A changed chip is painted in its change's hue (fading with `emphasis`), struck through when removed,
 and can carry its sign and a status tab; assistive technology hears its change in words. With `id` and `onSelect`
-it is a button that selects the item.
+it is a button that selects the item. In a held pane it is painted only for its side's changes (`paneShows`), with
+no sign and nothing struck through.
 
 ### `ChipProps`
 
@@ -4297,7 +4326,7 @@ Props of `Chip`.
 | `onSelect` | `"onSelect"?: undefined \| { (id: string): void }` | Selects the chip's item (`RendererProps.onSelect`). |
 | `paint` | `"paint"?: false \| true \| undefined` | Paints the change: the chip's edge and fill in its hue (the default). Turn it off for a chip that arrives or leaves with an item already marked around it, so change colors never nest; its sign and words still say it. |
 | `selected` | `"selected"?: false \| true \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
-| `sign` | `"sign"?: false \| true \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does. |
+| `sign` | `"sign"?: false \| true \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. |
 | `status` | `"status"?: undefined \| { "renamed"?: false \| true \| undefined; "status": ChangeStatus; "varied"?: Array<Varied> \| undefined }` | A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. The chip reserves the tab's width from `status`, so the chip's width doesn't change as the tab fades in or out. Pass `status` to every chip in a comparison at every progress, including the endpoints: either the item's change row or `{status: 'unchanged'}` (which reserves nothing and shows no tab). Passing `status` only while a change is visible makes the chip narrow when the tab disappears. |
 | `tone` | `"tone"?: "default" \| "flag" \| "quiet" \| undefined` | How much the chip asks for attention apart from its change (`Tone`). |
 | `unit` | `"unit"?: false \| true \| undefined` | Marks the chip as a ring unit of its own (`data-projections-unit`), for a chip that is an item. By default a selectable chip is a part (`pk-part`) of the unit around it. |
@@ -4461,8 +4490,10 @@ EntityCard(__0: EntityCardProps): Element
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
 identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
-reserved, as a graph card's is. In the progress modes its edge takes
-the change's hue as the step emphasizes it; in diff mode (`mark`) it is filled and edged like any kit region.
+reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
+emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
+side (`paneShows`: Before marks removals and changes, After additions and changes).
 
 ### `EntityCardProps`
 
@@ -4475,7 +4506,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | Member | Signature | Description |
 |---|---|---|
 | `aside` | `"aside"?: ReactNode` | A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). |
-| `change` | `"change"?: { "renamed"?: false \| true \| undefined; "status": ChangeStatus }` | The row, for its change status: stated in words in the footer, in proportion to `emphasis`. |
+| `change` | `"change"?: { "renamed"?: false \| true \| undefined; "status": ChangeStatus }` | The row, for its change status: stated in words in the footer, and its edge and fill in its hue, in proportion to `emphasis` (in a held pane, only for a change on its side). |
 | `children` | `"children"?: ReactNode` | Relationships and fields, below the name. |
 | `emphasis` | `"emphasis"?: number` | The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `holdsChanges` | `"holdsChanges"?: false \| true` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): the card is drawn neutral (`pk-holds-changes`), so change colors never nest. |
@@ -4498,7 +4529,8 @@ Fact(__0: { "change"?: ChangeClassification; "children"?: ReactNode; "emphasis"?
 
 One row of `Facts`: its label, its value and, optionally, a muted note after the value (`meta`: "and 8 run steps"),
 so a count or a note sits beside a label rather than alone on a line. A row that arrives or leaves as a whole takes
-`change`: its label is marked in the change's hue, struck through when it leaves, and said in words.
+`change`: its label is marked in the change's hue, struck through when it leaves, and said in words. In a held pane
+it is marked only on its side (`paneShows`), and never struck through.
 
 ### `Facts`
 
@@ -4645,7 +4677,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, the two crossfade with the card's own step; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
 | `diff` | `"diff": false \| true` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `"direction": -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
-| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
+| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `"environment": RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `"filtered"?: false \| true \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
 | `focus` | `"focus"?: undefined \| { "ids": ReadonlySet<string>; "label": string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip under it. Passing `focus`, as `undefined` while nothing is focused, keeps that strip from the start, so a focus never refits the graph. |
@@ -4663,7 +4695,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `onSelect` | `"onSelect": { (id: null \| string): void }` | Selects an item, as the person activating it: activating the selected item again clears the selection, as an `aria-pressed` toggle does, and `null` clears it. The shell also clears the selection when the person clicks the renderer's background, and toggles an item when they click its element anywhere outside a control. |
 | `options` | `"options": RendererOptions` | The host's latest `options`, such as `showRelationships`; empty until it sends any. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
-| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. |
+| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
 | `progress` | `"progress": number` | 0 (before) to 1 (after); always 1 for an extraction. |
 | `prose` | `"prose"?: undefined \| { (entity: Entity): false \| true }` | Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. |
 | `reducedMotion` | `"reducedMotion": false \| true` | Whether the person prefers reduced motion: present each frame without decorative movement. |
@@ -4732,6 +4764,16 @@ Props of `Group`: only `title` and `children` are required.
 | `style` | `"style"?: CSSProperties` | Inline style, such as custom properties the body reads. |
 | `title` | `"title": ReactNode` | What the group holds, in a few words or as a code name. |
 | `titleFont` | `"titleFont"?: "code" \| "text"` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. |
+
+### `HeldPane`
+
+```ts
+HeldPane(props: ProviderProps<"after" | "before" | undefined>): ReactNode
+```
+
+The held pane of side by side or swipe this frame shows (`RendererProps.pane`), undefined in the diff, an animated
+transition or a single extraction. The kit's change marks read it, so a pane marks only its side's changes, each
+value as that side has it, in its change's hue, with no signs and nothing struck through.
 
 ### `Icon`
 
@@ -4826,7 +4868,8 @@ A grid over two axes, as a table: the axes' names in its corner (`os × compiler
 edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
 name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
 is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
-through when it leaves, fading with `emphasis` (or the item's around it). Leave out `columns` for a single list of
+through when it leaves, fading with `emphasis` (or the item's around it); a held pane marks only its side's changes
+(`paneShows`), struck through nowhere. Leave out `columns` for a single list of
 cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
 several stand together (one per further dimension).
 
@@ -5003,7 +5046,7 @@ Everything a kit renderer component receives for one host state.
 | `declareNouns` | `"declareNouns": { (nouns: Readonly<Record<string, SummaryKindCount \| SummaryNoun \| false>> \| undefined \| { (kind: string, collection: "entities" \| "relationships"): SummaryKindCount \| SummaryNoun \| false \| undefined }): void }` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `diff` | `"diff": false \| true` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `"direction": -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
-| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
+| `emphasis` | `"emphasis": EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `"environment": RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `"filtered"?: false \| true \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
 | `focusRequest` | `"focusRequest": RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
@@ -5016,7 +5059,7 @@ Everything a kit renderer component receives for one host state.
 | `onOpen` | `"onOpen": { (path: string, line?: number \| undefined): void }` | Ask the host to navigate to source evidence; the host decides. |
 | `onSelect` | `"onSelect": { (id: null \| string): void }` | Selects an item, as the person activating it: activating the selected item again clears the selection, as an `aria-pressed` toggle does, and `null` clears it. The shell also clears the selection when the person clicks the renderer's background, and toggles an item when they click its element anywhere outside a control. |
 | `options` | `"options": RendererOptions` | The host's latest `options`, such as `showRelationships`; empty until it sends any. |
-| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. |
+| `pane` | `"pane": "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
 | `progress` | `"progress": number` | 0 (before) to 1 (after); always 1 for an extraction. |
 | `reducedMotion` | `"reducedMotion": false \| true` | Whether the person prefers reduced motion: present each frame without decorative movement. |
 | `rendererName` | `"rendererName": string` | Definition renderer name the host matched, for example `graph-horizontal`. |
@@ -5148,7 +5191,8 @@ SvgValueChange(__0: { "after": string; "anchor"?: "end" | "middle" | "start"; "b
 `ValueChange` inside SVG: one text line at `x`, `y` (the baseline) with
 the old value struck through in the removed hue, an arrow, then the new
 value in the added hue. Pass identifier attributes (the SDK's
-`identifier`) for code values such as versions.
+`identifier`) for code values such as versions. A held pane draws only its
+side's value, in the modified hue.
 
 ### `Swatch`
 
@@ -5260,9 +5304,10 @@ move as the frame grows (see `coveredBottom`).
 useDiffEmphasis(): number | undefined
 ```
 
-In diff mode, the host's change emphasis (its highlighting: 1 unless turned off); undefined in every other mode. A
-part that marks its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an
-unchanged card's emphasis is 0, yet a changed part inside it is still marked.
+In a static comparison, the diff or a held pane of side by side or swipe, the host's change emphasis (its
+highlighting: 1 unless turned off); undefined in an animated transition and a single extraction. A part that marks
+its own change (a `ValueList` item) takes it, rather than the emphasis of the item around it: an unchanged card's
+emphasis is 0, yet a changed part inside it is still marked (in a held pane, only on its side).
 
 ### `useDomainIndex`
 
@@ -5336,6 +5381,14 @@ useFrameViewport(): undefined | { "height": number; "width": number }
 The frame's width and the host window's height, CSS px, as the host last reported them (`viewport`); undefined
 until it has. A content-sized frame lies in its host's scrolling page, so the window's height bounds how tall a
 stage that pans and zooms should ask to be (see `useFitScale`).
+
+### `useHeldPane`
+
+```ts
+useHeldPane(): "after" | "before" | undefined
+```
+
+The held pane this frame shows (`HeldPane`), or undefined.
 
 ### `useLegend`
 
@@ -5553,7 +5606,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `ValueChange`
 
 ```ts
-ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string; "code"?: false | true; "layout"?: "inline" | "stacked"; "variant"?: "pills" | "text" }): Element
+ValueChange(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string; "code"?: false | true; "layout"?: "inline" | "stacked"; "variant"?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
@@ -5563,7 +5616,8 @@ only the other pill. `code` marks the values as identifiers (a type, a
 version), in the monospace font. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
 arrow, then the new one in the added hue (always on one line); use it in
-key-value lists and running text, where pills would be loud.
+key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
+change's hue (modified when both sides have one), struck through nowhere.
 
 ### `ValueItem`
 
@@ -5590,7 +5644,9 @@ ValueList(__0: { "className"?: string; "code"?: false | true; "display"?: "chips
 A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, or one per
 line (`layout="stack"`). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
 hue after a `−`, and a modified one its old value struck through, an arrow, then its new one; each fades with
-`emphasis` (left out, the `--emphasis` of the item around it) and is said in words. No item is boxed: for a few
+`emphasis` (left out, the `--emphasis` of the item around it) and is said in words. A held pane shows each item as
+its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
+(`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
 items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
 (`ChangePills`), keeping each item's change, sign, previous value and code font.
 
@@ -5602,16 +5658,18 @@ ValueMark(__0: { "change"?: ChangeClassification; "children": ReactNode; "emphas
 
 One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
 before it (`sign`), struck through when it leaves, said in words, fading with `emphasis` (or the item's around it).
-Unchanged, it is the value alone.
+Unchanged, it is the value alone. In a held pane it is marked only on its side (`paneShows`), in its hue alone: no
+sign and nothing struck through, whatever `sign` says.
 
 ### `ValueText`
 
 ```ts
-ValueText(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string }): Element
+ValueText(__0: { "after"?: ReactNode; "before"?: ReactNode; "className"?: string }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
-in the added hue, with no pills. `ValueChange variant="text"` is this.
+in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
+its change's hue (modified when both sides have one), struck through nowhere.
 
 ### `VariedMarker`
 

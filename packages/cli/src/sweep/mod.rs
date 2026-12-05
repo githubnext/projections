@@ -22,6 +22,8 @@ use std::{
 };
 
 mod reason;
+pub mod results;
+mod reuse;
 mod run;
 pub mod signal;
 mod timeouts;
@@ -33,6 +35,8 @@ use titles::{number, subject_of, title};
 
 use reason::context;
 pub use reason::failure_reason;
+pub use results::Results;
+pub use reuse::Swept;
 pub use run::run;
 pub use window::{shallow_window_note, since, spread, window_note};
 
@@ -242,6 +246,8 @@ pub struct Request<'a> {
     /// out on [`CONSECUTIVE_TIMEOUTS`] consecutive ones, and report its row
     /// again, as `timedOut`, when the sweep ends.
     pub stop_on_timeouts: bool,
+    /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
+    pub reuse: Option<&'a Results>,
 }
 
 /// A finished cell: one projection on one change.

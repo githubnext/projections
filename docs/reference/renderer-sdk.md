@@ -635,6 +635,17 @@ entityQuantity(entity: Entity | undefined, key?: string, unit?: string | undefin
 The quantity an entity records in `data[key]` (default `value`), in `unit` or else its `data.unit`. The value is
 `undefined` when the entity is absent, the field isn't a finite number, or the entity sets `data.defined` to `false`.
 
+### `extractionPresence`
+
+```ts
+extractionPresence(extraction: { entities: Entity[]; relationships: Relationship[]; missingInputs?: string[]; }): { "inferred": false | true; "presence": Presence }
+```
+
+Whether what an extraction describes exists at its revision. An extraction that reports its `presence` is taken at
+its word; one that doesn't is inferred absent when it records missing inputs and holds no items, the same inference
+the CLI's notices make (`artifact::presence`). The inference is wrong when only an auxiliary input is missing and the
+subject happens to be empty, so prefer the reported presence wherever an extraction carries it.
+
 ### `filterFrame`
 
 ```ts
@@ -907,6 +918,23 @@ Visibility of an item at `local`, its progress through its own comparison
 step's motion (`stepProgress`, which waits out the step's reading lead): a
 removal fades out in the first phase and an addition fades in in the last
 (`stepPhases`).
+
+### `Presence`
+
+```ts
+type Presence = "absent" | "present"
+```
+
+Whether what a projection describes (a workflow, a manifest, a schema file) exists at an extraction's revision.
+
+### `PresenceChange`
+
+```ts
+type PresenceChange = "absent" | "added" | "present" | "removed"
+```
+
+How a comparison's subject changes: `added` (absent before, present after), `removed` (present before, absent
+after), `absent` (absent on both sides, or in the one extraction shown) or `present` (present throughout).
 
 ### `Presentation`
 
@@ -1284,6 +1312,14 @@ sharedUnit(entities: Iterable<Entity | undefined, any, any>): string | undefined
 
 The unit every one of these entities' measurements shares (`data.unit`), or undefined when they differ or have none.
 
+### `sideAbsent`
+
+```ts
+sideAbsent(presence: SubjectPresence, side: "after" | "before" | undefined): false | true
+```
+
+Whether a side's subject is absent: `before` or `after` of a comparison, or (`undefined`) the one extraction's.
+
 ### `snapshotChanges`
 
 ```ts
@@ -1401,6 +1437,30 @@ Progress through a step's motion (`motionWindow`): 0 until it starts moving,
 after any reading lead, and 1 once it stops, before any reading tail, so it
 is constant in every hold and while reading. Measured from the centre, so
 the middle of the motion is exactly one half. Ease it for motion.
+
+### `subjectPresence`
+
+```ts
+subjectPresence(__0: { "after": { entities: Entity[]; relationships: Relationship[]; missingInputs?: string[]; }; "before"?: undefined | { entities: Entity[]; relationships: Relationship[]; missingInputs?: string[]; } }): SubjectPresence
+```
+
+Where the subject exists across one extraction (`after` alone) or a comparison's two.
+
+### `SubjectPresence`
+
+```ts
+interface SubjectPresence
+```
+
+Where a subject exists across what a view shows (`subjectPresence`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `"after": Presence` | The after revision's presence, or the one extraction's. |
+| `before` | `"before"?: Presence` | The before revision's presence; undefined for one extraction. |
+| `change` | `"change": PresenceChange` | How the comparison changes the subject, or for one extraction whether it is `absent` or `present`. |
+| `inferred` | `"inferred": false \| true` | Whether presence was inferred from `missingInputs` because an extraction didn't report it. |
+| `missing` | `"missing": Array<string>` | The declared inputs missing from the absent sides, sorted: what doesn't exist. Empty when the subject is present. |
 
 ### `SummaryCount`
 

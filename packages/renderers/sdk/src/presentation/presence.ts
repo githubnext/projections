@@ -15,6 +15,7 @@ export interface SubjectPresence {
   before?: Presence
   /** The after revision's presence, or the one extraction's. */
   after: Presence
+  /** How the comparison changes the subject, or for one extraction whether it is `absent` or `present`. */
   change: PresenceChange
   /** The declared inputs missing from the absent sides, sorted: what doesn't exist. Empty when the subject is present. */
   missing: string[]
@@ -31,7 +32,8 @@ type PresenceSource = Pick<Extraction, 'entities' | 'relationships' | 'missingIn
  * subject happens to be empty, so prefer the reported presence wherever an extraction carries it.
  */
 export function extractionPresence(extraction: PresenceSource): {presence: Presence; inferred: boolean} {
-  const reported = (extraction as {presence?: unknown}).presence
+  // Extractions don't carry `presence` yet; once they do, what they report wins over the inference.
+  const reported = 'presence' in extraction ? extraction.presence : undefined
   if (reported === 'present' || reported === 'absent') return {presence: reported, inferred: false}
   const absent = Boolean(extraction.missingInputs?.length) && !extraction.entities.length && !extraction.relationships.length
   return {presence: absent ? 'absent' : 'present', inferred: true}

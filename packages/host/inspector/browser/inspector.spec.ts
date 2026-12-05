@@ -827,7 +827,7 @@ test('the built-in renderer presents a saved review in a sandboxed frame', async
 test('the snapshot page presents the served document chrome-free and marks when every pane has painted', async ({page, app}) => {
   const snapshot = (query: string) => app.reviewUrl.replace('/#', `/?view=snapshot&${query}#`)
   const html = page.locator('html')
-  await page.goto(snapshot('mode=side-by-side&theme=dark'))
+  await page.goto(snapshot('mode=side-by-side&theme=dark&before-subject=Add%20the%20inventory%20worker'))
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
   await expect(page.locator('#snapshot[data-mode="side-by-side"]')).toBeVisible()
   await expect(page.locator('iframe.ph-frame')).toHaveCount(2)
@@ -836,7 +836,13 @@ test('the snapshot page presents the served document chrome-free and marks when 
   await expect(page.getByRole('group', {name: 'Summary'})).toHaveAttribute('data-sentence', /\S/u)
   await expect(page.getByRole('group', {name: 'Summary'}).locator('[data-summary-figure]')).not.toHaveCount(0)
   await expect(page.getByRole('button').and(page.locator(':not([data-summary-bar] *)'))).toHaveCount(0)
-  await expect(page.getByText(/Before · [0-9a-f]{8}/u)).toBeVisible()
+  // Each pane's chip is the Inspector's (`PaneHeading`): its side, then its revision, with the subject the CLI read.
+  const chip = (side: string) => page.locator(`section[data-side="${side}"] [data-pane-chip]`)
+  await expect(chip('before').locator('[data-pane-side]')).toHaveText('Before')
+  await expect(chip('after').locator('[data-pane-side]')).toHaveText('After')
+  await expect(page.getByRole('region', {name: /^Before revision: [0-9a-f]{8} · "Add the inventory worker"$/u})).toBeVisible()
+  await expect(chip('before').locator('[data-pane-revision]')).toHaveText(/Add the inventory worker/u)
+  await expect(chip('after').locator('[data-pane-revision]')).toHaveText(/^\S*[0-9a-f]{8}$/u)
   // By default one card frames the stage, the legend and the summary bar, on no page background.
   await expect(page.locator('#snapshot[data-frame="card"] .pi-snapshot-card [data-summary-bar]')).toBeVisible()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgba(0, 0, 0, 0)')

@@ -68,7 +68,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         None => input(definition, "manifestPath", Some("Cargo.toml"))?,
     };
     // A revision without the declared rustdoc JSON or manifest (before it was added) has no API.
-    if !cx.input_exists(declared)? {
+    if !cx.subject_exists(declared)? {
         return Ok(projections_extractor_sdk::extraction(
             "api/v0",
             vec![],
@@ -81,12 +81,10 @@ pub fn collect(cx: &Context) -> Result<Value> {
         && definition["inputs"].get("package").is_some()
         && !declares_package(cx, input(definition, "package", None)?)?
     {
-        return Ok(projections_extractor_sdk::extraction(
-            "api/v0",
-            vec![],
-            vec![],
-            Some(serde_json::json!({"ecosystem": "rust"})),
-        ));
+        cx.missing_input(input(definition, "package", None)?);
+        let mut absent = projections_extractor_sdk::extraction("api/v0", vec![], vec![], Some(serde_json::json!({"ecosystem": "rust"})));
+        absent["presence"] = "absent".into();
+        return Ok(absent);
     }
     let documentation = if definition["inputs"].get("rustdocJson").is_some() {
         Documentation {
@@ -364,9 +362,21 @@ mod tests {
         let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
         // A crate a change adds: the workspace is there, the package isn't yet.
         let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "acme-new"}});
-        let extraction = collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
+        let cx = context(&root, definition, false, Arc::clone(&runs));
+        let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
         assert_eq!(extraction["entities"], json!([]));
+        assert_eq!(extraction["presence"], "absent");
+        assert_eq!(extraction["missingInputs"], json!(["acme-new"]));
+        projections_extractor_sdk::normalize_extraction(&extraction).unwrap();
         assert!(runs.lock().unwrap().is_empty());
+        // Without the manifest, the whole crate is absent.
+        let definition = json!({"id": "api", "extractor": ID, "inputs": {"manifestPath": "missing/Cargo.toml"}});
+        let cx = context(&root, definition, false, Arc::clone(&runs));
+        let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
+        assert_eq!(
+            (extraction["presence"].as_str(), extraction["missingInputs"].clone()),
+            (Some("absent"), json!(["missing/Cargo.toml"]))
+        );
         // The package is declared, in either quotes: cargo runs for it.
         fs::create_dir_all(root.join("crates/new")).unwrap();
         fs::write(root.join("crates/new/Cargo.toml"), "[package]\nname = 'acme-new' # added\n").unwrap();

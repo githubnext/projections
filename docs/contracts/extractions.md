@@ -171,9 +171,15 @@ both sides), `present` (present on both sides), or `unknown` when either side
 is. `inferred` is true when either side's presence was inferred. Comparisons
 stay item-level: a subject that's added still shows every item as added.
 
-Built-in extractors will write `presence` on every extraction, so their digests
-change once when they start. In `extraction/v1`, `presence` will be required,
-and the inference will go away.
+Built-in extractors write `presence` on every extraction, both values, so their
+digests changed once when they started. A built-in that describes the whole
+repository (`code-statistics`, `repository-map`, `terraform-modules`,
+`renderer-scenarios`) or a command's output (`command-output`) is always
+`present`. One that discovers its files when its inputs don't name them
+(`prisma-schema`, `rails-routes`, `rails-schema`, `nuget-dependencies`,
+`xcode-modules`, `tetragon-policies`, `github-agentic-workflows`) is `absent`
+when it discovers none, and names the globs it looked for in `missingInputs`. In
+`extraction/v1`, `presence` will be required, and the inference will go away.
 
 ## Volatile data
 

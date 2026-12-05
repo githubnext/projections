@@ -1751,6 +1751,14 @@
       "after": "fixtures/nuget-library-after.json"
     },
     {
+      "id": "python-uv-workspace",
+      "title": "Python uv workspace: a year of releases",
+      "description": "Three projects in a uv workspace, read from uv.lock a year apart. Most packages move up a version, each one modified package; the core adopts pydantic, which brings its own packages, the API drops httpx's HTTP/2 extra, so h2 and its packages leave, newer anyio no longer needs sniffio, and the root swaps tomli for structlog, while pytest still pulls tomli in.",
+      "renderer": "dependencies",
+      "before": "fixtures/python-workspace-2025.json",
+      "after": "fixtures/python-workspace-2026.json"
+    },
+    {
       "id": "bundler-rails-update",
       "title": "Rails 7.1.4 in a Gemfile.lock",
       "description": "A Rails application's Gemfile.lock, read by bundler-dependencies: Rails and its frameworks move up a patch release, each one modified package; Devise, from Git, moves to a new commit at the same version; bootsnap leaves with msgpack, solid_queue arrives with fugit and its gems, and the application is locked for aarch64-linux too.",

@@ -19,10 +19,10 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   node of its own, with a menu to inspect each dependency.
 - `dependencies` is a package dependency graph, left to right from the workspace
   members (`data.workspaceMember`, as `workspace-dependencies` and
-  `cargo-dependencies` write them), NuGet projects and target frameworks, or the
-  `project` entities of `bundler-dependencies`, `go-dependencies` and
-  `mix-dependencies`: what each one pulls in, directly and transitively. It
-  replaces the former list renderer
+  `cargo-dependencies` write them), NuGet projects and target frameworks, Python
+  projects (`python-dependencies`), or the `project` entities of
+  `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: what each
+  one pulls in, directly and transitively. It replaces the former list renderer
   (`@githubnext/projections-renderer-dependencies`), which only repeated the
   flat package list GitHub's dependency review already shows. See
   [Dependency graphs](#dependency-graphs).
@@ -247,4 +247,6 @@ Fixtures: `fixtures/npm-workspace-v{1,2,3}.json` are real extractions of the npm
 workspace revisions in `fixtures/npm-workspace/`, regenerated with
 `node packages/renderers/graph/fixtures/make-dependencies.mjs`;
 `fixtures/nuget-*.json` are synthetic NuGet-shaped extractions written by
-`fixtures/make-nuget.mjs`.
+`fixtures/make-nuget.mjs`; `fixtures/python-workspace-{2025,2026}.json` are real
+extractions of the uv workspace revisions in `fixtures/python-workspace/`,
+regenerated with `node packages/renderers/graph/fixtures/make-python.mjs`.

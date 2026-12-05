@@ -645,6 +645,7 @@
     "manifest": "go-cli/v2/go.mod",
     "module": "github.com/example/ledger"
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

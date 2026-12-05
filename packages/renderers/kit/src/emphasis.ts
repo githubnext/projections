@@ -1,5 +1,5 @@
 import type {ChangeStatus, Entity, Relationship} from '@githubnext/projections-schemas'
-import {type EntityChange, type ScheduledStep, emphasisRise} from '@githubnext/projections-renderer-sdk/presentation'
+import {type EntityChange, type ScheduledStep, diffEmphasis, emphasisRise} from '@githubnext/projections-renderer-sdk/presentation'
 import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
 
@@ -224,5 +224,22 @@ export function stepEmphasis(schedule: readonly ScheduledStep[], progress: numbe
     if (pane && !paneShows(change, pane)) return 0
     const strength = presentedEmphasis(change, highlighting)
     return strength && id !== undefined ? strength * emphasisRise(stepOf.get(id), progress) : strength
+  }
+}
+
+/**
+ * How far each change's sign (`Chip`'s `sign`) has grown in, 0 to 1, on the same clock as `stepEmphasis`: 0 for an
+ * unchanged row and at both endpoints, rising with the change's own step and easing out with the host's endpoint fade
+ * (`diffEmphasis`), so Before and After draw no sign and no room for one. It ignores the host's highlighting, so
+ * turning highlighting off never resizes a chip. In the diff (`'diff'`) every change's sign is whole; a held pane
+ * (`'before'` or `'after'`) draws no signs.
+ */
+export function stepSigns(schedule: readonly ScheduledStep[], progress: number, held?: 'diff' | 'before' | 'after'): EmphasisOf {
+  const stepOf = new Map<string, ScheduledStep>()
+  if (!held) for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
+  const fade = held === 'diff' ? 1 : held ? 0 : diffEmphasis(progress)
+  return (change, id = change.id) => {
+    if (!isChanged(change) || !fade) return 0
+    return id === undefined ? fade : fade * emphasisRise(stepOf.get(id), progress)
   }
 }

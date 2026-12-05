@@ -182,6 +182,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             changes: Vec::new(),
             cache: &Cache::default(),
             concurrency: 1,
+            stop_on_timeouts: false,
             reuse: None,
         },
         &|row| rows.lock().unwrap().push(row),
@@ -487,6 +488,42 @@ fn a_sweep_counts_its_failed_extractions() {
 }
 
 #[test]
+fn only_timeouts_on_consecutive_revisions_run_together() {
+    let run = |revisions: &[usize], index| super::timeouts::consecutive(&revisions.iter().copied().collect(), index);
+    assert_eq!(run(&[0, 1, 2], 2), 3);
+    // Revisions finishing out of order still make a run once the middle one does.
+    assert_eq!(run(&[0, 2, 1], 1), 3);
+    assert_eq!(run(&[0, 2, 4, 6], 4), 1);
+    assert_eq!(run(&[0, 1, 3, 4], 3), 2);
+    assert_eq!(run(&[1], 0), 0, "a revision that didn't time out runs nothing");
+}
+
+#[test]
+fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
+    let timeout = json!({"error": "sh timed out after 300 ms"});
+    let skipped = json!({"error": "Skipped", "skipped": true});
+    // Its before revision timed out while its after revision, finished later, was skipped.
+    let failure = super::timeouts::either(Some(timeout.clone()), Some(skipped.clone()));
+    assert_eq!(
+        (failure["error"].as_str(), failure["skipped"].as_bool()),
+        (Some("sh timed out after 300 ms"), Some(true))
+    );
+    assert_eq!(super::timeouts::either(None, Some(skipped))["skipped"], true);
+    assert!(super::timeouts::either(Some(timeout), None).get("skipped").is_none());
+}
+
+#[test]
+fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
+    let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
+    assert!(super::timeouts::extractor_timed_out(&timeout("/bin/sh")));
+    // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
+    assert!(!super::timeouts::extractor_timed_out(&timeout("git")));
+    assert!(!super::timeouts::extractor_timed_out(&anyhow::anyhow!(
+        "sh exited with exit status: 1"
+    )));
+}
+
+#[test]
 fn a_change_that_only_moves_versions_is_told_apart() {
     let document = |reference: &str, version: &str| {
         json!({"extraction": {"entities": [
@@ -693,6 +730,7 @@ fn counted_sweep(
             changes: changes.to_vec(),
             cache: &Cache::default(),
             concurrency: 2,
+            stop_on_timeouts: false,
             reuse: results,
         },
         &|_| {},

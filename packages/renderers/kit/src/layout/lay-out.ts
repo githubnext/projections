@@ -3,7 +3,7 @@ import type {ElkNode} from 'elkjs/lib/elk-api.js'
 import type {Point} from '../edge-arrows.js'
 import type {LayoutEdge, GraphLayout, GraphLayoutOptions, LayoutNode} from './model.js'
 import {median, rootPadding} from './placement.js'
-import {routeEdges} from './routing.js'
+import {routeEdges, type Redone} from './routing.js'
 import {elkInput} from './elk-input.js'
 import {elkRun} from './elk-run.js'
 import {placeCards, type Plan} from './elk-placement.js'
@@ -12,8 +12,8 @@ import {arrangeBlocks, placeBlocks, routeBlocks} from './block-layout.js'
 import {columnGrid, snapToGrid} from './grid.js'
 
 /**
- * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `enough`, it gives up on
- * routing, returning no layout, once the gap is known to need at least that much more room (`crowding`).
+ * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `redone`, it gives up on
+ * routing, returning no layout, once its crowding says the try is laid out again (see `Redone`).
  */
 export async function layOut(
   nodes: readonly LayoutNode[],
@@ -21,7 +21,7 @@ export async function layOut(
   options: GraphLayoutOptions,
   gap: number,
   given?: Plan,
-  enough?: number,
+  redone?: Redone,
 ): Promise<{layout: GraphLayout | undefined; crowding: number; plan: Plan; alignment: GraphLayout['alignment']}> {
   const input = elkInput(nodes, edges, options)
   const {
@@ -141,7 +141,7 @@ export async function layOut(
       gap,
       grid: Boolean(grid),
     },
-    enough,
+    redone,
   )
   // Routing stopped once the gap was known to be too narrow: there is no layout, only how much wider it must be.
   if (!('routes' in routed)) return {layout: undefined, crowding: routed.crowding, plan, alignment}

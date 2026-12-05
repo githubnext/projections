@@ -881,6 +881,7 @@
     "lockfile": "phoenix-app/v2/mix.lock",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

@@ -32,7 +32,7 @@
         "date": {"description": "The commit's date, ISO 8601.", "type": "string"}
       }
     },
-    "projectionStatus": {"enum": ["ready", "trust", "failed"]},
+    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut"]},
     "projection": {
       "description": "One projection of the sweep, and its tally over the swept changes.",
       "type": "object",
@@ -64,6 +64,18 @@
         },
         "failed": {
           "description": "Changes it failed on.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "timeouts": {
+          "description": "For a `timedOut` projection, the revisions it timed out on.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "skipped": {
+          "description": "For a `timedOut` projection, the revisions the sweep skipped once it stopped.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
@@ -106,7 +118,16 @@
           "const": true
         },
         "error": {"type": "string"},
-        "stderr": {"description": "The end of a failed extractor's stderr.", "type": "string"}
+        "reason": {
+          "description": "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
+          "type": "string"
+        },
+        "stderr": {"description": "The end of a failed extractor's stderr.", "type": "string"},
+        "skipped": {
+          "description": "Failed because a revision it compares was skipped once its projection timed out 3 times in a row.",
+          "type": "boolean",
+          "const": true
+        }
       }
     },
     "notSwept": {

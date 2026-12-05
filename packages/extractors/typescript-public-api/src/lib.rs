@@ -33,7 +33,12 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 
 pub fn collect(cx: &Context) -> Result<Value> {
     match projections_extractor_typescript_support::present_inputs(cx)? {
-        Some(request) => projections_extractor_typescript_support::node_helper_with(cx, &request),
+        // Present, also when the definition declares no paths and the helper finds the project.
+        Some(request) => {
+            let mut extraction = projections_extractor_typescript_support::node_helper_with(cx, &request)?;
+            extraction["presence"] = json!("present");
+            Ok(extraction)
+        }
         // A revision without the declared configuration or entrypoints (before they were added) has no API.
         None => Ok(projections_extractor_sdk::extraction(
             "api/v0",

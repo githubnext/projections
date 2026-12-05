@@ -100,6 +100,13 @@ nested modules are its own business), and otherwise one definition per module.
 
 - [`graph`](../renderers/graph.md): draws this graph with its `dependencies`
   presentation.
+- [`workspace-dependencies`](workspace-dependencies.md),
+  [`cargo-dependencies`](cargo-dependencies.md),
+  [`nuget-dependencies`](nuget-dependencies.md),
+  [`python-dependencies`](python-dependencies.md),
+  [`bundler-dependencies`](bundler-dependencies.md) and
+  [`mix-dependencies`](mix-dependencies.md): the same dependency graph for other
+  ecosystems.
 - [`go-public-api`](go-public-api.md): the module's exported API.
 
 ## How it works

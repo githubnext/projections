@@ -215,6 +215,22 @@ fn a_subject_none_of_whose_anchors_exists_is_absent() {
 }
 
 #[test]
+fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_it_uses_none() {
+    let (root, _) = repository();
+    let cx = checkout(root.path());
+    let files = cx.files().unwrap().to_vec();
+    assert!(cx.subject_matches_any(&["./src/*.json", "**/*.yaml"], &files).unwrap());
+    let present = cx.finish(empty()).unwrap();
+    assert_eq!(present["presence"], "present");
+    assert!(present.get("missingInputs").is_none());
+    let cx = checkout(root.path());
+    assert!(!cx.subject_matches_any(&["**/*.prisma", "**/*.yaml"], &files).unwrap());
+    let absent = cx.finish(empty()).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert_eq!(absent["missingInputs"], json!(["**/*.prisma", "**/*.yaml"]));
+}
+
+#[test]
 fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
     let (root, _) = repository();
     let cx = checkout(root.path());

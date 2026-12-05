@@ -69,7 +69,8 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
 /// the examined revision has, or `None` when it has none of them (the project
-/// predates them). Each one it lacks is recorded as a missing input.
+/// predates them). They are the anchors of its subject
+/// ([`Context::subject_exists`]); each one it lacks is recorded as a missing input.
 pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     let mut request = cx.request().clone();
     // A definition without inputs (one `explore` proposes) has none to leave out; indexing would add `inputs: null`.
@@ -85,7 +86,7 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
             return Ok(true);
         };
         declared += 1;
-        let exists = cx.input_exists(path)?;
+        let exists = cx.subject_exists(path)?;
         present += usize::from(exists);
         Ok(exists)
     };

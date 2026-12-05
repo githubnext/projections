@@ -25,6 +25,7 @@ mod named;
 mod needs;
 mod nestjs;
 mod openapi;
+mod python;
 mod rust;
 mod scip;
 mod spring;
@@ -201,6 +202,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .or_else(|| go::candidates(descriptor, &matched, &authored))
             .or_else(|| lockfiles::candidates(descriptor, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
+            .or_else(|| python::candidates(descriptor, &matched, &authored))
         {
             specific.extend(found);
             continue;

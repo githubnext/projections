@@ -44,7 +44,7 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
         None => input(d, "manifestPath", Some("Cargo.toml"))?,
     };
     // A revision without the declared metadata or manifest (before it was added) has no packages.
-    if !cx.input_exists(declared)? {
+    if !cx.subject_exists(declared)? {
         return Ok(extraction(
             "graph/v0",
             vec![],

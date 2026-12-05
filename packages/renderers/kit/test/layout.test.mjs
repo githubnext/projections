@@ -874,6 +874,20 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
   // A group's frame may cross the edge while the cards it holds are whole.
   const grouped = [...wide, {x: 40, y: 180, width: 300, height: 100}, {x: 120, y: 200, width: 200, height: 40}]
   assert.equal(contentStart(grouped, bounds, 16)({scale: 1, width: 400, height: 300}).left, 100 - 12 + 16)
+  // Laid out left to right, the top row is a middle column's: the top left corner keeps the first column in view.
+  const columns = [
+    {x: 0, y: 260, width: 100, height: 40},
+    {x: 300, y: 20, width: 100, height: 40},
+    {x: 300, y: 500, width: 100, height: 40},
+  ]
+  assert.equal(contentStart(columns, bounds, 16)({scale: 1, width: 400, height: 300}).left, 300 - 12 + 16, 'left reads the top row')
+  const corner = contentStart(columns, bounds, 16, 12, 'top-left')
+  assert.deepEqual(corner({scale: 0.5, width: 400, height: 300}), {left: 16, top: (20 - 12) * 0.5 + 16})
+  assert.deepEqual(corner({scale: 0}), {left: 0, top: 0})
+  // A view too narrow to reach the top row opens on the first column's top instead of empty canvas above it.
+  assert.deepEqual(corner({scale: 2 / 3, width: 180, height: 120}), {left: 16, top: (260 - 12) * (2 / 3) + 16})
+  // Flush with a host's stage inset, the first column opens that inset from the view's left edge.
+  assert.equal(contentStart(columns, bounds, {x: 8, y: 16}, 12, 'top-left', 8)({scale: 0.5, width: 300}).left, 0)
 })
 
 test("content flush with a host's stage inset fits apart across and down, opens on its column and is capped as the host asks", async () => {
@@ -1330,4 +1344,72 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
     plain,
     /<button[^>]*><span class="pk-entity-card-top"><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title">a<\/span><\/span><\/span><\/span><\/button>/u,
   )
+})
+
+test('by depth, every card takes the layer of its longest chain from a source, wherever a shorter route would put it', async () => {
+  // `w` follows only the source but leads to the chain's end: kept short, its relationships would put it beside `c`.
+  const nodes = ['s', 'a', 'b', 'c', 'w', 't', 'u'].map(id => ({id, kind: 'job'}))
+  const edges = [
+    ['s', 'a'],
+    ['a', 'b'],
+    ['b', 'c'],
+    ['c', 't'],
+    ['c', 'u'],
+    ['s', 'w'],
+    ['w', 't'],
+    ['w', 'u'],
+  ].map(([from, to]) => ({id: `${from}>${to}`, from, to, kind: 'needs'}))
+  for (const [orientation, flow] of [
+    ['horizontal', 'x'],
+    ['vertical', 'y'],
+  ]) {
+    const short = await layoutGraph(nodes, edges, {orientation})
+    assert.ok(short.points.get('w')[flow] > short.points.get('a')[flow], `${orientation}: by default w sits after a`)
+    const deep = await layoutGraph(nodes, edges, {orientation, layering: 'depth'})
+    assert.equal(deep.points.get('w')[flow], deep.points.get('a')[flow], `${orientation}: by depth w shares a's layer`)
+    for (const [id, previous] of [
+      ['b', 'a'],
+      ['c', 'b'],
+      ['t', 'c'],
+    ]) {
+      assert.ok(deep.points.get(id)[flow] > deep.points.get(previous)[flow], `${orientation}: ${id} after ${previous}`)
+    }
+    // Laid out again from its own places, a depth layout keeps its layers.
+    const hinted = await layoutGraph(nodes, edges, {orientation, layering: 'depth', hints: deep.points})
+    assert.equal(hinted.points.get('w')[flow], hinted.points.get('a')[flow])
+  }
+  // A shared-prerequisite stage (a and b each before c and d) would route through a junction of its own layer, putting
+  // c and d a stage after f; by depth there are none, and c, d and f share a layer.
+  const shared = ['s', 'a', 'b', 'e', 'c', 'd', 'f'].map(id => ({id, kind: 'job'}))
+  const links = [
+    ['s', 'a'],
+    ['s', 'b'],
+    ['s', 'e'],
+    ['a', 'c'],
+    ['a', 'd'],
+    ['b', 'c'],
+    ['b', 'd'],
+    ['e', 'f'],
+  ].map(([from, to]) => ({id: `${from}>${to}`, from, to, kind: 'precedes'}))
+  assert.ok((await layoutGraph(shared, links, {junctions: true})).junctions.length, 'the stage has a junction by default')
+  const staged = await layoutGraph(shared, links, {orientation: 'horizontal', layering: 'depth', junctions: true})
+  assert.deepEqual(staged.junctions, [])
+  assert.deepEqual(
+    ['c', 'd'].map(id => staged.points.get(id).x),
+    [staged.points.get('f').x, staged.points.get('f').x],
+  )
+  // Cards with no relationships are sources: by depth, all in the first layer, alone or beside the rest.
+  const loose = ['p', 'q', 'r', 'v', 'x'].map(id => ({id, kind: 'job'}))
+  for (const [cards, relationships] of [
+    [loose, []],
+    [[...nodes, ...loose], edges],
+  ]) {
+    const placed = await layoutGraph(cards, relationships, {orientation: 'horizontal', layering: 'depth'})
+    const first = Math.min(...cards.map(card => placed.points.get(card.id).x - placed.sizes.get(card.id).width / 2))
+    for (const card of loose) {
+      assert.equal(placed.points.get(card.id).x - placed.sizes.get(card.id).width / 2, first, `${card.id} starts the first layer`)
+    }
+  }
+  const grid = await layoutGraph(loose, [], {orientation: 'horizontal'})
+  assert.ok(new Set(loose.map(card => Math.round(grid.points.get(card.id).x))).size > 1, 'by default they form a grid')
 })

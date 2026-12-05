@@ -87,8 +87,11 @@ export const SweepChangeSchema = define(
   }),
 )
 
-/** Whether a projection could be swept: `ready`, skipped because it needs `--trust`, or failed to prepare. */
-export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed']))
+/**
+ * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, or `timedOut`:
+ * its extraction timed out on 3 consecutive revisions, so the sweep skipped the rest.
+ */
+export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed', 'timedOut']))
 
 /**
  * The JSON Schema of one swept projection, `cli/sweep#/$defs/projection`: its status and, once ready, its tally over
@@ -111,6 +114,10 @@ export const SweepProjectionSchema = define(
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
       versionOnly: Type.Optional(annotated(Count, {description: 'Changes where only version strings moved.'})),
       failed: Type.Optional(annotated(Count, {description: 'Changes it failed on.'})),
+      timeouts: Type.Optional(annotated(Count, {description: 'For a `timedOut` projection, the revisions it timed out on.'})),
+      skipped: Type.Optional(
+        annotated(Count, {description: 'For a `timedOut` projection, the revisions the sweep skipped once it stopped.'}),
+      ),
       touched: Type.Optional(
         annotated(Count, {
           description:
@@ -143,7 +150,18 @@ export const SweepCellSchema = define(
         Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
       ),
       error: Type.Optional(Type.String()),
+      reason: Type.Optional(
+        Type.String({
+          description:
+            "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
+        }),
+      ),
       stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
+      skipped: Type.Optional(
+        Type.Literal(true, {
+          description: 'Failed because a revision it compares was skipped once its projection timed out 3 times in a row.',
+        }),
+      ),
     },
     {description: 'One projection on one change: its comparison counts, or why it failed.'},
   ),

@@ -44,6 +44,7 @@ Built-in extractors that use it by default:
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
+| [`python-dependencies`](../extractors/python-dependencies.md)               | `dependencies`         |
 | [`bundler-dependencies`](../extractors/bundler-dependencies.md)             | `dependencies`         |
 | [`go-dependencies`](../extractors/go-dependencies.md)                       | `dependencies`         |
 | [`mix-dependencies`](../extractors/mix-dependencies.md)                     | `dependencies`         |
@@ -419,6 +420,7 @@ inside the `invoicing` module along with its new dependencies.
   [`workspace-dependencies`](../extractors/workspace-dependencies.md),
   [`cargo-dependencies`](../extractors/cargo-dependencies.md),
   [`nuget-dependencies`](../extractors/nuget-dependencies.md),
+  [`python-dependencies`](../extractors/python-dependencies.md),
   [`bundler-dependencies`](../extractors/bundler-dependencies.md),
   [`go-dependencies`](../extractors/go-dependencies.md) and
   [`mix-dependencies`](../extractors/mix-dependencies.md) (`dependencies`);

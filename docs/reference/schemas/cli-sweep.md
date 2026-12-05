@@ -36,7 +36,7 @@ No other properties are allowed.
 
 ### `projectionStatus`
 
-Type: `"ready"` or `"trust"` or `"failed"`.
+Type: `"ready"` or `"trust"` or `"failed"` or `"timedOut"`.
 
 ### `projection`
 
@@ -52,6 +52,8 @@ One projection of the sweep, and its tally over the swept changes.
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only version strings moved. At least 0. At most 9007199254740991. |
 | `failed` | integer |  | Changes it failed on. At least 0. At most 9007199254740991. |
+| `timeouts` | integer |  | For a `timedOut` projection, the revisions it timed out on. At least 0. At most 9007199254740991. |
+| `skipped` | integer |  | For a `timedOut` projection, the revisions the sweep skipped once it stopped. At least 0. At most 9007199254740991. |
 | `touched` | integer |  | For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files. At least 0. At most 9007199254740991. |
 
 No other properties are allowed.
@@ -76,7 +78,9 @@ One projection on one change: its comparison counts, or why it failed.
 | `items` | integer |  | The items the comparison's picture draws: those of either side, each once. At least 0. At most 9007199254740991. |
 | `versionOnly` | `true` |  | Changed, but only version strings moved (a dependency or action bump). |
 | `error` | string |  |  |
+| `reason` | string |  | Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit. |
 | `stderr` | string |  | The end of a failed extractor's stderr. |
+| `skipped` | `true` |  | Failed because a revision it compares was skipped once its projection timed out 3 times in a row. |
 
 No other properties are allowed.
 

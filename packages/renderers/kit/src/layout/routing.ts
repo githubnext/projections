@@ -11,32 +11,49 @@ import {unhide} from './routing/unhide.js'
 import {routingWork} from './routing-work.js'
 
 /**
+ * When a try at a layer gap is certain to be laid out again, wider (see `layOutFitting`), so its routes would never be
+ * used. Crowding only grows, and only while runs are separated, so routing stops at the first of these it meets.
+ */
+export interface Redone {
+  /** Crowding at which the next try's gap is the widest, whatever the rest of routing finds. */
+  widest: number
+  /** Crowding above which the try is redone; it is final once runs are separated the last time. */
+  above: number
+}
+
+/**
  * Every relationship's route, drawn as one S between its cards' ports
  * (`sBend`) wherever that S passes clear of every other card, and otherwise
  * along ELK's orthogonal course around them, one S per jog (`smoothRoute`).
  * A card's outgoing relationships share one port, the middle of its out face,
  * so they leave together and part as they turn. Its incoming relationships
  * get ports spread over its in face in the order they approach, so routes
- * converging on one card never cross. With `enough`, routing stops as soon as
- * the gap is known to be that much too narrow (see `crowding`), returning no routes.
+ * converging on one card never cross. With `redone`, routing stops, returning
+ * no routes, as soon as its crowding (see `crowding`) says the try is laid out again.
  */
 export function routeEdges(
   input: RoutingInput,
-  enough = Infinity,
+  redone?: Redone,
 ): {routes: Map<string, Spline>; ports: Map<string, RoutePorts>; crowding: number} | {crowding: number} {
   const ctx = routingContext(input)
   // First where each route leaves its source, then where it enters the gap above the target.
   for (const [target, list] of ctx.incoming) assign(ctx, target, byLeaving(ctx, list))
   for (const list of ctx.segments.values()) for (const segment of list) build(ctx, segment)
   separateRuns(ctx)
-  // Crowding only grows: once it is `enough`, the layout is done again with a wider gap, and these routes are not used.
-  if (ctx.crowding >= enough) {
+  // Crowding only grows: once it reaches the widest gap's, the next try is at that gap whatever happens next.
+  if (redone && ctx.crowding >= redone.widest) {
     routingWork.stopped++
     return {crowding: ctx.crowding}
   }
   untangleConverging(ctx)
   // Turns moved to keep converging routes apart may now lie on another gap's runs: separate them again.
   separateRuns(ctx)
+  // Crowding is final now: the passes after this still move runs, but only `separateRuns` raises crowding. A try it
+  // redoes needn't swap trunks or unhide routes.
+  if (redone && ctx.crowding > redone.above) {
+    routingWork.stopped++
+    return {crowding: ctx.crowding}
+  }
   // Last, two direct routes into one card that still cross change places with their trunks.
   swapCrossingTrunks(ctx)
   // And where two routes drawn differently still run on one course, one moves off it.

@@ -45,7 +45,8 @@ fn context(root: &Path, inputs: Value) -> Context {
 }
 
 fn extract(lockfile: &str) -> Value {
-    collect(&context(fixtures().path(), json!({"lockfile": lockfile}))).unwrap()
+    let fixtures = fixtures();
+    testing::extract(&context(fixtures.path(), json!({"lockfile": lockfile})), collect).unwrap()
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -168,7 +169,7 @@ fn a_gem_library_locks_its_own_gemspec_and_its_development_dependencies() {
         "PATH\n  remote: .\n  specs:\n    ledger (2.0.0)\n      bigdecimal (~> 3.1)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    bigdecimal (3.1.8)\n    minitest (5.24.0)\n    stray (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  ledger!\n  minitest (~> 5.0)\n\nBUNDLED WITH\n   2.5.18\n",
     )
     .unwrap();
-    let extraction = collect(&context(root, json!({}))).unwrap();
+    let extraction = testing::extract(&context(root, json!({})), collect).unwrap();
     assert_eq!(entity(&extraction, "project-root")["label"], "gems.rb");
     assert_eq!(entity(&extraction, "package:ledger")["data"]["workspaceMember"], true);
     assert!(edge(&extraction, "package:ledger", "package:bigdecimal").is_some());
@@ -186,7 +187,7 @@ fn a_revision_without_the_lockfile_is_absent() {
     let root = directory.path();
     fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\n").unwrap();
     let cx = context(root, json!({}));
-    let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
+    let extraction = testing::extract(&cx, collect).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["Gemfile.lock"]));
     assert_eq!(extraction["entities"], json!([]));

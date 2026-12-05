@@ -4,7 +4,7 @@ import {useLayoutEffect, type RefObject} from 'react'
  * How much the transforms around `element` scale it as drawn: 1 unless a page scales the stage (a picture of it, or a
  * stage drawn larger than its room and shown smaller). The product of each ancestor's `transform` and `scale`.
  */
-function drawnScale(element: HTMLElement): number {
+export function drawnScale(element: HTMLElement): number {
   let scale = 1
   for (let above = element.parentElement; above; above = above.parentElement) {
     const style = getComputedStyle(above)
@@ -21,9 +21,9 @@ function drawnScale(element: HTMLElement): number {
  * Keeps an element the stage floats over its frames (the utility bar, a pane chip) on whole pixels: a stage that rests
  * at a fractional offset in its page (under a host's header), a centred bar, or a sticky one the page scrolls under,
  * would otherwise draw its edges between pixels. It nudges the element by the fraction (`translate`), measured again as
- * it, its parent or the page resizes, and as the page scrolls. Under a page's transform that scales the stage, a CSS
- * pixel isn't a screen pixel and the element's box as drawn isn't its box as laid out, so there are no whole pixels to
- * keep it on: it is left as laid out.
+ * it, its parent or the page resizes, as the page scrolls, and as fonts finish loading. Under a page's transform that
+ * scales the stage, a CSS pixel isn't a screen pixel and the element's box as drawn isn't its box as laid out, so there
+ * are no whole pixels to keep it on: it is left as laid out.
  */
 export function useWholePixels(ref: RefObject<HTMLElement | null>, {width: round = false}: {width?: boolean} = {}): void {
   useLayoutEffect(() => {
@@ -58,10 +58,16 @@ export function useWholePixels(ref: RefObject<HTMLElement | null>, {width: round
     if (round) text.observe(element, {subtree: true, childList: true, characterData: true})
     const view = element.ownerDocument.defaultView
     view?.addEventListener('scroll', align, {capture: true, passive: true})
+    // A face that loads after the element was measured changes its text's width but not its fixed box, which no observer
+    // reports: measured again once fonts finish loading.
+    const fonts = element.ownerDocument.fonts as FontFaceSet | undefined
+    fonts?.addEventListener('loadingdone', align)
+    void fonts?.ready.then(align)
     return () => {
       observer.disconnect()
       text.disconnect()
       view?.removeEventListener('scroll', align, {capture: true})
+      fonts?.removeEventListener('loadingdone', align)
     }
   }, [ref, round])
 }

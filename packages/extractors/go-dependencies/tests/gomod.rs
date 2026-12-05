@@ -48,7 +48,8 @@ fn context(root: &Path, inputs: Value) -> Context {
 }
 
 fn extract(module: &str) -> Value {
-    collect(&context(fixtures().path(), json!({"module": module}))).unwrap()
+    let fixtures = fixtures();
+    testing::extract(&context(fixtures.path(), json!({"module": module})), collect).unwrap()
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> Option<&'a Value> {
@@ -133,7 +134,7 @@ fn an_update_within_a_module_path_is_one_modified_package_and_a_new_major_path_a
 fn a_revision_without_the_module_is_absent() {
     let fixtures = fixtures();
     let cx = context(fixtures.path(), json!({"module": "go-cli/v3"}));
-    let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
+    let extraction = testing::extract(&cx, collect).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["go-cli/v3/go.mod"]));
 }

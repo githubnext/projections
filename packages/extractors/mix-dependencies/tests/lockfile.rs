@@ -24,7 +24,7 @@ fn context(root: &str) -> Context {
 }
 
 fn extract(root: &str) -> Value {
-    collect(&context(root)).unwrap()
+    testing::extract(&context(root), collect).unwrap()
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> Option<&'a Value> {
@@ -122,7 +122,7 @@ fn an_umbrellas_applications_are_projects_and_depend_on_each_other() {
 #[test]
 fn a_revision_without_the_project_is_absent() {
     let cx = context("phoenix-app/v3");
-    let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
+    let extraction = testing::extract(&cx, collect).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["phoenix-app/v3/mix.exs"]));
 }
@@ -144,7 +144,7 @@ fn a_path_dependency_wins_over_a_stale_lock_entry_of_its_name() {
     .unwrap();
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "mix", "extractor": "mix-dependencies", "inputs": {}});
-    let extraction = collect(&testing::context(root, definition).with_files(files)).unwrap();
+    let extraction = testing::extract(&testing::context(root, definition).with_files(files), collect).unwrap();
     assert_eq!(
         entity(&extraction, "package:shared").unwrap()["data"],
         json!({"source": "../shared"})

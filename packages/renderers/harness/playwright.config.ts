@@ -35,7 +35,7 @@ export default defineConfig({
   outputDir: './test-results',
   projects: [
     {name: 'chromium-desktop', use: {...devices['Desktop Chrome']}},
-    // WebKit on Apple silicon retries a test once, for its Wasm tier-up crash alone (webkit-wasm in the testing package).
+    // WebKit on Apple silicon retries a failed test once, for its Wasm tier-up bug (webkit-wasm in the testing package).
     {name: 'webkit-desktop', retries: webkitWasmRetries, use: {...devices['Desktop Safari'], ...webkitTrace}},
     {name: 'chromium-mobile', use: {...devices['Pixel 7']}},
     {name: 'webkit-mobile', retries: webkitWasmRetries, use: {...devices['iPhone 13'], ...webkitTrace}},

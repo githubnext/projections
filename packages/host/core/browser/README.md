@@ -61,9 +61,12 @@ The browser suite runs on Chromium and WebKit, desktop and mobile. It checks:
   the one/two-row hysteresis, and mode icons distinct from the playback icons.
 - Renderer controls, host settings and definition defaults.
 - Core-only usage (`core.spec.ts`; the core-only story takes `fill`, `mode`
-  (`animated` or `swipe`) and `paneLabels` (`chips` or `hidden`)), pane bands
-  and chips (`pane-labels.spec.ts`), and no style leakage in either direction
-  for an embedded default UI (`embed.spec.ts`).
+  (`animated` or `swipe`), `paneLabels` (`chips` or `hidden`) and `labels`
+  (`revisions`, a commit and its subject on each side, or `sides`)), pane bands
+  and chips (`pane-labels.spec.ts`: each chip's side at its outer edge, its
+  parts evenly apart and its rule on whole pixels, at 1440, 768 and 390px), and
+  no style leakage in either direction for an embedded default UI
+  (`embed.spec.ts`).
 - The headless fit plan's interaction lifecycle (`fit-plan.spec.ts`, on the Fit
   plan story, which takes `lock`): focus following a control a new plan remounts
   or moves into an overflow, and no replanning between a press and its click.

@@ -25,6 +25,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`swift-package-dependencies`](extractors/swift-package-dependencies.md) | Swift package products, targets, target dependencies and package dependencies with Package.resolved versions. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`xcode-modules`](extractors/xcode-modules.md) | Xcode targets with their module names, target and package product dependencies, and the modules their Swift sources import. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`nuget-dependencies`](extractors/nuget-dependencies.md) | Resolved NuGet project.assets.json graph. | `graph/v0` | [`dependencies`](renderers/graph.md) |
+| [`python-dependencies`](extractors/python-dependencies.md) | Python projects and the packages uv.lock, poetry.lock, pdm.lock or pinned requirements files resolve for them. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`bundler-dependencies`](extractors/bundler-dependencies.md) | The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`go-dependencies`](extractors/go-dependencies.md) | The modules a go.mod requires, direct or indirect, with their versions, replacements and exclusions. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`mix-dependencies`](extractors/mix-dependencies.md) | The Hex and Git packages a mix.lock locks, what each depends on and which each mix.exs declares. | `graph/v0` | [`dependencies`](renderers/graph.md) |

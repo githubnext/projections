@@ -104,6 +104,13 @@ root has none.
 
 - [`graph`](../renderers/graph.md): draws this graph with its `dependencies`
   presentation.
+- [`workspace-dependencies`](workspace-dependencies.md),
+  [`cargo-dependencies`](cargo-dependencies.md),
+  [`nuget-dependencies`](nuget-dependencies.md),
+  [`python-dependencies`](python-dependencies.md),
+  [`bundler-dependencies`](bundler-dependencies.md) and
+  [`go-dependencies`](go-dependencies.md): the same dependency graph for other
+  ecosystems.
 
 ## How it works
 

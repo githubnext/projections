@@ -26,6 +26,7 @@ pub mod results;
 mod reuse;
 mod run;
 pub mod signal;
+mod timeouts;
 mod titles;
 mod window;
 
@@ -37,6 +38,7 @@ pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
 pub use run::run;
+pub use timeouts::{keep_row, warn_timed_out};
 pub use window::{shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
@@ -47,6 +49,9 @@ pub const MAX_LAST: usize = 100;
 pub const DEFAULT_CONCURRENCY: usize = 2;
 /// Cached extractions kept at most; the oldest are dropped first.
 const MAX_CACHED: usize = 2000;
+/// Consecutive revisions a projection's extraction may time out on before a
+/// sweep that stops on timeouts skips its remaining revisions.
+pub const CONSECUTIVE_TIMEOUTS: usize = 3;
 
 /// One change to sweep: a revision compared with the one before it.
 #[derive(Clone, Debug)]
@@ -238,6 +243,10 @@ pub struct Request<'a> {
     pub changes: Vec<Change>,
     pub cache: &'a Cache,
     pub concurrency: usize,
+    /// Skip a projection's remaining revisions once its extraction has timed
+    /// out on [`CONSECUTIVE_TIMEOUTS`] consecutive ones, and report its row
+    /// again, as `timedOut`, when the sweep ends.
+    pub stop_on_timeouts: bool,
     /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
     pub reuse: Option<&'a Results>,
 }
@@ -262,7 +271,11 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
     for (row, tally) in &ranked {
         let id = row["projection"].as_str().unwrap_or_default();
         let Some(tally) = tally else {
-            let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
+            let outcome = match row["status"].as_str() {
+                Some("failed") => "failed",
+                Some("timedOut") => "timed out",
+                _ => "skipped",
+            };
             text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));
             continue;
         };

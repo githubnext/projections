@@ -29,7 +29,8 @@ needs no Ruby, and reads any revision in history.
 
 It covers Bundler only. For Node use
 [`workspace-dependencies`](workspace-dependencies.md), for Rust
-[`cargo-dependencies`](cargo-dependencies.md), for Elixir
+[`cargo-dependencies`](cargo-dependencies.md), for Python
+[`python-dependencies`](python-dependencies.md), for Elixir
 [`mix-dependencies`](mix-dependencies.md), for Go
 [`go-dependencies`](go-dependencies.md), and for .NET
 [`nuget-dependencies`](nuget-dependencies.md).
@@ -109,6 +110,13 @@ root has none.
 
 - [`graph`](../renderers/graph.md): draws this graph with its `dependencies`
   presentation.
+- [`workspace-dependencies`](workspace-dependencies.md),
+  [`cargo-dependencies`](cargo-dependencies.md),
+  [`nuget-dependencies`](nuget-dependencies.md),
+  [`python-dependencies`](python-dependencies.md),
+  [`go-dependencies`](go-dependencies.md) and
+  [`mix-dependencies`](mix-dependencies.md): the same dependency graph for other
+  ecosystems.
 - [`rails-schema`](rails-schema.md) and [`rails-routes`](rails-routes.md): a
   Rails application's database schema and routes.
 

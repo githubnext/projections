@@ -194,6 +194,7 @@
     "packageManager": "npm",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

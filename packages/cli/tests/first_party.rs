@@ -73,6 +73,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &root.join("swift-api"),
     );
     copy(&fixtures("nuget-dependencies"), &root.join("nuget"));
+    copy(&fixtures("python-dependencies").join("uv-workspace"), &root.join("python"));
     copy(
         &fixtures("bundler-dependencies").join("rails-app/v2/Gemfile.lock.fixture"),
         &root.join("bundler/Gemfile.lock"),
@@ -144,6 +145,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("openrewrite-data-tables", json!({"tables": "openrewrite"})),
         ("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})),
         ("nuget-dependencies", json!({"assetsPaths": ["nuget/nuget/project.assets.json"]})),
+        ("python-dependencies", json!({"root": "python"})),
         ("bundler-dependencies", json!({"lockfile": "bundler/Gemfile.lock"})),
         ("go-dependencies", json!({"module": "go"})),
         ("mix-dependencies", json!({"root": "mix"})),

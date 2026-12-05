@@ -172,11 +172,13 @@ pub fn default_timeout_ms(id: &str) -> Option<u64> {
 }
 
 /// The input of the built-in extractor `id` that names one detected file, when
-/// it reads one file of several the repository may hold (a workflow): explore
-/// then proposes it once per file, with that input set.
+/// it reads one file of several the repository may hold (a workflow, a
+/// committed SCIP index): explore then proposes it once per file, with that
+/// input set.
 pub fn per_file_input(id: &str) -> Option<&'static str> {
     match id {
         "github-actions-jobs" => Some("workflowPath"),
+        "scip-file-references" => Some("index"),
         _ => None,
     }
 }

@@ -28,9 +28,10 @@ JavaScript, Rust, Go, Python, Java and other JVM languages, C and C++, Ruby,
 .NET).
 
 Running an indexer executes project tooling, so it requires `--trust`; reading a
-pre-generated index already in the revision does not. This extractor works at
-the file level—for package-level graphs, see
-[`workspace-dependencies`](workspace-dependencies.md) or
+pre-generated index already in the revision does not. `projections explore`
+proposes it once for each `.scip` index the repository tracks, reading that
+index (`index`). This extractor works at the file level—for package-level
+graphs, see [`workspace-dependencies`](workspace-dependencies.md) or
 [`cargo-dependencies`](cargo-dependencies.md), and for package exports, see
 [`typescript-public-api`](typescript-public-api.md) and its sibling API
 extractors.

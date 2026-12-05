@@ -12,6 +12,7 @@ use std::path::Path;
 pub(crate) use typescript::tsconfig::jsonc;
 
 mod authored;
+mod azure;
 mod django;
 mod dotnet;
 mod efcore;
@@ -189,9 +190,20 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             "examples": matched.iter().take(EXAMPLES).map(|(_, file)| file).collect::<Vec<_>>(),
         });
         let mut definition = descriptor["template"].clone();
-        spring::name_project(&mut definition, id, root, &files, &matched);
         rust::locate_workspace(&mut definition, id, root, &files);
-        let needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        // Inputs only the project's own files can name, in place of the template's placeholders, or the
+        // configuration the proposal needs when they can't.
+        let configuration = [
+            spring::prepare(&mut definition, id, root, &files, &matched),
+            django::prepare(&mut definition, id, root, &files),
+            terraform::prepare(&mut definition, id, root, &files),
+            azure::prepare(&mut definition, id, root, &matched),
+        ]
+        .concat();
+        if !configuration.is_empty() {
+            needs.get_or_insert_with(Vec::new).extend(configuration);
+        }
         if generic(&patterns) && !marked.is_empty() {
             basis["skipped"] = json!(marked.len());
             if descriptor["inputs"].get("exclude").is_some() && !exclusions.is_empty() {
@@ -390,6 +402,23 @@ mod tests {
         assert!(ignored(".github/projections/map/renderer/tsconfig.json"));
         assert!(!ignored("infra/main.tf"));
         assert!(!ignored("contest/main.tf"));
+    }
+
+    #[test]
+    fn a_committed_scip_index_is_proposed_to_be_read_not_indexed_again() {
+        let catalog = extractors::catalog();
+        let descriptor = catalog["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|descriptor| descriptor["id"] == "scip-file-references")
+            .unwrap();
+        let input = extractors::per_file_input("scip-file-references").unwrap();
+        let index = "build/index.scip".to_owned();
+        let found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        assert_eq!(found[0]["id"], "scip-file-references-index");
+        assert_eq!(found[0]["definition"]["inputs"], json!({"index": "build/index.scip"}));
+        assert_eq!(found[0]["requiresTrust"], false);
     }
 
     #[test]

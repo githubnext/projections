@@ -145,7 +145,7 @@ enum Commands {
     #[command(name = "__python-path", hide = true)]
     PythonPath,
     /// Print the file custom extractors run with `node` preload (`node --require`)
-    /// to import `@githubnext/projections/extractor`, to run one by hand
+    /// to import `@githubnext/projections-sdk/extractor`, to run one by hand
     #[command(name = "__node-require", hide = true)]
     NodeRequire,
     /// Print the command line as JSON, for the generated CLI reference

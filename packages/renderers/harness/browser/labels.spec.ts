@@ -42,17 +42,27 @@ test("a label's box is its line height, or whole pixels when it wraps, in every 
     })
     await stage.measure('settle')
     if (key === 'wrapped') {
-      // Labels that wrap, in the theme's fonts and others, at the type scale's sizes and an inset.
+      // Labels that wrap, in the theme's fonts and others, at the type scale's sizes and an inset, with and without an
+      // identifier in their text (code in the monospace font, a pixel smaller, whose own metrics mustn't grow a line).
       await stage.frame.locator('.pk').evaluate(root => {
         const fixture = document.createElement('div')
         for (const family of ['inherit', 'var(--projections-font-family-mono)', 'Georgia, serif']) {
           for (const size of ['xs', 'sm', 'md', 'lg']) {
             for (const inset of [0, 2]) {
-              const label = document.createElement('span')
-              label.className = 'pk-label'
-              label.style.cssText = `display:block;width:90px;line-height:1.5;font-family:${family};font-size:var(--projections-font-size-${size});--pk-label-inset:${inset}px`
-              label.textContent = 'Eb cd ef gh ij kl mn op qr st uv'
-              fixture.append(label)
+              for (const identifier of [false, true]) {
+                const label = document.createElement('span')
+                label.className = 'pk-label'
+                label.style.cssText = `display:block;width:90px;line-height:1.5;font-family:${family};font-size:var(--projections-font-size-${size});--pk-label-inset:${inset}px`
+                label.textContent = 'Eb cd ef gh ij kl mn op qr st uv'
+                if (identifier) {
+                  const code = document.createElement('code')
+                  code.className = 'pk-code'
+                  code.dataset.projectionsIdentifier = ''
+                  code.textContent = 'app.kubernetes.io/part-of'
+                  label.append(' ', code)
+                }
+                fixture.append(label)
+              }
             }
           }
         }

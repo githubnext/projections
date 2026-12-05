@@ -474,15 +474,15 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections/extractor` (nothing to
-install; install the `@githubnext/projections` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
+install; install the `@githubnext/projections-sdk` package only for its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
 `missingInputs`:
 
 ```js
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 result({entities: {'service:payments': {kind: 'service', label: 'Payments'}}})
 ```
@@ -542,7 +542,7 @@ In other languages, write the JSON above.
   a model upgrade should count, the pinned model ID (`model`, verbatim). Never
   seeds, timestamps or credentials. Equal bases make a rewording unchanged;
   a moved part makes the item modified, saying which part. In JavaScript,
-  `basis()` and `generations()` from `@githubnext/projections/extractor` hash
+  `basis()` and `generations()` from `@githubnext/projections-sdk/extractor` hash
   the basis and reuse the generation store's text for an equal one, so reruns
   are identical. Such an extractor needs `execution.network`, its credential
   variables in `execution.environment`, `--trust`, and `environmental`
@@ -577,9 +577,9 @@ view, with a notice.
 ## Custom renderer
 
 A custom renderer is web development: an npm package in `<id>/renderer/`
-written in TypeScript and React with one dependency, `@githubnext/projections`.
+written in TypeScript and React with one dependency, `@githubnext/projections-sdk`.
 Build on the renderer kit (the shell, comparison model, step timeline, layout
-and status components the built-in renderers use): `@githubnext/projections/kit`
+and status components the built-in renderers use): `@githubnext/projections-sdk/kit`
 is its framework-free half, `/kit/react` its React components and hooks, and
 `/kit/react.css` their styles. Use it rather than your own markup and CSS: the
 kit already meets the checks the host holds every renderer to. The starter has
@@ -601,12 +601,12 @@ token, and name the token to use. `/renderer` is the host protocol client
 underneath it (`/renderer/react` its React hooks), `/vite` the build,
 `/testing` the checks and `/schemas` the document types. It needs Node and npm,
 like any front end. (npm 11 may warn that esbuild's install script isn't covered by
-`allowScripts`; the build doesn't need it.) `@githubnext/projections` isn't on
+`allowScripts`; the build doesn't need it.) `@githubnext/projections-sdk` isn't on
 npm yet: `package.json` depends on the tarball attached to the CLI's GitHub
 release, by URL, at `projections --version`; keep the two at one version
 (`projections doctor` warns when they differ). If `npm install` can't download
 it, the person can build it from a Git submodule
-([Install @githubnext/projections](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections));
+([Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk));
 never replace it with a `file:` link to a package directory.
 
 **Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:

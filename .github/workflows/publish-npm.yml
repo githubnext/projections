@@ -1,6 +1,6 @@
 name: Publish npm package
 # A dist post-announce job (post-announce-jobs in dist-workspace.toml): once a release is announced, publishes
-# @githubnext/projections (packages/sdk/) to npm at the release's version, with provenance. The package's version is the
+# @githubnext/projections-sdk (packages/sdk/) to npm at the release's version, with provenance. The package's version is the
 # CLI's: a release whose tag, Cargo.toml and packages/sdk/package.json disagree publishes nothing. Run it by hand to publish
 # a release again; a version already on npm is left as it is.
 #
@@ -116,8 +116,8 @@ jobs:
             exit 1
           fi
           registry=https://registry.npmjs.org/
-          if npm view "@githubnext/projections@$VERSION" version --registry "$registry" > /dev/null 2>&1; then
-            echo "::notice title=Already published::@githubnext/projections@$VERSION is already on npm; versions are immutable."
+          if npm view "@githubnext/projections-sdk@$VERSION" version --registry "$registry" > /dev/null 2>&1; then
+            echo "::notice title=Already published::@githubnext/projections-sdk@$VERSION is already on npm; versions are immutable."
             exit 0
           fi
           # A prerelease such as 0.3.0-beta.1 is published under the next tag, so latest stays the latest stable.

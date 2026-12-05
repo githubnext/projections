@@ -164,10 +164,11 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
   if (!graph.nodes.length) {
-    // The extractor fails a workflow without jobs, so a side without any is one where the workflow doesn't exist.
+    // A side without the workflow file says the change adds or removes it: it isn't a workflow without jobs.
     const shown = comparing ? (side === 'diff' ? undefined : side) : undefined
-    if (side !== 'diff' && sideAbsent(props.presence, shown))
+    if (side !== 'diff' && sideAbsent(props.presence, shown)) {
       return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
+    }
     return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
   }
   const place = (id: string): CSSProperties => {

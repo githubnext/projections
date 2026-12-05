@@ -46,6 +46,7 @@ registry!(
     projections_extractor_nuget_dependencies,
     projections_extractor_python_dependencies,
     projections_extractor_terraform_infrastructure,
+    projections_extractor_terraform_modules,
     projections_extractor_azure_what_if,
     projections_extractor_github_actions_jobs,
     projections_extractor_github_agentic_workflows,
@@ -162,6 +163,15 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     }
 }
 
+/// How long the built-in extractor `id` may run when its definition sets no
+/// `execution.timeoutMs`, if it needs longer than the runner's default.
+pub fn default_timeout_ms(id: &str) -> Option<u64> {
+    match id {
+        projections_extractor_spring_di::ID => Some(projections_extractor_spring_di::DEFAULT_TIMEOUT_MS),
+        _ => None,
+    }
+}
+
 /// The input of the built-in extractor `id` that names one detected file, when
 /// it reads one file of several the repository may hold (a workflow): explore
 /// then proposes it once per file, with that input set.
@@ -170,6 +180,14 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
         "github-actions-jobs" => Some("workflowPath"),
         _ => None,
     }
+}
+
+/// Whether a Terraform file configures a root module a plan runs in (a backend,
+/// HCP Terraform or a provider), read as `terraform-modules` reads it: explore
+/// proposes `terraform-infrastructure` where one exists and `terraform-modules`
+/// where none does.
+pub fn configures_terraform_root(source: &str) -> bool {
+    projections_extractor_terraform_modules::configures_root(source)
 }
 
 /// Runs the built-in extractor `id` and returns its extraction before Engine

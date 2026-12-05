@@ -342,6 +342,18 @@ impl ProcessFailure {
     pub fn stderr(&self) -> String {
         String::from_utf8_lossy(&self.stderr).into_owned()
     }
+
+    /// A process `program` that exited (or timed out) with `message`, having written `stderr`.
+    #[cfg(test)]
+    pub(crate) fn exited(program: &str, message: &str, stderr: &str, timed_out: bool) -> Self {
+        Self {
+            program: program.into(),
+            message: message.into(),
+            stdout: Vec::new(),
+            stderr: stderr.as_bytes().to_vec(),
+            timed_out,
+        }
+    }
 }
 impl std::fmt::Display for ProcessFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

@@ -19,15 +19,27 @@ changes from them; see
 {
   "extractor": "go-public-api",
   "renderer": "api",
-  "inputs": {"patterns": ["./..."]},
+  "inputs": { "patterns": ["./..."] },
   "comparator": ".github/projections/api-compatibility.comparator.yaml",
-  "execution": {"timeoutMs": 300000, "environment": ["HOME", "GOCACHE", "GOMODCACHE"]}
+  "execution": {
+    "timeoutMs": 300000,
+    "environment": ["HOME", "GOCACHE", "GOMODCACHE"]
+  }
 }
 ```
 
-Inputs (`patterns`, `goPath`, `goHelperPath`), requirements (Go 1.24 or newer,
-`--trust`) and cache handling are those of
+Inputs (`module`, `patterns`, `goPath`, `goHelperPath`), requirements (Go 1.24
+or newer, `--trust`) and cache handling are those of
 [Go support](../go-support/README.md).
+
+`module` names a module below the repository root, such as
+`"samples/golang-api"` in a repository with no root `go.mod`: the helper loads
+it there, `patterns` are relative to it, and evidence still names source files
+from the repository root. A revision without `<module>/go.mod` (before the
+module was added) has no API, and lists it in `missingInputs`. Without `module`,
+the root module is loaded. `projections explore` proposes the extractor once for
+a root `go.mod`, and otherwise once per module below the root
+(`go-public-api-<directory>`) with `module` set.
 
 ## Model
 

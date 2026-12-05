@@ -78,6 +78,10 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
     );
+    copy(
+        &fixtures("terraform-modules").join("network/after"),
+        &root.join("terraform-modules"),
+    );
     copy(&fixtures("azure-what-if").join("base"), &root.join("azure"));
     copy(&fixtures("rust-public-api").join("minimal.json"), &root.join("rust/rustdoc.json"));
     copy(
@@ -133,6 +137,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("nuget-dependencies", json!({"assetsPaths": ["nuget/nuget/project.assets.json"]})),
         ("python-dependencies", json!({"root": "python"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
+        ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (
             "azure-what-if",
             json!({"whatIfJsonPath": "azure/what-if.json", "templateJsonPath": "azure/main.json"}),

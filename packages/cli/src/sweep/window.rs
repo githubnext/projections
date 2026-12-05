@@ -47,9 +47,9 @@ pub fn spread<T>(changes: Vec<T>, last: usize) -> Vec<T> {
         .collect()
 }
 
-/// The first-parent commits since `since`, newest first, each with whether it is a merge: hashes only, so a window of
-/// any size stays small.
-fn listed(runner: &Runner, root: &Path, since: &str) -> Result<Vec<(String, bool)>> {
+/// The changes a window holds: the first-parent commits since `since`, newest first, merges and squashes alike. Hashes
+/// only, so a window of any size stays small.
+fn window(runner: &Runner, root: &Path, since: &str) -> Result<Vec<String>> {
     let after = format!("--since={since}");
     let text = runner.git_text(root, &["rev-list", "--first-parent", "--parents", after.as_str(), "HEAD"])?;
     Ok(text
@@ -58,22 +58,8 @@ fn listed(runner: &Runner, root: &Path, since: &str) -> Result<Vec<(String, bool
             let mut hashes = line.split(' ');
             let commit = hashes.next().filter(|commit| !commit.is_empty())?;
             // A root commit (or a shallow clone's first) has no parent to compare with.
-            let parents = hashes.count();
-            (parents > 0).then(|| (commit.to_owned(), parents > 1))
+            hashes.next().is_some().then(|| commit.to_owned())
         })
-        .collect())
-}
-
-/// The changes a window holds, by the sweep's rule: its merges when they are at least half of its first-parent
-/// commits, else all of them.
-fn window(runner: &Runner, root: &Path, since: &str) -> Result<Vec<String>> {
-    let all = listed(runner, root, since)?;
-    let merges = all.iter().filter(|(_, merge)| *merge).count();
-    let dominate = merges > 0 && merges * 2 >= all.len();
-    Ok(all
-        .into_iter()
-        .filter(|(_, merge)| !dominate || *merge)
-        .map(|(commit, _)| commit)
         .collect())
 }
 

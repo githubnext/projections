@@ -400,24 +400,24 @@ fn a_schema_the_revision_lacks_extracts_as_empty_and_is_recorded_as_missing() {
     };
     // Missing whole: an empty schema that names the missing file.
     let cx = context(json!({"schema":"packages/api/prisma/schema.prisma"}));
-    let absent = cx.finish(collect(&cx).unwrap());
+    let absent = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(absent["entities"], json!([]));
     assert_eq!(absent["relationships"], json!([]));
     assert_eq!(absent["missingInputs"], json!(["packages/api/prisma/schema.prisma"]));
     assert!(projections_engine::normalize(&absent, "").is_ok());
     // Missing in part: the rest is extracted.
     let cx = context(json!({"schemas":["schema.prisma", "packages/api/prisma/"]}));
-    let partial = cx.finish(collect(&cx).unwrap());
+    let partial = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(semantic(&partial), semantic(&extracted(&["schema.prisma"])));
     assert_eq!(partial["missingInputs"], json!(["packages/api/prisma"]));
     // A missing snapshot is an empty schema too.
     let cx = context(json!({"snapshot":"schema.json"}));
-    let snapshot = cx.finish(collect(&cx).unwrap());
+    let snapshot = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(snapshot["entities"], json!([]));
     assert_eq!(snapshot["missingInputs"], json!(["schema.json"]));
     // Present, with nothing missing, records nothing.
     let cx = context(json!({"schema":"schema.prisma"}));
-    assert!(cx.finish(collect(&cx).unwrap()).get("missingInputs").is_none());
+    assert!(cx.finish(collect(&cx).unwrap()).unwrap().get("missingInputs").is_none());
 }
 
 #[test]

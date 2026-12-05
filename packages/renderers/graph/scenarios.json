@@ -1666,6 +1666,14 @@
     },
     {
       "renderer": "infrastructure",
+      "id": "terraform-modules-nat-per-az",
+      "title": "Terraform modules: one NAT gateway per availability zone",
+      "description": "What a module library's code declares, not a plan: a new variable and local make one NAT gateway per availability zone, the NAT gateway is renamed with a moved block, an output is replaced and the flow-log module gains log retention, which its example passes.",
+      "before": "fixtures/terraform-modules-before.json",
+      "after": "fixtures/terraform-modules-after.json"
+    },
+    {
+      "renderer": "infrastructure",
       "id": "bicep-private-endpoint",
       "title": "Bicep: a private endpoint subnet",
       "description": "A private-endpoints subnet with its network security group and a Key Vault private endpoint arrive in the virtual network; the VM is resized and the vault closes public access.",

@@ -46,6 +46,7 @@ Built-in extractors that use it by default:
 | [`nuget-dependencies`](../extractors/nuget-dependencies.md)                 | `dependencies`         |
 | [`python-dependencies`](../extractors/python-dependencies.md)               | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
+| [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
 | [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
@@ -132,12 +133,16 @@ component** to expand all boundaries at once.
 
 Draws cloud resources following the
 [infrastructure model](../../models/infrastructure-model.md) used by
-[`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+[`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+[`terraform-modules`](../extractors/terraform-modules.md) and
 [`azure-what-if`](../extractors/azure-what-if.md). Each card's kind line shows
 its resource type (`aws_db_instance`, `virtualNetworks/subnets`, or
 `data.<type>` for data sources), and its label shows the resource name. Modules,
 resource groups, and parent resources with containment-only relationships (such
-as a virtual network around its subnets) render as boundaries.
+as a virtual network around its subnets) render as boundaries. An extraction of
+what configuration declares rather than a plan (`metadata.planned: false`, as
+`terraform-modules` writes) keeps the plain change words (Added, Removed,
+Modified) and states no plan in the summary bar.
 
 Changes use planned-action icons and labels directly on each card—**Create**,
 **Destroy**, **Replace** (**Replace, create first** when the replacement is
@@ -206,7 +211,7 @@ The host provides these controls; set their starting values by ID in
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Tags (offered with Badges) | `tags` | `none`, or a field (`/data/runs`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Color by | `colorBy` | `none`, `kind`, or a field of strings, numbers or booleans (`/data/scope`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationships (offered when two or more relationship kinds are drawn) | `relationships` | `all`, or one relationship kind (`depends-on`) | `all` |
-| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `false` |
+| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds, otherwise `false` |
 | `infrastructure` | Dependents | `dependents` | `true`, `false` | `true` |
 | `dependencies` | All packages | `transitive` | `true`, `false` | `false` |
 | `dependencies` | Every dependency | `paths` | `true`, `false` | `false` |
@@ -279,6 +284,8 @@ rest.
 - **Relationships** filters the canvas to a single relationship kind (while
   always keeping containment boundaries), which helps untangle dense graphs.
 - **Relationship colors** gives each relationship kind its own distinct color.
+  It starts on when two cards are linked by relationships of different kinds,
+  which would otherwise look the same.
 
 Colors come from the theme's categorical palette—never from change colors—and
 card values never collide with relationship colors. If every value in a field is
@@ -397,7 +404,8 @@ inside the `invoicing` module along with its new dependencies.
   [`nuget-dependencies`](../extractors/nuget-dependencies.md), and
   [`python-dependencies`](../extractors/python-dependencies.md)
   (`dependencies`);
-  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md) and
+  [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
+  [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);
   [`github-actions-jobs`](../extractors/github-actions-jobs.md) (`dag`); and
   [`scip-file-references`](../extractors/scip-file-references.md) (`graph`).

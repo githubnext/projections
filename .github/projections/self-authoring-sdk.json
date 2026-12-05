@@ -1,7 +1,7 @@
 {
   "id": "self-authoring-sdk",
   "title": "Authoring SDK",
-  "description": "The public TypeScript API of @githubnext/projections, the package renderer and extractor authors import: the renderer SDK and its React hooks, the renderer kit, the Vite build, the document types and the extractor helpers, by entry point. Changes are classified by TypeScript's compatibility rules.",
+  "description": "The public TypeScript API of @githubnext/projections-sdk, the package renderer and extractor authors import: the renderer SDK and its React hooks, the renderer kit, the Vite build, the document types and the extractor helpers, by entry point. Changes are classified by TypeScript's compatibility rules.",
   "extractor": "typescript-public-api",
   "comparator": "packages/comparators/api-compatibility/api-compatibility.comparator.yaml",
   "renderer": "api",

@@ -1,4 +1,4 @@
-// Checks `@githubnext/projections` as it would be published: `npm pack`s it (or takes the tarball --tarball names, such
+// Checks `@githubnext/projections-sdk` as it would be published: `npm pack`s it (or takes the tarball --tarball names, such
 // as the one a release attaches), then
 //
 // 1. the tarball holds only the built entries, their declarations and styles, the vendored data with its license,
@@ -96,11 +96,20 @@ try {
     // Shared chunks are named after their modules, generated ones included.
     /^dist\/[a-z-]+(\.generated)?\.(js|d\.ts)$/u,
     /^dist\/engine\/(browser|node)\.js$/u,
-    /^dist\/(renderer\/icons|kit\/base|kit\/react)\.css$/u,
+    /^dist\/(renderer\/icons|renderer\/fonts|kit\/base|kit\/react)\.css$/u,
     /^vendor\/linguist\/(languages\.js|languages\.d\.ts|LICENSE|vendor\.json)$/u,
+    /^vendor\/fonts\/(projector-(sans|mono)\.woff2|LICENSE-Projector-(Sans|Mono)\.txt|README\.md|vendor\.json)$/u,
   ]
   for (const file of files) if (!allowed.some(pattern => pattern.test(file))) fail(`The tarball has a file it shouldn't: ${file}`)
-  for (const required of ['README.md', 'LICENSE', 'vendor/linguist/LICENSE', 'vendor/linguist/vendor.json']) {
+  for (const required of [
+    'README.md',
+    'LICENSE',
+    'vendor/linguist/LICENSE',
+    'vendor/linguist/vendor.json',
+    'vendor/fonts/LICENSE-Projector-Sans.txt',
+    'vendor/fonts/LICENSE-Projector-Mono.txt',
+    'vendor/fonts/vendor.json',
+  ]) {
     if (!files.includes(required)) fail(`The tarball has no ${required}`)
   }
   // Every file `exports` and `imports` name is in the tarball.
@@ -112,7 +121,8 @@ try {
   const unpacked = join(scratch, 'unpacked')
   mkdirSync(unpacked)
   execFileSync(tar, ['-xzf', tarball, '-C', unpacked])
-  const internal = /@githubnext\/projections-[a-z]/u
+  // Any `@githubnext/projections-*` name but this package's own.
+  const internal = /@githubnext\/projections-(?!sdk(?![-\w]))[a-z]/u
   const machine = [workspace, resolve(workspace, '..'), process.env.HOME].filter(path => path && path.length > 1)
   for (const file of files) {
     const text = readFileSync(join(unpacked, 'package', file), 'utf8')

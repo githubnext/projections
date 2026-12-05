@@ -58,6 +58,42 @@
               }
             }
           }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["projection", "change", "changes", "reason", "message"],
+            "properties": {
+              "projection": {"type": "string"},
+              "change": {
+                "type": "object",
+                "required": ["before", "after", "title", "number", "kind", "date"],
+                "properties": {
+                  "before": {"type": "string"},
+                  "after": {"type": "string"},
+                  "title": {"type": "string"},
+                  "number": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "description": "The pull request number its message names, if any."
+                      },
+                      {"type": "null"}
+                    ]
+                  },
+                  "kind": {"enum": ["merge", "commit", "pair"]},
+                  "date": {"type": "string"}
+                }
+              },
+              "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "reason": {
+                "enum": ["changes", "steps", "items"],
+                "description": "Which bound it exceeds: more changed items than Adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`."
+              },
+              "message": {"type": "string"}
+            }
+          }
         }
       }
     },
@@ -197,6 +233,12 @@
                       "status": {"enum": ["changed", "unchanged", "failed"]},
                       "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
                       "steps": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Items its picture draws: those of either side, each once."
+                      },
                       "counts": {
                         "type": "object",
                         "description": "Changes by status (`added`, `removed`, `modified`, …).",

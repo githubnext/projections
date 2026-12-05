@@ -1,4 +1,5 @@
 import {test as base, expect, type Frame, type Locator, type Page} from '@playwright/test'
+import {settled as settledReadings} from './settled.js'
 import type {Theme} from './smoke.spec.js'
 
 const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
@@ -119,18 +120,16 @@ const read = async (frame: Frame): Promise<Reading> =>
 
 /** Readings of every shown frame once two consecutive ones agree (resizes and refits settle). */
 async function settled(page: Page) {
-  let previous = ''
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const frames = await visibleFrames(page)
-    const readings = await Promise.all(frames.map(({frame}) => read(frame)))
-    const key = JSON.stringify(readings)
-    if (readings.length && readings.every(reading => reading.entities > 0 && reading.scale !== '0') && key === previous) {
-      return {frames, readings}
-    }
-    previous = key
-    await page.waitForTimeout(250)
-  }
-  throw new Error(`renderer frames never settled: ${previous}`)
+  let frames: {frame: Frame; element: Locator}[] = []
+  const readings = await settledReadings(
+    async () => {
+      frames = await visibleFrames(page)
+      return Promise.all(frames.map(({frame}) => read(frame)))
+    },
+    // Every shown frame has drawn.
+    {ready: shown => shown.length > 0 && shown.every(reading => reading.entities > 0 && reading.scale !== '0')},
+  )
+  return {frames, readings}
 }
 
 /** Every pane on the page and, unless `floored` lets a pane open at the 8 px text floor, showing every entity. */

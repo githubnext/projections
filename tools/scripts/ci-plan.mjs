@@ -7,6 +7,7 @@
 //   node tools/scripts/ci-plan.mjs                     what a pull request from this branch runs (since origin/main)
 //   node tools/scripts/ci-plan.mjs --base REF          files changed since the merge base with REF
 //   node tools/scripts/ci-plan.mjs --event push        a run for that GitHub Actions event (the rules' full.events)
+//   node tools/scripts/ci-plan.mjs --event merge_group the merge queue's subset (the rules' queue)
 //   node tools/scripts/ci-plan.mjs --labels a,b        a pull request with those labels (the rules' full.labels)
 //   node tools/scripts/ci-plan.mjs --plan FILE         also write the plan and its checks as JSON
 //
@@ -50,15 +51,20 @@ const outputs = planOutputs(plan)
 const list = items => (items.length ? items.map(item => `\`${item}\``).join(', ') : 'none')
 const runs = value => (Array.isArray(value) ? list(value) : value ? 'yes' : 'no')
 // When the run follows the change, each file's class and why, up to a screenful; beyond that, the count of each class.
-const files = plan.full.length
-  ? []
-  : plan.files.length <= 40
-    ? plan.files.map(file => `- \`${file.path}\`: ${file.class}. ${file.rule}`)
-    : Object.entries(Object.groupBy(plan.files, file => file.class)).map(([name, items]) => `- ${items.length} ${name}`)
+const files =
+  plan.full.length || plan.queue.length
+    ? []
+    : plan.files.length <= 40
+      ? plan.files.map(file => `- \`${file.path}\`: ${file.class}. ${file.rule}`)
+      : Object.entries(Object.groupBy(plan.files, file => file.class)).map(([name, items]) => `- ${items.length} ${name}`)
 const summary = [
   '## What CI runs',
   '',
-  plan.full.length ? `Everything runs: ${plan.full.join('; ')}.` : `${plan.files.length} changed files, by .github/ci-rules.json.`,
+  plan.full.length
+    ? `Everything runs: ${plan.full.join('; ')}.`
+    : plan.queue.length
+      ? `The merge queue's subset runs: ${plan.queue.join('; ')}.`
+      : `${plan.files.length} changed files, by .github/ci-rules.json.`,
   '',
   ...files,
   '',

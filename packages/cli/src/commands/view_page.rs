@@ -62,7 +62,7 @@ pub async fn screenshot(
     eprintln!("Wrote {}", out.display());
     let projection = defaults["projection"].as_str().unwrap_or_default();
     if json_output {
-        let result = json!({"page": true, "viewer": name, "projection": projection, "theme": theme.name(),
+        let result = json!({"format": "projections.screenshot", "version": 0, "page": true, "viewer": name, "projection": projection, "theme": theme.name(),
             "width": width, "height": height, "notices": shot.notices, "bytes": shot.png.len()});
         println!("{result}");
     } else {

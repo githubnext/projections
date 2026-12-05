@@ -19,26 +19,112 @@ pub struct Highlight {
     pub changes: u64,
 }
 
-/// A projection's most-changed swept changes, most first, at most `count`.
-pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Vec<Highlight> {
-    let mut found: Vec<Highlight> = cells
+/// Most items one change may change and still be bookmarked. A bookmark is a
+/// picture someone reads change by change; past a couple of hundred changed
+/// items (a regenerated lockfile, a deleted directory, a moved package) it is a
+/// wall of colour, and the renderers' own limits are far higher.
+pub const MAX_CHANGED_ITEMS: u64 = 200;
+/// Most step boundaries a renderer may declare: the renderer SDK's `rendererLimits.steps`.
+pub const RENDERER_STEPS: u64 = 1000;
+/// Most item IDs a host filters a picture to: the renderer SDK's `rendererLimits.filterIds`.
+pub const RENDERER_FILTER_IDS: u64 = 20_000;
+
+/// A change adopting passed over for a bookmark, and why.
+#[derive(Clone, Debug)]
+pub struct Skipped {
+    pub projection: String,
+    pub change: sweep::Change,
+    pub changes: u64,
+    /// `changes`, `steps` or `items`: which bound its picture exceeds.
+    pub reason: &'static str,
+    pub message: String,
+}
+
+impl Skipped {
+    pub fn json(&self) -> Value {
+        json!({"projection": self.projection, "change": self.change.json(), "changes": self.changes,
+            "reason": self.reason, "message": self.message})
+    }
+
+    /// One line for standard error.
+    pub fn line(&self) -> String {
+        format!("skipped {} for {}: {}", self.change.label(), self.projection, self.message)
+    }
+}
+
+/// The changes a projection's bookmarks are on, and the ones passed over for them.
+#[derive(Clone, Debug, Default)]
+pub struct Highlights {
+    pub found: Vec<Highlight>,
+    pub skipped: Vec<Skipped>,
+}
+
+/// Why a swept cell's picture is too large to bookmark, if it is: its changed
+/// items, steps (each a renderer declares) and drawn items (each a host may
+/// filter to), from the sweep's comparison.
+fn oversized(cell: &Value) -> Option<(&'static str, String)> {
+    let count = |key: &str| cell[key].as_u64().unwrap_or(0);
+    let (changes, steps, items) = (count("changes"), count("steps"), count("items"));
+    if steps > RENDERER_STEPS {
+        Some((
+            "steps",
+            format!("its picture has {steps} steps, more than the {RENDERER_STEPS} a renderer can declare"),
+        ))
+    } else if items > RENDERER_FILTER_IDS {
+        Some((
+            "items",
+            format!("its picture draws {items} items, more than the {RENDERER_FILTER_IDS} a host can filter"),
+        ))
+    } else if changes > MAX_CHANGED_ITEMS {
+        Some((
+            "changes",
+            format!("it changed {changes} items, more than the {MAX_CHANGED_ITEMS} a readable picture shows"),
+        ))
+    } else {
+        None
+    }
+}
+
+/// A projection's most-changed swept changes, most first, at most `count`,
+/// passing over (and reporting) any whose picture would be too large to read
+/// (see `oversized`) for the next most-changed.
+pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Highlights {
+    let mut ranked: Vec<(Highlight, Option<(&'static str, String)>)> = cells
         .iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "changed")
         .filter_map(|cell| {
             let change = changes
                 .iter()
                 .find(|change| cell["after"] == change.after.as_str() && cell["before"] == change.before.as_str())?;
-            Some(Highlight {
-                projection: projection.to_owned(),
-                change: change.clone(),
-                changes: cell["changes"].as_u64().unwrap_or(0),
-            })
+            Some((
+                Highlight {
+                    projection: projection.to_owned(),
+                    change: change.clone(),
+                    changes: cell["changes"].as_u64().unwrap_or(0),
+                },
+                oversized(cell),
+            ))
         })
         .collect();
     // Stable: equal counts keep the newest first.
-    found.sort_by_key(|highlight| std::cmp::Reverse(highlight.changes));
-    found.truncate(count);
-    found
+    ranked.sort_by_key(|(highlight, _)| std::cmp::Reverse(highlight.changes));
+    let mut result = Highlights::default();
+    for (highlight, oversized) in ranked {
+        if result.found.len() >= count {
+            break;
+        }
+        match oversized {
+            None => result.found.push(highlight),
+            Some((reason, message)) => result.skipped.push(Skipped {
+                projection: highlight.projection,
+                change: highlight.change,
+                changes: highlight.changes,
+                reason,
+                message,
+            }),
+        }
+    }
+    result
 }
 
 pub(super) fn bookmark_id(highlight: &Highlight) -> String {

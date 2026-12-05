@@ -6,6 +6,11 @@
     "events": ["push", "schedule", "workflow_dispatch"],
     "labels": ["ci:full"]
   },
+  "queue": {
+    "description": "The merge queue runs a fast subset on Linux, whatever it merges: each pull request already ran what its change reaches, and main runs everything once it merges. No macOS, Windows or WebKit job, no other browser suite",
+    "events": ["merge_group"],
+    "jobs": ["merge-queue"]
+  },
   "files": [
     {
       "description": "A lockfile: code for the workspaces and crates whose resolved dependencies changed, and everything when the root's own tooling (TypeScript, ESLint, oxfmt) did",
@@ -295,6 +300,52 @@
     "actions-lock": {
       "description": "The workflow dependency lockfile verifies upstream: in full runs only",
       "when": "never"
+    },
+    "merge-queue": {
+      "description": "The merge queue's fast subset, as five parallel Linux jobs of about 10 minutes each: the checks, the Node suites, the Rust suites, the Rust lints and the CLI's browser suite",
+      "events": ["merge_group"],
+      "matrix": [
+        {
+          "name": "checks",
+          "description": "The static checks (boundaries, file standards, format, icons, the versions gate, TSDoc and the changelog), the build, types and lint, without the self-projection",
+          "when": "always",
+          "with": {
+            "part": "checks"
+          }
+        },
+        {
+          "name": "Node",
+          "description": "The Node suites, the installed CLI proofs and the generated reference docs",
+          "when": "always",
+          "with": {
+            "part": "node"
+          }
+        },
+        {
+          "name": "Rust",
+          "description": "The workspace's Rust build and suites (cargo-nextest and the doctests), without the native tool suites",
+          "when": "always",
+          "with": {
+            "part": "rust-tests"
+          }
+        },
+        {
+          "name": "Rust checks",
+          "description": "The rules comparators' coverage gate, rustfmt and Clippy over the workspace",
+          "when": "always",
+          "with": {
+            "part": "rust-checks"
+          }
+        },
+        {
+          "name": "browser",
+          "description": "The CLI's browser suite in Chromium: the view server, viewer documents, the starter renderer and the Inspector",
+          "when": "always",
+          "with": {
+            "part": "browser"
+          }
+        }
+      ]
     }
   },
   "browser": {

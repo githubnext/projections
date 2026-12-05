@@ -6,6 +6,7 @@
 //! extractor's one proposal, marked as needing configuration. Each says when the repository's own TypeScript, which
 //! the extractor uses, isn't installed or is TypeScript 7's native compiler without the compiler API.
 
+use projections_extractor_sdk::without_bom;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -43,8 +44,8 @@ pub(super) fn candidates(
         .into_iter()
         .filter_map(|manifest| {
             let directory = manifest.strip_suffix("package.json").unwrap_or_default().trim_end_matches('/');
-            let text = std::fs::read(project.join(manifest)).ok()?;
-            let value: Value = serde_json::from_slice(&text).ok()?;
+            let text = json_text(&project.join(manifest))?;
+            let value: Value = serde_json::from_str(&text).ok()?;
             if ["exports", "types", "typings"].iter().all(|field| value.get(*field).is_none()) {
                 return None;
             }
@@ -52,13 +53,13 @@ pub(super) fn candidates(
             if value["private"] == true && !value["name"].as_str().is_some_and(|name| depended.contains(name)) {
                 return None;
             }
-            let (exports, skipped) = entries::exports(&text, directory);
+            let (exports, skipped) = entries::exports(text.as_bytes(), directory);
             let package = Package {
                 directory,
                 manifest: &value,
                 exports: &exports,
                 skipped,
-                tables: versions::Tables::of(&text),
+                tables: versions::Tables::of(text.as_bytes()),
                 version: version(&project, directory),
             };
             let plan = plan(&project, files, &listed, &package)?;
@@ -109,7 +110,7 @@ pub(super) fn candidates(
 fn workspace_dependencies(project: &Path, manifests: &[&String]) -> BTreeSet<String> {
     let read: Vec<Value> = manifests
         .iter()
-        .filter_map(|manifest| serde_json::from_slice::<Value>(&std::fs::read(project.join(manifest)).ok()?).ok())
+        .filter_map(|manifest| serde_json::from_str::<Value>(&json_text(&project.join(manifest))?).ok())
         .collect();
     let names: BTreeSet<&str> = read.iter().filter_map(|value| value["name"].as_str()).collect();
     read.iter()
@@ -140,6 +141,12 @@ fn unique(seen: &mut std::collections::BTreeSet<String>, name: String, directory
     }
 }
 
+/// The text of the JSON file (a package manifest, a tsconfig) at `path`, as Node and the TypeScript compiler read it:
+/// without a leading byte order mark. `None` when it can't be read as UTF-8.
+fn json_text(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok().map(|text| without_bom(&text).to_owned())
+}
+
 fn adopted<'a>(authored: &[&'a Value]) -> Option<&'a str> {
     authored
         .iter()
@@ -166,8 +173,8 @@ fn package(project: &Path, directory: &str, package: &str) -> Option<Value> {
         .join(directory)
         .ancestors()
         .take_while(|ancestor| ancestor.starts_with(project))
-        .find_map(|ancestor| std::fs::read(ancestor.join("node_modules").join(package).join("package.json")).ok())
-        .map(|bytes| serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        .find_map(|ancestor| json_text(&ancestor.join("node_modules").join(package).join("package.json")))
+        .map(|text| serde_json::from_str(&text).unwrap_or(Value::Null))
 }
 
 /// Why the extractor can't run yet in `directory` (project-relative): the repository's own `typescript` isn't installed
@@ -230,7 +237,7 @@ fn install_command(project: &Path, directory: &str) -> &'static str {
     });
     let declared = || {
         ancestors.iter().find_map(|ancestor| {
-            let manifest: Value = serde_json::from_slice(&std::fs::read(ancestor.join("package.json")).ok()?).ok()?;
+            let manifest: Value = serde_json::from_str(&json_text(&ancestor.join("package.json"))?).ok()?;
             let name = manifest["packageManager"].as_str()?.split('@').next()?;
             ["bun", "pnpm", "yarn", "npm"]
                 .into_iter()
@@ -345,6 +352,22 @@ mod tests {
             .unwrap()
             .clone();
         candidates(root, &descriptor, files, &[], "**/tsconfig.json", 1)
+    }
+
+    #[test]
+    fn manifests_and_tsconfigs_with_a_byte_order_mark_read_as_node_reads_them() {
+        let (root, files) = repository(&[
+            (
+                "packages/sdk/package.json",
+                "\u{feff}{\"name\": \"@acme/sdk\", \"exports\": {\".\": \"./src/index.ts\"}}",
+            ),
+            ("packages/sdk/tsconfig.json", "\u{feff}{\"include\": [\"src\"]}"),
+            ("packages/sdk/src/index.ts", "export const sdk = 1;"),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0]["id"], "typescript-public-api-sdk");
+        assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "packages/sdk/tsconfig.json"}));
     }
 
     #[test]

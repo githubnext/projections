@@ -11,16 +11,7 @@ import {InspectorBody} from './inspector-body.js'
 import {mentionsPath, shownCatalogFailure} from './page.js'
 import type {Marks} from './pairs.js'
 import {inspectorPanelTabs} from './panel-tabs.js'
-import {
-  pairRunning,
-  pairSides,
-  projectionStatus,
-  shownPresence,
-  switcherModel,
-  switcherStatusOf,
-  trustStateOf,
-  viewNotices,
-} from './projection-status.js'
+import {pairRunning, pairSides, projectionStatus, switcherModel, switcherStatusOf, trustStateOf, viewNotices} from './projection-status.js'
 import type {InspectorAppProps} from './props.js'
 import {limitations, workingTree} from './revisions.js'
 import {InspectorStatus} from './status-items.js'
@@ -467,7 +458,6 @@ export function InspectorApp({
         ...(bare && toolbarStart !== undefined ? {toolbarStart} : {}),
         ...(bare && utilityArea ? {utilityArea} : {}),
       }}
-      presence={shownPresence(pair.subject)}
       empty={{
         Loading,
         api,

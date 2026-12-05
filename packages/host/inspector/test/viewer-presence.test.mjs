@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 import {InspectorBody} from '../dist/ui/app/inspector-body.js'
 import {shownPresence, viewNotices} from '../dist/ui/app/projection-status.js'
 
@@ -12,11 +11,11 @@ const cases = JSON.parse(readFileSync(new URL('../../../schemas/fixtures/missing
 const shared = id => cases.comparisons.find(item => item.id === id)
 
 /** The Inspector's stage for a compared pair, with a view that draws only the banner and notices it is given. */
-function stage({before, after}, viewer) {
+function stage({before, after}, viewer, subject = {mode: 'comparison', before: before.extraction, after: after.extraction}) {
   const notices = viewNotices({reported: [], shownBefore: before, shownAfter: after, viewer})
   const View = props => createElement('div', {className: 'view'}, props.banner, ...(props.notices ?? []))
   const pair = {
-    subject: {mode: 'comparison'},
+    subject,
     document: {...after, projection: {id: 'ci', title: 'v2-router workflow jobs', renderer: 'github-actions'}},
     outcome: {status: 'computing'},
     resolution: {renderer: undefined, notice: undefined},
@@ -35,7 +34,6 @@ function stage({before, after}, viewer) {
       Loading: () => null,
       presented: {View, showing: 'live', projection: 'ci', artifact: null, colorMode: 'light', notices, controllers: {set: noop}},
       empty: {},
-      presence: subjectPresence({before: before.extraction, after: after.extraction}),
     }),
   )
 }
@@ -60,9 +58,14 @@ test('the viewer says a change adds or removes what the projection describes, th
 
 test("the viewer's presence follows the pair the view shows, not one still computing", () => {
   // Reversing an added comparison: until the reversed one computes, the view still shows the added one.
-  const {before, after} = shared('workflow-added')
+  const added = shared('workflow-added')
+  const {before, after} = added
   const shown = {mode: 'comparison', before: before.extraction, after: after.extraction}
   assert.equal(shownPresence(shown)?.change, 'added')
+  // The stage's line reads the pair's subject, whatever documents the newly chosen pair has.
+  const reversed = shared('workflow-removed')
+  const computing = {...added, after: reversed.after, subject: shown}
+  assert.match(stage(computing, true, shown), /Added in this change/u)
   assert.equal(shownPresence({mode: 'extraction', extraction: before.extraction})?.change, 'absent')
   assert.equal(shownPresence(undefined), undefined)
 })

@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {Chip, Chips} from './chip.js'
+import {Chip} from './chip.js'
+import {Chips} from './chips.js'
 
 /**
  * A value that changed: the old one struck through in a removed pill, then

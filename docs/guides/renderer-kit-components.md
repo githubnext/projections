@@ -455,7 +455,8 @@ renderer.
   label; it, the dot and trailing content stand by the label's first line when
   it wraps, like a list marker. Set `paint={false}` for a chip that arrives or
   leaves with an item already marked around it, so change colors never nest: its
-  sign and words still say it.
+  sign and words still say it. On a timeline the sign
+  [grows in place](change-emphasis.md#growing-signs).
 - **Status tab.** `status` hangs a `StatusTab` of that change under the chip,
   fading with `emphasis`. The chip reserves the tab's width at every frame, so
   it is never narrower than its tab and never changes width; put such chips in

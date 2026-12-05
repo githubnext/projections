@@ -16,7 +16,10 @@ words, a status tab) follows it.**
   renderer with side by side but no animation, at progress 0 (Before names
   removals) and 1 (After names additions and changes).
 - **No layout shift** (`stable-layout`): turning highlighting on or off moves or
-  resizes nothing, in the diff and through the transition.
+  resizes nothing, in the diff and through the transition. A growing mark (a
+  chip's sign growing in, `data-projections-grows`) may change its width and
+  slide what shares its line, but the rows, lines and cards holding it keep the
+  size they have with every mark at its widest.
 
 The recipe:
 
@@ -99,6 +102,27 @@ function Pill({props, row}: {props: RendererProps; row: Row}) {
   position: relative;
 }
 ```
+
+## Growing signs
+
+A chip's sign (`+`, `−`, `~`) is change emphasis too, so it can't be drawn at
+Before or After. `sign={true}` draws it whole, for the diff. On a timeline, pass
+`sign={props.sign(row)}` (`stepSigns`): the sign grows in place from nothing at
+Before while the change's step plays, and shrinks back to nothing by After, on
+the same progress clock as everything else and whatever the host's highlighting.
+At both endpoints the chip is drawn exactly as an unchanged one, with no sign
+and no room for one.
+
+The chip changes width as its sign grows; nothing around it does. `Chips` keeps
+the layout of its widest state, measured once for each width and set of chips:
+it wraps where it would with every sign whole, and each line ends in the room
+its signs haven't taken yet, so a growing chip slides its neighbours along its
+line while the lines, the list and the card holding it keep their size. A
+growing chip outside `Chips` (in a row or a table cell) keeps that room after it
+instead, so its row, card or column never resizes. `stable-layout` checks it: at
+each sampled progress, and in the diff, it draws every growing mark
+(`data-projections-grows`) at its widest (`--projections-grow: 1`) and fails
+when anything holding one moves or resizes, or anything moves up or down.
 
 When `neutral-endpoints` fails, its message names the property that changed, or
 the part one side draws and the other doesn't. Run just that check while you fix

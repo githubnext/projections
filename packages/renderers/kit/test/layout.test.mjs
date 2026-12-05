@@ -1002,6 +1002,35 @@ test('a laid-out graph renders at every progress, and in the diff, without updat
   }
 })
 
+test('a capped graph keeps both boundaries of a moved card, the same either way, and counts a rewire it cuts as left out', async () => {
+  const leaves = Array.from({length: 10}, (_, index) => `leaf0${index}`)
+  const graph = (holder, target, size) =>
+    extraction(
+      'graph/v0',
+      [
+        ...leaves.map(id => entity(id, 'module')),
+        entity('a-box', 'module'),
+        entity('b-box', 'module'),
+        entity('mover', 'module', {data: {size}}),
+        entity('zhub'),
+      ],
+      [
+        ...leaves.map(id => relationship(`${id}->zhub`, id, 'zhub')),
+        relationship('holds', holder, 'mover', 'contains'),
+        relationship('rw', 'mover', target),
+      ],
+    )
+  const before = graph('a-box', 'leaf00', 1)
+  const after = graph('b-box', 'leaf09', 2)
+  const forward = graphCap(comparisonModel(before, after, await compare(before, after)), 5)
+  const backward = graphCap(comparisonModel(after, before, await compare(after, before)), 5)
+  // The modified card comes with the boundary that holds it in each revision, then the hub and the best connected leaf.
+  assert.deepEqual([...forward.include].toSorted(), ['a-box', 'b-box', 'leaf00', 'mover', 'zhub'])
+  assert.deepEqual([...backward.include].toSorted(), [...forward.include].toSorted())
+  // The rewired relationship loses its After end, so the transition draws neither route: it is left out, with nine leaves'.
+  assert.equal(forward.relationshipsLeftOut, 10)
+})
+
 /** A graph of `leaves` modules, each importing one of two hubs whose IDs sort last, and a boundary holding one module. */
 function hubGraph(leaves, extra = []) {
   const ids = Array.from({length: leaves}, (_, index) => `leaf${String(index).padStart(2, '0')}`)

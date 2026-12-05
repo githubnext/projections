@@ -12,7 +12,7 @@ export interface GraphCap {
   leftOut: number
   /** How many of the rows left out are changes. */
   changesLeftOut: number
-  /** How many relationships between presented rows aren't drawn, an end of theirs left out. */
+  /** How many relationships the presented rows would draw that aren't drawn, an end of theirs left out. */
   relationshipsLeftOut: number
 }
 
@@ -27,33 +27,28 @@ export function graphCap(model: ComparisonModel, limit: number, visibleIds?: Rea
   const presented = new Set(rows.map(row => row.id))
   if (rows.length <= limit) return {include: presented, total: rows.length, leftOut: 0, changesLeftOut: 0, relationshipsLeftOut: 0}
   const neighbours = new Map<string, Set<string>>()
-  const parents = new Map<string, string>()
-  // Each relationship's ends between presented rows, per revision.
+  const parents = new Map<string, Set<string>>()
+  const add = (map: Map<string, Set<string>>, key: string, value: string) => map.set(key, (map.get(key) ?? new Set()).add(value))
+  // Each relationship the whole view would draw, by its ends in every revision that has it: a transition draws one only
+  // when all of them are laid out (see `transitionTiming`).
   const links: [string, string][][] = []
   for (const change of model.relationships) {
-    const ends = new Set<string>()
-    const pairs: [string, string][] = []
-    for (const side of ['before', 'after'] as const) {
+    const ends = (['before', 'after'] as const).flatMap(side => {
       const relationship = change[side]
-      if (!relationship) continue
-      const from = model.entityRow[side].get(relationship.from) ?? relationship.from
-      const to = model.entityRow[side].get(relationship.to) ?? relationship.to
-      if (from === to || !presented.has(from) || !presented.has(to)) continue
-      const key = `${from}\n${to}`
-      if (ends.has(key)) continue
-      ends.add(key)
-      pairs.push([from, to])
-      for (const [one, other] of [
-        [from, to],
-        [to, from],
-      ] as const) {
-        const known = neighbours.get(one) ?? new Set<string>()
-        known.add(other)
-        neighbours.set(one, known)
-      }
-      if (relationship.kind === 'contains' && !parents.has(to)) parents.set(to, from)
+      if (!relationship) return []
+      const row = (id: string) => model.entityRow[side].get(id) ?? id
+      return [{ends: [row(relationship.from), row(relationship.to)] as [string, string], contains: relationship.kind === 'contains'}]
+    })
+    if (!ends.every(({ends: [from, to]}) => presented.has(from) && presented.has(to))) continue
+    links.push(ends.map(side => side.ends))
+    for (const side of ends) {
+      const [from, to] = side.ends
+      if (from === to) continue
+      add(neighbours, from, to)
+      add(neighbours, to, from)
+      // Either revision's boundary, so the cap is the same whichever way the comparison runs.
+      if (side.contains) add(parents, to, from)
     }
-    if (pairs.length) links.push(pairs)
   }
   const degree = (id: string) => neighbours.get(id)?.size ?? 0
   const changed = new Set(rows.filter(row => row.status !== 'unchanged').map(row => row.id))
@@ -63,16 +58,21 @@ export function graphCap(model: ComparisonModel, limit: number, visibleIds?: Rea
   const include = new Set<string>()
   for (const id of ranked) {
     if (include.size >= limit) break
-    // A row comes with the boundaries that hold it, when they all fit.
-    const chain: string[] = []
-    for (let at: string | undefined = id; at !== undefined && !include.has(at) && !chain.includes(at); at = parents.get(at)) chain.push(at)
-    if (include.size + chain.length <= limit) for (const member of chain) include.add(member)
+    // A row comes with every boundary that holds it, in either revision, when they all fit.
+    const chain = new Set<string>()
+    const pending = [id]
+    for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
+      if (include.has(at) || chain.has(at)) continue
+      chain.add(at)
+      pending.push(...(parents.get(at) ?? []))
+    }
+    if (include.size + chain.size <= limit) for (const member of chain) include.add(member)
   }
   return {
     include,
     total: rows.length,
     leftOut: rows.length - include.size,
     changesLeftOut: [...changed].filter(id => !include.has(id)).length,
-    relationshipsLeftOut: links.filter(pairs => !pairs.some(([from, to]) => include.has(from) && include.has(to))).length,
+    relationshipsLeftOut: links.filter(sides => !sides.every(([from, to]) => include.has(from) && include.has(to))).length,
   }
 }

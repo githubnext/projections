@@ -20,7 +20,7 @@ pub use definition::{COMPARATOR_DOCS, definition_sources, scope, validate_defini
 pub use execution::validate_execution;
 pub use extraction::{extractor_id, validate_extraction};
 pub use io::{MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, read_artifact, read_document};
-pub use missing::{missing_input_notice, missing_input_notices, missing_input_sentences, missing_inputs, revision_name};
+pub use missing::{missing_input_notice, missing_input_notices, missing_input_sentences, missing_inputs, revision_name, subject_absent};
 pub(crate) use presentation::presentation_defaults;
 pub use values::{FieldError, error_pointer, locate, parse};
 pub(crate) use values::{fields, identifier, object, text};

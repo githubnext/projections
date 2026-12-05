@@ -136,6 +136,13 @@
       }
     },
     {
+      "id": "openapi-pet-store",
+      "title": "Pet store API 1.1 (OpenAPI)",
+      "description": "The openapi-spec extraction of an OpenAPI 3.0 document: listPets gains a status filter and a lower page size limit, updatePet is replaced by deletePet, Pet gains a status, Dog's bark gains a value, an error code becomes a string and an API key scheme is added. Shared schemas read as their names, so Pet's new status shows once, on Pet.",
+      "before": "fixtures/openapi-before.json",
+      "after": "fixtures/openapi-after.json"
+    },
+    {
       "id": "http-client-surface",
       "title": "HTTP client surface",
       "description": "The exported declarations of one release, with their signatures.",

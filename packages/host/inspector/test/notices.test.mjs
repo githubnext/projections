@@ -1,9 +1,11 @@
 import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {failureMessage, missingInputNotice, missingInputNotices, reported} from '../dist/ui/notices.js'
 import {FailureCard} from '../dist/ui/app/cards.js'
+import {subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const noop = () => undefined
 
@@ -16,19 +18,17 @@ const document = (commit, entities, missingInputs) => ({
   provenance: {revision: {kind: 'commit', ref: commit, commit, dirty: false}},
 })
 const table = {id: 'table:/User', kind: 'table', label: 'User', data: {}}
+const cases = JSON.parse(readFileSync(new URL('../../../schemas/fixtures/missing-input-notices.json', import.meta.url), 'utf8'))
 
-test('a declared input missing before shows as added, missing after as removed, as the CLI words it', () => {
-  assert.deepEqual(missingInputNotices(document(before, [], [schema]), document(after, [table])), [
-    "`packages/api/prisma/schema.prisma` doesn't exist at `07f32353`, so its contents show as added.",
-  ])
-  assert.deepEqual(missingInputNotices(document(after, [table]), document(before, [], [schema])), [
-    "`packages/api/prisma/schema.prisma` doesn't exist at `07f32353`, so its contents show as removed.",
-  ])
-  assert.deepEqual(missingInputNotices(document(before, [], ['a', 'b']), document(after, [], ['b'])), [
-    "`a` doesn't exist at `07f32353`, so its contents show as added.",
-    "`b` doesn't exist at `07f32353` or `d9ac67b0`, so there is nothing of it to compare.",
-  ])
-  assert.deepEqual(missingInputNotices(document(before, [table]), document(after, [table])), [])
+test('missing inputs are worded, and presence inferred, as the CLI does: the shared cases', () => {
+  for (const {id, before: from, after: to, presence, notices} of cases.comparisons) {
+    assert.equal(subjectPresence({before: from.extraction, after: to.extraction}).change, presence, id)
+    assert.deepEqual(missingInputNotices(from, to), notices, id)
+  }
+  for (const {id, document, presence, notice} of cases.extractions) {
+    assert.equal(subjectPresence({after: document.extraction}).change, presence, id)
+    assert.equal(missingInputNotice(document), notice ?? undefined, id)
+  }
 })
 
 test('a pattern that matches no files says so, rather than that it does not exist, as the CLI words it', () => {
@@ -47,15 +47,6 @@ test('a pattern that matches no files says so, rather than that it does not exis
     missingInputNotice(document(before, [table], ['src/*.ts'])),
     "`src/*.ts` matches no files at `07f32353`, so the contents of the files it matches aren't shown.",
   )
-})
-
-test('one revision without its declared inputs says the projection has nothing to show there', () => {
-  assert.equal(
-    missingInputNotice(document(before, [], ['b', 'c', schema])),
-    "Projection `database` has nothing to show at `07f32353`: `b`, `c` and `packages/api/prisma/schema.prisma` don't exist there.",
-  )
-  assert.equal(missingInputNotice(document(before, [table], ['x'])), "`x` doesn't exist at `07f32353`, so its contents aren't shown.")
-  assert.equal(missingInputNotice(document(before, [table])), undefined)
 })
 
 test("the failure panel shows the extractor's message once, never the runner executable's absolute path", () => {

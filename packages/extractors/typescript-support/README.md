@@ -133,8 +133,12 @@ Put these fields in the projection's `inputs` object:
 - `entrypoints`: nonempty array of repository-relative filenames, or an object
   mapping public subpaths to filenames. An array combines exports under `"."`
   within each owning package. Object keys preserve separate subpath identities.
-  Without a tsconfig these files become program roots and their imports are
-  followed. With a tsconfig an API entrypoint must belong to that program.
+  An array may also hold such objects, one per package, so one definition names
+  several packages' subpaths (each may have its own `"."`); each entry belongs
+  to the package that owns its file. With `tsconfigs`, this is one picture of
+  several packages' APIs. Without a tsconfig these files become program roots
+  and their imports are followed. With a tsconfig an API entrypoint must belong
+  to that program.
 - Syntax, options, global and semantic compiler errors always fail the
   extraction with relative filenames, line numbers and TS diagnostic codes:
   unresolved dependencies must never be published as success-shaped `any`

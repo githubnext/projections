@@ -1,7 +1,6 @@
 import path from 'node:path'
-import {record} from '../shared.js'
 import {branches, labelled} from './conditions.js'
-import {code, inputs, native, slash, strings, type Package, type Project} from './model.js'
+import {code, entryMappings, inputs, native, slash, type Package, type Project} from './model.js'
 import {alternatives, codeTarget, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
 import {exposed, patternMatch} from './patterns.js'
 import {typesVersionTargets} from './versions.js'
@@ -174,10 +173,7 @@ export function apiEntries(project: Project): Entry[] {
     return file
   }
   if (explicit !== undefined) {
-    const mapping = Array.isArray(explicit)
-      ? strings(explicit, 'inputs.entrypoints').map(file => ['.', file] as const)
-      : (Object.entries(record(explicit, 'inputs.entrypoints')) as [string, string][])
-    for (const [subpath, relative] of mapping) {
+    for (const [subpath, relative] of entryMappings(explicit)) {
       if (relative.includes('*')) {
         entries.push(...explicitPattern(project, subpath, relative))
         continue

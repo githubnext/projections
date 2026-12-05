@@ -2,7 +2,8 @@ import type {ComponentProps, ComponentType, Dispatch, SetStateAction} from 'reac
 import type {ComparisonPair, LoadingStatusProps} from '@githubnext/projections-host'
 import type {InspectorInvalidDefinition, InspectorJob} from '../types.js'
 import {FailureCard, InvalidDefinitions} from './cards.js'
-import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, PresentedView} from './page.js'
+import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, PresenceBanner, PresentedView} from './page.js'
+import {shownPresence} from './projection-status.js'
 import {refName, type RowState} from './revisions.js'
 
 interface Side {
@@ -90,6 +91,9 @@ export function InspectorBody(props: InspectorBodyProps) {
   const viewShown = Boolean(status !== 'failed' && pair.subject && document)
   // A failed side, with the other side shown, sits in the view under its toolbar; with nothing shown, on its own.
   const failureCards = !viewer && failures.failedSides.length ? <FailureCards {...failures} /> : undefined
+  // The viewer says when the change adds or removes what the projection describes, for the pair the view shows: its
+  // notices name the files, so the viewer doesn't show them.
+  const banner = viewer ? <PresenceBanner presence={shownPresence(pair.subject)} /> : failureCards
   return (
     <>
       <Problems {...props} />
@@ -100,7 +104,7 @@ export function InspectorBody(props: InspectorBodyProps) {
         <Loading className="ph-computing" label="Computing the comparison in this browser…" />
       )}
       {status !== 'failed' && pair.subject && document ? (
-        <PresentedView {...presented} subject={pair.subject} pair={pair} document={document} bare={bare} banner={failureCards} />
+        <PresentedView {...presented} subject={pair.subject} pair={pair} document={document} bare={bare} banner={banner} />
       ) : (
         (!chosen || (status !== 'computing' && status !== 'failed')) && <EmptyState {...empty} />
       )}

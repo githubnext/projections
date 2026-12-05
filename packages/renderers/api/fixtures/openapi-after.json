@@ -1,0 +1,530 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "POST",
+        "path": "/pets/{petId}/photo",
+        "security": [
+          "petstore_auth(read:pets)"
+        ],
+        "signature": "(path petId: string, header X-Request-ID?: string($uuid), body?: { caption?: string(maxLength: 140), file: string($binary) } (multipart/form-data)) → 204",
+        "tags": [
+          "photos"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:POST /pets/{petId}/photo",
+      "kind": "operation",
+      "label": "POST /pets/{petId}/photo"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "POST",
+        "operationId": "createPets",
+        "path": "/pets",
+        "security": [
+          "petstore_auth(write:pets)"
+        ],
+        "signature": "createPets(body: NewPet (application/json, application/xml)) → 201, default: Error",
+        "tags": [
+          "pets"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:createPets",
+      "kind": "operation",
+      "label": "POST /pets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "DELETE",
+        "operationId": "deletePet",
+        "path": "/pets/{petId}",
+        "security": [
+          "petstore_auth(write:pets)",
+          "api_key"
+        ],
+        "signature": "deletePet(path petId: string) → 204, 404: Error",
+        "tags": [
+          "pets"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:deletePet",
+      "kind": "operation",
+      "label": "DELETE /pets/{petId}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "GET",
+        "operationId": "listPets",
+        "path": "/pets",
+        "security": [
+          "petstore_auth(read:pets)"
+        ],
+        "signature": "listPets(query limit?: integer($int32, minimum: 1, maximum: 50) = 20, query status?: Status) → 200: Pet[], default: Error",
+        "tags": [
+          "pets"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:listPets",
+      "kind": "operation",
+      "label": "GET /pets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "GET",
+        "operationId": "showPetById",
+        "path": "/pets/{petId}",
+        "security": [
+          "petstore_auth(read:pets)"
+        ],
+        "signature": "showPetById(path petId: string) → 200: Pet, 404: Error, default: Error",
+        "tags": [
+          "pets"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:showPetById",
+      "kind": "operation",
+      "label": "GET /pets/{petId}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Cat | Dog discriminated by petType"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:AnyPet",
+      "kind": "schema",
+      "label": "AnyPet"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object extends Pet"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Cat",
+      "kind": "schema",
+      "label": "Cat"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "indoor?: boolean = true"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Cat indoor",
+      "kind": "property",
+      "label": "indoor"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object extends Pet"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Dog",
+      "kind": "schema",
+      "label": "Dog"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "bark: \"quiet\" | \"loud\" | \"howl\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Dog bark",
+      "kind": "property",
+      "label": "bark"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Error",
+      "kind": "schema",
+      "label": "Error"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "code: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Error code",
+      "kind": "property",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "message: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Error message",
+      "kind": "property",
+      "label": "message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:NewPet",
+      "kind": "schema",
+      "label": "NewPet"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "name: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:NewPet name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "tag?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:NewPet tag",
+      "kind": "property",
+      "label": "tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object discriminated by petType"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Pet",
+      "kind": "schema",
+      "label": "Pet"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "readonly id: integer($int64)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Pet id",
+      "kind": "property",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "name: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Pet name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "petType: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Pet petType",
+      "kind": "property",
+      "label": "petType"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "status?: Status"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Pet status",
+      "kind": "property",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "tag?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Pet tag",
+      "kind": "property",
+      "label": "tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"available\" | \"pending\" | \"sold\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "schema:Status",
+      "kind": "schema",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "apiKey in header X-API-Key"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "security:api_key",
+      "kind": "security-scheme",
+      "label": "api_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "oauth2 implicit(read:pets, write:pets)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "security:petstore_auth",
+      "kind": "security-scheme",
+      "label": "petstore_auth"
+    }
+  ],
+  "metadata": {
+    "document": "openapi.yaml",
+    "limitations": [
+      "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
+      "Documentation (summaries, descriptions, examples) and extensions (x-*) are left out, so changes to them don't show.",
+      "Callbacks, links, response headers, servers and parameter serialization (style, explode) aren't described.",
+      "Schemas read as their names where the document references them, and are written out where it declares them inline."
+    ],
+    "specification": "OpenAPI",
+    "specificationVersion": "3.0.3",
+    "title": "Pet store",
+    "version": "1.1.0"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Cat",
+      "id": "contains:schema%3ACat:schema%3ACat%20indoor",
+      "kind": "contains",
+      "to": "schema:Cat indoor"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Dog",
+      "id": "contains:schema%3ADog:schema%3ADog%20bark",
+      "kind": "contains",
+      "to": "schema:Dog bark"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Error",
+      "id": "contains:schema%3AError:schema%3AError%20code",
+      "kind": "contains",
+      "to": "schema:Error code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Error",
+      "id": "contains:schema%3AError:schema%3AError%20message",
+      "kind": "contains",
+      "to": "schema:Error message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:NewPet",
+      "id": "contains:schema%3ANewPet:schema%3ANewPet%20name",
+      "kind": "contains",
+      "to": "schema:NewPet name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:NewPet",
+      "id": "contains:schema%3ANewPet:schema%3ANewPet%20tag",
+      "kind": "contains",
+      "to": "schema:NewPet tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Pet",
+      "id": "contains:schema%3APet:schema%3APet%20id",
+      "kind": "contains",
+      "to": "schema:Pet id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Pet",
+      "id": "contains:schema%3APet:schema%3APet%20name",
+      "kind": "contains",
+      "to": "schema:Pet name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Pet",
+      "id": "contains:schema%3APet:schema%3APet%20petType",
+      "kind": "contains",
+      "to": "schema:Pet petType"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Pet",
+      "id": "contains:schema%3APet:schema%3APet%20status",
+      "kind": "contains",
+      "to": "schema:Pet status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "schema:Pet",
+      "id": "contains:schema%3APet:schema%3APet%20tag",
+      "kind": "contains",
+      "to": "schema:Pet tag"
+    }
+  ],
+  "schema": "api/v0"
+}

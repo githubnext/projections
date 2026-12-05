@@ -642,6 +642,10 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     fs::create_dir_all(root.join("tests/fixtures")).unwrap();
     fs::write(root.join("tests/fixtures/main.tf"), "resource \"x\" \"y\" {}\n").unwrap();
+    // An API document, found by its top level wherever it lives; one in fixtures describes another system.
+    fs::create_dir_all(root.join("services/billing")).unwrap();
+    fs::write(root.join("services/billing/api.yaml"), "openapi: 3.1.0\npaths: {}\n").unwrap();
+    fs::write(root.join("tests/fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let before = fs::read_dir(root).unwrap().count();
@@ -655,6 +659,11 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     // Fixtures describe other systems.
     assert!(!ids.contains(&"terraform-infrastructure"), "{ids:?}");
     assert!(!ids.contains(&"terraform-modules"), "{ids:?}");
+    let openapi: Vec<&Value> = candidates.iter().filter(|item| item["extractor"] == "openapi-spec").collect();
+    assert_eq!(openapi.len(), 1, "{ids:?}");
+    assert_eq!(openapi[0]["id"], "openapi-spec-api");
+    assert_eq!(openapi[0]["definition"]["inputs"]["document"], "services/billing/api.yaml");
+    assert_eq!(openapi[0]["requiresTrust"], false);
     // Demonstrations that apply to every repository are never proposed.
     assert!(!ids.contains(&"repository-map") && !ids.contains(&"code-statistics"), "{ids:?}");
     let prisma = candidates.iter().find(|item| item["id"] == "prisma-schema").unwrap();
@@ -877,6 +886,94 @@ fn explore_proposes_one_workflow_projection_per_workflow_and_skips_vendored_tree
     };
     assert_eq!(adopted("github-actions-jobs-ci"), "github-actions-jobs-ci");
     assert!(adopted("github-actions-jobs-release").is_null());
+}
+
+#[test]
+fn a_sweep_tries_the_most_touched_of_an_extractors_candidates_and_lists_the_rest() {
+    let repo = repository(None);
+    let root = repo.path();
+    let workflow = |name: &str, job: &str| {
+        fs::write(
+            root.join(".github/workflows").join(format!("{name}.yml")),
+            format!("on: push\njobs:\n  {job}:\n    runs-on: x\n"),
+        )
+        .unwrap();
+    };
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    for number in 1..=7 {
+        workflow(&format!("w{number}"), "build");
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "one", 1, "Test w6 and w7", || {
+        workflow("w6", "test");
+        workflow("w7", "test");
+    });
+    merge(root, "two", 2, "Lint w5 and w7", || {
+        workflow("w5", "lint");
+        workflow("w7", "lint");
+    });
+
+    // Of seven, the five whose files the changes touched most, ties in explore's order; the rest are listed.
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let workflows = |swept: &Value| -> Vec<String> {
+        swept["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["projection"].as_str().unwrap().starts_with("github-actions-jobs-"))
+            .map(|row| row["projection"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let mut tried = workflows(&swept);
+    tried.sort();
+    assert_eq!(
+        tried,
+        ["w1", "w2", "w5", "w6", "w7"].map(|name| format!("github-actions-jobs-{name}"))
+    );
+    assert_eq!(
+        swept["notSwept"],
+        json!([
+            {"projection": "github-actions-jobs-w3", "extractor": "github-actions-jobs", "touched": 0},
+            {"projection": "github-actions-jobs-w4", "extractor": "github-actions-jobs", "touched": 0},
+        ])
+    );
+    let row = |id: &str| {
+        swept["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["projection"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(row("github-actions-jobs-w7")["touched"], 2);
+    assert_eq!(row("github-actions-jobs-w6")["touched"], 1);
+    assert!(
+        swept["notes"].to_string().contains("not swept: 2 github-actions-jobs"),
+        "{}",
+        swept["notes"]
+    );
+    let text = succeed(cli(root, &["explore", "--sweep"]));
+    assert!(
+        text.contains("Not swept:") && text.contains("github-actions-jobs-w3  0 of 2 changes touched it"),
+        "{text}"
+    );
+    assert!(text.contains("projections explore --sweep --all"), "{text}");
+
+    // --all and -p include them.
+    let all: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "--all"]))).unwrap();
+    assert_eq!(workflows(&all).len(), 7);
+    assert_eq!(all["notSwept"], json!([]));
+    let named: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "github-actions-jobs-w3"],
+    )))
+    .unwrap();
+    assert_eq!(workflows(&named), ["github-actions-jobs-w3"]);
+    assert_eq!(named["notSwept"], json!([]));
+    let listed = succeed(cli(root, &["explore"]));
+    assert!(listed.contains("A sweep tries 5 candidates per extractor"), "{listed}");
 }
 
 #[test]

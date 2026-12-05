@@ -66,6 +66,12 @@ export const repositorySchemas: RepositorySchema[] = [
     files: 'packages/schemas/fixtures/extractor-helpers.json',
     schema: fixtures.ExtractorHelpersSchema,
   },
+  {
+    name: 'missing-input-notices',
+    title: 'Missing input notice cases',
+    files: 'packages/schemas/fixtures/missing-input-notices.json',
+    schema: fixtures.MissingInputNoticesSchema,
+  },
 ]
 
 /** `schema` as an internal JSON Schema document. */

@@ -209,7 +209,11 @@ adopt.
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
-   `-p ID` limits it.
+   `-p ID` limits it. Of the candidates proposed once per project (a .NET
+   project, a Rust crate), the command tries the 5 per extractor whose files
+   the swept changes touched most and lists the rest in `notSwept` with that
+   count (`touched`); `--all` sweeps them all. A candidate with
+   `basis.packages` shows those TypeScript packages in one picture.
 3. **Report.** Tell the person, per projection, on which pull requests it
    changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
    something characteristic of this codebase (see "Aim for recognition" above)

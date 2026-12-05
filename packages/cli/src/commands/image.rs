@@ -41,7 +41,7 @@ pub enum ImageMode {
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ImageFrame {
-    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels)
+    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width
     Card,
     /// The renderer's content alone, edge to edge, without the legend or the summary bar
     None,
@@ -56,6 +56,11 @@ pub enum FocusOn {
 }
 
 impl Png {
+    /// The viewport width: `--width`, else the narrowest a fitted snapshot is.
+    fn width(&self) -> u32 {
+        self.width.unwrap_or(snapshot::NARROWEST)
+    }
+
     /// The viewport height: `--height`, else 800.
     fn height(&self) -> u32 {
         self.height.unwrap_or(800)
@@ -94,9 +99,9 @@ pub struct Png {
     /// Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF
     #[arg(long, value_name = "COLOR", value_parser = snapshot::matte, requires = "image")]
     pub matte: Option<String>,
-    /// Viewport width in CSS pixels
-    #[arg(long, default_value_t = 1280, requires = "image")]
-    pub width: u32,
+    /// Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off
+    #[arg(long, requires = "image")]
+    pub width: Option<u32>,
     /// Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card whose content is taller grows to fit it, up to 4096 CSS and 8192 device pixels
     #[arg(long, requires = "image")]
     pub height: Option<u32>,
@@ -186,10 +191,11 @@ pub(super) async fn draw_with(
             ImageFrame::None => snapshot::Frame::None,
         },
         matte: png.matte.clone(),
-        width: png.width,
+        width: png.width(),
         height: png.height(),
         scale: png.scale,
         grow: png.height.is_none(),
+        fit_width: png.width.is_none() && png.frame == ImageFrame::Card,
         browser: browser::find(png.browser.as_deref())?,
         transport: browser::Transport::default(),
         sandbox: browser::Sandbox::chosen(png.browser_no_sandbox),
@@ -209,6 +215,9 @@ pub(super) async fn draw_with(
     let rendered = snapshot::render(request).await?;
     for notice in &rendered.notices {
         eprintln!("projections: note: {notice}");
+    }
+    for warning in &rendered.warnings {
+        eprintln!("projections: warning: {warning}");
     }
     crate::create_file(path, &rendered.png)?;
     eprintln!("Wrote {}", path.display());
@@ -237,7 +246,7 @@ fn write_frames(directory: &Path, frames: &[snapshot::PlaybackFrame]) -> Result<
 /// Fails when the image options are out of range or don't apply.
 fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
     snapshot::validate_settings(
-        png.width,
+        png.width(),
         png.height(),
         png.scale,
         png.progress,

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, type ComponentType, type KeyboardEvent} from 'react'
+import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
 import {sideAbsent, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
@@ -17,6 +17,7 @@ import {
   StageInset,
   StageMaxHeight,
   stageInsetOf,
+  useFrameFill,
   StageInsetBottom,
   StageInsetTop,
 } from './frame.js'
@@ -156,7 +157,13 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     if (renderer.failure) return <Failure title="Renderer not connected" message={renderer.failure} />
     if (!init || !model || !presence) return <div className="pk-waiting" aria-busy="true" />
     if (model.model instanceof Error) return <Failure title="This comparison could not be presented" message={model.model.message} />
-    if (absent) return <AbsentDomain presence={presence} side={absentSide} noun={options.subjectNoun} />
+    if (absent) {
+      return (
+        <FrameFill value={fill}>
+          <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} />
+        </FrameFill>
+      )
+    }
     return (
       <ContentAspect value={reportAspect}>
         <FrameFill value={fill}>
@@ -239,6 +246,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       </StageInsetTop>
     </div>
   )
+}
+
+/** The height an absent revision's state asks a host that sizes its frame to the content for, CSS px. */
+const absentHeight = 320
+
+/** An absent revision's state, filling the frame so it sits centred in a pane as tall as the other. */
+function AbsentPane(props: ComponentProps<typeof AbsentDomain>) {
+  useFrameFill(absentHeight)
+  return <AbsentDomain {...props} />
 }
 
 function Failure({title, message}: {title: string; message: string}) {

@@ -81,17 +81,17 @@ helper module on `PYTHONPATH` and pipe in a request:
 (or in PowerShell,
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).
 
-In JavaScript or TypeScript, `@githubnext/projections/extractor` gives you the
-same helpers, and Projections injects it automatically for extractors run with
-`node`—so there's nothing to install here either. Its accessors use camelCase
-(`request.root`, `request.repositoryRoot`), and `result()` takes a single
-object. With the flags stored in JSON, which Node reads natively:
+In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
+the same helpers, and Projections injects it automatically for extractors run
+with `node`—so there's nothing to install here either. Its accessors use
+camelCase (`request.root`, `request.repositoryRoot`), and `result()` takes a
+single object. With the flags stored in JSON, which Node reads natively:
 
 ```js
 // tools/extract-flags.mjs
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {request, result} from '@githubnext/projections/extractor'
+import {request, result} from '@githubnext/projections-sdk/extractor'
 
 const flags = JSON.parse(readFileSync(join(request.root, 'flags.json'), 'utf8'))
 result({
@@ -104,9 +104,9 @@ result({
 })
 ```
 
-You only need to install `@githubnext/projections` as a development dependency
-if you want its TypeScript types. To run the extractor by hand while debugging,
-preload the module the same way Projections does:
+You only need to install `@githubnext/projections-sdk` as a development
+dependency if you want its TypeScript types. To run the extractor by hand while
+debugging, preload the module the same way Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout
@@ -203,8 +203,31 @@ contents show as added." That only applies when a file, folder, or glob is
 absent; a file that exists but fails to read or parse still raises an error. On
 its own, `projections show` notes that there is nothing to display at that
 revision, and `projections check` still fails since a missing input at the
-checked revision indicates a broken definition. Custom extractors can opt into
-the same behavior by setting `missingInputs`.
+checked revision indicates a broken definition.
+
+Custom extractors get the same behavior from the helpers. Check whether the file
+the projection describes exists before reading it. If it doesn't, return no
+items:
+
+```python
+from projections import request, result
+
+if not request.subject_exists("flags.yaml"):
+    result()  # presence "absent", with flags.yaml in missingInputs
+else:
+    ...  # read flags.yaml and call result(entities=...) as before: presence "present"
+```
+
+In JavaScript the check is `request.subjectExists('flags.json')`, and
+`request.subjectMatches('flags/*.json')` (`subject_matches` in Python) checks a
+glob. Each call records the anchor in `missingInputs` when it's missing, and
+`result()` writes `presence`. The extraction is `absent` when none of the
+anchors you checked exists, and `present` otherwise. If an absent extraction
+returns items, the helper raises an error. Hosts can then tell "the revision has
+no `flags.yaml`" from "`flags.yaml` declares no flags" (see
+[presence](../contracts/extractions.md#presence)). Use these checks only for the
+files that make up the subject. A missing file whose absence leaves the subject
+in place belongs in `missingInputs` on its own.
 
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an

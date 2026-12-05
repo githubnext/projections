@@ -214,7 +214,7 @@
       "count": 3
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/files.ts": {
@@ -281,6 +281,9 @@
   "packages/host/core/browser/dense.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 24
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/detail-card.spec.ts": {
@@ -317,6 +320,11 @@
       "count": 2
     }
   },
+  "packages/host/core/browser/fullscreen.spec.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
   "packages/host/core/browser/generated.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -338,6 +346,9 @@
   "packages/host/core/browser/host.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 18
+    },
+    "no-restricted-properties": {
+      "count": 4
     }
   },
   "packages/host/core/browser/loading.spec.ts": {
@@ -348,11 +359,17 @@
   "packages/host/core/browser/modes.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/pane-edges.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/pane-labels.spec.ts": {
@@ -363,6 +380,9 @@
   "packages/host/core/browser/panes.spec.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/press.spec.ts": {
@@ -397,6 +417,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/swipe-divider.spec.ts": {
@@ -410,6 +433,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/core/browser/text-overflow.spec.ts": {
@@ -430,6 +456,9 @@
       "count": 3
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
+      "count": 1
+    },
+    "no-restricted-properties": {
       "count": 1
     }
   },
@@ -966,6 +995,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
+    },
+    "no-restricted-properties": {
+      "count": 1
     }
   },
   "packages/host/vscode-ui/browser/settings-menu.spec.ts": {
@@ -976,6 +1008,9 @@
   "packages/host/vscode-ui/browser/stage-notice.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
+    },
+    "no-restricted-properties": {
+      "count": 2
     }
   },
   "packages/host/vscode-ui/browser/summary-bar.spec.ts": {
@@ -1564,17 +1599,12 @@
   },
   "packages/renderers/api/src/model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/api/src/signature-view.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    }
-  },
-  "packages/renderers/api/src/signature.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
     }
   },
   "packages/renderers/api/src/view.tsx": {

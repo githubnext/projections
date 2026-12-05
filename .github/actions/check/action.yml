@@ -15,8 +15,13 @@ inputs:
       The parts to run, space-separated; each builds the workspace first. checks: the static checks, types, lint and the
       Storybook build, and on Linux the self-projection. node: the Node suites and the installed CLI proofs (and the
       generated reference docs, with reference-docs). rust: the Rust suites (cargo-nextest, doctests, rules coverage, rustfmt, Clippy). Jobs run
-      them in parallel, one or two parts each, so no one job is the run's long pole.
+      them in parallel, one or two parts each, so no one job is the run's long pole. The merge queue splits rust in two:
+      rust-tests (cargo-nextest and doctests) and rust-checks (rules coverage, rustfmt and Clippy), and adds browser: the
+      CLI's browser suite in Chromium.
     default: checks node rust
+  self-projection:
+    description: With checks, on Linux, also check the repository's own projections (the merge queue leaves them out)
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -150,13 +155,31 @@ runs:
         if part rust; then
           npm run test:rust:nextest
         fi
+        if part rust-tests; then
+          cargo nextest run --locked --workspace --no-fail-fast
+          cargo test --locked --workspace --doc
+        fi
+        if part rust-checks; then
+          npm run test:rust:checks
+        fi
+        if part browser; then
+          tools/scripts/install-browsers.sh chromium
+          npm run test:browser --workspace @githubnext/projections-cli -- --project=chromium
+        fi
         if part node; then
           npm run test:gh
           npm run test:packed
         fi
+    - if: failure() && contains(inputs.part, 'browser')
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: public-browser-failure-${{ runner.os }}-cli
+        path: ${{ inputs.workspace }}/packages/cli/test-results/
+        if-no-files-found: ignore
+        retention-days: 7
     # The repository's own projection (.github/projections/self-topology): its extractor's tests, then the CLI's
     # check of it end to end (extraction, determinism, scope, comparator tests and the renderer's checks in Chrome).
-    - if: runner.os == 'Linux' && contains(inputs.part, 'checks')
+    - if: runner.os == 'Linux' && contains(inputs.part, 'checks') && inputs.self-projection == 'true'
       name: Self-projection
       shell: bash
       working-directory: ${{ inputs.workspace }}

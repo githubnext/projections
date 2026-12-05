@@ -6,13 +6,14 @@ description: "The renderer SDK: frame protocol, React binding and build"
 
 The renderer SDK is everything a renderer needs, and the protocol definitions
 the host shares. Renderer authors import it from
-[`@githubnext/projections`](../../sdk/README.md): `/renderer` exports every
+[`@githubnext/projections-sdk`](../../sdk/README.md): `/renderer` exports every
 module below except `/react`, `/vite` and `/notices`, and imports no React;
-`/renderer/react` is the React hooks, `/vite` the build, and
-`/renderer/icons.css` the icon stylesheet. This directory is the internal
-workspace it is bundled from, `@githubnext/projections-renderer-sdk`, by module.
-It has no dependency on the host, a design system, GitHub or a bundler at run
-time. React and Vite are optional peers.
+`/renderer/react` is the React hooks, `/vite` the build, `/renderer/icons.css`
+the icon stylesheet and `/renderer/fonts.css` the token set's fonts (see
+[Fonts](#fonts)). This directory is the internal workspace it is bundled from,
+`@githubnext/projections-renderer-sdk`, by module. It has no dependency on the
+host, a design system, GitHub or a bundler at run time. React and Vite are
+optional peers.
 
 <!-- prettier-ignore -->
 | Entry | Contents |
@@ -37,12 +38,25 @@ and the theme, this README each module; the
 [renderer SDK API](../../../docs/reference/renderer-sdk.md) lists every export
 with its signature.
 
+## Fonts
+
+The token set's `font-family` and `font-family-mono` start with **Projector
+Sans** and **Projector Mono**, and `fonts.css` (`/renderer/fonts.css` in
+`@githubnext/projections`) declares them, so text is drawn the same on every
+machine, including one with no fonts installed. The kit's `base.css` imports it;
+a renderer bundle inlines the fonts as data URLs, about 95 kB together, and
+`/notices` adds their licenses to its notices. `connectRenderer` posts `ready`
+once they have loaded, so a renderer lays out its first text in them. They are
+modified versions of Mona Sans and Monaspace Neon under the SIL Open Font
+License 1.1, vendored in `vendor/fonts/` with their licenses and a note of how
+they were made; `scripts/fonts.py` writes them from pinned upstream files.
+
 ## Languages
 
-The SDK's languages module (in `@githubnext/projections/renderer`) names files
-and languages the way GitHub does, from GitHub Linguist's `languages.yml` at a
-pinned release (`linguistRelease`), vendored in `vendor/linguist/` with its MIT
-license, which `/notices` adds to every bundle that includes the table.
+The SDK's languages module (in `@githubnext/projections-sdk/renderer`) names
+files and languages the way GitHub does, from GitHub Linguist's `languages.yml`
+at a pinned release (`linguistRelease`), vendored in `vendor/linguist/` with its
+MIT license, which `/notices` adds to every bundle that includes the table.
 
 - `languageOfPath(path)`: by file name (`Dockerfile`, `Cargo.lock`), then by the
   longest known extension (`.d.ts` before `.ts`), with Linguist's choice for
@@ -210,7 +224,7 @@ the contract and why rings are styling on the element.
 ## Interactions
 
 ```ts
-import {connectInteractions, interactionCapabilities} from '@githubnext/projections/renderer'
+import {connectInteractions, interactionCapabilities} from '@githubnext/projections-sdk/renderer'
 const client = connectRenderer(handlers, {capabilities: {changeHighlighting: 'supported', ...interactionCapabilities}})
 const interactions = connectInteractions(client, document.getElementById('root')!)
 interactions.setSelected(id) // whenever the renderer's selection changes
@@ -319,7 +333,7 @@ call `client.select`.
 ```ts
 // vite.config.ts
 import {defineConfig} from 'vite'
-import {rendererConfig} from '@githubnext/projections/vite'
+import {rendererConfig} from '@githubnext/projections-sdk/vite'
 export default defineConfig(
   rendererConfig({view: 'src/view.tsx', name: 'flags', title: 'Feature flags', comparisonModes: ['diff', 'side-by-side']}),
 )
@@ -339,7 +353,7 @@ hot update. Capabilities are declared once, here: `comparisonModes`,
 
 ```tsx
 // src/view.tsx
-import type {RendererProps, ViewOptions} from '@githubnext/projections/kit/react'
+import type {RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
 export const options: ViewOptions = {nouns: {flag: {singular: 'flag', plural: 'flags'}}}
 export function View(props: RendererProps) {
   // …
@@ -351,7 +365,7 @@ chosen at run time, a renderer without the kit), give `entry` in place of
 `view`: a script of your own that mounts the renderer, declaring the same
 `comparisonModes` in its capabilities. `rendererConfig` takes exactly one of the
 two, and `changeHighlighting`, `capabilities` and `kit` (the kit the generated
-entry mounts with, default `@githubnext/projections/kit`: it imports
+entry mounts with, default `@githubnext/projections-sdk/kit`: it imports
 `<kit>/react` and `<kit>/react.css`) only with `view`.
 
 `accepts` declares the extractions the renderer presents, written to

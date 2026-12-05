@@ -35,6 +35,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         handle: tokio::runtime::Handle::current(),
         browser: request.browser,
         transport: Default::default(),
+        sandbox: crate::browser::Sandbox::from_environment(),
         theme: request.theme,
         transparent: false,
         width: request.width,
@@ -42,6 +43,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         scale: 1.0,
         hug: false,
         grow: false,
+        focusable: false,
         timeout: request.timeout,
         cancel: Arc::new(AtomicBool::new(false)),
     };

@@ -23,8 +23,9 @@ export function fieldWords(field: string): string {
  * (its size, `40K → 48K`, and its badges, labels, highlights and tags, gained and lost). Each field is named in plain
  * words (`test tokens`), and numbers of a thousand or more read compactly in `locale` (`12K → 14K`). Fields holding
  * objects are too bulky for a card: the first two are named (`capability modules changed`), any more counted in one
- * line after them (`2 more fields changed`), and the host's details show them. A list that changed in one or two
- * places shows each place by its path (`payload[5].type: string → number`).
+ * line after them (`2 more fields changed`), and the host's details show them. A list of strings, numbers or booleans
+ * shows the members it gained and lost; another list that changed in one or two places shows each place by its path
+ * (`payload[5].type: string → number`).
  */
 export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] = [], locale?: string): FieldLine[] {
   const lines = fieldLines(row, {exclude: shown})
@@ -32,6 +33,8 @@ export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] 
   const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1})
   const number = (text: string) => (/^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000 ? compact.format(Number(text)) : text)
   const places = (line: FieldLine) => {
+    // A list of strings, numbers or booleans shows the members it gained and lost instead (see `listMembers`).
+    if (line.members) return undefined
     const [before, after] = [row.before?.data?.[line.key], row.after?.data?.[line.key]]
     const found = Array.isArray(before) && Array.isArray(after) ? leafChanges(before, after, line.key) : []
     // A place whose two values read the same (`"1"` and `1`) would hide its change, so the whole list shows instead.

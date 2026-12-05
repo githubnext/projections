@@ -23,9 +23,10 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, stderr?}`,
-/// `stderr` being the end of a failed extractor's stderr. A cell `request.reuse` still holds is reported first, and
-/// its revisions are extracted only for the projections and changes that need them.
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, reason?, stderr?}`,
+/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
+/// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
+/// that need them.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
     let root = runner.repository_root()?;
     let prepared = prepare(runner, &request.projections, on_row);
@@ -53,6 +54,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         .collect::<Result<_>>()?;
     let sweep = Sweep {
         runner,
+        project: crate::project::directory(&root),
         changes: &request.changes,
         cache: request.cache,
         prepared,
@@ -172,6 +174,8 @@ fn revisions(changes: &[Change]) -> Vec<String> {
 /// One running sweep's state, shared by its workers.
 struct Sweep<'a> {
     runner: &'a Runner,
+    /// The project's directory in the working tree, whose definitions the sweep tries.
+    project: std::path::PathBuf,
     changes: &'a [Change],
     cache: &'a Cache,
     prepared: Vec<(String, Prepared)>,
@@ -309,6 +313,9 @@ impl Sweep<'_> {
             (Ok(before), Ok(after)) => (before, after),
             (Err(error), _) | (_, Err(error)) => return failed(base, error),
         };
+        if let Some(error) = absent(&self.project, &before, &after) {
+            return failed(base, json!({"error": error}));
+        }
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()) {
             Ok(comparison) => {
                 let versions = version_only(&comparison, &before, &after);
@@ -323,17 +330,56 @@ impl Sweep<'_> {
     }
 }
 
+/// Why a change can't show a projection whose declared inputs exist at neither of its revisions nor in `project`, the
+/// working tree: they name nothing in this repository (a template's placeholder project, say), so every change would
+/// read as unchanged. An input only the older revisions lack (added since) is just absent there.
+pub(super) fn absent(project: &std::path::Path, before: &Value, after: &Value) -> Option<String> {
+    let later = artifact::missing_inputs(after);
+    let absent: Vec<String> = artifact::missing_inputs(before)
+        .into_iter()
+        .filter(|input| {
+            later.contains(input) && !input.contains(['*', '?', '[']) && std::fs::symlink_metadata(project.join(input)).is_err()
+        })
+        .collect();
+    (!absent.is_empty()).then(|| {
+        format!(
+            "Declared {} {} {} exist in the working tree or at either revision. Fix the projection's inputs",
+            if absent.len() == 1 { "input" } else { "inputs" },
+            absent
+                .iter()
+                .map(|input| crate::runtime::code(input))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if absent.len() == 1 { "doesn't" } else { "don't" },
+        )
+    })
+}
+
 fn compared(mut value: Value, comparison: Value) -> Cell {
     let changes = comparison["comparison"]["changes"].as_array().map_or(0, Vec::len);
     let steps = comparison["comparison"]["steps"].as_array().map_or(0, Vec::len);
     value["status"] = json!(crate::runtime::changed(&comparison));
     value["changes"] = json!(changes);
     value["steps"] = json!(steps);
+    value["items"] = json!(drawn(&comparison));
     value["counts"] = counts(&comparison);
     Cell {
         value,
         comparison: (changes > 0).then(|| Arc::new(comparison)),
     }
+}
+
+/// The items a comparison's picture draws: those of either side, each once.
+pub(super) fn drawn(comparison: &Value) -> usize {
+    let mut ids = std::collections::HashSet::new();
+    for side in ["before", "after"] {
+        for (collection, items) in comparison[side]["extraction"].as_object().into_iter().flatten() {
+            for id in items.as_array().into_iter().flatten().filter_map(|item| item["id"].as_str()) {
+                ids.insert((collection.as_str(), id));
+            }
+        }
+    }
+    ids.len()
 }
 
 /// Whether every change a comparison found only moved version strings, as a
@@ -379,12 +425,14 @@ fn masked(item: &Value) -> Value {
     }
 }
 
-/// A failed cell: `error`, and `stderr` when the extractor wrote some.
+/// A failed cell: `error`, and `reason` and `stderr` when the extractor wrote some.
 fn failed(mut value: Value, failure: Value) -> Cell {
     value["status"] = json!("failed");
     value["error"] = failure["error"].clone();
-    if failure["stderr"].is_string() {
-        value["stderr"] = failure["stderr"].clone();
+    for field in ["reason", "stderr"] {
+        if failure[field].is_string() {
+            value[field] = failure[field].clone();
+        }
     }
     Cell { value, comparison: None }
 }
@@ -392,12 +440,12 @@ fn failed(mut value: Value, failure: Value) -> Cell {
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.
 pub(super) const STDERR_TAIL: usize = 2048;
 
-/// Why an extraction failed: `{error, stderr?}`, with the tail of the
-/// extractor's stderr. When the extractor exited unsuccessfully, `error` is
+/// Why an extraction failed: `{error, reason?, stderr?}`, with the tail of the
+/// extractor's stderr and the reason a summary gives. When the extractor exited unsuccessfully, `error` is
 /// in its own words if it said any (a traceback's last line, say) rather than
 /// only how it exited; a timeout, cancellation or output limit keeps the
 /// runner's reason, which stderr written before it doesn't explain.
-fn failure(error: &anyhow::Error) -> Value {
+pub(super) fn failure(error: &anyhow::Error) -> Value {
     let report = crate::diagnostics::report(error);
     let exited = error
         .chain()
@@ -410,6 +458,13 @@ fn failure(error: &anyhow::Error) -> Value {
     };
     let mut failure = json!({"error": reason});
     if let Some(stderr) = report["stderr"].as_str().map(str::trim_end).filter(|stderr| !stderr.is_empty()) {
+        // The first error can come before the tail a cell keeps, so the reason is chosen from all of it; a timeout,
+        // cancellation or output limit is the reason itself.
+        failure["reason"] = if exited {
+            json!(super::failure_reason(&json!({"error": failure["error"], "stderr": stderr})))
+        } else {
+            failure["error"].clone()
+        };
         failure["stderr"] = json!(tail(stderr, STDERR_TAIL));
     }
     failure

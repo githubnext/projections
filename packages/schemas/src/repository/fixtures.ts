@@ -59,7 +59,7 @@ export const ConformanceSchema = Closed({
       request: Type.Object(
         {
           version: Type.Literal(0),
-          operation: Type.Enum(['decode', 'normalize', 'canonicalize', 'pair', 'vary', 'review', 'validate-comparison']),
+          operation: Type.Enum(['decode', 'normalize', 'canonicalize', 'pair', 'presence', 'vary', 'review', 'validate-comparison']),
         },
         {description: "An engine request; the other fields are the operation's."},
       ),
@@ -82,8 +82,10 @@ export const ConformanceSchema = Closed({
 
 /**
  * `packages/schemas/fixtures/extractor-helpers.json`: the cases the Python and Node extractor helpers must agree on.
- * Each reads `stdin` (deliberately any JSON, valid requests or not) or `stdinText`, then reads `accessors` or calls
- * result() with `result`, and expects `expected`, an `error` or a message starting with `errorStartsWith`.
+ * Each reads `stdin` (deliberately any JSON, valid requests or not) or `stdinText`, with `files` written to a fresh
+ * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`) and
+ * calls result() with `result`, and expects `expected` (the checks' values without a `result`), an `error` or a
+ * message starting with `errorStartsWith`.
  */
 export const ExtractorHelpersSchema = Closed({
   version: Type.Literal(0),
@@ -99,7 +101,23 @@ export const ExtractorHelpersSchema = Closed({
         Type.Union([
           Type.Object({accessors: Type.Array(Type.String({pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}), {minItems: 1})}),
           Type.Object({result: Type.Unknown()}, {required: ['result']}),
+          Type.Object(
+            {
+              checks: Type.Array(
+                // A pair, as JSON Schema 2020-12 writes one: the method's name and its argument.
+                Type.Unsafe<[string, unknown]>({
+                  type: 'array',
+                  prefixItems: [{type: 'string', pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}, {}],
+                  items: false,
+                  minItems: 2,
+                }),
+                {minItems: 1},
+              ),
+            },
+            {required: ['checks']},
+          ),
         ]),
+        Type.Object({files: Type.Optional(Type.Array(Type.String({minLength: 1}), {minItems: 1}))}),
         Type.Union([
           Type.Object({expected: Type.Unknown()}, {required: ['expected']}),
           Type.Object({error: Text}),

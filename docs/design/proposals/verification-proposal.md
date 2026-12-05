@@ -324,6 +324,57 @@ metadata because there is nowhere to enforce rules on one extraction.
   entities, requiring an auth relationship or attribute. This illustrates the
   split in responsibility: the extractor emits whether a route is authenticated,
   and the rule judges it.
+- **Skins depend only on the primitive contract.** Over relationships: no
+  production dependency from a host UI skin to a first-party package other than
+  the primitive contract (per item). This is the rule below.
+
+### The first rule we enforce on Projections
+
+The [host UI architecture proposal](host-ui-architecture.md) writes the host's
+views once, against a contract of primitive controls, and leaves each skin only
+an implementation of those primitives and a map of theme tokens. Its structural
+safeguard is that a skin may depend on no first-party package but the contract,
+so it cannot grow a feature of its own. That is the first rule we intend to
+enforce on Projections itself: we use the feature on our own repository before
+we ask anyone else to.
+
+It is deliberately a rule over a single extraction, as
+[Rules judge one extraction](#rules-judge-one-extraction) requires. It judges
+one `workspace-dependencies` extraction of this repository and holds or fails
+for that revision alone, whichever revision it is compared with. The extractor
+supplies the facts (each workspace package as `workspace:<name>`, each declared
+dependency as a relationship of its dependency kind with `from` and `to`), and
+the rule only judges them. It lives in
+`.github/projections/workspace-dependencies.rules.yaml`, beside a
+`workspace-dependencies` projection definition:
+
+```yaml
+format: projections.rules
+version: 0
+rules:
+  - id: skins-depend-only-on-primitives
+    description: >-
+      A host UI skin implements the primitive contract and theme tokens, and
+      depends on no other first-party package.
+    over: relationships
+    where: >-
+      item.kind in ['dependencies', 'peerDependencies', 'optionalDependencies']
+      && item.from.startsWith('workspace:@githubnext/projections-skin-') &&
+      item.to.startsWith('workspace:')
+    must: >-
+      item.to == 'workspace:@githubnext/projections-host-primitives'
+    enforcement: required
+    message: >-
+      'skin ' + prose.code(item.from) + ' depends on ' + prose.code(item.to) +
+      '; a skin may depend only on the primitive contract'
+```
+
+A skin's dependencies on its own component library are external packages, so the
+rule leaves them alone. Development dependencies are outside it too, so a skin's
+tests can use test tooling. Until enforcement ships, the layer table in
+`tools/scripts/check-boundaries/layers.mjs`, which `npm run check:boundaries`
+enforces, holds the same line; once the rule is enforced, the two should agree,
+and a disagreement between them is a defect in one of them.
 
 ## Surfaces
 

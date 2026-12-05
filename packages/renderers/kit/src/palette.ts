@@ -16,7 +16,7 @@ type KindHue = (typeof kindHues)[number]
  * renderer so a language is the same color everywhere:
  *
  * - Programming and markup languages take their GitHub Linguist color
- *   (`@githubnext/projections/renderer`), adjusted per theme
+ *   (`@githubnext/projections-sdk/renderer`), adjusted per theme
  *   for contrast. TypeScript is Linguist's blue in file packing and in code
  *   statistics alike. Two languages whose colors look alike (TSX is drawn as
  *   TypeScript) don't share it: the heavier keeps it and the other takes a

@@ -11,6 +11,7 @@ anyhow = "1"
 projections-extractor-ruby-support = { path = "../ruby-support" }
 projections-extractor-sdk = { path = "../sdk" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+sqlparser = { version = "0.64", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 projections-engine = { path = "../../engine" }

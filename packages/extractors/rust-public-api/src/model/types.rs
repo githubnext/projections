@@ -10,7 +10,7 @@ use serde_json::Value;
 pub(super) fn path(value: &Value, builder: &Builder) -> String {
     let written = value["path"].as_str().unwrap_or("_");
     let known = builder
-        .paths
+        .paths()
         .and_then(|paths| paths.get(&key(&value["id"]).ok()?))
         .and_then(|known| known["path"].as_array())
         .and_then(|segments| segments.last())

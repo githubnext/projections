@@ -77,7 +77,11 @@ impl Declared<'_> {
         } = *self;
         let package = &workspace.packages[index];
         let target_name = target(key, range)?;
-        let workspace_target = workspace.ids.get(&target_name).copied();
+        let workspace_target = workspace
+            .ids
+            .get(&target_name)
+            .copied()
+            .or_else(|| workspace.namesake(&target_name, range));
         ensure!(
             !range.starts_with("workspace:") || workspace_target.is_some(),
             "{}: {kind}.{key} uses the workspace: protocol, but no workspace package is named {target_name}",
@@ -119,7 +123,13 @@ fn destination(
     match (workspace_target, resolution) {
         (_, Some(Target::Workspace(directory))) => {
             let linked = workspace.by_directory.get(directory.as_str()).copied();
-            match workspace_target.or(linked) {
+            // Of the members sharing a name, the lockfile's link says which one is meant.
+            let chosen = if workspace.duplicates.contains_key(target_name) {
+                linked.or(workspace_target)
+            } else {
+                workspace_target.or(linked)
+            };
+            match chosen {
                 Some(i) => (To::Workspace(i), linked.and_then(|l| workspace.version(l)), false),
                 None => (To::Unresolved(target_name.to_owned()), None, false),
             }

@@ -133,7 +133,7 @@ impl Checker<'_> {
             // At the checked revision a declared input that doesn't exist is a misconfiguration,
             // even though another revision of a comparison may lack it.
             Ok(document) if !crate::artifact::missing_inputs(&document).is_empty() => {
-                steps.push(missing_inputs(source, &document));
+                steps.push(missing_inputs(source, id, &document));
                 None
             }
             Ok(document) => {
@@ -203,20 +203,27 @@ fn compared_step(document: &Value) -> Value {
     )
 }
 
-fn missing_inputs(source: &str, document: &Value) -> Value {
+/// The failed extraction step of a revision that lacks declared inputs. When what the projection describes is absent
+/// there (its `presence`, or the legacy inference for an extraction that omits it), the projection describes nothing,
+/// and the step says so rather than that an input is missing.
+fn missing_inputs(source: &str, id: &str, document: &Value) -> Value {
     let missing = crate::artifact::missing_inputs(document);
-    step(
-        "extract",
-        source,
-        "fail",
+    let names = missing.iter().map(|path| crate::runtime::code(path)).collect::<Vec<_>>().join(", ");
+    let revision = crate::artifact::revision_name(document);
+    let message = if crate::artifact::subject_absent(document) {
         format!(
-            "Declared {} {} not exist at {}: {}. Fix the projection's inputs.",
+            "{names} {} exist at {revision}, so projection {} describes nothing there. Fix the projection's inputs, or remove the projection.",
+            if missing.len() == 1 { "doesn't" } else { "don't" },
+            crate::runtime::code(id),
+        )
+    } else {
+        format!(
+            "Declared {} {} not exist at {revision}: {names}. Fix the projection's inputs.",
             if missing.len() == 1 { "input" } else { "inputs" },
             if missing.len() == 1 { "does" } else { "do" },
-            crate::artifact::revision_name(document),
-            missing.iter().map(|path| crate::runtime::code(path)).collect::<Vec<_>>().join(", ")
-        ),
-    )
+        )
+    };
+    step("extract", source, "fail", message)
 }
 
 fn summary(document: &Value) -> String {
@@ -253,5 +260,42 @@ impl Rendered<'_> {
             sources.push(file);
         }
         sources
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    fn document(presence: Option<&str>, entities: serde_json::Value) -> serde_json::Value {
+        let mut extraction = json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": [],
+            "missingInputs": [".github/workflows/ci.yml"]});
+        if let Some(presence) = presence {
+            extraction["presence"] = json!(presence);
+        }
+        json!({"extraction": extraction, "provenance": {"revision": {"kind": "working-tree"}}})
+    }
+
+    #[test]
+    fn an_absent_subject_says_the_projection_describes_nothing() {
+        let step = super::missing_inputs("Working tree extraction", "ci", &document(Some("absent"), json!([])));
+        assert_eq!(step["status"], "fail");
+        assert_eq!(
+            step["message"],
+            "`.github/workflows/ci.yml` doesn't exist at the working tree, so projection `ci` describes nothing there. Fix the projection's inputs, or remove the projection."
+        );
+    }
+
+    #[test]
+    fn a_missing_input_of_a_present_subject_keeps_the_input_wording() {
+        // Reported present wins over the legacy inference, which would read an empty extraction with missing inputs as absent.
+        let step = super::missing_inputs("Working tree extraction", "ci", &document(Some("present"), json!([])));
+        assert_eq!(
+            step["message"],
+            "Declared input does not exist at the working tree: `.github/workflows/ci.yml`. Fix the projection's inputs."
+        );
+        // Omitted presence falls back to the inference: an empty extraction naming missing inputs is absent.
+        let step = super::missing_inputs("Working tree extraction", "ci", &document(None, json!([])));
+        assert!(step["message"].as_str().unwrap().contains("describes nothing there"));
     }
 }

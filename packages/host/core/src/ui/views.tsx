@@ -2,7 +2,7 @@ import {useState, type ReactNode} from 'react'
 import {type ViewSubject, type Row, describeChange, statusLabel} from '../model.js'
 import {comparisonLead} from '../review.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {figuresSentence, type SummaryFigure} from '../summary.js'
+import {figuresSentence, viewPresence, type SummaryFigure} from '../summary.js'
 import type {AnnotationMark} from '@githubnext/projections-renderer-sdk/protocol'
 import {AnnotationMarker} from './annotations.js'
 import {Prose} from './prose.js'
@@ -214,7 +214,9 @@ export function TextView({subject, rows, progress, selectedId, onSelect, annotat
   // The summary bar's sentence, word for word, so the text says what the bar says.
   const summarized =
     summary?.length !== undefined && summary.length > 0 ? (
-      <p data-summary-sentence="">Summary: {figuresSentence(summary, subject.mode === 'comparison')}.</p>
+      <p data-summary-sentence="">
+        Summary: {figuresSentence(summary, subject.mode === 'comparison', undefined, viewPresence(subject))}.
+      </p>
     ) : null
   if (subject.mode === 'extraction') {
     const {extraction} = subject

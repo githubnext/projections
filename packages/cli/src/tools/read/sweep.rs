@@ -127,7 +127,11 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
 fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cells: &[&Value]) -> (String, Value) {
     let total = changes.len();
     let mine: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
-    let mut changed: Vec<&&Value> = mine.iter().copied().filter(|cell| cell["status"] == "changed").collect();
+    let mut changed: Vec<&&Value> = mine
+        .iter()
+        .copied()
+        .filter(|cell| cell["status"] == "changed" && !signal::outside(cell))
+        .collect();
     let failed: Vec<&&Value> = mine.iter().copied().filter(|cell| cell["status"] == "failed").collect();
     let mut sizes: Vec<u64> = changed.iter().filter_map(|cell| cell["changes"].as_u64()).collect();
     sizes.sort_unstable();
@@ -168,11 +172,17 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
             .collect();
         let _ = write!(line, "; most on {}", most.join(", "));
     }
+    if let Some(presence) = tally.presence_text() {
+        let _ = write!(line, "; what it describes was {presence}");
+    }
     if let Some(note) = signal::note(tally) {
         let _ = write!(line, "; {note}");
     }
     let mut projection = json!({"projection": id, "status": "ready", "changed": changed.len(), "of": total,
         "failed": failed.len(), "median": median, "top": top, "signal": tally.signal.name()});
+    if let Some(presence) = signal::presence_json(tally) {
+        projection["presence"] = presence;
+    }
     if let Some(stderr) = failed.first().map(|cell| &cell["stderr"]).filter(|stderr| stderr.is_string()) {
         projection["firstFailure"] = json!({"error": failed[0]["error"], "stderr": stderr});
     }
@@ -195,7 +205,7 @@ fn busiest<'a>(changes: &[&'a Value], cells: &[&Value]) -> Vec<(usize, &'a Value
         .map(|change| {
             let count = cells
                 .iter()
-                .filter(|cell| cell["after"] == change["after"] && cell["status"] == "changed")
+                .filter(|cell| cell["after"] == change["after"] && cell["status"] == "changed" && !signal::outside(cell))
                 .count();
             (count, *change)
         })

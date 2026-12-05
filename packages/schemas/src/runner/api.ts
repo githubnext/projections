@@ -50,6 +50,12 @@ export const SweepCellSchema = Type.Object({
   error: Type.Optional(Type.String()),
   stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
   versionOnly: Type.Optional(Type.Boolean({description: 'Changed, but only version strings moved (a dependency or action bump).'})),
+  presence: Type.Optional(
+    Type.Enum(['added', 'removed', 'absent'], {
+      description:
+        "What the change did to what the projection describes, when it isn't there throughout (`added`, `removed`, or `absent` at both revisions): such a cell isn't judged.",
+    }),
+  ),
 })
 
 /** A history sweep. */

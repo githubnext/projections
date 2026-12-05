@@ -6,9 +6,15 @@ export function changeLabel(change: Pick<SweepChange, 'number' | 'after'>): stri
   return change.number === null ? change.after.slice(0, 8) : `#${change.number}`
 }
 
-/** A cell's summary in words: "3 changes, 2 steps", and whether only versions moved. */
-export function cellSummary(cell: Pick<SweepCell, 'status' | 'changes' | 'steps' | 'versionOnly'>): string {
+/**
+ * A cell's summary in words: "3 changes, 2 steps", and whether only versions moved; for a change that added or removed
+ * what the projection describes, or lacked it on both sides (its `presence`), that.
+ */
+export function cellSummary(cell: Pick<SweepCell, 'status' | 'changes' | 'steps' | 'versionOnly' | 'presence'>): string {
   if (cell.status === 'failed') return 'Failed'
+  if (cell.presence === 'added') return 'Added in this change'
+  if (cell.presence === 'removed') return 'Removed in this change'
+  if (cell.presence === 'absent') return 'Not in either revision'
   if (cell.status === 'unchanged') return 'No change'
   return `${plural(cell.changes ?? 0, 'change')}, ${plural(cell.steps ?? 0, 'step')}${cell.versionOnly ? ', only versions' : ''}`
 }
@@ -27,6 +33,14 @@ export interface ColumnStats {
   /** Changes where only versions moved: a dependency or action bump, not a change in what it shows. */
   versionOnly: number
   failed: number
+  /**
+   * Changes that added or removed what it describes, or lacked it on both sides (a cell's `presence`): every item of
+   * such a change shows as added or removed, or there is nothing to compare, which says nothing about how often it
+   * changes, so they aren't judged.
+   */
+  added: number
+  removed: number
+  absent: number
   /** The median change count among the changes it showed something on. */
   median: number
   /**
@@ -39,8 +53,17 @@ export interface ColumnStats {
 /** Below this many swept changes, a projection's signal isn't judged. */
 const JUDGED_FROM = 4
 
+/** Whether a cell's change added or removed what the projection describes, or lacked it on both sides: not judged. */
+const outside = (cell: SweepCell) => cell.status !== 'failed' && cell.presence !== undefined
+
+/**
+ * How often a projection changed across a sweep's cells, judged as `projections explore --sweep` judges it
+ * (packages/cli/src/sweep/signal.rs): changes that added or removed what it describes, or lacked it, aren't judged.
+ */
 export function columnStats(projection: string, cells: readonly SweepCell[]): ColumnStats {
-  const mine = cells.filter(cell => cell.projection === projection)
+  const all = cells.filter(cell => cell.projection === projection)
+  const presence = (value: SweepCell['presence']) => all.filter(cell => outside(cell) && cell.presence === value).length
+  const mine = all.filter(cell => !outside(cell))
   const changed = mine.filter(cell => cell.status === 'changed' && !cell.versionOnly)
   const versionOnly = mine.filter(cell => cell.status === 'changed' && cell.versionOnly).length
   const counts = changed.map(cell => cell.changes ?? 0).toSorted((a, b) => a - b)
@@ -50,8 +73,9 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
   const failed = mine.length - judged
   const ratio = judged ? changed.length / judged : 0
   // Any failure is said, never read as a projection that showed nothing.
+  const [added, removed, absent] = [presence('added'), presence('removed'), presence('absent')]
   const signal = failed
-    ? judged
+    ? judged + added + removed + absent
       ? 'partial'
       : 'failed'
     : judged < JUDGED_FROM
@@ -63,21 +87,27 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
           : ratio <= 0.25
             ? 'rare'
             : 'steady'
-  return {swept: mine.length, changed: changed.length, versionOnly, failed, median, signal}
+  return {swept: all.length, changed: changed.length, versionOnly, failed, added, removed, absent, median, signal}
 }
 
 /** A column's summary and hint, in words. */
 export function statsText(stats: ColumnStats): {summary: string; hint?: string} {
   const failed = `Failed ${stats.failed}/${stats.swept}`
+  const ran = stats.swept - stats.failed - stats.added - stats.removed - stats.absent
   const changed = stats.failed
-    ? `changed in ${stats.changed} of the ${stats.swept - stats.failed} it ran on`
+    ? `changed in ${stats.changed} of the ${ran} it ran on`
     : `Changed in ${stats.changed} of ${plural(stats.swept, 'change')}`
+  const presence = [
+    stats.added ? `added on ${stats.added}` : '',
+    stats.removed ? `removed on ${stats.removed}` : '',
+    stats.absent ? `absent on ${stats.absent}` : '',
+  ].filter(Boolean)
   const summary =
     stats.signal === 'failed'
       ? failed
       : `${stats.failed ? `${failed} · ` : ''}${changed}${stats.changed ? ` · median ${plural(stats.median, 'change')}` : ''}${
           stats.versionOnly ? ` · only versions on ${stats.versionOnly}` : ''
-        }`
+        }${presence.length ? ` · ${presence.join(', ')}` : ''}`
   const hint = {
     failed: 'Failed on every change; a failed cell says why',
     partial: "Failed on some changes, so it isn't judged; a failed cell says why",
@@ -87,7 +117,7 @@ export function statsText(stats: ColumnStats): {summary: string; hint?: string} 
       ? 'Only versions changed here (dependency or action bumps)'
       : "Didn't change here; may not suit this repository",
     steady: undefined,
-    unknown: undefined,
+    unknown: presence.length ? "What it describes isn't on both sides of most of these changes, so it isn't judged" : undefined,
   }[stats.signal]
   return hint ? {summary, hint} : {summary}
 }
@@ -118,7 +148,7 @@ export function signalCounts(sweep: Pick<Sweep, 'cells' | 'projections'>): Map<s
   )
   const counts = new Map<string, number>()
   for (const cell of sweep.cells) {
-    if (cell.status === 'changed' && !cell.versionOnly && !noisy.has(cell.projection)) {
+    if (cell.status === 'changed' && !cell.versionOnly && !outside(cell) && !noisy.has(cell.projection)) {
       counts.set(cell.after, (counts.get(cell.after) ?? 0) + 1)
     }
   }

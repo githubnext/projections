@@ -307,6 +307,36 @@ pub fn every_cell_failed(cells: &[Value]) -> bool {
     !cells.is_empty() && cells.iter().all(|cell| cell["status"] == "failed")
 }
 
+/// The changes that added or removed what a projection describes, or lacked it on both sides (`signal::outside`), in
+/// words: `; added on #12; absent on 9`. Empty when every change had it on both sides.
+fn presence_text(mine: &[&Value], changes: &[Change]) -> String {
+    let on = |presence: &str| -> Vec<String> {
+        changes
+            .iter()
+            .filter(|change| {
+                mine.iter()
+                    .any(|cell| cell["after"] == change.after.as_str() && cell["presence"] == presence)
+            })
+            .map(Change::label)
+            .collect()
+    };
+    let mut text = String::new();
+    for presence in ["added", "removed"] {
+        let labels = on(presence);
+        if !labels.is_empty() {
+            text.push_str(&format!("; {presence} on {}", labels.join(", ")));
+        }
+    }
+    let absent = on("absent").len();
+    if absent > 0 {
+        text.push_str(&format!(
+            "; absent at both revisions of {absent} change{}",
+            if absent == 1 { "" } else { "s" }
+        ));
+    }
+    text
+}
+
 /// A ready projection's lines: the changes it changed on, its signal and why it first failed.
 fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Change], cells: &[Value]) {
     let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
@@ -314,7 +344,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         .iter()
         .filter_map(|change| {
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
-            (cell["status"] == "changed" && cell["versionOnly"] != true).then(|| {
+            (cell["status"] == "changed" && cell["versionOnly"] != true && !signal::outside(cell)).then(|| {
                 format!(
                     "{} ({} change{}, {} step{})",
                     change.label(),
@@ -349,7 +379,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         format!("  {id}: {failed}\n")
     } else {
         format!(
-            "  {id}: {failed}changed in {} of {ran}{}{}\n",
+            "  {id}: {failed}changed in {} of {ran}{}{}{}\n",
             changed.len(),
             if changed.is_empty() {
                 String::new()
@@ -361,6 +391,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             } else {
                 format!("; only versions on {}", bumped.join(", "))
             },
+            presence_text(&mine, changes),
         )
     });
     if let Some(note) = signal::note(tally) {

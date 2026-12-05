@@ -13,7 +13,7 @@ import type {Artifact} from './artifacts.js'
 import {TrustPrompt} from './cards.js'
 import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
-import {keyed, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
 
@@ -76,17 +76,16 @@ export function PlainMessage({text}: {text: string}) {
  */
 export function presenceWords(presence: SubjectPresence | undefined): {title: string; text: string} | undefined {
   const described = "What this projection describes doesn't exist"
-  const change = presence?.change
-  if (change === 'added') {
-    return {title: 'Added in this change', text: `${described} before this change, so everything in it shows as added.`}
-  }
-  if (change === 'removed') {
-    return {title: 'Removed in this change', text: `${described} after this change, so everything in it shows as removed.`}
-  }
-  if (change !== 'absent') return undefined
-  return presence?.before
-    ? {title: 'Not in either revision', text: `${described} at either revision, so there is nothing to compare.`}
-    : {title: 'Not in this revision', text: `${described} at this revision, so there is nothing to show.`}
+  const title = presenceLabel(presence)
+  if (!title) return undefined
+  const text = {
+    added: `${described} before this change, so everything in it shows as added.`,
+    removed: `${described} after this change, so everything in it shows as removed.`,
+    absent: presence?.before
+      ? `${described} at either revision, so there is nothing to compare.`
+      : `${described} at this revision, so there is nothing to show.`,
+  }[presence?.change as 'added' | 'removed' | 'absent']
+  return {title, text}
 }
 
 /** The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or nothing. */

@@ -320,6 +320,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
                     row["changed"] = json!(tally.changed);
                     row["versionOnly"] = json!(tally.versions);
                     row["failed"] = json!(tally.failed);
+                    sweep::presence::annotate(&mut row, &tally);
                 }
                 if let Some(touched) = row["projection"].as_str().and_then(|id| capped.touched.get(id)) {
                     row["touched"] = json!(touched);

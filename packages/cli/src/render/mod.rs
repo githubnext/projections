@@ -104,7 +104,8 @@ pub fn extraction(document: &Value) -> String {
             let _ = writeln!(out, "  {}", labels.relationship(relationship));
         }
     }
-    if entities.is_empty() && relationships.is_empty() {
+    // An absent subject's note already says why it shows nothing.
+    if entities.is_empty() && relationships.is_empty() && !crate::artifact::subject_absent(document) {
         let _ = writeln!(out, "\nThe extraction is empty.");
     }
     out
@@ -129,12 +130,40 @@ pub fn comparison(document: &Value, notices: &[String]) -> String {
     for notice in notices {
         let _ = writeln!(out, "Note: {notice}");
     }
+    // A change that adds or removes what the projection describes changes every item: said once, not counted.
+    let presence = crate::artifact::presence_summary(document);
     if changes.is_empty() {
-        let _ = writeln!(out, "\nNo changes.");
+        let _ = writeln!(out, "\n{}", presence.as_deref().unwrap_or("No changes."));
         return out;
     }
+    if let Some(presence) = presence {
+        let _ = writeln!(out, "{presence}");
+    } else {
+        write_counts(&mut out, &changes, steps.len());
+    }
+    let by_id: HashMap<&str, &Value> = changes.iter().map(|change| (text(&change["id"]), change)).collect();
+    for (index, step) in steps.iter().enumerate() {
+        let mut title = format!("\nStep {} of {}", index + 1, steps.len());
+        if let Some(kind) = step["kind"].as_str() {
+            let _ = write!(title, " ({kind})");
+        }
+        if let Some(summary) = step["summary"].as_str() {
+            let _ = write!(title, ": {summary}");
+        }
+        let _ = writeln!(out, "{title}");
+        for id in step["changes"].as_array().into_iter().flatten() {
+            if let Some(change) = by_id.get(text(id)) {
+                let _ = writeln!(out, "  {}", describe(change, &before["extraction"], &after["extraction"]));
+            }
+        }
+    }
+    out
+}
+
+/// A comparison's changes counted by status: `3 changes in 2 steps: 2 added, 1 removed.`
+fn write_counts(out: &mut String, changes: &[Value], steps: usize) {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for change in &changes {
+    for change in changes {
         *counts.entry(text(&change["status"])).or_default() += 1;
     }
     let summary = ["added", "removed", "modified", "unchanged"]
@@ -154,25 +183,8 @@ pub fn comparison(document: &Value, notices: &[String]) -> String {
         out,
         "{} in {}: {summary}.",
         plural(changes.len(), "change", "changes"),
-        plural(steps.len(), "step", "steps")
+        plural(steps, "step", "steps")
     );
-    let by_id: HashMap<&str, &Value> = changes.iter().map(|change| (text(&change["id"]), change)).collect();
-    for (index, step) in steps.iter().enumerate() {
-        let mut title = format!("\nStep {} of {}", index + 1, steps.len());
-        if let Some(kind) = step["kind"].as_str() {
-            let _ = write!(title, " ({kind})");
-        }
-        if let Some(summary) = step["summary"].as_str() {
-            let _ = write!(title, ": {summary}");
-        }
-        let _ = writeln!(out, "{title}");
-        for id in step["changes"].as_array().into_iter().flatten() {
-            if let Some(change) = by_id.get(text(id)) {
-                let _ = writeln!(out, "  {}", describe(change, &before["extraction"], &after["extraction"]));
-            }
-        }
-    }
-    out
 }
 
 /// Each result of a batch, separated by headings.

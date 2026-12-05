@@ -1,4 +1,4 @@
-import {comparisonLead, describeChange, figuresSentence, type Row} from '@githubnext/projections-host'
+import {comparisonLead, describeChange, figuresSentence, viewPresence, type Row} from '@githubnext/projections-host'
 import {Prose} from '../prose.js'
 import {VscBadge} from '../elements.js'
 import type {VscodeBuiltInViewProps} from './props.js'
@@ -20,7 +20,7 @@ export function VscodeTextView({
   const summarized =
     summary?.length !== undefined && summary.length > 0 ? (
       <p className="phv-lead" data-summary-sentence="">
-        Summary: {figuresSentence(summary, subject.mode === 'comparison')}.
+        Summary: {figuresSentence(summary, subject.mode === 'comparison', undefined, viewPresence(subject))}.
       </p>
     ) : null
   if (subject.mode === 'extraction') {

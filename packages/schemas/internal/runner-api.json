@@ -249,6 +249,10 @@
                       "versionOnly": {
                         "type": "boolean",
                         "description": "Changed, but only version strings moved (a dependency or action bump)."
+                      },
+                      "presence": {
+                        "enum": ["added", "removed", "absent"],
+                        "description": "What the change did to what the projection describes, when it isn't there throughout (`added`, `removed`, or `absent` at both revisions): such a cell isn't judged."
                       }
                     }
                   }

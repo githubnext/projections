@@ -13,8 +13,8 @@ mod values;
 pub use comparison::{
     DEFAULT_COMPARATOR, MAX_NOTICES, compare_extractions, compare_extractions_from, compare_extractions_with, custom_comparator,
     default_comparator, default_comparator_options, default_comparison, load_comparator, missing_input_notice, missing_input_notices,
-    missing_inputs, notices, pairing_mismatch, revision_name, run_custom_comparator, run_custom_comparator_with_coverage, set_notices,
-    subject_absent, validate_comparison, validate_comparison_with,
+    missing_inputs, notices, pairing_mismatch, presence_summary, revision_name, run_custom_comparator, run_custom_comparator_with_coverage,
+    set_notices, subject_absent, validate_comparison, validate_comparison_with,
 };
 pub use definition::{COMPARATOR_DOCS, definition_sources, scope, validate_definition};
 pub use execution::validate_execution;

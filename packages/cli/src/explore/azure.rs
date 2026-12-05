@@ -55,7 +55,19 @@ fn template<'a>(matched: &[(&str, &'a String)]) -> Option<&'a String> {
 fn scope(source: &str) -> (&'static str, &'static str) {
     static TARGET: LazyLock<regex::Regex> =
         LazyLock::new(|| regex::Regex::new(r"(?m)^\s*targetScope\s*=\s*'(\w+)'").expect("valid pattern"));
-    match TARGET.captures(source).as_ref().map(|found| &found[1]) {
+    // Comments and multi-line strings, each matched whole, and one-line strings, which are kept, so that `//` or `/*`
+    // in a string doesn't start a comment.
+    static SKIPPED: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"(?s)'''.*?'''|'(?:[^'\\\n]|\\.)*'|/\*.*?\*/|//[^\n]*").expect("valid pattern"));
+    let code = SKIPPED.replace_all(source, |found: &regex::Captures| {
+        let text = &found[0];
+        if text.starts_with('\'') && !text.starts_with("'''") {
+            text.to_owned()
+        } else {
+            "\n".to_owned()
+        }
+    });
+    match TARGET.captures(&code).as_ref().map(|found| &found[1]) {
         Some("subscription") => ("sub", "inputs.location"),
         Some("managementGroup") => ("mg", "inputs.managementGroupId and inputs.location"),
         Some("tenant") => ("tenant", "inputs.location"),
@@ -96,8 +108,11 @@ mod tests {
             "{needs:?}"
         );
 
-        // A subscription deployment says its scope, and needs a location.
-        write(&main, "targetScope = 'subscription'\n");
+        // A subscription deployment says its scope, and needs a location; a commented-out declaration isn't one.
+        write(
+            &main,
+            "/*\ntargetScope = 'resourceGroup'\n*/\n// targetScope = 'tenant'\nvar url = 'https://example.com/*'\ntargetScope = 'subscription'\n",
+        );
         let mut definition = template();
         let needs = prepare(&mut definition, "azure-what-if", root.path(), &matched);
         assert_eq!(definition["inputs"], json!({"templateFile": "infra/main.bicep", "scope": "sub"}));

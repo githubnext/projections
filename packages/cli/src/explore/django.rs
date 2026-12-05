@@ -93,8 +93,12 @@ fn manifest(file: &str, name: &str) -> bool {
         || (file.contains("requirements/") && name.ends_with(".txt"))
 }
 
+/// The start of a regular file, never following a symbolic link: a FIFO or device in the checkout would block discovery.
 fn read(path: &Path) -> Option<String> {
     use std::io::Read;
+    if !std::fs::symlink_metadata(path).ok()?.file_type().is_file() {
+        return None;
+    }
     let mut text = String::new();
     std::fs::File::open(path).ok()?.take(MAX_MANIFEST).read_to_string(&mut text).ok()?;
     Some(text)

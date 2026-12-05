@@ -23,6 +23,7 @@ mod named;
 mod needs;
 mod nestjs;
 mod rust;
+mod scip;
 mod spring;
 mod templates;
 mod terraform;
@@ -174,7 +175,9 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             continue;
         }
         if let Some(input) = extractors::per_file_input(id) {
-            specific.extend(per_file(descriptor, input, &matched, &authored));
+            let mut found = per_file(descriptor, input, &matched, &authored);
+            scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
+            specific.extend(found);
             continue;
         }
         if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
@@ -414,11 +417,31 @@ mod tests {
             .find(|descriptor| descriptor["id"] == "scip-file-references")
             .unwrap();
         let input = extractors::per_file_input("scip-file-references").unwrap();
-        let index = "build/index.scip".to_owned();
-        let found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        let root = tempfile::tempdir().unwrap();
+        // An index of src/app.ts, src/lib.ts and src/main.ts, committed beside them in a package.
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/scip-file-references/tests/fixtures/scip-typescript/index.scip");
+        std::fs::create_dir_all(root.path().join("packages/web")).unwrap();
+        std::fs::copy(fixture, root.path().join("packages/web/index.scip")).unwrap();
+        let files: Vec<String> = ["index.scip", "src/app.ts", "src/lib.ts", "src/main.ts"]
+            .iter()
+            .map(|file| format!("packages/web/{file}"))
+            .collect();
+        let index = "packages/web/index.scip".to_owned();
+        let mut found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        scip::locate_roots(root.path(), "scip-file-references", &mut found, &files, |_| true);
         assert_eq!(found[0]["id"], "scip-file-references-index");
-        assert_eq!(found[0]["definition"]["inputs"], json!({"index": "build/index.scip"}));
+        assert_eq!(
+            found[0]["definition"]["inputs"],
+            json!({"index": "packages/web/index.scip", "root": "packages/web"})
+        );
         assert_eq!(found[0]["requiresTrust"], false);
+        assert!(found[0].get("needs").is_none(), "{}", found[0]);
+        // Documents that aren't under the index's directory or any above it: the root is the user's to set.
+        let mut found = per_file(descriptor, input, &[("**/*.scip", &index)], &[]);
+        scip::locate_roots(root.path(), "scip-file-references", &mut found, &files[..1], |_| true);
+        assert_eq!(found[0]["needs"][0]["kind"], "configuration");
+        assert!(found[0]["definition"]["inputs"].get("root").is_none());
     }
 
     #[test]

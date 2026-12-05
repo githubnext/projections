@@ -191,6 +191,17 @@ pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
 }
 
+/// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as
+/// `scip-file-references` reads them: explore sets it as the proposal's `inputs.root`.
+pub fn scip_document_root<'a>(
+    bytes: &[u8],
+    candidates: &[&'a str],
+    files: &std::collections::BTreeSet<&str>,
+    listed: impl Fn(&str) -> bool,
+) -> Option<&'a str> {
+    projections_extractor_scip_file_references::document_root(bytes, candidates, files, listed)
+}
+
 /// Runs the built-in extractor `id` and returns its extraction before Engine
 /// normalization. The ID comes from the invocation, not the definition, so a
 /// definition may also name the built-in through its command.

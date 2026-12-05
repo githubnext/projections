@@ -58,10 +58,16 @@ pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, file
         inputs.remove("planJsonPath");
     }
     let directory = |file: &String| file.rsplit_once('/').map_or(".".to_owned(), |(directory, _)| directory.to_owned());
-    // The directories a root module's configuration is in, else those of its variables files.
-    let mut roots: BTreeSet<String> = files.iter().filter(|file| configures(root, file)).map(directory).collect();
-    if roots.is_empty() {
-        roots = files.iter().filter(|file| variables(file)).map(directory).collect();
+    // The directories with Terraform configuration; of them, those a root module's configuration or variables are in.
+    let configured: BTreeSet<String> = files.iter().filter(|file| file.ends_with(".tf")).map(directory).collect();
+    let mut roots: BTreeSet<String> = files
+        .iter()
+        .filter(|file| configures(root, file) || (variables(file) && configured.contains(&directory(file))))
+        .map(directory)
+        .collect();
+    // Variables files beside no configuration (`environments/prod.tfvars`) leave the one configured directory.
+    if roots.is_empty() && configured.len() == 1 {
+        roots = configured;
     }
     let alternative = "or set inputs.planJsonPath to a `terraform show -json` of a saved plan";
     let only = match roots.len() {
@@ -69,22 +75,38 @@ pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, file
         _ => {
             let listed: Vec<String> = roots.into_iter().take(5).collect();
             return vec![json!({"kind": "configuration", "message": format!(
-                "several root configurations ({}): set inputs.directory to the one to plan, {alternative}", listed.join(", "))})];
+                "several root configurations ({}): set inputs.directory to the one to plan, and inputs.planArguments to its -var-file arguments, {alternative}",
+                listed.join(", "))})];
         }
     };
     if only != "." {
         definition["inputs"]["directory"] = json!(only);
     }
-    let mut needs = vec![json!({"kind": "configuration", "message": format!(
-        "the plan runs Terraform with the backend and provider credentials it needs: grant their environment variables in execution.environment, {alternative}")})];
+    let mut needs = Vec::new();
     if !crate::project::directory(root).join(&only).join(".terraform").is_dir() {
-        needs.insert(
-            0,
-            json!({"kind": "install", "message": format!(
-            "run `terraform init` in {only}: the plan uses the providers and modules it installs")}),
-        );
+        needs.push(json!({"kind": "install", "message": format!(
+            "run `terraform init` in {only}: the plan uses the providers and modules it installs")}));
     }
+    // Terraform loads only `terraform.tfvars` and `*.auto.tfvars` in its directory by itself.
+    let unloaded: Vec<&String> = files
+        .iter()
+        .filter(|file| variables(file) && (directory(file) != only || !automatic(file)))
+        .take(5)
+        .collect();
+    if !unloaded.is_empty() {
+        needs.push(json!({"kind": "configuration", "message": format!(
+            "a plan doesn't load {} by itself: to plan with one, add its -var-file argument to inputs.planArguments",
+            unloaded.iter().map(|file| file.as_str()).collect::<Vec<_>>().join(", "))}));
+    }
+    needs.push(json!({"kind": "configuration", "message": format!(
+        "the plan runs Terraform with the backend and provider credentials it needs: grant their environment variables in execution.environment, {alternative}")}));
     needs
+}
+
+/// Whether Terraform loads the variables `file` by itself, from the directory it plans in.
+fn automatic(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    matches!(name, "terraform.tfvars" | "terraform.tfvars.json") || name.ends_with(".auto.tfvars") || name.ends_with(".auto.tfvars.json")
 }
 
 /// The start of a regular file, never following a symbolic link: a FIFO or
@@ -143,6 +165,31 @@ mod tests {
         );
         assert_eq!(definition["inputs"], json!({}));
         assert!(needs[0]["message"].as_str().unwrap().contains("(infra, prod)"), "{needs:?}");
+        // A configuration with variables beside it is a root too, though it configures no provider.
+        write("staging/main.tf", "resource \"aws_vpc\" \"this\" {}\n");
+        let needs = prepare(
+            &mut template(),
+            "terraform-infrastructure",
+            root.path(),
+            &files(&["infra/providers.tf", "staging/main.tf", "staging/terraform.tfvars"]),
+        );
+        assert!(needs[0]["message"].as_str().unwrap().contains("(infra, staging)"), "{needs:?}");
+
+        // Variables beside no configuration leave the one configured directory, and need passing to the plan.
+        write("main.tf", "resource \"aws_vpc\" \"this\" {}\n");
+        let mut definition = template();
+        let needs = prepare(
+            &mut definition,
+            "terraform-infrastructure",
+            root.path(),
+            &files(&["environments/prod.tfvars", "main.tf"]),
+        );
+        assert_eq!(definition["inputs"], json!({}));
+        let messages: Vec<&str> = needs.iter().map(|need| need["message"].as_str().unwrap()).collect();
+        assert!(
+            messages[1].starts_with("a plan doesn't load environments/prod.tfvars by itself"),
+            "{messages:?}"
+        );
         assert!(prepare(&mut template(), "terraform-modules", root.path(), &one).is_empty());
     }
 

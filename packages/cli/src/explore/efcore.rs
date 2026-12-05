@@ -46,17 +46,31 @@ pub(super) fn context_names(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The contexts the design-time factories in C# `text` create: the name of each `T` in
-/// `IDesignTimeDbContextFactory<T>`, without its namespace. `dotnet ef` creates a context through one before
-/// anything else, so the project holding it extracts without the application's startup.
+/// The contexts the design-time factories in C# `text` create: for each class that implements
+/// `IDesignTimeDbContextFactory<T>` and isn't abstract, the name of `T` without its namespace. `dotnet ef` creates a
+/// context through one before anything else, so the project holding it extracts without the application's startup. A
+/// field or parameter of the interface's type isn't one.
 pub(super) fn factory_contexts(text: &str) -> Vec<String> {
     static FACTORY: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"\bIDesignTimeDbContextFactory\s*<\s*(?:global::)?(?:\w+\.)*(\w+)\s*>").expect("valid pattern")
+        regex::Regex::new(
+            r"\bclass\s+\w+\s*(?:<[^>{;]*>)?\s*(?:\([^){;]*\))?\s*:[^{;]*?\bIDesignTimeDbContextFactory\s*<\s*(?:global::)?(?:\w+\.)*(\w+)\s*>",
+        )
+        .expect("valid pattern")
     });
     if !text.contains("IDesignTimeDbContextFactory") {
         return Vec::new();
     }
-    FACTORY.captures_iter(&code(text)).map(|captures| captures[1].to_owned()).collect()
+    let source = code(text);
+    FACTORY
+        .captures_iter(&source)
+        .filter(|captures| {
+            // The declaration's modifiers: what precedes `class` since the previous statement, block or line.
+            let start = captures.get(0).map_or(0, |declaration| declaration.start());
+            let modifiers = source[..start].rfind(['\n', ';', '{', '}']).map_or(0, |end| end + 1);
+            !source[modifiers..start].split_whitespace().any(|word| word == "abstract")
+        })
+        .map(|captures| captures[1].to_owned())
+        .collect()
 }
 
 /// C# `text` with its comments and string and character literals (regular, verbatim, interpolated and raw) blanked,
@@ -203,5 +217,12 @@ mod tests {
             ["ShopDb"]
         );
         assert!(factory_contexts("services.AddDbContext<ShopDb>();").is_empty());
+        // Only a class that implements the interface and can be created is a factory.
+        assert!(factory_contexts("private readonly IDesignTimeDbContextFactory<ShopDb> factory;").is_empty());
+        assert!(factory_contexts("public abstract class Base : IDesignTimeDbContextFactory<ShopDb> {}").is_empty());
+        assert_eq!(
+            factory_contexts("internal sealed class F : Base,\n    IDesignTimeDbContextFactory<global::A.ShopDb> {}"),
+            ["ShopDb"]
+        );
     }
 }

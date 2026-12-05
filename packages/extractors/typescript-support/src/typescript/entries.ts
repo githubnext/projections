@@ -139,7 +139,7 @@ function explicitPattern(project: Project, subpath: string, relative: string): E
   if (!matched.length) throw new Error(`\`inputs.entrypoints\` pattern ${code(relative)} matched no program sources`)
   return matched.map(({star, relative: file}) => ({
     pkg: owner(project, path.resolve(project.root, file)),
-    subpath: subpath.replace('*', star),
+    subpath: subpath.split('*').join(star),
     file: path.resolve(project.root, file),
     wildcard: true,
   }))

@@ -69,7 +69,9 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
 /// the examined revision has, or `None` when it has none of them (the project
-/// predates them). Each one it lacks is recorded as a missing input.
+/// predates them). Each one it lacks is recorded as a missing input: a path it
+/// doesn't have, or an entry point pattern (`src/*.ts`) that matches none of its
+/// files.
 pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     let mut request = cx.request().clone();
     // A definition without inputs (one `explore` proposes) has none to leave out; indexing would add `inputs: null`.
@@ -85,7 +87,11 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
             return Ok(true);
         };
         declared += 1;
-        let exists = cx.input_exists(path)?;
+        let exists = if path.contains('*') {
+            pattern_exists(cx, path)?
+        } else {
+            cx.input_exists(path)?
+        };
         present += usize::from(exists);
         Ok(exists)
     };
@@ -126,6 +132,35 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     Ok((declared == 0 || present > 0).then_some(request))
 }
 
+/// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as a missing input
+/// when it matches none.
+fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
+    let normalized = pattern.trim_start_matches("./");
+    let exists = cx.files()?.iter().any(|file| pattern_matches(normalized, file));
+    if !exists {
+        cx.missing_input(pattern);
+    }
+    Ok(exists)
+}
+
+/// Whether `file` matches `pattern` as Node's subpath patterns match: every `*` stands for the same text, which may
+/// span directories.
+fn pattern_matches(pattern: &str, file: &str) -> bool {
+    let pieces: Vec<&str> = pattern.split('*').collect();
+    let (Some(first), Some(last)) = (pieces.first(), pieces.last()) else {
+        return false;
+    };
+    let fixed: usize = pieces.iter().map(|piece| piece.len()).sum();
+    if pieces.len() < 2 || file.len() <= fixed || !file.starts_with(first) || !file.ends_with(last) {
+        return false;
+    }
+    let extra = file.len() - fixed;
+    extra.is_multiple_of(pieces.len() - 1)
+        && file
+            .get(first.len()..first.len() + extra / (pieces.len() - 1))
+            .is_some_and(|star| pieces.join(star) == file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,6 +184,30 @@ mod tests {
         );
         let other = format!("{:#}", out_of_memory(failure("TypeScript analysis failed")));
         assert!(other.contains("TypeScript analysis failed"), "{other}");
+    }
+
+    #[test]
+    fn an_entry_point_pattern_is_present_when_it_matches_a_file() {
+        let root = tempfile::tempdir().unwrap();
+        for file in ["tsconfig.json", "src/index.ts", "src/button.ts", "src/deep/one.ts"] {
+            let path = root.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "export {};").unwrap();
+        }
+        let entrypoints = json!({".": "src/index.ts", "./*": "src/*.ts", "./components/*": "components/*.tsx"});
+        let definition =
+            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "tsconfig.json", "entrypoints": entrypoints}});
+        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
+        let request = present_inputs(&cx).unwrap().unwrap();
+        // A pattern that matches files is kept beside the fixed entry point; one that matches none is missing.
+        assert_eq!(
+            request["projection"]["definition"]["inputs"]["entrypoints"],
+            json!({".": "src/index.ts", "./*": "src/*.ts"})
+        );
+        assert_eq!(cx.missing_inputs(), ["components/*.tsx"]);
+        assert!(pattern_matches("src/*/*.ts", "src/one/one.ts"));
+        assert!(!pattern_matches("src/*/*.ts", "src/one/two.ts"));
+        assert!(!pattern_matches("src/*.ts", "src/.ts"));
     }
 
     #[test]

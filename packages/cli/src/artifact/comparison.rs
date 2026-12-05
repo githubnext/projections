@@ -4,6 +4,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
+use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use projections_engine::Pairing;
 
@@ -283,98 +284,6 @@ fn json_equal(left: &Value, right: &Value) -> bool {
         }
         _ => left == right,
     }
-}
-
-/// At most this many missing inputs are named in a notice.
-const MAX_NAMED_INPUTS: usize = 5;
-
-/// The declared inputs an extraction document records as missing at its revision.
-pub fn missing_inputs(document: &Value) -> Vec<String> {
-    document["extraction"]["missingInputs"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
-        .collect()
-}
-
-/// How notices name an extraction's revision: `the working tree`, or the
-/// commit's first eight hex digits as code.
-pub fn revision_name(document: &Value) -> String {
-    let revision = &document["provenance"]["revision"];
-    if revision["kind"] == "working-tree" {
-        return "the working tree".into();
-    }
-    let commit = revision["commit"].as_str().unwrap_or_default();
-    crate::runtime::code(&commit[..commit.len().min(8)])
-}
-
-/// `paths` as code spans in a sentence: `` `a` ``, `` `a` and `b` ``, `` `a`, `b` and `c` ``,
-/// and how many more past [`MAX_NAMED_INPUTS`]; with the verb agreeing.
-fn named_inputs(paths: &[String]) -> (String, &'static str, &'static str) {
-    let mut named: Vec<String> = paths.iter().take(MAX_NAMED_INPUTS).map(|path| crate::runtime::code(path)).collect();
-    if paths.len() > MAX_NAMED_INPUTS {
-        named.push(format!("{} more", paths.len() - MAX_NAMED_INPUTS));
-    }
-    let text = match named.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-        None => String::new(),
-    };
-    if paths.len() == 1 {
-        (text, "doesn't", "its")
-    } else {
-        (text, "don't", "their")
-    }
-}
-
-/// Notices for the declared inputs either side of a comparison lacks: missing
-/// before, their contents show as added; missing after, as removed.
-pub fn missing_input_notices(before: &Value, after: &Value) -> Vec<String> {
-    let (missing_before, missing_after) = (missing_inputs(before), missing_inputs(after));
-    let both: Vec<String> = missing_before.iter().filter(|path| missing_after.contains(path)).cloned().collect();
-    let only = |paths: &[String]| -> Vec<String> { paths.iter().filter(|path| !both.contains(path)).cloned().collect() };
-    let mut notices = vec![];
-    for (paths, side, shown) in [(only(&missing_before), before, "added"), (only(&missing_after), after, "removed")] {
-        if !paths.is_empty() {
-            let (named, verb, pronoun) = named_inputs(&paths);
-            notices.push(format!(
-                "{named} {verb} exist at {}, so {pronoun} contents show as {shown}.",
-                revision_name(side)
-            ));
-        }
-    }
-    if !both.is_empty() {
-        let (named, verb, _) = named_inputs(&both);
-        notices.push(format!(
-            "{named} {verb} exist at {} or {}, so there is nothing of {} to compare.",
-            revision_name(before),
-            revision_name(after),
-            if both.len() == 1 { "it" } else { "them" }
-        ));
-    }
-    notices
-}
-
-/// The notice for an extraction whose revision lacks declared inputs: when it
-/// has nothing to show, that the projection has nothing to show there.
-pub fn missing_input_notice(document: &Value) -> Option<String> {
-    let missing = missing_inputs(document);
-    if missing.is_empty() {
-        return None;
-    }
-    let (named, verb, pronoun) = named_inputs(&missing);
-    let revision = revision_name(document);
-    let empty = document["extraction"]["entities"].as_array().is_none_or(Vec::is_empty);
-    Some(if empty {
-        format!(
-            "Projection {} has nothing to show at {revision}: {named} {verb} exist there.",
-            crate::runtime::code(document["projection"]["id"].as_str().unwrap_or_default())
-        )
-    } else {
-        format!("{named} {verb} exist at {revision}, so {pronoun} contents aren't shown.")
-    })
 }
 
 /// At most this many notices accompany a comparison.

@@ -629,6 +629,29 @@ mod tests {
     }
 
     #[test]
+    fn a_package_exporting_no_code_needs_its_entry_points_rather_than_an_empty_map() {
+        let (root, files) = repository(&[
+            (
+                "styles/package.json",
+                r#"{"name": "styles", "exports": {"./package.json": "./package.json", "./theme.css": "./dist/theme.css"}}"#,
+            ),
+            ("styles/tsconfig.json", r#"{"include": ["src"]}"#),
+            ("styles/src/index.ts", "export const theme = 1;"),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "styles/tsconfig.json"}));
+        assert_eq!(found[0]["needs"][0]["kind"], "configuration");
+        assert!(
+            found[0]["needs"][0]["message"]
+                .as_str()
+                .unwrap()
+                .starts_with("its package.json exports no code, only data or styles"),
+            "{found:?}"
+        );
+    }
+
+    #[test]
     fn a_tsconfig_broader_than_the_entry_points_gets_them_named() {
         let (root, files) = repository(&[
             // Its tests, which explore doesn't list, may not compile with its options.
@@ -879,6 +902,43 @@ mod tests {
             .clone();
         let generated = candidates(root.path(), &descriptor, &files, &committed, &[], "**/tsconfig.json", 1);
         assert_eq!(sdk(generated)["needs"], json!([]));
+    }
+
+    #[test]
+    fn a_sample_named_after_a_package_never_stands_for_it() {
+        let (root, files) = repository(&[
+            (
+                "packages/core/package.json",
+                r#"{"name": "@acme/core", "types": "./dist/index.d.ts"}"#,
+            ),
+            ("packages/core/src/index.ts", "export const core = 1;"),
+            (
+                "packages/sdk/package.json",
+                r#"{"name": "@acme/sdk", "types": "./src/index.ts", "dependencies": {"@acme/core": "workspace:*"}}"#,
+            ),
+            ("packages/sdk/tsconfig.json", "{}"),
+            ("packages/sdk/src/index.ts", "export {core} from '@acme/core';\n"),
+            // Samples, examples and fixtures demonstrating it carry its name.
+            (
+                "sample/10-core/package.json",
+                r#"{"name": "@acme/core", "types": "./dist/main.d.ts"}"#,
+            ),
+            (
+                "examples/core/package.json",
+                r#"{"name": "@acme/core", "types": "./dist/example.d.ts"}"#,
+            ),
+            (
+                "test/fixtures/core/package.json",
+                r#"{"name": "@acme/core", "types": "./dist/fixture.d.ts"}"#,
+            ),
+        ]);
+        let found = proposals(root.path(), &files);
+        let sdk = found.iter().find(|proposal| proposal["id"] == "typescript-public-api-sdk").unwrap();
+        let message = sdk["needs"][0]["message"].as_str().unwrap();
+        assert!(
+            message.contains("(packages/core/dist/index.d.ts is build output)") && message.contains("needs packages/core built first"),
+            "{message}"
+        );
     }
 
     #[test]

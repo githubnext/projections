@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
 import {signatureDeclaration, typeText, type TypeText} from './text.js'
+import type {UntypedModule} from './untyped.js'
 
 /** api/v0 contract facts without the ones that are false or empty, which mean the same as absent ones. */
 export function facts(values: Record<string, Json | undefined>): Json {
@@ -87,9 +88,12 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   return {fact, textFact, signatureFact}
 }
 
-/** Declaration text and contract facts for the types `checker` sees; `local` says which files are the API's own package. */
-export function renderer(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local?: (file: string) => boolean) {
-  const text = typeText(checker, exported, local)
+/**
+ * Declaration text and contract facts for the types `checker` sees; `local` says which files are the API's own package,
+ * and `untyped` which module specifiers resolved to JavaScript the compiler types as an implicit `any`.
+ */
+export function renderer(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local?: (file: string) => boolean, untyped?: UntypedModule) {
+  const text = typeText(checker, exported, local, untyped)
   return {...text, ...typeFacts(checker, text)}
 }
 

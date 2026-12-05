@@ -31,6 +31,24 @@ test('a declared input missing before shows as added, missing after as removed, 
   assert.deepEqual(missingInputNotices(document(before, [table]), document(after, [table])), [])
 })
 
+test('a pattern that matches no files says so, rather than that it does not exist, as the CLI words it', () => {
+  assert.deepEqual(missingInputNotices(document(before, [table], ['src/*.ts', 'tsconfig.json']), document(after, [table], ['src/*.ts'])), [
+    "`tsconfig.json` doesn't exist at `07f32353`, so its contents show as added.",
+    '`src/*.ts` matches no files at `07f32353` or `d9ac67b0`, so there is nothing of it to compare.',
+  ])
+  assert.deepEqual(missingInputNotices(document(before, [table], ['a/*.ts', 'b/*.ts']), document(after, [table])), [
+    '`a/*.ts` and `b/*.ts` match no files at `07f32353`, so the contents of the files they match show as added.',
+  ])
+  assert.equal(
+    missingInputNotice(document(before, [], ['src/*.ts', 'tsconfig.json'])),
+    "Projection `database` has nothing to show at `07f32353`: `tsconfig.json` doesn't exist and `src/*.ts` matches no files there.",
+  )
+  assert.equal(
+    missingInputNotice(document(before, [table], ['src/*.ts'])),
+    "`src/*.ts` matches no files at `07f32353`, so the contents of the files it matches aren't shown.",
+  )
+})
+
 test('one revision without its declared inputs says the projection has nothing to show there', () => {
   assert.equal(
     missingInputNotice(document(before, [], ['b', 'c', schema])),

@@ -2,6 +2,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {declarationName, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
+import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
 export type Trail = ReadonlySet<ts.Type | ts.Symbol>
@@ -16,9 +17,15 @@ export const EXPANSION_BUDGET = 320
  * comes from a declaration file, or is a type alias, interface, class or enum another package declares. One its own
  * package declares without exporting has no public name, so it is expanded, unless that would take more than
  * {@link EXPANSION_BUDGET} characters or it recurs inside its own expansion. Anonymous object types are expanded.
- * `local` says whether a source file belongs to the package whose API this is.
+ * `local` says whether a source file belongs to the package whose API this is, and `untyped` whether a module
+ * specifier resolved to JavaScript the compiler types as an implicit `any`.
  */
-export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, local: (file: string) => boolean = () => true) {
+export function typeText(
+  checker: ts.TypeChecker,
+  exported: Set<ts.Symbol>,
+  local: (file: string) => boolean = () => true,
+  untyped?: UntypedModule,
+) {
   /** Unresolved types met, by name and place. */
   const unresolved = new Map<string, Unresolved>()
   /** The declarations being rendered, outermost first: where an unresolved type met while rendering them is written. */
@@ -33,13 +40,17 @@ export function typeText(checker: ts.TypeChecker, exported: Set<ts.Symbol>, loca
       frames.pop()
     }
   }
-  /** Records an unresolved type by what the innermost declaration around it that names one writes, else by that declaration. */
+  /**
+   * Records an unresolved type by what the innermost declaration around it that names one writes, else by that
+   * declaration. One that names only what it imports from an untyped module is an implicit `any`, as the compiler
+   * types it.
+   */
   const unresolvedHere = (): void => {
     for (const frame of frames.toReversed()) {
-      const names = scanned.get(frame) ?? unresolvedIn(checker, frame)
+      const names = scanned.get(frame) ?? unresolvedIn(checker, frame, untyped)
       scanned.set(frame, names)
       if (!names.length) continue
-      for (const item of names) unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+      for (const {implicit, ...item} of names) if (!implicit) unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
       return
     }
     const innermost = frames.at(-1)

@@ -204,17 +204,13 @@ fn compared_step(document: &Value) -> Value {
 }
 
 fn missing_inputs(source: &str, document: &Value) -> Value {
-    let missing = crate::artifact::missing_inputs(document);
     step(
         "extract",
         source,
         "fail",
         format!(
-            "Declared {} {} not exist at {}: {}. Fix the projection's inputs.",
-            if missing.len() == 1 { "input" } else { "inputs" },
-            if missing.len() == 1 { "does" } else { "do" },
-            crate::artifact::revision_name(document),
-            missing.iter().map(|path| crate::runtime::code(path)).collect::<Vec<_>>().join(", ")
+            "{} Fix the projection's inputs.",
+            crate::artifact::missing_input_sentences(document)
         ),
     )
 }

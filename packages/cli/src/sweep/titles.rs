@@ -41,7 +41,7 @@ pub(super) fn number(subject: &str, merge: bool) -> Option<u64> {
 /// parent's), else the subject. Lines of Git's comment template (`# Conflicts:`)
 /// never title a change.
 pub(super) fn title(subject: &str, body: &str, merge: bool, second: impl FnOnce() -> Option<String>) -> String {
-    let first = body.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#'));
+    let first = body.lines().map(str::trim).find(|line| !line.is_empty() && !git_comment(line));
     match first {
         Some(line) if subject.starts_with("Merge pull request #") => line.to_owned(),
         // Only the subjects Git and GitHub write for a merge; a merge titled in words keeps its title.
@@ -57,6 +57,15 @@ pub(super) fn title(subject: &str, body: &str, merge: bool, second: impl FnOnce(
         }
         _ => subject.to_owned(),
     }
+}
+
+/// Whether a line is Git's comment template, as a merge that resolved conflicts
+/// may keep it: `#` alone, or followed by a space or tab (`# Conflicts:`,
+/// `#\tsrc/main.rs`). A title that starts with an issue (`#123: Fix the proxy`)
+/// is no comment.
+fn git_comment(line: &str) -> bool {
+    line.strip_prefix('#')
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
 }
 
 /// A merge revision's title, as a sweep titles the change it makes (see

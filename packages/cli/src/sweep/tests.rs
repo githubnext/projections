@@ -77,6 +77,16 @@ fn merged_pull_requests_are_titled_by_their_own_title() {
         super::title("Merge pull request #4 from a/b", &format!("{conflicts}Add posts"), true, none),
         "Add posts"
     );
+    // A pull request titled by the issue it fixes keeps that title.
+    assert_eq!(
+        super::title(
+            "Merge pull request #4 from a/b",
+            "#123: Fix the proxy\n\nThe proxy dropped headers.",
+            true,
+            none
+        ),
+        "#123: Fix the proxy"
+    );
     // A merge titled in words keeps its title.
     assert_eq!(
         super::title("Merge authentication and billing fixes", "", true, merged),

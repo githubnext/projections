@@ -6,41 +6,31 @@ import {ChipsContext} from './chips-context.js'
 /** A chip whose sign grows. */
 const growing = '.pk-chip[data-projections-grows]'
 
-/** Where each line of a chip list ends with every sign whole, and how wide it is then, measured for one layout. */
+/** Where each line of a chip list ends with every sign whole, measured for one width and set of chips. */
 interface Lines {
   key: string
+  /** The index of each line's last chip. */
   ends: number[]
-  widths: number[]
 }
 
+/** The chips of a list, in order (not those of a list inside one). */
+const itemsOf = (list: HTMLElement) =>
+  [...list.querySelectorAll<HTMLElement>('.pk-chip-item')].filter(item => item.closest('.pk-chips') === list)
+
 /**
- * The lines of a chip list as they wrap with every growing sign whole (`data-pk-widest`), in one synchronous layout:
- * the index of each line's last chip and the line's width.
+ * Where a chip list's lines end as it wraps with every growing sign whole (`data-pk-widest` draws it so, its lines one
+ * wrapping row again), in one synchronous layout.
  */
-function measureLines(list: HTMLElement): Omit<Lines, 'key'> {
+function measureLines(list: HTMLElement): number[] {
   list.setAttribute('data-pk-widest', '')
-  const left = list.getBoundingClientRect().left + list.clientLeft
   const range = document.createRange()
-  const boxes = [...list.children]
-    .filter(item => item.classList.contains('pk-chip-item'))
-    .map(item => {
-      range.selectNodeContents(item)
-      return range.getBoundingClientRect()
-    })
+  const tops = itemsOf(list).map(item => {
+    range.selectNodeContents(item)
+    return range.getBoundingClientRect().top
+  })
   list.removeAttribute('data-pk-widest')
-  const ends: number[] = [],
-    widths: number[] = []
-  let top = Number.NaN
-  for (const [index, box] of boxes.entries()) {
-    if (!(box.top <= top + 1)) {
-      if (index) ends.push(index - 1)
-      widths.push(0)
-      top = box.top
-    }
-    widths.push(Math.max(widths.pop() ?? 0, box.right - left))
-  }
-  if (boxes.length) ends.push(boxes.length - 1)
-  return {ends, widths}
+  const ends = tops.flatMap((top, index) => (index && !(top <= (tops[index - 1] ?? top) + 1) ? [index - 1] : []))
+  return tops.length ? [...ends, tops.length - 1] : []
 }
 
 /**
@@ -48,9 +38,9 @@ function measureLines(list: HTMLElement): Omit<Lines, 'key'> {
  * when a chip's status appears.
  *
  * A list whose chips grow their signs (`ChipProps.sign` as a number) keeps the layout of its widest state, measured
- * once for each width and set of chips: it wraps where it would with every sign whole, each line ends in the room its
- * signs haven't taken yet, and the list is as wide and tall throughout, so a growing chip slides its neighbours along
- * its line and moves nothing else.
+ * once for each width and set of chips: its lines break where they would with every sign whole, each line ends in the
+ * room its signs haven't taken yet, and the list is as wide and tall throughout, so a growing chip slides its
+ * neighbours along its line and moves nothing else.
  */
 export function Chips({
   children,
@@ -77,25 +67,20 @@ export function Chips({
     measure.current = () => {
       // Only a list whose chips grow keeps its widest layout; any other wraps as it always has.
       const key = holds()
-      const measured = key === null ? null : {key, ...measureLines(element)}
-      const same = (a: Lines, b: Lines) =>
-        a.key === b.key && a.ends.join(',') === b.ends.join(',') && a.widths.join(',') === b.widths.join(',')
-      setLines(last => (last && measured && same(last, measured) ? last : measured))
+      const measured = key === null ? null : {key, ends: measureLines(element)}
+      const same = (last: Lines | null) => last?.key === measured?.key && last?.ends.join(',') === measured?.ends.join(',')
+      setLines(last => (last && same(last) ? last : measured))
     }
     if ((lines?.key ?? null) !== holds()) measure.current()
     // Each line ends in the room its signs haven't taken yet, read from the chips as drawn now, before they paint.
-    const chips = [...element.children].filter(child => child.classList.contains('pk-chip-item'))
-    const ends = [...element.querySelectorAll<HTMLElement>(':scope > .pk-chips-end')]
-    let start = 0
-    for (const [line, end] of (lines?.ends ?? []).entries()) {
-      const marks = chips.slice(start, end + 1).flatMap(chip => [...chip.querySelectorAll<HTMLElement>(growing)])
+    for (const line of element.querySelectorAll<HTMLElement>(':scope > .pk-chips-line')) {
+      const marks = [...line.querySelectorAll<HTMLElement>(growing)].filter(mark => mark.closest('.pk-chips') === element)
       // In 64ths of a whole sign, as each chip's growth is, so the line keeps exactly the room its signs leave.
       const left = marks.reduce(
         (sum, mark) => sum + 64 - Math.round(64 * (Number.parseFloat(mark.style.getPropertyValue('--projections-grow')) || 0)),
         0,
       )
-      ends[line]?.style.setProperty('--pk-chips-room', String(left))
-      start = end + 1
+      line.querySelector<HTMLElement>(':scope > ul > .pk-chips-end')?.style.setProperty('--pk-chips-room', String(left))
     }
   })
   useLayoutEffect(() => {
@@ -106,23 +91,38 @@ export function Chips({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const content: ReactNode[] = []
-  for (const [index, item] of items.entries()) {
-    content.push(
-      <li key={isValidElement(item) && item.key !== null ? item.key : index} className="pk-chip-item">
-        {item}
-      </li>,
-    )
-    const line = lines?.ends.indexOf(index) ?? -1
-    if (!lines || line < 0) continue
-    // The line's end: the room its signs haven't taken yet, and, but for the last line, a break where it wraps.
-    const width = line === lines.ends.length - 1 ? undefined : lines.widths[line]
-    // Its room is the signs' that haven't grown (`--projections-grow: 0`): none with every sign whole.
-    const style: Record<string, string> = {'--projections-grow': '0', ...(width === undefined ? {} : {'--pk-chips-line': `${width}px`})}
-    content.push(<li key={`pk-chips-end-${index}`} className="pk-chips-end" aria-hidden="true" data-projections-grows="" style={style} />)
-  }
+  const item = (child: ReactNode, index: number) => (
+    <li key={isValidElement(child) && child.key !== null ? child.key : index} className="pk-chip-item">
+      {child}
+    </li>
+  )
+  // Measured, each line is a row of its own that never wraps, ending in the room its signs haven't taken yet
+  // (`--projections-grow: 0`: none with every sign whole).
+  const content = lines
+    ? lines.ends.map((end, line) => (
+        <li key={`pk-chips-line-${end}`} className="pk-chips-line" role="none">
+          <ul className="pk-chips-row" role="none">
+            {items
+              .slice((lines.ends[line - 1] ?? -1) + 1, end + 1)
+              .map((child, index) => item(child, (lines.ends[line - 1] ?? -1) + 1 + index))}
+            <li
+              className="pk-chips-end"
+              aria-hidden="true"
+              data-projections-grows=""
+              style={{'--projections-grow': 0} as Record<string, number>}
+            />
+          </ul>
+        </li>
+      ))
+    : items.map(item)
   return (
-    <ul ref={list} className={['pk-chips', className].filter(Boolean).join(' ')} aria-label={label} {...(tabs ? {'data-tabs': ''} : {})}>
+    <ul
+      ref={list}
+      className={['pk-chips', className].filter(Boolean).join(' ')}
+      aria-label={label}
+      {...(tabs ? {'data-tabs': ''} : {})}
+      {...(lines ? {'data-pk-lines': ''} : {})}
+    >
       <ChipsContext value>{content}</ChipsContext>
     </ul>
   )

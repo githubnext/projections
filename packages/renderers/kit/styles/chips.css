@@ -28,26 +28,46 @@
   display: contents;
 }
 /*
- * The end of a line of a list whose signs grow (`Chips`): no height, the room its line's signs haven't taken yet
- * (`--pk-chips-room`, in 64ths of a whole sign's `--pk-chip-sign-room`), so the line is as wide as with every sign whole, and, but for the last line, a
- * margin to the list's end (`--pk-chips-line` is the line's width then), so nothing wraps differently as signs grow.
- * It takes back the gap before it. While the list is measured (`data-pk-widest`), every sign is whole and it is gone.
+ * A list whose signs grow (`Chips`), once measured (`data-pk-lines`): its lines, where they break with every sign
+ * whole, each a row that never wraps (`pk-chips-row`) ending in the room its signs haven't taken yet (`pk-chips-end`,
+ * `--pk-chips-room` in 64ths of a whole sign's `--pk-chip-sign-room`, taking back the gap before it), so every line,
+ * and the list, is as wide as with every sign whole. While the list is measured (`data-pk-widest`), every sign is
+ * whole and its lines are one wrapping row again.
  */
-.pk-chips-end {
-  flex: none;
-  width: calc(var(--pk-chips-room) * (1 - var(--projections-grow)) * var(--pk-chip-sign-room) / 64);
-  height: 0;
-  margin-inline: calc(-1 * var(--pk-chips-column-gap)) 0;
-  font-size: var(--projections-font-size-xs);
+.pk-chips[data-pk-lines] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.pk-chips-line {
+  display: block;
+}
+.pk-chips-row {
+  display: flex;
+  align-items: flex-start;
+  column-gap: var(--pk-chips-column-gap);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
-.pk-chips-end:has(+ *) {
-  margin-inline-end: calc(100% - var(--pk-chips-line, 100%) - 1px);
+.pk-chips-end {
+  flex: none;
+  width: calc(var(--pk-chips-room, 0) * (1 - var(--projections-grow)) * var(--pk-chip-sign-room) / 64);
+  height: 0;
+  margin-inline-start: calc(-1 * var(--pk-chips-column-gap));
+  font-size: var(--projections-font-size-xs);
+}
+.pk-chips[data-pk-widest] {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.pk-chips[data-pk-widest] .pk-chips-line,
+.pk-chips[data-pk-widest] .pk-chips-row {
+  display: contents;
 }
 .pk-chips[data-pk-widest] [data-projections-grows] {
   --projections-grow: 1 !important;
 }
-.pk-chips[data-pk-widest] > .pk-chips-end {
+.pk-chips[data-pk-widest] .pk-chips-end {
   display: none;
 }
 .pk {

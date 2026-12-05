@@ -98,7 +98,7 @@ function chipPage() {
       .chip-row { display: flex; align-items: center; gap: var(--projections-space-2); }
       .chip-signature { color: var(--muted); font-family: var(--font-mono); font-size: var(--projections-font-size-xs); }
       [data-scene='rows'] { width: max-content; }`
-    return `<!doctype html><html><head><style>:root{${variables}} ${css} ${page}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>:root{${variables}} ${css} ${page}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return html
 }

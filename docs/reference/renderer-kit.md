@@ -4324,9 +4324,10 @@ Chips in a wrapping list, each a list item. `tabs` keeps a status tab's room und
 when a chip's status appears.
 
 A list whose chips grow their signs (`ChipProps.sign` as a number) keeps the layout of its widest state, measured
-once for each width and set of chips: its lines break where they would with every sign whole, each line ends in the
-room its signs haven't taken yet, and the list is as wide and tall throughout, so a growing chip slides its
-neighbours along its line and moves nothing else.
+once for each width, font and set of chips: after the last chip of each line as it wraps with every sign whole, it
+keeps the room that line's signs haven't taken yet (`pk-chips-end`), so every line is as wide as it is then and
+breaks in the same place. A growing chip slides its neighbours along its line and moves nothing else; the chips stay
+where they are in the list, so one that has focus keeps it as the lines are measured again.
 
 ### `Code`
 

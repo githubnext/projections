@@ -182,6 +182,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             changes: Vec::new(),
             cache: &Cache::default(),
             concurrency: 1,
+            reuse: None,
         },
         &|row| rows.lock().unwrap().push(row),
         &|_| {},

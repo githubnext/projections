@@ -64,10 +64,19 @@ to list every file its roots import. Referenced projects are dependencies, not
 part of the API, unless a solution tsconfig (`"files": []` with `references`)
 selects them.
 
-Export wildcard targets match sources in the selected program and substitute the
-matched segment into the public subpath. JavaScript targets can resolve
-same-stem TS/declaration files. Subpaths exporting only data or styles
-(`./package.json`, `./styles.css`) are skipped. Build-output targets like
+Export wildcard targets match modules in the selected program and substitute the
+matched text, which may span directories as in Node's subpath patterns, into the
+public subpath. Tests (`*.test.*`, `*.spec.*`), files in tests or tooling
+directories under the pattern (`__tests__`, `fixtures`, `scripts` and the like)
+and declaration files a pattern of sources (`*.ts`) catches aren't the package's
+API, so they are left out. A wildcard reaches a declaration through every module
+that re-exports it, but reports it once: under a subpath of its own when one
+exports it, else under the wildcard subpath of the module declaring it, else
+under the first that re-exports it. `inputs.entrypoints` takes a pattern too
+(`{"./*": "packages/client/src/*.ts"}`), expanded the same way, so a package
+exposing every module is one entry rather than one per file. JavaScript targets
+can resolve same-stem TS/declaration files. Subpaths exporting only data or
+styles (`./package.json`, `./styles.css`) are skipped. Build-output targets like
 `dist/index.d.mts` (present only if committed) map back to sources via a
 tsconfig's `outDir` or `declarationDir` and `rootDir` (or the common source
 directory), or via `package.json` `typesVersions`. Sources are never guessed

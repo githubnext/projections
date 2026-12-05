@@ -572,6 +572,14 @@ mod tests {
             ("output/tsconfig.json", src),
             ("output/src/one.ts", "export const one = 1;"),
             ("output/src/global.d.ts", "interface Window { custom: string }"),
+            // Matches each only one condition reaches are unlabelled, as the extractor labels them from the export.
+            (
+                "conditioned/package.json",
+                r#"{"name": "conditioned", "exports": {"./*": {"browser": "./src/browser/*.ts", "default": "./src/node/*.ts"}, "./package.json": "./package.json"}}"#,
+            ),
+            ("conditioned/tsconfig.json", src),
+            ("conditioned/src/browser/two.ts", "export const two = 2;"),
+            ("conditioned/src/node/one.ts", "export const one = 1;"),
             // A composite project's output mirrors its own directory.
             (
                 "composite/package.json",
@@ -603,10 +611,16 @@ mod tests {
             by("pattern")["definition"]["inputs"],
             json!({"tsconfig": "pattern/tsconfig.build.json"})
         );
-        assert_eq!(entrypoints("output"), json!({"./one": "output/src/one.ts"}));
+        // A pattern of output is its sources' pattern, which the extractor expands.
+        assert_eq!(entrypoints("output"), json!({"./*": "output/src/*.ts"}));
+        // Here one pattern entry per condition would label `./two` with `browser`, so the matches are listed instead.
+        assert_eq!(
+            entrypoints("conditioned"),
+            json!({"./one": "conditioned/src/node/one.ts", "./two": "conditioned/src/browser/two.ts"})
+        );
         assert_eq!(entrypoints("composite"), json!({".": "composite/src/index.ts"}));
         assert!(
-            ["versions", "data", "pattern", "output", "composite"]
+            ["versions", "data", "pattern", "output", "conditioned", "composite"]
                 .iter()
                 .all(|id| by(id)["needs"] == json!([])),
             "{found:?}"

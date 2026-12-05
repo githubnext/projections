@@ -1,14 +1,15 @@
 ---
-description: A Rails application's db/schema.rb as a database schema (database/v0)
+description: A Rails application's db/schema.rb or db/structure.sql as a database schema (database/v0)
 ---
 
 # Rails schema — `database/v0`
 
-`rails-schema` describes the schema a Rails application's `db/schema.rb`
-declares as `table`, `view`, `column`, `constraint` and `enum` entities.
-`contains`, `constrains`, `references`, `foreign-key` and `enum-type`
-relationships connect them, as [`prisma-schema`](../prisma-schema/README.md)'s
-do. Every column has a string `data.type`.
+`rails-schema` describes the schema a Rails application's `db/schema.rb` or
+`db/structure.sql` declares as `table`, `view`, `column`, `constraint` and
+`enum` entities. `contains`, `constrains`, `references`, `foreign-key` and
+`enum-type` relationships connect them, as
+[`prisma-schema`](../prisma-schema/README.md)'s do. Every column has a string
+`data.type`.
 
 ```json
 {
@@ -20,11 +21,17 @@ do. Every column has a string `data.type`.
 
 - `inputs.schema`: one schema file; `inputs.schemas`: a list of them, which wins
   over `schema`.
-- Without either, the application's schema files: `db/schema.rb` and each
-  `db/<database>_schema.rb` (Rails' multiple databases, such as Solid Queue's
-  `db/queue_schema.rb`) beside it, at any depth. Files under `test/`, `spec/`,
-  `vendor/`, `tmp/` and the like (an engine's dummy app) are ignored. More than
-  one application fails and asks for `schema`.
+- Without either, the application's schema files: `db/schema.rb` or
+  `db/structure.sql`, and each `db/<database>_schema.rb` or
+  `db/<database>_structure.sql` (Rails' multiple databases, such as Solid
+  Queue's `db/queue_schema.rb`) beside it, at any depth. Files under `test/`,
+  `spec/`, `vendor/`, `tmp/` and the like (an engine's dummy app) are ignored.
+  More than one application fails and asks for `schema`.
+- A database with both `schema.rb` and `structure.sql` is read from the one
+  `config.active_record.schema_format` chooses, when `config/application.rb`
+  assigns it `:sql` or `:ruby` unconditionally (not with a trailing `if` or
+  `unless`, nor inside an `if`, `unless` or `case` block); otherwise from
+  `schema.rb`.
 - `inputs.inflections`: the initializer whose inflections decide default
   foreign-key columns; default `config/initializers/inflections.rb` beside
   `db/`.
@@ -70,6 +77,60 @@ diagnostic, rather than interpreted. A file without a `define` block, a foreign
 key from a table the schema doesn't create, and unbalanced Ruby fail with the
 file and line.
 
+## How structure.sql is read
+
+`db/structure.sql` is the database's own dump (pg_dump, mysqldump or sqlite3's
+`.schema`), so Projections reads it with
+[sqlparser](https://crates.io/crates/sqlparser), in the dialect the dump shows
+(backquoted names or `ENGINE=` are MySQL, `pg_catalog` or `::` casts PostgreSQL,
+`AUTOINCREMENT` or `sqlite_` tables SQLite). The file is tokenized once and
+split at top-level semicolons (a function body's `$$...$$` is one token), and
+each statement is parsed on its own, so one the parser doesn't know is listed
+rather than fatal. The parser's tree says what a statement declares; the tokens
+give back expressions as the dump writes them.
+
+It reads, into the same declarations as `schema.rb`'s:
+
+- `CREATE TABLE`: columns with their type, `NOT NULL`, `DEFAULT`, generated
+  (`GENERATED ALWAYS AS (...) STORED`) and identity or auto-increment columns,
+  `COMMENT` and `COLLATE`; inline and table `PRIMARY KEY`, `UNIQUE`, `CHECK`,
+  `FOREIGN KEY` and `EXCLUDE`, and MySQL's `KEY`, `UNIQUE KEY` and
+  `FULLTEXT`/`SPATIAL KEY` (with prefix lengths).
+- `CREATE [UNIQUE] INDEX` with its method (`using`, except `btree`), each
+  column's order and operator class, `INCLUDE`, `NULLS NOT DISTINCT` and
+  `WHERE`; an expression index keeps its column list's text as `expression`.
+- `ALTER TABLE ... ADD CONSTRAINT` (primary key, unique, check, exclusion and
+  foreign keys with `ON DELETE`, `ON UPDATE`, `DEFERRABLE` and `NOT VALID`) and
+  `ALTER COLUMN ... SET DEFAULT`.
+- `CREATE TYPE ... AS ENUM`, `CREATE EXTENSION`, `COMMENT ON` a table, view,
+  column or index, `CREATE [MATERIALIZED] VIEW` and the `schema_migrations`
+  rows, whose latest version is the schema's.
+
+So that one schema reads the same from either file, SQL becomes what
+`bin/rails db:schema:dump` would write: types are Rails types
+(`character varying(120)` is `string(120)`, `timestamp(6) without time zone` is
+`datetime(6)`, `smallint` is `integer(2)`, MySQL's `tinyint(1)` is `boolean` and
+its `varchar(255)` plain `string`, a type created as an enum is `enum` with its
+`enum_type`), a key filled by a PostgreSQL sequence is `serial` (`integer`) or
+stays `bigint`, and another sequence-filled `bigint` is `bigserial`. Literal
+defaults, alone or cast once (`'USD'::character varying`), are read as the
+column's type reads them; any other default is `{"sql": ...}`, as a lambda's.
+Primary keys are unnamed, and a foreign key's `fk_rails_<hash>` name, which
+Rails generates, is left out. Rails' own `schema_migrations` and
+`ar_internal_metadata` tables are left out, as the Ruby dumper leaves them out,
+and so are the dump's session settings (`SET`, `pg_catalog.set_config`), the
+sequences behind serial columns and mysqldump's `DROP` and lock statements.
+
+Checks, index expressions, predicates and other expressions are the dump's text,
+which PostgreSQL deparses with more parentheses and casts than the
+pretty-printed form Rails writes into `schema.rb`
+(`char_length((name)::text) > 0` rather than `char_length(name::text) > 0`). Any
+other statement (a function, trigger or policy, an `ALTER TABLE` that does
+something else, or SQL the parser can't read) is listed in `metadata.skipped`
+and reported as a diagnostic, and `metadata.limitations` counts them by kind. A
+file the tokenizer can't read (an unterminated string) fails with the file and
+line.
+
 ## What the extraction contains
 
 - `table`: identified by database and name (`table:/<name>` for the primary
@@ -97,8 +158,9 @@ implicit primary key is `bigint`, Rails 5.1's default.
 
 Each item's evidence names its schema file and line. Metadata records the files,
 the extensions they enable, each one's format and migration version
-(`schemaVersions`, which change on every migration without changing the schema),
-skipped statements and the extraction's limitations.
+(`schemaVersions`, which change on every migration without changing the schema;
+a `structure.sql` has no format and records its `dialect`), skipped statements
+and the extraction's limitations.
 
 ## Tests
 

@@ -120,6 +120,13 @@ const Suite = Type.Object(
   },
 )
 
+const Events = Type.Optional(
+  Type.Array(Type.String({minLength: 1}), {
+    minItems: 1,
+    description: 'The GitHub Actions events the job runs for, full runs included; without it, every event',
+  }),
+)
+
 const Job = Type.Union([
   Type.Object(
     {
@@ -132,18 +139,14 @@ const Job = Type.Union([
             'The workflow runs the job as this many checks, `<job> (0)` to `<job> (N-1)`, its matrix `shard` (the planner lists each; a test keeps it the workflow’s)',
         }),
       ),
-      events: Type.Optional(
-        Type.Array(Type.String({minLength: 1}), {
-          minItems: 1,
-          description: 'The GitHub Actions events the job runs for, full runs included; without it, every event',
-        }),
-      ),
+      events: Events,
     },
     Strict,
   ),
   Type.Object(
     {
       description: Description,
+      events: Events,
       matrix: Type.Array(
         Type.Object(
           {
@@ -172,6 +175,27 @@ export const CiRules = Type.Object(
         labels: Type.Array(Type.String({minLength: 1}), {description: 'Pull request labels that run everything'}),
       },
       Strict,
+    ),
+    queue: Type.Optional(
+      Type.Object(
+        {
+          description: Description,
+          events: Type.Array(Type.String({minLength: 1}), {
+            minItems: 1,
+            description: 'GitHub Actions events that run the subset (merge_group), whatever changed',
+          }),
+          jobs: Type.Array(Name, {
+            minItems: 1,
+            description:
+              'The jobs that run, by ID, each by its own `events` and `when`; every other job and every browser suite is left out',
+          }),
+        },
+        {
+          ...Strict,
+          description:
+            'A fixed subset for the merge queue: its pull requests already ran what their changes reach, and main runs everything',
+        },
+      ),
     ),
     files: Type.Array(FileRule, {
       minItems: 1,

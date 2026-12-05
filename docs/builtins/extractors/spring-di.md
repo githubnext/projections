@@ -50,10 +50,12 @@ extractor uses:
 - **Your project's build tool.** For Gradle (using `gradlew` if present, else
   `gradle`), it runs `classes` with build outputs redirected to a scratch
   directory. For Maven (`mvnw` or `mvn`), it runs `process-classes` and queries
-  the classpath, writing to `target/` as usual. When both exist, Gradle wins
-  unless `build` is set to `maven`. Dependencies come from your local Gradle or
-  Maven caches; if a first run needs to download artifacts, enable
-  `execution.network` and give `execution.timeoutMs` plenty of headroom.
+  the runtime classpath (test dependencies are left out), writing to `target/`
+  as usual. When both exist, Gradle wins unless `build` is set to `maven`.
+  Dependencies come from your local Gradle or Maven caches; if a first run needs
+  to download artifacts, enable `execution.network`. A build plus a JVM start
+  take longer than most extractors, so `spring-di` defaults to a 180-second
+  timeout; set `execution.timeoutMs` (up to 300000) to change it.
 - **Your JDK** (17 or newer, including `javac` via `JAVA_HOME` or `java` and
   `javac` on `PATH`) and Spring Boot 3.0+. Because extractors only see
   environment variables explicitly allowed by the definition, the starter
@@ -63,11 +65,16 @@ extractor uses:
   classpath so it runs directly against your app's version of Spring.
 - **Your application's main method**, identified by `mainClass` (defaulting to
   the sole `@SpringBootApplication` class with a `main` method), launched with
-  web serving disabled, `profiles` active, and `properties` applied. Once the
-  context refreshes and every resolved dependency is recorded, the process
-  exits—no web server starts and no `CommandLineRunner` executes. Constructors,
-  `@PostConstruct`, `@Bean` methods, and auto-configuration still run, which is
-  why `--trust` is required.
+  web serving disabled, `profiles` active, and `properties` applied. It starts
+  without the services it would start or connect to: Docker Compose support,
+  Hibernate schema management, database migrations and SQL scripts, Kafka topic
+  creation, message listeners, Kafka Streams and the Quartz scheduler are off,
+  while every bean is still created (the
+  [extractor README](../../../packages/extractors/spring-di/README.md#without-services)
+  lists each setting). Once the context refreshes and every resolved dependency
+  is recorded, the process exits—no web server starts and no `CommandLineRunner`
+  executes. Constructors, `@PostConstruct`, `@Bean` methods, and
+  auto-configuration still run, which is why `--trust` is required.
 - **A saved snapshot.** Setting `snapshot` imports a previously exported
   extraction instead—nothing runs and neither `--trust` nor a JDK is needed.
 
@@ -164,6 +171,16 @@ and zoom controls.
   that call runs as well. Maven builds with `project` run
   `-f <project>/pom.xml`, so sibling modules are resolved from your local Maven
   repository.
+- An application context that can't start without a running service (for
+  example, JPA whose database Hibernate must reach to choose a dialect) fails at
+  once, naming the connection and what to set instead: a profile with an
+  embedded database, `spring.jpa.database-platform`, or properties that reach a
+  running service. So does one that reads its database while starting, since
+  migrations and SQL scripts don't run.
+- Turning services off doesn't make extraction read-only: every bean is still
+  initialized, so one that reaches a configured database or broker can write to
+  it (Quartz with a JDBC job store stores its jobs, for example). Extract
+  against no services, or ones you can discard.
 - Each projection reflects a single set of profiles and properties; beans
   excluded by conditions simply don't appear. AOP aspects and interception
   aren't modeled.

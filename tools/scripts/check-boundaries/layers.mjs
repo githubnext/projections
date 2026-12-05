@@ -40,7 +40,7 @@ export const layers = [
     ['packages/schemas', 'packages/renderers/sdk', 'packages/renderers/kit'],
     ['packages/engine/js', 'packages/comparators/runtime/js'],
   ],
-  // @githubnext/projections bundles the renderer-facing packages into one published package.
+  // @githubnext/projections-sdk bundles the renderer-facing packages into one published package.
   ['packages/sdk', [], ['packages/schemas', 'packages/renderers/sdk', 'packages/renderers/kit', 'packages/renderers/testing']],
   ['examples/renderers/*', ['packages/sdk'], []],
   ['packages/host/core', ['packages/schemas', 'packages/machine', 'packages/renderers/sdk'], ['packages/engine/js']],

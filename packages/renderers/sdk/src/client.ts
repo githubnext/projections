@@ -322,14 +322,47 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
       subscribers.clear()
     },
   }
-  post({type: 'ready', capabilities: options.capabilities})
-  if (replay.length) {
-    const order = (type: HostMessage['type']) => (replayed as readonly string[]).indexOf(type)
-    queueMicrotask(() => {
-      for (const [, message] of replay.toSorted(([a], [b]) => order(a) - order(b))) if (!disposed) deliver(message)
-    })
+  const start = () => {
+    post({type: 'ready', capabilities: options.capabilities})
+    if (replay.length) {
+      const order = (type: HostMessage['type']) => (replayed as readonly string[]).indexOf(type)
+      queueMicrotask(() => {
+        for (const [, message] of replay.toSorted(([a], [b]) => order(a) - order(b))) if (!disposed) deliver(message)
+      })
+    }
   }
+  const loading = bundledFontsLoading(view)
+  if (loading) void loading.then(start)
+  else start()
   return client
+}
+
+/** The token set's own families, which the SDK's `fonts.css` declares (the kit's `base.css` imports it). */
+const bundledFamilies = new Set(['Projector Sans', 'Projector Mono'])
+/** The longest a renderer waits for them before it connects anyway, in fallback faces. */
+const bundledFontsTimeoutMs = 3000
+
+/**
+ * Loads the faces of the token set's own families the document declares (`fonts.css`), or `undefined` when it
+ * declares none or they have loaded: `connectRenderer` posts `ready` once they have, so a renderer lays its first
+ * text out in them rather than in a fallback whose widths it would then have measured. They are data URLs, so they
+ * load at once; a face that fails to load or takes too long leaves its family's fallbacks.
+ */
+function bundledFontsLoading(view: Window): Promise<unknown> | undefined {
+  // A test's window may have no document, and an engine without the CSS Font Loading API no `fonts`.
+  const fonts = (view.document as Document | undefined)?.fonts
+  if (!fonts) return undefined
+  const faces: FontFace[] = []
+  fonts.forEach(face => {
+    if (bundledFamilies.has(face.family.replaceAll(/^["']|["']$/gu, '')) && face.status !== 'loaded') faces.push(face)
+  })
+  if (!faces.length) return undefined
+  return Promise.race([
+    Promise.allSettled(faces.map(face => face.load())),
+    new Promise(resolve => {
+      view.setTimeout(resolve, bundledFontsTimeoutMs)
+    }),
+  ])
 }
 
 /**

@@ -65,7 +65,15 @@ func apiMode(program *loaded) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	builder := &apiBuilder{program: program, root: root, sizes32: types.SizesFor("gc", "386"), sizes64: types.SizesFor("gc", "amd64")}
+	// Empty rather than nil, so a module of only `main` or internal packages reports `[]`, not `null`.
+	builder := &apiBuilder{
+		program:       program,
+		root:          root,
+		entities:      []apiEntity{},
+		relationships: []apiRelationship{},
+		sizes32:       types.SizesFor("gc", "386"),
+		sizes64:       types.SizesFor("gc", "amd64"),
+	}
 	for _, pkg := range program.Packages {
 		if importable(pkg) {
 			builder.pkg(pkg)

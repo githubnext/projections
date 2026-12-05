@@ -8,6 +8,7 @@
   "files": [
     "dist",
     "build",
+    "fonts.css",
     "icons.css",
     "vendor",
     "README.md"
@@ -53,6 +54,8 @@
       "types": "./build/notices.d.mts",
       "import": "./build/notices.mjs"
     },
+    "./fonts.css": "./fonts.css",
+    "./fonts/*.woff2": "./vendor/fonts/*.woff2",
     "./icons.css": "./icons.css",
     "./package.json": "./package.json"
   },

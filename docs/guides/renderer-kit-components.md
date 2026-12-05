@@ -178,10 +178,10 @@ to 160% of its sides, and no stacking context sits between a group and its runs.
 ## Item rings
 
 Hover, keyboard focus, and selection appear as a single ring per unit, drawn by
-the renderer SDK's rings module (in `@githubnext/projections/renderer`, started
-by `connectRenderer`) for every renderer. Because the ring is **styling on the
-unit's own element**, it moves, scales, scrolls, clips, and fades on the exact
-same frame through any transform, zoom, or animation:
+the renderer SDK's rings module (in `@githubnext/projections-sdk/renderer`,
+started by `connectRenderer`) for every renderer. Because the ring is **styling
+on the unit's own element**, it moves, scales, scrolls, clips, and fades on the
+exact same frame through any transform, zoom, or animation:
 
 - **Units** — A top-level `data-entity-id` element, or an element explicitly
   marked `data-projections-unit`. Any nested entity is a part: hovering,
@@ -364,11 +364,11 @@ for domain meaning that isn't a change between revisions:
 
 `Text`, `Chip` and `DataTable` (`tone={item => …}`, from the version a row
 shows) take a `tone`. Anything else spreads `toneAttributes(tone)` (from
-`@githubnext/projections/kit`), which sets `data-projections-tone` on an HTML
-element or SVG text. A tone stays neutral: it never uses a change hue, a dashed
-edge, or opacity, so it never reads as added, removed, or modified. Change
-marking still wins: a value change or a removed item's struck-through text keeps
-its own colors inside a toned item.
+`@githubnext/projections-sdk/kit`), which sets `data-projections-tone` on an
+HTML element or SVG text. A tone stays neutral: it never uses a change hue, a
+dashed edge, or opacity, so it never reads as added, removed, or modified.
+Change marking still wins: a value change or a removed item's struck-through
+text keeps its own colors inside a toned item.
 
 A table cell carries the tone of each version it lays out, so a column's
 reserved width holds when a row's tone changes between revisions.
@@ -485,9 +485,9 @@ hand-rolling table markup—it handles sorting, diffing, folding, and theme chec
 out of the box:
 
 ```tsx
-import {tableSortControls, type Entity} from '@githubnext/projections/kit'
-import {DataTable, useTableProps} from '@githubnext/projections/kit/react'
-import type {DataTableColumn, RendererProps, ViewOptions} from '@githubnext/projections/kit/react'
+import {tableSortControls, type Entity} from '@githubnext/projections-sdk/kit'
+import {DataTable, useTableProps} from '@githubnext/projections-sdk/kit/react'
+import type {DataTableColumn, RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
 
 const columns: DataTableColumn<Entity>[] = [
   {id: 'name', label: 'Service', value: entity => entity.label ?? entity.id, font: 'code'},

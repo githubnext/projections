@@ -14,7 +14,7 @@ the rule is automatic and needs no manual allowlist:
   by every crate in `packages/` via `version.workspace = true`. This is the
   version `projections --version` prints and the version dist releases.
 - The `version` field of every npm workspace in `packages/` —
-  `@githubnext/projections` (`packages/sdk`), the renderers along with their
+  `@githubnext/projections-sdk` (`packages/sdk`), the renderers along with their
   harness and testing workspaces, the host, the Inspector, the schemas, the
   JavaScript packages for the Engine and comparator runtime, the CLI wrapper,
   the VS Code extension (whose `.vsix` is named
@@ -70,9 +70,9 @@ fails and prints the exact file and line.
 `npm run check` runs this automatically via `npm run check:versions` (the
 `versions` gate of `tools check`), so CI catches partial bumps right away. The
 release workflow also runs it against the release tag before building (in the
-release inputs job), before packing `@githubnext/projections` (in the release
-proof), and before publishing to npm (`publish-npm.yml`). dist itself rejects
-any tag that doesn't match the CLI's version.
+release inputs job), before packing `@githubnext/projections-sdk` (in the
+release proof), and before publishing to npm (`publish-npm.yml`). dist itself
+rejects any tag that doesn't match the CLI's version.
 
 ## Release notes
 
@@ -169,7 +169,7 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections`. Once all checks pass, it pauses at **Release
+   `@githubnext/projections-sdk`. Once all checks pass, it pauses at **Release
    approval / Approve and attest** (`release-approval.yml`, a dist publish job)
    until a `release` environment reviewer approves it. Only after approval does
    it attest the assets and create the `v0.2.0` GitHub release containing:
@@ -180,7 +180,7 @@ first release:
    | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                            |
    | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs |
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
-   | `githubnext-projections-<version>.tgz`                          | `@githubnext/projections`, which renderers install by URL                 |
+   | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -190,8 +190,8 @@ first release:
    version number so installers, `gh extension install`, and the Action can
    locate them reliably in any release; the release tag carries the version.
 
-   `githubnext-projections-<version>.tgz` bundles both the renderer SDK and all
-   three renderer kit entry points (`/kit`, framework-free; `/kit/react`;
+   `githubnext-projections-sdk-<version>.tgz` bundles both the renderer SDK and
+   all three renderer kit entry points (`/kit`, framework-free; `/kit/react`;
    `/kit/base.css` and `/kit/react.css`), so the kit doesn't need its own
    release asset. Before attaching it, the release proof validates the tarball
    with `node packages/sdk/scripts/check-pack.mjs --tarball` — checking its
@@ -201,7 +201,7 @@ first release:
 
 4. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
-   `@githubnext/projections` to npm once approved
+   `@githubnext/projections-sdk` to npm once approved
    ([npm publishing](npm-publishing.md)), and — for stable releases — advance
    the major-version tag (`v0`) that `uses: githubnext/projections@v0` tracks.
    That last step runs in `move-major-tag.yml` inside the `major-tag`

@@ -170,6 +170,12 @@ export interface EntitySample {
   opacity: number
   paint: string
   text: string
+  /**
+   * The visible text of each part that states a change's status (`data-change-status`, or the kit's badges, status
+   * lines and tabs); also in `text`. `quiet-endpoints` reads a status word here as status, and one elsewhere in
+   * `text` as status only when the item's own ID, label and data don't hold it.
+   */
+  status?: string[]
   /** IDs of entity elements nested inside it (a unit's parts), whose emphasis it may show. */
   parts: string[]
   /** The other items it presents (`data-entity-aliases`), such as a project drawn on its target framework's card. */
@@ -429,6 +435,11 @@ export interface CraftUnitMeasurement {
   examples: string[]
   /** Pairs of its boxes that face each other with less than a hairline between them, with the gap in CSS px. */
   touching: {a: string; b: string; gap: number}[]
+  /**
+   * Its boxes nearer than a hairline to the inside of its own frame (a card's border), with the side and the gap in CSS
+   * px; only for a unit framed on all four sides, or filled and rounded, and taller than a pill.
+   */
+  edges?: {box: string; side: string; gap: number}[]
   /**
    * Its lines that add a decorative color (a hue that isn't a change's or a category's) to code or bold, or use all
    * three, with the emphases each uses (`code`, `bold`, `color`); change marks are left out.

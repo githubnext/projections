@@ -165,9 +165,11 @@ function Canvas(props: GraphCanvasProps) {
     [cards, model, text, widths, textScale],
   )
   const grow = useMemo(() => totalGrowth(badgeRows, labelRows, subtitleRows), [badgeRows, labelRows, subtitleRows])
+  // Routes drawn in different colors (`relationshipColor`) never share a port or a trunk.
+  const {relationshipColor} = props
   const inputs = useMemo(
-    () => [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held],
-    [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held],
+    () => [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held, relationshipColor],
+    [model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, held, relationshipColor],
   )
   const [laid, setLaid] = useState<Laid>()
   useEffect(() => {
@@ -183,6 +185,7 @@ function Canvas(props: GraphCanvasProps) {
       ...(grow ? {grow} : {}),
       ...(held ? {held} : {}),
       ...(diff ? {diffOnly: {heights}} : {}),
+      ...(relationshipColor ? {drawn: relationshipColor} : {}),
     }).then(
       transition => {
         if (current) setLaid({inputs, source, transition})
@@ -194,7 +197,23 @@ function Canvas(props: GraphCanvasProps) {
     return () => {
       current = false
     }
-  }, [inputs, source, model, schedule, orientation, compound, include, junctions, diff, cards, widths, grow, comparing, held])
+  }, [
+    inputs,
+    source,
+    model,
+    schedule,
+    orientation,
+    compound,
+    include,
+    junctions,
+    diff,
+    cards,
+    widths,
+    grow,
+    comparing,
+    held,
+    relationshipColor,
+  ])
   const ready = laid?.inputs === inputs
   usePaintGate(ready)
   if (ready && laid.error) throw laid.error

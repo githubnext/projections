@@ -55,7 +55,9 @@ function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: 
       .slice(0, m.fieldLineLimit)
       .flatMap(field => [
         field.key.length * (field.prose || field.summary ? prose : mono),
-        (field.before.length + field.after.length + 3) * mono,
+        field.members
+          ? (2 + Math.max(0, ...[...field.members.added, ...field.members.removed].map(member => member.length))) * mono
+          : (field.before.length + field.after.length + 3) * mono,
       ]),
   )
   return (

@@ -606,6 +606,67 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     }
 }
 
+/// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
+/// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
+#[test]
+fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
+    let Some(browser) = prerequisites("snapshot of focused changes") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        repo.path().join(".projections/deps.json"),
+        serde_json::to_vec(&json!({"id": "deps", "renderer": "dependencies",
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let package = |name: &str| json!({"id": name, "kind": "package", "label": name, "data": {"version": "0.1.0", "source": "local", "workspaceMember": true}});
+    let depends = |from: &str, to: &str| json!({"id": format!("{from}>{to}"), "kind": "depends-on", "from": from, "to": to});
+    let path: Vec<String> = (0..16).map(|index| format!("crate-{index:02}")).collect();
+    for (name, added) in [("before.json", false), ("after.json", true)] {
+        let mut entities: Vec<_> = path.iter().map(|name| package(name)).collect();
+        let mut relationships: Vec<_> = path.windows(2).map(|pair| depends(&pair[0], &pair[1])).collect();
+        if added {
+            entities.push(package("added"));
+            relationships.push(depends(path.last().unwrap(), "added"));
+        }
+        let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": relationships});
+        fs::write(file(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+    }
+    let png = file("focused.png");
+    succeeded(&cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            "--before-extraction",
+            &file("before.json"),
+            "--after-extraction",
+            &file("after.json"),
+            "-p",
+            "deps",
+            "--focus",
+            "changes",
+            "--png",
+            &png,
+        ],
+    ));
+    // The added card is filled and outlined green; the summary bar below the graph counts it in green too, so only the
+    // graph's rows are read.
+    let (width, height, channels, bytes) = pixels(&fs::read(&png).unwrap());
+    let green = (0..height * 3 / 5)
+        .flat_map(|y| (0..width).map(move |x| (y * width + x) as usize * channels))
+        .filter(|&at| {
+            let [red, green, blue] = [bytes[at], bytes[at + 1], bytes[at + 2]].map(i32::from);
+            green > red + 24 && green > blue + 12
+        })
+        .count();
+    assert!(green > 500, "the added package is not in the image ({green} green pixels)");
+}
+
 /// The default frame is one rounded card, transparent outside its corners; a matte fills them, and `--frame none`
 /// draws the renderer's content alone, edge to edge.
 #[test]

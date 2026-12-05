@@ -1,8 +1,9 @@
 import path from 'node:path'
-import {glob, record} from '../shared.js'
+import {record} from '../shared.js'
 import {branches, labelled} from './conditions.js'
 import {code, inputs, native, slash, strings, type Package, type Project} from './model.js'
 import {alternatives, codeTarget, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
+import {exposed, patternMatch} from './patterns.js'
 import {typesVersionTargets} from './versions.js'
 
 function owner(project: Project, file: string): Package {
@@ -14,6 +15,8 @@ export interface Entry {
   pkg: Package
   subpath: string
   file: string
+  /** Whether a wildcard subpath (`./*`) reaches it, rather than a subpath of its own. */
+  wildcard: boolean
 }
 /** A subpath's entry point: the first of `relative` and then `fallbacks` (repository-relative) the program has. */
 type Resolve = (pkg: Package, subpath: string, relative: string, fallbacks?: string[]) => string
@@ -31,8 +34,24 @@ function mappings(manifest: Record<string, unknown>): [string, unknown][] {
 }
 
 /**
- * Every program source a wildcard export target matches, as its own subpath. As in Node's subpath patterns, the
+ * The program's modules a pattern (`/`-separated and absolute) matches that the package exposes, each with the text
+ * its `*` stands for. A file that isn't a module (an ambient `global.d.ts`) exports nothing; it is context, as beside
+ * entry points. The checker's module symbol counts CommonJS (`exports.one = 1`) too.
+ */
+function patternModules(project: Project, pattern: string): {star: string; relative: string}[] {
+  return project.sources.flatMap(({source, checker}) => {
+    const file = slash(native(source.fileName))
+    const star = patternMatch(pattern, file)
+    return star !== undefined && exposed(pattern, file) && checker.getSymbolAtLocation(source) !== undefined
+      ? [{star, relative: slash(path.relative(project.root, source.fileName))}]
+      : []
+  })
+}
+
+/**
+ * Every program module a wildcard export target matches, as its own subpath. As in Node's subpath patterns, the
  * subpath has one `*`, and every `*` in the target stands for the same text, which takes the subpath's `*`'s place.
+ * Tests and tooling directories under the pattern aren't the package's API, so they are left out.
  */
 function addWildcard(
   project: Project,
@@ -52,22 +71,9 @@ function addWildcard(
   const absolute = path.resolve(project.root, relative)
   // A pattern of output (`dist/*.js`) matches the sources it is built from, the first pattern that matches any.
   for (const resolved of [absolute, ...patternSources(layout, absolute)]) {
-    const pattern = glob(slash(resolved))
-    const pieces = resolved.split('*')
-    const fixed = pieces.join('').length
-    let matched = false
-    // A file that isn't a module (an ambient `global.d.ts`) exports nothing; it is context, as beside entry points.
-    // The checker's module symbol counts CommonJS (`exports.one = 1`) too.
-    for (const {source} of project.sources.filter(
-      item => pattern.test(slash(item.source.fileName)) && item.checker.getSymbolAtLocation(item.source) !== undefined,
-    )) {
-      const file = native(source.fileName)
-      const replacement = file.slice(pieces[0]!.length, pieces[0]!.length + (file.length - fixed) / (pieces.length - 1))
-      if (pieces.join(replacement) !== file) continue
-      matched = true
-      add(`${head}${slash(replacement)}${tail}`, slash(path.relative(project.root, source.fileName)))
-    }
-    if (matched) return
+    const matched = patternModules(project, slash(resolved))
+    for (const {star, relative: file} of matched) add(`${head}${star}${tail}`, file)
+    if (matched.length) return
   }
   throw new Error(`Package export wildcard ${code(target)} matched no program sources; set \`inputs.entrypoints\``)
 }
@@ -87,6 +93,7 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
     const fallbacks = typesVersionTargets(pkg.manifest, subpath).map(target => slash(path.join(pkg.directory, target)))
     // Each set of conditions' sources, by the concrete subpath (a wildcard's match) they are for.
     const surfaces = new Map<string, {conditions: string[]; files: Map<string, Set<string>>}>()
+    const wildcard = subpath.includes('*')
     for (const {conditions, targets} of found) {
       const key = JSON.stringify(conditions)
       const surface = surfaces.get(key) ?? {conditions, files: new Map<string, Set<string>>()}
@@ -112,10 +119,30 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
         return sources ? [{conditions, sources}] : []
       })
       for (const [label, sources] of labelled(concrete, reached)) {
-        for (const file of sources) entries.push({pkg, subpath: label, file})
+        for (const file of sources) entries.push({pkg, subpath: label, file, wildcard})
       }
     }
   }
+}
+
+/**
+ * The entries a pattern in `inputs.entrypoints` names (`{"./*": "src/*.ts"}`): each program module it matches that its
+ * package exposes, under the subpath with the `*` its match.
+ */
+function explicitPattern(project: Project, subpath: string, relative: string): Entry[] {
+  if (subpath.split('*').length !== 2) {
+    throw new Error(
+      `\`inputs.entrypoints\` pattern ${code(relative)} needs a subpath key with exactly one \`*\` (for example \`{"./*": "src/*.ts"}\`), not ${code(subpath)}`,
+    )
+  }
+  const matched = patternModules(project, slash(path.resolve(project.root, relative)))
+  if (!matched.length) throw new Error(`\`inputs.entrypoints\` pattern ${code(relative)} matched no program sources`)
+  return matched.map(({star, relative: file}) => ({
+    pkg: owner(project, path.resolve(project.root, file)),
+    subpath: subpath.split('*').join(star),
+    file: path.resolve(project.root, file),
+    wildcard: true,
+  }))
 }
 
 export function apiEntries(project: Project): Entry[] {
@@ -151,8 +178,12 @@ export function apiEntries(project: Project): Entry[] {
       ? strings(explicit, 'inputs.entrypoints').map(file => ['.', file] as const)
       : (Object.entries(record(explicit, 'inputs.entrypoints')) as [string, string][])
     for (const [subpath, relative] of mapping) {
+      if (relative.includes('*')) {
+        entries.push(...explicitPattern(project, subpath, relative))
+        continue
+      }
       const pkg = owner(project, path.resolve(project.root, relative))
-      entries.push({pkg, subpath, file: resolve(pkg, subpath, relative)})
+      entries.push({pkg, subpath, file: resolve(pkg, subpath, relative), wildcard: false})
     }
     return entries
   }

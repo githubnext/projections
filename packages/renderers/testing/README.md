@@ -52,8 +52,9 @@ Build the bundle before the tests. The checks:
   fades or repaints.
 - `highlight-scope`: After each step, only entities that step or an earlier one
   changed (or a unit's changed parts) are emphasized.
-- `diff-changes`: In diff mode every changed entity is drawn, and drawn
-  differently from how an unchanged comparison of its revision draws it.
+- `diff-changes`: In diff mode every changed entity is drawn (as its own element
+  or on a card that lists it in `data-entity-aliases`), and drawn differently
+  from how an unchanged comparison of its revision draws it.
 - `diff-neutral`: In diff mode, entities no change touches are painted exactly
   as in an unchanged comparison.
 - `diff-clipping`: In diff mode, at full and phone width, no element cuts off
@@ -83,7 +84,8 @@ Build the bundle before the tests. The checks:
 - `phone-overflow`: At 390 px the document never scrolls sideways (at progress
   0, 0.5 and 1).
 - `selection`: Clicking an entity reports it; the host's selection is shown and
-  can be cleared.
+  can be cleared. An entity element that is its own action
+  (`data-projections-action`, such as a fold) is passed by.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
   entity has the same box with highlighting on and off.

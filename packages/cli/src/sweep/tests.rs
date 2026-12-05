@@ -154,6 +154,52 @@ fn merges_and_squashes_are_each_one_change_with_or_without_a_window() {
 }
 
 #[test]
+fn an_invalid_definition_is_swept_and_fails_with_its_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    std::fs::create_dir_all(root.join(".github/projections")).unwrap();
+    std::fs::write(
+        root.join(".github/projections/map.json"),
+        r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join(".github/projections/broken.json"),
+        r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
+    )
+    .unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "Define projections"]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let projections = super::projections(&runner, &[]).unwrap();
+    assert_eq!(projections, ["map", "broken"]);
+    let rows = std::sync::Mutex::new(Vec::new());
+    super::run(
+        &runner,
+        super::Request {
+            projections,
+            changes: Vec::new(),
+            cache: &Cache::default(),
+            concurrency: 1,
+            stop_on_timeouts: false,
+        },
+        &|row| rows.lock().unwrap().push(row),
+        &|_| {},
+    )
+    .unwrap();
+    let rows = rows.into_inner().unwrap();
+    let broken = rows.iter().find(|row| row["projection"] == "broken").unwrap();
+    assert_eq!(broken["status"], "failed", "{broken}");
+    assert!(
+        broken["error"].as_str().unwrap().contains(".github/projections/broken.json:1:"),
+        "{broken}"
+    );
+    let text = super::text(&[], &rows, &[]);
+    assert!(text.contains("  broken: failed. .github/projections/broken.json:1:"), "{text}");
+}
+
+#[test]
 fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     assert_eq!(super::run::tail("short", 10), "short");
     let long = format!("{}é{}", "a".repeat(10), "z".repeat(5));
@@ -442,7 +488,7 @@ fn a_sweep_counts_its_failed_extractions() {
 
 #[test]
 fn only_timeouts_on_consecutive_revisions_run_together() {
-    let run = |revisions: &[usize], index| super::run::consecutive(&revisions.iter().copied().collect(), index);
+    let run = |revisions: &[usize], index| super::timeouts::consecutive(&revisions.iter().copied().collect(), index);
     assert_eq!(run(&[0, 1, 2], 2), 3);
     // Revisions finishing out of order still make a run once the middle one does.
     assert_eq!(run(&[0, 2, 1], 1), 3);
@@ -456,22 +502,24 @@ fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
     let timeout = json!({"error": "sh timed out after 300 ms"});
     let skipped = json!({"error": "Skipped", "skipped": true});
     // Its before revision timed out while its after revision, finished later, was skipped.
-    let failure = super::run::either(Some(timeout.clone()), Some(skipped.clone()));
+    let failure = super::timeouts::either(Some(timeout.clone()), Some(skipped.clone()));
     assert_eq!(
         (failure["error"].as_str(), failure["skipped"].as_bool()),
         (Some("sh timed out after 300 ms"), Some(true))
     );
-    assert_eq!(super::run::either(None, Some(skipped))["skipped"], true);
-    assert!(super::run::either(Some(timeout), None).get("skipped").is_none());
+    assert_eq!(super::timeouts::either(None, Some(skipped))["skipped"], true);
+    assert!(super::timeouts::either(Some(timeout), None).get("skipped").is_none());
 }
 
 #[test]
 fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
     let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
-    assert!(super::run::extractor_timed_out(&timeout("/bin/sh")));
+    assert!(super::timeouts::extractor_timed_out(&timeout("/bin/sh")));
     // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
-    assert!(!super::run::extractor_timed_out(&timeout("git")));
-    assert!(!super::run::extractor_timed_out(&anyhow::anyhow!("sh exited with exit status: 1")));
+    assert!(!super::timeouts::extractor_timed_out(&timeout("git")));
+    assert!(!super::timeouts::extractor_timed_out(&anyhow::anyhow!(
+        "sh exited with exit status: 1"
+    )));
 }
 
 #[test]

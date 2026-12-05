@@ -1,0 +1,156 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "events": [
+          {
+            "event": "pull_request"
+          }
+        ],
+        "workflow": "Test"
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/test.yml"
+        }
+      ],
+      "id": "trigger:on",
+      "kind": "trigger",
+      "label": "pull_request"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "continueOnError": "${{ matrix.experimental == true }}",
+        "matrix": {
+          "dimensions": [
+            {
+              "key": "node",
+              "values": [
+                20,
+                22
+              ]
+            },
+            {
+              "key": "os",
+              "values": [
+                "ubuntu-latest",
+                "windows-latest"
+              ]
+            }
+          ],
+          "include": [
+            {
+              "experimental": true,
+              "node": 24,
+              "os": "ubuntu-latest"
+            }
+          ],
+          "runs": [
+            {
+              "runsOn": [
+                "ubuntu-latest"
+              ],
+              "values": {
+                "node": 20,
+                "os": "ubuntu-latest"
+              }
+            },
+            {
+              "runsOn": [
+                "windows-latest"
+              ],
+              "values": {
+                "node": 20,
+                "os": "windows-latest"
+              }
+            },
+            {
+              "runsOn": [
+                "ubuntu-latest"
+              ],
+              "values": {
+                "node": 22,
+                "os": "ubuntu-latest"
+              }
+            },
+            {
+              "runsOn": [
+                "windows-latest"
+              ],
+              "values": {
+                "node": 22,
+                "os": "windows-latest"
+              }
+            },
+            {
+              "added": true,
+              "runsOn": [
+                "ubuntu-latest"
+              ],
+              "values": {
+                "experimental": true,
+                "node": 24,
+                "os": "ubuntu-latest"
+              }
+            }
+          ]
+        },
+        "runsOn": [
+          "${{ matrix.os }}"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "v5"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "v4"
+            }
+          ],
+          "run": 1,
+          "total": 3
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/test.yml"
+        }
+      ],
+      "id": "job:test",
+      "kind": "job",
+      "label": "test"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": ".github/workflows/test.yml"
+  },
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/test.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Atest",
+      "kind": "triggers",
+      "to": "job:test"
+    }
+  ],
+  "schema": "dag/v0"
+}

@@ -81,6 +81,13 @@ Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until
 you pass `--trust`. Review what those extractors run before trusting them.
 
+TypeScript projections use your repository's installed packages. With `--trust`,
+a merge whose JavaScript lockfile differs from your working tree's gets its own
+packages, installed in a workspace with scripts disabled; a merge whose lockfile
+matches borrows yours. Without `--trust`, every merge borrows yours, so one that
+imports a package you no longer install can fail to compile (see
+[Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
+
 ## Step 3: Adopt the useful ones
 
 Once you've decided which projections are worth keeping, adopt them by ID:

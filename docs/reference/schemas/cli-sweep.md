@@ -35,7 +35,7 @@ No other properties are allowed.
 
 ### `projectionStatus`
 
-Type: `"ready"` or `"trust"` or `"failed"`.
+Type: `"ready"` or `"trust"` or `"failed"` or `"timedOut"`.
 
 ### `projection`
 
@@ -51,6 +51,8 @@ One projection of the sweep, and its tally over the swept changes.
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only version strings moved. At least 0. At most 9007199254740991. |
 | `failed` | integer |  | Changes it failed on. At least 0. At most 9007199254740991. |
+| `timeouts` | integer |  | For a `timedOut` projection, the revisions it timed out on. At least 0. At most 9007199254740991. |
+| `skipped` | integer |  | For a `timedOut` projection, the revisions the sweep skipped once it stopped. At least 0. At most 9007199254740991. |
 
 No other properties are allowed.
 
@@ -75,6 +77,7 @@ One projection on one change: its comparison counts, or why it failed.
 | `versionOnly` | `true` |  | Changed, but only version strings moved (a dependency or action bump). |
 | `error` | string |  |  |
 | `stderr` | string |  | The end of a failed extractor's stderr. |
+| `skipped` | `true` |  | Failed because a revision it compares was skipped once its projection timed out 3 times in a row. |
 
 No other properties are allowed.
 

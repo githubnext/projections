@@ -65,30 +65,35 @@ projections validate /tmp/services.extraction.json
   those that never changed, followed by a summary of which are worth a look.
   Fewer than four changes aren't judged. A change that only updates version
   strings, such as a dependency or action bump, is marked `versionOnly` and
-  doesn't count, so a projection with only bumps is `quiet`. An extractor that
-  can show several projects in one picture is proposed once for all of them (a
-  monorepo's TypeScript packages are one `typescript-public-api` candidate,
-  listing them in `basis.packages`). One that reads one project or file at a
-  time is proposed once per project, and the sweep tries only the 5 of an
-  extractor's candidates whose files the most of the swept changes touched, a
-  count from `git diff` alone; it lists the rest as not swept with their counts.
-  `--all` sweeps every candidate. Use `-p ID` to narrow the sweep, and `--json`
-  to print the `projections.sweep` document with each ready projection's
-  `signal` (`rare`, `steady`, `unknown`, `noisy`, or `quiet`; `partial` when it
-  failed on some changes and `failed` when it failed on all of them, which are
-  never read as `quiet` or `unknown`), `changed`, `versionOnly` and `failed`
-  counts, `touched` for a capped extractor's candidates, and `notSwept` (each
-  left-out candidate's `projection`, `extractor` and `touched` count); the text
-  says `failed 13/20`. While running, the sweep writes progress to standard
-  error (one line per change when stderr isn't a terminal). In a shallow clone,
-  it notes how many changes are missing from history and suggests
-  `git fetch --unshallow`. On a busy repository, where the last 100 changes may
-  span only a few hours, pass `--since` with a date (`2026-11-01`) or duration
-  (`30d`, `2w`, `3m`) to sweep `--last N` changes spaced evenly across all
-  changes since then. The sweep notes how many changes the window held. At the
-  end, it prints how many extractions failed and the first reason, exiting
-  nonzero if all failed. Projections that run repository code are skipped unless
-  `--trust` is passed.
+  doesn't count, so a projection with only bumps is `quiet`. A change that adds
+  or removes what a projection describes, or at neither of whose revisions it
+  exists, is marked with the cell's `presence` (`added`, `removed` or `absent`)
+  and isn't judged either: it doesn't count as changed, so a newly added
+  workflow is neither `noisy` nor `quiet`, and adopt picks such a change as a
+  bookmark only after every other. The text says `added on #12`, and the JSON
+  row counts them in `presence`. An extractor that can show several projects in
+  one picture is proposed once for all of them (a monorepo's TypeScript packages
+  are one `typescript-public-api` candidate, listing them in `basis.packages`).
+  One that reads one project or file at a time is proposed once per project, and
+  the sweep tries only the 5 of an extractor's candidates whose files the most
+  of the swept changes touched, a count from `git diff` alone; it lists the rest
+  as not swept with their counts. `--all` sweeps every candidate. Use `-p ID` to
+  narrow the sweep, and `--json` to print the `projections.sweep` document with
+  each ready projection's `signal` (`rare`, `steady`, `unknown`, `noisy`, or
+  `quiet`; `partial` when it failed on some changes and `failed` when it failed
+  on all of them, which are never read as `quiet` or `unknown`), `changed`,
+  `versionOnly` and `failed` counts, `touched` for a capped extractor's
+  candidates, and `notSwept` (each left-out candidate's `projection`,
+  `extractor` and `touched` count); the text says `failed 13/20`. While running,
+  the sweep writes progress to standard error (one line per change when stderr
+  isn't a terminal). In a shallow clone, it notes how many changes are missing
+  from history and suggests `git fetch --unshallow`. On a busy repository, where
+  the last 100 changes may span only a few hours, pass `--since` with a date
+  (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep `--last N` changes
+  spaced evenly across all changes since then. The sweep notes how many changes
+  the window held. At the end, it prints how many extractions failed and the
+  first reason, exiting nonzero if all failed. Projections that run repository
+  code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
@@ -350,8 +355,11 @@ says the change adds it ("`ci.yml` is new at `d0c4770e`: it doesn't exist at
 `2749e6e7`, so everything in it shows as added.") or removes it. `show` prints a
 note, and explains that the projection has nothing to show when the extraction
 is empty. `check` still fails its extraction step, since a missing input at the
-checked revision is a misconfiguration. An input file that exists but fails to
-parse remains an error.
+checked revision is a misconfiguration; when the subject itself is absent there,
+it says the projection describes nothing ("`ci.yml` doesn't exist at the working
+tree, so projection `ci` describes nothing there. Fix the projection's inputs,
+or remove the projection."). An input file that exists but fails to parse
+remains an error.
 
 ## Images
 

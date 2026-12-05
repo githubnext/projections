@@ -17,6 +17,8 @@ export {
   usePaintGate,
   usePaintHold,
   useSelectable,
+  HeldPane,
+  useHeldPane,
 } from './react/shell/frame.js'
 export * from './react/select-control.js'
 export * from './react/components.js'

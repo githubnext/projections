@@ -69,7 +69,8 @@ export function Chips({
             onSelect={frame.props.onSelect}
             change={change}
             paint={filled}
-            sign={frame.side === 'diff'}
+            // The kit draws no sign in a held pane.
+            sign
             emphasis={change === 'unchanged' ? 0 : strength}
             font="text"
             label={

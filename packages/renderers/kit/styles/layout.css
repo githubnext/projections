@@ -188,26 +188,15 @@
   border-radius: var(--projections-radius-sm);
   background: var(--canvas);
 }
-/* A changed card that is a change region (`pk-region`) takes its edge's hue on its own border, one line, not beside it. */
+/*
+ * A changed card is a change region (`pk-region`) in every mode, the diff's, a transition's and a held pane's alike: its
+ * edge's hue on its own border, one line, not beside it, and its fill over the card's own, both fading with `--emphasis`
+ * to the plain card's.
+ */
 .pk .pk-entity-card.pk-region[data-change] {
   border-color: color-mix(in srgb, var(--pk-region-edge) var(--pk-region-amount), var(--border-strong));
+  background-color: color-mix(in srgb, var(--pk-region-fill) var(--pk-region-amount), var(--canvas));
   box-shadow: none;
-}
-/* The change's hue on the card's leading edge, drawn inside it, so emphasis never overlaps a neighbour. */
-.pk .pk-entity-card:not(.pk-region) {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--change) calc(var(--emphasis) * 100%), transparent);
-}
-.pk .pk-entity-card[data-status='added'] {
-  --change: var(--green);
-}
-.pk .pk-entity-card[data-status='removed'] {
-  --change: var(--red);
-}
-.pk .pk-entity-card[data-status='modified'] {
-  --change: var(--amber);
-}
-.pk .pk-entity-card:is([data-status='renamed'], [data-status='moved'], [data-status='unchanged']) {
-  --change: var(--violet);
 }
 /* Hover, keyboard focus and selection rings are the renderer SDK's, on the card's own element. */
 .pk .pk-entity-card-select {
@@ -299,7 +288,7 @@
   .pk-entity-card:is(
     .pk-holds-changes,
     .pk-mixed-change,
-    :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now))
+    :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now, .pk-svg-own))
   ) {
   --pk-region-fill: transparent;
   --pk-region-edge: var(--border-emphasis);

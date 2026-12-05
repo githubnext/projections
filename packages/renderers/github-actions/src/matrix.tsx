@@ -33,15 +33,15 @@ function own(cell: GridCell) {
 }
 
 /** One run as a matrix cell: a mark, or what tells it apart, with its whole name for a pointer and screen readers. */
-function cellOf(cell: GridCell | null, frame: Frame, strength: number): MatrixCell | null {
+function cellOf(cell: GridCell | null, frame: Frame): MatrixCell | null {
   if (!cell) return null
   const content = own(cell)
-  return {change: shownMark(cell.mark, frame, strength), title: runName(cell) || 'run', ...(content ? {content} : {})}
+  return {change: shownMark(cell.mark, frame), title: runName(cell) || 'run', ...(content ? {content} : {})}
 }
 
 /** A run `include` adds of its own: what tells it apart, in a quiet cell, its whole name on hover. */
-function Cell({cell, frame, strength}: {cell: GridCell; frame: Frame; strength: number}) {
-  const shown = shownMark(cell.mark, frame, strength)
+function Cell({cell, frame}: {cell: GridCell; frame: Frame}) {
+  const shown = shownMark(cell.mark, frame)
   return (
     <span className="gha-run pk-region" title={runName(cell)} {...changeAttribute(shown)}>
       {own(cell)}
@@ -53,10 +53,10 @@ function Cell({cell, frame, strength}: {cell: GridCell; frame: Frame; strength: 
   )
 }
 
-const axisOf = (axis: Axis, frame: Frame, strength: number): MatrixAxis => ({
+const axisOf = (axis: Axis, frame: Frame): MatrixAxis => ({
   name: axis.key,
   code: true,
-  values: axis.values.map(value => ({key: value.text, change: shownMark(value.mark, frame, strength)})),
+  values: axis.values.map(value => ({key: value.text, change: shownMark(value.mark, frame)})),
 })
 
 function Grid({
@@ -64,14 +64,12 @@ function Grid({
   rows,
   columns,
   frame,
-  strength,
   job,
 }: {
   panel: Panel
   rows?: Axis | undefined
   columns?: Axis | undefined
   frame: Frame
-  strength: number
   job: string
 }) {
   // A lone dimension lies as the axes put it: across, in one row under its values, unless it's the runner, whose long
@@ -87,7 +85,7 @@ function Grid({
     if (!rows) return line.get(row) ?? null
     return column === undefined ? ([...line.values()][0] ?? null) : (line.get(column) ?? null)
   }
-  const shown = shownMark(panel.mark, frame, strength)
+  const shown = shownMark(panel.mark, frame)
   const caption =
     panel.title.length > 0 ? (
       <span className="gha-panel-title pk-region" {...changeAttribute(shown)}>
@@ -105,10 +103,10 @@ function Grid({
   return (
     <MatrixGrid
       label={`${job} runs`}
-      rows={axisOf(side, frame, strength)}
-      {...(across ? {columns: axisOf(across, frame, strength)} : {})}
+      rows={axisOf(side, frame)}
+      {...(across ? {columns: axisOf(across, frame)} : {})}
       across={!rows}
-      cell={(row, column) => cellOf(find(row, column), frame, strength)}
+      cell={(row, column) => cellOf(find(row, column), frame)}
       vacant="No run: this combination is excluded"
       {...(caption ? {caption} : {})}
     />
@@ -116,22 +114,12 @@ function Grid({
 }
 
 /** A matrix's runs: a grid (or one per combination of its further dimensions), then any runs `include` adds alone. */
-export function Runs({
-  view,
-  frame,
-  strength,
-  job,
-}: {
-  view: Extract<MatrixView, {kind: 'grid'}>
-  frame: Frame
-  strength: number
-  job: string
-}) {
+export function Runs({view, frame, job}: {view: Extract<MatrixView, {kind: 'grid'}>; frame: Frame; job: string}) {
   if (!view.panels.length && !view.extra.length) return null
   return (
     <section className="gha-matrix" aria-label={`${job} runs`}>
       {view.panels.map(panel => (
-        <Grid key={panel.key} panel={panel} rows={view.rows} columns={view.columns} frame={frame} strength={strength} job={job} />
+        <Grid key={panel.key} panel={panel} rows={view.rows} columns={view.columns} frame={frame} job={job} />
       ))}
       {view.extra.length > 0 && (
         <div className="gha-extra">
@@ -139,7 +127,7 @@ export function Runs({
           <ul className="gha-runs">
             {view.extra.map(cell => (
               <li key={cell.key}>
-                <Cell cell={cell} frame={frame} strength={strength} />
+                <Cell cell={cell} frame={frame} />
               </li>
             ))}
           </ul>

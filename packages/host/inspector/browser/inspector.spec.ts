@@ -838,8 +838,9 @@ test('the snapshot page presents the served document chrome-free and marks when 
   await expect(page.getByRole('button').and(page.locator(':not([data-summary-bar] *)'))).toHaveCount(0)
   // Each pane's chip is the Inspector's (`PaneHeading`): its side, then its revision, with the subject the CLI read.
   const chip = (side: string) => page.locator(`section[data-side="${side}"] [data-pane-chip]`)
-  await expect(chip('before').locator('[data-pane-side]')).toHaveText(/^Before revision/u)
-  await expect(chip('after').locator('[data-pane-side]')).toHaveText(/^After revision/u)
+  await expect(chip('before').locator('[data-pane-side]')).toHaveText('Before')
+  await expect(chip('after').locator('[data-pane-side]')).toHaveText('After')
+  await expect(page.getByRole('region', {name: /^Before revision: [0-9a-f]{8} · "Add the inventory worker"$/u})).toBeVisible()
   await expect(chip('before').locator('[data-pane-revision]')).toHaveText(/Add the inventory worker/u)
   await expect(chip('after').locator('[data-pane-revision]')).toHaveText(/^\S*[0-9a-f]{8}$/u)
   // By default one card frames the stage, the legend and the summary bar, on no page background.

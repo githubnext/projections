@@ -34,14 +34,14 @@ export const trimmed = (style: CSSProperties, shrink = 0): CSSProperties => ({
 /**
  * A pane chip's text, as the playback bar draws its text (`--ph-utility-muted`, regular weight): the revision's name
  * in the monospace face, then its commit subject, unquoted, in the text face and the same muted colour. Narrowed, the
- * subject is cut with an ellipsis first, then the name. The age is left to the chip's tooltip and to assistive technology
- * (`hidden`), as is anything else a label says that the chip doesn't show. Labels that name a side in words (`Before`)
- * stay in the text face.
+ * subject is cut with an ellipsis first, then the name. The age is left to the chip's tooltip and to the heading's text
+ * for assistive technology (`PaneHeading`), as is anything else a label says that the chip doesn't show. Labels that
+ * name a side in words (`Before`) stay in the text face.
  */
-export function ChipText({label, words, hidden}: {label: ReactNode; words: boolean; hidden: CSSProperties}): ReactNode {
+export function ChipText({label, words}: {label: ReactNode; words: boolean}): ReactNode {
   if (typeof label !== 'string') return label
   if (words) return <span style={trimmed({color: nameColour}, 1)}>{label}</span>
-  const {name, detail, when} = parseRevisionLabel(label)
+  const {name, detail} = parseRevisionLabel(label)
   const subject = detail?.replace(/^"(.*)"$/u, '$1')
   return (
     <>
@@ -62,7 +62,6 @@ export function ChipText({label, words, hidden}: {label: ReactNode; words: boole
           {subject}
         </span>
       )}
-      {when && <span style={hidden}>, {when}</span>}
     </>
   )
 }

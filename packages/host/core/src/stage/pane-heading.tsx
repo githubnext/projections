@@ -23,8 +23,9 @@ const sideWord = (side: Side) => (side === 'before' ? 'Before' : 'After')
 
 /**
  * Gives a box whose width its text decides a whole number of pixels (its `min-width`, so text that grows still widens
- * it), so whatever follows it in a row starts on a whole pixel. Left as laid out under a transform that scales it, where
- * a CSS pixel isn't a screen pixel.
+ * it), so whatever follows it in a row starts on a whole pixel, measured again when fonts finish loading (a narrower face
+ * would leave it at the wider one's width). Left as laid out under a transform that scales it, where a CSS pixel isn't
+ * a screen pixel.
  */
 function useWholeWidth(ref: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
@@ -39,7 +40,13 @@ function useWholeWidth(ref: RefObject<HTMLElement | null>): void {
     round()
     const observer = new ResizeObserver(round)
     observer.observe(element)
-    return () => observer.disconnect()
+    const fonts = element.ownerDocument.fonts as FontFaceSet | undefined
+    fonts?.addEventListener('loadingdone', round)
+    void fonts?.ready.then(round)
+    return () => {
+      observer.disconnect()
+      fonts?.removeEventListener('loadingdone', round)
+    }
   }, [ref])
 }
 
@@ -54,7 +61,8 @@ function useWholeWidth(ref: RefObject<HTMLElement | null>): void {
  * The rule is `rule` (a header's own `border` shorthand, so it is drawn as the header's edge is) on the rule's start,
  * stretched to the header's inner height. The side's word is `colour` at weight 600, centred by its capitals as the
  * revision is, and its box is a whole number of pixels wide so the rule after it lands on a whole pixel. A label that
- * only names the side (`Before` on the before pane) shows the side alone.
+ * only names the side (`Before` on the before pane) shows the side alone. Assistive technology reads the whole label
+ * once, as `Before revision: <label>`, age included; what is drawn is hidden from it.
  */
 export function PaneHeading({side, label, rule, colour}: {side: Side; label: ReactNode; rule: string; colour?: string}) {
   const word = useRef<HTMLSpanElement>(null)
@@ -63,16 +71,29 @@ export function PaneHeading({side, label, rule, colour}: {side: Side; label: Rea
   const detailed = text !== sideWord(side)
   return (
     <>
-      <span ref={word} data-pane-side="" style={trimmed({fontWeight: 600, color: colour ?? 'var(--projections-color-fg, #1f2328)'})}>
+      {/* What assistive technology reads, the whole label once: what's drawn is hidden from it. */}
+      <span style={srOnly}>
+        {sideWord(side)} revision{detailed && ': '}
+        {detailed && label}
+      </span>
+      <span
+        ref={word}
+        aria-hidden="true"
+        data-pane-side=""
+        style={trimmed({fontWeight: 600, color: colour ?? 'var(--projections-color-fg, #1f2328)'})}
+      >
         {sideWord(side)}
-        <span style={srOnly}> revision{detailed ? ': ' : ''}</span>
       </span>
       {detailed && (
         <>
           <span aria-hidden="true" data-pane-rule="" style={{flex: 'none', alignSelf: 'stretch', width: 0, borderInlineStart: rule}} />
           {/* Its own row, so a reversed header still reads name, then subject, with the header's gap between them. */}
-          <span data-pane-revision="" style={{display: 'flex', alignItems: 'center', gap: 'inherit', flex: '0 1 auto', minWidth: 0}}>
-            <ChipText label={label} words={text !== undefined && genericLabels.has(text)} hidden={srOnly} />
+          <span
+            aria-hidden="true"
+            data-pane-revision=""
+            style={{display: 'flex', alignItems: 'center', gap: 'inherit', flex: '0 1 auto', minWidth: 0}}
+          >
+            <ChipText label={label} words={text !== undefined && genericLabels.has(text)} />
           </span>
         </>
       )}

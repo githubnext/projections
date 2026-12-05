@@ -284,7 +284,10 @@ for (const width of [1440, 768, 390]) {
       await expect(
         page.getByRole('region', {
           name:
-            side === 'before' ? /^Before revision: 2749e6e7 ?Parse relative dates/u : /^After revision: d0c4770e ?Keep the reference date/u,
+            side === 'before'
+              ? 'Before revision: 2749e6e7 · "Parse relative dates in the requested time zone" · 2 days ago'
+              : 'After revision: d0c4770e · "Keep the reference date when a casual phrase has no time" · 5 minutes ago',
+          exact: true,
         }),
       ).toBeVisible()
       const parts = await headingParts(chip)
@@ -313,8 +316,42 @@ test('a chip says only its side when its label only names it', async ({page}) =>
   await expect(page.getByLabel('Custom status')).toHaveText('ready')
   for (const side of ['Before', 'After']) {
     const chip = page.locator(`section[data-side="${side.toLowerCase()}"] [data-pane-chip]`)
-    await expect(chip).toHaveText(`${side} revision`)
-    await expect(chip.locator('[data-pane-rule]')).toHaveCount(0)
+    await expect(chip.locator('[data-pane-side]')).toHaveText(side)
+    await expect(chip.locator('[data-pane-rule], [data-pane-revision]')).toHaveCount(0)
     await expect(page.getByRole('region', {name: `${side} revision`, exact: true})).toBeVisible()
   }
+})
+
+test('a chip measures itself again when a font loads after it was laid out', async ({page}) => {
+  await page.goto(story('harness-default-ui--core-only', 'paneLabels=chips&labels=revisions'))
+  await expect(page.getByLabel('Custom status')).toHaveText('ready')
+  const chip = page.locator('section[data-side="before"] [data-pane-chip]')
+  const widths = () =>
+    chip.evaluate(element => {
+      const word = element.querySelector<HTMLElement>('[data-pane-side]')
+      if (!(element instanceof HTMLElement) || !word) throw new Error('The chip has no side')
+      const fixed = {chip: element.getBoundingClientRect().width, word: word.getBoundingClientRect().width}
+      // What each would be as laid out now, without the whole-pixel size it was given: the side's word first, then the
+      // chip around it, which includes the word's whole-pixel width.
+      const minWidth = word.style.minWidth
+      word.style.minWidth = ''
+      const wordWidth = Math.ceil(word.getBoundingClientRect().width)
+      word.style.minWidth = minWidth
+      const width = element.style.width
+      element.style.width = ''
+      const natural = {chip: Math.ceil(element.getBoundingClientRect().width), word: wordWidth}
+      element.style.width = width
+      return {fixed, natural}
+    })
+  // The text changes width as a late face would (no observer sees it: the chip's width is fixed), then fonts finish loading.
+  await chip.evaluate(element => {
+    if (element instanceof HTMLElement) element.style.letterSpacing = '-0.5px'
+  })
+  await page.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')))
+  await expect
+    .poll(async () => {
+      const {fixed, natural} = await widths()
+      return fixed.chip === natural.chip && fixed.word === natural.word
+    })
+    .toBe(true)
 })

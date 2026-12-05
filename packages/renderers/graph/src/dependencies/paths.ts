@@ -46,7 +46,12 @@ export function shownEdges({edges, endpoints, roots, rootSet}: DependencyGraph, 
     row.status === 'added' ||
     row.status === 'removed' ||
     endpoints(row).some(({from, to}) => !primary.has(to) || primary.get(to) === from)
-  const shown = edges.filter(row => between(row) && onPath(row))
+  const onShownPath = edges.filter(row => between(row) && onPath(row))
+  // A package whose every edge would be left out (a second workspace member that uses only a package another pulls in
+  // first) would stand apart, its dependency counting it as `+1 dependent`: it keeps its edges.
+  const linked = new Set(onShownPath.flatMap(row => endpoints(row).flatMap(({from, to}) => [from, to])))
+  const orphaned = (row: EntityChange<Relationship>) => endpoints(row).some(({from}) => !linked.has(from))
+  const shown = paths === 'all' ? onShownPath : edges.filter(row => between(row) && (onPath(row) || orphaned(row)))
   // The dependents whose edges aren't drawn.
   const drawn = new Map<string, Set<string>>()
   for (const row of shown) for (const {from, to} of endpoints(row)) drawn.set(to, (drawn.get(to) ?? new Set()).add(from))

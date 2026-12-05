@@ -134,6 +134,14 @@ test('a graph whose routes into one card include some with their ends in line, w
   assert.equal(layout.routes.size, trunks.relationships.length)
 })
 
+test('a graph whose run lost its turn while its bundles took tracks, its hubs grown for their fan-in, lays out', async () => {
+  // 37 components and 170 requirements, each card as wide as the canvas sizes it (hubs grown, see `fanInWidths`): a run
+  // given a track it couldn't turn on went round the cards instead, and moving the trunks read the turn it no longer had.
+  const graph = JSON.parse(await readFile(new URL('fixtures/fan-in-trunks.json', import.meta.url), 'utf8'))
+  const layout = await layoutGraph(graph.entities, graph.relationships, {})
+  assert.equal(layout.routes.size, graph.relationships.length)
+})
+
 test('layout is deterministic: the same graph in any input order produces the same geometry', async () => {
   for (const graph of await scenarioGraphs()) {
     const shuffled = {

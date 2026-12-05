@@ -1,5 +1,5 @@
 // `install`: builds this checkout and installs it for early access, without waiting for a registry or the Marketplace:
-// the `projections` CLI linked onto PATH, the VS Code extension (with that CLI inside) and `@githubnext/projections`
+// the `projections` CLI linked onto PATH, the VS Code extension (with that CLI inside) and `@githubnext/projections-sdk`
 // packed to a fixed path that renderer projects reference with `file:`.
 import {
   copyFileSync,
@@ -92,7 +92,7 @@ export function selectParts(only: readonly string[] | undefined): Part[] {
   return wanted.length ? parts.filter(part => wanted.includes(part)) : [...parts]
 }
 
-/** The workspaces `@githubnext/projections` is built from, in dependency order. */
+/** The workspaces `@githubnext/projections-sdk` is built from, in dependency order. */
 function packageBuildOrder(root: string): string[] {
   const units = loadUnits(root)
   const byPath = new Map(units.map(unit => [unit.path, unit]))

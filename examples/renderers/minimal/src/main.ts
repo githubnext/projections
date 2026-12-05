@@ -17,8 +17,8 @@ import {
   type RendererClient,
   type InitPayload,
   type ProgressPayload,
-} from '@githubnext/projections/renderer'
-import type {Change, Comparison, Extraction} from '@githubnext/projections/schemas'
+} from '@githubnext/projections-sdk/renderer'
+import type {Change, Comparison, Extraction} from '@githubnext/projections-sdk/schemas'
 
 const extractionProgress: ProgressPayload = {progress: 1, highlighting: 0, direction: 1}
 

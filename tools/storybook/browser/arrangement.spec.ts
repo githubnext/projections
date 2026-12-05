@@ -1,4 +1,5 @@
 import {test as base, expect} from '@playwright/test'
+import {settled} from './settled.js'
 import type {Theme} from './smoke.spec.js'
 
 const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
@@ -34,13 +35,9 @@ for (const ui of ['default'] as const) {
       const body = page.locator('.ph-stage-body.ph-panes').first()
       await expect(body).toHaveAttribute('data-content-aspect', /\d/u, {timeout: 30_000})
       // Settled: the arrangement holds for a moment.
-      let previous = ''
-      for (let attempt = 0; attempt < 20; attempt++) {
-        const now = `${await body.getAttribute('data-stacked')}|${await body.getAttribute('data-content-aspect')}`
-        if (now === previous) break
-        previous = now
-        await page.waitForTimeout(300)
-      }
+      await settled(async () => `${await body.getAttribute('data-stacked')}|${await body.getAttribute('data-content-aspect')}`, {
+        interval: 300,
+      })
       const reading = await body.evaluate(element => {
         const box = element.getBoundingClientRect()
         const panes = [...element.querySelectorAll(':scope > section')].map(section => {

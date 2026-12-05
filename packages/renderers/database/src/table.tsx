@@ -154,15 +154,29 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
 }
 
 /** A column's key marker: the single-column key or foreign-key constraint it stands for, selectable, with its own status. */
-function Marker({card, marker, tint, emphasis}: {card: Card; marker: FrameColumn['marker']; tint: number; emphasis: number}) {
+function Marker({
+  card,
+  marker,
+  tint,
+  emphasis,
+  part = false,
+}: {
+  card: Card
+  marker: FrameColumn['marker']
+  tint: number
+  emphasis: number
+  /** The key's change is its column's: drawn as a part of the row's change, in its text color, not a change of its own. */
+  part?: boolean
+}) {
   const {props} = card
   const markerChange = marker?.change
+  const changed = tint > 0.01 ? classifyChange(markerChange!) : undefined
   return (
     <span
-      className={`database-key${marker?.key ? ' database-marker' : ''}${marker?.key && props.selectedId === marker.key ? ' selected' : ''}`}
+      className={`database-key${marker?.key ? ' database-marker' : ''}${part && changed ? ' database-marker-part' : ''}${marker?.key && props.selectedId === marker.key ? ' selected' : ''}`}
       title={marker?.title}
       {...(marker?.key ? {'data-entity-id': marker.key, onClick: select(props, marker.key)} : {})}
-      data-change={tint > 0.01 ? classifyChange(markerChange!) : undefined}
+      data-change={part ? undefined : changed}
       style={{'--emphasis': tint} as CSSProperties}
     >
       {marker && (
@@ -235,6 +249,15 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   const markerChanged = markerChange !== undefined && isChanged(markerChange)
   const markerEmphasis = markerChanged ? props.emphasis(markerChange) : 0
   const markerTint = rowBadges ? markerEmphasis : 0
+  // A key that arrives or leaves with its column is part of the column's change, which the row's fill shows: marked as a
+  // change of its own, it would make the row one holding changes, drawn neutral (the kit never nests change colors), so an
+  // added foreign-key column would read as unchanged. It is drawn at the row's text strength instead.
+  // Only an arrival or departure: a key modified or renamed beside its column's own change keeps its own mark.
+  const withColumn =
+    markerChanged &&
+    (column.status === 'added' || column.status === 'removed') &&
+    markerChange.status === column.status &&
+    classifyChange(markerChange) === classifyChange(column)
   // A column that stays while its key changes, or it gains or loses a key role, is modified: the row never claims the
   // key's own arrival or departure (that is the marker's), and its lines say what changed (`Now a foreign key to Order`).
   const keyed = !isChanged(column) && (markerChanged || roleSource !== undefined)
@@ -255,7 +278,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
       {content(
         card,
         <>
-          <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} />
+          <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} part={withColumn} />
           {/* Name and type whole: on one line when the card has room, else each wraps and the type goes under the name. */}
           <span className="database-rowtext">
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>

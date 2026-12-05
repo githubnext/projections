@@ -5,11 +5,11 @@ import {join} from 'node:path'
 import {changelogFile, readFragments, sectionHeading, sections, type Fragment, type SectionKey} from './changelog.ts'
 import {readText} from './repo.ts'
 
-const upgradePrefix = 'Upgrade `@githubnext/projections` to `https://github.com/githubnext/projections/releases/download/'
+const upgradePrefix = 'Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projections/releases/download/'
 
 /** The line renderer authors upgrade by, at the top of their section: the release's own tarball, a prerelease's too. */
 const upgradeLine = (release: string) =>
-  `${upgradePrefix}v${release}/githubnext-projections-${release}.tgz\` together with the ${release} CLI.`
+  `${upgradePrefix}v${release}/githubnext-projections-sdk-${release}.tgz\` together with the ${release} CLI.`
 
 const isUpgradeLine = (line: string) => line.startsWith(upgradePrefix) && line.endsWith(' CLI.')
 

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/workspace-clean/v0.json",
+  "title": "CLI workspace clean",
+  "description": "The workspaces `projections workspace clean --json` removed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "removed"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.workspace-clean"},
+    "version": {"type": "number", "const": 0},
+    "removed": {
+      "description": "The workspaces removed; busy ones are kept.",
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  }
+}

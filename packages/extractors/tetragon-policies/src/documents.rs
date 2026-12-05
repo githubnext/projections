@@ -4,7 +4,8 @@
 use crate::crd::Crds;
 use crate::policy;
 use crate::sources::Source;
-use anyhow::{Context as _, Result, bail};
+use crate::terms;
+use anyhow::{Result, bail};
 use projections_extractor_sdk::{Context, parse_yaml_documents};
 use serde_json::Value;
 
@@ -59,9 +60,15 @@ fn declares_policy(text: &str) -> bool {
     kind.is_match(text) && api.is_match(text)
 }
 
+/// How many skipped policies a limitation lists by name, as for TypeScript's tolerated errors.
+const LISTED: usize = 5;
+
 /// Adds every policy in `sources` to the model; the labels of the sources that had any.
 /// A file a glob selected that isn't valid YAML and declares no policy (documentation
-/// that mentions one, say) is skipped with a diagnostic, not a failure.
+/// that mentions one, say) is skipped with a diagnostic, not a failure. In a file a glob
+/// selected, a policy that doesn't parse or can't be read, or one declared again (the
+/// first by path and document order is kept), is skipped and recorded as a limitation
+/// and a warning; in rendered manifests, it fails.
 pub(crate) fn read(
     cx: &Context,
     model: &mut policy::Model,
@@ -70,6 +77,7 @@ pub(crate) fn read(
     namespace: Option<&str>,
 ) -> Result<Vec<String>> {
     let mut read = vec![];
+    let mut skipped = vec![];
     for source in sources {
         let documents = match parse_yaml_documents(&source.text, &source.label) {
             Ok(documents) => documents,
@@ -78,6 +86,14 @@ pub(crate) fn read(
                     "Skipped {}: it mentions TracingPolicy but declares no policy, and isn't valid YAML ({error:#})",
                     source.label
                 ));
+                continue;
+            }
+            Err(error) if source.globbed => {
+                let mut reason = format!("{error:#}").replace(&format!(" in {}", source.label), "");
+                if source.text.contains("{{") {
+                    reason.push_str("; it looks like a template, so render it in CI and set inputs.renderedManifestsPath");
+                }
+                skipped.push(format!("{}: {}", code(&source.label), terms::escape(&reason)));
                 continue;
             }
             Err(error) if source.text.contains("{{") => {
@@ -93,31 +109,68 @@ pub(crate) fn read(
         let mut found = false;
         for (value, located) in documents.iter().zip(&texts) {
             for value in policies(value) {
-                found = true;
                 let (line, text) = match located {
                     Some((line, text)) => (Some(*line), text.as_str()),
                     None => (None, ""),
                 };
-                policy::add(
-                    model,
-                    &policy::Document {
-                        value,
-                        source: &source.label,
-                        line,
-                        text,
-                        templated: text.contains("${"),
-                        invalid: crds.as_ref().map(|crds| crds.violations(value)).unwrap_or_default(),
-                    },
-                    namespace,
-                )
-                .with_context(|| format!("In {}", source.label))?;
+                let document = policy::Document {
+                    value,
+                    source: &source.label,
+                    line,
+                    text,
+                    templated: text.contains("${"),
+                    invalid: crds.as_ref().map(|crds| crds.violations(value)).unwrap_or_default(),
+                };
+                if !source.globbed {
+                    policy::add(model, &document, namespace).map_err(|error| error.context(format!("In {}", source.label)))?;
+                    found = true;
+                    continue;
+                }
+                // Staged, so a policy that fails partway leaves nothing behind.
+                let mut staged = model.stage();
+                match policy::add(&mut staged, &document, namespace) {
+                    Ok(()) => {
+                        model.commit(staged);
+                        found = true;
+                    }
+                    Err(error) => {
+                        model.discard(staged);
+                        let at = line.map(|line| format!(" (line {line})")).unwrap_or_default();
+                        skipped.push(format!("{}{at}: {}", code(&source.label), terms::escape(&format!("{error:#}"))));
+                    }
+                }
             }
         }
         if found {
             read.push(source.label.clone());
         }
     }
+    if let Some(limitation) = skipped_limitation(&skipped) {
+        cx.diagnose(&format!("Warning: {limitation}"));
+        model.limitations.insert(limitation);
+    }
     Ok(read)
+}
+
+fn code(text: &str) -> String {
+    format!("`{}`", terms::escape(text))
+}
+
+/// The limitation that names the skipped policies: the first few, and how many more.
+fn skipped_limitation(skipped: &[String]) -> Option<String> {
+    if skipped.is_empty() {
+        return None;
+    }
+    let mut limitation = format!(
+        "Skipped {} malformed or duplicate {} in the files `paths` selects; the first copy of a duplicate, by path, is kept:\n{}",
+        skipped.len(),
+        if skipped.len() == 1 { "policy" } else { "policies" },
+        skipped[..skipped.len().min(LISTED)].join("\n")
+    );
+    if skipped.len() > LISTED {
+        limitation.push_str(&format!("\n…and {} more.", skipped.len() - LISTED));
+    }
+    Some(limitation)
 }
 
 #[cfg(test)]

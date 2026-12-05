@@ -129,6 +129,11 @@ pub struct Png {
     /// Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location
     #[arg(long, value_name = "PATH", requires = "image")]
     pub browser: Option<PathBuf>,
+    /// Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers
+    /// from the repository then run without the browser's process isolation. Default: off, unless
+    /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
+    #[arg(long, requires = "image")]
+    pub browser_no_sandbox: bool,
     /// Seconds the renderer may take to finish painting [default: 60, and more for large extractions]
     #[arg(long, value_name = "SECONDS", requires = "image")]
     pub timeout: Option<u64>,
@@ -193,6 +198,7 @@ pub(super) async fn draw_with(
         fit_width: png.width.is_none() && png.frame == ImageFrame::Card,
         browser: browser::find(png.browser.as_deref())?,
         transport: browser::Transport::default(),
+        sandbox: browser::Sandbox::chosen(png.browser_no_sandbox),
         timeout,
         cancel,
     };

@@ -285,14 +285,15 @@ pub(super) const TOOLING: [&str; 11] = [
     "bench",
 ];
 
-/// Whether a file a pattern matched (its `*` standing for `star`) is one the package exposes, as the extractor decides:
-/// not a test, nor in a tests or tooling directory below the pattern's fixed part, nor a declaration file a pattern of
-/// sources (`*.ts`) caught.
-fn exposed(pattern: &str, star: &str, file: &str) -> bool {
-    let name = file.rsplit('/').next().unwrap_or(file);
+/// Whether a file a pattern matched is one the package exposes, as the extractor decides: not a test, nor in a tests or
+/// tooling directory below the directory the pattern's fixed start names, nor a declaration file a pattern of sources
+/// (`*.ts`) caught.
+fn exposed(pattern: &str, file: &str) -> bool {
+    let start = &pattern[..pattern.find('*').unwrap_or(pattern.len())];
+    let below = file.get(start.rfind('/').map_or(0, |slash| slash + 1)..).unwrap_or(file);
+    let mut directories: Vec<&str> = below.split('/').collect();
+    let name = directories.pop().unwrap_or(file);
     let declaration = |path: &str| [".d.ts", ".d.mts", ".d.cts"].iter().any(|extension| path.ends_with(extension));
-    let mut directories: Vec<&str> = star.split('/').collect();
-    directories.pop();
     !name.contains(".test.")
         && !name.contains(".spec.")
         && !directories.iter().any(|directory| TOOLING.contains(directory))
@@ -320,7 +321,7 @@ pub(super) fn expand<'a>(subpath: &str, pattern: &str, files: impl IntoIterator<
                 return None;
             }
             let star = file.get(first.len()..first.len() + extra / (pieces.len() - 1))?;
-            (pieces.join(star) == file && exposed(pattern, star, file)).then(|| (subpath.replacen('*', star, 1), file.to_owned()))
+            (pieces.join(star) == file && exposed(pattern, file)).then(|| (subpath.replacen('*', star, 1), file.to_owned()))
         })
         .collect()
 }
@@ -415,6 +416,19 @@ mod tests {
                 ("./features/one".to_owned(), "a/src/features/one.ts".to_owned()),
                 ("./features/deep/two".to_owned(), "a/src/features/deep/two.ts".to_owned()),
             ]
+        );
+        // A tests directory the `*` stands for is no more the API than one below it.
+        assert_eq!(
+            expand(
+                "./*",
+                "a/src/*/index.ts",
+                ["a/src/one/index.ts", "a/src/__tests__/index.ts", "a/src/one/fixtures/index.ts"]
+            ),
+            [("./one".to_owned(), "a/src/one/index.ts".to_owned())]
+        );
+        assert_eq!(
+            expand("./*", "a/fixtures/*.ts", ["a/fixtures/one.ts"]),
+            [("./one".to_owned(), "a/fixtures/one.ts".to_owned())]
         );
         assert_eq!(discoverable("a/index.mjs"), ["a/index.mjs", "a/index.mts", "a/index.d.mts"]);
     }

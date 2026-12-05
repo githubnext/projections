@@ -52,7 +52,7 @@ function patternFiles(tracked: readonly string[], pattern: string): string[] {
   return tracked.filter(file => {
     if (!sourceExtension.test(file) || file.split('/').includes('node_modules')) return false
     const star = patternMatch(normalized, file)
-    return star !== undefined && exposed(normalized, star, file)
+    return star !== undefined && exposed(normalized, file)
   })
 }
 

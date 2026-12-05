@@ -169,10 +169,19 @@ function collect(project: Project): {
         throw new Error(`Cannot resolve public export ${code(`${entry.pkg.name}:${alias.name}`)}; fix module diagnostics`)
       }
       const declaration = symbol.valueDeclaration ?? symbol.declarations[0]!
-      if (!reports(entry, alias.name, declaration)) continue
       const exportId = id('ts-api', entry.pkg.name, entry.subpath, alias.name)
       // An unresolved type met while rendering an export is looked for in its declaration.
       const described = render.within(declaration, () => describeExport(checker, render, symbol, alias.name, declaration))
+      // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
+      // conflicting conditions still fail.
+      const surface = surfaces.get(exportId)
+      if (surface !== undefined && surface !== described.surface) {
+        throw new Error(
+          `Conflicting public exports for ${code(`${entry.pkg.name}:${entry.subpath}:${alias.name}`)}; give entrypoints distinct subpath keys`,
+        )
+      }
+      surfaces.set(exportId, described.surface)
+      if (nodes.has(exportId) || !reports(entry, alias.name, declaration)) continue
       const current: Entity = {
         id: exportId,
         kind: described.isType ? 'type' : 'export',
@@ -181,14 +190,6 @@ function collect(project: Project): {
         evidence: evidence(project, declaration),
         confidence: 'authoritative',
       }
-      const previous = nodes.get(exportId)
-      if (previous && surfaces.get(exportId) !== described.surface) {
-        throw new Error(
-          `Conflicting public exports for ${code(`${entry.pkg.name}:${entry.subpath}:${alias.name}`)}; give entrypoints distinct subpath keys`,
-        )
-      }
-      if (previous) continue
-      surfaces.set(exportId, described.surface)
       nodes.set(exportId, current)
       if (described.structured) render.within(declaration, () => members.add(exportId, symbol, declaration, described.declared))
     }

@@ -42,7 +42,7 @@ function patternModules(project: Project, pattern: string): {star: string; relat
   return project.sources.flatMap(({source, checker}) => {
     const file = slash(native(source.fileName))
     const star = patternMatch(pattern, file)
-    return star !== undefined && exposed(pattern, star, file) && checker.getSymbolAtLocation(source) !== undefined
+    return star !== undefined && exposed(pattern, file) && checker.getSymbolAtLocation(source) !== undefined
       ? [{star, relative: slash(path.relative(project.root, source.fileName))}]
       : []
   })

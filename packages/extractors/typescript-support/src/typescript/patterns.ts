@@ -20,12 +20,16 @@ export function patternMatch(pattern: string, file: string): string | undefined 
 }
 
 /**
- * Whether a file a pattern matched (its `*` standing for `star`) is one the package exposes: not a test, nor in a tests
- * or tooling directory below the pattern's fixed part, nor a declaration file a pattern of sources (`*.ts`) caught.
+ * Whether a file a pattern matched is one the package exposes: not a test, nor in a tests or tooling directory below
+ * the directory the pattern's fixed start names, nor a declaration file a pattern of sources (`*.ts`) caught.
  */
-export function exposed(pattern: string, star: string, file: string): boolean {
+export function exposed(pattern: string, file: string): boolean {
+  const start = pattern.slice(0, pattern.indexOf('*'))
+  const directories = file
+    .slice(start.lastIndexOf('/') + 1)
+    .split('/')
+    .slice(0, -1)
   const name = file.slice(file.lastIndexOf('/') + 1)
-  const directories = star.split('/').slice(0, -1)
   const test = /\.(?:test|spec)\./u.test(name) || directories.some(directory => TOOLING.has(directory))
   return !test && (!/\.d\.[cm]?ts$/u.test(file) || /\.d\.[cm]?ts$/u.test(pattern))
 }

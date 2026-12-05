@@ -67,11 +67,11 @@ export interface CardFacts {
 function sizeFormats(model: ComparisonModel, field: string, locale: string | undefined) {
   const plain = compactNumbers([], locale)
   const changed = new Map<string, (value: number) => string>()
-  for (const row of model.entities) {
-    const [before, after] = [row.before && numberValue(row.before, field), row.after && numberValue(row.after, field)]
-    if (before === undefined || after === undefined || before === after) continue
-    const format = compactNumbers([before, after], locale)
-    changed.set(row.before!.id, format).set(row.after!.id, format)
+  for (const {before, after} of model.entities) {
+    const values = [before && numberValue(before, field), after && numberValue(after, field)]
+    if (!before || !after || values[0] === undefined || values[1] === undefined || values[0] === values[1]) continue
+    const format = compactNumbers([values[0], values[1]], locale)
+    changed.set(before.id, format).set(after.id, format)
   }
   return (entity: Entity) => changed.get(entity.id) ?? plain
 }

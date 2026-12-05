@@ -207,18 +207,20 @@ test('the viewer commands print their documents', async t => {
   conforms('cli/view', await ok(root, ['view', 'show', '-p', 'files', '--json']))
   conforms('cli/view', await ok(root, ['view', 'current', '--json']))
   conforms('cli/view', await ok(root, ['view', 'refresh', '--json']))
-  // Both captures must succeed wherever a browser can run. Only where none can (none is installed, or Chrome refuses
-  // to run as root) may they fail: the renderer's then prints the refusal its schema allows, the page's nothing.
-  const unavailable = /No Chrome, Chromium or Edge|Chrome won't run as root/u
+  // Both captures must succeed wherever the CLI can run a browser, which its doctor reports with the same discovery
+  // (`pass`; `warn` when none is found or Chrome would run as root). Where it can't, they may fail: the renderer's
+  // capture then prints the refusal its schema allows, the page's nothing.
+  const doctor = JSON.parse((await run(root, ['doctor', '--json'])).stdout)
+  const browser = doctor.items.find(item => item.title === 'Browser')?.status === 'pass'
   for (const page of [[], ['--page']]) {
     const image = path.join(root, '..', `screenshot-${path.basename(root)}-${page.length}.png`)
     t.after(() => rm(image, {force: true}))
-    const {stdout, stderr, failed} = await run(root, ['view', 'screenshot', '--out', image, ...page, '--json'])
+    const {stdout, failed} = await run(root, ['view', 'screenshot', '--out', image, ...page, '--json'])
     if (!failed) {
       assert.equal(conforms('cli/screenshot', stdout).format, 'projections.screenshot')
       continue
     }
-    assert.match(`${stdout}${stderr}`, unavailable, `view screenshot ${page.join(' ')} failed with a browser available`)
+    assert.equal(browser, false, `view screenshot ${page.join(' ')} failed though the CLI found a browser`)
     if (stdout) conforms('cli/screenshot', stdout)
   }
 })

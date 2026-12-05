@@ -64,9 +64,14 @@ function hiddenWithin(part: Element, element: Element): boolean {
   return visuallyHidden(element, getComputedStyle(element))
 }
 
-/** IDs of visible entities: nested ones (parts) first, then units. */
-export function visibleEntities(root: Element = document.body): string[] {
-  const all = [...root.querySelectorAll('[data-entity-id]')].filter(visible)
+/**
+ * IDs of visible entities: nested ones (parts) first, then units. `selectable` leaves out those that are their own
+ * action (`data-projections-action`), such as a fold that presents the items it folds and opens them when activated.
+ */
+export function visibleEntities(root: Element = document.body, selectable = false): string[] {
+  const all = [...root.querySelectorAll('[data-entity-id]')].filter(
+    element => visible(element) && !(selectable && element.closest('[data-projections-action]')),
+  )
   const nested = all.filter(element => element.parentElement?.closest('[data-entity-id]'))
   return [...new Set([...nested, ...all].map(element => element.getAttribute('data-entity-id')!))]
 }

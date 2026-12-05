@@ -18,6 +18,7 @@ import {
   scheduleSteps,
 } from '../dist/index.js'
 import {LaidOutGraph} from '../dist/react/graph-canvas/laid-out-graph.js'
+import {graphCap} from '../dist/graph-canvas/cap.js'
 import {cardWidths, compare, entity, extraction, relationship, sizedNodes} from './engine.mjs'
 
 const renderers = new URL('../../', import.meta.url)
@@ -1022,12 +1023,103 @@ test('a laid-out graph renders at every progress, and in the diff, without updat
   )
   const model = comparisonModel(before, after, await compare(before, after))
   const transition = await createGraphTransition(model, scheduleSteps(model), {})
-  const props = {model, transition, comparing: true, onSelect: () => undefined, orientation: 'vertical', count: 3, textScale: 1}
+  const cap = graphCap(model, 500)
+  const props = {model, transition, comparing: true, onSelect: () => undefined, orientation: 'vertical', cap, textScale: 1}
   for (const view of [{progress: 0}, {progress: 0.5}, {progress: 1}, {progress: 1, diff: true}]) {
     // React stops a component that sets state in every render ("Too many re-renders").
     const markup = renderToStaticMarkup(createElement(LaidOutGraph, {...props, selectedId: null, emphasis: () => 0, ...view}))
     assert.match(markup, /<svg/u, JSON.stringify(view))
+    assert.doesNotMatch(markup, /graph-notice/u, 'a graph drawn whole has no notice')
   }
+})
+
+test('a capped graph keeps both boundaries of a moved card, the same either way, and counts a rewire it cuts as left out', async () => {
+  const leaves = Array.from({length: 10}, (_, index) => `leaf0${index}`)
+  const graph = (holder, target, size) =>
+    extraction(
+      'graph/v0',
+      [
+        ...leaves.map(id => entity(id, 'module')),
+        entity('a-box', 'module'),
+        entity('b-box', 'module'),
+        entity('mover', 'module', {data: {size}}),
+        entity('zhub'),
+      ],
+      [
+        ...leaves.map(id => relationship(`${id}->zhub`, id, 'zhub')),
+        relationship('holds', holder, 'mover', 'contains'),
+        relationship('rw', 'mover', target),
+      ],
+    )
+  const before = graph('a-box', 'leaf00', 1)
+  const after = graph('b-box', 'leaf09', 2)
+  const forward = graphCap(comparisonModel(before, after, await compare(before, after)), 5)
+  const backward = graphCap(comparisonModel(after, before, await compare(after, before)), 5)
+  // The modified card comes with the boundary that holds it in each revision, then the hub and the best connected leaf.
+  assert.deepEqual([...forward.include].toSorted(), ['a-box', 'b-box', 'leaf00', 'mover', 'zhub'])
+  assert.deepEqual([...backward.include].toSorted(), [...forward.include].toSorted())
+  // The rewired relationship loses its After end, so the transition draws neither route: it is left out, with nine leaves'.
+  assert.equal(forward.relationshipsLeftOut, 10)
+})
+
+/** A graph of `leaves` modules, each importing one of two hubs whose IDs sort last, and a boundary holding one module. */
+function hubGraph(leaves, extra = []) {
+  const ids = Array.from({length: leaves}, (_, index) => `leaf${String(index).padStart(2, '0')}`)
+  const hubs = ['zhub-a', 'zhub-b']
+  return extraction(
+    'graph/v0',
+    [
+      ...ids.map(id => entity(id, 'module')),
+      ...hubs.map(id => entity(id)),
+      entity('zz-group', 'module'),
+      ...extra.map(id => entity(id, 'module')),
+    ],
+    [
+      ...ids.map((id, index) => relationship(`${id}->hub`, id, hubs[index % 2])),
+      ...extra.map(id => relationship(`${id}->hub`, id, 'zhub-b')),
+      ...extra.map(id => relationship(`group->${id}`, 'zz-group', id, 'contains')),
+    ],
+  )
+}
+
+test('past the entity limit a graph keeps its changes, then its hubs, and the relationships among what it keeps', async () => {
+  const before = hubGraph(30)
+  const after = hubGraph(30, ['zz-new'])
+  const model = comparisonModel(before, after, await compare(before, after))
+  const cap = graphCap(model, 10)
+  // The added module and the boundary that holds it, then both hubs (whose IDs sort last), then the best connected rest.
+  assert.ok(cap.include.has('zz-new') && cap.include.has('zz-group'), 'the change and its boundary stay')
+  assert.ok(cap.include.has('zhub-a') && cap.include.has('zhub-b'), 'the hubs stay')
+  assert.equal(cap.include.size, 10)
+  assert.deepEqual(
+    {total: cap.total, leftOut: cap.leftOut, changesLeftOut: cap.changesLeftOut, relationshipsLeftOut: cap.relationshipsLeftOut},
+    {total: 34, leftOut: 24, changesLeftOut: 0, relationshipsLeftOut: 24},
+  )
+  // Every relationship between kept rows is laid out.
+  const transition = await createGraphTransition(model, scheduleSteps(model), {include: cap.include})
+  const drawn = new Set(transition(1).edges.map(edge => edge.id))
+  for (const id of ['zz-new->hub', 'group->zz-new', 'leaf00->hub', 'leaf01->hub']) assert.ok(drawn.has(id), `${id} is drawn`)
+  // The notice says how many it shows, what it kept first and what it left out.
+  const markup = renderToStaticMarkup(
+    createElement(LaidOutGraph, {
+      model,
+      transition,
+      comparing: true,
+      onSelect: () => undefined,
+      orientation: 'vertical',
+      cap,
+      textScale: 1,
+      progress: 1,
+      selectedId: null,
+      emphasis: () => 0,
+    }),
+  )
+  assert.match(markup, /class="graph-notice" role="status">Showing 10 of 34 entities\. Changes come first/u)
+  assert.match(markup, /left out are 24 entities and 24 relationships\./u)
+  // Within the limit, everything is laid out.
+  assert.equal(graphCap(model, 34).include.size, 34)
+  // A view narrowed by search counts only what it presents.
+  assert.equal(graphCap(model, 10, new Set(['leaf00', 'zhub-a'])).leftOut, 0)
 })
 
 /** The longest stretch, in layout units, along which two routes lie within a unit of one another. */

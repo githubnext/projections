@@ -2,6 +2,7 @@
 import {useEffect, useMemo, useState, type RefObject} from 'react'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {afterPaint} from '@githubnext/projections-renderer-sdk/client'
+import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {placedAttribute} from '../../focus.js'
 import {layoutFilter} from '../../scope-filter.js'
 
@@ -33,12 +34,25 @@ export function useOpeningReveal(root: RefObject<HTMLElement | null>, ids: Reado
     if (!element || !wanted) return undefined
     const focused = new Set(wanted.split('\n'))
     return afterPaint(() => {
+      // An item a fold presents (`data-entity-aliases`) is found on the fold.
       const target = [...element.querySelectorAll('[data-entity-id]')].find(
-        item => focused.has(item.getAttribute('data-entity-id') ?? '') && !item.closest(`[${placedAttribute}]`),
+        item =>
+          (focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))) &&
+          !item.closest(`[${placedAttribute}]`),
       )
       if (target) scrollOpen(target)
     })
   }, [root, wanted, key])
+}
+
+/** An element's `data-entity-aliases`: the other items it presents. */
+function aliasesOf(element: Element): string[] {
+  try {
+    const parsed: unknown = JSON.parse(element.getAttribute(entityAliasesAttribute) ?? '[]')
+    return Array.isArray(parsed) ? parsed.filter((alias): alias is string => typeof alias === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 /** Scrolls each container that hides `target` so it sits a fifth of the way down (and in view across). */

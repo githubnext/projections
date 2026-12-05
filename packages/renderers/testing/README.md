@@ -84,7 +84,8 @@ Build the bundle before the tests. The checks:
 - `phone-overflow`: At 390 px the document never scrolls sideways (at progress
   0, 0.5 and 1).
 - `selection`: Clicking an entity reports it; the host's selection is shown and
-  can be cleared.
+  can be cleared. An entity element that is its own action
+  (`data-projections-action`, such as a fold) is passed by.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
   entity has the same box with highlighting on and off.

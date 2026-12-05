@@ -128,6 +128,7 @@ export interface StageState {
 export type ProbeCall =
   | 'samples'
   | 'entities'
+  | 'selectable'
   | 'affordances'
   | 'overflow'
   | 'legends'

@@ -1,7 +1,7 @@
 //! SCIP indexes built with the official bindings, read from a file or written by
 //! a stand-in indexer process.
 
-use projections_extractor_scip_file_references::{collect, requires_trust};
+use projections_extractor_scip_file_references::{collect, document_root, requires_trust};
 use projections_extractor_sdk::{Context, Output, testing};
 use protobuf::Message;
 use scip::types::{Document, Index, Metadata, Occurrence, SymbolRole, ToolInfo};
@@ -318,4 +318,21 @@ fn relationships_list_at_most_fifty_symbols_and_count_them_all() {
     assert_eq!(listed.len(), 50);
     assert_eq!(listed[0], "scip-typescript npm example src/`lib.ts`/f00().");
     assert_eq!(listed[49], "scip-typescript npm example src/`lib.ts`/f49().");
+}
+
+#[test]
+fn a_committed_index_s_document_root_is_the_directory_its_documents_are_under() {
+    let index = Index {
+        documents: vec![document("src/app.ts", vec![]), document("tests/app.test.ts", vec![])],
+        ..Default::default()
+    }
+    .write_to_bytes()
+    .unwrap();
+    let files = std::collections::BTreeSet::from(["packages/web/index.scip", "packages/web/src/app.ts", "src/main.ts"]);
+    let shown = |file: &str| !file.contains("tests/");
+    let candidates = ["packages/web", "packages", ""];
+    assert_eq!(document_root(&index, &candidates, &files, shown), Some("packages/web"));
+    // An index of documents the repository doesn't have, or no index at all, has no root.
+    assert_eq!(document_root(&index, &["packages", ""], &files, shown), None);
+    assert_eq!(document_root(b"not an index", &candidates, &files, shown), None);
 }

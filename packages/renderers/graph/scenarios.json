@@ -26,6 +26,14 @@
       }
     },
     {
+      "id": "mass-removal",
+      "title": "Reporting retired, 16 reports with it",
+      "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed, which opens in place. An analytics service arrives.",
+      "renderer": "graph",
+      "before": "fixtures/mass-removal-before.json",
+      "after": "fixtures/mass-removal-after.json"
+    },
+    {
       "id": "test-timings",
       "title": "Test timings with volatile durations",
       "description": "Durations are declared volatile: parse and emit vary within tolerance and stay unchanged and neutral, load slows beyond it (modified, marked volatile), save fails and an export test arrives.",

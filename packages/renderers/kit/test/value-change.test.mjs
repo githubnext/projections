@@ -146,3 +146,11 @@ test('a cut keeps where two values differ in sight, and list members cut alike a
   assert.match(markup, /1/u)
   assert.match(markup, /2/u)
 })
+
+test('list members cut alike are told apart however many share their start', () => {
+  const [p, tail] = ['a'.repeat(60), 'a'.repeat(60)]
+  const markup = html(createElement(ValueChange, {before: [`${p}0${tail}`], after: [`${p}1${tail}`, `${p}1${tail}x`], variant: 'text'}))
+  const shown = [...markup.matchAll(/<ins[^>]*>(.*?)<\/ins>/gu)].map(match => plain(match[1]))
+  assert.equal(shown.length, 2)
+  assert.notEqual(shown[0], shown[1], shown.join(' / '))
+})

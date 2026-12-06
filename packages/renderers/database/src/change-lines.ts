@@ -1,6 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {fieldChanges, formatValue, sameValue} from '@githubnext/projections-renderer-kit'
+import {formatValue, sameValue} from '@githubnext/projections-renderer-kit'
+import {otherFields} from './field-lines.js'
 import {keyColumnNames, keyColumnsShown, keyType} from './vocabulary.js'
 import {baseType, columnType} from './types.js'
 
@@ -15,36 +16,6 @@ export interface ChangeLine {
 
 const text = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : undefined)
 export const both = (row: EntityChange<Entity>) => row.before !== undefined && row.after !== undefined
-
-/** A field's value as the schema writes it: a function default as its call (`cuid(1)`, `now()`), else as extracted. */
-function fieldValue(value: unknown): string {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    const {name, args} = value as {name?: unknown; args?: unknown}
-    if (typeof name === 'string') return `${name}(${Array.isArray(args) ? args.map(arg => formatValue(arg)).join(', ') : ''})`
-  }
-  return formatValue(value)
-}
-
-/** A data field's name in words: `primaryKey` is `Primary key`. */
-function fieldWords(key: string): string {
-  const words = key
-    .replaceAll(/([a-z0-9])([A-Z])/gu, '$1 $2')
-    .replaceAll(/[_-]+/gu, ' ')
-    .toLowerCase()
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
-}
-
-/** Changed `data` fields other than those already said, each a line by name with its old and new values (`Default changed`). */
-function otherFields(before: Entity, after: Entity, said: readonly string[]): ChangeLine[] {
-  return fieldChanges(before, after)
-    .filter(change => !['label', 'kind', 'confidence', ...said].includes(change.key))
-    .map(change => ({
-      key: `field-${change.key}`,
-      word: `${fieldWords(change.key)} changed`,
-      before: fieldValue(change.before),
-      after: fieldValue(change.after),
-    }))
-}
 
 /**
  * What changed about a column, from its two versions only: its name
@@ -148,3 +119,5 @@ export function markerChanges(row: EntityChange<Entity>, title: string): ChangeL
       : {...line, key: `key-${line.key}`, word: `${title} ${line.word.charAt(0).toLowerCase()}${line.word.slice(1)}`},
   )
 }
+
+export {rowShows} from './field-lines.js'

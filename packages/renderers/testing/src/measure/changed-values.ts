@@ -19,9 +19,13 @@ function hiddenWithin(part: Element, unit: Element): boolean {
 /** Whether `part` shows text: visible text of its own, not only what it says to assistive technology or in a title. */
 const shows = (part: Element) => paintOf(part).text.trim() !== ''
 
-/** Whether a part shows its item's change: it names no items, or names the item, which shows what it presents too. */
+/**
+ * Whether a part shows its item's change: the nearest mark at or around it in the item names no items, or names the item,
+ * which shows what it presents too. Old and new text inside a part marked for other items is theirs.
+ */
 function names(part: Element, unit: Element): boolean {
-  const ids = idsOf(part.getAttribute(changedValueAttribute))
+  const marked = part.closest(`[${changedValueAttribute}]`)
+  const ids = idsOf(marked && unit.contains(marked) ? marked.getAttribute(changedValueAttribute) : null)
   return ids.length === 0 || ids.includes(unit.getAttribute('data-entity-id') ?? '')
 }
 

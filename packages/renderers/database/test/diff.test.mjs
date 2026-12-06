@@ -14,7 +14,7 @@ import {
 } from '@githubnext/projections-renderer-kit'
 import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
-import {columnChanges, keyChanges, referentialAction} from '../node_modules/.cache/test/change-lines.js'
+import {columnChanges, keyChanges, referentialAction, rowShows} from '../node_modules/.cache/test/change-lines.js'
 import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {databaseFacts} from '../node_modules/.cache/test/facts.js'
 import {analyse, mergeValues} from '../node_modules/.cache/test/diff-states.js'
@@ -73,6 +73,12 @@ test('each fact filters to the rows it names and carries its icon', async () => 
   )
 })
 
+test("only what the row draws is left to it: another field's value that reads the same is still shown", () => {
+  const shows = value => value === 'plan'
+  assert.equal(rowShows({key: 'label', word: 'Renamed', before: 'tier', after: 'plan'}, shows), true)
+  assert.equal(rowShows({key: 'field-default', word: 'Default changed', before: 'free', after: 'plan'}, shows), false)
+})
+
 test('column changes are stated only where the data supports them', async () => {
   assert.deepEqual(columnChanges(change(column({type: 'Int', nullable: true}), column({type: 'Int', nullable: false}))), [
     {key: 'nullable', word: 'Made required', before: 'Int?', after: 'Int'},
@@ -95,6 +101,10 @@ test('column changes are stated only where the data supports them', async () => 
     {key: 'field-check', word: 'Check changed', before: 'null', after: 'x > 0'},
   ])
   assert.deepEqual(columnChanges({id: 'c', status: 'added', after: column({type: 'Int'})}), [])
+  // Values that read alike though they differ are told apart as JSON.
+  assert.deepEqual(columnChanges(change(column({type: 'String', default: null}), column({type: 'String', default: 'null'}))), [
+    {key: 'field-default', word: 'Default changed', before: 'null', after: '"null"'},
+  ])
 
   const cleanup = await modelOf('cleanup')
   assert.deepEqual(columnChanges(row(cleanup, 'column:Customers.BillingEmail')), [

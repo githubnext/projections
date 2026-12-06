@@ -17,7 +17,7 @@ import {dataOf, sectionSpecs} from './sections.js'
 import type {AgenticModel, Column, GroupView, MatrixCategory, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
 import {useWorkflowFolds} from './folds.js'
-import {facts, lockText} from './facts.js'
+import {facts, lockText, messagesOf} from './facts.js'
 
 type Cell = 'present' | 'added' | 'removed' | 'absent'
 
@@ -69,8 +69,19 @@ function RowChanges({item}: {item: WorkflowItem}) {
       ? {key: entry.key, label: <ValueChange variant="text" before={plainProse(entry.was)} after={plainProse(entry.text)} />}
       : {key: entry.key, label: plainProse(entry.text), change: entry.mark},
   )
-  if (!changedFacts.length && !listed.length) return null
-  return <ValueList className="aw-matrix-changes" items={[...changedFacts, ...listed]} label="What changed" layout="stack" />
+  // Then the extractor's warnings it gained and the ones the change resolved.
+  const [warned, warns] = [messagesOf(item.before), messagesOf(item.after)]
+  const warnings: ValueItem[] = [
+    ...warns
+      .filter(message => !warned.includes(message))
+      .map(message => ({key: `warning+${message}`, label: `Warning: ${message}`, change: 'added' as const})),
+    ...warned
+      .filter(message => !warns.includes(message))
+      .map(message => ({key: `warning-${message}`, label: `Warning: ${message}`, change: 'removed' as const})),
+  ]
+  const items = [...changedFacts, ...listed, ...warnings]
+  if (!items.length) return null
+  return <ValueList className="aw-matrix-changes" items={items} label="What changed" layout="stack" />
 }
 
 function Row({item, view, frame, group}: {item: WorkflowItem; view: AgenticModel; frame: Frame; group?: string | undefined}) {

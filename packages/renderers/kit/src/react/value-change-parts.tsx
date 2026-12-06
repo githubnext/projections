@@ -31,26 +31,41 @@ export const scalarList = (value: unknown): value is readonly Scalar[] =>
   Array.isArray(value) &&
   value.every(item => item === null || typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean')
 
+/** How many characters two texts share at their start. */
+function sharedStart(a: string, b: string): number {
+  let at = 0
+  while (at < a.length && at < b.length && a.charAt(at) === b.charAt(at)) at++
+  return at
+}
+
+/** Texts grouped by how they read once cut. */
+function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[][] {
+  const groups = new Map<unknown, string[]>()
+  for (const text of texts) {
+    const key = cuts.get(text)?.shown
+    groups.set(key, [...(groups.get(key) ?? []), text])
+  }
+  return [...groups.values()]
+}
+
 /**
  * Each member's text cut to `limit` as `cut` cuts it, except members whose cuts would read alike though they differ (a
- * long name changed only at its end): those are cut together, each from where it first differs from the first of them
- * (`cutChange`).
+ * long name changed only at its end): each of those is cut against the one it shares the longest start with
+ * (`cutChange`), so it shows where it differs from it; any that still read alike are shown whole.
  */
 function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
   const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
   if (limit === false) return cuts
-  const alike = new Map<string, string[]>()
-  for (const text of new Set(texts)) {
-    const key = cutAtBreak(text, limit)
-    alike.set(key, [...(alike.get(key) ?? []), text])
+  const whole = (text: string, shown: string): Cut => (shown === text ? {shown} : {shown, whole: text})
+  for (const group of byCut(new Set(texts), cuts)) {
+    if (group.length < 2) continue
+    for (const text of group) {
+      const others = group.filter(other => other !== text)
+      const nearest = others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best))
+      cuts.set(text, whole(text, cutChange(nearest, text, limit)[1]))
+    }
   }
-  for (const group of alike.values()) {
-    const [first, ...others] = group
-    if (first === undefined || others.length === 0) continue
-    const whole = (text: string, shown: string): Cut => (shown === text ? {shown} : {shown, whole: text})
-    cuts.set(first, whole(first, cutChange(first, others[0] ?? first, limit)[0]))
-    for (const other of others) cuts.set(other, whole(other, cutChange(first, other, limit)[1]))
-  }
+  for (const group of byCut(cuts.keys(), cuts)) if (group.length > 1) for (const text of group) cuts.set(text, {shown: text})
   return cuts
 }
 

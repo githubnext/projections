@@ -1542,11 +1542,6 @@
       "count": 1
     }
   },
-  "packages/renderers/agentic-workflows/src/card.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/renderers/agentic-workflows/src/facts.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1

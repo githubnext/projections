@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {expect, test, type FrameLocator} from '@playwright/test'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {paneStatusSuite} from '../../kit/browser/status.js'
 
@@ -158,6 +159,13 @@ test('a version a lockfile drops, then pins again, reads as a change on the diff
   const pinned = await openRenderer(page, {renderer: 'dependencies', before: lockfile(), after: lockfile('2.1.2'), comparisonMode: 'diff'})
   await expect(detail(pinned).locator('.pk-svg-now')).toHaveText('2.1.2')
   await expect(detail(pinned).locator('.pk-svg-was')).toHaveCount(0)
+})
+
+test("a project's own change, such as its Ruby version, is a line on its diff card", async ({page}) => {
+  const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/bundler-ruby-update', comparisonMode: 'diff'})
+  const card = renderer.frame.locator('[data-entity-id="project-root"]')
+  await expect(card.locator('.node-field-key')).toHaveText(['ruby'])
+  await expect(card.locator('.node-field-value')).toHaveText(['3.4.4p34 → 3.4.13'])
 })
 
 test("a Cargo workspace's summary counts its crates as packages while the Changes scope shows only workspace crates", async ({page}) => {

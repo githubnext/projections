@@ -41,17 +41,21 @@ function paintsSurface(element: HTMLElement): boolean {
   )
 }
 
+/** The kit's change region (`changeMark`): the kit paints it, so it is no surface of the renderer's own. */
+const changeRegion = '[data-change]'
+
 /**
  * The nearest element painting a surface around `element`, below its unit (or `root`), or else the unit itself when
- * it is painted as a pill: a background of its own, not a row's rule or the kit's change region (`data-change`).
+ * it is painted as a pill: a background of its own, not a row's rule. The kit's change regions are passed over.
  */
 function surfaceOf(element: Element, unit: Element | null, root: Element): HTMLElement | undefined {
   for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
-    if (node === unit) {
-      if (!(node instanceof HTMLElement) || node.hasAttribute('data-change')) return undefined
-      return paintsBackground(getComputedStyle(node)) ? node : undefined
+    if (!(node instanceof HTMLElement) || node.matches(changeRegion)) {
+      if (node === unit) return undefined
+      continue
     }
-    if (node instanceof HTMLElement && paintsSurface(node)) return node
+    if (node === unit) return paintsBackground(getComputedStyle(node)) ? node : undefined
+    if (paintsSurface(node)) return node
   }
   return undefined
 }
@@ -77,6 +81,15 @@ function spansUnit(surface: Element, unit: Element): boolean {
   return across && (Math.abs(band.top - top) <= reach || Math.abs(band.bottom - bottom) <= reach)
 }
 
+/** Whether a surface is one of a list's rows: beside a sibling of its kind (its tag and first class), as a band isn't. */
+function listRow(surface: Element): boolean {
+  const kind = surface.classList[0]
+  if (kind === undefined || !surface.parentElement) return false
+  return [...surface.parentElement.children].some(
+    sibling => sibling !== surface && sibling.tagName === surface.tagName && sibling.classList[0] === kind,
+  )
+}
+
 /**
  * Edges, bands and labels a renderer draws outside the kit's marked primitives (`data-projections-surface`,
  * `data-projections-route`), so the checks that read those markers (`link-routes`, `status-bands`) can't see them:
@@ -84,9 +97,11 @@ function spansUnit(surface: Element, unit: Element): boolean {
  * - an `edge`: an SVG `path`, `polyline` or `line` drawing a visible open stroke at least 24px long, outside a marked
  *   primitive (a card's or route's own lines are its primitive's);
  * - a `band`: text on a surface at most 48px tall (a background, or a rule above or below) spanning its unit's inner
- *   width at its top or bottom, outside a marked primitive;
+ *   width at its top or bottom, outside a marked primitive, and not one of a list's rows (beside siblings of its kind);
  * - a `label`: text on any other such surface (a chip, pill or tab, or a unit painted as one: a background of its own,
- *   not a row's rule or the kit's change region) that is neither in a marked primitive nor set in the kit's `pk-label`.
+ *   not a row's rule) that is neither in a marked primitive nor set in the kit's `pk-label`.
+ *
+ * The kit's change regions (`data-change`, from `changeMark`) are the kit's paint, so they count as no surface.
  *
  * A container's mark (`group`, `table`) doesn't cover the lines drawn inside it, and an exception matches an edge's
  * own strokes as well as the edge (`data-edge-key`) it is reported as.
@@ -127,7 +142,7 @@ export function uncheckedSurfaces(root: Element = document.body): SurfaceReport 
     if (!surface || listed.has(surface) || excused.has(surface) || surface.offsetHeight > tallest || !shown(parent)) continue
     if (visuallyHidden(parent, getComputedStyle(parent))) continue
     // A unit painted as a pill is a label, not its own band; `pk-label` marks a label's text, not a band's.
-    const kind = unit && surface !== unit && spansUnit(surface, unit) ? 'band' : 'label'
+    const kind = unit && surface !== unit && spansUnit(surface, unit) && !listRow(surface) ? 'band' : 'label'
     if (kind === 'label' && parent.closest('.pk-label')) continue
     report(kind, surface)
   }

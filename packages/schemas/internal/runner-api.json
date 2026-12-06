@@ -130,6 +130,12 @@
               "schema": {"type": "string"},
               "renderer": {"type": "string"},
               "requiresTrust": {"type": "boolean"},
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 300000,
+                "description": "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default."
+              },
               "basis": {
                 "type": "object",
                 "required": ["pattern", "count", "examples"],

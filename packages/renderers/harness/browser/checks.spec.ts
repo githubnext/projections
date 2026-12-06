@@ -2,7 +2,7 @@ import {devices, expect, test} from '@playwright/test'
 import {allChecks} from '@githubnext/projections-renderer-testing'
 import {checkScenario, type CheckId} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
-import {everyScenario} from './scenarios.js'
+import {everyScenario, stress} from './scenarios.js'
 
 /**
  * Known failures of the built-in checks, each with its cause. A listed check
@@ -37,22 +37,24 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
  * first three projects, which CI shards separately, so that no one project's
  * jobs take them all: all of graph/terraform-modules-nat-per-az's checks in one
  * test took three minutes on a workstation and outgrew `test.slow()`'s six minutes
- * on CI's Linux runners.
+ * on CI's Linux runners. A `stress` scenario, whose every layout takes seconds, is split
+ * into twice as many parts.
  */
 test.use({...devices['Desktop Chrome']})
 // Chromium, even in the WebKit project: no retry for WebKit's Wasm tier-up bug (webkit-wasm in the testing package).
 test.describe.configure({retries: 0})
 const projects = ['chromium-desktop', 'webkit-desktop', 'chromium-mobile']
 const parts = 4
-/** Every `parts`th check of the catalog, from `part`, so the slowest checks fall in different parts. */
-const checksOf = (part: number) => allChecks.filter((_, index) => index % parts === part)
+/** Every `count`th check of the catalog, from `part`, so the slowest checks fall in different parts. */
+const checksOf = (part: number, count: number) => allChecks.filter((_, index) => index % count === part)
 
 for (const [index, {key}] of everyScenario.entries()) {
-  for (let part = 0; part < parts; part++) {
-    test(`${key}: built-in renderer checks pass (part ${part + 1} of ${parts})`, async ({page}, info) => {
+  const count = stress.has(key) ? 2 * parts : parts
+  for (let part = 0; part < count; part++) {
+    test(`${key}: built-in renderer checks pass (part ${part + 1} of ${count})`, async ({page}, info) => {
       test.skip(info.project.name !== projects[(index * parts + part) % projects.length], 'Each check runs once, in desktop Chromium.')
       test.slow()
-      const checks = checksOf(part)
+      const checks = checksOf(part, count)
       const known = Object.fromEntries(Object.entries(knownIssues[key] ?? {}).filter(([id]) => checks.some(check => check === id)))
       const results = await checkScenario(page, harnessInspector(), key, {checks})
       const failures = results.filter(result => result.status === 'fail')

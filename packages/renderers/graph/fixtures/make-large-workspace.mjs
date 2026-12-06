@@ -5,6 +5,10 @@
 // TypeScript. After, a new app arrives using those hubs, zod and three packages of every other app's: one added card
 // whose added relationships reach across the whole graph. Every name is made up for the fixture.
 //
+// Which three it uses decides what the comparison costs to lay out, which every renderer check does: with the first,
+// fourth and seventh, the routes converging on @acme/core took seconds to untangle at each layer gap the layout tried,
+// three times as long in all as with the second, fifth and eighth, and the checks outgrew their time on CI.
+//
 //   node renderers/graph/fixtures/make-large-workspace.mjs
 import {writeFileSync} from 'node:fs'
 import path from 'node:path'
@@ -66,7 +70,7 @@ function revision(after) {
       declare(name, 'dependencies', 'zod', `^${shared.zod}`, 'package:zod')
       // It also uses three packages of every other app's, so its changes reach across the whole graph.
       for (let other = 1; other < 21; other++) {
-        for (const own of [1, 4, 7]) {
+        for (const own of [2, 5, 8]) {
           const vendor = `vendor-${String(other).padStart(2, '0')}-0${own}`
           declare(name, 'dependencies', vendor, '^1.0.0', `package:${vendor}`)
         }

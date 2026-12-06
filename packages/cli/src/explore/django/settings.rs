@@ -16,18 +16,30 @@ use std::sync::LazyLock;
 /// A settings module and the directory it is imported from (`""` for the project's root).
 type Located = (String, String);
 
+/// Directories whose entry points a library's tests run it from.
+const TESTS: [&str; 3] = ["test", "tests", "testing"];
+
+/// Directories whose entry points are never the project's, even in a test directory.
+const FOREIGN: [&str; 6] = ["vendor", "node_modules", "third_party", "site-packages", "examples", "fixtures"];
+
 /// Sets the proposal's `inputs.settings`, and `inputs.root` and `inputs.apps` when it needs them, from the project's
-/// entry points among `files`, or among `every` when none outside test directories names a settings module; or returns
-/// the configuration it needs.
-pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String], every: &[String]) -> Vec<Value> {
+/// entry points among `files`, or, when none of those names a settings module, from those in its test directories
+/// among `every` (every file, sorted); or returns the configuration it needs. The apps a library ships are those with
+/// migrations among `subjects` (its files outside test and vendored directories, generated ones included).
+pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String], subjects: &[String], every: &[String]) -> Vec<Value> {
     if let Some(inputs) = definition["inputs"].as_object_mut() {
         inputs.remove("settings");
     }
     let project = crate::project::directory(root);
-    let (mut named, mut found) = located(&project, files);
+    let (mut named, mut found) = located(&project, files.iter(), files);
     let tests = named.is_empty();
     if tests {
-        (named, found) = located(&project, every);
+        let in_tests = every.iter().filter(|file| {
+            let directories: Vec<&str> = file.split('/').rev().skip(1).collect();
+            directories.iter().any(|directory| TESTS.contains(directory))
+                && !directories.iter().any(|directory| FOREIGN.contains(directory))
+        });
+        (named, found) = located(&project, in_tests, every);
     }
     let message = match found.iter().collect::<Vec<_>>().as_slice() {
         [(import_root, module)] => {
@@ -36,7 +48,7 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String], eve
                 definition["inputs"]["root"] = json!(import_root);
             }
             // A library's test settings install its test apps too: keep the apps it ships.
-            let shipped = projections_extractor_catalog::django_app_labels(files, |path| read(&project.join(path)));
+            let shipped = projections_extractor_catalog::django_app_labels(subjects, |path| read(&project.join(path)));
             if tests && !shipped.is_empty() {
                 definition["inputs"]["apps"] = json!(shipped);
             }
@@ -62,17 +74,15 @@ fn shown(root: &str, module: &str) -> String {
     }
 }
 
-/// The settings modules the entry points among `files` (sorted) name, and each one found with the directory it is
-/// imported from.
-fn located(project: &Path, files: &[String]) -> (BTreeSet<String>, BTreeSet<Located>) {
+/// The settings modules the entry points among `entries` name, and each one found among `files` (sorted) with the
+/// directory it is imported from.
+fn located<'a>(project: &Path, entries: impl Iterator<Item = &'a String>, files: &[String]) -> (BTreeSet<String>, BTreeSet<Located>) {
     static NAMED: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(r#"DJANGO_SETTINGS_MODULE['"]\s*(?:,|\]\s*=)\s*['"]([A-Za-z_][\w.]*)['"]"#).expect("valid pattern")
     });
     let mut named = BTreeSet::new();
     let mut found = BTreeSet::new();
-    let entries = files
-        .iter()
-        .filter(|file| matches!(file.rsplit('/').next(), Some("manage.py" | "wsgi.py" | "asgi.py")));
+    let entries = entries.filter(|file| matches!(file.rsplit('/').next(), Some("manage.py" | "wsgi.py" | "asgi.py")));
     for file in entries {
         let Some(text) = read(&project.join(file)) else { continue };
         let directory = file.rsplit_once('/').map_or("", |(directory, _)| directory);

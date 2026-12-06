@@ -4,7 +4,7 @@ use super::basename;
 
 /// A step's commands: its own, or a `sh -c` script's, split at `&&`, `||`, `;`, `&` and `|`; None for a script this
 /// can't read.
-pub(super) fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
+pub(in crate::explore) fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
     let shell = |program: &str| matches!(basename(program), "sh" | "bash" | "zsh");
     let [program, flag, script, ..] = run else {
         return (!run.is_empty()).then(|| vec![run.to_vec()]);

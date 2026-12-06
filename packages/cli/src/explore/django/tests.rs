@@ -1,7 +1,21 @@
-use super::{excluded, prefer_migrations, prepare, uses_django};
+use super::{Listing, excluded, prefer_migrations, uses_django};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
+
+/// Prepares `definition` for `extractor` with `files` (also its subjects) and `every`.
+fn prepare(definition: &mut Value, extractor: &str, root: &Path, files: &[String], every: &[String]) -> Vec<Value> {
+    super::prepare(
+        definition,
+        extractor,
+        root,
+        &Listing {
+            files,
+            subjects: files,
+            every,
+        },
+    )
+}
 
 fn files(names: &[&str]) -> Vec<String> {
     let mut files: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
@@ -127,6 +141,49 @@ fn a_library_reads_its_test_settings_and_keeps_the_apps_it_ships() {
         settings(root, &shipped, &every),
         (json!({"settings": "mylib.test.settings", "apps": ["mylib", "mylibimages"]}), vec![])
     );
+}
+
+#[test]
+fn a_library_s_test_settings_are_its_tests_and_its_apps_include_generated_migrations() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    write(
+        root,
+        "mylib/tests/manage.py",
+        "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'mylib.tests.settings')\n",
+    );
+    write(
+        root,
+        "examples/demo/manage.py",
+        "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'demo.settings')\n",
+    );
+    write(
+        root,
+        "mylib/tests/examples/manage.py",
+        "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'other.settings')\n",
+    );
+    let every = files(&[
+        "examples/demo/manage.py",
+        "examples/demo/demo/settings.py",
+        "mylib/migrations/0001_initial.py",
+        "mylib/migrations/__init__.py",
+        "mylib/tests/examples/manage.py",
+        "mylib/tests/manage.py",
+        "mylib/tests/settings.py",
+        "other/settings.py",
+    ]);
+    // Its migrations are marked generated, so only its subjects list them.
+    let subjects = files(&["mylib/migrations/0001_initial.py", "mylib/migrations/__init__.py"]);
+    let mut definition = schema();
+    let listing = Listing {
+        files: &[],
+        subjects: &subjects,
+        every: &every,
+    };
+    let needs = super::prepare(&mut definition, "django-schema", root, &listing);
+    assert!(needs.iter().all(|need| need["kind"] == "environment"), "{needs:?}");
+    assert_eq!(definition["inputs"]["settings"], "mylib.tests.settings");
+    assert_eq!(definition["inputs"]["apps"], json!(["mylib"]));
 }
 
 #[test]

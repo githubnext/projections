@@ -112,8 +112,9 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// when the definition names the import root.
 fn settings_exist(cx: &Context, module: &str, root: Option<&str>) -> Result<bool> {
     let path = module.replace('.', "/");
-    let under = match root.map(|root| root.trim_matches('/')) {
-        Some(root) if !root.is_empty() && root != "." => format!("{root}/"),
+    // `site/.` and `./site/` are `site`, as Python resolves them.
+    let under = match root.map(|root| root.split('/').filter(|part| !part.is_empty() && *part != ".").collect::<Vec<_>>()) {
+        Some(parts) if !parts.is_empty() => format!("{}/", parts.join("/")),
         Some(_) => String::new(),
         None => "**/".to_owned(),
     };
@@ -149,6 +150,7 @@ mod tests {
         // With inputs.root, only the module under it counts.
         let cx = testing::trusted(&root, json!({"id": "schema", "extractor": ID}));
         assert!(settings_exist(&cx, "shop.settings", Some("src")).unwrap());
+        assert!(settings_exist(&cx, "shop.settings", Some("./src/.")).unwrap());
         assert!(!settings_exist(&cx, "shop.settings", Some("web")).unwrap());
         assert_eq!(cx.missing_inputs(), ["web/shop/settings.py", "web/shop/settings/__init__.py"]);
     }

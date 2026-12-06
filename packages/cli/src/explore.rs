@@ -240,7 +240,16 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         // configuration the proposal needs when they can't.
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
-            django::prepare(&mut definition, id, root, &files, &every),
+            django::prepare(
+                &mut definition,
+                id,
+                root,
+                &django::Listing {
+                    files: &files,
+                    subjects: &subjects,
+                    every: &every,
+                },
+            ),
             jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),

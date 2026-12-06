@@ -44,15 +44,24 @@ fn uses_django(root: &Path, files: &[String]) -> bool {
     })
 }
 
-/// Prepares a proposal for the project in the repository at `root`, whose files are `files` (and, with those in test
-/// directories, `every`): a `django-schema` one's settings module, import root, Python and the prepare step its
-/// environment needs, or a `django-migrations` one's `inputs.userModel`. Returns what else it needs; nothing for any
-/// other extractor.
-pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, files: &[String], every: &[String]) -> Vec<Value> {
+/// The project's files, as explore lists them: outside ignored directories and those `.gitattributes` marks
+/// (`files`); outside ignored directories and vendored ones, generated ones included (`subjects`); and every one
+/// (`every`). Each is sorted.
+pub(super) struct Listing<'a> {
+    pub(super) files: &'a [String],
+    pub(super) subjects: &'a [String],
+    pub(super) every: &'a [String],
+}
+
+/// Prepares a proposal for the project in the repository at `root`, whose files `listing` lists: a `django-schema`
+/// one's settings module, import root, Python and the prepare step its environment needs, or a `django-migrations`
+/// one's `inputs.userModel`. Returns what else it needs; nothing for any other extractor.
+pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, listing: &Listing) -> Vec<Value> {
+    let files = listing.files;
     match extractor {
         MIGRATIONS => user_model(definition, root, files),
         EXTRACTOR => {
-            let mut needs = settings::prepare(definition, root, files, every);
+            let mut needs = settings::prepare(definition, root, files, listing.subjects, listing.every);
             needs.extend(environment::prepare(definition, root, files));
             needs
         }

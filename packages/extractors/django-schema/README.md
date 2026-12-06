@@ -92,12 +92,21 @@ project's `manage.py`, `wsgi.py` or `asgi.py` names, imported from the project's
 root, or else from the nearest directory above the naming file that holds it
 (`root`). A library whose only settings are its tests' (`mylib/test/manage.py`)
 reads those, and keeps the apps it ships, those with migrations outside test
-directories (`apps`). `python` is `./.venv/bin/python`, and until the
-environment file declares a prepare step that installs Python packages, the
-proposal needs one (an `environment` need, with the step it proposes for the
-project's `uv.lock`, `poetry.lock`, `Pipfile.lock` or requirements). A proposal
-whose settings explore can't find, or whose environment isn't declared, needs
-them: `projections adopt` doesn't write it until they are met.
+directories (`apps`, also read from migrations `.gitattributes` marks
+generated). Until the environment file declares a prepare step that installs
+Python packages, the proposal needs one (an `environment` need, with the step it
+proposes for the project's `uv.lock`, `poetry.lock`, `Pipfile.lock`,
+requirements or own package, keyed on every requirements file a `-r` could
+include), and `python` is that step's `./.venv/bin/python`
+(`./.venv/Scripts/python.exe` on Windows). Once one is declared, `python` is the
+interpreter of the virtual environment it installs into (`.venv` for `uv sync`,
+the directory `-m venv` creates or whose `pip` installs, in the step's
+directory); one that changes directory or installs elsewhere needs
+`inputs.python` set. Only test directories (`test`, `tests`, `testing`) are
+searched for a library's settings, never examples, fixtures or vendored code. A
+proposal whose settings or interpreter explore can't find, or whose environment
+isn't declared, needs them: `projections adopt` doesn't write it until they are
+met.
 
 The helper `helper/django_schema.py` receives one `ExtractorRequest` JSON object
 on stdin and writes one extraction JSON object on stdout. It imports its sibling

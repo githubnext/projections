@@ -33,13 +33,14 @@ The proposal sets `inputs.settings` to the settings module that the project's
 `inputs.root` to the directory it is imported from when that isn't the project's
 root (`netbox` for `netbox/manage.py` naming `netbox.settings`). A reusable
 library whose only settings are its tests' reads those, with `inputs.apps`
-keeping the apps it ships. It sets `inputs.python` to `./.venv/bin/python` and,
-until your [environment file](../../runner/environments.md) declares a prepare
-step that installs the project's Python packages, says it needs one and proposes
-it (for `uv.lock`, `uv sync --frozen`). A proposal whose settings explore can't
-find, or whose environment isn't declared yet, isn't adopted:
-`projections adopt` says what it needs instead of writing a definition that
-can't extract.
+keeping the apps it ships. It sets `inputs.python` to `./.venv/bin/python`
+(`./.venv/Scripts/python.exe` on Windows), or to the virtual environment a
+declared prepare step installs into, and, until your
+[environment file](../../runner/environments.md) declares a prepare step that
+installs the project's Python packages, says it needs one and proposes it (for
+`uv.lock`, `uv sync --frozen`). A proposal whose settings explore can't find, or
+whose environment isn't declared yet, isn't adopted: `projections adopt` says
+what it needs instead of writing a definition that can't extract.
 
 ## When to use it
 

@@ -89,6 +89,7 @@ No other properties are allowed.
 | `diagnostics` | array of [`comparatorTestDiagnostic`](#comparatortestdiagnostic) |  | Why the comparator test file is invalid. |
 | `written` | array of string |  | The snapshots `--update` wrote. |
 | `coverage` | [`comparatorCoverage`](#comparatorcoverage) |  |  |
+| `verification` | [Verification](verification.md) |  | On a structural rules step: what enforcing the rules found in the working tree's extraction. |
 
 No other properties are allowed.
 

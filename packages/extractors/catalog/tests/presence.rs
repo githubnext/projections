@@ -40,6 +40,7 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("spring-di", json!({"project": "services/api"}), "absent"),
         ("openrewrite-data-tables", json!({"tables": "rewrite"}), "absent"),
         ("efcore-schema", json!({"snapshot": "model.json"}), "absent"),
+        ("django-migrations", json!({}), "absent"),
         ("django-schema", json!({"settings": "shop.settings"}), "absent"),
         ("code-statistics", json!({}), "present"),
         ("prisma-schema", json!({}), "absent"),

@@ -90,6 +90,7 @@ registry!(
     projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
     projections_extractor_openrewrite_data_tables => STATIC_TIMEOUT_MS,
     projections_extractor_efcore_schema => 300_000,
+    projections_extractor_django_migrations => STATIC_TIMEOUT_MS,
     projections_extractor_django_schema => 180_000,
     projections_extractor_code_statistics => STATIC_TIMEOUT_MS,
     projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,

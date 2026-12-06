@@ -183,7 +183,9 @@ still override in the UI:
   (`versionOnly`), not as a change, and in a dependency graph so does a lockfile
   update that only adds or drops transitive packages. Without it, no change is
   version-only. `projections explore` and `projections init` fill it in for the
-  built-in dependency and GitHub Actions extractors. Leave it out of a
+  built-in dependency and GitHub Actions extractors, and when `projections init`
+  replaces a projection's extractor it replaces this list with the new
+  extractor's, removing it for a command or starter. Leave it out of a
   projection whose versions are what it shows, such as one of releases. It never
   changes an extraction, a comparison or a picture.
 

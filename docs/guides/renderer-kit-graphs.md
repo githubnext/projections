@@ -295,7 +295,8 @@ border, and a ruled status band across the bottom with centered status text.
 Custom SVG renderers—such as the dependency injection renderer—reuse it to match
 graph cards directly, passing `fill: false` when child parts tint their own
 slices. Cards that display internal changes (old/new values or changed fields)
-and cards marked `pk-holds-changes` stay visually neutral—no fill, neutral
+and cards marked `pk-holds-changes` (`GraphCanvas`'s `holdsChanges`, for a card
+presenting changed items folded into it) stay visually neutral—no fill, neutral
 border and band—so change colors never nest. Their status words keep their
 change's hue: they say what happened to the card, beside what changed in it
 rather than around it. Boundaries containing changed cards or links stay neutral

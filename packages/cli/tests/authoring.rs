@@ -3116,6 +3116,92 @@ fn a_ruby_patchlevel_bump_is_only_a_version() {
     );
 }
 
+/// Runs `args` in `root`, sends `signal` once its stderr says it swept its first change, and returns its output.
+#[cfg(unix)]
+fn signalled_midway(root: &Path, args: &[&str], signal: i32) -> Output {
+    use std::io::{BufRead, BufReader, Read};
+    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(args)
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stderr = BufReader::new(child.stderr.take().unwrap());
+    let mut said = String::new();
+    loop {
+        let mut line = String::new();
+        assert!(
+            stderr.read_line(&mut line).unwrap() > 0,
+            "it ended before sweeping a change: {said}"
+        );
+        said.push_str(&line);
+        if line.starts_with("Swept 1 of ") {
+            break;
+        }
+    }
+    assert_eq!(unsafe { libc::kill(child.id() as i32, signal) }, 0);
+    stderr.read_to_string(&mut said).unwrap();
+    let mut output = child.wait_with_output().unwrap();
+    output.stderr = said.into_bytes();
+    output
+}
+
+/// An adopt stopped partway through its sweep concludes nothing and writes nothing, and says how far it got.
+#[test]
+#[cfg(unix)]
+fn an_interrupted_adopt_concludes_nothing_and_writes_nothing() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let mut schema = "model User {\n  id Int @id\n}\n".to_owned();
+    fs::write(root.join("prisma/schema.prisma"), &schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for number in 1..=20 {
+        schema.push_str(&format!("model M{number} {{\n  id Int @id\n}}\n"));
+        fs::write(root.join("prisma/schema.prisma"), &schema).unwrap();
+        git(root, &["commit", "--quiet", "-am", &format!("Add M{number} (#{number})")]);
+    }
+    let output = signalled_midway(root, &["adopt", "prisma-schema"], libc::SIGTERM);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(143), "{stderr}");
+    let interrupted = regex::Regex::new(r"projections: Interrupted after \d+ of 20 changes, so nothing was adopted or bookmarked").unwrap();
+    assert!(interrupted.is_match(&stderr), "{stderr}");
+    assert!(!stderr.contains("showed no change"), "{stderr}");
+    assert!(output.stdout.is_empty(), "{}", String::from_utf8_lossy(&output.stdout));
+    assert!(!root.join(".github/projections/prisma-schema.json").exists());
+    assert!(!root.join(".projections-bookmarks.json").exists());
+    // So adopting again isn't refused as already adopted: it finishes, with its bookmarks.
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--json"]))).unwrap();
+    assert_eq!(adopted["adopted"], json!(["prisma-schema"]), "{adopted}");
+    assert!(root.join(".github/projections/prisma-schema.json").exists());
+    let bookmarks = fs::read_to_string(root.join(".projections-bookmarks.json")).unwrap();
+    assert!(bookmarks.contains("prisma-schema-pr-"), "{bookmarks}");
+}
+
+/// A sweep stopped partway concludes nothing: no signals or advice, and the interrupt's exit status.
+#[test]
+#[cfg(unix)]
+fn an_interrupted_sweep_concludes_nothing() {
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let script = format!("sleep 1; printf '%s' '{extraction}'");
+    let repo = scripted_repository(&[("slow", &script)], 5, None);
+    let output = signalled_midway(
+        repo.path(),
+        &["explore", "--sweep", "--trust", "--concurrency", "1", "--last", "5", "-p", "slow"],
+        libc::SIGINT,
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(130), "{stderr}");
+    let interrupted = regex::Regex::new(r"projections: Interrupted after \d of 5 changes, so the sweep concludes nothing").unwrap();
+    assert!(interrupted.is_match(&stderr), "{stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(!stdout.contains("Swept 5 recent changes") && !stdout.contains("quiet"), "{stdout}");
+}
+
 /// A workflow with `jobs`, each one step.
 fn workflow(jobs: &[&str]) -> String {
     let mut text = "on: push\njobs:\n".to_owned();

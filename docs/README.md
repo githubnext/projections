@@ -55,6 +55,9 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [Custom comparators: what they make possible](guides/comparators.md), follow
   [control the order of changes](guides/order-of-changes.md) to write your own,
   and refer to the [comparator schema](reference/schemas/comparator.md).
+- **Structural rules** judge one extraction, and the projection step enforces
+  them. Start with [structural verification](guides/structural-verification.md),
+  and refer to [structural rules](contracts/structural-rules.md).
 - **Renderers** draw extractions and comparisons. Start with
   [develop a renderer](guides/develop-a-renderer.md), the
   [renderer kit guide](guides/renderer-kit.md) (including

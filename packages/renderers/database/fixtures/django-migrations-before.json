@@ -1,0 +1,856 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(254)",
+        "dbDefault": null,
+        "default": null,
+        "field": "email",
+        "fieldClass": "django.db.models.EmailField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 254,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:recipes_chef",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 17
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_chef/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "field": "id",
+        "fieldClass": "django.db.models.BigAutoField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:recipes_chef",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 15
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_chef/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(120)",
+        "dbDefault": null,
+        "default": null,
+        "field": "name",
+        "fieldClass": "django.db.models.CharField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 120,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:recipes_chef",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 16
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_chef/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "field": "chef",
+        "fieldClass": "django.db.models.ForeignKey",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:recipes_recipe",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_recipe/chef_id",
+      "kind": "column",
+      "label": "chef_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "field": "id",
+        "fieldClass": "django.db.models.BigAutoField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:recipes_recipe",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_recipe/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "field": "minutes",
+        "fieldClass": "django.db.models.PositiveIntegerField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:recipes_recipe",
+        "tablespace": null,
+        "type": "PositiveIntegerField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 25
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_recipe/minutes",
+      "kind": "column",
+      "label": "minutes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "date",
+        "dbDefault": null,
+        "default": null,
+        "field": "published",
+        "fieldClass": "django.db.models.DateField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:recipes_recipe",
+        "tablespace": null,
+        "type": "DateField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 26
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_recipe/published",
+      "kind": "column",
+      "label": "published"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(120)",
+        "dbDefault": null,
+        "default": null,
+        "field": "title",
+        "fieldClass": "django.db.models.CharField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 120,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:recipes_recipe",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Arecipes_recipe/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:recipes_chef",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 15
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Arecipes_chef/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email"
+        ],
+        "databaseName": null,
+        "table": "table:recipes_chef",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 17
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Arecipes_chef/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "chef_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:recipes_recipe",
+        "target": "table:recipes_chef",
+        "targetModel": "recipes.chef",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Arecipes_recipe/foreign-key/%5B%22chef_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (chef_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "chef_id"
+        ],
+        "databaseName": null,
+        "table": "table:recipes_recipe",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Arecipes_recipe/index/%5B%22chef_id%22%5D",
+      "kind": "constraint",
+      "label": "index (chef_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:recipes_recipe",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Arecipes_recipe/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "app": "recipes",
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "model": "recipes.Chef",
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 12
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "table:recipes_chef",
+      "kind": "table",
+      "label": "recipes_chef"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "app": "recipes",
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "model": "recipes.Recipe",
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 20
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "id": "table:recipes_recipe",
+      "kind": "table",
+      "label": "recipes_recipe"
+    }
+  ],
+  "metadata": {
+    "apps": [
+      {
+        "label": "recipes",
+        "latest": "0001_initial",
+        "migrations": 1,
+        "path": "cookbook/recipes"
+      }
+    ],
+    "authority": "Django migrations, replayed by Projections",
+    "backend": "postgresql",
+    "extensions": [],
+    "externalModels": [],
+    "framework": "django",
+    "limitations": [
+      "The schema the committed migrations build on a new database, replayed without Python or a database: not a live database, and not model changes that have no migration yet (makemigrations --check finds those).",
+      "RunSQL and RunPython operations, operations Django doesn't define and custom field classes are listed in metadata.opaque, never interpreted. A custom field's column keeps the field's name and its class as its type, unless inputs.fields names the Django field class it stands for.",
+      "type is Django's internal field type; databaseType is the column type Django's schema editor writes for inputs.backend, or null where it depends on more than the migration says.",
+      "Keys to models outside the apps read link to no table: Django's own auth, contenttypes, sites, sessions, admin, flatpages and redirects tables are named, and other models are listed in metadata.externalModels.",
+      "An app's label is the label its apps.py AppConfig declares, else its directory's name; MIGRATION_MODULES, routers and settings are not read.",
+      "An automatic many-to-many table's key has the class of its model's automatic key."
+    ],
+    "opaque": [],
+    "userModel": "auth.User"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 15
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Arecipes_chef/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Arecipes_chef%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Arecipes_chef%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Arecipes_chef/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 17
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Arecipes_chef/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253Arecipes_chef%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253Arecipes_chef%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3Arecipes_chef/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Arecipes_recipe/foreign-key/%5B%22chef_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Arecipes_recipe%2Fforeign-key%2F%255B%2522chef_id%2522%255D/column%3Atable%253Arecipes_recipe%2Fchef_id/",
+      "kind": "constrains",
+      "to": "column:table%3Arecipes_recipe/chef_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Arecipes_recipe/index/%5B%22chef_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Arecipes_recipe%2Findex%2F%255B%2522chef_id%2522%255D/column%3Atable%253Arecipes_recipe%2Fchef_id/",
+      "kind": "constrains",
+      "to": "column:table%3Arecipes_recipe/chef_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Arecipes_recipe/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Arecipes_recipe%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Arecipes_recipe%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Arecipes_recipe/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 17
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_chef",
+      "id": "contains:table%3Arecipes_chef/column%3Atable%253Arecipes_chef%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_chef/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 15
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_chef",
+      "id": "contains:table%3Arecipes_chef/column%3Atable%253Arecipes_chef%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_chef/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 16
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_chef",
+      "id": "contains:table%3Arecipes_chef/column%3Atable%253Arecipes_chef%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_chef/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 15
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_chef",
+      "id": "contains:table%3Arecipes_chef/constraint%3Atable%253Arecipes_chef%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arecipes_chef/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 17
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_chef",
+      "id": "contains:table%3Arecipes_chef/constraint%3Atable%253Arecipes_chef%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arecipes_chef/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/column%3Atable%253Arecipes_recipe%2Fchef_id/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_recipe/chef_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/column%3Atable%253Arecipes_recipe%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_recipe/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 25
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/column%3Atable%253Arecipes_recipe%2Fminutes/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_recipe/minutes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 26
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/column%3Atable%253Arecipes_recipe%2Fpublished/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_recipe/published"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/column%3Atable%253Arecipes_recipe%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Arecipes_recipe/title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/constraint%3Atable%253Arecipes_recipe%2Fforeign-key%2F%255B%2522chef_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arecipes_recipe/foreign-key/%5B%22chef_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/constraint%3Atable%253Arecipes_recipe%2Findex%2F%255B%2522chef_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arecipes_recipe/index/%5B%22chef_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:recipes_recipe",
+      "id": "contains:table%3Arecipes_recipe/constraint%3Atable%253Arecipes_recipe%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arecipes_recipe/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "column:table%3Arecipes_recipe/chef_id",
+      "id": "foreign-key:column%3Atable%253Arecipes_recipe%2Fchef_id/column%3Atable%253Arecipes_chef%2Fid/constraint%3Atable%253Arecipes_recipe%2Fforeign-key%2F%255B%2522chef_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Arecipes_chef/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 29
+          },
+          "source": "cookbook/recipes/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Arecipes_recipe/foreign-key/%5B%22chef_id%22%5D",
+      "id": "references:constraint%3Atable%253Arecipes_recipe%2Fforeign-key%2F%255B%2522chef_id%2522%255D/table%3Arecipes_chef/",
+      "kind": "references",
+      "to": "table:recipes_chef"
+    }
+  ],
+  "schema": "database/v0"
+}

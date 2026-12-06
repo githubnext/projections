@@ -885,6 +885,15 @@ fn only_projections_that_name_their_version_attributes_are_version_only() {
 }
 
 #[test]
+fn kept_results_are_keyed_by_each_version_attribute_name() {
+    use super::reuse::keyed;
+    let with = |attributes: serde_json::Value| keyed("d", &json!({"presentation": {"versionAttributes": attributes}}));
+    assert_ne!(with(json!(["version,resolved"])), with(json!(["version", "resolved"])));
+    assert_ne!(with(json!(["version"])), with(json!(["version", "resolved"])));
+    assert_eq!(keyed("d", &json!({"renderer": "graph"})), "d");
+}
+
+#[test]
 fn a_projection_that_changed_only_versions_is_quiet() {
     let cell = |status: &str, versions: bool| json!({"projection": "ci", "status": status, "versionOnly": versions});
     let cells: Vec<_> = (0..5)

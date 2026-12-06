@@ -2,12 +2,15 @@
 //! restored for it with the repository's own `dotnet`.
 
 use anyhow::{Context as _, Result, bail, ensure};
+use paths::{joined, labels, located};
 use projections_extractor_dotnet_support::Dotnet;
 use projections_extractor_sdk::{
     Context, Descriptor, Scratch, Trust, array, extraction, key, object, path, read_json, relationship, strings, text, unique_relationships,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+
+mod paths;
 
 pub const ID: &str = "nuget-dependencies";
 
@@ -121,15 +124,6 @@ fn imported(cx: &Context, d: &Value) -> Result<Vec<Project>> {
         }
     }
     Ok(assets)
-}
-
-/// The longest end of the absolute `recorded` project path, from any machine and
-/// either separator, that is one of `files`.
-fn located(recorded: &str, files: &BTreeSet<&str>) -> Option<String> {
-    let parts: Vec<&str> = recorded.split(['/', '\\']).filter(|part| !part.is_empty()).collect();
-    (0..parts.len())
-        .map(|start| parts[start..].join("/"))
-        .find(|candidate| files.contains(candidate.as_str()))
 }
 
 /// Whether a checkout has `relative` on disk although it isn't one of the revision's files.
@@ -485,56 +479,4 @@ fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Va
         unique_relationships(edges),
         Some(json!({"source":"NuGet project.assets.json","effective":true,"limitations":limitations})),
     ))
-}
-
-/// Each project's label: its name, or where several share it (NuGet names are
-/// case-insensitive), its name and the fewest trailing directories of its path that
-/// tell them apart, or its whole path when its directory alone can't.
-fn labels(names: &[&str], paths: &[&str]) -> Vec<String> {
-    let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    for (index, name) in names.iter().enumerate() {
-        groups.entry(name.to_lowercase()).or_default().push(index);
-    }
-    let mut labels: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
-    for group in groups.values().filter(|group| group.len() > 1) {
-        let directories: Vec<Vec<&str>> = group
-            .iter()
-            .map(|&index| {
-                let mut parts: Vec<&str> = paths[index].split('/').collect();
-                parts.pop();
-                parts
-            })
-            .collect();
-        let deepest = directories.iter().map(Vec::len).max().unwrap_or(0);
-        let distinct = (1..=deepest).find_map(|depth| {
-            let ends: Vec<String> = directories
-                .iter()
-                .map(|parts| parts[parts.len().saturating_sub(depth)..].join("/"))
-                .collect();
-            let unique: BTreeSet<&String> = ends.iter().collect();
-            (unique.len() == ends.len() && ends.iter().all(|end| !end.is_empty())).then_some(ends)
-        });
-        for (position, &index) in group.iter().enumerate() {
-            let place = distinct.as_ref().map_or(paths[index], |ends| ends[position].as_str());
-            labels[index] = format!("{} ({place})", names[index]);
-        }
-    }
-    labels
-}
-
-/// The project file `relative` (`../Lib/Lib.csproj`, either separator) names from
-/// the directory of the project at `path`, or `None` outside the project examined.
-fn joined(path: &str, relative: &str) -> Option<String> {
-    let mut parts: Vec<&str> = path.split('/').collect();
-    parts.pop();
-    for part in relative.split(['/', '\\']) {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            part => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
 }

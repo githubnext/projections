@@ -46,17 +46,18 @@ project, or for imported assets the longest end of `project.restore.projectPath`
 assets file's path. Their label is `project.restore.projectName`; projects that
 share it (case-insensitively), such as the same `AssemblyName` or file name in
 different directories, add the fewest trailing directories of their paths that
-tell them apart (`Core (src/Core)`, `Core (test/Core)`), or their whole path, and
-`data` holds the `name` and `path`. Each target framework / runtime identifier
-has its own resolved package and project-reference entities, identified by
-project path, target and lowercase package ID (NuGet IDs are case-insensitive).
-A project-reference links to the project at the `path` it names, relative to the
-referencing project, else to the only project with its name. The resolved version is package data, not
-part of the ID, so a version bump is one modified package. Edges preserve target
-membership, direct package dependencies and transitive dependencies using the
-resolved versions in `targets`, not version-range guesses. Restore paths, cache
-directories and absolute project paths are excluded. Imported assets must come
-from a successful, up-to-date restore.
+tell them apart (`Core (src/Core)`, `Core (test/Core)`), or their whole path,
+and `data` holds the `name` and `path`. Each target framework / runtime
+identifier has its own resolved package and project-reference entities,
+identified by project path, target and lowercase package ID (NuGet IDs are
+case-insensitive). A project-reference links to the project at the `path` it
+names, relative to the referencing project, else to the only project with its
+name. The resolved version is package data, not part of the ID, so a version
+bump is one modified package. Edges preserve target membership, direct package
+dependencies and transitive dependencies using the resolved versions in
+`targets`, not version-range guesses. Restore paths, cache directories and
+absolute project paths are excluded. Imported assets must come from a
+successful, up-to-date restore.
 
 NuGet v4 (SDK 10.0.300+) uses framework **aliases** as target/project-framework
 keys and adds each framework's normalized `framework` name. Aliases and RID

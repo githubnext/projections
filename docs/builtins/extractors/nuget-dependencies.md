@@ -69,8 +69,8 @@ Assets files that contain restore errors are rejected.
 
 Each project becomes a `project` entity identified by its project file's path
 and labelled with its restore project name. Projects that share a name (the same
-`AssemblyName` or file name in different directories) are each labelled with
-the name and the fewest trailing directories that tell them apart, such as
+`AssemblyName` or file name in different directories) are each labelled with the
+name and the fewest trailing directories that tell them apart, such as
 `Core (src/Core)` and `Core (test/Core)`. An imported assets file belongs to the
 project file its recorded `projectPath` ends with, wherever it was restored.
 Each target framework (including its runtime identifier, if present) becomes a

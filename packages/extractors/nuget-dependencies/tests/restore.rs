@@ -519,7 +519,7 @@ fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths()
     let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
     // Restored on other machines, one of them Windows.
     for (directory, recorded) in [
-        ("src/Domain", "/home/build/checkout/src/Domain/Domain.csproj"),
+        ("src/Domain", "/srv/ci/checkout/src/Domain/Domain.csproj"),
         ("test/Domain", "C:\\agent\\_work\\1\\s\\test\\Domain\\Domain.csproj"),
     ] {
         let mut assets = assets.clone();

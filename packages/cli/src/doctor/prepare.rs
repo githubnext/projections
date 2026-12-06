@@ -7,7 +7,8 @@ use serde_json::Value;
 /// declares none, or the definition's extractor reads files without them. A custom extractor that runs them all is
 /// told how to run fewer, since each revision then waits for every step and fails with any.
 pub(super) fn item(definition: &Value, steps: &[Step]) -> Option<Value> {
-    if steps.is_empty() {
+    let named = definition["execution"]["prepare"].as_array().is_some_and(|ids| !ids.is_empty());
+    if steps.is_empty() && !named {
         return None;
     }
     let builtin = definition["extractor"].as_str();
@@ -51,9 +52,13 @@ pub(super) fn item(definition: &Value, steps: &[Step]) -> Option<Value> {
             "warn",
             title,
             format!(
-                "execution.prepare names {}, which the environment doesn't declare, so it doesn't run; it declares {}",
+                "execution.prepare names {}, which the environment doesn't declare, so it doesn't run; {}",
                 unknown.join(", "),
-                names(&steps.iter().collect::<Vec<_>>())
+                if steps.is_empty() {
+                    "it declares no prepare steps".to_owned()
+                } else {
+                    format!("it declares {}", names(&steps.iter().collect::<Vec<_>>()))
+                }
             ),
         ));
     }
@@ -115,5 +120,15 @@ mod tests {
                 .1,
             "None, as execution.prepare says"
         );
+        // Without steps, a selection names steps that never run.
+        let named = json!({"extractor": "typescript-public-api", "execution": {"prepare": ["build"]}});
+        let found = super::item(&named, &[]).unwrap();
+        assert_eq!(found["status"], "warn");
+        assert!(
+            found["message"].as_str().unwrap().contains("it declares no prepare steps"),
+            "{found}"
+        );
+        let none = json!({"extractor": "typescript-public-api", "execution": {"prepare": []}});
+        assert_eq!(super::item(&none, &[]), None);
     }
 }

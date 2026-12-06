@@ -61,6 +61,7 @@ registry!(
     projections_extractor_terraform_infrastructure => 300_000,
     projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
     projections_extractor_azure_what_if => 180_000,
+    projections_extractor_aspire_app_model => STATIC_TIMEOUT_MS,
     projections_extractor_github_actions_jobs => STATIC_TIMEOUT_MS,
     projections_extractor_github_agentic_workflows => STATIC_TIMEOUT_MS,
     projections_extractor_tetragon_policies => 180_000,
@@ -73,6 +74,7 @@ registry!(
     projections_extractor_django_schema => 180_000,
     projections_extractor_code_statistics => STATIC_TIMEOUT_MS,
     projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_jpa_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
@@ -81,6 +83,29 @@ registry!(
     projections_extractor_command_output => 180_000,
 );
 
+/// The data attributes that hold only versions, by built-in extractor: written into its template as
+/// `presentation.versionAttributes`, so `explore --sweep` can tell a change that only moved versions (a dependency or
+/// action bump) from one that changed what the projection shows. Extractors not listed are never version-only.
+pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
+    // A package's version, and a declaration's range and the version it resolved to.
+    ("workspace-dependencies", &["version", "resolved"]),
+    ("cargo-dependencies", &["version"]),
+    ("nuget-dependencies", &["version"]),
+    // A pin's version or revision, and the requirement it was declared with.
+    ("swift-package-dependencies", &["version", "revision", "requirement"]),
+    // The same, and each project's pin where projects pin a package differently.
+    ("xcode-modules", &["version", "revision", "requirement", "resolved"]),
+    // An action's ref, a reusable workflow's `@ref`, and the tag or digest of a job's container, a service's image and
+    // a Docker step's `docker://` action.
+    ("github-actions-jobs", &["ref", "uses", "container", "image", "action"]),
+    // A gem's version or a Git source's revision, tag or ref, a requirement, and the Ruby and Bundler versions locked.
+    ("bundler-dependencies", &["version", "revision", "tag", "ref", "ruby", "bundler"]),
+    // A module's version and replacement, and the `go` and `toolchain` directives.
+    ("go-dependencies", &["version", "replace", "go", "toolchain"]),
+    ("mix-dependencies", &["version", "revision"]),
+    ("python-dependencies", &["version", "resolved"]),
+];
+
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
     if let Some(inputs) = &descriptor.template_inputs {
@@ -88,6 +113,9 @@ fn template(descriptor: &Descriptor) -> Value {
     }
     if let Some(execution) = &descriptor.template_execution {
         template["execution"] = execution.clone();
+    }
+    if let Some((_, attributes)) = VERSION_ATTRIBUTES.iter().find(|(id, _)| *id == descriptor.id) {
+        template["presentation"] = json!({"versionAttributes": attributes});
     }
     template
 }
@@ -179,6 +207,13 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "prisma-schema" => ["snapshot", "schemas", "schema"]
             .iter()
             .find_map(|name| inputs.get(*name).and_then(paths)),
+        // Globs select files anywhere, so only named files and folders scope the sources.
+        "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
+            inputs
+                .get("sources")
+                .and_then(paths)
+                .filter(|paths| !paths.iter().any(|path| path.contains(['*', '?'])))
+        }),
         "nuget-dependencies" => paths(&inputs["assetsPaths"]),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
         "openapi-spec" => paths(&inputs["document"]),
@@ -236,6 +271,24 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 /// where none does.
 pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
+}
+
+/// Whether a Java or Kotlin source, named by `path`, is one `jpa-schema` discovers (outside test source sets) and
+/// declares a JPA `@Entity` class, read as `jpa-schema` reads it: explore proposes `jpa-schema` only where one does,
+/// though its detection patterns match every Java and Kotlin file.
+pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
+    projections_extractor_jpa_schema::discovers(path) && projections_extractor_jpa_schema::declares_entity(path, source)
+}
+
+/// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
+pub fn jpa_discovers(path: &str) -> bool {
+    projections_extractor_jpa_schema::discovers(path)
+}
+
+/// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
+/// `aspire-app-model` reads it: explore proposes that extractor only for a repository with one.
+pub fn declares_aspire_app_host(source: &str) -> bool {
+    projections_extractor_aspire_app_model::declares_app_host(source)
 }
 
 /// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as

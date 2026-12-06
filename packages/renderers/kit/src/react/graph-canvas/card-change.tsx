@@ -3,6 +3,7 @@ import {cardTextMetrics} from '../../card-text.js'
 import {SvgChangeStatus} from '../components.js'
 import type {ChangeClassification, StatusPart} from '../../emphasis.js'
 import {cardFooterHeight} from '../../layout.js'
+import {surfaceMark} from '../../surfaces.js'
 
 /**
  * The corner radius a graph card's shape is drawn with, in card units, where the theme's radius (`rx` in CSS,
@@ -14,7 +15,7 @@ export const cardCornerRadius = 6
  * A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
  * edge of the same hue (inset by `inset`, see `emphasisInset`, with its radius less the inset, so it is concentric with
  * the card's border), and a footer band `footer` tall across its bottom, ruled off from the body, holding the status
- * words centred (see `SvgChangeStatus`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
+ * words centred (see `SvgChangeStatus`), each marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
  * card's surface is), so its corners follow the card's, and the edge is drawn again over it, so the band never covers
  * the border or pokes outside its corners. Draw it over the card's surface and under its text;
  * everything fades with `emphasis`, and nothing is drawn at zero. `fill: false` leaves the body's fill to the
@@ -66,6 +67,7 @@ export function CardChangeMarks({
       </clipPath>
       <rect
         className={`node-footer-band ${classification}`}
+        {...surfaceMark('band')}
         x={x}
         y={rule}
         width={width}
@@ -73,7 +75,15 @@ export function CardChangeMarks({
         clipPath={`url(#${shape})`}
         opacity={emphasis}
       />
-      <line className={`node-footer-rule ${classification}`} x1={x} x2={x + width} y1={rule} y2={rule} opacity={emphasis} />
+      <line
+        className={`node-footer-rule ${classification}`}
+        {...surfaceMark('band')}
+        x1={x}
+        x2={x + width}
+        y1={rule}
+        y2={rule}
+        opacity={emphasis}
+      />
       <rect
         className={`node-emphasis node-emphasis-edge ${classification}`}
         data-projections-edge=""
@@ -81,7 +91,7 @@ export function CardChangeMarks({
         opacity={emphasis}
         style={{fill: 'none'}}
       />
-      <g className="node-status">
+      <g className="node-status" {...surfaceMark('band')}>
         {/* Centred in its band, at every size the card is drawn, and cut short only when wider than it. */}
         <SvgChangeStatus
           change={change}

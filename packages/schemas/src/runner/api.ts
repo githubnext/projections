@@ -25,6 +25,10 @@ export const SweepChangeSchema = Type.Object({
   number: Nullable(Type.Integer({description: 'The pull request number its message names, if any.'})),
   kind: Type.Enum(['merge', 'commit', 'pair']),
   date: Type.String(),
+  author: Type.Optional(Type.String({description: "Who made it: a commit's author, or the author of the pull request a merge merged."})),
+  bot: Type.Optional(
+    Type.Boolean({description: 'A bot made it (Renovate, Dependabot, a release bot): it counts for less when ranking projections.'}),
+  ),
 })
 
 /** A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare. */
@@ -49,7 +53,13 @@ export const SweepCellSchema = Type.Object({
   counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
   error: Type.Optional(Type.String()),
   stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
-  versionOnly: Type.Optional(Type.Boolean({description: 'Changed, but only version strings moved (a dependency or action bump).'})),
+  versionOnly: Type.Optional(
+    Type.Boolean({
+      description:
+        'Changed, but only the versions in the definition’s `presentation.versionAttributes` moved (a dependency or action bump). Never set on a cell with `presence`.',
+    }),
+  ),
+  bot: Type.Optional(Type.Boolean({description: "The change is a bot's: it counts a quarter as much when ranking."})),
   presence: Type.Optional(
     Type.Enum(['added', 'removed', 'absent'], {
       description:

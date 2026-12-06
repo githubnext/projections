@@ -14,3 +14,6 @@ playwright-report/
 !/src/**
 !/browser/
 !/browser/**
+# A copy of @githubnext/projections-sdk's tarball, which package.json installs: commit it.
+!/vendor/
+!/vendor/**

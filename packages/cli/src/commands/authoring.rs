@@ -273,34 +273,8 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         for (purpose, command) in steps {
             text.push_str(&format!("  {purpose}:\n    {command}\n"));
         }
-        match &report.renderer_package {
-            _ if report.renderer.is_none() => (),
-            scaffold::PackageSource::Release => text.push_str(&format!(
-                "\nThe renderer installs @githubnext/projections-sdk from this CLI's release, {}. If you can't download release assets, build it from a Git submodule instead; see projections help init.\n",
-                scaffold::release_tarball(env!("CARGO_PKG_VERSION"))
-            )),
-            scaffold::PackageSource::Directory => (),
-            scaffold::PackageSource::Checkout { tarball, specifier } => {
-                let checkout = tarball
-                    .ancestors()
-                    .nth(3)
-                    .map_or_else(String::new, |path| path.display().to_string());
-                text.push_str(&format!(
-                    "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs @githubnext/projections-sdk from the tarball packed there ({specifier}), not from npm.\n"
-                ));
-                if !tarball.is_file() {
-                    text.push_str(&format!(
-                        "It isn't packed yet: run npm run tools -- install --only npm in {checkout} first.\n"
-                    ));
-                }
-                let package = report
-                    .renderer
-                    .as_ref()
-                    .map_or_else(String::new, |package| root.join(package).display().to_string());
-                text.push_str(&format!(
-                    "To update it after a git pull there: npm run tools -- install --only npm --project {package}\n"
-                ));
-            }
+        if let Some(package) = &report.renderer {
+            text.push_str(&report.renderer_package.note(&root.join(package).display().to_string()));
         }
     }
     // Adding parts to an existing projection asks for those parts, not the projection.

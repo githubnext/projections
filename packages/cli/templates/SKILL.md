@@ -211,14 +211,21 @@ adopt.
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
    row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never), `unknown` (fewer than four changes swept),
-   `partial` (failed on some changes, so not judged) or `failed` (failed on
-   every change); any failure is counted (`failed 13/20`). A
-   cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. A cell with `presence`
-   (`added`, `removed` or `absent`) is a change that added or removed what the
-   projection describes, or lacked it on both sides: it isn't judged either,
-   and the row's `presence` counts them. On a busy repository, the last 20 changes may span only hours, leaving every
+   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
+   four changes swept), `partial` (failed on some changes, so not judged) or
+   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   A cell with `presence` (`added`, `removed` or `absent`) is a change that
+   added or removed what the projection describes, or lacked it on both sides:
+   it isn't judged, whoever made it, and the row's `presence` counts them. Of
+   the rest, a cell marked `versionOnly` changed only versions (a dependency or
+   action bump, or a lockfile update that only moved transitive packages) and
+   doesn't count as a change. Only a projection whose definition lists its
+   version attributes in `presentation.versionAttributes` can be version-only;
+   explore fills it in for the built-in dependency and GitHub Actions
+   projections. A custom projection whose versions are what it shows leaves it
+   out and always counts them. A change marked `bot` (Renovate, Dependabot, a
+   release bot; `botChanges` counts them) counts a quarter as much. Both affect
+   only the ranking, never extractions, comparisons or pictures. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
@@ -647,7 +654,10 @@ release, by URL, at `projections --version`; keep the two at one version
 (`projections doctor` warns when they differ). If `npm install` can't download
 it, the person can build it from a Git submodule
 ([Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk));
-never replace it with a `file:` link to a package directory.
+never replace it with a `file:` link to a package directory. A local tarball
+lives in the repository (`init` copies one from outside into the package's
+`vendor/`); a `file:` path out of it installs only on this machine, never in
+CI (`projections doctor` warns).
 
 **Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:
 'src/view.tsx', name, title, comparisonModes, capabilities})` is the only
@@ -906,8 +916,8 @@ width and in dark mode, and check:
 7. In the diff, is change color only on what changed?
 
 Fix what fails, redraw and check again before showing the person.
-`projections check` catches some of these: `touching`, `repeated-headers` and
-`status-bands` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`projections check` catches some of these: `touching`, `repeated-headers`,
+`status-bands` and `unchecked-surfaces` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ## Comparator
 

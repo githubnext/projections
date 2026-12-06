@@ -73,13 +73,6 @@ fn native_django_registry_includes_implicit_objects_stable_moves_and_meaningful_
     .unwrap();
     let error = collect(&input).unwrap_err();
     assert!(format!("{error:#}").contains("forbids database access"), "{error:#}");
-    // A default with no import path fails, naming its model and field.
-    fs::write(&entities, source.replace("default=datetime.date.today", "default=lambda: None")).unwrap();
-    let error = collect(&input).unwrap_err();
-    assert!(
-        format!("{error:#}").contains("schemaapp.Event.day: Cannot stably serialize callable Event.<lambda>"),
-        "{error:#}"
-    );
     let mut wrong = input.clone();
     wrong["settings"] = json!("not_real_settings");
     // A settings module the revision has no file for: the schema is absent, and Python never runs.
@@ -90,4 +83,150 @@ fn native_django_registry_includes_implicit_objects_stable_moves_and_meaningful_
         absent["missingInputs"],
         json!(["**/not_real_settings.py", "**/not_real_settings/__init__.py"])
     );
+}
+
+/// The extraction of the fixture with `model` appended to its models, run twice to
+/// show the same code is recorded identically, or `None` when the suite is not selected.
+fn extract_with(model: &str) -> Option<Value> {
+    if !selected(&["PROJECTIONS_NATIVE_TESTS"]) && std::env::var("PROJECTIONS_DJANGO_PYTHON").is_err() {
+        return None;
+    }
+    let python = tool("PROJECTIONS_DJANGO_PYTHON", "python3");
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    copy(&fixtures("django-schema").join("django"), root, &["__pycache__"]);
+    let models = root.join("schemaapp/models.py");
+    let declared = fs::read_to_string(&models).unwrap();
+    fs::write(
+        &models,
+        format!("from django.utils.translation import gettext_lazy\n{declared}\n\n{model}"),
+    )
+    .unwrap();
+    let definition = definition("django-schema", json!({"settings":"settings","python":python}), json!({}));
+    let state = collect(root, &definition, true).unwrap();
+    let again = collect(root, &definition, true).unwrap();
+    assert_eq!(canonical(&state), canonical(&again));
+    assert_eq!(state["metadata"]["limitations"], again["metadata"]["limitations"]);
+    Some(state)
+}
+
+fn entity<'a>(state: &'a Value, label: &str) -> &'a Value {
+    items(state, "entities")
+        .iter()
+        .find(|n| n["label"] == label)
+        .unwrap_or_else(|| panic!("no {label} in {state}"))
+}
+
+#[test]
+fn native_django_records_a_lazy_constraint_message_as_its_text() {
+    let Some(state) = extract_with(
+        r#"class Ticket(models.Model):
+    number = models.IntegerField()
+
+    class Meta:
+        db_table = "tickets"
+        constraints = [
+            models.CheckConstraint(
+                check=Q(number__gte=0),
+                name="tickets_positive_number",
+                violation_error_message=gettext_lazy("Ticket numbers are never negative"),
+            ),
+        ]
+"#,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        entity(&state, "tickets_positive_number")["data"]["definition"]["options"]["violation_error_message"],
+        "Ticket numbers are never negative"
+    );
+}
+
+#[test]
+fn native_django_names_a_callable_instance_default_by_its_class() {
+    let Some(state) = extract_with(
+        r#"class NextNumber:
+    def __call__(self):
+        raise AssertionError("Collectors must never evaluate defaults")
+
+
+class Ticket(models.Model):
+    number = models.IntegerField(default=NextNumber())
+
+    class Meta:
+        db_table = "tickets"
+"#,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        entity(&state, "number")["data"]["default"],
+        json!({"callableInstance":"schemaapp.models.NextNumber"})
+    );
+}
+
+#[test]
+fn native_django_names_a_lambda_default_by_its_qualified_name() {
+    let Some(state) = extract_with(
+        r#"class Ticket(models.Model):
+    prefix = models.CharField(max_length=8, default=lambda: "T")
+
+    class Meta:
+        db_table = "tickets"
+"#,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        entity(&state, "prefix")["data"]["default"],
+        json!({"callable":"schemaapp.models.Ticket.<lambda>"})
+    );
+}
+
+/// A value with no stable form is recorded as null with a limitation naming where it
+/// is, and the rest of the schema is still extracted.
+#[test]
+fn native_django_records_an_opaque_value_as_a_limitation_without_failing() {
+    let Some(state) = extract_with(
+        r#"import uuid
+
+from django.utils.functional import lazy
+
+
+class Failing:
+    def deconstruct(self):
+        raise ValueError("Failing at " + hex(id(self)))
+
+
+class Ticket(models.Model):
+    opaque = models.CharField(max_length=8, default=object())
+    token = models.CharField(max_length=32, default=lazy(lambda: uuid.uuid4().hex, str)())
+    failing = models.CharField(max_length=8, default=Failing())
+
+    class Meta:
+        db_table = "tickets"
+        constraints = [
+            models.CheckConstraint(check=Q(opaque=""), name="tickets_opaque_message", violation_error_message=object()),
+        ]
+"#,
+    ) else {
+        return;
+    };
+    assert_eq!(entity(&state, "opaque")["data"]["default"], Value::Null);
+    assert_eq!(entity(&state, "opaque")["data"]["hasDefault"], true);
+    assert_eq!(entity(&state, "token")["data"]["default"], Value::Null);
+    assert_eq!(entity(&state, "failing")["data"]["default"], Value::Null);
+    assert_eq!(entity(&state, "tickets_opaque_message")["data"]["definition"], Value::Null);
+    assert!(entity(&state, "posts_positive_rating")["data"]["definition"].is_object());
+    let limitations = state["metadata"]["limitations"].as_array().unwrap();
+    for expected in [
+        "schemaapp.Ticket.opaque default was recorded as null: Unsupported stable schema metadata type: builtins.object",
+        "schemaapp.Ticket.tickets_opaque_message definition was recorded as null: Unsupported stable schema metadata type: builtins.object",
+        // A lazy value that isn't a translation is never evaluated, so it can't differ between runs.
+        "schemaapp.Ticket.token default was recorded as null: Lazy value of schemaapp.models.Ticket.<lambda> is not a translation and is never evaluated",
+        // An error raised by project code is named by its type, never by a message that may hold a memory address.
+        "schemaapp.Ticket.failing default was recorded as null: serializing it raised builtins.ValueError",
+    ] {
+        assert!(limitations.iter().any(|item| item == expected), "{expected} not in {limitations:?}");
+    }
 }

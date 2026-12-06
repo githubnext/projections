@@ -247,6 +247,41 @@ test('an extraction lists declarations with no change decoration', async ({page}
   expect(await overflow(view)).toBeLessThanOrEqual(0)
 })
 
+/** A schema of `count` properties, each a row it contains. */
+const schemaOf = (count: number) =>
+  extraction(
+    'api/v0',
+    [
+      {...declaration('Pet', 'object', 'schema'), label: 'Pet'},
+      ...Array.from({length: count}, (_, index) => ({
+        ...declaration(`Pet field${index}`, `field${index}: string`, 'property'),
+        label: `field${index}`,
+      })),
+    ],
+    Array.from({length: count}, (_, index) => ({
+      id: `c${index}`,
+      kind: 'contains',
+      from: 'Pet',
+      to: `Pet field${index}`,
+      confidence: 'authoritative' as const,
+    })),
+  )
+
+test('a long list draws each nested row on one line, closer together', async ({page}) => {
+  const height = async (count: number) => {
+    const renderer = await openRenderer(page, {renderer: 'api', extraction: schemaOf(count)})
+    const row = renderer.frame.locator('[data-entity-id="Pet field3"]')
+    await expect(row).toBeVisible()
+    const box = await row.boundingBox()
+    if (!box) throw new Error('the row has no box')
+    return box.height
+  }
+  const short = await height(5)
+  const long = await height(40)
+  // A short list's nested row has its qualified name on a second line; a long list's names it on one.
+  expect(long).toBeLessThan(short * 0.75)
+})
+
 const renamedBefore = extraction('api/v0', [
   declaration('ClientOptions.retries', 'retries?: number', 'property'),
   declaration('fetchJson', 'export function fetchJson<T>(url: string): Promise<T>'),
@@ -347,7 +382,7 @@ for (const [mode, width] of [
   ['diff', 1100],
   ['side-by-side', 660],
 ] as const) {
-  test(`in a ${width}px ${mode} frame the name column fits every name in full, status in each row's footer`, async ({page}) => {
+  test(`in a ${width}px ${mode} frame the name column fits every name in full, status in its column or footer`, async ({page}) => {
     const renderer = await openRenderer(page, {
       renderer: 'api',
       before: fixture('http-client-v1'),
@@ -359,10 +394,17 @@ for (const [mode, width] of [
     })
     const lines = await nameLines(renderer.frame.locator('.api-view'))
     expect(lines.length).toBeGreaterThan(10)
+    // Unclassified, a diff wide enough states each row's status in a column after its signature; a pane, or a narrow
+    // frame, in the row's footer.
+    const column = await renderer.frame
+      .locator('.api-declarations')
+      .first()
+      .evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length > 2)
+    if (mode === 'diff' && (page.viewportSize()?.width ?? 0) >= width) expect(column).toBe(true)
     expect(lines.filter(line => line.ellipsis).map(line => line.id)).toEqual([])
     for (const line of lines) {
       for (const part of line.status) {
-        expect(part, `${line.id} ${part.text}`).toEqual({text: part.text, belowName: true, inside: true, whole: true})
+        expect(part, `${line.id} ${part.text}`).toEqual({text: part.text, belowName: !column, inside: true, whole: true})
       }
     }
     const previous = await renderer.frame

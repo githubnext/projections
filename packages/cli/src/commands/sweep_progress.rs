@@ -6,10 +6,12 @@ use std::io::{self, IsTerminal};
 /// A sweep's progress on stderr, as its cells come in: a terminal sees a counter; anything else (an agent reading
 /// --json) a line per change swept. Only cells actually swept count: those reused from the latest sweep's results
 /// (all reported before any is swept) are left out, and so are the changes they cover whole, which the reuse notes
-/// count once instead.
+/// count once instead. A change is swept once every ready projection that samples it has its cell.
 pub(super) struct SweepProgress {
     terminal: bool,
-    changes: usize,
+    /// Each change's commit.
+    changes: Vec<String>,
+    sampling: Option<crate::sweep::sample::Sampling>,
     state: std::sync::Mutex<Progress>,
 }
 
@@ -21,41 +23,41 @@ struct Progress {
     swept: usize,
     /// Each change's cells so far, by its commit: reused, and swept.
     cells: std::collections::HashMap<String, (usize, usize)>,
-    /// Changes every ready projection has a cell on, at least one of them swept.
+    /// Changes every ready projection that samples them has a cell on, at least one of them swept.
     finished: usize,
     /// Whether the terminal's counter line was shown.
     shown: bool,
 }
 
 impl SweepProgress {
-    pub(super) fn new(changes: usize) -> Self {
+    pub(super) fn new(changes: &[crate::sweep::Change], sampling: Option<&crate::sweep::sample::Sampling>) -> Self {
         Self {
             terminal: io::stderr().is_terminal(),
-            changes,
+            changes: changes.iter().map(|change| change.after.clone()).collect(),
+            sampling: sampling.cloned(),
             state: std::sync::Mutex::default(),
         }
     }
 
     /// Reports `cell`, given the sweep's projection rows so far.
     pub(super) fn report(&self, rows: &[Value], cell: &crate::sweep::Cell) {
-        let ready = rows.iter().filter(|row| row["status"] == "ready").count();
+        let ready = ready(rows);
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         let after = cell.value["after"].as_str().unwrap_or_default().to_owned();
-        let counted = state.cells.entry(after).or_default();
+        let counted = state.cells.entry(after.clone()).or_default();
         if cell.reused {
             counted.0 += 1;
             state.reused += 1;
             return;
         }
         counted.1 += 1;
-        let finished = counted.0 + counted.1 == ready;
+        let finished = counted.0 + counted.1 == self.expected(&ready, &after);
         state.swept += 1;
         state.finished += usize::from(finished);
-        // Changes some projection still needs swept: those whose reused cells don't cover every ready projection.
-        let reused_whole = state.cells.values().filter(|(reused, _)| *reused >= ready).count();
-        let changes = self.changes - reused_whole;
+        let changes = self.to_sweep(&ready, &state);
         if self.terminal {
-            eprint!("\rSwept {} of {}", state.swept, (ready * self.changes).saturating_sub(state.reused));
+            let cells: usize = self.changes.iter().map(|change| self.expected(&ready, change)).sum();
+            eprint!("\rSwept {} of {}", state.swept, cells.saturating_sub(state.reused));
             state.shown = true;
         } else if finished {
             eprintln!(
@@ -69,15 +71,33 @@ impl SweepProgress {
     /// What a sweep stopped by a shutdown request did, given its rows: `Interrupted after 9 of 20 changes, ` and
     /// `consequence`.
     pub(super) fn interrupted(&self, rows: &[Value], consequence: &str) -> crate::signals::Interrupted {
-        let ready = rows.iter().filter(|row| row["status"] == "ready").count();
+        let ready = ready(rows);
         let state = self.state.lock().unwrap_or_else(|error| error.into_inner());
-        let reused_whole = state.cells.values().filter(|(reused, _)| ready > 0 && *reused >= ready).count();
-        let changes = self.changes - reused_whole;
+        let changes = self.to_sweep(&ready, &state);
         crate::signals::Interrupted::new(format!(
             "Interrupted after {} of {changes} {}, {consequence}",
             state.finished,
             if changes == 1 { "change" } else { "changes" }
         ))
+    }
+
+    /// The cells a change has once it is swept: one per ready projection that samples it.
+    fn expected(&self, ready: &[&str], after: &str) -> usize {
+        ready
+            .iter()
+            .filter(|id| self.sampling.as_ref().is_none_or(|sampling| sampling.includes(id, after)))
+            .count()
+    }
+
+    /// Changes some projection still needs swept: those whose reused cells don't cover every projection sampling them.
+    fn to_sweep(&self, ready: &[&str], state: &Progress) -> usize {
+        self.changes
+            .iter()
+            .filter(|change| {
+                let expected = self.expected(ready, change);
+                expected > 0 && state.cells.get(*change).is_none_or(|(reused, _)| *reused < expected)
+            })
+            .count()
     }
 
     /// Ends the terminal's counter line, once it has shown one.
@@ -86,4 +106,12 @@ impl SweepProgress {
             eprintln!();
         }
     }
+}
+
+/// The ready projections among a sweep's rows so far.
+fn ready(rows: &[Value]) -> Vec<&str> {
+    rows.iter()
+        .filter(|row| row["status"] == "ready")
+        .filter_map(|row| row["projection"].as_str())
+        .collect()
 }

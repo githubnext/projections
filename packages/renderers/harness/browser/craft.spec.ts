@@ -105,6 +105,14 @@ test('the craft probe finds touching boxes, dense chips, repeated headings, mixe
           <div style="text-align:center"><span class="pk-status-text">Added</span></div>
           <svg width="200" height="60"><rect x="8" y="8" width="80" height="40" fill="#ddd"></rect></svg>
         </li>
+        <li class="kit-card" data-entity-id="kit" data-projections-surface="card" style="border:1px solid #888">
+          <div data-projections-surface="band" style="text-align:center"><span class="pk-status-text">Added</span></div>
+          <p style="margin:8px">Runs on ubuntu</p>
+          <span data-projections-surface="status"><span class="pk-status-text">Added</span></span>
+        </li>
+        <li class="svg-card" data-entity-id="svg" style="border:1px solid #888">
+          <svg width="200" height="40"><g class="pk-svg-status"><text x="8" y="24">Added</text></g></svg>
+        </li>
       </ul>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px sans-serif'
     body.append(fixture)
@@ -127,8 +135,15 @@ test('the craft probe finds touching boxes, dense chips, repeated headings, mixe
   expect(unit('chip-changes').boxes).toBe(0)
   expect(unit('lines').mixed.map(line => line.line)).toEqual(['Build on os for label'])
   expect(report.tables.map(table => table.table)).toEqual(['table.grid', 'table.split'])
-  // Status at a card's foot is a band reaching its sides and bottom; loose text there fails, and status above a card's text or diagram isn't a footer.
-  expect(report.bands.map(band => band.card)).toEqual(['li.loose-card[data-entity-id="loose"]'])
+  // Status is in a kit band, status cell or chip by its marker: a card's own status fails wherever it sits, in a band of
+  // its own, in its header or in SVG, and status the kit's marked primitives hold passes.
+  expect(report.bands.map(band => band.card)).toEqual([
+    'li.loose-card[data-entity-id="loose"]',
+    'li.banded-card[data-entity-id="banded"]',
+    'li.header-card[data-entity-id="header"]',
+    'li.diagram-card[data-entity-id="diagram"]',
+    'li.svg-card[data-entity-id="svg"]',
+  ])
 })
 
 test("a chip may not touch the frame of the card holding it, and the kit's chips straight in a card are inset", async ({page}, info) => {

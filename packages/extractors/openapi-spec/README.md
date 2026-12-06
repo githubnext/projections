@@ -1,13 +1,14 @@
 ---
-description: An OpenAPI 3.x or Swagger 2.0 document's operations, schemas and security schemes (api/v0)
+description: An OpenAPI 3.x or Swagger 2.0 document's operations, schemas, shared parameters and responses, and security schemes (api/v0)
 ---
 
 # OpenAPI — `api/v0`
 
 `openapi-spec` describes the HTTP API a committed OpenAPI 3.x or Swagger 2.0
 document declares, JSON or YAML: one `operation` per operation, one `schema` per
-named schema with a `property` for each property it declares, and one
-`security-scheme` per security scheme. The
+named schema with a `property` for each property it declares (or a `value` for
+each value an enum allows), one `parameter`, `request-body` or `response` per
+shared one, and one `security-scheme` per security scheme. The
 [`api`](../../renderers/api/README.md) renderer lists them, each with a
 signature that reads like a declaration in code.
 
@@ -20,10 +21,17 @@ signature that reads like a declaration in code.
 ```
 
 - `inputs.document`: the document's path. Explore proposes one projection per
-  document it finds: a file named `openapi` or `swagger` (`.json`, `.yaml`,
-  `.yml`), or any JSON or YAML file whose top level declares `openapi: 3.x` or
+  API it finds: a file named `openapi` or `swagger` (`.json`, `.yaml`, `.yml`),
+  or any JSON or YAML file whose top level declares `openapi: 3.x` or
   `swagger: "2.0"`, outside tests, fixtures, examples, vendored code and
-  scaffolding templates.
+  scaffolding templates. Documents with the same title and operations (each
+  method and path, under its base path) are one API, such as a Swagger 2.0
+  source and the OpenAPI 3 document generated from it: explore proposes the
+  source (Swagger 2.0 first, then one outside generated or build output, then
+  the shorter path) and names the others in `basis.sameApi`. A document whose
+  path items are `$ref`s, which explore doesn't follow, is proposed on its own.
+- `inputs.extensions`: the `x-` extensions to keep as attributes, each a name
+  (`x-permission`) or a prefix ending in `*` (`x-acme-*`); none by default.
 
 ## How the document is read
 
@@ -32,13 +40,20 @@ it is quick and works on every revision. The input is also the projection's
 [scope](../../../docs/runner/execution.md#scopes), so a commit that doesn't
 touch the document reuses its extraction.
 
-- JSON is parsed by the Engine, YAML by the SDK's `parse_yaml` (YAML 1.2's core
+- JSON is parsed with every number as it is written: unlike the Engine's reader,
+  which holds numbers to JavaScript's safe-integer range, it reads an `int64`
+  bound such as `9223372036854775807` exactly, and keeps an integer past 64 bits
+  as its digits. YAML is parsed by the SDK's `parse_yaml` (YAML 1.2's core
   schema, so YAML's unquoted `swagger: 2.0` reads as Swagger 2.0).
-- Local `$ref`s (`#/components/parameters/limit`, `#/responses/NotFound`, a path
-  item in `#/components/pathItems`) are followed for parameters, request bodies,
-  responses, path items and security schemes, up to 16 in a chain. A `$ref` to a
-  schema is not followed: it reads as the schema's name, `Pet`, so a change to a
-  shared schema shows once, on that schema, not on every operation that uses it.
+- A local `$ref` to a schema or to a shared parameter, request body or response
+  is not followed: it reads as its name, `Pet` or `NotFound`, so a change to it
+  shows once, on its own declaration, not on every operation (or other shared
+  declaration) that uses it. In Swagger 2.0 an operation whose own `produces` or
+  `consumes` differ from the document's writes them after a shared response or
+  body it uses, `404: NotFound (application/xml)`, as the shared one is written
+  with the document's. Other local `$ref`s (a path item in
+  `#/components/pathItems`, a security scheme) are followed, up to 16 in a
+  chain.
 - A `$ref` to another file (`common.yaml#/components/schemas/Error`) reads as
   the name it points at and isn't followed; a diagnostic names it, as it does a
   local `$ref` that points at nothing.
@@ -57,7 +72,7 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
   is its `operationId`, its parameters and request body, then its responses:
 
   ```text
-  listPets(query limit?: integer($int32, minimum: 1, maximum: 100) = 20) → 200: Pet[], default: Error
+  listPets(query limit?: integer(minimum: 1, maximum: 100) = 20) → 200: Pet[], default: Error
   ```
 
   Parameters are listed by location (path, in the order the path names them,
@@ -69,33 +84,58 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
   Responses are listed by status code, ranges (`5XX`) then `default` after
   numbers, each with its content's type. `deprecated` precedes a deprecated
   operation or parameter. Data: `signature`, `method`, `path`, `operationId`,
-  `tags` and `security`, the requirements it is under (its own, else the
-  document's), each alternative its schemes joined with `+` and `anonymous` for
-  an empty one.
+  `tags` and `attributes` (see below).
 
 - `webhook`: an OpenAPI 3.1 webhook, as an operation, identified by its name and
   method, `webhook:newPet POST`, with `webhook` in place of `path`.
 - `schema`: identified by its name, `schema:Pet`. An object schema with
   properties reads `object`, with its constraints, what additional properties it
   allows and the schemas it extends, those its `allOf` references
-  (`object extends Pet`), and contains its properties. Any other schema is its
-  type expression: `"available" | "pending" | "sold"`, `Cat | Dog`, `Pet[]`. A
-  discriminator is written after it: `discriminated by petType`.
+  (`object extends Pet`), and contains its properties. An enum schema (one with
+  `enum` and no properties) reads `enum` and the type of its values,
+  `enum(string)` or `enum(string | null)`, and contains its values. Any other
+  schema is its type expression: `Cat | Dog`, `Pet[]`. A discriminator is
+  written after it: `discriminated by petType`.
 - `property`: identified by its schema's ID, a space and its name,
   `schema:Pet id`, so a schema's properties follow it. Its signature is a
-  member, `readonly id: integer($int64)`, `tag?: string`,
-  `indoor?: boolean = true`. The properties of an `allOf`'s inline members are
-  the schema's own; a referenced member's are that schema's.
+  member, `readonly id: integer`, `tag?: string`, `indoor?: boolean = true`. The
+  properties of an `allOf`'s inline members are the schema's own; a referenced
+  member's are that schema's.
+- `value`: a value an enum schema allows, identified by its schema's ID, a space
+  and the value as JSON, `schema:Status "sold"`, so an enum's values follow it,
+  each once in the order the enum lists them. Its label is the value (a string
+  unquoted) and its signature the value as JSON, `"sold"`. A value added to or
+  removed from an enum is an added or removed row, and the enum itself is
+  unchanged.
+- `parameter`, `request-body` and `response`: a shared one
+  (`components.parameters`, `components.requestBodies`, `components.responses`,
+  or Swagger's top-level `parameters` and `responses`), identified by its kind
+  and name, `parameter:limit`, `response:NotFound`. Its signature is the
+  parameter as an operation would list it
+  (`query limit?: integer(minimum: 1) = 20`), or the body's or response's type.
 - `security-scheme`: identified by its name, `security:petstore_auth`; its
   signature is its type and how it is used: `apiKey in header X-API-Key`,
   `http bearer (JWT)`, `oauth2 implicit(read:pets, write:pets)`.
 
+A declaration's `data.attributes` are what its contract says beside its
+signature, each a `name` and a `value`, in order: an operation's `security`, the
+requirements it is under (its own, else the document's), its alternatives joined
+with `|`, each its schemes joined with `+` and `anonymous` for an empty one; the
+`x-` extensions `inputs.extensions` keeps, each its value as text (a string as
+itself unless it would read as JSON, `"true"`, which is quoted; anything else as
+JSON); then its types' `format` and `pattern`, marked `quiet` (named for where
+they are: a parameter by its location and name, `header X-Request-ID format`, a
+body member, `body.file format`, a media type when there are several,
+`body.text/plain pattern`, a composition member, `oneOf[1] pattern`, or
+`not pattern`), which the api renderer draws muted so a changed pattern doesn't
+outweigh its row.
+
 Types are written as type expressions: a reference is the schema's name;
-`format` and validation keywords follow the type,
-`string($uuid, maxLength: 36)`; an array is its item type and `[]`; an enum or
-`const` its literals joined with `|`; `oneOf` a union, `allOf` an intersection
-(`&`) and `anyOf` `anyOf(Cat, Dog)`; `nullable`, `x-nullable` and a `null` type
-or alternative add `| null`; an inline object is its members,
+validation keywords follow the type, `string(maxLength: 36)` (`format` and
+`pattern` are quiet attributes); an array is its item type and `[]`; an inline
+enum or `const` its literals joined with `|`; `oneOf` a union, `allOf` an
+intersection (`&`) and `anyOf` `anyOf(Cat, Dog)`; `nullable`, `x-nullable` and a
+`null` type or alternative add `| null`; an inline object is its members,
 `{ id: integer, tag?: string }` (`{…}` beyond three levels), and a map
 `{[key: string]: Pet}`.
 
@@ -105,12 +145,12 @@ limitations.
 
 ## What it leaves out
 
-Summaries, descriptions, examples and extensions (`x-*`) aren't extracted, so
-editing documentation changes nothing. Neither are servers, callbacks, links,
-response headers and parameter serialization (`style`, `explode`). Declarations
-carry no `data.contract`, so the
-[`api-compatibility`](../../comparators/api-compatibility/README.md) comparator
-doesn't classify their changes.
+Summaries, descriptions, examples and extensions (`x-*`) other than those
+`inputs.extensions` keeps aren't extracted, so editing documentation changes
+nothing. Neither are servers, callbacks, links, response headers and parameter
+serialization (`style`, `explode`). Declarations carry no `data.contract`, so
+the [`api-compatibility`](../../comparators/api-compatibility/README.md)
+comparator doesn't classify their changes.
 
 ## Tests
 

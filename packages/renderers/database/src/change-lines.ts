@@ -18,9 +18,10 @@ export const both = (row: EntityChange<Entity>) => row.before !== undefined && r
 
 /** Changed `data` fields other than those already said, by name, as one line. */
 function otherFields(before: Entity, after: Entity, said: readonly string[]): ChangeLine[] {
+  // The entity's own label, kind and confidence aren't fields here; a `data` field of one of those names is.
   const keys = fieldChanges(before, after)
+    .filter(change => change.source === 'data' && !said.includes(change.key))
     .map(change => change.key)
-    .filter(key => !['label', 'kind', 'confidence', ...said].includes(key))
   return keys.length ? [{key: 'fields', word: `${keys.join(', ')} changed`}] : []
 }
 

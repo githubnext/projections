@@ -28,13 +28,13 @@ pub struct Explore {
     /// With --sweep, the projections to try [default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates]
     #[arg(short = 'p', long = "projection", value_name = "ID", requires = "sweep")]
     pub projections: Vec<String>,
-    /// With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the swept changes touched most
+    /// With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the window's changes touched most
     #[arg(long, requires = "sweep", conflicts_with = "projections")]
     pub all: bool,
-    /// The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100)
+    /// The recent changes to sweep: the current branch's last first-parent commits, each merge or squash one change (1-100). Each projection sweeps those of them that touch the files it reads
     #[arg(long, value_name = "N", default_value_t = crate::sweep::DEFAULT_LAST as u16, value_parser = clap::value_parser!(u16).range(1..=100))]
     pub last: u16,
-    /// Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 changes may span only hours
+    /// Sample each projection's --last changes from every change since this date (2026-11-01) or duration (30d, 2w, 3m) that touches the files it reads, spread evenly across them, not just the latest ones: for a busy repository, whose last 100 changes may span only hours
     #[arg(long, value_name = "DATE|DURATION", requires = "sweep")]
     pub since: Option<String>,
     /// Extractor processes to run at once
@@ -119,13 +119,24 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut notes = Vec::new();
     if args.bookmarks > 0 {
         // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
-        let sweep::Adopting {
-            changes,
-            notes: said,
-            span,
-        } = sweep::adopt_changes(&runner, &root, args.last, args.since.as_deref())?;
-        notes.extend(said);
+        let (definitions, _) = runner.discover_all("working-tree")?;
+        let adopting = sweep::adopt_changes(
+            &runner,
+            &root,
+            args.last,
+            args.since.as_deref(),
+            &args.projections,
+            &candidates,
+            &definitions,
+        )?;
+        let changes = adopting.changes.clone();
+        notes.extend(adopting.notes.iter().cloned());
         notes.extend(sweep::history_note(&changes));
+        // A candidate no change touched has nothing to sweep, whether or not another does.
+        let untouched = |id: &str| adopting.sampling.samples.get(id).is_some_and(|sample| sample.touching == 0);
+        for id in args.projections.iter().filter(|id| untouched(id)) {
+            notes.push(format!("{id} has no bookmarks: none of {} touched its files", adopting.pool));
+        }
         if !changes.is_empty() {
             let trial = Runner::new(root.clone(), args.trust).with_trials(explore::trials(&candidates))?;
             install_cancellation(&trial)?;
@@ -133,7 +144,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let cells = std::sync::Mutex::new(Vec::new());
             let cache = sweep::Cache::default();
             let results = sweep::results::latest(&runner);
-            let progress = SweepProgress::new(changes.len());
+            let progress = SweepProgress::new(&changes, Some(&adopting.sampling));
             let swept = sweep::run(
                 &trial,
                 sweep::Request {
@@ -143,6 +154,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     concurrency: sweep::DEFAULT_CONCURRENCY,
                     stop_on_timeouts: false,
                     reuse: results.as_ref(),
+                    sampling: Some(&adopting.sampling),
                 },
                 &|row| rows.lock().unwrap().push(row),
                 &|cell| {
@@ -182,12 +194,16 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             }
             for row in rows.into_inner().unwrap() {
                 let id = row["projection"].as_str().unwrap_or_default();
+                if untouched(id) {
+                    continue;
+                }
                 if row["status"] != "ready" {
                     notes.push(format!("{id} has no bookmarks: {}", row["error"].as_str().unwrap_or_default()));
                     continue;
                 }
                 let found = onboard::bookmarks::highlights(id, &changes, &cells, usize::from(args.bookmarks));
                 let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
+                let span = adopting.span(id);
                 if found.found.is_empty() && !found.skipped.is_empty() {
                     notes.push(format!("{id} has no bookmarks: every change it showed was too large to read"));
                 } else if found.found.is_empty() && !mine.is_empty() && mine.iter().all(|cell| cell["status"] == "failed") {
@@ -212,6 +228,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
     let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    notes.extend(onboard::bookmarks::warn_if_ignored(&runner, &root, &result, args.json));
     result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
     if !skipped.is_empty() {
         let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();
@@ -261,15 +278,16 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         .as_deref()
         .map(|since| sweep::Window::resolve(&runner, root, since))
         .transpose()?;
-    let changes = sweep::changes(&runner, root, last, window.as_ref())?;
+    // Each projection samples its changes from those of the window that touch what it reads.
+    let pool = sweep::sample::pool(&runner, root, last, window.as_ref())?;
     // A shallow clone's missing history, then how sparsely a window was swept.
     let mut notes: Vec<String> = match &window {
-        None => sweep::shallow_note(&runner, root, changes.len(), last),
+        None => sweep::shallow_note(&runner, root, pool.commits.len(), last),
         Some(_) => sweep::shallow_window_note(&runner, root),
     }
     .into_iter()
     .collect();
-    if changes.is_empty() {
+    if pool.commits.is_empty() {
         bail!(
             "{}",
             notes.pop().unwrap_or_else(|| match &args.since {
@@ -278,33 +296,34 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             })
         );
     }
-    notes.extend(sweep::history_note(&changes));
-    notes.extend(
-        window
-            .as_ref()
-            .and_then(|window| sweep::window_note(&runner, root, window, changes.len())),
-    );
-    // Of each extractor's per-project candidates, those the changes touched most, ranked by Git alone.
+    // Of each extractor's per-project candidates, those the window's changes touched most, ranked by Git alone.
     let capped = if requested || args.all {
         crate::explore::cap::Capped::default()
     } else {
-        crate::explore::cap::select(&candidates, &crate::explore::cap::changed_files(&runner, root, &changes)?)
+        crate::explore::cap::select(&candidates, &pool.project_files())
     };
     projections.retain(|id| !capped.ids().contains(&id.as_str()));
-    notes.extend(capped.note(changes.len()));
+    let (definitions, _) = runner.discover_all("working-tree")?;
+    let touched = sweep::sample::touching(&pool, &projections, &candidates, &definitions);
+    let sampling = sweep::sample::Sampling::new(&pool, &touched, last);
+    let changes = sweep::sample::changes(&runner, root, &pool, &sampling)?;
+    notes.extend(sweep::history_note(&changes));
+    notes.extend(window.as_ref().map(|window| sweep::window_note(window, &pool, last)));
+    notes.extend(capped.note(pool.commits.len()));
     for note in &notes {
         eprintln!("projections: note: {note}");
     }
     let head = runner.resolve(root, "HEAD").ok();
-    if let Err(error) = sweep::record(&runner, &sweep::Range::new(last, window.clone(), head, &changes)) {
+    if let Err(error) = sweep::record(&runner, &sweep::Range::new(last, window.clone(), head, &changes, Some(&sampling))) {
         eprintln!("projections: warning: {error:#}");
     }
     let cache = sweep::Cache::default();
-    let progress = SweepProgress::new(changes.len());
+    let progress = SweepProgress::new(&changes, Some(&sampling));
+    let bot_changes = changes.iter().filter(|change| change.bot).count();
     let lines = sweep::Lines::start(
         args.json_lines,
-        json!({"changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
-            "notSwept": capped.not_swept, "notes": notes}),
+        json!({"changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(), "window": sampling.window,
+            "botChanges": bot_changes, "notSwept": capped.not_swept, "notes": notes}),
         capped.touched.clone(),
         runner.cancel.clone(),
     );
@@ -319,8 +338,10 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             concurrency: usize::from(args.concurrency),
             reuse: None,
             stop_on_timeouts: true,
+            sampling: Some(&sampling),
         },
         &|row| {
+            let row = sampling.annotate(row);
             // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
             if crate::signals::received_code().is_none() {
                 lines.row(&row);
@@ -360,12 +381,13 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     let json_output = args.json || args.json_lines;
     if json_output {
         // Rows best signal first, each ready one with its signal.
-        let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>())
+        let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>(), Some(sampling.window))
             .into_iter()
             .map(|(row, tally)| sweep::signalled(row, tally, &capped.touched))
             .collect();
         let document = json!({"format": "projections.sweep", "version": 0,
-            "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
+            "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(), "window": sampling.window,
+            "botChanges": bot_changes,
             "projections": rows, "notSwept": capped.not_swept, "cells": cells, "notes": notes});
         if args.json_lines {
             lines.summary(document)?;
@@ -373,8 +395,10 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             output(&document, None, 32 * 1024 * 1024)?;
         }
     } else {
-        io::stdout().lock().write_all(sweep::text(&changes, &rows, &cells).as_bytes())?;
-        io::stdout().lock().write_all(capped.text(changes.len()).as_bytes())?;
+        io::stdout()
+            .lock()
+            .write_all(sweep::text(&changes, &rows, &cells, Some(sampling.window)).as_bytes())?;
+        io::stdout().lock().write_all(capped.text(sampling.window).as_bytes())?;
         println!("\nSee and tune them on these changes: projections explore. Keep the useful ones: projections adopt <id>...");
     }
     // The text already said why; JSON output says it on stderr.

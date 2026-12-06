@@ -4,6 +4,12 @@ import type {Entity} from '@githubnext/projections-schemas'
 export interface FieldChange {
   /** `label`, `kind`, `confidence` or a `data` field's name. */
   key: string
+  /**
+   * Whose field it is: the entity's own (`label`, `kind`, `confidence`) or one of its `data` fields. A `data` field may
+   * share an entity field's name (`data.label`), so read `source` with `key` to tell a renamed entity from a changed
+   * field.
+   */
+  source: 'entity' | 'data'
   /** The field's value in Before; `undefined` when that version lacks the `data` field. */
   before: unknown
   /** The field's value in After; `undefined` when that version lacks the `data` field. */
@@ -25,29 +31,38 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return [...keys].every(key => sameValue(left[key], right[key]))
 }
 
+const entityFields = ['label', 'kind', 'confidence'] as const
+
 /**
  * What differs between two versions of an entity: its label, kind and
- * confidence, then each `data` field (by name, so the order is stable). Pass
- * `fields` to compare only those `data` fields, in that order.
+ * confidence, then each `data` field (by name, so the order is stable), each
+ * with its `source`. Pass `fields` to compare only those, in that order: the
+ * entity's own fields by name, the rest `data` fields. Pass `data` instead to
+ * compare only those `data` fields, whatever their names, so a `data.label`
+ * is never read as the entity's label.
  */
 export function fieldChanges(
   before: Entity | undefined,
   after: Entity | undefined,
-  options: {fields?: readonly string[]} = {},
+  options: {fields?: readonly string[]; data?: readonly string[]} = {},
 ): FieldChange[] {
   if (!before || !after) return []
   const changes: FieldChange[] = []
-  for (const key of ['label', 'kind', 'confidence'] as const) {
-    if (options.fields && !options.fields.includes(key)) continue
-    if (!sameValue(before[key], after[key])) changes.push({key, before: before[key], after: after[key]})
+  if (!options.data) {
+    for (const key of entityFields) {
+      if (options.fields && !options.fields.includes(key)) continue
+      if (!sameValue(before[key], after[key])) changes.push({key, source: 'entity', before: before[key], after: after[key]})
+    }
   }
-  const keys = options.fields
-    ? options.fields.filter(key => !['label', 'kind', 'confidence'].includes(key))
-    : [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()
+  const keys =
+    options.data ??
+    (options.fields
+      ? options.fields.filter(key => !(entityFields as readonly string[]).includes(key))
+      : [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted())
   for (const key of keys) {
     const a = before.data?.[key],
       b = after.data?.[key]
-    if (!sameValue(a, b)) changes.push({key, before: a, after: b})
+    if (!sameValue(a, b)) changes.push({key, source: 'data', before: a, after: b})
   }
   return changes
 }

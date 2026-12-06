@@ -2,7 +2,7 @@
 import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import type {GraphTransition} from '../../graph-transition.js'
-import {contentStart, openingZoom, type ContentBox, type ScrollStart} from '../../zoom.js'
+import {busiestWindow, contentStart, openingZoom, type ContentBox, type ScrollStart} from '../../zoom.js'
 import {useBorderWidths} from '../border.js'
 import {useFitScale} from '../fit.js'
 import {useCoveredPadding, useScrolledPadding} from '../covered-padding.js'
@@ -250,31 +250,6 @@ function focusOpening({
 
 /** Room left between a view's edge and a card it no longer cuts, content units. */
 const edgeMargin = 8
-
-/**
- * The top left corner, content units, of a window of `size` that holds the most of `cards` whole: each card's corner
- * (less a margin) is a candidate on each axis. Of equally full ones, the first along the layers, then across them.
- */
-function busiestWindow(
-  cards: readonly ContentBox[],
-  size: {width: number; height: number},
-  orientation: 'vertical' | 'horizontal',
-): {x: number; y: number} {
-  const xs = [...new Set(cards.map(card => card.x - edgeMargin))],
-    ys = [...new Set(cards.map(card => card.y - edgeMargin))]
-  let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, count: -1}
-  const earlier = (x: number, y: number) =>
-    orientation === 'vertical' ? y < best.y || (y === best.y && x < best.x) : x < best.x || (x === best.x && y < best.y)
-  for (const x of xs) {
-    for (const y of ys) {
-      const count = cards.filter(
-        card => card.x >= x && card.y >= y && card.x + card.width <= x + size.width && card.y + card.height <= y + size.height,
-      ).length
-      if (count > best.count || (count === best.count && earlier(x, y))) best = {x, y, count}
-    }
-  }
-  return best
-}
 
 /**
  * A start moved from `opening` so that no card in `area.drawn` straddles an edge of the view, where it can: on each axis,

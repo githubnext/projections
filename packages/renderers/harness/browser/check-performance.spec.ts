@@ -53,7 +53,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'large/dependencies': {
     'neutral-endpoints':
       "A package's \"+N dependents\" note counts the dependents whose edges aren't drawn, which differ between the revisions, so at Before lib-17 shows a note Before alone doesn't (as for graph/npm-bundler-migration in checks.spec.ts).",
-    'opens-fitted': 'At 390 px, side by side at Before opens at the 8 px floor scrolled away from the start of its content.',
   },
 }
 

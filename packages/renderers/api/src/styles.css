@@ -229,6 +229,15 @@ del.api-attribute-change .api-attribute-value,
   display: inline-block;
   max-width: 100%;
   text-indent: 0;
+  /*
+   * A part that wraps inside sits on its first line and grows down, as text does: on its last line it would grow up past
+   * the signature's first line, which the label trims to its capitals, so its row wouldn't grow with it. The last part
+   * keeps its last line on the signature's, past which the label trims its end.
+   */
+  baseline-source: first;
+}
+.api-part:not(:has(~ .api-part)) {
+  baseline-source: last;
 }
 .api-signature + .api-signature {
   margin-top: calc(var(--projections-space-1) / 2);

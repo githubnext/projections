@@ -33,11 +33,7 @@ export async function collectNest(context: ExtractorContext): Promise<Extraction
   selectTypeScript(loadTypeScript(context.toolchain, startDirectory(context.toolchain, path.posix.dirname(hint)), 'nestjs-di').ts)
   const configuredTsconfig = optionalString(context, 'tsconfig')
   const tsconfig = configuredTsconfig ? await sourcePath(context, configuredTsconfig) : undefined
-  const {
-    file: moduleFile,
-    name: moduleName,
-    entry,
-  } = await rootModule(context, directory => compilerOptions(root, tsconfig, directory))
+  const {file: moduleFile, name: moduleName, entry} = await rootModule(context, directory => compilerOptions(root, tsconfig, directory))
   const project = path.dirname(nearest(root, path.dirname(moduleFile), 'package.json') ?? path.join(root, 'package.json'))
   const relativeProject = slash(path.relative(root, project)) || '.'
   const start = startDirectory(context.toolchain, relativeProject)

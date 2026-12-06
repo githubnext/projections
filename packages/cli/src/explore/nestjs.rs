@@ -73,7 +73,7 @@ fn package<'a>(files: &[String], entry: &'a str) -> &'a str {
 }
 
 /// Why the application, bootstrapped from `entry` in the package at `directory`, runs as native ES modules, which the
-/// extractor can't load: it loads applications as CommonJS.
+/// extractor doesn't support: it loads applications as CommonJS, and ES-module-only code then fails to load.
 fn native_module(project: &Path, directory: &str, entry: &str) -> Option<Value> {
     let reason = if entry.ends_with(".mts") {
         format!("{entry} is an .mts file")
@@ -91,7 +91,7 @@ fn native_module(project: &Path, directory: &str, entry: &str) -> Option<Value> 
         format!("{manifest} sets \"type\": \"module\"")
     };
     Some(json!({"kind": "configuration", "message": format!(
-        "the application runs as native ES modules ({reason}), which nestjs-di can't load: it loads applications only as CommonJS (see {}docs/builtins/extractors/nestjs-di.md#limitations). Build it as CommonJS, or export its graph and set inputs.snapshot",
+        "the application runs as native ES modules ({reason}), which nestjs-di doesn't support: it loads applications as CommonJS, so code only an ES module accepts (import.meta, top-level await) fails to load (see {}docs/builtins/extractors/nestjs-di.md#limitations). Build it as CommonJS, or export its graph and set inputs.snapshot",
         crate::docs::DOCS_BASE)}))
 }
 
@@ -250,15 +250,23 @@ mod tests {
         write("package.json", r#"{"name": "repo", "private": true}"#);
         write("package-lock.json", "{}");
         write("server/package.json", r#"{"name": "server", "type": "module"}"#);
-        write("server/node_modules/typescript/package.json", r#"{"name": "typescript", "version": "5.9.3"}"#);
+        write(
+            "server/node_modules/typescript/package.json",
+            r#"{"name": "typescript", "version": "5.9.3"}"#,
+        );
         write(
             "server/node_modules/@nestjs/core/package.json",
             r#"{"name": "@nestjs/core", "version": "11.0.0"}"#,
         );
         write("server/src/main.ts", "NestFactory.create(AppModule)");
-        let files: Vec<String> = ["package.json", "server/package.json", "server/src/main.ts", "server/src/app.module.ts"]
-            .map(str::to_owned)
-            .into();
+        let files: Vec<String> = [
+            "package.json",
+            "server/package.json",
+            "server/src/main.ts",
+            "server/src/app.module.ts",
+        ]
+        .map(str::to_owned)
+        .into();
         let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[3])];
         let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
         let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
@@ -276,12 +284,23 @@ mod tests {
                 .is_empty()
         );
         write("server/src/main.mts", "NestFactory.create(AppModule)");
-        let files: Vec<String> = ["package.json", "server/package.json", "server/src/main.mts", "server/src/app.module.ts"]
-            .map(str::to_owned)
-            .into();
+        let files: Vec<String> = [
+            "package.json",
+            "server/package.json",
+            "server/src/main.mts",
+            "server/src/app.module.ts",
+        ]
+        .map(str::to_owned)
+        .into();
         let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[3])];
         let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
         let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
-        assert!(needs[0]["message"].as_str().unwrap().contains("server/src/main.mts is an .mts file"), "{needs:?}");
+        assert!(
+            needs[0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("server/src/main.mts is an .mts file"),
+            "{needs:?}"
+        );
     }
 }

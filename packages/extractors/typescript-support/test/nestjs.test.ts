@@ -242,11 +242,22 @@ export class StandaloneModule {}
 
 test('the bootstrap file imports the root module through a tsconfig paths or baseUrl alias with a .js specifier', async t => {
   const tsconfig = (compilerOptions: Record<string, unknown>) =>
-    JSON.stringify({compilerOptions: {module: 'commonjs', target: 'ES2021', experimentalDecorators: true, emitDecoratorMetadata: true, ...compilerOptions}})
+    JSON.stringify({
+      compilerOptions: {
+        module: 'commonjs',
+        target: 'ES2021',
+        experimentalDecorators: true,
+        emitDecoratorMetadata: true,
+        ...compilerOptions,
+      },
+    })
   const main = (specifier: string) =>
     `import { NestFactory } from '@nestjs/core';\nimport { AppModule } from '${specifier}';\nvoid NestFactory.create(AppModule);\n`
   const paths = await revision(t, {
-    files: {'tsconfig.json': tsconfig({paths: {'@app/*': ['./src/*']}}), 'src/main.ts': main('@app/app.module.js')},
+    files: {
+      'tsconfig.json': tsconfig({module: 'nodenext', moduleResolution: 'nodenext', paths: {'@app/*': ['./src/*']}}),
+      'src/main.ts': main('@app/app.module.js'),
+    },
   })
   const aliased = await collect(paths)
   assert.equal(aliased.metadata?.rootModule, 'AppModule')
@@ -275,9 +286,22 @@ export class AppModule {}
 })
 
 test('an application that runs as native ES modules says it is not supported', async t => {
-  const root = await revision(t, {files: {'package.json': JSON.stringify({name: 'esm-fixture', private: true, type: 'module'})}})
+  // Code only an ES module accepts (import.meta) makes Node run the module, transpiled to CommonJS, as one.
+  const root = await revision(t, {
+    files: {
+      'package.json': JSON.stringify({name: 'esm-fixture', private: true, type: 'module'}),
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.module.js';
+import { OrdersModule } from './orders/orders.module.js';
+export const here = import.meta.url;
+@Module({ imports: [ConfigModule, OrdersModule] })
+export class AppModule {}
+`,
+    },
+  })
   const result = await runHelper('nestjs-di', request(root), await checkout())
   assert.equal(result.status, 1)
+  assert.match(result.stderr, /exports is not defined in ES module scope/u)
   assert.match(result.stderr, /package\.json sets "type": "module", so Node runs it as a native ES module/u)
   assert.match(result.stderr, /docs\/builtins\/extractors\/nestjs-di\.md#limitations/u)
 })

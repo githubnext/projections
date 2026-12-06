@@ -29,17 +29,25 @@ export interface Application {
   include: string
 }
 
-/** Why Node runs `file` as a native ES module: an `.mts` file, or one in a package whose `package.json` sets `"type": "module"`. */
-function nativeModule(root: string, file: string): string | undefined {
-  if (file.endsWith('.mts')) return 'it is an .mts file'
+/**
+ * How Node runs `file`: as a native ES module (an `.mts` file, or one in a package whose `package.json` sets
+ * `"type": "module"`), as CommonJS, or unknown when that `package.json` can't be read.
+ */
+type Format = {kind: 'module'; reason: string} | {kind: 'commonjs'} | {kind: 'unread'; problem: string}
+function moduleFormat(root: string, file: string): Format {
+  if (file.endsWith('.mts')) return {kind: 'module', reason: 'it is an .mts file'}
   const manifest = nearest(root, path.dirname(file), 'package.json')
-  if (!manifest) return undefined
+  if (!manifest) return {kind: 'commonjs'}
+  const relative = slash(path.relative(root, manifest))
+  let parsed: unknown
   try {
-    const type = (JSON.parse(withoutBom(readFileSync(manifest, 'utf8'))) as {type?: unknown}).type
-    return type === 'module' ? `${slash(path.relative(root, manifest))} sets "type": "module"` : undefined
-  } catch {
-    return undefined
+    parsed = JSON.parse(withoutBom(readFileSync(manifest, 'utf8')))
+  } catch (error) {
+    return {kind: 'unread', problem: `${relative} cannot be read: ${describe(error)}`}
   }
+  return typeof parsed === 'object' && parsed !== null && 'type' in parsed && parsed.type === 'module'
+    ? {kind: 'module', reason: `${relative} sets "type": "module"`}
+    : {kind: 'commonjs'}
 }
 
 /** Loads the root module, composes it in preview mode with the repository's `@nestjs/core`, and reads its container. */
@@ -51,15 +59,16 @@ export async function composeApplication({root, core, moduleFile, moduleName, en
     exported = createRequire(moduleFile)(moduleFile) as Record<string, unknown>
   } catch (error) {
     const relative = slash(path.relative(root, moduleFile))
-    const esm = nativeModule(root, moduleFile)
-    if (esm) {
+    const format = moduleFormat(root, moduleFile)
+    if (format.kind === 'module') {
       throw new Error(
-        `nestjs-di cannot load ${relative}: ${esm}, so Node runs it as a native ES module, and nestjs-di loads applications only as CommonJS (${describe(error)}). ` +
-          `Native ES module applications are not supported; see ${LIMITATIONS}`,
+        `nestjs-di cannot load ${relative}: ${format.reason}, so Node runs it as a native ES module, and nestjs-di loads applications only as CommonJS (${describe(error)}). ` +
+          `Applications that run as native ES modules are not supported; see ${LIMITATIONS}`,
         {cause: error},
       )
     }
-    throw new Error(`Cannot load the root module ${relative}: ${describe(error)}`, {cause: error})
+    const unread = format.kind === 'unread' ? ` (${format.problem})` : ''
+    throw new Error(`Cannot load the root module ${relative}: ${describe(error)}${unread}`, {cause: error})
   }
   const rootClass = exported[moduleName]
   if (typeof rootClass !== 'function') {

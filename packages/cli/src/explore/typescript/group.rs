@@ -7,6 +7,9 @@ use std::collections::BTreeSet;
 use super::super::{EXAMPLES, candidate};
 use super::{EXTRACTOR, timeout};
 
+/// The most sources (the files their tsconfigs include) the packages of one grouped proposal may have together.
+const MOST_GROUPED_SOURCES: usize = 1_000;
+
 /// A package's proposal, with what grouping it with others needs: its package's name, its entry points' sources
 /// (subpath and file) and how many sources its tsconfig includes.
 pub(super) struct Proposed {
@@ -19,7 +22,8 @@ pub(super) struct Proposed {
 /// The packages' proposals, those that can share one picture as one proposal: the extractor reads several packages at
 /// once (`inputs.tsconfigs`, with one subpath map per package in `inputs.entrypoints` when any needs entry points), so
 /// a monorepo's packages are one extraction per revision rather than one each. A package that is adopted, needs
-/// configuration first, has no entry points to name, or shares another's name keeps its own proposal.
+/// configuration first, has no entry points to name, or shares another's name keeps its own proposal, and so does every
+/// package when together they are too large one program (more than [`MOST_GROUPED_SOURCES`] sources).
 pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
     let mut names = BTreeSet::new();
     let grouped: Vec<bool> = proposed
@@ -33,7 +37,15 @@ pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
             item.proposal["adopted"].is_null() && configured && !item.entries.is_empty() && names.insert(item.name.clone())
         })
         .collect();
-    if grouped.iter().filter(|grouped| **grouped).count() < 2 {
+    // Read together, the packages are one program: past a size, it outgrows a machine's memory and the time an
+    // extraction has, though each package alone extracts, so each keeps its own proposal.
+    let sources: usize = proposed
+        .iter()
+        .zip(&grouped)
+        .filter(|(_, grouped)| **grouped)
+        .map(|(item, _)| item.sources)
+        .sum();
+    if grouped.iter().filter(|grouped| **grouped).count() < 2 || sources > MOST_GROUPED_SOURCES {
         return proposed.into_iter().map(|item| item.proposal).collect();
     }
     let (members, rest): (Vec<_>, Vec<_>) = proposed.into_iter().zip(grouped).partition(|(_, grouped)| *grouped);
@@ -198,6 +210,32 @@ mod tests {
             );
             assert_eq!(found[2]["adopted"], "plain");
         }
+    }
+
+    #[test]
+    fn packages_too_large_to_read_together_keep_their_own_proposals() {
+        let proposed = |sources: &[usize]| -> Vec<Proposed> {
+            sources
+                .iter()
+                .enumerate()
+                .map(|(index, sources)| Proposed {
+                    proposal: json!({
+                        "id": format!("{EXTRACTOR}-p{index}"),
+                        "adopted": null,
+                        "needs": [],
+                        "basis": {"file": format!("p{index}/package.json"), "project": format!("p{index}")},
+                        "definition": {"inputs": {"tsconfig": format!("p{index}/tsconfig.json")}},
+                    }),
+                    name: format!("p{index}"),
+                    entries: vec![(".".to_owned(), format!("p{index}/index.ts"))],
+                    sources: *sources,
+                })
+                .collect()
+        };
+        assert_eq!(group(&descriptor(), proposed(&[400, 600])).len(), 1);
+        let found = group(&descriptor(), proposed(&[400, 601]));
+        let ids: Vec<&str> = found.iter().map(|proposal| proposal["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["typescript-public-api-p0", "typescript-public-api-p1"]);
     }
 
     #[test]

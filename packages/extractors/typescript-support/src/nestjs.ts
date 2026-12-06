@@ -31,7 +31,9 @@ export async function collectNest(context: ExtractorContext): Promise<Extraction
   // The compiler that reads the bootstrap file is the one nearest the configured sources.
   const hint = optionalString(context, 'module')?.split('#')[0] ?? optionalString(context, 'entry') ?? 'src/main.ts'
   selectTypeScript(loadTypeScript(context.toolchain, startDirectory(context.toolchain, path.posix.dirname(hint)), 'nestjs-di').ts)
-  const {file: moduleFile, name: moduleName, entry} = await rootModule(context)
+  const configuredTsconfig = optionalString(context, 'tsconfig')
+  const tsconfig = configuredTsconfig ? await sourcePath(context, configuredTsconfig) : undefined
+  const {file: moduleFile, name: moduleName, entry} = await rootModule(context, directory => compilerOptions(root, tsconfig, directory))
   const project = path.dirname(nearest(root, path.dirname(moduleFile), 'package.json') ?? path.join(root, 'package.json'))
   const relativeProject = slash(path.relative(root, project)) || '.'
   const start = startDirectory(context.toolchain, relativeProject)
@@ -48,12 +50,7 @@ export async function collectNest(context: ExtractorContext): Promise<Extraction
       `nestjs-di requires @nestjs/core ${MINIMUM_NEST.join('.')} or newer, which provides preview mode and the serialized graph; the repository has ${core.version}.`,
     )
   }
-  const configuredTsconfig = optionalString(context, 'tsconfig')
-  const options = compilerOptions(
-    root,
-    configuredTsconfig ? await sourcePath(context, configuredTsconfig) : undefined,
-    path.dirname(moduleFile),
-  )
+  const options = compilerOptions(root, tsconfig, path.dirname(moduleFile))
   const restore = installLoader(root, context.toolchain.checkout, options)
   const workingDirectory = process.cwd()
   // Configuration modules read files relative to the project, as when the application starts.

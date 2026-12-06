@@ -21,6 +21,18 @@ test('the starter renderer states change status in words, only while changes are
   await expect(payments).toHaveText('')
 })
 
+test("the starter renderer keeps a data field named label apart from the card's title", async ({page, inspector}) => {
+  const stage = await openStage(page, inspector, {scenario: 'renderer/labels', comparisonMode: 'diff'})
+  const card = (id: string) => stage.frame.locator(`[data-entity-id="${id}"]`)
+  // Its `data.label` changed; its title didn't.
+  await expect(card('action:save').locator('.pk-field .pk-value-change')).toHaveText(/Save file.*Save as/u)
+  await expect(card('action:save').locator('.pk-value-change')).toHaveCount(1)
+  // Renamed; its `data.label` stayed.
+  await expect(card('action:store').locator('.pk-value-change')).toHaveText(/Store.*Persist/u)
+  await expect(card('action:store').locator('.pk-field .pk-value-change')).toHaveCount(0)
+  await expect(card('action:store').locator('.pk-field').filter({hasText: 'label'})).toContainText('Keep')
+})
+
 test('the starter renderer lays out only what the Changes scope shows', async ({page, inspector}) => {
   // The split's changes, without the unchanged Orders service and the call to it.
   const changes = [

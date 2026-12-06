@@ -943,6 +943,160 @@ fn a_diff_opened_on_a_change_widens_to_show_what_its_edge_cuts_off() {
     );
 }
 
+/// The `refs` projection, drawn by the dependencies renderer, in `repo`, and in `output` a NuGet project before and after
+/// a package is upgraded in each of its three target frameworks, at the end of a chain of project references (one
+/// referencing the next, as a host's references its commands and they the core library), below the project's card:
+/// `before.json` and `after.json`.
+fn upgraded_behind_project_references(repo: &Path, output: &Path) {
+    fs::write(
+        repo.join(".projections/refs.json"),
+        serde_json::to_vec(&json!({"id": "refs", "renderer": "dependencies",
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let references = [
+        "Host",
+        "Commands.Management",
+        "Commands.Utility",
+        "Commands.Diagnostics",
+        "Security",
+        "Core",
+    ];
+    let chain = [
+        ("Host", "Commands.Management"),
+        ("Host", "Commands.Utility"),
+        ("Host", "Commands.Diagnostics"),
+        ("Host", "Security"),
+        ("Host", "Core"),
+        ("Commands.Management", "Security"),
+        ("Commands.Management", "Core"),
+        ("Commands.Utility", "Core"),
+        ("Commands.Diagnostics", "Core"),
+        ("Security", "Core"),
+        ("Core", "Native"),
+    ];
+    for (name, version) in [("before.json", "1.0.0"), ("after.json", "1.0.1")] {
+        let project = "project:App";
+        let mut entities = vec![json!({"id": project, "kind": "project", "label": "App"})];
+        let mut relationships = vec![];
+        let mut relate = |kind: &str, from: &str, to: &str| {
+            relationships.push(json!({"id": format!("{kind}:{from}>{to}"), "kind": kind, "from": from, "to": to}));
+        };
+        for framework in ["net9.0", "net9.0/linux-x64", "net9.0/osx-x64"] {
+            let target = format!("target:{framework}");
+            entities.push(json!({"id": target, "kind": "target-framework", "label": framework, "data": {"framework": framework}}));
+            relate("targets", project, &target);
+            let id = |name: &str| format!("library:{framework}:{name}");
+            let library = |name: &str, kind: &str, version: &str| {
+                json!({"id": id(name), "kind": kind, "label": format!("Contoso.Shell.{name}"),
+                    "data": {"version": version, "target": framework, "type": if kind == "package" { "package" } else { "project" }}})
+            };
+            entities.extend(references.iter().map(|name| library(name, "project-reference", "7.7.0")));
+            entities.push(library("Native", "package", version));
+            for direct in ["Json", "Logging"] {
+                entities.push(library(direct, "package", "8.0.0"));
+                relate("direct-dependency", &target, &id(direct));
+            }
+            for name in references.iter().chain(&["Native", "Json", "Logging"]) {
+                relate("resolved", &target, &id(name));
+            }
+            for (from, to) in chain {
+                relate("depends-on", &id(from), &id(to));
+            }
+        }
+        let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": relationships});
+        fs::write(output.join(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+    }
+}
+
+/// Whether each card (`cards`) in an image is whole from top to bottom: just beyond its fill, above and below, its
+/// border, or a band of its own (a status footer), at a quarter, half or three quarters across. A card cut off at its
+/// renderer's view meets the stage's background there instead, and one cut off at the image's top the frame's border.
+fn cards_whole_down(png: &[u8]) -> Vec<([u32; 4], bool)> {
+    let (width, height, channels, bytes) = pixels(png);
+    let at = |x: u32, y: u32| {
+        let index = (y * width + x) as usize * channels;
+        [bytes[index], bytes[index + 1], bytes[index + 2]]
+    };
+    let mut counts = std::collections::HashMap::<[u8; 3], usize>::new();
+    for y in 0..height {
+        for x in 0..width {
+            *counts.entry(at(x, y)).or_default() += 1;
+        }
+    }
+    let background = counts
+        .into_iter()
+        .max_by_key(|(colour, count)| (*count, std::cmp::Reverse(*colour)))
+        .unwrap()
+        .0;
+    cards(png)
+        .into_iter()
+        .map(|(bounds @ [left, right, top, bottom], _)| {
+            let fill = at(left, top);
+            let closed = |edge: u32, step: i64| {
+                [1, 2, 3].into_iter().any(|quarter| {
+                    let x = left + (right - left) * quarter / 4;
+                    (1..=3).any(|distance| {
+                        let y = i64::from(edge) + step * distance;
+                        (0..i64::from(height)).contains(&y) && ![fill, background].contains(&at(x, y as u32))
+                    })
+                })
+            };
+            // Filled up to the image's top edge, it is cut off at the card frame's border there.
+            (bounds, top > 3 && closed(top, -1) && closed(bottom, 1))
+        })
+        .collect()
+}
+
+/// A NuGet diff that opens on its upgraded packages at the end of chains of project references, wider than the image
+/// at its smallest readable text: with `--width`, the renderer asks for the height its content takes fitted to that
+/// width but draws the changes larger, which cut the cards below them off at the frame's foot. The image keeps the width
+/// it is given and says so, and grows to the content's height there, every card whole from top to bottom; with
+/// `--height` too, it keeps that height and says it cuts the content's top or bottom off.
+#[test]
+fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom() {
+    let Some(browser) = prerequisites("snapshot of a diff drawn taller than it asks") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    upgraded_behind_project_references(repo.path(), output.path());
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let (before, after) = (file("before.json"), file("after.json"));
+    let draw = |name: &str, size: &[&str]| {
+        let png = file(name);
+        let compare = [
+            "compare",
+            "--before-extraction",
+            &before,
+            "--after-extraction",
+            &after,
+            "-p",
+            "refs",
+            "--png",
+            &png,
+        ];
+        let drawn = cli(repo.path(), &browser, &[&compare[..], size].concat());
+        succeeded(&drawn);
+        (fs::read(&png).unwrap(), String::from_utf8_lossy(&drawn.stderr).into_owned())
+    };
+    let (png, notes) = draw("grown.png", &["--width", "1280"]);
+    let (width, height) = dimensions(&png);
+    assert!(
+        notes.contains("more than the 1280 px it is given") && !notes.contains("top or bottom"),
+        "{width}x{height} px: {notes}"
+    );
+    let cards = cards_whole_down(&png);
+    assert!(
+        cards.len() > 12 && cards.iter().all(|(_, whole)| *whole),
+        "{width}x{height} px: every card whole from top to bottom expected, found {cards:?}"
+    );
+    let (png, notes) = draw("kept.png", &["--width", "1280", "--height", "900"]);
+    assert!(dimensions(&png).1 <= 900, "{:?}", dimensions(&png));
+    assert!(notes.contains("cuts off the top or bottom"), "{notes}");
+}
+
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
 /// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
 #[test]

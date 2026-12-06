@@ -53,31 +53,151 @@ fn file_specifiers_hold_drive_paths_whichever_way_windows_spelled_them() {
 
 #[test]
 fn a_development_build_scaffolds_a_renderer_on_the_checkout_tarball() {
+    let scaffold = |repository: &Path, checkout: &Path, id: &str| {
+        init(Options {
+            root: repository.to_path_buf(),
+            id: Some(id.into()),
+            title: None,
+            extractor: Some(Extractor::Builtin("workspace-dependencies".into())),
+            renderer: Some(Renderer::Custom),
+            comparator: false,
+            definition_directory: ".github/projections".into(),
+            checkout: Some(checkout.to_path_buf()),
+            skills: Default::default(),
+        })
+        .unwrap()
+    };
+    let manifest = |repository: &Path, id: &str| -> Value {
+        serde_json::from_str(&fs::read_to_string(repository.join(format!(".github/projections/{id}/renderer/package.json"))).unwrap())
+            .unwrap()
+    };
     let repository = tempfile::tempdir().unwrap();
+    let repository = repository.path();
     let checkout = tempfile::tempdir().unwrap();
-    let report = init(Options {
-        root: repository.path().to_path_buf(),
-        id: Some("flags".into()),
-        title: None,
-        extractor: Some(Extractor::Builtin("workspace-dependencies".into())),
-        renderer: Some(Renderer::Custom),
-        comparator: false,
-        definition_directory: ".github/projections".into(),
-        checkout: Some(checkout.path().to_path_buf()),
-        skills: Default::default(),
-    })
-    .unwrap();
-    let PackageSource::Checkout { tarball, specifier } = &report.renderer_package else {
+    // Not packed yet: nothing to copy, so it refers to the checkout.
+    let report = scaffold(repository, checkout.path(), "flags");
+    let PackageSource::Checkout {
+        tarball,
+        specifier,
+        vendored,
+    } = &report.renderer_package
+    else {
         panic!("{:?}", report.renderer_package)
     };
     assert_eq!(tarball, &checkout.path().join(CHECKOUT_TARBALL));
-    let manifest: Value =
-        serde_json::from_str(&fs::read_to_string(repository.path().join(".github/projections/flags/renderer/package.json")).unwrap())
-            .unwrap();
-    assert_eq!(manifest["dependencies"][RENDERER_PACKAGE], json!(specifier));
+    assert!(!vendored);
+    assert_eq!(manifest(repository, "flags")["dependencies"][RENDERER_PACKAGE], json!(specifier));
     assert!(specifier.starts_with("file:"), "{specifier}");
     assert!(specifier.ends_with(CHECKOUT_TARBALL), "{specifier}");
-    assert!(manifest.get("overrides").is_none());
+    assert!(manifest(repository, "flags").get("overrides").is_none());
+
+    // Packed, outside the repository: the renderer package holds a copy, by a path relative to it, so it installs
+    // from any clone.
+    let packed = checkout.path().join(CHECKOUT_TARBALL);
+    fs::create_dir_all(packed.parent().unwrap()).unwrap();
+    fs::write(&packed, b"\x1f\x8b packed").unwrap();
+    let report = scaffold(repository, checkout.path(), "copied");
+    let PackageSource::Checkout { specifier, vendored, .. } = &report.renderer_package else {
+        panic!("{:?}", report.renderer_package)
+    };
+    assert!(vendored);
+    assert_eq!(specifier, "file:vendor/githubnext-projections-sdk.tgz");
+    assert_eq!(manifest(repository, "copied")["dependencies"][RENDERER_PACKAGE], json!(specifier));
+    let copy = ".github/projections/copied/renderer/vendor/githubnext-projections-sdk.tgz";
+    assert_eq!(fs::read(repository.join(copy)).unwrap(), b"\x1f\x8b packed");
+    assert!(report.created.iter().any(|path| path == copy), "{:?}", report.created);
+    let package = repository.join(".github/projections/copied/renderer");
+    assert_eq!(machine_specific_dependency(&package, repository, "copied/renderer"), None);
+
+    // A checkout the repository holds is referred to where it is.
+    let inner = repository.join("tools/projections");
+    fs::create_dir_all(inner.join("dist/dogfood")).unwrap();
+    fs::write(inner.join(CHECKOUT_TARBALL), b"packed").unwrap();
+    let report = scaffold(repository, &inner, "inner");
+    let PackageSource::Checkout { specifier, vendored, .. } = &report.renderer_package else {
+        panic!("{:?}", report.renderer_package)
+    };
+    assert!(!vendored);
+    assert_eq!(
+        specifier,
+        "file:../../../../tools/projections/dist/dogfood/githubnext-projections-sdk.tgz"
+    );
+    assert!(!repository.join(".github/projections/inner/renderer/vendor").exists());
+}
+
+#[test]
+fn a_file_dependency_outside_the_repository_is_machine_specific() {
+    let repository = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    let package = root.join(".github/projections/flags/renderer");
+    fs::create_dir_all(&package).unwrap();
+    let depend = |field: &str, specifier: &str| {
+        fs::write(
+            package.join("package.json"),
+            json!({field: {RENDERER_PACKAGE: specifier}}).to_string(),
+        )
+        .unwrap();
+        machine_specific_dependency(&package, root, "flags/renderer")
+    };
+    let absolute = depend("dependencies", "file:/opt/projections/dist/dogfood/githubnext-projections-sdk.tgz").unwrap();
+    assert!(
+        absolute.starts_with("flags/renderer depends on @githubnext/projections-sdk at file:/opt/projections/dist/dogfood/githubnext-projections-sdk.tgz, an absolute path on this machine"),
+        "{absolute}"
+    );
+    assert!(
+        absolute.contains("npm install ./vendor/githubnext-projections-sdk.tgz"),
+        "{absolute}"
+    );
+    assert!(depend("overrides", "file:C:/cache/githubnext-projections-sdk-0.3.3.tgz").is_some());
+    let outside = depend(
+        "devDependencies",
+        "file:../../../../../projections/dist/dogfood/githubnext-projections-sdk.tgz",
+    )
+    .unwrap();
+    assert!(outside.contains("a path outside the repository"), "{outside}");
+    // Inside the repository, or not a file: path, it installs anywhere.
+    assert_eq!(depend("dependencies", "file:vendor/githubnext-projections-sdk-0.3.3.tgz"), None);
+    assert_eq!(
+        depend("dependencies", "file:../../../../vendor/packs/githubnext-projections-sdk-0.3.3.tgz"),
+        None
+    );
+    assert_eq!(depend("dependencies", &release_tarball("0.3.3")), None);
+    // A portable dependency doesn't hide an override that isn't, and the fix drops the override npm would refuse.
+    fs::write(
+        package.join("package.json"),
+        json!({
+            "dependencies": {RENDERER_PACKAGE: "file:vendor/githubnext-projections-sdk-0.3.3.tgz"},
+            "overrides": {RENDERER_PACKAGE: "file:/opt/packs/githubnext-projections-sdk-0.3.3.tgz"},
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let message = machine_specific_dependency(&package, root, "flags/renderer").unwrap();
+    assert!(
+        message.contains("at file:/opt/packs/githubnext-projections-sdk-0.3.3.tgz, an absolute path"),
+        "{message}"
+    );
+    assert!(
+        message.contains(
+            "npm pkg delete \"overrides.@githubnext/projections-sdk\" && npm install ./vendor/githubnext-projections-sdk-0.3.3.tgz"
+        ),
+        "{message}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_tarball_is_vendored_under_the_name_it_was_found_by() {
+    let repository = tempfile::tempdir().unwrap();
+    let root = projections_extractor_sdk::canonical(repository.path()).unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let object = cache.path().join("sdk-cache-object.tgz");
+    fs::write(&object, b"packed").unwrap();
+    let link = cache.path().join("githubnext-projections-sdk-0.3.3.tgz");
+    std::os::unix::fs::symlink(&object, &link).unwrap();
+    let (specifier, copy) = local_tarball(&root, &root.join("renderer"), &link);
+    assert_eq!(specifier, "file:vendor/githubnext-projections-sdk-0.3.3.tgz");
+    assert_eq!(copy.unwrap().file_name().unwrap(), "githubnext-projections-sdk-0.3.3.tgz");
 }
 
 #[test]

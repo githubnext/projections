@@ -76,8 +76,16 @@ impl Completeness {
                         fields: BTreeMap::new(),
                     },
                     Value::Object(object) => {
+                        if let Some(key) = object.keys().find(|key| *key != "status" && *key != "fields") {
+                            return Err(format!("`{kind}`: unknown field `{key}`; expected status or fields"));
+                        }
+                        let declared_fields = match object.get("fields") {
+                            None => None,
+                            Some(Value::Object(fields)) => Some(fields),
+                            Some(_) => return Err(format!("`{kind}`: `fields` is a mapping of `data.<field>` to a status")),
+                        };
                         let mut fields = BTreeMap::new();
-                        for (field, status) in object.get("fields").and_then(Value::as_object).into_iter().flatten() {
+                        for (field, status) in declared_fields.into_iter().flatten() {
                             if !field.starts_with("data.") {
                                 return Err(format!("`{kind}`: completeness is declared for `data.<field>`, not `{field}`"));
                             }

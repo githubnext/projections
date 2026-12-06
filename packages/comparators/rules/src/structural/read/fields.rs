@@ -136,6 +136,10 @@ impl Reader<'_> {
         Some(Expression {
             source: source.to_owned(),
             location: self.source.location(path),
+            reads_entities: {
+                let references = program.references();
+                references.has_function("entity") || references.has_variable("from") || references.has_variable("to")
+            },
             program: Arc::new(program),
         })
     }

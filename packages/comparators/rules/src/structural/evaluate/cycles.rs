@@ -102,15 +102,17 @@ impl Subject<'_> {
                 }
             }
         }
+        // Each selected relationship inside a component, grouped in one pass.
+        let mut inside: Vec<Vec<usize>> = vec![Vec::new(); components.len()];
+        for (source, target, index) in &edges {
+            if component_of[*source] == component_of[*target] {
+                inside[component_of[*source]].push(*index);
+            }
+        }
         let mut found = Vec::new();
-        for (position, members) in components.iter().enumerate() {
-            let inside: Vec<usize> = edges
-                .iter()
-                .filter(|(source, target, _)| component_of[*source] == position && component_of[*target] == position)
-                .map(|(_, _, index)| *index)
-                .collect();
+        for (members, inside) in components.into_iter().zip(inside) {
             if members.len() > 1 || !inside.is_empty() {
-                let mut members = members.clone();
+                let mut members = members;
                 members.sort_by(|a, b| utf16_cmp(self.entity_id(*a), self.entity_id(*b)));
                 found.push((members, inside));
             }

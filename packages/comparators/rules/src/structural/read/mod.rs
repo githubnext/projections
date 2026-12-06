@@ -56,7 +56,11 @@ pub fn read(document: &Document) -> Result<RulesFile, Failure> {
 impl Reader<'_> {
     fn file(&mut self, value: &Value) -> RulesFile {
         let mut file = RulesFile::default();
-        let Some(fields) = self.mapping(value, &["format", "version", "recorded-with", "selectors", "tables", "rules"], "") else {
+        let Some(fields) = self.mapping(
+            value,
+            &["$schema", "format", "version", "recorded-with", "selectors", "tables", "rules"],
+            "",
+        ) else {
             return file;
         };
         if fields.get("format").and_then(Value::as_str) != Some(FORMAT) {

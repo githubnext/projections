@@ -20,6 +20,9 @@ impl Subject<'_> {
         let message = rule.message.as_ref().expect("must has a message");
         let text = |variables: &[(&str, &Cel)]| -> Result<String, String> {
             match run(&self.scope, variables, message)? {
+                Cel::String(text) if text.trim().is_empty() => {
+                    Err(format!("The rule's message `{}` returned an empty string", message.source))
+                }
                 Cel::String(text) => Ok(text.as_ref().clone()),
                 other => Err(format!("The rule's message returned {:?}, not a string", other.type_of())),
             }
@@ -72,8 +75,8 @@ impl Subject<'_> {
                         evaluation.inconclusive += 1;
                     } else {
                         failing[index] = true;
-                        if !messages.contains_key(&(source, target)) {
-                            messages.insert((source, target), text(&variables)?);
+                        if let std::collections::hash_map::Entry::Vacant(entry) = messages.entry((source, target)) {
+                            entry.insert(text(&variables)?);
                         }
                     }
                 }

@@ -718,3 +718,39 @@ fn exceptions_recorded_against_another_identity_version_are_never_stale() {
     };
     assert_eq!(verify(RENAMED, &renamed_extraction(), same)["exceptions"]["current"], true);
 }
+
+#[test]
+fn review_fixes_hold() {
+    // A selector reads `name` and `path` only when it constrains them.
+    let rules = "format: projections.rules\nversion: 0\nrules:\n  - id: ids\n    description: d\n    enforcement: required\n    never: {select: {from: {id: a}}, reach: direct}\n";
+    let ids_extraction = extraction(
+        vec![
+            entity("a", "package", json!({"name": ["listed"]})),
+            entity("b", "package", json!({})),
+        ],
+        vec![relationship("a", "b", "uses")],
+    );
+    assert_eq!(result(&verify(rules, &ids_extraction, canonical()), "ids")["outcome"], "violation");
+    // `$schema` is accepted, as the published schema allows.
+    let declared = rules.replace(
+        "format:",
+        "$schema: https://schemas.projections.githubnext.com/rules/v0.json\nformat:",
+    );
+    assert!(Rules::from_yaml(&declared).is_ok());
+    // A blank message is an error, not a violation without words.
+    let blank = rules.replace("reach: direct}", "reach: direct, message: \"' '\"}");
+    let found = verify(&blank, &ids_extraction, canonical());
+    assert_eq!(result(&found, "ids")["outcome"], "error");
+    // Completeness declarations are strict.
+    assert!(Completeness::parse(&json!({"entities": {"route": {"statuss": "partial"}}})).is_err());
+    assert!(Completeness::parse(&json!({"entities": {"route": {"fields": "partial"}}})).is_err());
+    // A rule that looks up entities reads every kind: a partial kind it doesn't select still makes it inconclusive.
+    let lookup = "format: projections.rules\nversion: 0\nrules:\n  - id: owned\n    description: d\n    enforcement: required\n    must: {select: {kind: route}, expression: 'entity(\"owner\") != null', message: \"'x'\"}\n";
+    let routes = extraction(vec![entity("/r", "route", json!({})), entity("owner", "team", json!({}))], vec![]);
+    let partial = Completeness::parse(&json!({"entities": {"team": "partial"}})).unwrap();
+    let found = Rules::from_yaml(lookup).unwrap().enforce(&routes, partial, canonical()).unwrap();
+    assert_eq!(result(&found, "owned")["outcome"], "inconclusive");
+    // Expected violations are a list of mappings.
+    let tests = "format: projections.rule-tests\nversion: 0\ncases:\n  - name: n\n    extraction: {protocolVersion: 0, schema: graph/v0, entities: [], relationships: []}\n    expect:\n      ids: {outcome: violation, violations: null}\n";
+    assert!(Rules::from_yaml(rules).unwrap().test(tests).is_err());
+}

@@ -102,7 +102,7 @@ impl Reader<'_> {
                     }
                 },
                 _ => match fields.get("members") {
-                    Some(Value::Array(members)) if members.len() > 0 && members.iter().all(Value::is_string) => {
+                    Some(Value::Array(members)) if !members.is_empty() && members.iter().all(Value::is_string) => {
                         let mut ids: Vec<String> = members.iter().filter_map(Value::as_str).map(str::to_owned).collect();
                         ids.sort_by(|a, b| projections_engine::utf16_cmp(a, b));
                         Some(Keys::Members(ids))

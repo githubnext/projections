@@ -93,6 +93,85 @@ impl Subject<'_> {
         self.relationship_reads(selection.via.as_ref(), &mut reads.relationships);
     }
 
+    /// Every CEL expression a rule runs: its selectors' (through `in` and
+    /// `not`), its body's and its message.
+    fn expressions<'r>(&'r self, rule: &'r Rule) -> Vec<&'r Expression> {
+        fn entity<'r>(file: &'r RulesFile, selector: &'r EntitySelector, out: &mut Vec<&'r Expression>) {
+            out.extend(selector.predicate.as_ref());
+            if let Some(within) = &selector.within {
+                entity(file, file.entity_selector(within).expect("resolved"), out);
+            }
+            match &selector.not {
+                Some(Ref::Named(name)) => entity(file, file.entity_selector(name).expect("resolved"), out),
+                Some(Ref::Inline(inner)) => entity(file, inner, out),
+                None => {}
+            }
+        }
+        fn relationship<'r>(file: &'r RulesFile, selector: &'r RelationshipSelector, out: &mut Vec<&'r Expression>) {
+            out.extend(selector.predicate.as_ref());
+            if let Some(within) = &selector.within {
+                relationship(file, file.relationship_selector(within).expect("resolved"), out);
+            }
+            match &selector.not {
+                Some(Ref::Named(name)) => relationship(file, file.relationship_selector(name).expect("resolved"), out),
+                Some(Ref::Inline(inner)) => relationship(file, inner, out),
+                None => {}
+            }
+        }
+        let file = self.file;
+        let mut out: Vec<&Expression> = rule.message.iter().collect();
+        let entity_ref = |selector: &'r Ref<EntitySelector>, out: &mut Vec<&'r Expression>| match selector {
+            Ref::Named(name) => entity(file, file.entity_selector(name).expect("resolved"), out),
+            Ref::Inline(inner) => entity(file, inner, out),
+        };
+        let relationship_ref = |selector: &'r Ref<RelationshipSelector>, out: &mut Vec<&'r Expression>| match selector {
+            Ref::Named(name) => relationship(file, file.relationship_selector(name).expect("resolved"), out),
+            Ref::Inline(inner) => relationship(file, inner, out),
+        };
+        let selection = |selection: &'r Selection, out: &mut Vec<&'r Expression>| {
+            for end in [&selection.from, &selection.to].into_iter().flatten() {
+                entity_ref(end, out);
+            }
+            if let Some(via) = &selection.via {
+                relationship_ref(via, out);
+            }
+        };
+        match &rule.body {
+            Body::Never { select, .. } | Body::NoCycles { select } => selection(select, &mut out),
+            Body::Only { scope, allow } => {
+                selection(scope, &mut out);
+                for entry in allow {
+                    if let Some(Target::Entities(selector)) = &entry.to {
+                        entity(
+                            file,
+                            match selector {
+                                Ref::Named(name) => file.entity_selector(name).expect("resolved"),
+                                Ref::Inline(inner) => inner,
+                            },
+                            &mut out,
+                        );
+                    }
+                    if let Some(via) = &entry.via {
+                        relationship_ref(via, &mut out);
+                    }
+                }
+            }
+            Body::Values { select, .. } | Body::SameValue { select, .. } => match select {
+                Ref::Named(name) => entity(file, file.entity_selector(name).expect("resolved"), &mut out),
+                Ref::Inline(inner) => entity(file, inner, &mut out),
+            },
+            Body::Must { select, expression } => {
+                out.push(expression);
+                match select {
+                    MustSelect::Entities(Ref::Named(name)) => entity(file, file.entity_selector(name).expect("resolved"), &mut out),
+                    MustSelect::Entities(Ref::Inline(inner)) => entity(file, inner, &mut out),
+                    MustSelect::Relationships(selected) => selection(selected, &mut out),
+                }
+            }
+        }
+        out
+    }
+
     pub(super) fn reads(&self, rule: &Rule) -> Reads {
         let mut reads = Reads::default();
         match &rule.body {
@@ -128,6 +207,11 @@ impl Subject<'_> {
                     reads.relationships.any_field = true;
                 }
             },
+        }
+        // An expression that looks up entities, or reads a relationship's ends, may read any entity.
+        if self.expressions(rule).iter().any(|expression| expression.reads_entities) {
+            reads.entities.kinds(None);
+            reads.entities.any_field = true;
         }
         reads
     }

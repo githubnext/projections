@@ -27,8 +27,6 @@ use std::sync::Arc;
 /// fires that often is almost certainly wrong.
 pub const MAX_VIOLATIONS: usize = 10_000;
 
-/// How complete an extraction declares a kind, or a field of one.
-
 /// One violation: its keys, message and evidence.
 #[derive(Clone, Debug)]
 pub struct Violation {
@@ -304,6 +302,7 @@ impl Subject<'_> {
             }
         }
         match run(&self.scope, &bound, message)? {
+            Cel::String(text) if text.trim().is_empty() => Err(format!("The rule's message `{}` returned an empty string", message.source)),
             Cel::String(text) => Ok(text.as_ref().clone()),
             other => Err(format!("The rule's message returned {:?}, not a string", other.type_of())),
         }

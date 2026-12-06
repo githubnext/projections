@@ -62,6 +62,9 @@ pub struct Expression {
     pub source: String,
     pub location: Location,
     pub program: Arc<Program>,
+    /// Whether it reads entities beyond its item: `entity(id)`, or a
+    /// relationship's `from` and `to`.
+    pub reads_entities: bool,
 }
 
 impl std::fmt::Debug for Expression {

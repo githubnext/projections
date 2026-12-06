@@ -8,6 +8,9 @@ use cel::Value as Cel;
 use serde_json::Value;
 use std::rc::Rc;
 
+/// The relationships a selection chooses, and which entities its `from` and `to` match.
+pub(super) type Selected = (Vec<bool>, Option<Rc<Vec<bool>>>, Option<Rc<Vec<bool>>>);
+
 impl Subject<'_> {
     /// The string a glob field compares with, or an error for a list or an object.
     pub(super) fn text_field<'v>(&self, item: &'v Value, field: &str, selector: &str) -> Result<Option<&'v str>, String> {
@@ -84,8 +87,9 @@ impl Subject<'_> {
                 yes = kinds.iter().any(|kind| entity["kind"] == kind.as_str());
             }
             if yes {
-                yes = self.globs(&selector.name, self.text_field(entity, "name", "name")?)
-                    && self.globs(&selector.path, self.text_field(entity, "path", "path")?)
+                // `name` and `path` are read only when the selector constrains them.
+                yes = (selector.name.is_none() || self.globs(&selector.name, self.text_field(entity, "name", "name")?))
+                    && (selector.path.is_none() || self.globs(&selector.path, self.text_field(entity, "path", "path")?))
                     && self.globs(&selector.id, entity["id"].as_str())
                     && self.data_matches(entity, &selector.data)?;
             }
@@ -147,7 +151,7 @@ impl Subject<'_> {
     }
 
     /// The relationships a selection chooses, and its ends' matches.
-    pub(super) fn selection(&self, selection: &Selection) -> Result<(Vec<bool>, Option<Rc<Vec<bool>>>, Option<Rc<Vec<bool>>>), String> {
+    pub(super) fn selection(&self, selection: &Selection) -> Result<Selected, String> {
         let from = selection.from.as_ref().map(|from| self.entity_ref(from)).transpose()?;
         let to = selection.to.as_ref().map(|to| self.entity_ref(to)).transpose()?;
         let via = selection.via.as_ref().map(|via| self.relationship_ref(via)).transpose()?;

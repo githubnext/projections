@@ -27,10 +27,10 @@ pub(super) fn read(document: &Document, file: &RulesFile) -> Result<Vec<Case>, F
         return Err(source.invalid("", "Expected a mapping"));
     };
     for key in fields.keys() {
-        if !["format", "version", "cases"].contains(&key.as_str()) {
+        if !["$schema", "format", "version", "cases"].contains(&key.as_str()) {
             error(
                 &pointer("", key),
-                &format!("Unknown field `{key}`; expected format, version or cases"),
+                &format!("Unknown field `{key}`; expected $schema, format, version or cases"),
             );
         }
     }
@@ -117,8 +117,16 @@ pub(super) fn read(document: &Document, file: &RulesFile) -> Result<Vec<Case>, F
                         Some("pass" | "violation" | "inconclusive" | "error") => {}
                         _ => error(&format!("{at}/outcome"), "Expected pass, violation, inconclusive or error"),
                     }
-                    if fields.get("outcome").and_then(Value::as_str) == Some("violation") && !fields.contains_key("violations") {
-                        error(&at, "List every violation the rule reports, by its keys");
+                    match fields.get("violations") {
+                        None if fields.get("outcome").and_then(Value::as_str) == Some("violation") => {
+                            error(&at, "List every violation the rule reports, by its keys");
+                        }
+                        Some(Value::Array(listed)) if listed.iter().all(Value::is_object) => {}
+                        Some(_) => error(
+                            &format!("{at}/violations"),
+                            "Expected a list of violations, each a mapping of its keys",
+                        ),
+                        None => {}
                     }
                     expect.insert(id.clone(), expected.clone());
                 }

@@ -287,3 +287,21 @@ test("a kind line's count about the view moves nothing else on the card, at any 
     }
   }
 })
+
+test("in a progress mode, a kind line's count about the view leaves the rest of its note as it is without the count", async () => {
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const inferred = {id: 'p', kind: 'package', label: 'react', confidence: 'inferred'}
+  const layout = (kind, width) => {
+    const node = {id: inferred.id, after: inferred, x: 0, y: 0, width, height: 60, opacity: 1, local: 1, group: false, status: 'unchanged'}
+    const drawing = {props: {textScale: 1, detail: () => '18.2.0', labelLines: 1}, kindOf: () => kind}
+    return cardLinesLayout(node, inferred, drawing, false)
+  }
+  // What the checks read of the note: what isn't context.
+  const kept = text => text.note.slice(text.noteContext && text.noteContext + 3)
+  for (let width = cardWidthRange.min; width <= cardWidthRange.max; width += 8) {
+    const counted = layout({text: 'Package', note: '+3 dependents', context: true}, width)
+    const plain = layout({text: 'Package'}, width)
+    assert.equal(kept(counted), plain.note, `width ${width}: ${counted.note}`)
+    assert.deepEqual(counted.whole, plain.whole, `width ${width}`)
+  }
+})

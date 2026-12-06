@@ -9,7 +9,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
-import {contextLength, entityKindLine, kindText, noteParts, type KindLineText} from '../../card-text.js'
+import {entityKindLine, kindText, noteParts, type KindLineText} from '../../card-text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
 
 export function displayed(node: TransitionNode): Entity {
@@ -22,20 +22,23 @@ const kindNoteAttributes = {[kindNoteAttribute]: ''} as const
 /** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
 const contextNoteAttributes = {...kindNoteAttributes, [contextAttribute]: ''} as const
 
-/** A card's kind line: the renderer's (a resource type, say) or the entity kind, as it fits, then its note. */
-export function KindLine(props: {kind: KindLineText; text: string; note: string; x: number; y: number}) {
+/**
+ * A card's kind line: the renderer's (a resource type, say) or the entity kind, as it fits, then its note, whose first
+ * `context` characters describe the view around the card (see `KindLineText.context`).
+ */
+export function KindLine(props: {kind: KindLineText; text: string; note: string; context: number; x: number; y: number}) {
   return (
     <text x={props.x} y={props.y} className="node-kind">
       <tspan {...kindAttributes} {...(props.kind.identifier ? identifier : {})}>
         {props.text}
       </tspan>
-      {keyed(noteParts(props.note ? ` · ${props.note}` : '', contextLength(props.kind) && contextLength(props.kind) + 3), part =>
-        String(part.context),
-      ).map(([key, part]) => (
-        <tspan key={key} {...(part.context ? contextNoteAttributes : kindNoteAttributes)}>
-          {part.text}
-        </tspan>
-      ))}
+      {keyed(noteParts(props.note ? ` · ${props.note}` : '', props.context && props.context + 3), part => String(part.context)).map(
+        ([key, part]) => (
+          <tspan key={key} {...(part.context ? contextNoteAttributes : kindNoteAttributes)}>
+            {part.text}
+          </tspan>
+        ),
+      )}
     </text>
   )
 }

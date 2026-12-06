@@ -270,6 +270,29 @@ fn a_revision_without_migrations_is_absent() {
 }
 
 #[test]
+fn a_many_to_many_between_equally_named_models_keys_from_and_to() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    write(&root, "inventory/migrations/__init__.py", "");
+    write(
+        &root,
+        "inventory/migrations/0001_initial.py",
+        "from django.db import migrations, models\n\nclass Migration(migrations.Migration):\n    initial = True\n    operations = [\n        migrations.CreateModel(name='Product', fields=[('id', models.AutoField(primary_key=True))]),\n    ]\n",
+    );
+    write(&root, "sales/migrations/__init__.py", "");
+    write(
+        &root,
+        "sales/migrations/0001_initial.py",
+        "from django.db import migrations, models\n\nclass Migration(migrations.Migration):\n    initial = True\n    dependencies = [('inventory', '0001_initial')]\n    operations = [\n        migrations.CreateModel(name='Product', fields=[\n            ('id', models.AutoField(primary_key=True)),\n            ('stock', models.ManyToManyField(to='inventory.product')),\n        ]),\n    ]\n",
+    );
+    let extraction = extract_at(&root, json!({})).unwrap();
+    let entities = entities(&extraction);
+    column(&entities, "sales_product_stock", "from_product_id");
+    column(&entities, "sales_product_stock", "to_product_id");
+    normalize_extraction(&extraction).unwrap();
+}
+
+#[test]
 fn two_apps_with_one_label_and_malformed_migrations_fail_naming_them() {
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().canonicalize().unwrap();

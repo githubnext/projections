@@ -69,9 +69,10 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
 /// the examined revision has, or `None` when it has none of them (the project
-/// predates them). Each one it lacks is recorded as a missing input: a path it
-/// doesn't have, or an entry point pattern (`src/*.ts`) that matches none of its
-/// files.
+/// predates them). They are the anchors of its subject ([`Context::subject_exists`],
+/// and [`Context::subject_found`] for an entry point pattern); each one it lacks is
+/// recorded as a missing input: a path it doesn't have, or an entry point pattern
+/// (`src/*.ts`) that matches none of its files.
 pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     let mut request = cx.request().clone();
     // A definition without inputs (one `explore` proposes) has none to leave out; indexing would add `inputs: null`.
@@ -90,7 +91,7 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
         let exists = if path.contains('*') {
             pattern_exists(cx, path)?
         } else {
-            cx.input_exists(path)?
+            cx.subject_exists(path)?
         };
         present += usize::from(exists);
         Ok(exists)
@@ -144,8 +145,8 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     Ok((declared == 0 || present > 0).then_some(request))
 }
 
-/// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as a missing input
-/// when it matches none. It is normalized as a path is (`./src/./*.ts` is `src/*.ts`, and `..` reaches a sibling
+/// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as an anchor of the
+/// subject, and as a missing input when it matches none. It is normalized as a path is (`./src/./*.ts` is `src/*.ts`, and `..` reaches a sibling
 /// project), as the extractor resolves it.
 fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
     let normalized = cx.repository_path(pattern)?;
@@ -163,9 +164,8 @@ fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
         );
     }
     let exists = cx.repository_files()?.iter().any(|file| pattern_matches(&normalized, file));
-    if !exists {
-        cx.missing_input(pattern);
-    }
+    // Matched with Node's subpath patterns rather than the SDK's glob grammar (subject_matches), so anchored directly.
+    cx.subject_found(pattern, exists);
     Ok(exists)
 }
 
@@ -255,6 +255,30 @@ mod tests {
         assert!(pattern_matches("src/*/*.ts", "src/one/one.ts"));
         assert!(!pattern_matches("src/*/*.ts", "src/one/two.ts"));
         assert!(!pattern_matches("src/*.ts", "src/.ts"));
+    }
+
+    #[test]
+    fn an_entry_point_pattern_anchors_the_subject() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("README.md"), "").unwrap();
+        let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": {"./*": "src/*.ts"}}});
+        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
+        assert!(present_inputs(&cx).unwrap().is_none());
+        // A pattern that matches nothing is the only anchor checked, so the subject is absent, and missing once.
+        let extraction = cx.finish(json!({"entities": [], "relationships": []})).unwrap();
+        assert_eq!(extraction["presence"], "absent");
+        assert_eq!(extraction["missingInputs"], json!(["src/*.ts"]));
+
+        std::fs::create_dir_all(root.path().join("src/deep")).unwrap();
+        std::fs::write(root.path().join("src/deep/one.ts"), "export {};").unwrap();
+        let entrypoints = json!({".": "src/index.ts", "./*": "src/*.ts"});
+        let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": entrypoints}});
+        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
+        assert!(present_inputs(&cx).unwrap().is_some());
+        // A pattern that matches (`*` spanning directories, as Node's does) keeps the subject present beside a missing path.
+        let extraction = cx.finish(json!({"entities": [], "relationships": []})).unwrap();
+        assert_eq!(extraction["presence"], "present");
+        assert_eq!(extraction["missingInputs"], json!(["src/index.ts"]));
     }
 
     #[test]

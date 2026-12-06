@@ -12,7 +12,7 @@ pub(crate) fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<(Val
     cx.require_trust()?;
     let az = input(d, "azPath", Some("az"))?.to_owned();
     let relative = input(d, "templateFile", None).context("azure-what-if needs whatIfJsonPath, or templateFile to run what-if")?;
-    if !cx.input_exists(relative)? {
+    if !cx.subject_exists(relative)? {
         return Ok(None);
     }
     let template = path(root, relative, false, false)?;

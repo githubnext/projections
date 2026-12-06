@@ -124,6 +124,28 @@ export interface StageState {
   failure?: string
 }
 
+/**
+ * Layouts a host keeps across renderer frames, so a check run lays out each picture once: the check probe defines it
+ * as `globalThis.projectionsLayouts` in a frame whose stage shares layouts, and the renderer kit's graph layout looks
+ * for it. A key names everything its layout depends on; a layout is a structured-cloneable value.
+ */
+export interface SharedLayouts {
+  /** The layout kept for `key`, if the host has one. */
+  get: (key: string) => Promise<unknown>
+  /** Keeps `layout` for `key`. */
+  set: (key: string, layout: unknown) => void
+}
+
+/** What the check probe asks the stage about shared layouts, over its port (see `SharedLayouts`). */
+export type ProbeLayoutRequest = {layouts: 'get'; id: number; key: string} | {layouts: 'set'; key: string; value: unknown}
+
+/** The stage's answer to a `get`: the layout it keeps, or `undefined`. */
+export interface ProbeLayoutAnswer {
+  layouts: 'found'
+  id: number
+  value: unknown
+}
+
 /** One measurement the check probe runs inside the renderer document. */
 export type ProbeCall =
   | 'samples'
@@ -159,7 +181,10 @@ export type ProbeCall =
   | 'lines'
   | 'routes'
   | 'craft'
+  | 'growth'
   | 'paneMarks'
+  | 'textBreaks'
+  | 'kindLines'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -384,6 +409,25 @@ export interface OffPixelChild {
   after: number
 }
 
+/** A line break inside a word (probe call `textBreaks`). */
+export interface WordBreak {
+  /** The entity (or element) holding the text, described. */
+  element: string
+  /** The text either side of the break, the break marked `|`. */
+  text: string
+}
+
+/** A kind label cut at its start, or cut while its note shows (probe call `kindLines`). */
+export interface KindLineCut {
+  /** The entity holding the kind label, described. */
+  element: string
+  /** The kind label as drawn. */
+  kind: string
+  /** Where it is cut wrongly: at its start, or at its end while its note (`note`) still shows. */
+  cut: 'start' | 'before-note'
+  note?: string
+}
+
 /** A chip, bar or button whose text isn't centred on its capitals (probe call `labels`). */
 export interface OffCentreLabel {
   /** The chip, bar or button, described. */
@@ -520,6 +564,8 @@ export type CheckId =
   | 'pane-marks'
   | 'chip-density'
   | 'mixed-treatments'
+  | 'text-breaks'
+  | 'kind-lines'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a
@@ -562,6 +608,12 @@ export interface StageApi {
   compare: (before: Extraction, after: Extraction, options?: DefaultComparatorOptions) => Promise<Comparison>
   /** Scenario keys the Inspector loaded, in sidebar order, with any loading errors. */
   scenarios: () => {key: string; id: string; title: string; error?: string}[]
-  /** Runs the built-in checks against a scenario in this stage. */
-  runChecks: (scenario: string, options?: {checks?: CheckId[]}) => Promise<CheckResult[]>
+  /**
+   * Runs the built-in checks against a scenario in this stage. The frames they load share their layouts
+   * (`SharedLayouts`) with every check run in this stage, so each picture is laid out once; `shareLayouts: false` lays
+   * out in every frame, as a host does.
+   */
+  runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean}) => Promise<CheckResult[]>
+  /** How many layouts the stage's check runs kept, and how many times a frame took one instead of laying out. */
+  sharedLayouts: () => {kept: number; reused: number}
 }

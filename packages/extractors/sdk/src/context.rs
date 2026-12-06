@@ -6,6 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use subject::Subject;
+
+mod subject;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -52,6 +55,8 @@ pub struct Context {
     /// The project's directory, when the revision is on disk.
     project_root: Option<PathBuf>,
     scope: Option<Vec<String>>,
+    /// Build output on disk the revision's files include, repository-relative.
+    build_outputs: Vec<String>,
     environment: BTreeMap<String, String>,
     /// The revision's files in the scope, repository-relative.
     repository_files: OnceLock<Vec<String>>,
@@ -63,17 +68,6 @@ pub struct Context {
     diagnostics: Mutex<String>,
     missing: Mutex<BTreeSet<String>>,
     subject: Mutex<Subject>,
-}
-
-/// The anchors of an extraction's subject checked during a run.
-#[derive(Default)]
-struct Subject {
-    /// Whether any was checked.
-    checked: bool,
-    /// Whether any of those exists.
-    found: bool,
-    /// Those that don't, in byte order.
-    missing: BTreeSet<String>,
 }
 
 impl Context {
@@ -134,6 +128,19 @@ impl Context {
                     .collect::<Result<Vec<_>>>()?,
             ),
         };
+        let build_outputs = match request["repository"].get("buildOutputs") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => {
+                ensure!(
+                    reader.root().is_some(),
+                    "repository.buildOutputs names files on disk, so a git-objects request can't have them"
+                );
+                strings(value, "repository.buildOutputs")?
+                    .iter()
+                    .map(|path| scope_path(path))
+                    .collect::<Result<Vec<_>>>()?
+            }
+        };
         Ok(Self {
             extractor: extractor.to_owned(),
             request,
@@ -141,6 +148,7 @@ impl Context {
             project,
             project_root,
             scope,
+            build_outputs,
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
             files: OnceLock::new(),
@@ -315,6 +323,11 @@ impl Context {
             return Ok(files);
         }
         let mut files = self.reader.list()?;
+        if !self.build_outputs.is_empty() {
+            files.extend(self.build_outputs.iter().cloned());
+            files.sort();
+            files.dedup();
+        }
         if let Some(scope) = &self.scope {
             files.retain(|file| within(scope, file));
         }
@@ -375,45 +388,6 @@ impl Context {
         Ok(exists)
     }
 
-    /// Whether `relative`, an anchor of what the projection describes (its
-    /// subject: a workflow, a manifest, a schema file), exists at the examined
-    /// revision. One that doesn't is recorded as a missing input, as
-    /// [`Context::input_exists`] records it; when every anchor checked is
-    /// missing, [`Context::finish`] marks the extraction absent, and present
-    /// when any exists. Check auxiliary inputs, whose absence leaves the
-    /// subject in place, with [`Context::input_exists`].
-    pub fn subject_exists(&self, relative: &str) -> Result<bool> {
-        let exists = self.input_exists(relative)?;
-        self.anchor(relative, exists);
-        Ok(exists)
-    }
-
-    /// [`Context::subject_exists`] for a glob anchor (in the grammar of
-    /// [`crate::glob`]): whether it matches one of `files`, as the extractor
-    /// lists them. One that matches none is recorded as a missing input.
-    pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
-        let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
-        ensure!(!pattern.is_empty(), "An anchor of the subject is a nonempty project-relative glob");
-        let glob = crate::glob(pattern)?;
-        let matches = files.iter().any(|file| glob.is_match(file));
-        if !matches {
-            self.missing_input(pattern);
-        }
-        self.anchor(pattern, matches);
-        Ok(matches)
-    }
-
-    fn anchor(&self, input: &str, exists: bool) {
-        let mut subject = self.subject.lock().expect("subject lock");
-        subject.checked = true;
-        subject.found |= exists;
-        if !exists {
-            subject
-                .missing
-                .insert(input.trim_start_matches("./").trim_end_matches('/').to_owned());
-        }
-    }
-
     /// Records a declared input the examined revision lacks: a path that doesn't
     /// exist, or a glob that matches no file.
     pub fn missing_input(&self, input: &str) {
@@ -440,22 +414,7 @@ impl Context {
         if !missing.is_empty() {
             object.insert("missingInputs".to_owned(), Value::from(missing));
         }
-        let subject = self.subject.lock().expect("subject lock");
-        if subject.checked && !object.contains_key("presence") {
-            if !subject.found {
-                let items = ["entities", "relationships"]
-                    .iter()
-                    .any(|key| object.get(*key).and_then(Value::as_array).is_some_and(|items| !items.is_empty()));
-                ensure!(
-                    !items,
-                    "{} found none of its subject ({}) but returned items; return none when its subject is absent",
-                    self.extractor,
-                    subject.missing.iter().cloned().collect::<Vec<_>>().join(", ")
-                );
-            }
-            let presence = if subject.found { "present" } else { "absent" };
-            object.insert("presence".to_owned(), Value::from(presence));
-        }
+        self.report_presence(object)?;
         Ok(extraction)
     }
 

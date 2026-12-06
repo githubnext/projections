@@ -401,8 +401,9 @@ cardLabelLines(label: string, room: number, max?: number): Array<string>
 ```
 
 A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
-other separators (see `wrapText`) onto at most `max` lines, the last ending in an ellipsis when that isn't enough.
-With `max` 1 (the default) a longer label is cut to one line.
+other separators, or before a capital inside a camelCase name (see `wrapText`), onto at most `max` lines, the last
+ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
+label is cut to one line.
 
 ### `cardTextMetrics`
 
@@ -783,7 +784,7 @@ The least a content-sized stage that pans and zooms is capped at, CSS px, howeve
 ### `contentStart`
 
 ```ts
-contentStart(boxes: Array<ContentBox>, bounds: ContentBox, inset?: number | { "top"?: number; "x": number; "y": number }, margin?: number, align?: "centre" | "left", clear?: number): { (view: { "height"?: number; "scale": number; "width"?: number }): { "left": number; "top": number } }
+contentStart(boxes: Array<ContentBox>, bounds: ContentBox, inset?: number | { "top"?: number; "x": number; "y": number }, margin?: number, align?: "centre" | "left" | "top-left", clear?: number): { (view: { "height"?: number; "scale": number; "width"?: number }): { "left": number; "top": number } }
 ```
 
 The reading start of content whose bounds are `bounds` (content units), drawn after `inset` CSS px of padding (or
@@ -804,6 +805,12 @@ drawing's own left side.
 top row outward (a graph laid out top to bottom), so the row is cut evenly on both sides even when it sits to one
 side of the content (cards placed beside it, or another moment of a transition, widen the bounds). A row too wide
 for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left.
+
+`align: 'top-left'` opens on the drawing's top left instead: the leftmost box's left side and the top of the topmost
+box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
+column across (a graph laid out left to right), whose top row is usually in a middle column: `'left'` would open
+on that row with the first columns past the view's left edge. So a first column far down a tall drawing never
+opens on empty canvas above it. Neither edge cuts a box the view reaches, as none starts before them.
 
 `clear` keeps that many more CSS px clear at the view's left, beside `margin`, reaching into the padding: content
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
@@ -1051,6 +1058,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 | `className` | `"className": string` | The line's role, for its style: `node-kind`, `node-label`, `node-detail`, `node-field-key` or `node-field-value`. |
 | `identifier` | `"identifier": false \| true` | Drawn in the monospace font (an identifier or value). |
 | `spans` | `"spans": Array<DiffCardSpan>` | The line's text in runs, each in its own tone. |
+| `wrap` | `"wrap"?: string` | Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see the SDK's `wrapAttribute`). |
 | `x` | `"x": number` | Where the line starts, from the card's left side; where it ends when `anchor` is `end`. |
 | `y` | `"y": number` | Text baseline, from the card's top. |
 
@@ -1090,15 +1098,18 @@ Lays out a diff card's text (see `DiffCardText`). Deterministic: the same entiti
 interface DiffCardText
 ```
 
-A graph card's text in diff mode, laid out whole: nothing is cut off with an
-ellipsis. The card is as wide as its longest line needs, up to the widest
-card (`cardWidthRange`); longer names, types, versions and field values wrap
-onto more lines (breaking after `_ . / - , :` first, see `wrapText`) and the
-card grows to hold them; the union layout places the taller cards. Positions
-are in card units from the card's top-left corner.
+A graph card's text in diff mode, laid out whole. The card is as wide as its
+longest line needs, up to the widest card (`cardWidthRange`); longer names,
+types, versions and field values wrap onto more lines (after `_ . / - , :`,
+a space, or before a capital inside a camelCase name; never inside a word,
+see `wrapText`) and the card grows to hold them; the union layout places the
+taller cards. Only a word longer than a whole line is cut, with an ellipsis,
+and the card's tooltip has it whole (`cut`). Positions are in card units from
+the card's top-left corner.
 
 | Member | Signature | Description |
 |---|---|---|
+| `cut` | `"cut": Array<string>` | Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks inside (see `wrapText`). |
 | `height` | `"height": number` | The card's height: its kind's own height, or taller for its text, footer included. |
 | `lines` | `"lines": Array<DiffCardLine>` | Every line of text, top to bottom, each at its own position: draw them as they are (see `DiffCardLines`). |
 | `width` | `"width": number` | The card's width: what its text needs on one line, within `cardWidthRange`. |
@@ -1862,8 +1873,9 @@ How `layoutGraph` lays out a graph; every option has a default.
 | `boundaries` | `"boundaries"?: ReadonlySet<string>` | Compound boundaries that stay boundaries even when nothing is left in them (see `moduleGroups`): a transition passes its union's, so no boundary turns into a card between steps. |
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries: `true` for `module`s (architecture), or the entity kinds that may become boundaries (infrastructure: modules, resource groups, parent resources). |
 | `hints` | `"hints"?: ReadonlyMap<string, Point>` | Where cards were in a reference layout. ELK then keeps that order within each layer (semi-interactive crossing minimization) and still minimizes the crossings of long edges. Transitions pass their union layout, so cards keep their relative places from step to step. |
-| `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). |
+| `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). Ignored by `layering: 'depth'`. |
 | `layerGap` | `"layerGap"?: number` | Space between layers. Defaults to `layerGap`, grown (once) to fit the widest bundle of parallel runs that share one gap at full radius; pass a layout's own `layerGap` to lay another out with the same spacing, as a transition does for every layout it moves between. |
+| `layering` | `"layering"?: "balanced" \| "depth"` | Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run. Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers either way. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
 
 ### `GraphTransition`
@@ -2056,7 +2068,7 @@ The theme token a definition's kind color paints with (`presentation.kinds.<kind
 kindLineLength: 25
 ```
 
-Most characters of a kind line a boundary's heading shows; longer ones keep their end, the most specific part.
+Most characters of a kind line a boundary's heading shows; longer ones end in an ellipsis.
 
 ### `KindLineText`
 
@@ -2070,7 +2082,7 @@ A card's kind line, the small text above its label (see `GraphCanvasProps.kindLi
 |---|---|---|
 | `identifier` | `"identifier"?: false \| true` | Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. |
 | `note` | `"note"?: string` | Text after the kind line in sans, after a ` · ` (`aws_db_instance · Replace`); `Inferred` follows it when the entity is inferred. |
-| `text` | `"text": string` | The text as drawn; a long one keeps its end, the most specific part (see `kindText`). |
+| `text` | `"text": string` | The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). |
 
 ### `kindNote`
 
@@ -2095,7 +2107,8 @@ the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
 kindText(text: string, room?: number): string
 ```
 
-A kind line cut to `room` characters, keeping its end: path-like kinds lose whole leading segments first.
+A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
+read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
 
 ### `LabelPart`
 
@@ -3550,6 +3563,18 @@ after any reading lead, and 1 once it stops, before any reading tail, so it
 is constant in every hold and while reading. Measured from the centre, so
 the middle of the motion is exactly one half. Ease it for motion.
 
+### `stepSigns`
+
+```ts
+stepSigns(schedule: Array<ScheduledStep>, progress: number, held?: "after" | "before" | "diff" | undefined): EmphasisOf
+```
+
+How far each change's sign (`Chip`'s `sign`) has grown in, 0 to 1, on the same clock as `stepEmphasis`: 0 for an
+unchanged row and at both endpoints, rising with the change's own step and easing out with the host's endpoint fade
+(`diffEmphasis`), so Before and After draw no sign and no room for one. It ignores the host's highlighting, so
+turning highlighting off never resizes a chip. In the diff (`'diff'`) every change's sign is whole; a held pane
+(`'before'` or `'after'`) draws no signs.
+
 ### `stepWindows`
 
 ```ts
@@ -3829,6 +3854,17 @@ type TableValue = false | null | number | string | true | undefined
 
 A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows.
 
+### `textBreaks`
+
+```ts
+textBreaks(text: string): Array<number>
+```
+
+Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
+`, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
+camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
+The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+
 ### `textPill`
 
 ```ts
@@ -3837,6 +3873,14 @@ textPill(x: number, baseline: number, advance: number, anchor?: "end" | "start")
 
 The box of a pill (see `pillMetrics`) around one line of text `advance` card units wide, its baseline at `baseline`,
 starting at `x` or, anchored at its `end`, ending there. The pill is a whole number of card units wide.
+
+### `textSegments`
+
+```ts
+textSegments(text: string): Array<string>
+```
+
+`text` split at its break opportunities (`textBreaks`): joined, the segments are `text`. Empty text is no segments.
 
 ### `tidyRoute`
 
@@ -4151,6 +4195,14 @@ withSegments(points: Spline, segments: number): Spline
 
 A chain with exactly `segments` segments drawing the same curve.
 
+### `wrapCut`
+
+```ts
+wrapCut(text: string, lines: Array<string>): false | true
+```
+
+Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back.
+
 ### `wrappedLabelRoom`
 
 ```ts
@@ -4167,12 +4219,13 @@ name takes a balanced block, not one long line and a short one.
 wrapText(text: string, limit: number): Array<string>
 ```
 
-Data text shown whole on lines of at most `limit` characters: words fill
-each line, and a word longer than a line breaks after the last `_ . / - , :`
-that fits (so `aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_` then
-`metric_alarm`), or, with none, at the limit. Nothing is dropped: joining
-the lines gives the text back (spaces at a break are kept at the end of
-their line). An empty text is one empty line.
+Data text on lines of at most `limit` characters, broken only where `textBreaks` allows: words and identifier
+segments fill each line (`aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_metric_` then `alarm`, and
+`OrderFulfillmentService` `OrderFulfillment` then `Service`), and spaces at a break stay at the end of their line,
+not counted against the limit. A line never breaks inside a word: a segment longer than a whole line is cut there
+with an ellipsis and the text ends, so show the whole text where the reader can find it (a tooltip, the details).
+Otherwise nothing is dropped and joining the lines gives the text back (`wrapCut` says which). An empty text is one
+empty line.
 
 ### `zoomControls`
 
@@ -4224,6 +4277,18 @@ Badge(__0: { "emphasis"?: number; "renamed"?: false | true | undefined; "status"
 
 Change badges, faded by emphasis. At zero emphasis they render nothing, so
 endpoints carry no change decoration and release the badge's footprint.
+
+### `BreakableText`
+
+```ts
+BreakableText(__0: { "text": string }): Element | string
+```
+
+Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
+opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name (`textSegments`), and nowhere inside a
+word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
+(`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
+that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may break after it.
 
 ### `CardChangeMarks`
 
@@ -4344,7 +4409,7 @@ Props of `Chip`.
 | `onSelect` | `"onSelect"?: undefined \| { (id: string): void }` | Selects the chip's item (`RendererProps.onSelect`). |
 | `paint` | `"paint"?: false \| true \| undefined` | Paints the change: the chip's edge and fill in its hue (the default). Turn it off for a chip that arrives or leaves with an item already marked around it, so change colors never nest; its sign and words still say it. |
 | `selected` | `"selected"?: false \| true \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
-| `sign` | `"sign"?: false \| true \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. |
+| `sign` | `"sign"?: false \| number \| true \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. `true` draws it whole, for a static comparison. A number from 0 to 1 grows it in place on the progress clock: pass `props.sign(row)` (`stepSigns`), 0 at both endpoints, where the chip is drawn exactly as an unchanged one, with no sign and no room for it. A growing chip changes width; the lines, rows and cards around it keep the size of its widest state (see `Chips`). |
 | `status` | `"status"?: undefined \| { "renamed"?: false \| true \| undefined; "status": ChangeStatus; "varied"?: Array<Varied> \| undefined }` | A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. The chip reserves the tab's width from `status`, so the chip's width doesn't change as the tab fades in or out. Pass `status` to every chip in a comparison at every progress, including the endpoints: either the item's change row or `{status: 'unchanged'}` (which reserves nothing and shows no tab). Passing `status` only while a change is visible makes the chip narrow when the tab disappears. |
 | `tone` | `"tone"?: "default" \| "flag" \| "quiet" \| undefined` | How much the chip asks for attention apart from its change (`Tone`). |
 | `unit` | `"unit"?: false \| true \| undefined` | Marks the chip as a ring unit of its own (`data-projections-unit`), for a chip that is an item. By default a selectable chip is a part (`pk-part`) of the unit around it. |
@@ -4357,6 +4422,12 @@ Chips(__0: { "children": ReactNode; "className"?: string | undefined; "label": s
 
 Chips in a wrapping list, each a list item. `tabs` keeps a status tab's room under every line, so nothing moves
 when a chip's status appears.
+
+A list whose chips grow their signs (`ChipProps.sign` as a number) keeps the layout of its widest state, measured
+once for each width, font and set of chips: after the last chip of each line as it wraps with every sign whole, it
+keeps the room that line's signs haven't taken yet (`pk-chips-end`), so every line is as wide as it is then and
+breaks in the same place. A growing chip slides its neighbours along its line and moves nothing else; the chips stay
+where they are in the list, so one that has focus keeps it as the lines are measured again.
 
 ### `Code`
 
@@ -4704,7 +4775,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `hoveredId` | `"hoveredId": null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `"init": InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
-| `kindLine` | `"kindLine"?: undefined \| { (entity: Entity): KindLineText \| undefined }` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font; a long one keeps its end, the most specific part. `note` follows it in the text font (`aws_db_instance · Replace`). |
+| `kindLine` | `"kindLine"?: undefined \| { (entity: Entity): KindLineText \| undefined }` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `"labelLines"?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; diff cards wrap their text whole anyway. |
 | `locale` | `"locale": string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `model` | `"model": ComparisonModel<Extraction>` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
@@ -4727,6 +4798,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `scope` | `"scope": ScopeView \| undefined` | The Changes scope, while the host shows a comparison's changes and their context (`changesScope`): its `shown` items, with the parts the person opened (`expand`). A list folds the rest (`useFolds`, `Fold`); a canvas that declares `MountOptions.scope` `subset` receives a `model` of only what is shown and lays that out. Nothing is faded: what is shown is drawn at full strength, and what isn't takes no room. Undefined while every item is shown. |
 | `selectedId` | `"selectedId": null \| string` | The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. |
 | `setControl` | `"setControl": { (id: string, value: ControlValue): void }` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
+| `sign` | `"sign": EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `source` | `"source"?: unknown` | What `model` is a view of, when a renderer derives it (for example with groups expanded or collapsed): while a new model of the same document is laid out, the current layout stays on screen, and keyboard focus with it, instead of the loading state. |
 | `subtitle` | `"subtitle"?: undefined \| { (entity: Entity): string \| undefined }` | A few words under a card's label, such as what the entity is for: human text in sans, wrapped to the card on at most `subtitleMetrics.lines` lines and ending in an ellipsis when longer (the tooltip has it whole). The card grows a line for each line either revision needs; a changed one crossfades with the card's own step. Pass a stable function: a new one lays out again. |
 | `synthetic` | `"synthetic"?: undefined \| { (id: string): false \| true }` | Presentation-only cards and links that stand for no extracted entity or relationship, such as a summary of collapsed items: drawn and activated (through `onSelect`) like the others, but carrying no selection ID (`data-graph-synthetic` instead of `data-entity-id`), so hosts never see them. |
@@ -4813,8 +4885,9 @@ Identifier(__0: HTMLAttributes<HTMLSpanElement> & { "truncate"?: false | true })
 
 Text that is a code identifier or symbol (see the SDK's `identifier`):
 drawn in the theme's monospace font, about a pixel smaller than its sans
-neighbours so the two line up optically. Pass `truncate` for a name that
-shrinks to an ellipsis on one line; its full text becomes the title.
+neighbours so the two line up optically. Text wraps only between its words
+and separators, never inside a word (`BreakableText`). Pass `truncate` for a
+name that shrinks to an ellipsis on one line; its full text becomes the title.
 
 ### `IdentifierText`
 
@@ -5092,6 +5165,7 @@ Everything a kit renderer component receives for one host state.
 | `scope` | `"scope": ScopeView \| undefined` | The Changes scope, while the host shows a comparison's changes and their context (`changesScope`): its `shown` items, with the parts the person opened (`expand`). A list folds the rest (`useFolds`, `Fold`); a canvas that declares `MountOptions.scope` `subset` receives a `model` of only what is shown and lays that out. Nothing is faded: what is shown is drawn at full strength, and what isn't takes no room. Undefined while every item is shown. |
 | `selectedId` | `"selectedId": null \| string` | The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. |
 | `setControl` | `"setControl": { (id: string, value: ControlValue): void }` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
+| `sign` | `"sign": EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `viewport` | `"viewport": undefined \| { "height": number; "width": number }` | The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. |
 
 ### `selectControlAttribute`

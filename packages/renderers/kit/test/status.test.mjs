@@ -59,6 +59,23 @@ test('a held pane of side by side or swipe emphasizes every change it shows by t
   assert.equal(stepEmphasis(schedule, 0, 0, 'before')(gone), 0)
 })
 
+test("a change's sign grows on the progress clock, whatever the highlighting; it is whole in the diff and absent in a held pane", async () => {
+  const {stepSigns} = await import('../dist/index.js')
+  const schedule = [{id: 's', entities: ['gone'], relationships: [], time: 0.5, radius: 0.2, hold: 0.1, travel: 1}]
+  const gone = {id: 'gone', status: 'removed'}
+  const kept = {id: 'kept', status: 'unchanged'}
+  const at = progress => stepSigns(schedule, progress)(gone)
+  // Nothing at either endpoint or before the step; whole through the middle of the step, and back to nothing.
+  assert.equal(at(0), 0)
+  assert.equal(at(1), 0)
+  assert.equal(at(0.25), 0)
+  assert.equal(at(0.6), 1)
+  for (let step = 0; step <= 100; step++) assert.ok(at(step / 100) >= 0 && at(step / 100) <= 1)
+  assert.equal(stepSigns(schedule, 0.6)(kept), 0)
+  assert.equal(stepSigns(schedule, 1, 'diff')(gone), 1)
+  assert.equal(stepSigns(schedule, 0, 'before')(gone), 0)
+})
+
 test("each held pane marks only its side's changes: Before removals and changes, After additions and changes", async () => {
   const {paneChange, paneShows, stepEmphasis} = await import('../dist/index.js')
   const changed = {id: 'changed', status: 'modified'}

@@ -10,6 +10,7 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from 'react'
+import {BreakableText} from './breakable.js'
 import {type ChangeStatus, proseSpans} from '@githubnext/projections-schemas'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import {identifier, keyed, variedBeyond, variedBeyondLabel, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
@@ -283,8 +284,9 @@ export function SvgChangeStatus({
 /**
  * Text that is a code identifier or symbol (see the SDK's `identifier`):
  * drawn in the theme's monospace font, about a pixel smaller than its sans
- * neighbours so the two line up optically. Pass `truncate` for a name that
- * shrinks to an ellipsis on one line; its full text becomes the title.
+ * neighbours so the two line up optically. Text wraps only between its words
+ * and separators, never inside a word (`BreakableText`). Pass `truncate` for a
+ * name that shrinks to an ellipsis on one line; its full text becomes the title.
  */
 export function Identifier({
   children,
@@ -301,7 +303,7 @@ export function Identifier({
       className={`pk-identifier${truncate ? ' pk-truncate' : ''}${className ? ` ${className}` : ''}`}
       title={title ?? (truncate ? text : undefined)}
     >
-      {children}
+      {text !== undefined && !truncate ? <BreakableText text={text} /> : children}
     </span>
   )
 }
@@ -319,7 +321,7 @@ export function Prose({children}: {children: string}) {
       {keyed(proseSpans(children), span => `${span.code ? 'code' : 'text'}:${span.text}`).map(([key, span]) =>
         span.code ? (
           <code key={key} className="pk-code" {...identifier}>
-            {span.text}
+            <BreakableText text={span.text} />
           </code>
         ) : (
           <Fragment key={key}>{span.text}</Fragment>

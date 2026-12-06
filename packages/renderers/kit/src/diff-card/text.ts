@@ -4,8 +4,7 @@ import {cardTextMetrics, cardWidthRange} from '../card-text.js'
 import {cardIconRoom} from '../card-icons.js'
 import {svgStatusWidth} from '../svg-status.js'
 import {cardFooterHeight, cardHeight} from '../layout.js'
-import {wrapText} from '../wrap.js'
-import {nextLine, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
+import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
 
 interface Label {
@@ -99,11 +98,14 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
     cardWidth,
     mono,
     prose: m.proseCharWidth * scale,
+    cut: [],
   }
   if (kind) writeKindLine(card, kind)
   labels.forEach((label, index) => {
-    wrapText(label.text, card.room).forEach((part, line) => {
+    const parts = wrapIn(card, label.text, card.room)
+    parts.forEach((part, line) => {
       card.lines.push({
+        ...(parts.length > 1 ? {wrap: `label-${index}`} : {}),
         x: left,
         y: nextLine(card, !file && index === 0 && line === 0 ? m.labelGap : 0),
         className: `node-label${file ? ' file-path' : ''}`,
@@ -116,5 +118,10 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   const fileDetail = file ? kindLine(input) : undefined
   if (fileDetail?.detail !== undefined) writeDetail(card, fileDetail, false)
   writeFields(card, input.fields ?? [])
-  return {lines: card.lines, width: cardWidth, height: Math.max(cardHeight(entity.kind), card.y + m.bottom + cardFooterHeight)}
+  return {
+    lines: card.lines,
+    width: cardWidth,
+    height: Math.max(cardHeight(entity.kind), card.y + m.bottom + cardFooterHeight),
+    cut: card.cut,
+  }
 }

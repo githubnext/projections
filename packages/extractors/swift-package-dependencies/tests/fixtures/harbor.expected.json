@@ -162,6 +162,7 @@
     "resolved": "harbor/Package.resolved",
     "unresolved": []
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

@@ -69,6 +69,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let configuration = configuration::read(&files, |file| cx.read_source(file))?;
     let mut extraction = graph::graph(&configuration);
     extraction["vocabularies"] = json!([VOCABULARY]);
+    // The repository is what it describes, so it is always present.
+    extraction["presence"] = json!("present");
     Ok(extraction)
 }
 

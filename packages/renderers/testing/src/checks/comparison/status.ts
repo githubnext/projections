@@ -26,6 +26,8 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
     for (const progress of progresses) {
       await driver.seek(progress, {highlighting: 1})
       const on = await samples(driver)
+      // Signs grow only while a comparison plays: elsewhere they are whole or absent.
+      if (modes.includes('animated')) failures.push(...(await grown(driver, `At ${label(progress)}`)))
       await driver.seek(progress, {highlighting: 0})
       failures.push(...shifted(on, await samples(driver), `At ${label(progress)}`))
       if (failures.length >= limit) break
@@ -108,6 +110,14 @@ async function framed(driver: CheckDriver): Promise<string> {
     canvas => `canvas [${canvas.area.join(', ')}] drawing [${canvas.content?.join(', ') ?? ''}] at zoom ${canvas.zoom}`,
   )
   return `${viewport.width}×${viewport.height}${asked === undefined ? '' : ` (asked for ${asked})`}${areas.length ? `, ${areas.join('; ')}` : ''}`
+}
+
+/**
+ * What growing marks (a chip's sign growing in, `data-projections-grows`) move now: compared with every mark at its
+ * widest, only the marks and what shares their lines may move, along them; whatever holds them keeps its box.
+ */
+async function grown(driver: CheckDriver, where: string): Promise<string[]> {
+  return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
 }
 
 function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {

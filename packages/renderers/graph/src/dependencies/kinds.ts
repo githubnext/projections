@@ -1,4 +1,4 @@
-import type {Entity} from '@githubnext/projections-schemas'
+import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 
 /** Row ID prefix of a summary card standing for the transitive packages a visible package pulls in. */
@@ -12,6 +12,15 @@ export const transitiveEdgePrefix = 'transitive-edge:'
 const rootKinds = new Set(['project', 'target-framework', 'target', 'product'])
 /** NuGet's `resolved` relationships record target membership of every package, not a dependency. */
 export const membershipKinds = new Set(['resolved'])
+
+/**
+ * A relationship that says only that a root needs a package, not that it declares it: Go's `// indirect`
+ * requirements, and locked packages nothing declared pulls in. Its package is no direct dependency, so it collapses
+ * into the root's summary card like any other transitive package.
+ */
+export function isIndirect(relationship: Relationship | undefined): boolean {
+  return relationship?.data?.indirect === true
+}
 
 export const sideOf = <T>(row: EntityChange<T>): T => (row.after ?? row.before)!
 

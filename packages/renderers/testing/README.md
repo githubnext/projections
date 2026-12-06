@@ -88,7 +88,12 @@ Build the bundle before the tests. The checks:
   (`data-projections-action`, such as a fold) is passed by.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
-  entity has the same box with highlighting on and off.
+  entity has the same box with highlighting on and off. While an animated
+  comparison plays, a growing mark (a chip's sign growing in, marked
+  `data-projections-grows` with its growth, 0 to 1, in `--projections-grow`) may
+  change its width and slide what shares its line, but the rows, lines and cards
+  holding it keep the box they have with every mark at its widest, and nothing
+  moves up or down.
 - `status-text`: While a change is emphasized (in the diff, after its step, or
   in a pane that shows it: Before its removals and changes, After its additions
   and changes), its entity states its status as text (Added, Removed, Modified,
@@ -201,6 +206,17 @@ Build the bundle before the tests. The checks:
   pixel) and the SDK's even icons. Measured on painted HTML boxes centred within
   a pixel in their nearest painted ancestor up to 48 px across, with up to 16 px
   either side; a collapsed table rule counts half to each cell.
+- `text-breaks`: A line breaks only between words: after a space or one of
+  `, . _ / - :`, or before a capital that starts a word inside a camelCase name
+  (`order|Service`). A word longer than its line is cut with an ellipsis
+  instead. Read on each pair of lines of a value an SVG drawing wraps itself
+  (marked `data-projections-wrap`, the SDK's `wrapAttribute`), and on HTML
+  identifiers as the browser wraps them (the kit's `BreakableText` puts a break
+  opportunity where a line may break). Checked in the extraction or diff at full
+  and phone width, and at both ends of a progress mode.
+- `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
+  (`data-projections-kind-note`): the note gives way first, and a kind still too
+  long is cut at its end, never at its start. Checked where `text-breaks` is.
 - `link-routes`: Every link a renderer routes between cards (marked
   `data-projections-route`) goes around the cards in its way. When none can, the
   renderer draws the route that overlaps them least, marks it
@@ -363,18 +379,24 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
   `setOptions`, `action(id)`, `setEnvironment`, `setWidth(px | null)`,
   `measure(call)` (a probe measurement in the renderer document) and `state()`
   (`{bundle, capabilities, progress, rendered, steps, selection, selections, controls, errors, rejected, …}`).
-- `checkScenario(page, inspector, key, {checks?})` returns the results;
+- `checkScenario(page, inspector, key, {checks?, shareLayouts?})` returns the
+  results. The frames a check run loads share their graph layouts through the
+  check probe, so each picture is laid out once and the frames are the same as
+  when each lays out its own; `shareLayouts: false` lays out in every frame.
   `expectScenarioToPass` asserts that none failed; `checkFailures(results)`
   formats failures. `scenarioKeys(path)` lists a file's keys, and
   `samples(n, {roundTrip})` makes evenly spaced progress values.
 
-`./webkit-wasm` works around a WebKit crash on Apple silicon: Playwright's
-WebKit sometimes runs a WebAssembly function's new optimized tier while
-JavaScriptCore is still publishing it, so the web process dies of `SIGILL` or a
-module traps where its code can't. WebKit changed that publication upstream
-after the latest build Playwright has released. `webkitWasmRetries` (1 there,
-else 0) is a WebKit project's `retries`, and its default export, a reporter,
-fails the run when a test passed only on a retry after failing any other way.
+`./webkit-wasm` works around a WebKit bug on Apple silicon: Playwright's WebKit
+sometimes runs a WebAssembly function's new optimized tier while JavaScriptCore
+is still publishing it, so the web process dies of `SIGILL`, a module traps
+where its code can't, or a test gets wrong results. WebKit changed that
+publication upstream after the latest build Playwright has released, and a test
+can't turn tier-up off. `webkitWasmRetries` (1 there, else 0) is a WebKit
+project's `retries`. Its default export, a reporter, accepts a test that failed
+and then passed on that retry, listing it with its first error on the console
+and in the GitHub Actions job summary. It fails the run for a test that timed
+out before passing, and for a retry anywhere else; `retryVerdict` is its rule.
 Remove both once Playwright's WebKit includes the fix.
 
 Inside this repository, the internal workspace's browser-safe entry

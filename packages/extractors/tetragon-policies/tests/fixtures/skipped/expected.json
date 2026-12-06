@@ -221,6 +221,7 @@
       "examples/library.yaml"
     ]
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

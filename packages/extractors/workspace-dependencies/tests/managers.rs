@@ -26,7 +26,7 @@ fn extract(root: &Path, inputs: Value) -> anyhow::Result<Value> {
         .filter(|f| !f.ends_with(".expected.json"))
         .collect();
     let definition = json!({"id":"dependencies","extractor":"workspace-dependencies","inputs":inputs});
-    collect(&testing::context(root, definition).with_files(files))
+    testing::extract(&testing::context(root, definition).with_files(files), collect)
 }
 
 fn manager(name: &str) -> Value {

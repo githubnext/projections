@@ -347,7 +347,12 @@ fn schema_folders_include_nested_files_without_node_or_prisma() {
     );
     let discovered = run(json!({}), &["schema.prisma", "README.md"]).unwrap();
     assert_eq!(digest(&discovered), digest(&extracted(&["schema.prisma"])));
-    assert!(run(json!({}), &["README.md"]).is_err());
+    // Discovering none (a revision before Prisma was adopted) is an absent schema, not an error.
+    let root = fixtures();
+    let cx = testing::context(&root, json!({"id":"database","extractor":"prisma-schema","inputs":{}})).with_files(vec!["README.md".into()]);
+    let none = testing::extract(&cx, collect).unwrap();
+    assert_eq!((none["presence"].as_str(), none["entities"].clone()), (Some("absent"), json!([])));
+    assert_eq!(none["missingInputs"], json!(["**/*.prisma"]));
     assert!(run(json!({"schema":"../schema.prisma"}), &[]).is_err());
 }
 
@@ -404,20 +409,25 @@ fn a_schema_the_revision_lacks_extracts_as_empty_and_is_recorded_as_missing() {
     assert_eq!(absent["entities"], json!([]));
     assert_eq!(absent["relationships"], json!([]));
     assert_eq!(absent["missingInputs"], json!(["packages/api/prisma/schema.prisma"]));
+    assert_eq!(absent["presence"], "absent");
     assert!(projections_engine::normalize(&absent, "").is_ok());
     // Missing in part: the rest is extracted.
     let cx = context(json!({"schemas":["schema.prisma", "packages/api/prisma/"]}));
     let partial = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(semantic(&partial), semantic(&extracted(&["schema.prisma"])));
     assert_eq!(partial["missingInputs"], json!(["packages/api/prisma"]));
+    assert_eq!(partial["presence"], "present");
     // A missing snapshot is an empty schema too.
     let cx = context(json!({"snapshot":"schema.json"}));
     let snapshot = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(snapshot["entities"], json!([]));
     assert_eq!(snapshot["missingInputs"], json!(["schema.json"]));
+    assert_eq!(snapshot["presence"], "absent");
     // Present, with nothing missing, records nothing.
     let cx = context(json!({"schema":"schema.prisma"}));
-    assert!(cx.finish(collect(&cx).unwrap()).unwrap().get("missingInputs").is_none());
+    let present = cx.finish(collect(&cx).unwrap()).unwrap();
+    assert!(present.get("missingInputs").is_none());
+    assert_eq!(present["presence"], "present");
 }
 
 #[test]

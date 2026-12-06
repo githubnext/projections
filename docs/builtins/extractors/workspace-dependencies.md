@@ -118,9 +118,14 @@ workspace member then leads with its direct changes.
 
 - [`graph`](../renderers/graph.md) — draws this graph using its `dependencies`
   presentation.
-- [`cargo-dependencies`](cargo-dependencies.md) and
-  [`nuget-dependencies`](nuget-dependencies.md) — the same dependency graph for
-  Rust and .NET.
+- [`cargo-dependencies`](cargo-dependencies.md),
+  [`nuget-dependencies`](nuget-dependencies.md) and
+  [`python-dependencies`](python-dependencies.md) — the same dependency graph
+  for Rust, .NET and Python.
+- [`bundler-dependencies`](bundler-dependencies.md),
+  [`go-dependencies`](go-dependencies.md) and
+  [`mix-dependencies`](mix-dependencies.md) draw the same graph for Ruby, Go and
+  Elixir lockfiles.
 - [The default comparator](../comparators/default.md) — supports ordering steps
   by dependent count (`order.by: dependents`).
 

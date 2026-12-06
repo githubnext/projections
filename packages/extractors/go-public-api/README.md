@@ -36,9 +36,11 @@ or newer, `--trust`) and cache handling are those of
 `"samples/golang-api"` in a repository with no root `go.mod`: the helper loads
 it there, `patterns` are relative to it, and evidence still names source files
 from the repository root. A revision without `<module>/go.mod` (before the
-module was added) has no API, and lists it in `missingInputs`. Without `module`,
-the root module is loaded. `projections explore` proposes the extractor once for
-a root `go.mod`, and otherwise once per module below the root
+module was added) has no API: the extraction is `absent` and lists it in
+`missingInputs`. So is one whose `patterns` name only directories the module
+doesn't have; import-path patterns aren't checked. Without `module`, the root
+module is loaded. `projections explore` proposes the extractor once for a root
+`go.mod`, and otherwise once per module below the root
 (`go-public-api-<directory>`) with `module` set.
 
 ## Model

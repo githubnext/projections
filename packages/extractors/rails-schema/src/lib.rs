@@ -82,6 +82,10 @@ fn is_sql(path: &str) -> bool {
 
 /// The application root of a schema file (`web/` for `web/db/schema.rb` or
 /// `web/db/structure.sql`) and its database name.
+/// The schema files discovered without `inputs.schema` or `inputs.schemas`, in
+/// either format, outside ignored folders.
+const DISCOVERED: [&str; 2] = ["**/db/*schema.rb", "**/db/*structure.sql"];
+
 fn schema_file(path: &str) -> Option<(&str, &str)> {
     let (root, name) = match path.rsplit_once("db/") {
         Some((root, name)) if root.is_empty() || root.ends_with('/') => (root, name),
@@ -174,6 +178,9 @@ fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
         Some(v) => strings(v, "Rails schemas")?,
         None => {
             let found: Vec<&String> = files.iter().filter(|f| !ignored(f) && schema_file(f).is_some()).collect();
+            // A revision without any (before the application was added) has no tables.
+            let listed: Vec<String> = found.iter().map(|f| (*f).clone()).collect();
+            cx.subject_matches_any(&DISCOVERED, &listed)?;
             let mut roots: Vec<&str> = found.iter().filter_map(|f| schema_file(f).map(|(root, _)| root)).collect();
             roots.sort();
             roots.dedup();
@@ -200,7 +207,7 @@ fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
     let mut present = Vec::new();
     for file in selected {
         // A revision before the schema existed has no tables.
-        if cx.input_exists(&file)? {
+        if cx.subject_exists(&file)? {
             present.push(file);
         }
     }

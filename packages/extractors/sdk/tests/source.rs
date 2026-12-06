@@ -141,6 +141,23 @@ fn a_checkout_in_place_is_what_git_lists_and_ignored_files_are_refused() {
 }
 
 #[test]
+fn build_outputs_join_a_checkout_even_when_git_ignores_them() {
+    let (root, tree) = repository();
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "in-place", "root": root.path(), "buildOutputs": ["ignored.log"]})),
+    )
+    .unwrap();
+    assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "ignored.log", "src/b.json"]);
+    assert_eq!(cx.read_source("ignored.log").unwrap(), "secret");
+    assert!(cx.input_exists("ignored.log").unwrap());
+    // Git objects hold nothing on disk to name.
+    let objects = json!({"mode": "git-objects", "git": {"directory": root.path().join(".git"), "tree": tree},
+        "buildOutputs": ["ignored.log"]});
+    assert!(Context::new("t", request(objects)).is_err());
+}
+
+#[test]
 fn a_materialization_is_every_file_under_its_root() {
     let (root, _) = repository();
     let cx = Context::new("t", request(json!({"mode": "materialized", "root": root.path().join("src")}))).unwrap();
@@ -212,6 +229,22 @@ fn a_subject_none_of_whose_anchors_exists_is_absent() {
         error,
         "t found none of its subject (.github/workflows/ci.yml, deploy/*.yaml) but returned items; return none when its subject is absent"
     );
+}
+
+#[test]
+fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_it_uses_none() {
+    let (root, _) = repository();
+    let cx = checkout(root.path());
+    let files = cx.files().unwrap().to_vec();
+    assert!(cx.subject_matches_any(&["./src/*.json", "**/*.yaml"], &files).unwrap());
+    let present = cx.finish(empty()).unwrap();
+    assert_eq!(present["presence"], "present");
+    assert!(present.get("missingInputs").is_none());
+    let cx = checkout(root.path());
+    assert!(!cx.subject_matches_any(&["**/*.prisma", "**/*.yaml"], &files).unwrap());
+    let absent = cx.finish(empty()).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert_eq!(absent["missingInputs"], json!(["**/*.prisma", "**/*.yaml"]));
 }
 
 #[test]

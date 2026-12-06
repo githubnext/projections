@@ -26,6 +26,29 @@
       }
     },
     {
+      "id": "cycles",
+      "title": "Cycles and self-loops",
+      "description": "Sessions and auth call each other and the scheduler calls itself in both revisions; the store starts notifying the gateway, closing a cycle through every layer, and replicating to itself.",
+      "renderer": "graph",
+      "before": "fixtures/cycles-before.json",
+      "after": "fixtures/cycles-after.json"
+    },
+    {
+      "id": "two-cycle",
+      "title": "A two-card cycle",
+      "description": "A module the namespace registers starts loading the namespace: the only two cards close a cycle.",
+      "renderer": "graph",
+      "before": "fixtures/two-cycle-before.json",
+      "after": "fixtures/two-cycle-after.json"
+    },
+    {
+      "id": "two-cycle-snapshot",
+      "title": "A two-card cycle, one revision",
+      "description": "A namespace and the module it registers, which loads it back.",
+      "renderer": "graph",
+      "extraction": "fixtures/two-cycle-after.json"
+    },
+    {
       "id": "mass-removal",
       "title": "Reporting retired, 16 reports with it",
       "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed, which opens in place. An analytics service arrives.",

@@ -15,12 +15,14 @@ mod aspire;
 mod authored;
 mod azure;
 pub mod cap;
+mod committed;
 mod django;
 mod dotnet;
 mod efcore;
 mod evidence;
 mod go;
 mod ids;
+mod jpa;
 mod lockfiles;
 mod named;
 mod needs;
@@ -149,6 +151,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
+    // What each revision a sweep or comparison reads installs, rather than what the working tree has installed.
+    let committed = committed::Committed::head(runner, root);
     let mut specific = Vec::new();
     let mut general = Vec::new();
     for descriptor in extractors::catalog()["extractors"].as_array().into_iter().flatten() {
@@ -172,9 +176,10 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             })
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let (matched, same_api) = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
@@ -189,6 +194,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
                 descriptor,
                 &files,
                 &listed,
+                &committed,
                 &authored,
                 pattern,
                 matched.len(),
@@ -197,6 +203,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
         if let Some(input) = extractors::per_file_input(id) {
             let mut found = per_file(descriptor, input, &matched, &authored);
+            openapi::note_same_api(&mut found, &same_api);
             scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
             specific.extend(found);
             continue;
@@ -220,12 +227,13 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let mut definition = descriptor["template"].clone();
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
-        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
             django::prepare(&mut definition, id, root, &files),
+            jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
             nuget::prepare(&definition, id, root, &files),
@@ -381,6 +389,7 @@ pub fn text(candidates: &[Value]) -> String {
                 .as_array()
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
+        notes.extend(openapi::same_api_note(candidate));
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }

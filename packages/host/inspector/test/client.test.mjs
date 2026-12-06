@@ -255,6 +255,8 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.deepEqual(columnStats('files', cells), {
     swept: 5,
     changed: 5,
+    bots: 0,
+    weighted: 5,
     versionOnly: 0,
     failed: 0,
     added: 0,
@@ -292,6 +294,8 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.deepEqual(columnStats('actions', bumped), {
     swept: 5,
     changed: 0,
+    bots: 0,
+    weighted: 0,
     versionOnly: 2,
     failed: 0,
     added: 0,
@@ -305,12 +309,30 @@ test('sweep columns summarize how often a projection changed and order by signal
     hint: 'Only versions changed here (dependency or action bumps)',
   })
   assert.equal(signalCounts({cells: bumped, projections: [{projection: 'actions', status: 'ready'}]}).size, 0)
+
+  // A bot change counts a quarter, as explore --sweep counts it: changing on 7 bot bumps and 1 of 13 other changes is
+  // rare, and changing only on the bumps is quiet.
+  const swept = (projection, otherChanged, botChanged) => [
+    ...Array.from({length: 13}, (_, index) => cell(projection, `h${index}`, index < otherChanged ? 1 : 0)),
+    ...Array.from({length: 7}, (_, index) => ({...cell(projection, `b${index}`, index < botChanged ? 1 : 0), bot: true})),
+  ]
+  const busy = columnStats('deps', swept('deps', 1, 7))
+  assert.deepEqual([busy.changed, busy.bots, busy.weighted, busy.signal], [8, 7, 2.75, 'rare'])
+  const botted = columnStats('deps', swept('deps', 0, 7))
+  assert.equal(botted.signal, 'quiet')
+  assert.deepEqual(statsText(botted), {
+    summary: 'Changed in 7 of 20 changes · median 1 change · 7 bot updates',
+    hint: 'Changed only on bot updates here',
+  })
+  assert.equal(columnStats('deps', swept('deps', 13, 0)).signal, 'noisy')
   // A change that added what it describes shows every item as added, and one without it on either side has nothing to
   // compare: neither is judged, so a newly added workflow is neither noisy nor quiet, and adds no signal to its change.
   const appeared = changes.map((after, index) => ({...cell('ci', after, index === 0 ? 40 : 0), presence: index === 0 ? 'added' : 'absent'}))
   assert.deepEqual(columnStats('ci', appeared), {
     swept: 5,
     changed: 0,
+    bots: 0,
+    weighted: 0,
     versionOnly: 0,
     failed: 0,
     added: 1,
@@ -328,6 +350,14 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.equal(cellSummary(appeared[0]), 'Added in this change')
   assert.equal(cellSummary({...appeared[0], presence: 'removed'}), 'Removed in this change')
   assert.equal(cellSummary(appeared[1]), 'Not in either revision')
+  // Nor when a bot made it: presence comes first, so a bot change that added it isn't judged, weighted or counted.
+  const botAppeared = appeared.map(made => ({...made, bot: true}))
+  assert.deepEqual((({bots, weighted, added, signal}) => ({bots, weighted, added, signal}))(columnStats('ci', botAppeared)), {
+    bots: 0,
+    weighted: 0,
+    added: 1,
+    signal: 'unknown',
+  })
   // Any failure reads as partial or failed, with its count: never quiet or unknown.
   const twenty = Array.from({length: 20}, (_, index) => `c${index}`)
   const failing = [
@@ -337,6 +367,8 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.deepEqual(columnStats('routes', failing), {
     swept: 20,
     changed: 0,
+    bots: 0,
+    weighted: 0,
     versionOnly: 0,
     failed: 13,
     added: 0,

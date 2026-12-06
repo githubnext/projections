@@ -195,6 +195,8 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                         number: None,
                         kind: "pair",
                         date: String::new(),
+                        author: None,
+                        bot: false,
                     });
                 }
             }

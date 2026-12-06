@@ -386,18 +386,19 @@ fn definitions_are_pretty_and_keep_an_existing_files_layout() {
     .unwrap();
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
-        "{\n  \"id\": \"deps\",\n  \"title\": \"Deps\",\n  \"extractor\": \"workspace-dependencies\",\n  \"renderer\": \"graph\"\n}\n"
+        "{\n  \"id\": \"deps\",\n  \"title\": \"Deps\",\n  \"extractor\": \"workspace-dependencies\",\n  \"renderer\": \"graph\",\n  \"presentation\": {\n    \"versionAttributes\": [\n      \"version\",\n      \"resolved\"\n    ]\n  }\n}\n"
     );
-    // Changing a part of a definition indented by four spaces keeps its indentation and order.
+    // Changing a part of a definition indented by four spaces keeps its indentation and order, and its presentation
+    // settings, but the new extractor's version attributes replace the old one's.
     fs::write(
             &path,
-            "{\n    \"renderer\": \"graph\",\n    \"extractor\": {\"command\": [\"node\", \"x.mjs\"]},\n    \"title\": \"Deps\",\n    \"id\": \"deps\"\n}\n",
+            "{\n    \"renderer\": \"graph\",\n    \"extractor\": {\"command\": [\"node\", \"x.mjs\"]},\n    \"title\": \"Deps\",\n    \"id\": \"deps\",\n    \"presentation\": {\"mode\": \"diff\", \"versionAttributes\": [\"tag\"]}\n}\n",
         )
         .unwrap();
     init(options(None, Some(Extractor::Builtin("workspace-dependencies".into())))).unwrap();
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
-        "{\n    \"renderer\": \"graph\",\n    \"extractor\": \"workspace-dependencies\",\n    \"title\": \"Deps\",\n    \"id\": \"deps\"\n}\n"
+        "{\n    \"renderer\": \"graph\",\n    \"extractor\": \"workspace-dependencies\",\n    \"title\": \"Deps\",\n    \"id\": \"deps\",\n    \"presentation\": {\n        \"mode\": \"diff\",\n        \"versionAttributes\": [\n            \"version\",\n            \"resolved\"\n        ]\n    }\n}\n"
     );
 }
 

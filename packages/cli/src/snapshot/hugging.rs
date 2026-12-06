@@ -94,6 +94,20 @@ impl Cropped {
     }
 }
 
+/// How warnings name the document's projection: its title and ID, or its ID.
+pub(super) fn projection(document: &Value) -> String {
+    let shown = if document["format"] == "projections.comparison" {
+        &document["after"]["projection"]
+    } else {
+        &document["projection"]
+    };
+    match (shown["id"].as_str(), shown["title"].as_str().filter(|title| !title.is_empty())) {
+        (Some(id), Some(title)) if title != id => format!("the {title} projection ({id})"),
+        (Some(id), _) => format!("the {id} projection"),
+        _ => "the projection".to_owned(),
+    }
+}
+
 /// Whether `--focus changes` opens a document presented in `mode` (the snapshot page's) on something else: a comparison
 /// in any mode but a diff, which opens on its changes anyway when they don't all fit (the renderers' own focus).
 pub(super) fn focusable(mode: &str) -> bool {
@@ -121,14 +135,9 @@ pub(super) fn notice(browser: &mut Browser, session: &str, options: &Capture, cr
     Ok(cropped.notice(focus))
 }
 
-/// Gives a hugging card the height its content asks for: grows the viewport to it when `options.grow` (at most
-/// `tallest`), then says when the image still cuts the content off and no height could fit it.
-pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
-    if !options.hug {
-        return Ok(None);
-    }
-    let most = if options.grow { tallest_page(options) } else { options.height };
-    // A renderer can ask again once its stage grows, so a few rounds.
+/// Grows the page to the height its renderer asks for, at most `most` CSS px: a renderer can ask again once its stage
+/// grows, so a few rounds.
+pub(super) fn grow(browser: &mut Browser, session: &str, options: &mut Capture, most: u32, deadline: Instant) -> Result<()> {
     for _ in 0..3 {
         let short = shortfall(browser, session, deadline)?;
         if short < 1.0 || options.height >= most {
@@ -138,6 +147,17 @@ pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, d
         resize(browser, session, options, deadline)?;
         settle(browser, session, options, deadline)?;
     }
+    Ok(())
+}
+
+/// Gives a hugging card the height its content asks for: grows the viewport to it when `options.grow` (at most
+/// `tallest`), then says when the image still cuts the content off and no height could fit it.
+pub(super) fn fit(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
+    if !options.hug {
+        return Ok(None);
+    }
+    let most = if options.grow { tallest_page(options) } else { options.height };
+    grow(browser, session, options, most, deadline)?;
     let short = shortfall(browser, session, deadline)?;
     let needed = options.height + short.ceil() as u32;
     let tallest_page = tallest_page(options);

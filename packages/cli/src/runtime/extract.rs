@@ -14,7 +14,7 @@ impl Runner {
     pub fn prepare(&self, id: &str, program_reference: &str) -> Result<Prepared> {
         let program = self.capture(program_reference)?;
         let definition = self.definition(&program, id)?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::Each)?;
         let digest = self.definition_digest(&definition, &program)?;
         let rules = self.comparator_bytes(&definition, &program)?;
         Ok(Prepared {
@@ -40,7 +40,7 @@ impl Runner {
     /// programs come from the definition's revision while
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
-        self.require_trust(definition)?;
+        self.require_trust(definition, super::TrustRequired::One)?;
         // Digesting checks the definition's sources before anything runs.
         let definition_digest = self.definition_digest(definition, program)?;
         *self.current.lock().expect("revision lock") = examined.repository.clone();

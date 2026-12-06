@@ -20,6 +20,7 @@ mod base64;
 mod connection;
 mod gate;
 mod locate;
+mod output;
 mod page;
 mod pool;
 mod session;

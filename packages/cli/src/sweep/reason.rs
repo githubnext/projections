@@ -1,5 +1,6 @@
 //! Why a swept extraction failed, in the extractor's own words, and what it said around that.
 
+use crate::runtime::error_line;
 use serde_json::Value;
 
 /// Lines of what the extractor said shown under the summary line's `reason`, at most [`CONTEXT_LINES`]: the details
@@ -55,16 +56,6 @@ pub fn failure_reason(cell: &Value) -> String {
         .or(runner)
         .unwrap_or("it failed")
         .to_owned()
-}
-
-/// An error line: `error: …`, a compiler's or MSBuild's `error CS0246: …` (after a location, as in
-/// `App.csproj : error NETSDK1147: …`), `Error: …`, `System.IO.IOException: …`, `error[E0425]: …` or `fatal: …`.
-fn error_line(line: &str) -> bool {
-    static ERROR: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"(?:^|[\s:)])error(?:\s+[A-Z]+[0-9]+)?\s?:|^error\[|^(?:Uncaught\s+)?[\w.$]*(?:Error|Exception):|^fatal:")
-            .expect("a valid pattern")
-    });
-    ERROR.is_match(line)
 }
 
 /// Whether the runner's reason only says how the extractor exited, not why.

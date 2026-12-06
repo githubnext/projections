@@ -13,6 +13,7 @@ the public API, and does it require a major version bump?
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `Cargo.toml`, `**/Cargo.toml`
 
 <!-- end generated: facts -->
@@ -83,8 +84,9 @@ one replaces any `RUSTFLAGS` or `RUSTDOCFLAGS` and `build.rustflags` or
   and proc macros, so `--trust` is required. Because extractors only see
   environment variables explicitly allowed by the definition, the starter
   definition grants `HOME`, `USERPROFILE`, `RUSTUP_HOME` and `CARGO_HOME` in
-  `execution.environment` so rustup and Cargo can find toolchains and caches.
-  Bump `execution.timeoutMs` if cold builds need more time.
+  `execution.environment` so rustup and Cargo can find toolchains and caches. It
+  defaults to five minutes, the longest `execution.timeoutMs` allows, for a cold
+  build; set `execution.timeoutMs` to stop sooner.
 - **Pre-generated JSON.** If you set `rustdocJson`, the extractor reads that
   file from each revision instead—nothing executes and no trust is required.
 

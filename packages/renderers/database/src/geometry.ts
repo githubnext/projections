@@ -66,10 +66,21 @@ export function orderRanks(model: SchemaModel, later?: ReadonlyMap<string, numbe
   const maxRank = Math.max(0, ...model.rank.values())
   const ranks: string[][] = Array.from({length: maxRank + 1}, () => [])
   for (const table of model.tables) ranks[model.rank.get(table)!]!.push(table)
-  const degree = (table: string) => model.links.filter(link => link.principal === table || link.dependent === table).length
+  // Each table's neighbours, in the links' order, found once: the sorts and sweeps below ask for them many times.
+  const adjacent = new Map<string, string[]>()
+  const link = (table: string, other: string) => {
+    let found = adjacent.get(table)
+    if (!found) adjacent.set(table, (found = []))
+    found.push(other)
+  }
+  for (const {principal, dependent} of model.links) {
+    link(principal, dependent)
+    // A table linked to itself is its own neighbour once, and counts the link once.
+    if (dependent !== principal) link(dependent, principal)
+  }
+  const neighbours = (table: string): readonly string[] => adjacent.get(table) ?? []
+  const degree = (table: string) => neighbours(table).length
   for (const rank of ranks) rank.sort((a, b) => degree(b) - degree(a) || compareIds(a, b))
-  const neighbours = (table: string) =>
-    model.links.flatMap(link => (link.principal === table ? [link.dependent] : link.dependent === table ? [link.principal] : []))
   const sweep = (index: number, reference: number) => {
     const position = new Map(ranks[reference]!.map((table, order) => [table, order]))
     const weight = new Map(

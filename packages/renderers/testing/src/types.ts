@@ -180,6 +180,7 @@ export type ProbeCall =
   | 'pixels'
   | 'lines'
   | 'routes'
+  | 'surfaces'
   | 'craft'
   | 'growth'
   | 'paneMarks'
@@ -230,6 +231,28 @@ export interface RouteMeasurement {
   count: number
   /** Each link drawn across cards because no route around them exists, with the IDs of the cards it crosses. */
   crossing: {id: string; crosses: string[]}[]
+}
+
+/** Something a renderer draws outside the kit's marked primitives (see `SurfaceReport`). */
+export interface UncheckedSurface {
+  /** A line (`edge`), text on a band across its unit (`band`), or text on a chip-like surface outside `pk-label` (`label`). */
+  kind: 'edge' | 'band' | 'label'
+  /** The element drawing it. */
+  element: string
+  /** The unit it is in, when it isn't the unit itself. */
+  unit?: string
+}
+
+/**
+ * What a renderer draws outside the kit's marked primitives (`data-projections-surface`, `data-projections-route`), so
+ * the checks that read those markers can't see it (probe call `surfaces`): `unchecked` fails the `unchecked-surfaces`
+ * check, `exempt` is what the renderer's declared exceptions match, with their reasons, and `invalid` names malformed
+ * declarations.
+ */
+export interface SurfaceReport {
+  unchecked: UncheckedSurface[]
+  exempt: (UncheckedSurface & {selector: string; reason: string})[]
+  invalid: string[]
 }
 
 /** Identifier elements (`data-projections-identifier`) as painted: how many are visible, and those not in a monospace font. */
@@ -521,7 +544,7 @@ export interface CraftReport {
   units: CraftUnitMeasurement[]
   /** Tables whose cells mostly repeat both their row's and their column's heading. */
   tables: {table: string; repeated: number; cells: number; example: string}[]
-  /** Status words centred at a card's foot that no band across the card's bottom holds, by card and status element. */
+  /** Status words in a unit that no kit band, status cell or chip holds (`data-projections-surface`), by unit and status element. */
   bands: {card: string; status: string}[]
 }
 
@@ -562,6 +585,7 @@ export type CheckId =
   | 'repeated-headers'
   | 'status-bands'
   | 'pane-marks'
+  | 'unchecked-surfaces'
   | 'chip-density'
   | 'mixed-treatments'
   | 'text-breaks'

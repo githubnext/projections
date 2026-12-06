@@ -687,23 +687,203 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     );
 }
 
-/// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
-/// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
+/// A GitHub Actions workflow of a trigger and five jobs, each needing the one before, so they line up left to right;
+/// the last runs `steps` steps on a runner whose name, `runner` characters long, widens its card.
+fn workflow(runner: usize, steps: u32) -> serde_json::Value {
+    let mut entities = vec![json!({"id": "trigger:on", "kind": "trigger", "label": "push",
+        "data": {"workflow": "Chain", "events": [{"event": "push", "filters": []}]}})];
+    let mut relationships = vec![];
+    let mut previous = "trigger:on".to_owned();
+    for index in 0..5 {
+        let id = format!("job:stage-{index}");
+        let (runs_on, run) = if index == 4 {
+            (format!("runner-{}", "x".repeat(runner - 7)), steps)
+        } else {
+            ("ubuntu-latest".to_owned(), 1)
+        };
+        entities.push(json!({"id": id, "kind": "job", "label": format!("stage-{index}"),
+            "data": {"runsOn": [runs_on], "steps": {"actions": [], "run": run, "total": run}}}));
+        let kind = if index == 0 { "triggers" } else { "precedes" };
+        relationships.push(json!({"id": format!("{previous}->{id}"), "kind": kind, "from": previous, "to": id}));
+        previous = id;
+    }
+    json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": relationships})
+}
+
+/// The cards a GitHub Actions image draws for its trigger and jobs, by the fill they share (the commonest colour a
+/// little off the stage's background): each one's fill box, `[left, right, top, bottom]` in pixels, and whether the
+/// card is whole across: just beyond its fill on both sides its border, which ends above the card, then the stage's
+/// background. A card cut off at the image's edge lacks the background, and one cut off at side by side's rule between
+/// panes meets the rule, which runs on above it.
+fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
+    let (width, height, channels, bytes) = pixels(png);
+    let at = |x: u32, y: u32| {
+        let index = (y * width + x) as usize * channels;
+        [bytes[index], bytes[index + 1], bytes[index + 2]]
+    };
+    let mut counts = std::collections::HashMap::<[u8; 3], usize>::new();
+    for y in 0..height {
+        for x in 0..width {
+            *counts.entry(at(x, y)).or_default() += 1;
+        }
+    }
+    let mut ranked: Vec<_> = counts.into_iter().collect();
+    ranked.sort_by_key(|(colour, count)| (std::cmp::Reverse(*count), *colour));
+    let background = ranked[0].0;
+    let off = |colour: [u8; 3]| colour.iter().zip(background).map(|(a, b)| a.abs_diff(b)).max().unwrap();
+    let fill = ranked
+        .iter()
+        .map(|(colour, _)| *colour)
+        .find(|colour| (3..=24).contains(&off(*colour)))
+        .expect("no card fill");
+    let mut seen = vec![false; (width * height) as usize];
+    let mut found = vec![];
+    for start in 0..width * height {
+        let (x, y) = (start % width, start / width);
+        if seen[start as usize] || at(x, y) != fill {
+            continue;
+        }
+        seen[start as usize] = true;
+        let (mut stack, mut area, mut bounds) = (vec![(x, y)], 0, [x, x, y, y]);
+        while let Some((x, y)) = stack.pop() {
+            area += 1;
+            bounds = [bounds[0].min(x), bounds[1].max(x), bounds[2].min(y), bounds[3].max(y)];
+            for (x, y) in [(x.wrapping_sub(1), y), (x + 1, y), (x, y.wrapping_sub(1)), (x, y + 1)] {
+                if x < width && y < height && !seen[(y * width + x) as usize] && at(x, y) == fill {
+                    seen[(y * width + x) as usize] = true;
+                    stack.push((x, y));
+                }
+            }
+        }
+        if area < 500 {
+            continue;
+        }
+        // A quarter of the way down, clear of the arrows that meet a card halfway.
+        let row = bounds[2] + (bounds[3] - bounds[2]) / 4;
+        let side = |edge: u32, step: i64| {
+            let beyond = |distance: i64| {
+                let x = i64::from(edge) + step * distance;
+                (0..i64::from(width)).contains(&x).then_some(x as u32)
+            };
+            let border = (1..=3).filter_map(beyond).find(|x| ![fill, background].contains(&at(*x, row)));
+            border.is_some_and(|x| bounds[2] >= 4 && at(x, bounds[2] - 4) == background)
+                && (1..=6).filter_map(beyond).any(|x| at(x, row) == background)
+        };
+        found.push((bounds, side(bounds[0], -1) && side(bounds[1], 1)));
+    }
+    found
+}
+
+/// Asserts the image draws `count` cards (`cards`), each one whole.
+fn every_card_whole(png: &[u8], count: usize, context: &str) {
+    let cards = cards(png);
+    assert!(
+        cards.len() == count && cards.iter().all(|(_, whole)| *whole),
+        "{context}: {count} whole cards expected, found {cards:?}"
+    );
+}
+
+/// The `jobs` projection, a GitHub Actions workflow's jobs, in `repo`.
+fn jobs_projection(repo: &Path) {
+    fs::write(
+        repo.join(".projections/jobs.json"),
+        serde_json::to_vec(&json!({"id": "jobs", "title": "Jobs", "renderer": "github-actions",
+            "extractor": {"command": ["node", "-e", "0"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+}
+
+/// Without `--width`, a workflow a little wider than 1280 px at its renderer's smallest readable text, which opens on
+/// it there and cuts off its last job at the right (or, opening a diff on the change at its end, its trigger at the
+/// left), is drawn again wide enough for every card, in one revision, a diff and side by side; with `--width`, the image
+/// keeps it and says it cuts the content off.
 #[test]
-fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
-    let Some(browser) = prerequisites("snapshot of focused changes") else {
+fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
+    let Some(browser) = prerequisites("snapshot of a wide workflow") else {
         return;
     };
     let (repo, _, _) = repository();
+    jobs_projection(repo.path());
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let (before, after) = (file("before.json"), file("after.json"));
+    fs::write(&before, serde_json::to_vec(&workflow(41, 1)).unwrap()).unwrap();
+    fs::write(&after, serde_json::to_vec(&workflow(41, 2)).unwrap()).unwrap();
+    let draw = |args: &[&str]| {
+        let png = file("drawn.png");
+        let _ = fs::remove_file(&png);
+        let drawn = cli(repo.path(), &browser, &[args, &["--png", &png]].concat());
+        succeeded(&drawn);
+        let png = fs::read(&png).unwrap();
+        (dimensions(&png).0, png, String::from_utf8_lossy(&drawn.stderr).into_owned())
+    };
+    let compare = [
+        "compare",
+        "--before-extraction",
+        &before,
+        "--after-extraction",
+        &after,
+        "-p",
+        "jobs",
+    ];
+    let side_by_side = [&compare[..], &["--mode", "side-by-side"]].concat();
+    for (args, count) in [
+        (&["show", "--from", &after, "-p", "jobs"][..], 6),
+        (&compare[..], 6),
+        (&side_by_side[..], 12),
+    ] {
+        let (width, png, notes) = draw(args);
+        assert!(width > 1280 && !notes.contains("warning:"), "{args:?}: {width} px: {notes}");
+        every_card_whole(&png, count, &format!("{args:?} at {width} px"));
+    }
+    let (kept, _, notes) = draw(&["show", "--from", &after, "-p", "jobs", "--width", "1280"]);
+    assert!(
+        kept == 1280 && notes.contains("warning: The image cuts off part of the Jobs projection (jobs)"),
+        "{kept} px: {notes}"
+    );
+}
+
+/// Either side of the borderline: a workflow that fits 1280 px stays that wide, every card whole, and one that reaches
+/// past it by about 1% at its renderer's smallest readable text (within the 2% the check once allowed, and widened or
+/// not from run to run as its measures raced the renderer) is widened to the same width every time, every card whole.
+#[test]
+fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
+    let Some(browser) = prerequisites("snapshot of a borderline workflow") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    jobs_projection(repo.path());
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let draw = |runner: usize| {
+        let (document, png) = (file("workflow.json"), file("drawn.png"));
+        fs::write(&document, serde_json::to_vec(&workflow(runner, 1)).unwrap()).unwrap();
+        let _ = fs::remove_file(&png);
+        let drawn = cli(repo.path(), &browser, &["show", "--from", &document, "-p", "jobs", "--png", &png]);
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
+        assert!(!notes.contains("warning:"), "{notes}");
+        let png = fs::read(&png).unwrap();
+        every_card_whole(&png, 6, &format!("a runner {runner} characters long"));
+        dimensions(&png).0
+    };
+    assert_eq!(draw(33), 1280);
+    let widened = draw(39);
+    assert!(widened > 1280, "{widened} px");
+    assert_eq!(draw(39), widened);
+}
+
+/// The `deps` projection, drawn by the dependencies renderer, in `repo`, and in `output` a long path of 16 workspace
+/// members before and after a package is added at its end: `before.json` and `after.json`.
+fn added_at_the_end_of_a_path(repo: &Path, output: &Path) {
     fs::write(
-        repo.path().join(".projections/deps.json"),
+        repo.join(".projections/deps.json"),
         serde_json::to_vec(&json!({"id": "deps", "renderer": "dependencies",
             "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
         .unwrap(),
     )
     .unwrap();
-    let output = tempfile::tempdir().unwrap();
-    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
     let package = |name: &str| json!({"id": name, "kind": "package", "label": name, "data": {"version": "0.1.0", "source": "local", "workspaceMember": true}});
     let depends = |from: &str, to: &str| json!({"id": format!("{from}>{to}"), "kind": "depends-on", "from": from, "to": to});
     let path: Vec<String> = (0..16).map(|index| format!("crate-{index:02}")).collect();
@@ -715,8 +895,219 @@ fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
             relationships.push(depends(path.last().unwrap(), "added"));
         }
         let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": relationships});
-        fs::write(file(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+        fs::write(output.join(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
     }
+}
+
+/// Without `--width`, a diff whose renderer opens on a change at the end of a path wider than the image (as a NuGet
+/// graph opens on an upgraded package) is drawn again wide enough for the whole path: the page's estimate of the width
+/// is only the change's, and the frame cuts the start of the path off at its left edge.
+#[test]
+fn a_diff_opened_on_a_change_widens_to_show_what_its_edge_cuts_off() {
+    let Some(browser) = prerequisites("snapshot of a diff opened on a change") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    added_at_the_end_of_a_path(repo.path(), output.path());
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let png = file("diff.png");
+    let drawn = cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            "--before-extraction",
+            &file("before.json"),
+            "--after-extraction",
+            &file("after.json"),
+            "-p",
+            "deps",
+            "--png",
+            &png,
+        ],
+    );
+    succeeded(&drawn);
+    let notes = String::from_utf8_lossy(&drawn.stderr);
+    let png = fs::read(&png).unwrap();
+    let width = dimensions(&png).0;
+    assert!(width > 1280 && !notes.contains("warning:"), "{width} px: {notes}");
+    // The 16 unchanged members, each whole; the added package is filled green, and the summary bar is no card.
+    let cards: Vec<_> = cards(&png)
+        .into_iter()
+        .filter(|([left, right, ..], _)| right - left < width / 2)
+        .collect();
+    assert!(
+        cards.len() == 16 && cards.iter().all(|(_, whole)| *whole),
+        "the diff at {width} px: 16 whole cards expected, found {cards:?}"
+    );
+}
+
+/// The `refs` projection, drawn by the dependencies renderer, in `repo`, and in `output` a NuGet project before and after
+/// a package is upgraded in each of its three target frameworks, at the end of a chain of project references (one
+/// referencing the next, as a host's references its commands and they the core library), below the project's card:
+/// `before.json` and `after.json`.
+fn upgraded_behind_project_references(repo: &Path, output: &Path) {
+    fs::write(
+        repo.join(".projections/refs.json"),
+        serde_json::to_vec(&json!({"id": "refs", "renderer": "dependencies",
+            "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let references = [
+        "Host",
+        "Commands.Management",
+        "Commands.Utility",
+        "Commands.Diagnostics",
+        "Security",
+        "Core",
+    ];
+    let chain = [
+        ("Host", "Commands.Management"),
+        ("Host", "Commands.Utility"),
+        ("Host", "Commands.Diagnostics"),
+        ("Host", "Security"),
+        ("Host", "Core"),
+        ("Commands.Management", "Security"),
+        ("Commands.Management", "Core"),
+        ("Commands.Utility", "Core"),
+        ("Commands.Diagnostics", "Core"),
+        ("Security", "Core"),
+        ("Core", "Native"),
+    ];
+    for (name, version) in [("before.json", "1.0.0"), ("after.json", "1.0.1")] {
+        let project = "project:App";
+        let mut entities = vec![json!({"id": project, "kind": "project", "label": "App"})];
+        let mut relationships = vec![];
+        let mut relate = |kind: &str, from: &str, to: &str| {
+            relationships.push(json!({"id": format!("{kind}:{from}>{to}"), "kind": kind, "from": from, "to": to}));
+        };
+        for framework in ["net9.0", "net9.0/linux-x64", "net9.0/osx-x64"] {
+            let target = format!("target:{framework}");
+            entities.push(json!({"id": target, "kind": "target-framework", "label": framework, "data": {"framework": framework}}));
+            relate("targets", project, &target);
+            let id = |name: &str| format!("library:{framework}:{name}");
+            let library = |name: &str, kind: &str, version: &str| {
+                json!({"id": id(name), "kind": kind, "label": format!("Contoso.Shell.{name}"),
+                    "data": {"version": version, "target": framework, "type": if kind == "package" { "package" } else { "project" }}})
+            };
+            entities.extend(references.iter().map(|name| library(name, "project-reference", "7.7.0")));
+            entities.push(library("Native", "package", version));
+            for direct in ["Json", "Logging"] {
+                entities.push(library(direct, "package", "8.0.0"));
+                relate("direct-dependency", &target, &id(direct));
+            }
+            for name in references.iter().chain(&["Native", "Json", "Logging"]) {
+                relate("resolved", &target, &id(name));
+            }
+            for (from, to) in chain {
+                relate("depends-on", &id(from), &id(to));
+            }
+        }
+        let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": relationships});
+        fs::write(output.join(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+    }
+}
+
+/// Whether each card (`cards`) in an image is whole from top to bottom: just beyond its fill, above and below, its
+/// border, or a band of its own (a status footer), at a quarter, half or three quarters across. A card cut off at its
+/// renderer's view meets the stage's background there instead, and one cut off at the image's top the frame's border.
+fn cards_whole_down(png: &[u8]) -> Vec<([u32; 4], bool)> {
+    let (width, height, channels, bytes) = pixels(png);
+    let at = |x: u32, y: u32| {
+        let index = (y * width + x) as usize * channels;
+        [bytes[index], bytes[index + 1], bytes[index + 2]]
+    };
+    let mut counts = std::collections::HashMap::<[u8; 3], usize>::new();
+    for y in 0..height {
+        for x in 0..width {
+            *counts.entry(at(x, y)).or_default() += 1;
+        }
+    }
+    let background = counts
+        .into_iter()
+        .max_by_key(|(colour, count)| (*count, std::cmp::Reverse(*colour)))
+        .unwrap()
+        .0;
+    cards(png)
+        .into_iter()
+        .map(|(bounds @ [left, right, top, bottom], _)| {
+            let fill = at(left, top);
+            let closed = |edge: u32, step: i64| {
+                [1, 2, 3].into_iter().any(|quarter| {
+                    let x = left + (right - left) * quarter / 4;
+                    (1..=3).any(|distance| {
+                        let y = i64::from(edge) + step * distance;
+                        (0..i64::from(height)).contains(&y) && ![fill, background].contains(&at(x, y as u32))
+                    })
+                })
+            };
+            // Filled up to the image's top edge, it is cut off at the card frame's border there.
+            (bounds, top > 3 && closed(top, -1) && closed(bottom, 1))
+        })
+        .collect()
+}
+
+/// A NuGet diff that opens on its upgraded packages at the end of chains of project references, wider than the image
+/// at its smallest readable text: with `--width`, the renderer asks for the height its content takes fitted to that
+/// width but draws the changes larger, which cut the cards below them off at the frame's foot. The image keeps the width
+/// it is given and says so, and grows to the content's height there, every card whole from top to bottom; with
+/// `--height` too, it keeps that height and says it cuts the content's top or bottom off.
+#[test]
+fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom() {
+    let Some(browser) = prerequisites("snapshot of a diff drawn taller than it asks") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    upgraded_behind_project_references(repo.path(), output.path());
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let (before, after) = (file("before.json"), file("after.json"));
+    let draw = |name: &str, size: &[&str]| {
+        let png = file(name);
+        let compare = [
+            "compare",
+            "--before-extraction",
+            &before,
+            "--after-extraction",
+            &after,
+            "-p",
+            "refs",
+            "--png",
+            &png,
+        ];
+        let drawn = cli(repo.path(), &browser, &[&compare[..], size].concat());
+        succeeded(&drawn);
+        (fs::read(&png).unwrap(), String::from_utf8_lossy(&drawn.stderr).into_owned())
+    };
+    let (png, notes) = draw("grown.png", &["--width", "1280"]);
+    let (width, height) = dimensions(&png);
+    assert!(
+        notes.contains("more than the 1280 px it is given") && !notes.contains("top or bottom"),
+        "{width}x{height} px: {notes}"
+    );
+    let cards = cards_whole_down(&png);
+    assert!(
+        cards.len() > 12 && cards.iter().all(|(_, whole)| *whole),
+        "{width}x{height} px: every card whole from top to bottom expected, found {cards:?}"
+    );
+    let (png, notes) = draw("kept.png", &["--width", "1280", "--height", "900"]);
+    assert!(dimensions(&png).1 <= 900, "{:?}", dimensions(&png));
+    assert!(notes.contains("cuts off the top or bottom"), "{notes}");
+}
+
+/// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
+/// the image, and `--focus changes` frames the added package and its neighbour, so the hugging card shows it.
+#[test]
+fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
+    let Some(browser) = prerequisites("snapshot of focused changes") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let output = tempfile::tempdir().unwrap();
+    added_at_the_end_of_a_path(repo.path(), output.path());
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
     let png = file("focused.png");
     succeeded(&cli(
         repo.path(),
@@ -738,6 +1129,8 @@ fn focus_changes_frames_a_change_at_the_end_of_a_wide_scope() {
     // The added card is filled and outlined green; the summary bar below the graph counts it in green too, so only the
     // graph's rows are read.
     let (width, height, channels, bytes) = pixels(&fs::read(&png).unwrap());
+    // The focus frames part of the path on purpose: what it leaves at the edges doesn't widen the image.
+    assert_eq!(width, 1280);
     let green = (0..height * 3 / 5)
         .flat_map(|y| (0..width).map(move |x| (y * width + x) as usize * channels))
         .filter(|&at| {

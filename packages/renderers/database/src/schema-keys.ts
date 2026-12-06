@@ -1,7 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import type {SchemaKeyRow, SchemaMarker, SchemaState} from './schema.js'
-import {isCard, isColumn, isPrimaryKey, isTable, keyColumnNames, keyKinds, keyType} from './vocabulary.js'
+import {isCard, isColumn, isPrimaryKey, isTable, keyColumnNames, keyColumnsShown, keyKinds, keyType} from './vocabulary.js'
 import type {Cards} from './schema-model.js'
 
 /** Keys and indexes: the table that holds each, and the columns it covers. */
@@ -81,8 +81,11 @@ export function keyRowsOf(
       continue
     }
     const [code, title] = keyKinds[type] ?? ['', type]
-    const covered = keyColumnNames(node).length ? keyColumnNames(node) : columns.map(column => nodes.get(column)!.label)
+    const declared = keyColumnNames(node)
+    const covered = declared.length ? declared : columns.map(column => nodes.get(column)!.label)
     const generated = `${type} (${covered.join(', ')})`
+    // The columns as the index orders them: a descending column says so (`created_at desc`).
+    const shown = declared.length ? keyColumnsShown(node) : covered
     const name =
       typeof node.data?.databaseName === 'string' && node.data.databaseName
         ? node.data.databaseName
@@ -92,7 +95,7 @@ export function keyRowsOf(
     keyRows.set(id, {
       marker: code,
       title,
-      text: covered.length && code ? covered.join(', ') : node.label,
+      text: covered.length && code ? shown.join(', ') : node.label,
       ...(name && covered.length && code ? {name} : {}),
     })
     rowsOf.set(owners.get(id)!, [...(rowsOf.get(owners.get(id)!) ?? []), id])

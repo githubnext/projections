@@ -17,6 +17,7 @@ drop a guardrail.
 - Drawn by default with:
   [`agentic-workflows`](../renderers/agentic-workflows.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `.github/workflows/*.md`
 
 <!-- end generated: facts -->

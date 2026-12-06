@@ -13,6 +13,8 @@ import {
   edgePaint,
   graphEdgeWeight,
   raisedEdges,
+  routeMark,
+  surfaceMark,
   type BoxEdge,
   type Point,
   type RendererLegend,
@@ -291,7 +293,13 @@ export function RaisedLinkView({
   diff?: boolean
 }) {
   return (
-    <g className="graph-link-raised" opacity={link.opacity} data-edge-key={link.key} data-projections-ring-with={link.id}>
+    <g
+      className="graph-link-raised"
+      opacity={link.opacity}
+      data-edge-key={link.key}
+      data-projections-ring-with={link.id}
+      {...surfaceMark('route')}
+    >
       <LinkLine link={link} d={route.d} arrowId={edgeMarkerId(markerId, link.key)} emphasis={emphasis} diff={diff} />
     </g>
   )
@@ -365,8 +373,7 @@ export function LinkView({
       data-from-id={link.fromId}
       data-to-id={link.toId}
       data-edge-key={link.key}
-      data-projections-route={route.crossing ? 'crossing' : 'around'}
-      {...(route.crossing ? {'data-projections-route-crosses': route.crossing.join(' ')} : {})}
+      {...routeMark(route.crossing ?? [])}
       data-projections-annotation-anchor="bottom-right"
       {...(diff ? {...changeMark(link), style: {'--emphasis': emphasis} as CSSProperties} : {})}
     >

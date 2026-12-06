@@ -1,4 +1,5 @@
 import type {FieldLine} from '../diff/lines.js'
+import {noteParts} from '../card-text.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
 
@@ -70,6 +71,8 @@ export interface KindLine {
   /** The note, and the note as it follows the kind (` · note`), or empty. */
   note: string
   noteText: string
+  /** How many characters `note` starts with that describe the view around the card (see `contextLength`). */
+  context: number
   /** The detail as shown (`was → now` when it changed, or the one revision's that has it), and per revision. */
   detail: string | undefined
   details: (string | undefined)[]
@@ -77,6 +80,11 @@ export interface KindLine {
   changed: boolean
   /** Room before the kind's text for the card's icon (see `GraphCanvasProps.icon`); 0 without one. */
   indent: number
+}
+
+/** A kind line's note as spans: the part describing the view around the card marked as context (see `noteParts`). */
+function noteSpans(shown: string, context: number): DiffCardSpan[] {
+  return noteParts(shown, context).map(part => ({text: part.text, tone: 'note', ...(part.context ? {context: true} : {})}))
 }
 
 /** Lays out a card's kind line: a note and an unchanged detail stay on the kind's last line when they fit there. */
@@ -95,7 +103,7 @@ export function writeKindLine(card: CardLines, kind: KindLine): void {
   kindLines.forEach((part, index) => {
     const final = index === kindLines.length - 1
     const spans: DiffCardSpan[] = [{text: part}]
-    if (final && kind.noteText && noteBeside) spans.push({text: kind.noteText, tone: 'note'})
+    if (final && kind.noteText && noteBeside) spans.push(...noteSpans(kind.noteText, kind.context && kind.context + 3))
     card.lines.push({
       x: left,
       y: nextLine(card),
@@ -106,7 +114,7 @@ export function writeKindLine(card: CardLines, kind: KindLine): void {
     })
   })
   if (kind.noteText && !noteBeside) {
-    card.lines.push({x: left, y: nextLine(card), className: 'node-kind', identifier: false, spans: [{text: kind.note, tone: 'note'}]})
+    card.lines.push({x: left, y: nextLine(card), className: 'node-kind', identifier: false, spans: noteSpans(kind.note, kind.context)})
   }
   if (kind.detail !== undefined) writeDetail(card, kind, detailBeside)
 }

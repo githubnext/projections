@@ -226,3 +226,26 @@ test("a card's kind line and note never run into a long detail at its right", as
   const roomy = layout('+1 dependent', '1.0')
   assert.deepEqual([roomy.kindShown, roomy.note, roomy.shownDetails[1]], ['Package', '+1 dependent', '1.0'])
 })
+
+test("a kind line's note marks as context only the renderer's note about the view, never Inferred", () => {
+  const kind = {text: 'Package', note: '+3 dependents', context: true}
+  const notes = card =>
+    card.lines
+      .filter(line => line.className === 'node-kind')
+      .map(line => line.spans.filter(span => span.tone === 'note').map(span => [span.text, Boolean(span.context)]))
+  const inferred = {id: 'p', kind: 'package', label: 'react', confidence: 'inferred'}
+  assert.deepEqual(notes(diffCardText({after: inferred, kind, width: 400})), [
+    [
+      [' · +3 dependents', true],
+      [' · Inferred', false],
+    ],
+  ])
+  // A kind cut short puts its note on a line of its own: a line of context alone.
+  const long = {...kind, text: 'Package'.repeat(20)}
+  const own = diffCardText({after: {...inferred, confidence: undefined}, kind: long}).lines.findLast(line => line.className === 'node-kind')
+  assert.deepEqual(own.spans, [{text: '+3 dependents', tone: 'note', context: true}])
+  assert.deepEqual(notes(diffCardText({after: inferred, kind: long})).at(-1), [
+    ['+3 dependents', true],
+    [' · Inferred', false],
+  ])
+})

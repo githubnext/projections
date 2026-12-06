@@ -25,8 +25,6 @@ export interface DiffCardText {
    * inside (see `wrapText`).
    */
   cut: string[]
-  /** Whether its kind line's note describes the view around it rather than it (see `KindLineText.context`). */
-  contextNote?: boolean
 }
 
 /** One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spans. */
@@ -59,6 +57,8 @@ export interface DiffCardSpan {
   text: string
   /** `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). */
   tone?: 'was' | 'now' | 'arrow' | 'note'
+  /** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
+  context?: boolean
 }
 
 /** What `diffCardText` lays out: an entity row's two versions and the renderer's card text for it. */

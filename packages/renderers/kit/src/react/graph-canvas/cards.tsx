@@ -9,7 +9,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
-import {entityKindLine, kindText, type KindLineText} from '../../card-text.js'
+import {contextLength, entityKindLine, kindText, noteParts, type KindLineText} from '../../card-text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
 
 export function displayed(node: TransitionNode): Entity {
@@ -29,7 +29,13 @@ export function KindLine(props: {kind: KindLineText; text: string; note: string;
       <tspan {...kindAttributes} {...(props.kind.identifier ? identifier : {})}>
         {props.text}
       </tspan>
-      {props.note ? <tspan {...(props.kind.context ? contextNoteAttributes : kindNoteAttributes)}>{` · ${props.note}`}</tspan> : null}
+      {keyed(noteParts(props.note ? ` · ${props.note}` : '', contextLength(props.kind) && contextLength(props.kind) + 3), part =>
+        String(part.context),
+      ).map(([key, part]) => (
+        <tspan key={key} {...(part.context ? contextNoteAttributes : kindNoteAttributes)}>
+          {part.text}
+        </tspan>
+      ))}
     </text>
   )
 }
@@ -48,7 +54,10 @@ export function groupHeading(given: KindLineText | undefined, fallback: string, 
   )
 }
 
-/** A diff card's text, laid out whole by `diffCardText`: each line in its own style, values struck or added. */
+/**
+ * A diff card's text, laid out whole by `diffCardText`: each line in its own style, values struck or added. A line
+ * holding only a note that describes the view around the card is marked as context whole, its paint with it.
+ */
 export function DiffCardLines({card, top, left}: {card: DiffCardText; top: number; left: number}) {
   const tones = {was: 'pk-svg-was', now: 'pk-svg-now', arrow: 'pk-svg-arrow', note: 'node-note'} as const
   return (
@@ -62,6 +71,7 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
           {...(line.anchor ? {textAnchor: line.anchor} : {})}
           {...(line.identifier ? identifier : {})}
           {...(line.wrap ? {[wrapAttribute]: line.wrap} : {})}
+          {...(line.spans.every(span => span.context) ? {[contextAttribute]: ''} : {})}
         >
           {keyed(line.spans, span => `${span.tone ?? ''}:${span.text}`).map(([at, span]) =>
             span.tone ? (
@@ -69,7 +79,7 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
                 key={at}
                 className={tones[span.tone]}
                 {...(span.tone === 'note' && line.className === 'node-kind'
-                  ? card.contextNote
+                  ? span.context
                     ? contextNoteAttributes
                     : kindNoteAttributes
                   : {})}

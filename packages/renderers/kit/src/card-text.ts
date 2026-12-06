@@ -190,6 +190,22 @@ export function kindNote(kind: KindLineText | undefined, inferred: boolean): str
   return [kind?.note, inferred ? 'Inferred' : undefined].filter(Boolean).join(' · ')
 }
 
+/** How many characters a kind line's note starts with that describe the view around its card (`KindLineText.context`). */
+export function contextLength(kind: KindLineText | undefined): number {
+  return kind?.context && kind.note ? kind.note.length : 0
+}
+
+/**
+ * A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
+ * around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
+ */
+export function noteParts(shown: string, context: number): {text: string; context: boolean}[] {
+  return [
+    {text: shown.slice(0, context), context: true},
+    {text: shown.slice(context), context: false},
+  ].filter(part => part.text)
+}
+
 /** What decides a graph card's width, besides its entity: the renderer's card text (see `GraphCanvasProps`). */
 export interface GraphCardText {
   /** The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. */

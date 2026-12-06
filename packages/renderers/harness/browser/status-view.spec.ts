@@ -21,7 +21,9 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
       <div style="width:300px;overflow-x:auto">${row('fixture-scrolled', 900)}</div>
       <div style="width:300px;overflow:hidden">${row('fixture-clipped', 900)}</div>
       <div style="width:300px;overflow-x:auto">${row('fixture-fits', 280)}</div>
-      <div style="width:300px;overflow:hidden">${row('fixture-edge', 200, 260)}</div>`
+      <div style="width:300px;overflow:hidden">${row('fixture-edge', 200, 285)}</div>
+      <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-direct" style="width:900px">direct name<span class="pk-change-status" data-change-status="added" style="margin-left:700px">Added</span></div></div>
+      <div style="width:300px;overflow:hidden"><svg width="900" height="40"><g data-entity-id="fixture-svg"><title>a tooltip</title><text x="10" y="20">svg name</text><g data-change-status="added"><text x="800" y="20">Added</text></g></g></svg></div>`
     body.prepend(fixture)
   })
   const texts = new Map((await stage.measure<EntityText[]>('statusText')).map(text => [text.id, text]))
@@ -30,4 +32,7 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
   expect(texts.get('fixture-fits')?.outOfView).toBeUndefined()
   // An item at the edge, its name cut too (a card at a canvas's edge), is the reader's to scroll to.
   expect(texts.get('fixture-edge')?.outOfView).toBeUndefined()
+  // A name of the item's own text is measured as that text; an SVG card's tooltip isn't its name.
+  expect(texts.get('fixture-direct')?.outOfView).toEqual(['Added'])
+  expect(texts.get('fixture-svg')?.outOfView).toEqual(['Added'])
 })

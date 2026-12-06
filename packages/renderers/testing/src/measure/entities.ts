@@ -1,6 +1,7 @@
 // Entities as drawn: samples, texts, fonts, the content's top and legends.
 import type {ContentTop, EntitySample, EntityText, IdentifierMeasurement} from '../types.js'
 import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf} from './paint.js'
+import {hiddenWithin, outOfViewStatus} from './in-view.js'
 
 /** Every visible entity element, as painted. */
 export function entitySamples(root: Element = document.body): EntitySample[] {
@@ -58,71 +59,6 @@ function statusParts(element: Element): Element[] {
       part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
       !hiddenWithin(part, element),
   )
-}
-
-/**
- * How much of an element's box shows where it is, as a fraction: its box cut to every box around it that clips or
- * scrolls its overflow (at that box's padding edge). The page's own scrolling is the reader's, so the viewport doesn't
- * cut.
- */
-function shown(element: Element): number {
-  const box = element.getBoundingClientRect()
-  let [left, top, right, bottom] = [box.left, box.top, box.right, box.bottom]
-  for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) {
-    const style = getComputedStyle(node)
-    const outer = node.getBoundingClientRect()
-    if (style.overflowX !== 'visible') {
-      left = Math.max(left, outer.left + node.clientLeft)
-      right = Math.min(right, outer.left + node.clientLeft + node.clientWidth)
-    }
-    if (style.overflowY !== 'visible') {
-      top = Math.max(top, outer.top + node.clientTop)
-      bottom = Math.min(bottom, outer.top + node.clientTop + node.clientHeight)
-    }
-  }
-  const area = box.width * box.height
-  return area > 0 ? (Math.max(0, right - left) * Math.max(0, bottom - top)) / area : 0
-}
-
-/**
- * The element that names an entity: the one holding its first run of text outside its status parts and nested entities
- * (a table row's heading, a card's title), the entity itself when that text is its own.
- */
-function nameOf(element: Element, parts: readonly Element[]): Element | undefined {
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const holder = node.parentElement
-    if (!holder || (node.textContent ?? '').trim() === '') continue
-    if (holder.closest('[data-entity-id]') === element && !parts.some(part => part.contains(holder))) return holder
-  }
-  return undefined
-}
-
-/** A name this much in view shows whole: a hundredth less allows for edges that fall between pixels. */
-const wholeInView = 0.99
-/** A status this little in view shows none of itself: a hundredth allows for an edge pixel's antialiasing. */
-const noneInView = 0.01
-
-/**
- * An entity's status texts drawn out of view while its name is wholly in view: a row whose status column was pushed past
- * the edge of the box that scrolls it. An item only partly in view (a card at a canvas's edge) is the reader's to scroll.
- */
-function outOfViewStatus(element: Element): string[] {
-  const parts = statusParts(element)
-  const name = parts.length ? nameOf(element, parts) : undefined
-  if (!name || shown(name) < wholeInView) return []
-  return parts.flatMap(part => {
-    const text = paintOf(part).text
-    return text !== '' && shown(part) < noneInView ? [text] : []
-  })
-}
-
-/** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
-function hiddenWithin(part: Element, element: Element): boolean {
-  for (let node: Element | null = part; node && node !== element; node = node.parentElement) {
-    if (visuallyHidden(node, getComputedStyle(node))) return true
-  }
-  return visuallyHidden(element, getComputedStyle(element))
 }
 
 /**
@@ -207,7 +143,7 @@ export function entityTexts(root: Element = document.body): EntityText[] {
       node.getAttribute('aria-label'),
       node.getAttribute('title'),
     ])
-    const outOfView = outOfViewStatus(element)
+    const outOfView = outOfViewStatus(element, statusParts(element))
     return {
       id: element.getAttribute('data-entity-id') ?? '',
       text: [...labels.filter(Boolean), ...words].join(' '),

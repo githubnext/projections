@@ -345,6 +345,22 @@
   font-size: inherit;
   overflow-wrap: normal;
 }
+/*
+ * In a cell that wraps (see the cells), a long change wraps too: its old and new values each on lines of their own
+ * when they don't fit beside each other, and each between its words.
+ */
+.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change {
+  flex-wrap: wrap;
+  /* As wide as the cell and the padding its pills reach into. */
+  max-width: calc(100% + var(--projections-label-padding-x) + var(--stroke));
+}
+.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change > .pk-change-pill {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-table-value.pk-change-pill {
+  max-width: calc(100% + 2 * (var(--projections-label-padding-x) + var(--stroke)));
+}
 .pk .pk-table-value.pk-change-pill {
   margin-inline: calc(-1 * (var(--projections-label-padding-x) + var(--stroke)));
   border-color: transparent;

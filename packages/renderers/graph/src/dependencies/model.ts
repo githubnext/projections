@@ -82,7 +82,13 @@ export function dependencyView(
   const {shown, neighbors, otherDependents} = shownEdges(graph, visible, paths)
   // An unchanged card that presents a changed package (a version bump it pulls in) carries that change: it is drawn
   // with the change's step and status, but holds it (see `held`) rather than being modified itself.
-  const marked = new Set([...presented.values()].filter(id => graph.rows.get(id)?.status === 'unchanged'))
+  const marked = new Set(
+    [...presented.values()].filter(id => {
+      const row = graph.rows.get(id)
+      // Only a card that is itself unchanged: a renamed one keeps its own status.
+      return row !== undefined && !isChanged(row)
+    }),
+  )
   const held = new Map<string, number>()
   for (const [id, card] of presented) {
     const row = graph.rows.get(id)

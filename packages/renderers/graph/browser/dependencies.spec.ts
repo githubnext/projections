@@ -166,6 +166,8 @@ test('a package holding a folded change is drawn neutral and says how many chang
   const card = stage.frame.locator('[data-entity-aliases*="package:plug"]')
   await expect(card).toHaveClass(/pk-holds-changes/u)
   await expect(card.locator('.pk-status-part')).toHaveText(['1 change below'])
+  // Said the same way: the card itself is unchanged, and holds one change.
+  await expect(card).toHaveAttribute('aria-label', /, Unchanged, 1 change below$/u)
 })
 
 test("a Cargo workspace's summary counts its crates as packages while the Changes scope shows only workspace crates", async ({page}) => {

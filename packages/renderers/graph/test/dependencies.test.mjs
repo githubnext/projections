@@ -536,6 +536,9 @@ test('an unchanged package whose folded transitive package moved holds that chan
   assert.deepEqual([...view.held], [[card, 1]])
   // The card is itself unchanged in the comparison.
   assert.equal(model.entities.find(row => row.id === card).status, 'unchanged')
+  // A renamed card is a change of its own: it keeps its status rather than holding the package's.
+  const renamed = {...model, entities: model.entities.map(row => (row.id === card ? {...row, renamed: true} : row))}
+  assert.deepEqual([...dependencyView(renamed, scheduleSteps(renamed), new Set()).held], [])
 })
 
 test('version changes read as upgrades and downgrades in icon and word', () => {

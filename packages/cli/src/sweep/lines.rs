@@ -30,8 +30,11 @@ pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, us
     if let Some(touched) = row["projection"].as_str().and_then(|id| touched.get(id)) {
         row["touched"] = json!(touched);
     }
+    // A row that failed before any change is `failed`, as one that failed on every change is.
+    if let Some(signal) = super::signal::of_row(&row, tally.as_ref()) {
+        row["signal"] = json!(signal.name());
+    }
     if let Some(tally) = tally {
-        row["signal"] = json!(tally.signal.name());
         row["changed"] = json!(tally.changed);
         row["versionOnly"] = json!(tally.versions);
         row["failed"] = json!(tally.failed);

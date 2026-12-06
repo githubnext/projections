@@ -67,11 +67,11 @@ projections validate /tmp/services.extraction.json
   strings, such as a dependency or action bump, is marked `versionOnly` and
   doesn't count, so a projection with only bumps is `quiet`. A change that adds
   or removes what a projection describes, or lacks it on both sides, has a
-  `presence` and isn't judged either (adopt bookmarks it last); the JSON row
-  counts them in `presence`. An extractor that can show several projects in one
-  picture is proposed once for all of them (a monorepo's TypeScript packages are
-  one `typescript-public-api` candidate, listing them in `basis.packages`). One
-  that reads one project or file at a time is proposed once per project, and the
+  `presence`: it isn't judged, adopt bookmarks it last, and the JSON row counts
+  them. An extractor that can show several projects in one picture is proposed
+  once for all of them (a monorepo's TypeScript packages are one
+  `typescript-public-api` candidate, listing them in `basis.packages`). One that
+  reads one project or file at a time is proposed once per project, and the
   sweep tries only the 5 of an extractor's candidates whose files the most of
   the swept changes touched, a count from `git diff` alone; it lists the rest as
   not swept with their counts. `--all` sweeps every candidate. Use `-p ID` to
@@ -82,25 +82,24 @@ projections validate /tmp/services.extraction.json
   `versionOnly` and `failed` counts, `touched` for a capped extractor's
   candidates, and `notSwept` (each left-out candidate's `projection`,
   `extractor` and `touched` count); the text says `failed 13/20`. That document
-  comes only once the sweep ends, which in a large repository can take many
-  minutes; `--json-lines` writes the sweep as JSON Lines while it runs instead,
-  each line flushed as soon as it's finished, so a stopped or killed sweep
-  leaves the lines for what it finished. A line is complete once it ends in a
-  newline; a sweep killed while writing a long line can leave it cut off without
-  one, so discard a last line that doesn't end in a newline. A sweep whose
-  reader goes away stops and fails. Each line has a `type`: `start` (the
-  `changes`, `notSwept` and `notes`), `cell` (one projection on one change),
-  `projection` (a candidate once finished: at once when it can't run, else after
-  its last change, with its counts and `touched`; one that stopped on timeouts
-  comes as `timedOut` once the sweep ends) and finally `summary` (the `--json`
-  document). `--json` stays a single document so the tools that read it keep
-  working. While running, the sweep writes progress to standard error (one line
-  per change when stderr isn't a terminal). In a shallow clone, it notes how
-  many changes are missing from history and suggests `git fetch --unshallow`. On
-  a busy repository, where the last 100 changes may span only a few hours, pass
-  `--since` with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep
-  `--last N` changes spaced evenly across all changes since then. The sweep
-  notes how many changes the window held. At the end, it prints how many
+  comes only when the sweep ends, which can take many minutes in a large
+  repository; `--json-lines` writes the sweep as JSON Lines while it runs
+  instead, each line flushed as soon as it's finished, so a stopped or killed
+  sweep leaves the lines for what it finished. Discard a last line that doesn't
+  end in a newline: a sweep killed while writing it can leave it cut off. A
+  sweep whose reader goes away stops and fails. Each line has a `type`: `start`
+  (the `changes`, `notSwept` and `notes`), `cell` (one projection on one
+  change), `projection` (a candidate once finished: at once when it can't run,
+  else after its last change, with its counts and `touched`; one that stopped on
+  timeouts comes as `timedOut` once the sweep ends) and finally `summary` (the
+  `--json` document). `--json` stays one document for the tools that read it.
+  While running, the sweep writes progress to standard error (one line per
+  change when stderr isn't a terminal). In a shallow clone, it says how many
+  changes history lacks and suggests `git fetch --unshallow`. On a busy
+  repository, where the last 100 changes may span only hours, pass `--since`
+  with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep `--last N`
+  changes spaced evenly since then. The sweep notes where the window starts
+  (resolved once) and how many changes it held. At the end, it prints how many
   extractions failed and the first reason, exiting nonzero if all failed.
   Projections that run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
@@ -108,9 +107,9 @@ projections validate /tmp/services.extraction.json
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
   changes where each moved the most to `.projections-bookmarks.json`. It finds
   them by sweeping `--last N` changes (spread across `--since` when given),
-  defaulting to the latest `explore --sweep` range or the last 20, and writes
-  the sweep's progress to standard error as `explore --sweep` does. It reuses
-  the latest `explore --sweep` results for each pure projection (one whose
+  defaulting to the latest sweep's changes or the last 20, and writes the
+  sweep's progress to standard error as `explore --sweep` does. It reuses the
+  latest `explore --sweep` results for each pure projection (one whose
   extractions depend only on the repository's files) whose definition digest,
   change (the commits before and after) and CLI version still match, sweeping
   only the rest (environmental and observed projections are always swept), and
@@ -196,8 +195,9 @@ projections validate /tmp/services.extraction.json
   `execution.environment`, custom renderer bundles (and running dev servers),
   comparator files, tracked paths this platform can't write to disk (naming each
   one; see [Execution](execution.md)), the agent skill, and an available browser
-  for images and checks. It never runs repository code or modifies files, exits
-  nonzero if anything is missing, and supports `--json` for the
+  for images and checks, what `explore` says an adopted proposal still needs,
+  and Node package managers missing. It never runs repository code or modifies
+  files, exits nonzero if anything is missing, and supports `--json` for the
   `projections.doctor` document.
 - `prepare` runs the environment file's prepare steps in the working tree—or,
   with `--revision REV`, in the workspace for that commit. Each step runs only

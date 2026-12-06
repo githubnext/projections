@@ -64,8 +64,20 @@ impl Comparator {
     }
 
     /// The steps: the baseline's, one expression's, or declarative operations
-    /// over the baseline's.
+    /// over the baseline's. With identity passes of the file's own, the
+    /// baseline's steps are rebased onto the pairs they make.
     fn steps(&self, staged: &Context, changes: &[Change], annotations: &HashMap<String, Cel>, baseline: Value) -> Result<Value, Failure> {
+        let baseline = || {
+            let steps = match baseline {
+                Value::Array(steps) => steps,
+                _ => Vec::new(),
+            };
+            if self.rules.identity.is_empty() {
+                return steps;
+            }
+            let passes = self.rules.identity.iter().map(|pass| pass.name.as_str()).collect();
+            steps::rebase(steps, changes, &passes)
+        };
         Ok(match &self.rules.steps {
             Some(Steps::Value(variables, expression)) => {
                 let mut child = staged.new_inner_scope();
@@ -85,10 +97,7 @@ impl Comparator {
                     &child,
                     changes,
                     annotations,
-                    match baseline {
-                        Value::Array(steps) => steps,
-                        _ => Vec::new(),
-                    },
+                    baseline(),
                     steps::Plan {
                         add,
                         rank: rank.as_ref(),
@@ -97,7 +106,7 @@ impl Comparator {
                     },
                 )?
             }
-            None => baseline,
+            None => Value::Array(baseline()),
         })
     }
 

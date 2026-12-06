@@ -437,11 +437,12 @@ fn a_project_that_fails_to_restore_on_its_own_is_skipped_with_a_limitation() {
     assert!(error.contains("Skipped src/Versioned/Versioned.csproj (NU1015: "), "{error}");
 }
 
-/// A trusted context whose `dotnet restore` writes the fixture's assets for every project, named as NuGet names it:
-/// after its file, or its `AssemblyName` (`Domain` for `Api.csproj`). Only `Web.csproj` references the
-/// `../Domain/Domain.csproj` beside it; the others' reference is to a project outside the revision.
-fn same_names(root: &Path) -> Context {
-    testing::trusted(root, definition(json!({}))).with_tools(|call| {
+/// A trusted context restoring `inputs` whose `dotnet restore` writes the fixture's assets for every project, named
+/// as NuGet names it: after its file, or its `AssemblyName` (`Domain` for `Api.csproj`). Only `Web.csproj` references
+/// the `../Domain/Domain.csproj` beside it, with a `path` naming a `project.json` as NuGet can; the others' reference
+/// is to a project outside the revision.
+fn same_names(root: &Path, inputs: Value) -> Context {
+    testing::trusted(root, definition(inputs)).with_tools(|call| {
         let stdout = match call.argv[1].as_str() {
             "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
             "restore" => {
@@ -453,8 +454,12 @@ fn same_names(root: &Path) -> Context {
                 let stem = Path::new(&call.argv[2]).file_stem().unwrap().to_string_lossy().into_owned();
                 let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS)?)?;
                 assets["project"]["restore"]["projectName"] = json!(if stem == "Api" { "Domain" } else { &stem });
-                if stem != "Web" {
-                    assets["libraries"]["Domain/1.0.0"]["path"] = json!("../../../Elsewhere/Domain.csproj");
+                let reference = &mut assets["libraries"]["Domain/1.0.0"];
+                if stem == "Web" {
+                    reference["path"] = json!("../Domain/project.json");
+                } else {
+                    reference["path"] = json!("../../../Elsewhere/Domain.csproj");
+                    reference["msbuildProject"] = json!("../../../Elsewhere/Domain.csproj");
                 }
                 fs::create_dir_all(output)?;
                 fs::write(Path::new(output).join("project.assets.json"), assets.to_string())?;
@@ -480,7 +485,7 @@ fn projects_that_share_a_name_are_told_apart_by_their_paths() {
     ] {
         fixture.put(project, "<Project />");
     }
-    let extraction = collect(&same_names(&fixture.0)).unwrap();
+    let extraction = collect(&same_names(&fixture.0, json!({}))).unwrap();
     let entities = extraction["entities"].as_array().unwrap();
     let projects: Vec<(&str, &str)> = entities
         .iter()
@@ -511,6 +516,29 @@ fn projects_that_share_a_name_are_told_apart_by_their_paths() {
         .collect();
     assert!(!references.is_empty(), "{extraction}");
     assert!(references.iter().all(|to| *to == id("src/Domain/Domain.csproj")), "{references:?}");
+    // Projects listed however they are spelled have the same identities.
+    let projects = ["./src/Domain/Domain.csproj", "src/Web//Web.csproj", "src/Web/Web.csproj"];
+    let listed = collect(&same_names(&fixture.0, json!({"projects": projects}))).unwrap();
+    let ids = |extraction: &Value| -> Vec<String> {
+        let mut ids: Vec<String> = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entity| entity["kind"] == "project")
+            .map(|entity| entity["id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(&listed), [id("src/Domain/Domain.csproj"), id("src/Web/Web.csproj")], "{listed}");
+    assert!(
+        listed["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["to"] == id("src/Domain/Domain.csproj")),
+        "{listed}"
+    );
 }
 
 #[test]
@@ -546,4 +574,26 @@ fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths()
         ],
         "{extraction}"
     );
+    // Two assets files of one project are each identified by where they are, whichever is listed first.
+    let mut copy = assets.clone();
+    copy["project"]["restore"]["projectPath"] = json!("/srv/ci/checkout/src/Domain/Domain.csproj");
+    fixture.put("artifacts/Domain/project.assets.json", &copy.to_string());
+    let both = ["src/Domain/obj/project.assets.json", "artifacts/Domain/project.assets.json"];
+    for listed in [both, [both[1], both[0]]] {
+        let extraction = collect(&testing::context(&fixture.0, definition(json!({"assetsPaths": listed})))).unwrap();
+        let mut ids: Vec<&str> = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entity| entity["kind"] == "project")
+            .map(|entity| entity["id"].as_str().unwrap())
+            .collect();
+        ids.sort_unstable();
+        let mut expected = [
+            projections_extractor_sdk::key(&["nuget-project", both[0]]),
+            projections_extractor_sdk::key(&["nuget-project", both[1]]),
+        ];
+        expected.sort();
+        assert_eq!(ids, expected, "{extraction}");
+    }
 }

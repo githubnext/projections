@@ -5,7 +5,8 @@ use anyhow::{Context as _, Result, bail, ensure};
 use paths::{joined, labels, located};
 use projections_extractor_dotnet_support::Dotnet;
 use projections_extractor_sdk::{
-    Context, Descriptor, Scratch, Trust, array, extraction, key, object, path, read_json, relationship, strings, text, unique_relationships,
+    Context, Descriptor, Scratch, Trust, array, extraction, key, object, path, read_json, relationship, repository_path, strings, text,
+    unique_relationships,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -87,13 +88,17 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// ignores isn't part of the revision, so it is named rather than treated as missing.
 /// Each is the project at the longest end of its recorded `projectPath` that is a
 /// file of the revision, so it has the identity a restore gives it, wherever it was
-/// restored; else the project its assets file is the only one of.
+/// restored; else, or when several assets files are that project's, its own path.
 fn imported(cx: &Context, d: &Value) -> Result<Vec<Project>> {
-    let mut assets: Vec<Project> = vec![];
     let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")?;
     ensure!(!declared.is_empty(), "inputs.assetsPaths must name at least one assets file");
+    let mut read: Vec<(String, Value, Option<String>)> = vec![];
     let mut files: Option<BTreeSet<&str>> = None;
     for filename in declared {
+        let filename = repository_path(&filename)?;
+        if read.iter().any(|(other, ..)| *other == filename) {
+            continue;
+        }
         // A revision without a declared assets file (before its project was added) has no packages there.
         if cx.subject_exists(&filename)? {
             let model = cx.read_json(&filename)?;
@@ -108,22 +113,26 @@ fn imported(cx: &Context, d: &Value) -> Result<Vec<Project>> {
                     located(recorded, files)
                 }
                 None => None,
-            }
-            // Two assets files of one project are told apart by where they are.
-            .filter(|path| assets.iter().all(|other| other.path != *path))
-            .unwrap_or_else(|| filename.clone());
-            assets.push(Project {
-                path,
-                source: filename,
-                assets: model,
-            });
+            };
+            read.push((filename, model, path));
         } else if ignored(cx, &filename) {
             bail!(
                 "{filename} is ignored by Git, so it isn't part of the revision. Omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust), or commit the assets"
             );
         }
     }
-    Ok(assets)
+    // Whichever order they are listed in, assets files of one project are each told apart by where they are.
+    let shared = |path: &String| read.iter().filter(|(.., other)| other.as_ref() == Some(path)).count() > 1;
+    let paths: Vec<Option<String>> = read.iter().map(|(.., path)| path.clone().filter(|path| !shared(path))).collect();
+    Ok(read
+        .into_iter()
+        .zip(paths)
+        .map(|((source, assets, _), path)| Project {
+            path: path.unwrap_or_else(|| source.clone()),
+            source,
+            assets,
+        })
+        .collect())
 }
 
 /// Whether a checkout has `relative` on disk although it isn't one of the revision's files.
@@ -155,7 +164,9 @@ fn restored(cx: &Context, d: &Value) -> Result<(Vec<Project>, Vec<String>)> {
             let declared = strings(value, "inputs.projects")?;
             ensure!(!declared.is_empty(), "inputs.projects must name at least one project file");
             for project in declared {
-                if cx.subject_exists(&project)? {
+                // The project's identity, however it is spelled (`./src/App/App.csproj`).
+                let project = repository_path(&project)?;
+                if !present.contains(&project) && cx.subject_exists(&project)? {
                     present.push(project);
                 }
             }
@@ -433,9 +444,10 @@ fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Va
                 edges.push(relationship("resolved", &framework_id, &id));
                 if kind == "project" {
                     // The project it references, by its path; else by its name, when only one project has it.
-                    let referenced = lib["path"]
+                    // `path` can name a project.json beside the project file `msbuildProject` names.
+                    let referenced = lib["msbuildProject"]
                         .as_str()
-                        .or_else(|| lib["msbuildProject"].as_str())
+                        .or_else(|| lib["path"].as_str())
                         .and_then(|relative| joined(path, relative))
                         .and_then(|referenced| by_path.get(referenced.as_str()).cloned())
                         .or_else(|| match by_name.get(&package_name.to_lowercase()).map(Vec::as_slice) {

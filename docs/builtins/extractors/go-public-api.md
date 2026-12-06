@@ -13,6 +13,7 @@ importers and whether any change breaks compatibility.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
 
 <!-- end generated: facts -->
@@ -177,8 +178,7 @@ full rule list.
       "GOPATH",
       "GOCACHE",
       "GOMODCACHE"
-    ],
-    "timeoutMs": 120000
+    ]
   },
   "extractor": "go-public-api",
   "id": "go-public-api",

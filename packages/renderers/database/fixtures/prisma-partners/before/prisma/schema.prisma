@@ -1,0 +1,182 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// A link shortener's workspaces and users, with the partner program it later retires.
+
+model Workspace {
+  id String @id @default(cuid())
+  name String
+  slug String @unique
+  partnersEnabled Boolean @default(false)
+  createdAt DateTime @default(now())
+  users User[]
+  programWorkspaces Program[] @relation("ProgramWorkspace")
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+  messageSenderUsers Message[] @relation("MessageSenderUser")
+}
+
+model Program {
+  id String @id @default(cuid())
+  workspaceId String
+  name String
+  domain String?
+  workspace Workspace @relation("ProgramWorkspace", fields: [workspaceId], references: [id])
+  programEnrollmentPrograms ProgramEnrollment[] @relation("ProgramEnrollmentProgram")
+  programApplicationPrograms ProgramApplication[] @relation("ProgramApplicationProgram")
+  partnerInvitePrograms PartnerInvite[] @relation("PartnerInviteProgram")
+  commissionPrograms Commission[] @relation("CommissionProgram")
+  payoutPrograms Payout[] @relation("PayoutProgram")
+  bountyPrograms Bounty[] @relation("BountyProgram")
+  rewardPrograms Reward[] @relation("RewardProgram")
+  discountPrograms Discount[] @relation("DiscountProgram")
+  campaignPrograms Campaign[] @relation("CampaignProgram")
+  messagePrograms Message[] @relation("MessageProgram")
+  fraudAlertPrograms FraudAlert[] @relation("FraudAlertProgram")
+}
+
+model Partner {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  country String?
+  programEnrollmentPartners ProgramEnrollment[] @relation("ProgramEnrollmentPartner")
+  commissionPartners Commission[] @relation("CommissionPartner")
+  payoutPartners Payout[] @relation("PayoutPartner")
+  bountySubmissionPartners BountySubmission[] @relation("BountySubmissionPartner")
+  messagePartners Message[] @relation("MessagePartner")
+  fraudAlertPartners FraudAlert[] @relation("FraudAlertPartner")
+}
+
+model ProgramEnrollment {
+  id String @id @default(cuid())
+  programId String
+  partnerId String
+  status CommissionStatus
+  program Program @relation("ProgramEnrollmentProgram", fields: [programId], references: [id])
+  partner Partner @relation("ProgramEnrollmentPartner", fields: [partnerId], references: [id])
+}
+
+model ProgramApplication {
+  id String @id @default(cuid())
+  programId String
+  email String
+  website String?
+  program Program @relation("ProgramApplicationProgram", fields: [programId], references: [id])
+}
+
+model PartnerInvite {
+  id String @id @default(cuid())
+  programId String
+  email String
+  expiresAt DateTime
+  program Program @relation("PartnerInviteProgram", fields: [programId], references: [id])
+}
+
+model Commission {
+  id String @id @default(cuid())
+  programId String
+  partnerId String
+  payoutId String?
+  amount Int
+  status CommissionStatus
+  program Program @relation("CommissionProgram", fields: [programId], references: [id])
+  partner Partner @relation("CommissionPartner", fields: [partnerId], references: [id])
+  payout Payout? @relation("CommissionPayout", fields: [payoutId], references: [id])
+}
+
+model Payout {
+  id String @id @default(cuid())
+  programId String
+  partnerId String
+  amount Int
+  status PayoutStatus
+  program Program @relation("PayoutProgram", fields: [programId], references: [id])
+  partner Partner @relation("PayoutPartner", fields: [partnerId], references: [id])
+  commissionPayouts Commission[] @relation("CommissionPayout")
+}
+
+model Bounty {
+  id String @id @default(cuid())
+  programId String
+  name String
+  rewardAmount Int
+  program Program @relation("BountyProgram", fields: [programId], references: [id])
+  bountySubmissionBountys BountySubmission[] @relation("BountySubmissionBounty")
+}
+
+model BountySubmission {
+  id String @id @default(cuid())
+  bountyId String
+  partnerId String
+  url String
+  bounty Bounty @relation("BountySubmissionBounty", fields: [bountyId], references: [id])
+  partner Partner @relation("BountySubmissionPartner", fields: [partnerId], references: [id])
+}
+
+model Reward {
+  id String @id @default(cuid())
+  programId String
+  event String
+  amount Int
+  program Program @relation("RewardProgram", fields: [programId], references: [id])
+}
+
+model Discount {
+  id String @id @default(cuid())
+  programId String
+  amount Int
+  couponId String?
+  program Program @relation("DiscountProgram", fields: [programId], references: [id])
+}
+
+model Campaign {
+  id String @id @default(cuid())
+  programId String
+  subject String
+  body String
+  program Program @relation("CampaignProgram", fields: [programId], references: [id])
+}
+
+model Message {
+  id String @id @default(cuid())
+  programId String
+  partnerId String
+  senderUserId String
+  text String
+  program Program @relation("MessageProgram", fields: [programId], references: [id])
+  partner Partner @relation("MessagePartner", fields: [partnerId], references: [id])
+  senderUser User @relation("MessageSenderUser", fields: [senderUserId], references: [id])
+}
+
+model FraudAlert {
+  id String @id @default(cuid())
+  programId String
+  partnerId String
+  reason String
+  program Program @relation("FraudAlertProgram", fields: [programId], references: [id])
+  partner Partner @relation("FraudAlertPartner", fields: [partnerId], references: [id])
+}
+
+enum CommissionStatus {
+  pending
+  processed
+  paid
+}
+
+enum PayoutStatus {
+  pending
+  sent
+  failed
+}

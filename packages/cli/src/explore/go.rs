@@ -104,6 +104,18 @@ pub(super) fn candidates(
     Some(proposals)
 }
 
+/// What a Go module extractor's own proposal reads, when [`candidates`] leaves it to explore's general one: with a
+/// `go.mod` at the root, that one file, as the proposal names no `inputs.module`. The modules below the root are
+/// none of its basis; those that look published are proposed on their own.
+pub(super) fn root_only<'a>(extractor: &str, matched: &[(&'a str, &'a String)]) -> Vec<(&'a str, &'a String)> {
+    let rooted = EXTRACTORS.contains(&extractor) && matched.iter().any(|(_, file)| file.as_str() == "go.mod");
+    matched
+        .iter()
+        .copied()
+        .filter(|(_, file)| !rooted || file.as_str() == "go.mod")
+        .collect()
+}
+
 /// The repository's tags, which [`candidates`] reads only when it needs them.
 pub(super) trait Tags {
     fn list(self, root: &Path) -> Vec<String>;

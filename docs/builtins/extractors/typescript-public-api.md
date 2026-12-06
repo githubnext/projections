@@ -12,6 +12,7 @@ consumers might break.
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `tsconfig*.json`, `**/tsconfig*.json`
 
 <!-- end generated: facts -->
@@ -50,10 +51,12 @@ file the tsconfig builds the entry point from, the one `typesVersions` maps it
 to, or the same path under `src/`. If a subpath has several sources, a pattern
 export matches nothing, or the package exports only data or styles (such as
 `./package.json`), it reports that entry points are needed instead; it never
-proposes an empty `entrypoints` map. `execution.timeoutMs` is two minutes plus a
-tenth of a second per included source, up to five minutes. Proposals also note
-when TypeScript isn't installed or when the repository uses TypeScript 7's
-native compiler without `@typescript/typescript6`.
+proposes an empty `entrypoints` map. The extractor defaults to three minutes; a
+proposal whose tsconfig includes more than 600 sources sets
+`execution.timeoutMs` to two minutes plus a tenth of a second per source, up to
+five minutes. Proposals also note when TypeScript isn't installed or when the
+repository uses TypeScript 7's native compiler without
+`@typescript/typescript6`.
 
 When a package's sources import another package of the repository whose types
 are build output Git doesn't track (such as `dist/index.d.ts`), the proposal
@@ -263,9 +266,6 @@ for the complete rule list.
 
 ```json
 {
-  "execution": {
-    "timeoutMs": 120000
-  },
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "renderer": "api",

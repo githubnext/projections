@@ -7,6 +7,9 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+/// How to install the Node.js the TypeScript compiler extractors run: the project's own.
+pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/en/download), as the project's own build does";
+
 /// Runs the Node helper shipped with Projections for the TypeScript compiler
 /// extractors.
 ///

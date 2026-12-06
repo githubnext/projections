@@ -46,6 +46,14 @@ duration, and log (up to the first 4 MiB). If a step fails, the extraction stops
 immediately with an error naming the step, its log path, and the tail of the
 log.
 
+What prepare steps install or generate stays on disk for the extractor to read
+by path, but it isn't part of the revision: the runner lists the revision's own
+files before any step runs and gives the extractor that list
+(`repository.files`), so `files()` in every SDK is the same in a workspace, in a
+temporary copy and in place. A generated file the extractor should treat as
+input belongs in the definition's
+[`execution.buildOutputs`](execution.md#build-outputs).
+
 Because prepare steps run repository code, they execute only with `--trust` and
 are allowed to access the network. On timeout or cancellation, the runner stops
 the entire process tree. Projections reads the environment file from the

@@ -509,7 +509,7 @@ same whoever starts it.
 | `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
-| `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: everything materialized under it, what Git lists in a checkout (tracked and untracked, not ignored), or the Git tree's blobs; only those in the scope when one is declared. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
+| `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
 | `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run, as its `missingInputs`, and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. Fails when none exists but the extractor returned items: an absent subject has none. `crate::serve` applies it to what an extractor returns. |
 | `generations` | `pub fn generations(&self) -> Generations` | The generation store's snapshot the runner handed this run (`request.generations.file`), or an empty one: the first run, `--regenerate`, or an unreadable file. Reuse a value for an equal basis with `crate::Generations::generate`. |
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
@@ -657,6 +657,26 @@ Captured output of a completed tool process.
 |---|---|---|
 | `stderr` | `pub stderr: String` |  |
 | `stdout` | `pub stdout: String` |  |
+
+### `Program`
+
+```rust
+pub struct Program { .. }
+```
+
+A program a built-in extractor runs, which Projections never installs: `projections doctor` and
+`projections explore` say when it isn't there, before an extraction fails to start it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `directory` | `pub directory: Option<String>` | Where the extractor runs it, from the project, when not the project's root: a relative `program` (`./bin/indexer`) is found from there. |
+| `fixed` | `pub fn fixed(program: &str, install: &'static str) -> Self` | `program`, which no input names: installed as `install` says. |
+| `from` | `pub fn from(self, directory: Option<&str>) -> Self` | This program, run from `directory` (from the project) when one is given. |
+| `home` | `pub home: Option<&'static str>` | A variable naming a directory whose `bin` holds the program, which the extractor runs instead of the one on `PATH` when its definition grants the variable (`JAVA_HOME`). |
+| `input` | `pub input: Option<&'static str>` | The input that names another program instead, if any (`terraformPath`). |
+| `install` | `pub install: &'static str` | How to install it, in a clause: `install Terraform (https://…)`. |
+| `named` | `pub fn named(inputs: &Value, input: &'static str, program: &str, install: &'static str) -> Self` | `program`, or the one `inputs` names in `input` when it names one: installed as `install` says. |
+| `program` | `pub program: String` | What the extractor runs: a name it finds on `PATH`, or a path from the project. |
 
 ### `Scratch`
 

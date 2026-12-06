@@ -12,6 +12,7 @@ remove, or send somewhere else?
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `config/routes.rb`, `**/config/routes.rb`
 
 <!-- end generated: facts -->

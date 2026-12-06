@@ -64,6 +64,12 @@ export interface MassFoldOptions {
   noun?: (kind: string) => SummaryNoun | undefined
   /** BCP 47 locale for the count (`en-US` by default). */
   locale?: string
+  /**
+   * Whether items outside any container fold together only when they share their neighbours (the default), so a
+   * dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database
+   * schema's tables do: they fold by status and kind alone.
+   */
+  byNeighbours?: boolean
 }
 
 /** The side that has an item of this status. */

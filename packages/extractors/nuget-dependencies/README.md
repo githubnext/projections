@@ -39,14 +39,25 @@ renderer's
   or whose every SDK import is conditional on properties nothing in the
   repository sets.
 
-Consumes NuGet assets schema versions 3 and 4. Project entities use
-`project.restore.projectName`; names must be unique across supplied assets. Each
-target framework / runtime identifier has its own resolved package and
-project-reference entities, identified by project, target and lowercase package
-ID (NuGet IDs are case-insensitive). The resolved version is package data, not
-part of the ID, so a version bump is one modified package. Edges preserve target
-membership, direct package dependencies and transitive dependencies using the
-resolved versions in `targets`, not version-range guesses. Restore paths, cache
+Consumes NuGet assets schema versions 3 and 4. Project entities are identified
+by the project file's path, relative to the project examined: the restored
+project, or for imported assets the longest end of `project.restore.projectPath`
+(from any machine, either separator) that is a file of the revision, else (or
+when several assets files record it) the assets file's path. Their label is
+`project.restore.projectName`; projects that share it (case-insensitively), such
+as the same `AssemblyName` or file name in different directories, add the fewest
+trailing directories of their paths that tell them apart (`Core (src/Core)`,
+`Core (test/Core)`), or their whole path, and `data` holds the `name` and
+`path`. Each target framework / runtime identifier has its own resolved package
+and project-reference entities, identified by project path, target and lowercase
+package ID (NuGet IDs are case-insensitive). A project-reference links to the
+project file its `msbuildProject` (else `path`) names, relative to the
+referencing project, else to the only project with its name. The resolved
+version is package data, not part of the ID, so a version bump is one modified
+package. Edges preserve target membership, direct package dependencies, direct
+project references (the project-type entries of each framework's
+`projectFileDependencyGroups`) and transitive dependencies using the resolved
+versions in `targets`, not version-range guesses. Restore paths, cache
 directories and absolute project paths are excluded. Imported assets must come
 from a successful, up-to-date restore.
 

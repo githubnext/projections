@@ -10,6 +10,8 @@ import * as documents from './documents.js'
 import * as environment from './environment.js'
 import * as extraction from './extraction.js'
 import * as renderer from './renderer.js'
+import * as rules from './rules.js'
+import * as verification from './verification.js'
 import * as scenarios from './scenarios.js'
 
 export * from './bookmarks.js'
@@ -23,6 +25,8 @@ export * from './environment.js'
 export * from './domains.js'
 export * from './extraction.js'
 export * from './renderer.js'
+export * from './rules.js'
+export * from './verification.js'
 export * from './scenarios.js'
 export {emit, type EmittedSchema} from './emit.js'
 export {homeOf, type Home} from './support.js'
@@ -47,6 +51,9 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'environment', title: 'Projections environment', schema: environment.EnvironmentSchema},
   {name: 'comparator', title: 'Projections comparator file', schema: comparatorFile.ComparatorFileSchema},
   {name: 'comparator-tests', title: 'Projections comparator tests', schema: comparatorTests.ComparatorTestsSchema},
+  {name: 'rules', title: 'Projections structural rules', schema: rules.RulesFileSchema},
+  {name: 'rule-tests', title: 'Projections structural rule tests', schema: verification.RuleTestsSchema},
+  {name: 'verification', title: 'Projections verification', schema: verification.VerificationSchema},
   {name: 'bookmarks', title: 'Projections bookmarks', schema: bookmarks.BookmarksSchema},
   {name: 'renderer', title: 'Projections renderer manifest', schema: renderer.RendererManifestSchema},
   ...domainSchemaDocuments,

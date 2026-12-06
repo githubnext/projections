@@ -85,6 +85,16 @@ toggle **All packages** to expand them.
 {
   "extractor": "bundler-dependencies",
   "id": "bundler-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "tag",
+      "ref",
+      "ruby",
+      "bundler"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Bundler dependencies"
 }

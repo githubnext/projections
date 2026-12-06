@@ -333,3 +333,16 @@ test("a boundary's rest card leaves out components that share what they contain,
   assert.ok(groups.has('p'))
   assert.ok(!groups.get('p').includes('z'))
 })
+
+test('an Aspire AppHost is a boundary round the resources it declares', async () => {
+  const before = fixture('aspire-before'),
+    after = fixture('aspire-after')
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const nodes = model.entities.map(row => ({id: row.id, kind: (row.after ?? row.before).kind}))
+  const edges = model.relationships.map(row => {
+    const edge = row.after ?? row.before
+    return {id: row.id, kind: edge.kind, from: edge.from, to: edge.to}
+  })
+  // Every resource of both revisions, the added ordering ones and the unchanged ones alike.
+  assert.equal(moduleGroups(nodes, edges, architectureBoundaryKinds).get('app-host:src/Shop.AppHost')?.length, nodes.length - 1)
+})

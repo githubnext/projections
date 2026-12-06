@@ -216,7 +216,7 @@
       "propertyNames": {"minLength": 1, "maxLength": 256}
     },
     "presentation": {
-      "description": "Initial host and renderer settings for viewers. Viewers can still change them.",
+      "description": "Initial host and renderer settings for viewers, and how a sweep ranks the projection. Viewers can still change them.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -242,7 +242,15 @@
           "maxProperties": 32,
           "propertyNames": {"pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"}
         },
-        "kinds": {"$ref": "#/$defs/kinds"}
+        "kinds": {"$ref": "#/$defs/kinds"},
+        "versionAttributes": {
+          "description": "The data attributes of entities and relationships that hold only versions, such as `[\"version\"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 64},
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        }
       }
     }
   }

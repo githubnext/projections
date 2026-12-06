@@ -14,8 +14,11 @@ export const restPrefix = 'boundary-rest:'
 export const collapsePrefix = 'boundary-collapse:'
 const linkPrefix = 'boundary-link:'
 
-/** The entity kinds drawn as boundaries round what they contain, when containment is all they take part in. */
-export const architectureBoundaryKinds: readonly string[] = ['module', 'package']
+/**
+ * The entity kinds drawn as boundaries round what they contain, when containment is all they take part in: modules,
+ * packages and Aspire AppHosts (`aspire-app-model`), each round the resources it declares.
+ */
+export const architectureBoundaryKinds: readonly string[] = ['module', 'package', 'app-host']
 
 /** Which boundaries the person expanded: every one, or these. */
 export type Expansion = 'all' | ReadonlySet<string>

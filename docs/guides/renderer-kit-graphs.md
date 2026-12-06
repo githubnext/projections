@@ -67,7 +67,11 @@ scope, it adds the context cards one relationship away from a changed card, not
 the rest of the scope's context, which can be far wider than the change (a long
 path that pulls in a dependency, say). In diff mode, if the whole graph does not
 fit at the floor, the view opens on the changed region at the floor so a
-content-sized frame still matches the content's height.
+content-sized frame still matches the content's height. Where the changed region
+is larger than the view, it opens on the part that holds the most changed cards
+whole, then the most of the cards their changed relationships join, in the room
+the host's bands leave; its edges then move off cards they would cut, but never
+so far that a changed card it showed leaves the view.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once
@@ -112,6 +116,24 @@ chain from a card with no incoming relationships, so each layer is a stage, the
 way github.com draws a workflow run's jobs by `needs`. Cards with no
 relationships go in the first layer, and `junctions` is ignored, since each
 junction would take a layer of its own.
+
+**Cycles.** ELK lays out a graph with no cycle: before it runs, `breakCycles`
+takes out each relationship that returns to a card still on its path in a
+depth-first search from the sources, and every relationship from a card to
+itself. A step of a transition takes out the relationships its union laid out
+against the layers, so each step breaks its cycles the same way. Once the rest
+is placed and routed, `routeCycles` draws them round it. A **back edge** leaves
+its source's exit face as that card's other relationships of its bundle do, runs
+through the gap after the source's layer to a lane beside every card the layers
+between hold, back along it, and through the gap after its target's layer into
+the target's exit face, near its corner toward the lane, with its arrowhead
+pointing against the layers. Back edges from one card drawn alike share their
+run and part at their lanes; one spanning fewer layers takes the inner lane. A
+**self-loop** is a small arc on its card's far side across the layers (the
+right, top to bottom; the bottom, left to right), leaving and re-entering that
+face with its arrowhead pointing back in. Off the top-to-bottom column grid,
+whose route channels hold it, ELK lays a looped card out with room beside it for
+its loop.
 
 **Mass changes.** In a comparison, a dozen or more sibling cards
 (`massFoldMinimum`, twice `blockMinimum`) removed together fold into one card
@@ -263,9 +285,9 @@ footer lines center on the same axis: `SvgFooterRow` renders change details
 extra centered lines when needed so text never crowds the card edges while
 keeping each row's vertical position stable. The HTML footer in `EntityCard`
 uses the same band—same rule, tint, centered layout, and ellipsis truncation.
-Its space is reserved, and it fades with `emphasis`. Don't place status text at
-the bottom of a card yourself; the `status-bands` check fails on loose status
-text there.
+Its space is reserved, and it fades with `emphasis`. Don't place status text in
+a card yourself; the `status-bands` check fails on status text outside the kit's
+bands and status cells, which mark what they draw (`data-projections-surface`).
 
 **Card change marks (`CardChangeMarks`).** `CardChangeMarks` draws the standard
 visual treatment for a changed SVG card: a soft change-colored fill, a strong
@@ -273,7 +295,8 @@ border, and a ruled status band across the bottom with centered status text.
 Custom SVG renderers—such as the dependency injection renderer—reuse it to match
 graph cards directly, passing `fill: false` when child parts tint their own
 slices. Cards that display internal changes (old/new values or changed fields)
-and cards marked `pk-holds-changes` stay visually neutral—no fill, neutral
+and cards marked `pk-holds-changes` (`GraphCanvas`'s `holdsChanges`, for a card
+presenting changed items folded into it) stay visually neutral—no fill, neutral
 border and band—so change colors never nest. Their status words keep their
 change's hue: they say what happened to the card, beside what changed in it
 rather than around it. Boundaries containing changed cards or links stay neutral

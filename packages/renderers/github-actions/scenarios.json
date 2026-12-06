@@ -60,6 +60,13 @@
       "after": "../../extractors/github-actions-jobs/tests/fixtures/wide/after.expected.json"
     },
     {
+      "id": "fanout",
+      "title": "Drop two of a dozen jobs that fan out, one collecting coverage",
+      "description": "A CI workflow whose triggers, with long path filters, start a dozen jobs, whose steps pin each action to a full commit, one of them a Node matrix; a coverage job needs three of them, so it sits in a second column. Two edge runtime jobs leave. Wider than 1280 px at its smallest readable text, the graph is the case `--png` fits the image's width to.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/fanout/before.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/fanout/after.expected.json"
+    },
+    {
       "id": "many",
       "title": "Add a fuzzing job to a 22-job workflow",
       "description": "A CI workflow of 22 jobs in four stages of needs, a column each, 15 of them started by the trigger and stacked in the column after it, with matrix jobs and publish jobs that need most of the rest, gains a fuzzing job and moves its matrices to newer Go versions. It fits a desktop stage across and scrolls down at a readable size.",

@@ -816,6 +816,14 @@ opens on empty canvas above it. Neither edge cuts a box the view reaches, as non
 drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
 the view's edge, on the host's column.
 
+### `contextLength`
+
+```ts
+contextLength(kind: KindLineText | undefined): number
+```
+
+How many characters a kind line's note starts with that describe the view around its card (`KindLineText.context`).
+
 ### `ContextPaths`
 
 ```ts
@@ -974,6 +982,15 @@ layouts (trees, circle packings, lists). Compute one layout per stage, then draw
 a frame by interpolating `stages[from]` to `stages[to]` by `mix`. Only one
 step's move window is ever active, so layouts are never blended three ways.
 
+### `crossedCards`
+
+```ts
+crossedCards(route: Spline, cards: Iterable<RouteObstacle, any, any>, ends: Array<string>): Array<string>
+```
+
+The cards a route passes through, other than those it leaves and reaches (`ends`): those any of its samples falls
+inside, more than `crossingMargin` within their edges. Only cards its own bounds overlap are tested.
+
 ### `cubicPoint`
 
 ```ts
@@ -1037,7 +1054,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
 | `fields` | `"fields"?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. |
 | `icon` | `"icon"?: false \| true \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
-| `kind` | `"kind"?: undefined \| { "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
+| `kind` | `"kind"?: undefined \| { "context"?: false \| true; "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `prose` | `"prose"?: false \| true` | The label is human language, drawn in sans. |
 | `reserve` | `"reserve"?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `"status"?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1081,6 +1098,7 @@ A run of a diff card line's text in one tone.
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `text` | `"text": string` | The text, verbatim. |
 | `tone` | `"tone"?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -1528,16 +1546,20 @@ One field that differs between two versions of an entity (see `fieldChanges`); v
 | `after` | `"after": unknown` | The field's value in After; `undefined` when that version lacks the `data` field. |
 | `before` | `"before": unknown` | The field's value in Before; `undefined` when that version lacks the `data` field. |
 | `key` | `"key": string` | `label`, `kind`, `confidence` or a `data` field's name. |
+| `source` | `"source": "data" \| "entity"` | Whose field it is: the entity's own (`label`, `kind`, `confidence`) or one of its `data` fields. A `data` field may share an entity field's name (`data.label`), so read `source` with `key` to tell a renamed entity from a changed field. |
 
 ### `fieldChanges`
 
 ```ts
-fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { "fields"?: Array<string> }): Array<FieldChange>
+fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { "data"?: Array<string>; "fields"?: Array<string> }): Array<FieldChange>
 ```
 
 What differs between two versions of an entity: its label, kind and
-confidence, then each `data` field (by name, so the order is stable). Pass
-`fields` to compare only those `data` fields, in that order.
+confidence, then each `data` field (by name, so the order is stable), each
+with its `source`. Pass `fields` to compare only those, in that order: the
+entity's own fields by name, the rest `data` fields. Pass `data` instead to
+compare only those `data` fields, whatever their names, so a `data.label`
+is never read as the entity's label.
 
 ### `FieldLine`
 
@@ -2085,6 +2107,7 @@ A card's kind line, the small text above its label (see `GraphCanvasProps.kindLi
 
 | Member | Signature | Description |
 |---|---|---|
+| `context` | `"context"?: false \| true` | The note describes the view around the entity, not the entity: a count of what else it shows or leaves out, which differs as what a view shows differs. It is marked as context (`contextAttribute`), which the renderer checks don't compare across views, and stays out of the card's tooltip. |
 | `identifier` | `"identifier"?: false \| true` | Draw `text` in monospace, as code (a resource type, a qualified name); sans when unset. |
 | `note` | `"note"?: string` | Text after the kind line in sans, after a ` · ` (`aws_db_instance · Replace`); `Inferred` follows it when the entity is inferred. |
 | `text` | `"text": string` | The text as drawn; a long one is cut at its end, after its note gives way (see `kindText`). |
@@ -2294,6 +2317,31 @@ lineSpline(from: Point, to: Point): Spline
 
 A straight segment as one cubic, so every route is a uniform chain.
 
+### `listCap`
+
+```ts
+listCap(model: Pick<ComparisonModel<Extraction>, "entityRow" | "relationships">, rows: Array<EntityChange<{ "id": string; "kind": string }>>, limit: number, changes?: ReadonlySet<string> | undefined): ListCap
+```
+
+The rows a list draws when it presents more than `limit` (`rows`, in list order): every change, each with the rows
+that contain it (`contains`, in either revision), however many they are, then the other rows in list order up to the
+limit. So the limit leaves out only rows that didn't change, and never a change. `changes` names the changes (a
+Changes scope's); by default every row whose status isn't `unchanged`. Up to `limit`, every row is drawn.
+
+### `ListCap`
+
+```ts
+interface ListCap
+```
+
+What a list draws of the rows it presents, and what it leaves out (see `listCap`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `include` | `"include": ReadonlySet<string>` | The rows drawn. |
+| `kept` | `"kept": ReadonlySet<string>` | The changes and the rows that contain them, which are drawn however many they are. |
+| `leftOut` | `"leftOut": number` | How many presented rows are left out, none of them changes. |
+
 ### `listMembers`
 
 ```ts
@@ -2494,6 +2542,15 @@ class NoRouteError extends Error
 | `prepareStackTrace` | `static "prepareStackTrace"(err: Error, stackTraces: Array<CallSite>): any` |  |
 | `stack` | `"stack"?: string` |  |
 | `stackTraceLimit` | `static "stackTraceLimit": number` |  |
+
+### `noteParts`
+
+```ts
+noteParts(shown: string, context: number): Array<{ "context": false | true; "text": string }>
+```
+
+A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
+around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
 
 ### `numericValue`
 
@@ -2965,6 +3022,33 @@ other to the other anywhere but within `ignore` of the given shared points
 (a common source port, or the common target card they converge on). Routes
 meeting at a point, or running together along a stretch, cross there once
 if they leave on opposite sides from the ones they came from.
+
+### `routeMark`
+
+```ts
+routeMark(crosses: Array<string>): Record<string, string>
+```
+
+A route's marker for the `link-routes` check: `around` the cards, or `crossing` those it passes through, named in
+`data-projections-route-crosses` (see `crossedCards`). The kit's graph canvas marks every relationship it draws; a
+renderer that routes its own links spreads it onto each link's element, with `surfaceMark('route')` on copies drawn
+again over the others.
+
+### `RouteObstacle`
+
+```ts
+interface RouteObstacle extends Point
+```
+
+A card a route may cross: its ID and its centre and size, in layout units.
+
+| Member | Signature | Description |
+|---|---|---|
+| `height` | `"height": number` | The card's height, in layout units. |
+| `id` | `"id": string` | The card's ID, as `crossedCards` names it and `ends` leaves it out. |
+| `width` | `"width": number` | The card's width, in layout units. |
+| `x` | `"x": number` | Distance rightward. |
+| `y` | `"y": number` | Distance downward. |
 
 ### `RouteOptions`
 
@@ -3458,7 +3542,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 |---|---|---|
 | `floor` | `"floor"?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
 | `hold` | `"hold"?: { "key": unknown; "scale": number }` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. |
-| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start centres a focus in the view, so it isn't moved clear of a stage cover as a reading start is. |
+| `opening` | `"opening"?: { "centred"?: false \| true; "start": ScrollStart; "zoom": number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `"start"?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
 ### `statusGlyphs`
@@ -3789,6 +3873,34 @@ summarySentence(items: Array<{ "added"?: number | undefined; "count": number; "m
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
 revision, `12 workspaces +1 −1 · 18 dependencies +2` for a comparison (changes that didn't happen are left out).
 
+### `surfaceAttribute`
+
+```ts
+surfaceAttribute: "data-projections-surface"
+```
+
+The attribute a kit primitive's outermost element carries, naming what it draws (`SurfaceKind`).
+
+### `SurfaceKind`
+
+```ts
+type SurfaceKind = "band" | "card" | "chip" | "group" | "route" | "status" | "table"
+```
+
+What a kit primitive draws, as its `data-projections-surface` marker: a `card` (an entity's card), a `group` (a
+group's panel or a graph's boundary), a `band` (a header or status footer across a card or group, or a notice across a
+view), a `status` cell (a row's change status), a `chip`, a `table` (a `DataTable`'s rows and cells), or a `route` (a
+relationship's line and its arrowhead). The renderer checks read
+these; the `unchecked-surfaces` check reports edges, bands and status a renderer draws outside them.
+
+### `surfaceMark`
+
+```ts
+surfaceMark(kind: SurfaceKind): { "data-projections-surface": SurfaceKind }
+```
+
+The attributes that mark an element as a kit primitive's `kind` of surface.
+
 ### `svgStatusWidth`
 
 ```ts
@@ -4109,6 +4221,15 @@ typeRoleClass(role: TypeRole): string
 
 The class that sets a type role on any element (`pk-type-<role>`), for markup without the kit's `Text`.
 
+### `uncheckedSurfacesAttribute`
+
+```ts
+uncheckedSurfacesAttribute: "data-projections-unchecked-surfaces"
+```
+
+The attribute of the element holding a renderer's reviewed exceptions to the `unchecked-surfaces` check, as JSON: CSS
+selectors, each with the reason what it matches is drawn outside the kit's primitives (`MountOptions.uncheckedSurfaces`).
+
 ### `unitProgress`
 
 ```ts
@@ -4272,6 +4393,16 @@ The fewest characters a line of a label wrapped onto at most `max` lines needs (
 length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
 name takes a balanced block, not one long line and a short one.
 
+### `wrapRows`
+
+```ts
+wrapRows(spans: Array<number>): Array<Array<number>>
+```
+
+The rows a layer of `spans` (each unit's columns, in order) wraps into, by index: as few as hold `wrapAcross` columns
+each, about as full (22 cards in rows of 6, 6, 6 and 4; 7 in rows of 4 and 3). Units wider than a column that leave
+evened rows short take rows as full as `wrapAcross` allows instead.
+
 ### `wrapText`
 
 ```ts
@@ -4360,7 +4491,7 @@ CardChangeMarks(__0: { "change": { "renamed"?: false | true | undefined; "status
 A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
 edge of the same hue (inset by `inset`, see `emphasisInset`, with its radius less the inset, so it is concentric with
 the card's border), and a footer band `footer` tall across its bottom, ruled off from the body, holding the status
-words centred (see `SvgChangeStatus`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
+words centred (see `SvgChangeStatus`), each marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
 card's surface is), so its corners follow the card's, and the edge is drawn again over it, so the band never covers
 the border or pokes outside its corners. Draw it over the card's surface and under its text;
 everything fades with `emphasis`, and nothing is drawn at zero. `fill: false` leaves the body's fill to the
@@ -4406,14 +4537,25 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 ### `ChangeFooter`
 
 ```ts
-ChangeFooter(__0: { "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "className"?: string; "emphasis": number }): Element
+ChangeFooter(__0: { "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "children"?: ReactNode; "className"?: string; "emphasis": number }): Element
 ```
 
 A change-status strip at the bottom of an item (a card, chip, tile or row).
 Its height is always reserved, for unchanged items too and at every
 progress, so status appearing or fading never moves anything. It shows the
 status (see `StatusText`) while the change is emphasized: empty at both
-endpoints and with highlighting off.
+endpoints and with highlighting off. `children` follow the status in the strip, such as a domain's own verdict on
+the change; give them the same fade.
+
+### `ChangeGlyph`
+
+```ts
+ChangeGlyph(__0: { "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "className"?: string; "description"?: string | undefined; "emphasis": number }): Element
+```
+
+A change-status cell holding only the icon of the change's last status part, for rows too narrow for a word (a
+table's columns): reserved on every row, tinted and faded with `emphasis`; size its cell with `className`. `description` (the change in words, by
+default its status) is its tooltip and what assistive technology hears.
 
 ### `ChangePills`
 
@@ -4833,6 +4975,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `focus` | `"focus"?: undefined \| { "ids": ReadonlySet<string>; "label": string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip under it. Passing `focus`, as `undefined` while nothing is focused, keeps that strip from the start, so a focus never refits the graph. |
 | `focusRequest` | `"focusRequest": RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `highlighting` | `"highlighting": number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
+| `holdsChanges` | `"holdsChanges"?: undefined \| { (id: string): false \| true }` | Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards is, so change colors never nest. Its status words still say what it holds (`describeStatus`). |
 | `hoveredId` | `"hoveredId": null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `"init": InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
@@ -5078,6 +5221,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `scope` | `"scope"?: { "context"?: { (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string): Iterable<string, any, any> }; "layout": "subset"; "parts"?: ScopedParts } \| { "layout": "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `"steps"?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `subjectNoun` | `"subjectNoun"?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". |
+| `uncheckedSurfaces` | `"uncheckedSurfaces"?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
 
 ### `mountRenderer`
 
@@ -5292,6 +5436,15 @@ Stack(__0: { "align"?: "baseline" | "center" | "end" | "start" | "stretch"; "as"
 
 Children in a column, `gap` steps of the space scale apart.
 
+### `StatusNotice`
+
+```ts
+StatusNotice(__0: { "children": ReactNode; "className"?: string }): Element
+```
+
+A status line across the top of a view, such as how much of it is drawn or why it is drawn differently: a band the
+renderer checks see (`surfaceMark`).
+
 ### `StatusTab`
 
 ```ts
@@ -5321,7 +5474,7 @@ assistive technology.
 ### `SvgChangeStatus`
 
 ```ts
-SvgChangeStatus(__0: { "anchor"?: "end" | "middle" | "start"; "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "emphasis": number; "parts"?: Array<StatusPart> | undefined; "room"?: number | undefined; "x": number; "y": number }): Element | null
+SvgChangeStatus(__0: { "anchor"?: "end" | "middle" | "start"; "band"?: false | true; "change": { "renamed"?: false | true | undefined; "status": ChangeStatus; "varied"?: Array<Varied> | undefined }; "emphasis": number; "parts"?: Array<StatusPart> | undefined; "room"?: number | undefined; "x": number; "y": number }): Element | null
 ```
 
 `StatusText` for SVG cards: one line at `x`, `y` (the text baseline) with
@@ -5875,7 +6028,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; nouns?: SummaryNouns; subjectNoun?: string; facts?: SummaryFacts; interactions?: false; }
+type ViewOptions = { absent?: "renderer" | "shell"; steps?: "schedule" | "manual"; scope?: { layout: "fold"; } | { layout: "subset"; parts?: ScopedParts; context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; }; controls?: readonly RendererControl[]; uncheckedSurfaces?: Readonly<Record<string, string>>; nouns?: SummaryNouns; subjectNoun?: string; facts?: SummaryFacts; interactions?: false; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

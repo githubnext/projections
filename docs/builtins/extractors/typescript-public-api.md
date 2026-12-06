@@ -48,28 +48,74 @@ fewest tests. When an entry point isn't committed or isn't in that tsconfig's
 program, or the tsconfig also includes tests or scripts that may not compile on
 their own, the proposal sets `inputs.entrypoints` to each subpath's source: the
 file the tsconfig builds the entry point from, the one `typesVersions` maps it
-to, or the same path under `src/`. If a subpath has several sources or a pattern
-export matches nothing, it reports that entry points are needed instead. The
-extractor defaults to three minutes; a proposal whose tsconfig includes more
-than 600 sources sets `execution.timeoutMs` to two minutes plus a tenth of a
-second per source, up to five minutes. Proposals also note when TypeScript isn't
-installed or when the repository uses TypeScript 7's native compiler without
+to, or the same path under `src/`. If a subpath has several sources, a pattern
+export matches nothing, or the package exports only data or styles (such as
+`./package.json`), it reports that entry points are needed instead; it never
+proposes an empty `entrypoints` map. The extractor defaults to three minutes; a
+proposal whose tsconfig includes more than 600 sources sets
+`execution.timeoutMs` to two minutes plus a tenth of a second per source, up to
+five minutes. Proposals also note when TypeScript isn't installed or when the
+repository uses TypeScript 7's native compiler without
 `@typescript/typescript6`.
+
+The compiler API is judged both in the working tree's `node_modules` and by what
+the last commit installs where the extractor resolves it: the version its pnpm
+or npm lockfile locks (or that it locks none), as the runner's own install
+chooses that lockfile; without one of those, the range its `package.json` files
+declare (with pnpm `catalog:` ranges read from `pnpm-workspace.yaml`). Each
+revision a sweep or comparison reads installs its own Node packages from its
+lockfile, so installing `@typescript/typescript6` in your working tree alone
+doesn't meet the need: it stays listed, "installed only in this working tree",
+until `package.json` and the lockfile that add it are committed. Revisions from
+before that commit still lack it; for them, declare a prepare step that installs
+it in `.github/projections/environment.json` (see
+[Environments](../../runner/environments.md)), which runs in each revision's
+workspace with `--trust`.
 
 When a package's sources import another package of the repository whose types
 are build output Git doesn't track (such as `dist/index.d.ts`), the proposal
-needs a build. Building it once in your working tree doesn't change that: every
+needs a build. Packages under `sample`, `example` or `fixture` directories (and
+their plurals) never stand for the package they demonstrate, even when they
+share its name. Building it once in your working tree doesn't change that: every
 other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. The need stays listed while the types aren't committed,
-since explore can't tell which packages a prepare step builds.
+`compilerOptions.paths`. Once a declared prepare step builds the package, the
+need is met for every revision and explore no longer lists it. A step builds it
+when one of its commands runs `tsc` without `--noEmit`, or runs a `build` or
+`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
+the package's directory or above it, or for a selection (`--filter`,
+`--workspace`, `--scope`, `--projects`) that names the package or a pattern
+matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
+so the need stays listed.
 
-If Node runs out of memory checking the program, the error reports it. Narrow
-the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
-set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
-`execution.environment`.
+Likewise, when a package's public API imports a file Git doesn't list, such as
+generated code that `.gitignore` leaves out (a Prisma client from
+`prisma generate`), the proposal needs it generated: no revision a sweep or
+comparison reads has it, however long your working tree has. Declare a prepare
+step that generates it; the need names the package's script that does, when it
+has one.
+
+Several packages that all extract are proposed together, as one definition
+listing each package's entry points. A package that needs a build or
+configuration first keeps its own proposal, so it can't fail the extraction of
+the others, and so does each package when their tsconfigs include more than
+1,000 sources between them: a program that large outgrows Node's memory and the
+extraction's time. A pattern export that reaches more than 64 modules (such as
+`"./*": "./src/*"`) isn't expanded either. The proposal lists the package's
+other exports and needs you to name the modules that are its API in
+`inputs.entrypoints`. Modules a pattern reaches that are already another
+export's source are listed once.
+
+Node's heap may grow to three tenths of the machine's memory (on Linux, its
+control group's limit), at most 8 GiB, where that is more than Node's own
+default, so a large program, such as a monorepo's packages read together, has
+room while a sweep's two extractions run at once. If Node still runs out of
+memory checking the program, the error says so. Narrow the tsconfig to the
+package, set `inputs.entrypoints`, or give Node more memory: set `NODE_OPTIONS`
+to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
+`execution.environment`, which then decides the heap.
 
 ## What it reads
 
@@ -77,17 +123,23 @@ set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   source files (exposed together under `.`) or a map of public subpaths to
   source files (`{".": "src/index.ts", "./testing": "src/testing.ts"}`). A
   subpath pattern maps to a source pattern (`{"./*": "src/*.ts"}`), one entry
-  for every module it matches. Otherwise it reads each package's `package.json`
+  for every module it matches, beside any fixed subpaths such as `.`. A revision
+  where a pattern matches no files lacks that input, and comparisons say it
+  matches no files there. Otherwise it reads each package's `package.json`
   `exports` field (including subpaths, conditions prioritizing `types`, and
   wildcards), falling back to `types` and `typings` if `exports` is absent.
   Subpaths exporting only data or styles (like `./package.json`) are skipped. A
   wildcard leaves out tests and tooling directories under its pattern, and
   reports each declaration once, however many of the modules it matches
   re-export it. See [Export conditions](#export-conditions) for how conditions
-  become entries. Unbuilt output targets such as `dist/index.d.mts` map back to
-  source files via `outDir` (or `declarationDir`) and `rootDir`, or
-  `typesVersions`. When nothing maps a target, set `entrypoints` to the source
-  files.
+  become entries. A types entry that is a bundle of ambient module declarations,
+  one `.d.ts` of `declare module "pkg" { … }` and
+  `declare module "pkg/sub" { … }` blocks as dts-buddy writes, gives each
+  subpath the block declaring its own specifier: the package's name, followed by
+  the subpath. Blocks for modules the package doesn't export are ignored.
+  Unbuilt output targets such as `dist/index.d.mts` map back to source files via
+  `outDir` (or `declarationDir`) and `rootDir`, or `typesVersions`. When nothing
+  maps a target, set `entrypoints` to the source files.
 - **The TypeScript program.** Uses `inputs.tsconfig` (or `inputs.tsconfigs` for
   a list). Without one, each entry point is checked under the nearest
   `tsconfig.json` above it, so `paths` and `baseUrl` apply, or under strict
@@ -132,8 +184,11 @@ up as a removal and an addition. Every declaration also records contract details
 (parameter and return union constituents, modifiers, and heritage clauses) for
 `api-compatibility` rules. Type-checking errors in files declaring the API, or
 unresolved types reaching a signature, fail extraction rather than emitting
-`any`. Errors elsewhere, like a test whose dependency isn't installed, don't
-affect the API's types. Extraction still succeeds, printing a warning and
+`any`. A type is unresolved when the checker can't resolve its name or module.
+Without `noImplicitAny`, a name imported from a module that resolves to
+JavaScript without declarations is `any`, as TypeScript types it, not
+unresolved. Errors elsewhere, like a test whose dependency isn't installed,
+don't affect the API's types. Extraction still succeeds, printing a warning and
 listing them in its limitations.
 
 ### Export conditions

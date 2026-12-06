@@ -83,18 +83,25 @@ function contentStart(drawn: Element[], area: OpeningCanvas['area'], relationshi
   const middle = (first.rect.left + Math.max(...row.map(({rect}) => rect.right))) / 2
   const across = (x: number) => x >= area[0] - 1 && x <= area[2] + 1
   const down = (y: number) => y >= area[1] - 1 && y <= area[3] + 1
+  const leftmost = Math.min(...outer.map(({rect}) => rect.left))
+  // A layout left to right whose top row lies beyond the view's width opens at the drawing's left, at the top of what
+  // the view reaches across: the cards it overlaps.
+  const reached = outer.filter(({rect}) => rect.left < area[2] + 1 && rect.right > area[0] - 1)
+  const reachedTop = reached.length ? Math.min(...reached.map(({rect}) => rect.top)) : top
   return {
     element: describe(first.entity),
     corner: [Math.round(first.rect.left * 10) / 10, Math.round(top * 10) / 10],
-    inView: !down(top)
-      ? false
-      : across(first.rect.left)
+    inView: down(top)
+      ? across(first.rect.left)
         ? 'top-left'
         : across(middle)
           ? 'top-centre'
-          : across(Math.min(...outer.map(({rect}) => rect.left)))
+          : across(leftmost)
             ? 'drawing-top-left'
-            : false,
+            : false
+      : across(leftmost) && down(reachedTop)
+        ? 'reached-top-left'
+        : false,
   }
 }
 

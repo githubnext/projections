@@ -23,7 +23,7 @@ optional peers.
 | `/interactions` | `connectInteractions`, `interactionCapabilities`, `hoveredAttribute`, `filteredAttribute`, `annotatedAttribute`, `annotationAttribute`, `pulseAttribute`, `scrollAttribute`, `annotationName` (DOM, framework-agnostic) |
 | `/rings` | `connectRings`, `documentRings`, `ringStylesheet`, `unitSelector`, `ringEdgeAttribute`, `ringHoverAttribute`, `ringSelectedAttribute`, `ringFocusAttribute`, `ringWithAttribute`, `ringItemAttribute` (DOM, framework-agnostic) |
 | `/react` | `useRenderer` and `useInteractions` hooks |
-| `/vite` | `rendererConfig`, `rendererBundlePlugin`, `rendererStyleLintPlugin`, `lintRendererStyles` (Node, build time) |
+| `/vite` | `rendererConfig`, `rendererBundlePlugin`, `rendererOwnConfigPlugin`, `rendererStyleLintPlugin`, `lintRendererStyles` (Node, build time) |
 | `/notices` | Third-party notices from a bundle's module graph, including data vendored under `vendor/<name>/` (Node, build time) |
 | `/languages` | GitHub Linguist languages and colors: `languageOfPath`, `languageNamed`, `languageColor`, `linguistRelease` |
 | `/presentation` | Deterministic presentation helpers: `presentComparison`, `createFrame`, `filterFrame`, `presence`, `diffEmphasis`, quantities, `viewerReducer`, the summary bar's counts and words (`summaryItems`, `summaryCounts`, `humanizeKind`, `summarySentence`), and a comparison's review in words (`reviewSentence`) |
@@ -381,6 +381,18 @@ outside it reaches `failure`, not `init`. Keep the list in one module
 that `vite.config.ts` and the view (or entry) both import; with `view`, the
 generated entry passes it to `mountRenderer`. Omit it for a renderer of any
 extraction.
+
+The build uses the renderer package's own configuration only, so a renderer
+inside the repository it draws builds whatever that repository configures for
+its own build. PostCSS reads the renderer's own configuration (a
+`postcss.config.*`, `.postcssrc*` or a `postcss` field in its `package.json`) or
+none, never one in a directory above it, such as the repository's Tailwind
+setup, whose plugins the renderer doesn't install. `.env` files are read from
+the renderer's directory. Set `css.postcss` or `envDir` in your Vite
+configuration to choose otherwise. Everything else Vite reads comes from the
+renderer's own files: the tsconfig.json nearest each module (keep the one the
+scaffold writes), and no Babel or browserslist configuration, since the build
+transforms with esbuild to its own target.
 
 The build lints the renderer's own stylesheets (`lintRendererStyles`, not the
 kit's or installed packages'): a `var(--projections-…)` that names no token

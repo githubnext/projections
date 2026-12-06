@@ -70,8 +70,8 @@ export function installLoader(root: string, checkout: string, options: ts.Compil
     const from = (parent as {filename?: string} | undefined)?.filename
     if (!from || Module.isBuiltin(request)) return original.call(this, request, parent, isMain, resolveOptions)
     if (bare(request)) {
-      // Path aliases (tsconfig `paths`) name repository sources.
-      if (options.paths && within(root, from)) {
+      // Path aliases (tsconfig `paths`, or modules under `baseUrl`) name repository sources.
+      if ((options.paths || options.baseUrl !== undefined) && within(root, from)) {
         const aliased = viaCompiler(request, from)
         if (aliased) return aliased
       }

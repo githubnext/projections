@@ -21,6 +21,7 @@ import {
 } from './cli-explore.js'
 import {
   type CheckStepSchema,
+  CliCachePruneSchema,
   CliCheckSchema,
   CliDoctorSchema,
   CliPrepareSchema,
@@ -207,6 +208,7 @@ export const CliValidationSchema = define(
 export const cliSchemaDocuments = [
   {name: 'cli/adopt', title: 'CLI adopt', schema: CliAdoptSchema},
   {name: 'cli/batch', title: 'CLI batch', schema: CliBatchSchema},
+  {name: 'cli/cache-prune', title: 'CLI cache prune', schema: CliCachePruneSchema},
   {name: 'cli/check', title: 'CLI check', schema: CliCheckSchema},
   {name: 'cli/doctor', title: 'CLI doctor', schema: CliDoctorSchema},
   {name: 'cli/error', title: 'CLI error', schema: CliErrorSchema},
@@ -263,6 +265,8 @@ export type Workspace = Static<typeof WorkspaceSchema>
 export type CliWorkspaces = Static<typeof CliWorkspacesSchema>
 /** The `projections.workspace-clean` document `projections workspace clean --json` prints. */
 export type CliWorkspaceClean = Static<typeof CliWorkspaceCleanSchema>
+/** The `projections.cache-prune` document `projections cache prune --json` prints. */
+export type CliCachePrune = Static<typeof CliCachePruneSchema>
 /** The environment a `projections.doctor` document reports: declared, prepared and missing, and the workspace strategy. */
 export type EnvironmentReport = Static<typeof EnvironmentReportSchema>
 /** The `projections.doctor` document `projections doctor --json` prints. */

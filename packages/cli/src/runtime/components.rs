@@ -216,4 +216,21 @@ impl Runner {
         ensure!(revision.is_regular(&filename), "Renderer files must be regular files");
         self.read_file(&revision, &filename, MAX_RENDERER_BYTES)
     }
+
+    /// The license notices the renderer SDK's build writes beside a projection's custom renderer bundle
+    /// (`THIRD_PARTY_NOTICES.txt`), from the definition at `reference`; `None` when the bundle has none.
+    pub fn renderer_notices(&self, id: &str, reference: &str) -> Result<Option<Vec<u8>>> {
+        let definitions = self.capture_paths(reference, Some(&definition_paths()))?;
+        let definition = self.definition(&definitions, id)?;
+        let Some(bundle) = crate::project::renderer_bundle(&definition)? else {
+            return Ok(None);
+        };
+        let filename = format!("{bundle}/THIRD_PARTY_NOTICES.txt");
+        safe_path(&filename)?;
+        let revision = self.capture_paths(reference, Some(std::slice::from_ref(&filename)))?;
+        if !revision.files.iter().any(|file| file == &filename) || !revision.is_regular(&filename) {
+            return Ok(None);
+        }
+        self.read_file(&revision, &filename, MAX_RENDERER_BYTES).map(Some)
+    }
 }

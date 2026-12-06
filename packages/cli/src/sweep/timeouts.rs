@@ -40,7 +40,7 @@ impl Timeouts {
         }
     }
 
-    /// Records that `id` failed to extract the `index`th revision with
+    /// Records that `id` failed to extract the `index`th of its revisions with
     /// `error`, described by `failure`, stopping it if its extractor timed out
     /// and that makes [`CONSECUTIVE_TIMEOUTS`] consecutive revisions.
     pub(super) fn failed(&self, id: &str, index: usize, error: &anyhow::Error, failure: &Value) {

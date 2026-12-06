@@ -23,8 +23,8 @@ const hairline = '1px solid var(--projections-color-border)'
  * the stage on top, then the legend and the summary bar, each ruled off by a hairline and drawn flat inside it;
  * `none`, the stage alone, edge to edge; `page`, the Inspector's look: the stage edge to edge, then the legend and the
  * summary bar as bands below it. A hugging card (`hug`) gives its stage the height the renderer asks for (with two
- * panes, what both need in their arrangement: `pairedHeight`), at most the page's, so the card ends where the
- * content's stage padding does.
+ * panes, what both need in their arrangement: `pairedHeight`), and at least `tall`, at most the page's, so the card
+ * ends where the content's stage padding does.
  */
 export function SnapshotFrame({projection, settings, comparing, failure, labels}: SnapshotFrameProps) {
   const {frame} = settings
@@ -94,6 +94,8 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
   // Two panes keep their own cards, set in from the card's edge.
   const inset = comparing && twoPaneMode(projection.mode) ? 12 : 0
   const hugged = !settings.hug ? undefined : inset ? paired : projection.panes.main.height
+  // At least `tall`, once the renderer has asked: `--png` gives a stage the content's own height when it asked for less.
+  const height = hugged === undefined || settings.tall === undefined ? hugged : Math.max(hugged, settings.tall)
   const grow = hugged === undefined ? 1 : '0 1 auto'
   return (
     <ScopedRoot colorMode={settings.theme} className="pi pi-snapshot" style={{background: 'transparent'}}>
@@ -120,7 +122,7 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
                 ref={stageBox}
                 data-requested-height={hugged}
                 data-requested-width={wide}
-                style={{flex: grow, minHeight: 0, padding: inset, ...(hugged === undefined ? {} : {height: hugged})}}
+                style={{flex: grow, minHeight: 0, padding: inset, ...(height === undefined ? {} : {height})}}
               >
                 {stage(false)}
               </div>

@@ -121,8 +121,11 @@ export function fieldLines(
       .filter(change => !exclude.has(change.key.split(/[.[]/u)[0]!))
       .map(change => ({key: change.key, before: formatValue(change.before), after: formatValue(change.after)}))
   }
-  const fields = options.fields ?? [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()
-  return fieldChanges(before, after, {fields})
+  // Only `data` fields unless `fields` names the entity's own: a `data.label` stays a field, never the entity's label.
+  const compared = options.fields
+    ? {fields: options.fields}
+    : {data: [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()}
+  return fieldChanges(before, after, compared)
     .filter(change => !exclude.has(change.key))
     .map(change => {
       const members = listMembers(change.before, change.after)

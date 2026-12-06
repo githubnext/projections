@@ -127,8 +127,10 @@ export function formerPackage(
   const fields = (['dependencies', 'devDependencies', 'overrides'] as const).filter(name => manifest[name]?.[FORMER_PACKAGE] !== undefined)
   if (!fields.length) return undefined
   const keys = fields.map(field => `"${field}.${FORMER_PACKAGE}"`).join(' ')
-  // A plain path is a shell word as it is; another is quoted for the platform's shell (Windows paths can't hold `"`).
-  const directory = /^[\w./:\\-]+$/u.test(project) ? project : platform === 'win32' ? `"${project}"` : shellQuote(project)
+  // A plain path is a shell word as it is; another is quoted for the platform's shell (Windows paths can't hold `"`). A
+  // backslash is a separator on Windows and an escape in a POSIX shell.
+  const plain = platform === 'win32' ? /^[\w./:\\-]+$/u : /^[\w./:-]+$/u
+  const directory = plain.test(project) ? project : platform === 'win32' ? `"${project}"` : shellQuote(project)
   return {
     message: `${join(project, 'package.json')} depends on ${FORMER_PACKAGE}, which was renamed ${PACKAGE}`,
     hint: `Remove the former dependency with npm pkg delete ${keys} --prefix ${directory}, then run this again, which adds ${PACKAGE}; and replace ${FORMER_PACKAGE}/ with ${PACKAGE}/ in the renderer's imports`,

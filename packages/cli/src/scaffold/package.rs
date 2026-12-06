@@ -102,6 +102,17 @@ fn tarball_name(version: &str) -> String {
     format!("{}-{version}.tgz", RENDERER_PACKAGE.trim_start_matches('@').replace('/', "-"))
 }
 
+/// What to install `@githubnext/projections-sdk` from to match a build of `version`: its release's tarball, or for a
+/// development build, whose version no release has, the tarball `npm pack --workspace packages/sdk` makes in the
+/// checkout it was built from.
+pub fn sdk_source(version: &str) -> String {
+    if version.contains("-dev.") {
+        "<the tarball npm pack --workspace packages/sdk makes in the checkout this projections was built from>".to_owned()
+    } else {
+        release_tarball(VERSION)
+    }
+}
+
 /// The URL of `@githubnext/projections-sdk`'s tarball attached to the release of
 /// `version`: what a renderer's `package.json` depends on.
 pub fn release_tarball(version: &str) -> String {
@@ -202,7 +213,7 @@ fn former_package(package: &Path, shown: &str) -> Option<String> {
         format!(
             "{shown} depends on {FORMER_RENDERER_PACKAGE}, which was renamed {RENDERER_PACKAGE}: run npm pkg delete {} && npm install {} there, and replace {FORMER_RENDERER_PACKAGE}/ with {RENDERER_PACKAGE}/ in its imports",
             keys.join(" "),
-            release_tarball(VERSION)
+            sdk_source(crate::VERSION)
         )
     })
 }
@@ -211,15 +222,14 @@ fn former_package(package: &Path, shown: &str) -> Option<String> {
 /// development build's version, which a development build outside its checkout wrote. `None` otherwise.
 fn unreleased_dependency(package: &Path, shown: &str) -> Option<String> {
     let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    // Either field may hold it.
     let specifier = ["dependencies", "devDependencies"]
         .into_iter()
-        .find_map(|field| manifest[field][RENDERER_PACKAGE].as_str())?;
-    (specifier.starts_with(RELEASES) && specifier.contains("-dev.")).then(|| {
-        format!(
-            "{shown} depends on {specifier}, which no release has, as a development build's version is never released, so npm install fails: depend on a tarball npm pack --workspace packages/sdk packs in the checkout that build came from, or on {}",
-            release_tarball(VERSION)
-        )
-    })
+        .filter_map(|field| manifest[field][RENDERER_PACKAGE].as_str())
+        .find(|specifier| specifier.starts_with(RELEASES) && specifier.contains("-dev."))?;
+    Some(format!(
+        "{shown} depends on {specifier}, which no release has, as a development build's version is never released, so npm install fails: depend on a tarball npm pack --workspace packages/sdk packs in the checkout that build came from, or on a release's"
+    ))
 }
 
 /// A version without a development build's suffix: `npm run tools -- install`
@@ -247,7 +257,7 @@ pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
         format!(
             "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {}; they release together, so depend on {} and run npm install there (projections help init)",
             crate::VERSION,
-            release_tarball(VERSION)
+            sdk_source(crate::VERSION)
         )
     })
 }

@@ -106,6 +106,14 @@ test('formerPackage: a project still on the former SDK name gets the rename and 
   )
   const windows = formerPackage({dependencies: {'@githubnext/projections': spec}}, 'C:\\work\\my renderer', 'win32')
   assert.ok(windows?.hint.includes(`--prefix "C:\\work\\my renderer",`), windows?.hint)
+  assert.ok(
+    formerPackage({dependencies: {'@githubnext/projections': spec}}, 'C:\\work\\renderer', 'win32')?.hint.includes(
+      '--prefix C:\\work\\renderer,',
+    ),
+  )
+  // A backslash in a POSIX path is quoted, not left for the shell to take as an escape.
+  const escaped = formerPackage({dependencies: {'@githubnext/projections': spec}}, '/work/my\\renderer', 'linux')
+  assert.ok(escaped?.hint.includes(`--prefix '/work/my\\renderer',`), escaped?.hint)
 })
 
 test("withoutNpmConfig: the project's npm doesn't inherit this workspace's npm run configuration", () => {

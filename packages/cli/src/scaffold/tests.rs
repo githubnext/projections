@@ -142,7 +142,7 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
         )),
         "{message}"
     );
-    assert!(message.contains(&release_tarball(VERSION)), "{message}");
+    assert!(message.contains(&sdk_source(crate::VERSION)), "{message}");
     // A development pack of this CLI's version matches it.
     fs::write(
         installed.join("package.json"),
@@ -179,7 +179,7 @@ fn a_renderer_package_on_the_former_name_is_told_the_rename_and_its_fix() {
         assert!(
             message.contains(&format!(
                 "npm pkg delete \"{field}.@githubnext/projections\" && npm install {}",
-                release_tarball(VERSION)
+                sdk_source(crate::VERSION)
             )),
             "{message}"
         );
@@ -226,6 +226,22 @@ fn a_development_build_outside_its_checkout_has_no_sdk_to_give_a_renderer() {
         message.starts_with(&format!("flags/renderer depends on {url}, which no release has")),
         "{message}"
     );
+    // In either field, whatever the other holds.
+    let release = release_tarball("0.3.3");
+    fs::write(
+        package.path().join("package.json"),
+        json!({"dependencies": {RENDERER_PACKAGE: release}, "devDependencies": {RENDERER_PACKAGE: url}}).to_string(),
+    )
+    .unwrap();
+    assert!(
+        version_mismatch(package.path(), "flags/renderer")
+            .unwrap()
+            .contains("which no release has")
+    );
+
+    // A development build points at a pack, not at a release no development version has.
+    assert!(sdk_source("0.3.4-dev.57230f1").contains("npm pack --workspace packages/sdk"));
+    assert_eq!(sdk_source("0.3.3"), release_tarball(VERSION));
 }
 
 #[test]

@@ -506,6 +506,13 @@
       "extraction": "fixtures/feature-flags-after.json"
     },
     {
+      "id": "release-channels",
+      "title": "Release channels",
+      "description": "Two surfaces side by side: one shows a row of five flags, the other a block of sixteen under the row, whose route passes the first's.",
+      "renderer": "dag",
+      "extraction": "fixtures/release-channels.json"
+    },
+    {
       "id": "snapshot",
       "title": "Single extraction",
       "description": "One revision, with no comparison language.",

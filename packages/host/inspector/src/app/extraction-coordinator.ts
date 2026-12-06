@@ -230,7 +230,14 @@ export class ExtractionCoordinator {
     try {
       // Not aborted with the generation: a cancellation asked for while the job starts needs its ID, even once the
       // generation has ended.
-      let job = await api.run({projectionId: item.runAs ?? item.projection, before: item.ref, definitionRevision: item.definition})
+      // Another projection's extractor makes this one's extraction (`runAs`): this projection's rules judge it.
+      const overridden = item.runAs !== undefined && item.runAs !== item.projection
+      let job = await api.run({
+        projectionId: item.runAs ?? item.projection,
+        before: item.ref,
+        definitionRevision: item.definition,
+        ...(overridden ? {rulesProjectionId: item.projection} : {}),
+      })
       if (!current()) {
         if (run.cancel) await api.cancel(job.id).catch(() => undefined)
         return

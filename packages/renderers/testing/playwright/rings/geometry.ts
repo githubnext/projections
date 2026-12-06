@@ -37,9 +37,23 @@ export async function ringGeometry(frame: Frame, id: string, {focused = false}: 
       return units.map(unit => {
         if (unit instanceof SVGElement && !(unit instanceof SVGSVGElement)) {
           const edges = [...unit.querySelectorAll('[data-projections-edge]'), ...(unit.hasAttribute('data-projections-edge') ? [unit] : [])]
+          // The stroke's width in screen pixels, for the shape's painted box.
+          const strokeOf = (edge: Element) => {
+            const style = getComputedStyle(edge)
+            if (style.stroke === 'none') return 0
+            const matrix = edge instanceof SVGGraphicsElement ? edge.getScreenCTM() : null
+            const scale = matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) || 1 : 1
+            return px(style.strokeWidth) * (style.vectorEffect === 'non-scaling-stroke' ? 1 : scale)
+          }
+          // The shape that paints the most, by its painted box (stroke included): a straight line, whose geometric box
+          // has no height, still outranks the arrowhead at its end.
           const shape = edges
-            .map(edge => ({edge, box: edge.getBoundingClientRect()}))
-            .toSorted((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0]
+            .map(edge => {
+              const box = edge.getBoundingClientRect()
+              const stroke = strokeOf(edge)
+              return {edge, box, painted: (box.width + stroke) * (box.height + stroke)}
+            })
+            .toSorted((a, b) => b.painted - a.painted)[0]
           if (!shape) return {left: 0, top: 0, right: 0, bottom: 0, radii: [], mode: 'halo' as const}
           const element = shape.edge as SVGGeometryElement
           const style = getComputedStyle(element)

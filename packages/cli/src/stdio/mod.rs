@@ -31,8 +31,9 @@ pub(crate) use session::{Inflight, spawn_tracked};
 pub const PROTOCOL: u64 = 1;
 /// The longest request line accepted, in bytes.
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
-/// The largest response body relayed, in bytes (before base64).
-pub const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+/// The largest response body relayed, in bytes (before base64): a saved
+/// document at its ceiling and room around it.
+pub const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 /// Requests answered at once.
 const MAX_INFLIGHT: usize = 64;
 

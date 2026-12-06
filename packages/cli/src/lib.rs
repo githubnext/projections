@@ -72,11 +72,11 @@ pub fn engine(operation: &str, fields: Value) -> Result<Value> {
         .clone();
     request.insert("version".into(), json!(projections_engine::ABI_VERSION));
     request.insert("operation".into(), json!(operation));
-    let response = projections_engine::handle(&serde_json::to_vec(&request)?);
+    let mut response = projections_engine::handle(&serde_json::to_vec(&request)?);
     if response["ok"] != true {
         bail!("Engine rejected input: {}", response["diagnostics"]);
     }
-    Ok(response["result"].clone())
+    Ok(response["result"].take())
 }
 
 /// Writes `bytes` to a new file, never replacing one; a failed write leaves no file.

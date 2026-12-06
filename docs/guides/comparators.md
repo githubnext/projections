@@ -112,10 +112,10 @@ breaking changes at the top and totals each level in the summary bar:
 ![The same change with the API compatibility comparator: the summary bar reads 6 breaking changes, 9 additive changes and 1 compatible change, and each change carries its level and reason, breaking changes first](../images/comparators/api-compatibility.png)
 
 ```text
-Changed entity delay: Breaking: Became optional; code reading it must handle `undefined`.
-Changed entity createQueue: Breaking: Parameter `options` is now required.
-Changed entity add: Additive: Optional parameter `signal` was added.
-Changed entity get: Compatible: Returns the narrower `Job<T>`.
+Modified entity delay: Breaking: Became optional; code reading it must handle `undefined`.
+Modified entity createQueue: Breaking: Parameter `options` is now required.
+Modified entity add: Additive: Optional parameter `signal` was added.
+Modified entity get: Compatible: Returns the narrower `Job<T>`.
 ```
 
 Because those classifications live in the comparison itself, automation can act

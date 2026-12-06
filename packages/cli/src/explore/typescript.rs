@@ -21,6 +21,8 @@ mod imports;
 mod install;
 mod plan;
 mod prepare;
+
+pub(super) use prepare::steps as prepare_steps;
 pub(super) mod tsconfig;
 mod versions;
 

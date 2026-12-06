@@ -200,7 +200,7 @@ fn present(value: &Value, format: &Format, text: impl FnOnce() -> String, notice
         for notice in notices {
             eprintln!("projections: note: {notice}");
         }
-        output(value, format.output.as_ref(), 32 * 1024 * 1024)
+        output(value, format.output.as_ref(), crate::artifact::MAX_DOCUMENT_BYTES)
     } else {
         io::stdout().lock().write_all(text().as_bytes())?;
         Ok(())

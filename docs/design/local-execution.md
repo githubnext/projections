@@ -89,8 +89,8 @@ covers.
 
 Each cache key is the SHA-256 of:
 
-- the **definition digest** (the canonical definition plus its declared
-  sources);
+- the **definition digest** (the canonical definition plus its extractor's and
+  comparator's declared sources);
 - the examined revision's **Git tree hash**, along with the definition
   revision's tree hash when they differ (since its program might read undeclared
   files);

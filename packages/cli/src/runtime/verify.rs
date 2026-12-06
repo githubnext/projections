@@ -32,6 +32,14 @@ pub struct Verify {
     pub recording: bool,
 }
 
+/// Where a projection's rules file may be: `<id>.rules.yaml` (or `.yml`) beside its definition.
+pub fn rules_paths(id: &str) -> Vec<String> {
+    definition_directories()
+        .into_iter()
+        .flat_map(|directory| ["yaml", "yml"].map(|extension| format!("{directory}/{id}.rules.{extension}")))
+        .collect()
+}
+
 fn candidates(id: &str) -> Vec<String> {
     definition_directories()
         .into_iter()
@@ -52,6 +60,28 @@ impl Runner {
         let paths = candidates(id);
         let revision = self.capture_paths(reference, Some(&paths))?;
         self.rules_source_in(&revision, id)
+    }
+
+    /// Extracts one revision as [`Runner::show`] does, and reads the rules
+    /// `rules_id` has in the revision whose definition extracted it. Each
+    /// revision is captured once, so a ref that moves meanwhile (a commit
+    /// landing during a long extraction) never pairs the extraction with
+    /// another commit's rules.
+    pub fn show_with_rules(
+        &self,
+        id: &str,
+        reference: &str,
+        definition_reference: Option<&str>,
+        rules_id: &str,
+    ) -> Result<(Value, Result<Option<RulesSource>>)> {
+        let examined = self.capture(reference)?;
+        let other = match definition_reference {
+            Some(other) if other != reference => Some(self.capture(other)?),
+            _ => None,
+        };
+        let program = other.as_ref().unwrap_or(&examined);
+        let document = self.show_from(&examined, program, id)?;
+        Ok((document, self.rules_source_in(program, rules_id)))
     }
 
     pub(super) fn rules_source_in(&self, revision: &Revision, id: &str) -> Result<Option<RulesSource>> {

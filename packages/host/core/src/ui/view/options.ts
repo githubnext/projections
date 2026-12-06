@@ -24,6 +24,7 @@ export function viewOptions(props: ProjectionViewProps, colorMode: ColorMode, th
       : {}),
     ...(props.annotations && featureOn(props.features, 'annotations') ? {annotations: props.annotations} : {}),
     ...(props.onAnnotationActivate ? {onAnnotationActivate: props.onAnnotationActivate} : {}),
+    ...(props.verification ? {verification: props.verification} : {}),
     ...(props.onProgressChange ? {onProgressChange: props.onProgressChange} : {}),
     ...(props.progress !== undefined ? {progress: props.progress} : {}),
     ...(props.playing !== undefined ? {playing: props.playing} : {}),

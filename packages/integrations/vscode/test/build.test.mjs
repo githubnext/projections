@@ -117,6 +117,8 @@ test('the manifest contributes the bundled schemas for definitions and comparato
   assert.deepEqual(manifest.contributes.yamlValidation, [
     {fileMatch: ['*.comparator.yaml', '*.comparator.yml'], url: './dist/schemas/comparator/v0.json'},
     {fileMatch: ['*.comparator.test.yaml', '*.comparator.test.yml'], url: './dist/schemas/comparator-tests/v0.json'},
+    {fileMatch: ['*.rules.yaml', '*.rules.yml'], url: './dist/schemas/rules/v0.json'},
+    {fileMatch: ['*.rules.test.yaml', '*.rules.test.yml'], url: './dist/schemas/rule-tests/v0.json'},
   ])
   assert.equal(manifest.private, true)
   assert.equal(manifest.icon, 'media/icon.png')

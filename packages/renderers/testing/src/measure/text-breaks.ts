@@ -2,6 +2,7 @@
 // and `kindLines`).
 import type {KindLineCut, WordBreak} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
+import {loneSeparators} from './separators.js'
 
 // The SDK's `identifierAttribute`, `wrapAttribute`, `kindAttribute` and `kindNoteAttribute`, spelled out: the probe
 // imports nothing from the SDK.
@@ -106,7 +107,7 @@ const wrapped = `[${identifierAttribute}], .pk-value-item`
 /**
  * Identifiers in HTML (`data-projections-identifier`) and the kit's `ValueList` items, separator included (the
  * outermost of nested ones), that the browser wraps onto more lines, each line break between two characters found
- * from where the characters are drawn: a separator alone on its line breaks before it (`References|,`).
+ * from where the characters are drawn. A separator alone on its line is reported too (`loneSeparators`).
  */
 function htmlBreaks(root: Element): WordBreak[] {
   const found: WordBreak[] = []
@@ -147,7 +148,7 @@ function htmlBreaks(root: Element): WordBreak[] {
  * text marked as an identifier or a kit `ValueList` item, as the browser wraps it. At most 20.
  */
 export function wordBreaks(root: Element = document.body): WordBreak[] {
-  return [...svgBreaks(root), ...htmlBreaks(root)].slice(0, 20)
+  return [...svgBreaks(root), ...htmlBreaks(root), ...loneSeparators(root, textNodes)].slice(0, 20)
 }
 
 /**

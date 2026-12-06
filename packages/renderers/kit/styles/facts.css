@@ -58,15 +58,27 @@
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);
 }
+/*
+ * A separator is as wide as the room it is given (`--pk-separator-room`), so a word cut short in its item where the line
+ * is too narrow (`BreakableText`) leaves exactly that room on its line, and one that fits is never cut.
+ */
+.pk .pk-value-list[data-separator='comma'] {
+  --pk-separator-room: 1ch;
+}
+.pk .pk-value-list[data-separator='dot'] {
+  --pk-separator-room: 2ch;
+}
 .pk .pk-value-separator {
+  display: inline-block;
+  width: var(--pk-separator-room);
   color: var(--muted);
+  text-align: start;
 }
-/* A word cut short in an item (`BreakableText`) leaves its separator room on its line. */
-.pk .pk-value-list[data-separator='comma'] > .pk-value-item:not(:last-child) .pk-unbreakable {
-  max-width: calc(100% - 1ch);
+.pk .pk-value-list[data-separator='dot'] .pk-value-separator {
+  text-align: center;
 }
-.pk .pk-value-list[data-separator='dot'] > .pk-value-item:not(:last-child) .pk-unbreakable {
-  max-width: calc(100% - 2ch);
+.pk .pk-value-item:has(> .pk-value-separator) .pk-unbreakable {
+  max-width: calc(100% - var(--pk-separator-room));
 }
 .pk .pk-value-list[data-separator='none'] > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-2);

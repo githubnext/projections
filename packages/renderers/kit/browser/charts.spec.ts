@@ -65,3 +65,24 @@ for (const width of [720, 390, 300]) {
     expect(await target.evaluate(() => globalThis.offSegments())).toEqual([])
   })
 }
+
+test('the text-breaks probe finds a list separator alone on a line, and a long word that fits is never cut', async ({page: target}) => {
+  await target.setContent(await chartPage())
+  await target.evaluate(() => globalThis.showChart(720))
+  // Whatever its value ends in and whatever the separator, one forced onto a line of its own is found.
+  await target.locator('.pk').evaluate(root => {
+    const fixture = document.createElement('div')
+    fixture.innerHTML = `
+      <ul class="pk-value-list" data-separator="dot"><li class="pk-value-item"><span>References</span><br><span class="pk-value-separator"> ·</span></li><li class="pk-value-item">x</li></ul>
+      <ul class="pk-value-list" data-separator="comma"><li class="pk-value-item"><span>fn(args)</span><br><span class="pk-value-separator">,</span></li><li class="pk-value-item">y</li></ul>
+      <ul class="pk-value-list fits" data-separator="comma"><li class="pk-value-item"><span class="pk-value-text"><span class="pk-breakable"><span class="pk-unbreakable"><span class="pk-unbreakable-text">abcdefghijkl</span></span></span></span><span class="pk-value-separator" aria-hidden="true">,</span></li><li class="pk-value-item">z</li></ul>`
+    root.prepend(fixture)
+  })
+  const found = (await target.evaluate(() => globalThis.textBreaks())).map(item => item.text)
+  expect(found).toEqual(expect.arrayContaining([expect.stringContaining('References| ·'), expect.stringContaining('fn(args)|,')]))
+  // A word of twelve letters or more, set whole, isn't cut where its item has room for it and its separator.
+  const cut = await target
+    .locator('.fits .pk-unbreakable-text')
+    .evaluateAll(texts => texts.filter(text => text.scrollWidth > text.clientWidth + 0.5).map(text => text.textContent))
+  expect(cut).toEqual([])
+})

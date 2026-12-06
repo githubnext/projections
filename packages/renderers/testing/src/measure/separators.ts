@@ -1,0 +1,26 @@
+// The kit's `ValueList` separators alone on a line (part of the probe call `textBreaks`).
+import type {WordBreak} from '../types.js'
+import {describe, visible} from './paint.js'
+
+/**
+ * The kit's `ValueList` separators drawn on a line of their own, below the last line of the value before them, whatever
+ * that value ends in (`fn(args)|,`, `References| ·`).
+ */
+export function loneSeparators(root: Element, textNodes: (element: Element) => Text[]): WordBreak[] {
+  const range = document.createRange()
+  return [...root.querySelectorAll('.pk-value-separator')].flatMap(mark => {
+    const item = mark.parentElement
+    if (!item || !visible(mark)) return []
+    const shown = textNodes(item).filter(node => !mark.contains(node) && node.data.trim() !== '')
+    const last = shown.at(-1)
+    if (!last) return []
+    const end = last.data.trimEnd().length
+    range.setStart(last, end - 1)
+    range.setEnd(last, end)
+    const before = range.getBoundingClientRect()
+    const own = mark.getBoundingClientRect()
+    if (own.top <= before.top + before.height / 2) return []
+    const text = shown.map(node => node.data).join('')
+    return [{element: describe(item), text: `${text.trimEnd().slice(-12)}|${mark.textContent}`}]
+  })
+}

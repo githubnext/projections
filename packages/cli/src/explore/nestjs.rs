@@ -121,19 +121,18 @@ fn core(project: &Path, files: &[String], entry: &str, committed: &Committed) ->
     let here = core_here(project, directory, older);
     let minimum = [u64::from(MINIMUM_NEST[0]), u64::from(MINIMUM_NEST[1]), 0];
     let Some(install) = committed
-        .install(directory, "@nestjs/core", minimum, [u64::MAX; 3])
-        .filter(|install| install.package == "@nestjs/core" && install.fit == Some(Fit::Below))
+        .install(directory, "@nestjs/core")
+        .filter(|install| install.package == "@nestjs/core" && install.fit(minimum, [u64::MAX; 3]) == Some(Fit::Below))
     else {
         return here;
     };
-    let declared = install.declared;
     let note = match here {
         None => format!("upgraded only in this working tree: {EVERY_REVISION}"),
         Some(_) => EVERY_REVISION.to_owned(),
     };
     Some(json!({"kind": "install", "message": format!(
         "the application's @nestjs/core is {} in {}, older than {}.{}, which has the preview mode the extractor reads: upgrade it ({note})",
-        declared.range, declared.manifest, MINIMUM_NEST[0], MINIMUM_NEST[1])}))
+        install.written, install.source, MINIMUM_NEST[0], MINIMUM_NEST[1])}))
 }
 
 /// Why the `@nestjs/core` installed for `directory` in the working tree can't run the extractor: none is installed, or

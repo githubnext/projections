@@ -2285,14 +2285,23 @@ fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
 }
 
 /// An install the working tree alone has (TypeScript 6's compiler API beside TypeScript 7, added but not committed) is
-/// still needed: every revision a comparison reads installs its own packages from what its commit declares.
+/// still needed: every revision a comparison reads installs its own packages from what its commit's lockfile locks.
 #[test]
 fn explore_and_doctor_keep_an_install_only_the_working_tree_has() {
     let repo = repository(None);
     let root = repo.path();
     let manifest = |dependencies: &str| format!(r#"{{"name": "app", "types": "./index.ts", "devDependencies": {{{dependencies}}}}}"#);
+    let lockfile = |entries: &[(&str, &str)]| {
+        let mut text = "lockfileVersion: '9.0'\nimporters:\n  .:\n    devDependencies:\n".to_owned();
+        for (package, version) in entries {
+            text.push_str(&format!(
+                "      '{package}':\n        specifier: ^{version}\n        version: {version}\n"
+            ));
+        }
+        text
+    };
     fs::write(root.join("package.json"), manifest(r#""typescript": "^7.0.1""#)).unwrap();
-    fs::write(root.join("pnpm-lock.yaml"), "lockfileVersion: '9.0'\n").unwrap();
+    fs::write(root.join("pnpm-lock.yaml"), lockfile(&[("typescript", "7.0.1")])).unwrap();
     fs::write(root.join("tsconfig.json"), "{}").unwrap();
     fs::write(root.join("index.ts"), "export const app = 1;\n").unwrap();
     fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
@@ -2302,6 +2311,11 @@ fn explore_and_doctor_keep_an_install_only_the_working_tree_has() {
     fs::write(
         root.join("package.json"),
         manifest(r#""typescript": "^7.0.1", "@typescript/typescript6": "^6.0.2""#),
+    )
+    .unwrap();
+    fs::write(
+        root.join("pnpm-lock.yaml"),
+        lockfile(&[("typescript", "7.0.1"), ("@typescript/typescript6", "6.0.2")]),
     )
     .unwrap();
     for (package, version) in [("typescript", "7.0.1"), ("@typescript/typescript6", "6.0.2")] {
@@ -2319,20 +2333,29 @@ fn explore_and_doctor_keep_an_install_only_the_working_tree_has() {
     assert!(listed.to_string().contains(note), "explore says it: {listed}");
 
     succeed(cli(root, &["adopt", "typescript-public-api-app", "--bookmarks", "0"]));
-    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "typescript-public-api-app"]).stdout).unwrap();
-    let items = doctor["projections"][0]["items"].as_array().unwrap();
-    let found = items
-        .iter()
-        .find(|item| item["title"] == "Needs an install")
-        .unwrap_or_else(|| panic!("{items:?}"));
-    assert_eq!(found["status"], "fail");
-    assert!(found["message"].as_str().unwrap().contains(note), "{found}");
+    let needs = || -> Vec<Value> {
+        let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "typescript-public-api-app"]).stdout).unwrap();
+        doctor["projections"][0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["title"] == "Needs an install")
+            .cloned()
+            .collect()
+    };
+    let found = needs();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["status"], "fail");
+    assert!(found[0]["message"].as_str().unwrap().contains(note), "{found:?}");
 
-    // Committed, the revisions from then on install it, and nothing reads as missing from it.
+    // The manifest committed without its lockfile installs nothing new: a revision's frozen install reads the lockfile.
     git(root, &["add", "package.json"]);
-    git(root, &["commit", "--quiet", "-m", "TypeScript 6 API"]);
-    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "typescript-public-api-app"]).stdout).unwrap();
-    assert!(!doctor.to_string().contains("Needs an install"), "{doctor}");
+    git(root, &["commit", "--quiet", "-m", "TypeScript 6 API, without its lockfile"]);
+    assert_eq!(needs().len(), 1);
+    // Committed with its lockfile, the revisions from then on install it, and nothing reads as missing from it.
+    git(root, &["add", "pnpm-lock.yaml"]);
+    git(root, &["commit", "--quiet", "-m", "Lock the TypeScript 6 API"]);
+    assert_eq!(needs(), Vec::<Value>::new());
 }
 
 #[test]

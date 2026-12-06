@@ -14,6 +14,8 @@ use crate::runtime::Runner;
 mod lockfile;
 mod range;
 
+use lockfile::Resolution;
+
 pub(super) use range::{Fit, Version};
 
 /// Reads a file (project-relative): its text, if it has one.
@@ -109,11 +111,7 @@ impl<'a> Committed<'a> {
                 Some(name) => self.catalog(&ancestor, name.trim(), package).unwrap_or_else(|| range.to_owned()),
                 None => range.to_owned(),
             };
-            Some(Declared {
-                directory: ancestor,
-                manifest,
-                range,
-            })
+            Some(Declared { manifest, range })
         })
     }
 
@@ -136,31 +134,43 @@ impl<'a> Committed<'a> {
         }
     }
 
-    /// How the version of `package` each revision installs for `directory` compares with the versions from `low` up to
-    /// before `high` ([`Fit`]), and which package that is (an alias's): by the range its manifest declares, or when that
-    /// allows versions both inside and outside, the version its lockfile resolves. `fit` is none when neither tells.
-    pub(super) fn install(&self, directory: &str, package: &str, low: Version, high: Version) -> Option<Install> {
-        let declared = self.declared(directory, package)?;
-        let mut installs = declared.alias().unwrap_or(package).to_owned();
-        let mut fit = range::parse(declared.version_range()).and_then(|allowed| range::fit(&allowed, low, high));
-        if fit.is_none()
-            && let Some((alias, version)) = lockfile::resolved(self, &declared.directory, package)
-        {
-            installs = alias.unwrap_or(installs);
-            fit = range::fit(&[(version, range::next(version))], low, high);
+    /// What each revision installs for `package` where the extractor resolves it from `directory`: what the pnpm or npm
+    /// lockfile that governs it locks (or that it locks none), else the range the nearest manifest declares. None when
+    /// neither says.
+    pub(super) fn install(&self, directory: &str, package: &str) -> Option<Install> {
+        match lockfile::resolved(self, directory, package) {
+            Some(Resolution::Locked {
+                lockfile,
+                alias,
+                written,
+                version,
+            }) => Some(Install {
+                package: alias.unwrap_or_else(|| package.to_owned()),
+                versions: version.map_or(Versions::Unknown, Versions::Locked),
+                source: lockfile,
+                written,
+            }),
+            Some(Resolution::Missing { lockfile }) => Some(Install {
+                package: package.to_owned(),
+                versions: Versions::Missing,
+                source: lockfile,
+                written: String::new(),
+            }),
+            None => {
+                let declared = self.declared(directory, package)?;
+                Some(Install {
+                    package: declared.alias().unwrap_or(package).to_owned(),
+                    versions: range::parse(declared.version_range()).map_or(Versions::Unknown, Versions::Range),
+                    source: declared.manifest.clone(),
+                    written: declared.range.clone(),
+                })
+            }
         }
-        Some(Install {
-            declared,
-            package: installs,
-            fit,
-        })
     }
 }
 
 /// A package's version range as a manifest declares it.
 pub(super) struct Declared {
-    /// The project-relative directory of the `package.json` that declares it.
-    pub(super) directory: String,
     /// The project-relative path of that `package.json`.
     pub(super) manifest: String,
     pub(super) range: String,
@@ -187,12 +197,43 @@ impl Declared {
     }
 }
 
-/// The package each revision installs for a dependency, and how its version compares with the versions wanted.
+/// What each revision installs for a dependency.
 pub(super) struct Install {
-    pub(super) declared: Declared,
     /// The package installed: an alias's, else the dependency itself.
     pub(super) package: String,
-    pub(super) fit: Option<Fit>,
+    versions: Versions,
+    /// Where that is said: the lockfile, or the manifest that declares its range.
+    pub(super) source: String,
+    /// The version or range it says, as written there.
+    pub(super) written: String,
+}
+
+/// The versions a dependency installs.
+enum Versions {
+    /// The version its lockfile locks.
+    Locked(Version),
+    /// The versions its declared range allows.
+    Range(Vec<(Version, Version)>),
+    /// Something, but not which version (a link, a path, a tag).
+    Unknown,
+    /// Nothing: the lockfile that governs it has no entry for it.
+    Missing,
+}
+
+impl Install {
+    /// Whether anything is installed for it.
+    pub(super) fn installed(&self) -> bool {
+        !matches!(self.versions, Versions::Missing)
+    }
+
+    /// How the versions it may install compare with those from `low` up to before `high`: none when that can't be told.
+    pub(super) fn fit(&self, low: Version, high: Version) -> Option<Fit> {
+        match &self.versions {
+            Versions::Locked(version) => range::fit(&[(*version, range::next(*version))], low, high),
+            Versions::Range(allowed) => range::fit(allowed, low, high),
+            Versions::Unknown | Versions::Missing => None,
+        }
+    }
 }
 
 #[cfg(test)]

@@ -55,15 +55,16 @@ or when the repository uses TypeScript 7's native compiler without
 `@typescript/typescript6`.
 
 The compiler API is judged both in the working tree's `node_modules` and by what
-the last commit installs: the version ranges its `package.json` files declare
-(with pnpm `catalog:` ranges read from `pnpm-workspace.yaml`) and, when a range
-allows versions with and without a compiler API, the version its pnpm or npm
-lockfile resolves. Each revision a sweep or comparison reads installs its own
-Node packages from its lockfile, so installing `@typescript/typescript6` in your
-working tree alone doesn't meet the need: it stays listed, "installed only in
-this working tree", until `package.json` and the lockfile that add it are
-committed. Revisions from before that commit still lack it; for them, declare a
-prepare step that installs it in `.github/projections/environment.json` (see
+the last commit installs where the extractor resolves it: the version its pnpm
+or npm lockfile locks (or that it locks none), as the runner's own install
+chooses that lockfile; without one of those, the range its `package.json` files
+declare (with pnpm `catalog:` ranges read from `pnpm-workspace.yaml`). Each
+revision a sweep or comparison reads installs its own Node packages from its
+lockfile, so installing `@typescript/typescript6` in your working tree alone
+doesn't meet the need: it stays listed, "installed only in this working tree",
+until `package.json` and the lockfile that add it are committed. Revisions from
+before that commit still lack it; for them, declare a prepare step that installs
+it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`.
 

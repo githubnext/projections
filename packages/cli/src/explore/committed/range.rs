@@ -76,10 +76,14 @@ fn comparator_interval(comparator: &str) -> Option<(Version, Version)> {
     let (operator, version) = comparator.split_at(operator_length);
     let parts = partial(version)?;
     let (low, high) = (lowest(&parts), after(&parts));
+    // Versions bound as their release, but a bound below a prerelease (`<7.0.0-beta.2`) allows that release's earlier
+    // prereleases (`7.0.0-beta.1`): it bounds as the release itself does from above.
+    let prerelease = version.contains('-');
     Some(match operator {
         "" | "=" => (low, high),
         ">=" => (low, END),
         ">" => (high, END),
+        "<" if prerelease => ([0; 3], high),
         "<" => ([0; 3], low),
         "<=" => ([0; 3], high),
         "~" | "~>" => match parts.as_slice() {
@@ -154,6 +158,8 @@ mod tests {
         assert_eq!(typescript("<5 || >=7"), Some(Fit::Below));
         assert_eq!(typescript("^5 || ^6"), Some(Fit::Within));
         assert_eq!(typescript("5.0.0 - 6"), Some(Fit::Within));
+        // `7.0.0-beta.1` is below `7.0.0-beta.2`, and is TypeScript 7.
+        assert_eq!(typescript(">=5.0.0 <7.0.0-beta.2"), None);
         // Some allowed versions are wanted and some aren't: the range alone can't say.
         assert_eq!(typescript(">=5.4 <8"), None);
         assert_eq!(typescript("*"), None);

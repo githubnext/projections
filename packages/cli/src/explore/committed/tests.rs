@@ -45,7 +45,6 @@ fn a_declared_range_is_the_nearest_manifest_that_names_the_package_with_its_cata
     assert_eq!(committed.declared("apps/api/src", "typescript").unwrap().range, "^5.9.3");
 
     let declared = |range: &str| Declared {
-        directory: String::new(),
         manifest: "package.json".to_owned(),
         range: range.to_owned(),
     };
@@ -59,21 +58,17 @@ fn a_declared_range_is_the_nearest_manifest_that_names_the_package_with_its_cata
 }
 
 #[test]
-fn an_install_is_judged_by_its_range_and_when_that_cannot_tell_by_the_lockfile() {
+fn an_install_is_what_the_governing_lockfile_locks_else_the_declared_range() {
     let project = project(&[
         (
             "package.json",
-            r#"{"devDependencies": {"typescript": ">=5.4 <8", "@typescript/typescript6": "npm:@typescript/native-preview@^7"}}"#,
+            r#"{"devDependencies": {"typescript": ">=5.4 <8", "@typescript/typescript6": "^6.0.2"}}"#,
         ),
         ("packages/server/package.json", r#"{"dependencies": {"@nestjs/core": "^9.0.0"}}"#),
         (
-            "packages/legacy/package.json",
-            r#"{"dependencies": {"@nestjs/core": "npm:@nestjs/core@8.4.7"}}"#,
-        ),
-        ("packages/legacy/yarn.lock", ""),
-        (
             "pnpm-lock.yaml",
             concat!(
+                "lockfileVersion: '9.0'\n",
                 "importers:\n",
                 "  .:\n",
                 "    devDependencies:\n",
@@ -85,35 +80,40 @@ fn an_install_is_judged_by_its_range_and_when_that_cannot_tell_by_the_lockfile()
                 "      '@nestjs/core':\n",
                 "        specifier: ^9.0.0\n",
                 "        version: 9.4.3\n",
+                "      typescript:\n",
+                "        specifier: ^5.9.3\n",
+                "        version: 5.9.3\n",
             ),
         ),
+        // Yarn's and Bun's lockfiles say nothing here; Bun's wins over pnpm's beside it, as the runner chooses.
+        (
+            "packages/legacy/package.json",
+            r#"{"dependencies": {"@nestjs/core": "npm:@nestjs/core@8.4.7"}}"#,
+        ),
+        ("packages/legacy/yarn.lock", ""),
+        ("packages/bun/package.json", r#"{"dependencies": {"@nestjs/core": "^9.0.0"}}"#),
+        ("packages/bun/bun.lock", "{}"),
+        ("packages/bun/pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
     ]);
     let committed = Committed::working_tree(project.path());
-    let typescript = committed.install("packages/server", "typescript", [5, 0, 0], [7, 0, 0]).unwrap();
-    assert_eq!((typescript.package.as_str(), typescript.fit), ("typescript", Some(Fit::Above)));
-    // An alias installs another package, with the alias's range.
-    let api = committed.install("", "@typescript/typescript6", [5, 0, 0], [7, 0, 0]).unwrap();
-    assert_eq!((api.package.as_str(), api.fit), ("@typescript/native-preview", Some(Fit::Above)));
-    let nest = |directory: &str| committed.install(directory, "@nestjs/core", [9, 3, 0], [u64::MAX; 3]).unwrap();
-    assert_eq!(nest("packages/server").fit, Some(Fit::Within));
+    let (typescript, nest) = ([5, 0, 0], [7, 0, 0]);
+    let fit = |directory: &str, package: &str, low, high| committed.install(directory, package).unwrap().fit(low, high);
+    // The root's range can't tell; its lockfile locks TypeScript 7 at the root, 5.9.3 where the server resolves it.
+    assert_eq!(fit("", "typescript", typescript, nest), Some(Fit::Above));
+    assert_eq!(fit("packages/server/src", "typescript", typescript, nest), Some(Fit::Within));
+    // Declared, but not in the lockfile: committed without its lockfile, no revision installs it.
+    let api = committed.install("", "@typescript/typescript6").unwrap();
+    assert!(!api.installed());
+    assert_eq!(api.source, "pnpm-lock.yaml");
+    let minimum = ([9, 3, 0], [u64::MAX; 3]);
+    assert_eq!(fit("packages/server", "@nestjs/core", minimum.0, minimum.1), Some(Fit::Within));
+    // Without a lockfile read here, the declared range, an alias's own included.
+    let legacy = committed.install("packages/legacy", "@nestjs/core").unwrap();
     assert_eq!(
-        (nest("packages/legacy").package.as_str(), nest("packages/legacy").fit),
-        ("@nestjs/core", Some(Fit::Below))
+        (legacy.package.as_str(), legacy.source.as_str(), legacy.fit(minimum.0, minimum.1)),
+        ("@nestjs/core", "packages/legacy/package.json", Some(Fit::Below))
     );
-    // Neither the range nor a lockfile read here tells.
-    std::fs::write(
-        project.path().join("packages/legacy/package.json"),
-        r#"{"dependencies": {"@nestjs/core": "^9.0.0"}}"#,
-    )
-    .unwrap();
-    let committed = Committed::working_tree(project.path());
-    assert_eq!(
-        committed
-            .install("packages/legacy", "@nestjs/core", [9, 3, 0], [u64::MAX; 3])
-            .unwrap()
-            .fit,
-        None
-    );
+    assert_eq!(fit("packages/bun", "@nestjs/core", minimum.0, minimum.1), None);
 }
 
 #[test]

@@ -17,7 +17,8 @@ import {
   readableId,
   revisionRows,
 } from '../node_modules/.cache/test/model.js'
-import {parameterBreaks, partsAt, signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
+import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
+import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {plain} from '../../kit/test/markup.mjs'
 

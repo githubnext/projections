@@ -375,10 +375,7 @@ pub fn text(candidates: &[Value]) -> String {
                 .as_array()
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
-        if let Some(same) = candidate["basis"]["sameApi"].as_array() {
-            let files: Vec<String> = same.iter().filter_map(Value::as_str).map(|file| format!("`{file}`")).collect();
-            notes.push(format!("the same API as {}, not proposed", files.join(", ")));
-        }
+        notes.extend(openapi::same_api_note(candidate));
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }

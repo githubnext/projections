@@ -7,7 +7,7 @@
 //! response shows once, on that response, not on every operation using it.
 
 use crate::document::{Document, Shared};
-use crate::messages::{request_body_text, response_text, shared_parameter};
+use crate::messages::{listed, optional, parameter_text, request_body_text, response_text, swagger_body, text, with_media};
 use crate::{attributes, evidence, id_part};
 use serde_json::{Value, json};
 
@@ -41,4 +41,20 @@ pub fn shared(document: &Document, source: &str) -> Vec<Value> {
         }
     }
     entities
+}
+
+/// A shared parameter's signature, as an operation would write it in full:
+/// `query limit?: integer = 20`, or a Swagger body parameter `body: Pet`.
+fn shared_parameter(document: &Document, parameter: &Value) -> String {
+    let location = text(parameter, "in");
+    if location == "body" {
+        let required = parameter.get("required") == Some(&Value::Bool(true));
+        let consumes = listed(document, &Value::Null, "consumes");
+        return format!(
+            "body{}: {}",
+            optional(required),
+            with_media(swagger_body(document, parameter), &consumes)
+        );
+    }
+    parameter_text(document, &location, &text(parameter, "name"), parameter)
 }

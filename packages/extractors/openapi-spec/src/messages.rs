@@ -82,7 +82,7 @@ pub fn parameters<'a>(document: &Document<'a>, operation: &Operation<'a>) -> Par
     result
 }
 
-fn text(value: &Value, key: &str) -> String {
+pub fn text(value: &Value, key: &str) -> String {
     value.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
 }
 
@@ -119,22 +119,6 @@ pub fn parameter_text(document: &Document, location: &str, name: &str, parameter
     text
 }
 
-/// A shared parameter's signature, as an operation would write it in full:
-/// `query limit?: integer = 20`, or a Swagger body parameter `body: Pet`.
-pub fn shared_parameter(document: &Document, parameter: &Value) -> String {
-    let location = text(parameter, "in");
-    if location == "body" {
-        let required = parameter.get("required") == Some(&Value::Bool(true));
-        let consumes = listed(document, &Value::Null, "consumes");
-        return format!(
-            "body{}: {}",
-            optional(required),
-            with_media(swagger_body(document, parameter), &consumes)
-        );
-    }
-    parameter_text(document, &location, &text(parameter, "name"), parameter)
-}
-
 /// A shared request body's signature: `body: NewPet (application/json, application/xml)`.
 pub fn request_body_text(document: &Document, body: &Value) -> String {
     let required = body.get("required") == Some(&Value::Bool(true));
@@ -147,7 +131,7 @@ pub fn response_text(document: &Document, response: &Value) -> String {
     described(document, response, &listed(document, &Value::Null, "produces")).unwrap_or_else(|| "no content".to_owned())
 }
 
-fn swagger_body(document: &Document, body: &Value) -> String {
+pub fn swagger_body(document: &Document, body: &Value) -> String {
     body.get("schema")
         .map_or_else(|| "any".to_owned(), |schema| type_of(document, schema, 1))
 }
@@ -222,7 +206,7 @@ pub fn body(document: &Document, operation: &Operation, parameters: &Parameters)
     }
 }
 
-fn optional(required: bool) -> &'static str {
+pub fn optional(required: bool) -> &'static str {
     if required { "" } else { "?" }
 }
 
@@ -296,7 +280,7 @@ fn media(document: &Document, content: Option<&Map<String, Value>>) -> String {
 }
 
 /// A type and the media types that carry it, which go unsaid when they are only JSON.
-fn with_media(schema: String, types: &[String]) -> String {
+pub fn with_media(schema: String, types: &[String]) -> String {
     if types.is_empty() || types == ["application/json"] {
         schema
     } else {
@@ -305,7 +289,7 @@ fn with_media(schema: String, types: &[String]) -> String {
 }
 
 /// A Swagger 2.0 operation's `consumes` or `produces`, else the document's, sorted.
-fn listed(document: &Document, operation: &Value, key: &str) -> Vec<String> {
+pub fn listed(document: &Document, operation: &Value, key: &str) -> Vec<String> {
     let list = operation.get(key).or_else(|| document.root.get(key));
     let mut types: Vec<String> = list
         .and_then(Value::as_array)

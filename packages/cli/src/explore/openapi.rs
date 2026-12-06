@@ -88,6 +88,13 @@ pub(super) fn note_same_api(candidates: &mut [Value], same: &SameApi) {
     }
 }
 
+/// A candidate's note naming the documents of the same API it stands for, when there are any.
+pub(super) fn same_api_note(candidate: &Value) -> Option<String> {
+    let same = candidate["basis"]["sameApi"].as_array()?;
+    let files: Vec<String> = same.iter().filter_map(Value::as_str).map(|file| format!("`{file}`")).collect();
+    Some(format!("the same API as {}, not proposed", files.join(", ")))
+}
+
 /// What makes two documents the same API: its title and every operation's path
 /// with the base path its servers (or Swagger's `basePath`) put before it.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]

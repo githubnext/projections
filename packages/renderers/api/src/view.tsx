@@ -19,7 +19,8 @@ import {comparisonNames, comparisonRows, declarationLimit, declarationNoun, limi
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
-import {Attributes, DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
+import {Attributes} from './attributes-view.js'
+import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
 
 /** Offered when the comparison is classified: list only its breaking changes. */

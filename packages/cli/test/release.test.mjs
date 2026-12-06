@@ -478,7 +478,7 @@ test('a release waits for a person to approve the release environment, which mus
 })
 
 /** Runs the release approval's draft step with a fake gh, the release being `state` (none, draft or published). */
-async function draftRelease(t, state, body) {
+async function draftRelease(t, state, body, prerelease = false) {
   const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-draft-'))
   t.after(() => rm(directory, {recursive: true, force: true}))
   const files = {
@@ -487,6 +487,7 @@ async function draftRelease(t, state, body) {
     'manifest/dist-manifest.json': JSON.stringify({
       announcement_tag: 'v1.0.0',
       announcement_title: 'v1.0.0',
+      announcement_is_prerelease: prerelease,
       announcement_github_body: body,
     }),
     'bin/gh': `#!/usr/bin/env node
@@ -577,6 +578,11 @@ test('once approved, the release is drafted with notes read from dist-manifest.j
   )
   assert.ok(!redrafted.calls[1].args.includes('--cleanup-tag'), 'the tag stays')
   assert.equal(redrafted.calls.at(-1).notes, '## Release Notes\n\nShort.\n')
+  assert.ok(!create.args.includes('--prerelease'))
+  // A prerelease is drafted as one, so publishing its draft by hand keeps it a prerelease.
+  const beta = await draftRelease(t, 'none', '## Release Notes\n\nShort.\n', true)
+  assert.equal(beta.code, 0, beta.output)
+  assert.ok(beta.calls.at(-1).args.includes('--prerelease'))
   const published = await draftRelease(t, 'published', '## Release Notes\n\nShort.\n')
   assert.equal(published.code, 1)
   assert.match(published.output, /v1\.0\.0 is already published/u)

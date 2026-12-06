@@ -7,7 +7,7 @@
 // docs/maintainers/releasing.md#release-notes.
 //
 //   node tools/scripts/release-notes.mjs draft --manifest dist-manifest.json --tag v0.2.0 --out DIR [--changelog CHANGELOG.md]
-//       writes DIR/title and DIR/notes.md, the body fitted to the limit
+//       writes DIR/title, DIR/prerelease (true or false) and DIR/notes.md, the body fitted to the limit
 //   node tools/scripts/release-notes.mjs check [--manifest plan.json]
 //       fails unless the body fits as it is. Without a manifest, the release this checkout would cut: unless its tag
 //       exists, it plans it with `dist plan --tag` (DIST names dist), as CI's release-config job does for the release
@@ -269,6 +269,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const fitted = fitReleaseBody(body, {changelog: manifest.announcement_changelog, fixesUrl, notesUrl})
     mkdirSync(out, {recursive: true})
     writeFileSync(join(out, 'title'), manifest.announcement_title ?? tag)
+    // A prerelease's draft is one already, so publishing it by hand can't make it stable.
+    writeFileSync(join(out, 'prerelease'), String(manifest.announcement_is_prerelease === true))
     writeFileSync(join(out, 'notes.md'), fitted.body)
     if (fitted.shortened) {
       const what = fitted.shortened === 'fixes' ? 'its Fixes section' : 'its release notes'

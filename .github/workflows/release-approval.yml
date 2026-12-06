@@ -123,6 +123,8 @@ jobs:
           release="$RUNNER_TEMP/release"
           node tools/scripts/release-notes.mjs draft --manifest manifest/dist-manifest.json --tag "$TAG" --changelog CHANGELOG.md --out "$release"
           title=$(cat "$release/title")
+          prerelease=()
+          if [ "$(cat "$release/prerelease")" = true ]; then prerelease=(--prerelease); fi
           # A rerun replaces its own draft, so announce uploads to a draft without assets (its upload doesn't replace
           # any); a published release is never changed.
           if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null); then
@@ -132,5 +134,5 @@ jobs:
             fi
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
           fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file "$release/notes.md"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft "${prerelease[@]}" --verify-tag --title "$title" --notes-file "$release/notes.md"
           echo "Drafted $TAG; the announce job uploads its assets and publishes it."

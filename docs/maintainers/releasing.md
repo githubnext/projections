@@ -279,7 +279,7 @@ version instead.
 
    ```sh
    gh release create "$tag" --verify-tag --title "$(cat notes/title)" --notes-file notes/notes.md release/*
-   # or, with a draft: gh release upload "$tag" release/* --clobber && gh release edit "$tag" --draft=false
+   # or, with a draft (already a prerelease if it should be): gh release upload "$tag" release/* --clobber && gh release edit "$tag" --draft=false
    ```
 
 4. Start the post-announce workflows the run never reached:

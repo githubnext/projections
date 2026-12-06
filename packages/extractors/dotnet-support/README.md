@@ -44,8 +44,8 @@ first error, which the end of its output alone would show instead.
 
 A Windows-only project (a `-windows` target framework, `UseWPF` or
 `UseWindowsForms`) that the SDK refuses to build off Windows (`NETSDK1100`) is
-built again with `-p:EnableWindowsTargeting=true`, so its public API, services or
-model are read on Linux and macOS too. Only that project gets the property,
+built again with `-p:EnableWindowsTargeting=true`, so its public API, services
+or model are read on Linux and macOS too. Only that project gets the property,
 since it makes a restore download the Windows targeting packs, which an offline
 cache or private feed may lack. If that build fails too (the project overrides
 the property, or its feeds lack the targeting packs), the extraction is empty

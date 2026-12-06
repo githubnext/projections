@@ -1527,6 +1527,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-aspire-app-model"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+ "projections-comparator-default",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-azure-what-if"
 version = "0.3.4"
 dependencies = [
@@ -1562,6 +1573,7 @@ name = "projections-extractor-catalog"
 version = "0.3.4"
 dependencies = [
  "anyhow",
+ "projections-extractor-aspire-app-model",
  "projections-extractor-azure-what-if",
  "projections-extractor-bundler-dependencies",
  "projections-extractor-cargo-dependencies",

@@ -193,3 +193,15 @@ fn a_revision_without_the_workflow_has_no_jobs_and_names_it_missing() {
     let request = json!({"version": 0, "operation": "normalize", "extraction": extraction});
     assert_eq!(projections_engine::handle(request.to_string().as_bytes())["ok"], true);
 }
+
+/// A workflow whose triggers fan out to a dozen jobs, one of which collects three of the others' coverage: the
+/// renderer's `fanout` scenario, where two jobs leave.
+#[test]
+fn a_workflow_fanning_out_to_a_dozen_jobs_drops_two() {
+    let before = case("fanout", "before");
+    let after = case("fanout", "after");
+    assert_eq!(edges(&before, "triggers").len(), 13);
+    assert_eq!(edges(&after, "triggers").len(), 11);
+    let needs: Vec<_> = edges(&after, "precedes").into_iter().map(|(from, _)| from).collect();
+    assert_eq!(needs.len(), 3, "{needs:?}");
+}

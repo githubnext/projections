@@ -219,8 +219,9 @@ Build the bundle before the tests. The checks:
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.
 - `link-routes`: Every link a renderer routes between cards (marked
-  `data-projections-route`) goes around the cards in its way. When none can, the
-  renderer draws the route that overlaps them least, marks it
+  `data-projections-route`, as the kit's graph canvas marks every relationship
+  it draws) goes around the cards in its way. When none can, the renderer draws
+  the route that overlaps them least, marks it
   `data-projections-route="crossing"` with the cards it crosses in
   `data-projections-route-crosses`, and this check reports it. Checked in the
   diff and at the end of the animation; skipped for a renderer that routes no
@@ -233,10 +234,23 @@ Build the bundle before the tests. The checks:
 - `repeated-headers`: Table cells shouldn't repeat their headings. Fails when a
   table has column headings and a heading cell on each row, and more than half
   of its cells contain both their row and column heading.
-- `status-bands`: A card's change status belongs in a footer band. Fails when
-  status text centred at the bottom of a card appears as loose text, with no
-  painted surface or rule spanning the card's inner sides and bottom. The kit's
-  `EntityCard` draws this band when given `change`.
+- `status-bands`: A card's change status belongs in one of the kit's status
+  primitives, which mark what they draw (`data-projections-surface`): a footer
+  band (`EntityCard` with `change`, `ChangeFooter`, a graph card's band, a
+  `Group` header), a row's status cell (`ChangeStatus`, `ChangeGlyph`) or a
+  chip's status tab. Fails for status words (`pk-status-text`, or
+  `pk-svg-status` in SVG) anywhere in a unit that none of them holds.
+- `unchecked-surfaces`: Edges, bands and labels are drawn with the kit's marked
+  primitives, so the checks that read those markers see them. Fails for an SVG
+  line or open path with a visible stroke at least 24 px long outside a marked
+  route or card, text on a surface at most 48 px tall across its unit's top or
+  bottom outside a marked primitive, and text on any other such surface (a chip
+  or pill) outside a marked primitive and outside `pk-label`. A renderer
+  declares reviewed exceptions in one place, the kit's
+  `MountOptions.uncheckedSurfaces`: CSS selectors, each with the reason. Without
+  the kit, put the same map as JSON in `data-projections-unchecked-surfaces` on
+  the renderer's root. What they match passes and is listed with its reason.
+  Checked at full width in the diff (or the extraction).
 
 ### Craft notes
 

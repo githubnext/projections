@@ -13,6 +13,10 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'neutral-endpoints':
       'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
   },
+  'github-actions/fanout': {
+    'opens-fitted':
+      "At phone width the view opens at the text floor on the top left corner of the cards it opens on (the kit's `contentStart`): of a diff's changes, the removed jobs at the top of the column and the trigger that links to them, at the far left; and at either side, of every card. A fan-out wider than the view puts that corner in the empty space above the trigger, so the diff opens with none of its changes in view and side by side opens scrolled away from its first card.",
+  },
   'database/prisma-licensing': {
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',

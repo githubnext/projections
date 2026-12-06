@@ -482,6 +482,20 @@
                     "group": {
                       "type": "string",
                       "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "projects": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "minItems": 1
+                        }
+                      },
+                      "description": "Projects that test only these members: a narrowed run leaves one out unless it keeps one of them"
                     }
                   },
                   "additionalProperties": false,

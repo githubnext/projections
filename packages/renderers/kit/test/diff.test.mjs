@@ -249,11 +249,11 @@ test('change pills are chips carrying their sign, their change in words and, whe
   assert.equal(plain(markup), 'ILogger+Added: IClock−Removed: ICache~Modified: IStore')
   assert.match(
     markup,
-    /<button type="button" class="pk-chip pk-part selected" data-change="added" data-chip-change="added" data-entity-id="service:IClock" aria-pressed="true">/u,
+    /<button type="button" class="pk-chip pk-part selected" data-projections-surface="chip" data-change="added" data-chip-change="added" data-entity-id="service:IClock" aria-pressed="true">/u,
   )
   assert.match(
     markup,
-    /<span class="pk-chip" data-change="removed" data-chip-change="removed"><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">−<\/span>/u,
+    /<span class="pk-chip" data-projections-surface="chip" data-change="removed" data-chip-change="removed"><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">−<\/span>/u,
   )
   assert.match(
     markup,
@@ -261,7 +261,7 @@ test('change pills are chips carrying their sign, their change in words and, whe
   )
   assert.match(
     markup,
-    /<span class="pk-chip"><span class="pk-chip-body"><span class="pk-chip-label pk-label">ILogger<\/span><\/span><\/span>/u,
+    /<span class="pk-chip" data-projections-surface="chip"><span class="pk-chip-body"><span class="pk-chip-label pk-label">ILogger<\/span><\/span><\/span>/u,
     'unchanged pills are plain',
   )
 })

@@ -247,7 +247,7 @@ test('a renamed declaration shows its previous label and its renamed signature',
   )
   assert.match(
     rows.getJson,
-    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<\/span><\/ins>/u,
+    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<span class="pk-wbr"><\/span><\/span><\/ins>/u,
   )
   // Side-by-side, the before pane names it as the before revision did, under its row ID.
   assert.match(rowsOf(render(props(model, {progress: 0, highlighting: 0}))).getJson, />fetchJson<\/button>/u)

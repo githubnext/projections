@@ -352,6 +352,8 @@ test('a line may break before a bracket that opens an argument list, index or ge
   // Not where a bracket starts the text or follows a space, and never before a closing bracket.
   assert.deepEqual(textSegments('(known after apply)'), ['(known ', 'after ', 'apply)'])
   assert.deepEqual(textSegments('f(a_)'), ['f', '(a_)'])
+  // A line break before a closing bracket still ends its line.
+  assert.deepEqual(textSegments('f(abcdefghijkl,\n)'), ['f', '(abcdefghijkl,\n', ')'])
   // A member longer than its line wraps at the bracket instead of losing its arguments to an ellipsis.
   assert.deepEqual(wrapText('categorize(transactions)', 16), ['categorize', '(transactions)'])
   assert.ok(!wrapCut('categorize(transactions)', wrapText('categorize(transactions)', 16)))

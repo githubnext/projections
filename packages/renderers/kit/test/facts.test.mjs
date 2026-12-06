@@ -265,3 +265,15 @@ test('code breaks only at its break opportunities, and a long word is cut withou
   // A short word is still in its element, which turns off breaking anywhere.
   assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')
 })
+
+test('a run of a longer value breaks after itself only where the whole value may', () => {
+  const breaks = (text, next) => html(createElement(BreakableText, {text, next})).endsWith('<span class="pk-wbr"></span></span>')
+  // `fn(a_` then `)`: no break before the closing bracket, across runs too.
+  assert.equal(breaks('fn(a_', ')'), false)
+  assert.equal(breaks('fn(a_', 'b'), true)
+  // `fn` then `(x)`: before the bracket that opens its arguments.
+  assert.equal(breaks('fn', '(x)'), true)
+  // Nothing follows: no break; no `next` at all: wherever the text ends in a separator.
+  assert.equal(breaks('a_', ''), false)
+  assert.equal(breaks('a_', undefined), true)
+})

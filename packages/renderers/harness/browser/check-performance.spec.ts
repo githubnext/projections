@@ -21,8 +21,9 @@ import {largeScenarios} from './large.js'
  * fails here.
  *
  * On a workstation the runs take about 68 s (schema), 38 s (architecture) and 41 s (dependencies), where they took
- * 122 s, 67 s and 70 s; the budgets sit between. About 32 s of each is waiting out animations and pulses, whatever the
- * machine. CI's runners are slower, so there each gets a ceiling of three times the workstation's time instead.
+ * 122 s, 67 s and 70 s; the budgets sit between. A CI runner, alone, takes about 216 s, 66 s and 76 s: the database
+ * renderer's checks are bound by the CPU, about 3.2 times slower there, the graph's about 1.8 times. CI's budgets sit
+ * the same way, about a third above those, below what the old times would take there (390 s, 120 s and 130 s).
  *
  * Timed runs must have the machine to themselves: sharing a four-core runner with three other workers once stretched
  * the schema's 68 s to 495 s. So they run in a project of their own (`performance`), one at a time, which CI gives a
@@ -31,15 +32,13 @@ import {largeScenarios} from './large.js'
 // One at a time, so the runs don't slow each other down.
 test.describe.configure({mode: 'default'})
 
-// Each named for its renderer first, so CI's plan runs it with that renderer's tests (`rendererGrep`). `typicalMs` is
-// the run's time on the workstation that set `budgetMs`.
+// Each named for its renderer first, so CI's plan runs it with that renderer's tests (`rendererGrep`): a workstation's
+// budget, and CI's.
 const budgets = [
-  {renderer: 'database', name: 'schema', budgetMs: 95_000, typicalMs: 68_000},
-  {renderer: 'graph', name: 'architecture', budgetMs: 50_000, typicalMs: 38_000},
-  {renderer: 'graph', name: 'dependencies', budgetMs: 55_000, typicalMs: 41_000},
+  {renderer: 'database', name: 'schema', budgetMs: 95_000, ciMs: 290_000},
+  {renderer: 'graph', name: 'architecture', budgetMs: 50_000, ciMs: 90_000},
+  {renderer: 'graph', name: 'dependencies', budgetMs: 55_000, ciMs: 100_000},
 ]
-/** A budget: the workstation's, or in CI three times its typical time. */
-const allowed = ({budgetMs, typicalMs}: {budgetMs: number; typicalMs: number}) => (process.env.CI ? 3 * typicalMs : budgetMs)
 
 /**
  * What the checks find in the large documents, as the renderers draw them on main. A run must find exactly these, so one
@@ -82,7 +81,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
 for (const budget of budgets) {
   const {renderer, name} = budget
-  const limit = allowed(budget)
+  const limit = process.env.CI ? budget.ciMs : budget.budgetMs
   test(`${renderer}: a large ${name}: the checks finish within ${limit / 1000} s`, async ({page}, info) => {
     test.setTimeout(2 * limit)
     let frames = 0
@@ -109,7 +108,7 @@ for (const budget of budgets) {
       .slice(0, 5)
       .map(result => `${result.id} ${seconds(result.durationMs)}`)
       .join(', ')
-    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${seconds(budget.typicalMs)} on a workstation); ${frames} renderer frames; slowest: ${slowest}`
+    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${process.env.CI ? 'CI' : 'a workstation'}'s budget); ${frames} renderer frames; slowest: ${slowest}`
     info.annotations.push({type: 'timing', description: timing})
     // In the output of every run, passing or not, so CI's logs record how long each took.
     console.log(timing)

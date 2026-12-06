@@ -106,6 +106,21 @@ fn highlights_are_the_most_changed() {
 }
 
 #[test]
+fn a_change_that_added_or_removed_the_subject_is_highlighted_last() {
+    let changes = vec![change("a", None), change("b", None), change("c", None)];
+    let cells = vec![
+        json!({"projection": "p", "before": "a0", "after": "a", "status": "changed", "changes": 40, "presence": "added"}),
+        json!({"projection": "p", "before": "b0", "after": "b", "status": "changed", "changes": 2}),
+        json!({"projection": "p", "before": "c0", "after": "c", "status": "changed", "changes": 3}),
+    ];
+    let found = highlights("p", &changes, &cells, 3).found;
+    assert_eq!(
+        found.iter().map(|highlight| highlight.change.after.as_str()).collect::<Vec<_>>(),
+        ["c", "b", "a"]
+    );
+}
+
+#[test]
 fn highlights_pass_over_changes_too_large_to_read() {
     let changes: Vec<_> = ["a", "b", "c", "d", "e"].iter().map(|after| change(after, None)).collect();
     let cell = |after: &str, changes: u64, steps: u64, items: u64| {

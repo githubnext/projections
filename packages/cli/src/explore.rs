@@ -32,6 +32,7 @@ mod spring;
 mod templates;
 mod terraform;
 mod tetragon;
+mod timeouts;
 mod typescript;
 mod vendored;
 
@@ -199,7 +200,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         }
         if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
-            .or_else(|| go::candidates(descriptor, &matched, &authored))
+            .or_else(|| go::candidates(root, descriptor, &matched, &subjects, &authored, runner))
             .or_else(|| lockfiles::candidates(descriptor, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| python::candidates(descriptor, &matched, &authored))
@@ -207,6 +208,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(found);
             continue;
         }
+        let matched = go::root_only(id, &matched);
         let mut basis = json!({
             "pattern": pattern,
             "count": matched.len(),
@@ -214,6 +216,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         });
         let mut definition = descriptor["template"].clone();
         rust::locate_workspace(&mut definition, id, root, &files);
+        rust::document_as_docs_rs(&mut definition, id, root);
         let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
@@ -252,6 +255,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     needs::toolchains(root, &mut specific);
+    timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }
 
@@ -376,6 +380,7 @@ pub fn text(candidates: &[Value]) -> String {
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }
+        notes.extend(timeouts::note(candidate));
         for need in candidate["needs"].as_array().into_iter().flatten() {
             notes.push(format!(
                 "needs {}: {}",

@@ -14,6 +14,7 @@ or removed, and how types, nullability, constraints, and relations shift.
 - Drawn by default with: [`database`](../renderers/database.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/models.py`, `**/models/__init__.py`
 
 <!-- end generated: facts -->

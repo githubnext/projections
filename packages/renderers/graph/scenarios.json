@@ -360,7 +360,7 @@
     {
       "id": "long-identifiers",
       "title": "Long identifiers",
-      "description": "Long camelCase and `::` names, member lists of long identifiers, and long kinds with an Inferred note: lines break only between words, and a kind line drops its note before it cuts the kind, at its end.",
+      "description": "Long camelCase, `::` and bracketed names, member lists of long identifiers, and long kinds with an Inferred note: lines break only between words, and a kind line drops its note before it cuts the kind, at its end.",
       "renderer": "graph",
       "before": {
         "protocolVersion": 0,
@@ -435,7 +435,9 @@
                 "handleIncomingPaymentAuthorizationRequest",
                 "publishOrderFulfillmentEvent",
                 "computeCrossBorderSettlementFeeSchedule",
-                "Payments::Ledger::ReconciliationEntry"
+                "Payments::Ledger::ReconciliationEntry",
+                "categorizeSettlementTransactions(transactions)",
+                "Dictionary<String, List<SettlementEntry>>"
               ]
             }
           },

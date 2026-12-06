@@ -7,7 +7,8 @@
 //
 // Without --binary it stages a universal package (no executable), which uses projections.cliPath,
 // PROJECTIONS_CLI or PATH. --version ships another version than package.json's, such as a development build's
-// `<version>-dev.<commit>` (`npm run tools -- install`); the executable must still be package.json's version.
+// `<next>-dev.<commit>` (`npm run tools -- install`); the executable must report package.json's version or, built from
+// the same commit, that development version (without its `.dirty.<timestamp>`).
 import {execFileSync} from 'node:child_process'
 import {chmod, cp, mkdir, readFile, rm, stat, writeFile} from 'node:fs/promises'
 import path from 'node:path'
@@ -39,6 +40,25 @@ export function packageManifest(manifest) {
   return shipped
 }
 
+/** Whether `projections --version` printed `reported` for a package of `release` shipped as `shipped`: the release (a
+ * build of its tagged commit) when the shipped extension accepts it, or a development build's `<next>-dev.<commit>`
+ * that `shipped` is, perhaps with `.dirty.<timestamp>` added. */
+export function reportsVersion(reported, release, shipped) {
+  const version = reported.replace(/^projections /u, '')
+  return (
+    (version === release && compatible(shipped, release)) ||
+    version === shipped ||
+    (version.includes('-dev.') && shipped.startsWith(`${version}.dirty.`))
+  )
+}
+
+/** Whether the extension at `extension` accepts a CLI at `cli` at run time: `compatibleVersion` in src/runner/cli.ts. */
+function compatible(extension, cli) {
+  const parse = version => /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version.trim())?.slice(1, 4).map(Number)
+  const [a, b] = [parse(extension), parse(cli)]
+  return Boolean(a && b) && a[0] === b[0] && (a[0] !== 0 || a[1] === b[1])
+}
+
 /** Stages `target` (or a universal package) in `out`, and returns the directory. */
 export async function stage({root, target, binary, out, version}) {
   const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
@@ -56,8 +76,8 @@ export async function stage({root, target, binary, out, version}) {
   await writeFile(path.join(directory, 'package.json'), `${JSON.stringify(shipped, null, 2)}\n`)
   if (binary) {
     const reported = execFileSync(binary, ['--version'], {encoding: 'utf8'}).trim()
-    if (reported !== `projections ${manifest.version}`) {
-      throw new Error(`${binary} is ${reported}; this extension (${manifest.version}) ships projections ${manifest.version}`)
+    if (!reportsVersion(reported, manifest.version, shipped.version)) {
+      throw new Error(`${binary} is ${reported}; this extension (${shipped.version}) ships projections ${shipped.version}`)
     }
     const name = target.startsWith('win32') ? 'projections.exe' : 'projections'
     const destination = path.join(directory, 'bin', targets[target], name)

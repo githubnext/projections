@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use projections_extractor_catalog::{
-    IDS, catalog, default_definitions, default_timeout_ms, determinism, per_file_input, reads_files_only, reads_node_packages,
-    requires_trust, scope,
+    IDS, Program, catalog, default_definitions, default_timeout_ms, determinism, per_file_input, programs, reads_files_only,
+    reads_node_packages, requires_trust, scope,
 };
 
 /// The hidden subcommand that runs one built-in extractor.

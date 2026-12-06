@@ -367,6 +367,15 @@
       }
     },
     {
+      "name": "The CLI's PNG snapshots and the browser they draw in run the renderer harness, which snapshots every renderer",
+      "each": true,
+      "files": ["packages/cli/src/snapshot/width.rs", "packages/cli/src/browser/switches.rs", "packages/cli/src/headless.js"],
+      "expect": {
+        "suitesInclude": ["packages/renderers/harness", "packages/cli"],
+        "renderers": []
+      }
+    },
+    {
       "name": "The renderer SDK, the schemas and the Engine's Wasm build run the whole harness",
       "each": true,
       "files": ["packages/renderers/sdk/src/protocol.ts", "packages/schemas/src/domains.ts", "packages/engine/js/src/index.ts"],

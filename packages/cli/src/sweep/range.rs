@@ -75,8 +75,8 @@ impl Range {
 
     /// The changes `adopt` looks for bookmarks in: the very changes the sweep swept while `HEAD` is the one it swept
     /// back from; after `HEAD` moved, the latest of the same range, from the window as the sweep resolved it. And
-    /// which of the two it is, in words, and whether they are the very changes swept.
-    pub fn changes(&self, runner: &Runner, root: &Path) -> Result<(Vec<Change>, String, bool)> {
+    /// which of the two it is, in words, whether they are the very changes swept, and the window they are from.
+    pub fn changes(&self, runner: &Runner, root: &Path) -> Result<(Vec<Change>, String, bool, Option<Window>)> {
         let window = match &self.since {
             Some(window) if window.start == i64::MIN => Some(Window::resolve(runner, root, &window.given)?),
             other => other.clone(),
@@ -95,7 +95,7 @@ impl Range {
                     None => format!(" (--last {})", self.last),
                 };
                 let which = format!("the {} {} the latest sweep swept{range}", changes.len(), plural(changes.len()));
-                return Ok((changes, which, true));
+                return Ok((changes, which, true, window));
             }
         }
         let range = match &window {
@@ -114,7 +114,7 @@ impl Range {
         } else {
             ""
         };
-        Ok((changes, format!("{range}{moved}"), false))
+        Ok((changes, format!("{range}{moved}"), false, window))
     }
 }
 
@@ -140,19 +140,66 @@ pub fn recorded(runner: &Runner) -> Option<Range> {
     Range::from_json(&serde_json::from_str::<Value>(&text).ok()?)
 }
 
-/// The changes `adopt` looks for bookmarks in, given its `--last` and `--since`, and the notes that say which: unset,
-/// the latest sweep's range ([`Range::changes`]); else the last `last` (20 by default), spread across `since`
-/// resolved now. The notes also say when a shallow clone's history stops short.
-pub fn adopt_changes(runner: &Runner, root: &Path, last: Option<u16>, since: Option<&str>) -> Result<(Vec<Change>, Vec<String>)> {
+/// Whether `adopt`'s `--last` and `--since` ask for the range `range` covered: unset, they do, wherever `HEAD` is now;
+/// set, they do when each matches the sweep's (an unset `--last` matching any) and `HEAD` is the one it swept back
+/// from, so a relative `--since` that has moved on since still means the very changes it swept. Durations match as
+/// written (`30d` and `30 days` alike); dates by when they start, as `resolve` reads them (`2026-11-01T00:00:00Z` and
+/// `2026-11-01T00:00:00+00:00` alike).
+pub(super) fn asks_for(
+    range: &Range,
+    last: Option<u16>,
+    since: Option<&str>,
+    head: Option<&str>,
+    resolve: impl Fn(&str) -> Option<i64>,
+) -> bool {
+    if last.is_none() && since.is_none() {
+        return true;
+    }
+    let same_since = match (since, &range.since) {
+        (None, None) => true,
+        (Some(given), Some(window)) => match (window::since(given), window::since(&window.given)) {
+            (Ok(a), Ok(b)) if a.ends_with(".ago") || b.ends_with(".ago") => a == b,
+            (Ok(_), Ok(_)) => {
+                let start = Some(window.start)
+                    .filter(|start| *start != i64::MIN)
+                    .or_else(|| resolve(&window.given));
+                start.is_some() && resolve(given) == start
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+    same_since && last.is_none_or(|last| usize::from(last) == range.last) && head.is_some() && range.head.as_deref() == head
+}
+
+/// The changes `adopt` looks for bookmarks in, and what it says about them.
+pub struct Adopting {
+    pub changes: Vec<Change>,
+    /// Which changes they are, and when a shallow clone's history stops short.
+    pub notes: Vec<String>,
+    /// The changes, in words: `the last 20 changes`, or with a window `the 20 changes sampled from the 1975 since
+    /// 2026-11-06T00:00:00Z (--since 30d)`.
+    pub span: String,
+}
+
+/// The changes `adopt` looks for bookmarks in, given its `--last` and `--since`: unset, or the same as the latest
+/// sweep's while `HEAD` hasn't moved, that sweep's range ([`Range::changes`]); else the last `last` (20 by default),
+/// spread across `since` resolved now.
+pub fn adopt_changes(runner: &Runner, root: &Path, last: Option<u16>, since: Option<&str>) -> Result<Adopting> {
     let mut notes = Vec::new();
-    let recorded = recorded(runner).filter(|_| last.is_none() && since.is_none());
-    let (last, windowed, changes) = match &recorded {
+    let head = runner.resolve(root, "HEAD").ok();
+    let chosen = last.is_some() || since.is_some();
+    let resolve = |given: &str| Window::resolve(runner, root, given).ok().map(|window| window.start);
+    let recorded = recorded(runner).filter(|range| asks_for(range, last, since, head.as_deref(), resolve));
+    let (last, window, changes) = match &recorded {
         Some(range) => {
-            let (changes, which, exact) = range.changes(runner, root)?;
-            if range.last != super::DEFAULT_LAST || range.since.is_some() || !exact {
+            let (changes, which, exact, window) = range.changes(runner, root)?;
+            if chosen {
+                notes.push(format!("Bookmarks are from {which}"));
+            } else if range.last != super::DEFAULT_LAST || range.since.is_some() || !exact {
                 notes.push(format!("Bookmarks are from {which}; use --last or --since to choose others"));
             }
-            (range.last, range.since.is_some(), changes)
+            (range.last, window, changes)
         }
         None => {
             let last = last.map_or(super::DEFAULT_LAST, usize::from);
@@ -161,12 +208,20 @@ pub fn adopt_changes(runner: &Runner, root: &Path, last: Option<u16>, since: Opt
             if let Some(window) = &window {
                 notes.push(format!("Bookmarks are from {} changes since {}", changes.len(), window.describe()));
             }
-            (last, window.is_some(), changes)
+            (last, window, changes)
         }
     };
-    notes.extend(match windowed {
-        false => super::shallow_note(runner, root, changes.len(), last),
-        true => super::shallow_window_note(runner, root),
+    notes.extend(match window {
+        None => super::shallow_note(runner, root, changes.len(), last),
+        Some(_) => super::shallow_window_note(runner, root),
     });
-    Ok((changes, notes))
+    let span = match &window {
+        Some(window) => window::span(runner, root, window, changes.len()),
+        None => format!(
+            "the last {} {}",
+            changes.len(),
+            if changes.len() == 1 { "change" } else { "changes" }
+        ),
+    };
+    Ok(Adopting { changes, notes, span })
 }

@@ -295,6 +295,91 @@ fn a_few_changes_are_too_few_to_judge() {
 }
 
 #[test]
+fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
+    use super::signal::Signal;
+    let changes: Vec<super::Change> = (0..10)
+        .map(|index| super::Change {
+            before: format!("b{index}"),
+            after: format!("a{index}"),
+            title: String::new(),
+            number: Some(index + 1),
+            kind: "commit",
+            date: String::new(),
+        })
+        .collect();
+    // A workflow added by the newest change and absent before it: every item of that change shows as added.
+    let cells: Vec<_> = changes
+        .iter()
+        .enumerate()
+        .map(|(index, change)| match index {
+            0 => json!({"projection": "ci", "before": change.before, "after": change.after, "status": "changed",
+                "changes": 40, "steps": 1, "presence": "added"}),
+            _ => json!({"projection": "ci", "before": change.before, "after": change.after, "status": "unchanged",
+                "changes": 0, "steps": 0, "presence": "absent"}),
+        })
+        .collect();
+    let tally = super::signal::tally("ci", &cells);
+    assert_eq!(
+        (tally.changed, tally.judged, tally.added, tally.removed, tally.absent, tally.swept()),
+        (0, 0, 1, 0, 9, 10)
+    );
+    // Neither quiet (never changed) nor noisy (changed on nearly every change): there is nothing to judge.
+    assert_eq!(tally.signal, Signal::Unknown);
+    assert_eq!(
+        super::signal::note(&tally).as_deref(),
+        Some(
+            "what it describes isn't on both sides of most of these changes (added on 1, absent on 9), so it isn't judged: --last N sweeps more"
+        )
+    );
+    assert_eq!(super::presence::json(&tally), Some(json!({"added": 1, "removed": 0, "absent": 9})));
+    let rows = vec![json!({"projection": "ci", "status": "ready"})];
+    let text = super::text(&changes, &rows, &cells);
+    assert!(
+        text.contains("  ci: changed in 0 of 10; added on #1; absent at both revisions of 9 changes\n"),
+        "{text}"
+    );
+    // Removed once among changes that kept it: judged on the rest, which never changed it.
+    let cells: Vec<_> = (0..6)
+        .map(|index| match index {
+            0 => json!({"projection": "ci", "status": "changed", "changes": 40, "presence": "removed"}),
+            _ => json!({"projection": "ci", "status": "unchanged"}),
+        })
+        .collect();
+    let tally = super::signal::tally("ci", &cells);
+    assert_eq!((tally.changed, tally.judged, tally.removed, tally.signal), (0, 5, 1, Signal::Quiet));
+    // Failed on a change and absent on the rest: partly failed, not failed on every change it was swept on.
+    let cells = [
+        json!({"projection": "ci", "status": "failed"}),
+        json!({"projection": "ci", "status": "unchanged", "presence": "absent"}),
+    ];
+    let tally = super::signal::tally("ci", &cells);
+    assert_eq!((tally.signal, tally.failed_text()), (Signal::Partial, "failed 1/2".to_owned()));
+}
+
+#[test]
+fn a_cell_says_whether_its_change_added_or_removed_the_subject() {
+    let side = |presence: Option<&str>, entities: serde_json::Value| {
+        let mut extraction = json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": [],
+            "missingInputs": [".github/workflows/ci.yml"]});
+        if let Some(presence) = presence {
+            extraction["presence"] = json!(presence);
+        }
+        json!({"extraction": extraction})
+    };
+    let job = json!([{"id": "job:build", "kind": "job", "label": "build"}]);
+    let (absent, present) = (side(Some("absent"), json!([])), side(Some("present"), job.clone()));
+    assert_eq!(super::presence::of(&absent, &present), Some("added"));
+    assert_eq!(super::presence::of(&present, &absent), Some("removed"));
+    assert_eq!(super::presence::of(&absent, &absent), Some("absent"));
+    assert_eq!(super::presence::of(&present, &present), None);
+    // Reported presence wins: a present, empty extraction that lacks an auxiliary input isn't absent.
+    let empty = side(Some("present"), json!([]));
+    assert_eq!(super::presence::of(&empty, &present), None);
+    // Omitted, it is inferred as before: empty with missing inputs is absent.
+    assert_eq!(super::presence::of(&side(None, json!([])), &present), Some("added"));
+}
+
+#[test]
 fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
     use super::signal::Signal;
     let changes: Vec<Change> = (0..20)
@@ -576,6 +661,29 @@ fn a_change_that_only_moves_versions_is_told_apart() {
     let mut renamed = document("v5", "1.2.3");
     renamed["extraction"]["entities"][0]["label"] = json!("compile");
     assert!(!super::run::version_only(&modified(&["job:build"]), &before, &renamed));
+    // Ruby's patchlevel and Go's toolchain are versions too; a name next to a version is not.
+    let root = |data: serde_json::Value| json!({"extraction": {"entities": [{"id": "root", "kind": "project", "data": data}]}});
+    let project = modified(&["root"]);
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"ruby": "3.4.4p34"})),
+        &root(json!({"ruby": "3.4.13p195"}))
+    ));
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"toolchain": "go1.24.2"})),
+        &root(json!({"toolchain": "go1.25.0"}))
+    ));
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"toolchain": "go1.24rc1"})),
+        &root(json!({"toolchain": "go1.24beta2"}))
+    ));
+    assert!(!super::run::version_only(
+        &project,
+        &root(json!({"name": "argo1.2"})),
+        &root(json!({"name": "algo1.2"}))
+    ));
     let added =
         json!({"comparison": {"changes": [{"collection": "entities", "id": "job:test", "status": "added", "after": ["job:test"]}]}});
     assert!(!super::run::version_only(&added, &before, &before));
@@ -933,4 +1041,40 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
             .len(),
         1
     );
+}
+
+#[test]
+fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let _git = repository(root);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let resolve = |given: &str| super::Window::resolve(&runner, root, given).ok().map(|window| window.start);
+    let range = |given: &str| super::Range {
+        last: 3,
+        since: Some(super::Window::resolve(&runner, root, given).unwrap()),
+        head: Some("a".repeat(40)),
+        commits: vec!["b".repeat(40)],
+    };
+    let head = "a".repeat(40);
+    let asks =
+        |range: &super::Range, last: Option<u16>, since: &str| super::range::asks_for(range, last, Some(since), Some(&head), resolve);
+    // A date, however it is written: by when it starts.
+    let dated = range("2026-11-01T00:00:00Z");
+    assert!(asks(&dated, None, "2026-11-01T00:00:00+00:00"));
+    assert!(asks(&dated, Some(3), "2026-11-01T00:00:00Z"));
+    assert!(!asks(&dated, None, "2026-11-02"));
+    assert!(!asks(&dated, Some(20), "2026-11-01T00:00:00Z"));
+    // A duration as written, however long ago the sweep resolved it.
+    let relative = range("30d");
+    assert!(asks(&relative, None, "30 days"));
+    assert!(!asks(&relative, None, "29d"));
+    // Not once HEAD has moved.
+    assert!(!super::range::asks_for(
+        &relative,
+        None,
+        Some("30d"),
+        Some(&"c".repeat(40)),
+        resolve
+    ));
 }

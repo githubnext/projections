@@ -43,13 +43,21 @@ global-artifacts-jobs = ["./release-proof"]
 # Once every artifact is proved, the release waits for a person to approve the `release` environment, which
 # attests the assets; dist announces only then (release-approval.yml, docs/maintainers/releasing.md).
 publish-jobs = ["./release-approval"]
-# Once the release is announced, its JSON Schemas are published to the schemas host
-# (publish-schemas.yml, docs/maintainers/schema-publishing.md) and @githubnext/projections-sdk to npm
+# Once the release is announced, its JSON Schemas are published to the schemas host, which GitHub Pages serves
+# (schemas-pages.yml, which dispatches itself on the default branch, hence actions: write) and Azure can serve instead
+# (publish-schemas.yml; both in docs/maintainers/schema-publishing.md), @githubnext/projections-sdk to npm
 # (publish-npm.yml, docs/maintainers/npm-publishing.md; inert until npm publishing is approved, then it dispatches
 # itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), and a stable
 # release moves its major version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
-post-announce-jobs = ["./publish-schemas", "./publish-npm", "./move-major-tag"]
-github-custom-job-permissions = { "release-proof" = { contents = "read" }, "release-approval" = { actions = "read", attestations = "write", id-token = "write" }, "publish-schemas" = { contents = "read", id-token = "write" }, "publish-npm" = { actions = "write", contents = "read", id-token = "write" }, "move-major-tag" = { contents = "read" } }
+post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "./move-major-tag"]
+
+[dist.github-custom-job-permissions]
+release-proof = { contents = "read" }
+release-approval = { actions = "read", attestations = "write", id-token = "write" }
+schemas-pages = { actions = "write", contents = "read", deployments = "read", id-token = "write", pages = "write" }
+publish-schemas = { contents = "read", id-token = "write" }
+publish-npm = { actions = "write", contents = "read", id-token = "write" }
+move-major-tag = { contents = "read" }
 
 [dist.github-custom-runners]
 global = "ubuntu-24.04"

@@ -46,6 +46,7 @@ impl Evaluator<'_, '_> {
     pub(super) fn statement(&mut self, tokens: &[Token]) -> Option<Value> {
         let mut tokens = tokens;
         let mut conditional = false;
+        let mut constant = false;
         loop {
             let first = tokens.first()?;
             if ["if", "while", "for", "foreach", "using", "lock", "fixed"]
@@ -80,13 +81,22 @@ impl Evaluator<'_, '_> {
             .iter()
             .any(|word| first.keyword(word))
             {
+                constant |= first.keyword("const");
                 tokens = &tokens[1..];
             } else {
                 break;
             }
         }
         self.conditional += usize::from(conditional);
-        let result = self.simple_statement(tokens);
+        let result = if constant {
+            // `const string A = "a", B = A + "b";` declares each in turn.
+            for declarator in parse::split(tokens, ",") {
+                self.simple_statement(declarator);
+            }
+            None
+        } else {
+            self.simple_statement(tokens)
+        };
         self.conditional -= usize::from(conditional);
         result
     }

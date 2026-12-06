@@ -7,10 +7,12 @@ use crate::lexer::{self, Token};
 use crate::parse::{self, Expr, Item};
 use std::collections::BTreeMap;
 
-/// Constant string fields by qualified name (`Shop.Shared.Services.WebApi`), with the file declaring each.
+/// Constant string fields by qualified name (`Shop.Shared.Services.WebApi`), and every field declared with its file.
 #[derive(Debug, Default)]
 pub(crate) struct Constants {
-    values: BTreeMap<String, (String, String)>,
+    values: BTreeMap<String, String>,
+    /// Resolved or not: a name that may be a field never resolved is no other field's.
+    declared: BTreeMap<String, String>,
 }
 
 /// A `const` field as declared: its class's qualified name, its own name, its file and its initializer.
@@ -34,7 +36,14 @@ impl Constants {
             let tokens = lexer::lex(source);
             declarations(&parse::items(&tokens), &[], file, &mut declared);
         }
-        let mut constants = Self::default();
+        let mut constants = Self {
+            values: BTreeMap::new(),
+            declared: declared
+                .iter()
+                .map(|field| (format!("{}.{}", field.class, field.name), field.file.clone()))
+                .collect(),
+        };
+        // A constant resolves once every field it may name has, so none binds to another declared later.
         loop {
             let mut resolved = false;
             for field in &declared {
@@ -43,7 +52,7 @@ impl Constants {
                     continue;
                 }
                 if let Some(value) = constants.value(&field.value, &field.class) {
-                    constants.values.insert(key, (value, field.file.clone()));
+                    constants.values.insert(key, value);
                     resolved = true;
                 }
             }
@@ -53,34 +62,45 @@ impl Constants {
         }
     }
 
-    /// The value of the constant a qualified name (`Services.WebApi`, `Shop.Shared.Services.WebApi`) names: the one
-    /// constant whose qualified name ends with it, or several with the same value.
+    /// The value of the constant a qualified name (`Services.WebApi`, `Shop.Shared.Services.WebApi`, or
+    /// `global::Shop.Shared.Services.WebApi`, which names only that) names: the one field whose qualified name ends
+    /// with it, or several with the same value.
     pub fn qualified(&self, path: &str) -> Option<String> {
+        let (path, exact) = path.strip_prefix("global::").map_or((path, false), |path| (path, true));
         let suffix = format!(".{path}");
-        one(self
-            .values
-            .iter()
-            .filter(|(key, _)| *key == path || key.ends_with(&suffix))
-            .map(|(_, (value, _))| value))
+        self.only(|key, _| key == path || (!exact && key.ends_with(&suffix)))
     }
 
     /// The value of the constant a simple name names in `file`: one its classes declare, or a class it imports with
     /// `using static` (`imports`) does.
     pub fn simple(&self, name: &str, file: &str, imports: &[String]) -> Option<String> {
-        one(self
-            .values
-            .iter()
-            .filter(|(key, (_, declared))| {
-                let Some((class, field)) = key.rsplit_once('.') else {
-                    return false;
-                };
-                field == name
-                    && (declared == file
-                        || imports
-                            .iter()
-                            .any(|import| class == import || class.ends_with(&format!(".{import}"))))
-            })
-            .map(|(_, (value, _))| value))
+        self.only(|key, declared| {
+            let Some((class, field)) = key.rsplit_once('.') else {
+                return false;
+            };
+            field == name
+                && (declared == file
+                    || imports.iter().any(|import| match import.strip_prefix("global::") {
+                        Some(import) => class == import,
+                        None => class == import || class.ends_with(&format!(".{import}")),
+                    }))
+        })
+    }
+
+    /// The value of the fields `matches` (qualified name, file) when there are any, each is resolved and all are the same.
+    fn only(&self, matches: impl Fn(&str, &str) -> bool) -> Option<String> {
+        let mut found: Option<&String> = None;
+        for (key, file) in &self.declared {
+            if !matches(key, file) {
+                continue;
+            }
+            let value = self.values.get(key)?;
+            if found.is_some_and(|found| found != value) {
+                return None;
+            }
+            found = Some(value);
+        }
+        found.cloned()
     }
 
     /// An initializer's value, in `class`: a string, a concatenation, or a constant of the class (or one enclosing it)
@@ -92,8 +112,9 @@ impl Constants {
             Expr::Name(name) => {
                 let mut scope = class;
                 loop {
-                    if let Some((value, _)) = self.values.get(&format!("{scope}.{name}")) {
-                        return Some(value.clone());
+                    let key = format!("{scope}.{name}");
+                    if self.declared.contains_key(&key) {
+                        return self.values.get(&key).cloned();
                     }
                     scope = scope.rsplit_once('.')?.0;
                 }
@@ -102,12 +123,6 @@ impl Constants {
             _ => None,
         }
     }
-}
-
-/// The value all of `values` are, when there are any.
-fn one<'a>(mut values: impl Iterator<Item = &'a String>) -> Option<String> {
-    let first = values.next()?;
-    values.all(|value| value == first).then(|| first.clone())
 }
 
 /// A qualified name as written (`Shop.Shared.Services.WebApi`), when `expr` is one.
@@ -126,11 +141,8 @@ pub(crate) fn imports(tokens: &[Token]) -> Vec<String> {
         if window[0].keyword("using") && window[1].keyword("static") {
             let rest = &tokens[index + 2..];
             let end = rest.iter().position(|token| token.is(";")).unwrap_or(rest.len());
-            let name: String = rest[..end]
-                .iter()
-                .filter(|token| !(token.keyword("global") || token.is("::")))
-                .map(|token| token.text.as_str())
-                .collect();
+            // `global::A.B` stays qualified from the global namespace, as a name written so does.
+            let name: String = rest[..end].iter().map(|token| token.text.as_str()).collect();
             if !name.is_empty() {
                 found.push(name);
             }

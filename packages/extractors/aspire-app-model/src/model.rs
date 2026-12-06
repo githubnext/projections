@@ -15,7 +15,7 @@ mod values;
 use crate::constants::{self, Constants};
 use crate::parse::{self, Body, Expr, Item, Method};
 use serde_json::{Map, Value as Json};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub(crate) use values::join;
 
@@ -137,12 +137,19 @@ pub(crate) fn evaluate(app: &mut AppHost, file: &str, source: &str) {
         globals: HashMap::new(),
         frames: Vec::new(),
         conditional: 0,
-        followed: HashSet::new(),
     };
     evaluator.items(&items);
-    // A method that creates a builder no other code calls, such as a class's instance method, runs as an entry point.
+    // A method that creates a builder and that nothing in the file calls, such as a class's instance method, runs as an
+    // entry point. One that is called runs where it is, under the conditions it is called under.
+    let uncalled = |name: &str| {
+        let written = tokens
+            .windows(2)
+            .filter(|pair| pair[0].keyword(name) && (pair[1].is("(") || pair[1].is("<")))
+            .count();
+        written <= methods.iter().filter(|method| method.name == name).count()
+    };
     for (index, method) in methods.iter().enumerate() {
-        if !method.local && method.name != "Main" && !evaluator.followed.contains(&index) && creates_builder(&method.body) {
+        if !method.local && method.name != "Main" && creates_builder(&method.body) && uncalled(&method.name) {
             evaluator.inline(index, None, &[], Vec::new(), 0);
         }
     }
@@ -226,8 +233,6 @@ struct Evaluator<'a, 'm> {
     frames: Vec<Frame>,
     /// How many conditions or loops enclose what is being read.
     conditional: usize,
-    /// The methods a call has run.
-    followed: HashSet<usize>,
 }
 
 const CONDITIONS: [&str; 7] = ["if", "else", "while", "for", "foreach", "switch", "catch"];

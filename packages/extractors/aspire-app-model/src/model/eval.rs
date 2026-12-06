@@ -141,7 +141,6 @@ impl Evaluator<'_, '_> {
             self.unresolved(line, format!("{}: helper calls nest more than {MAX_DEPTH} deep", method.name));
             return Value::Unknown;
         }
-        self.followed.insert(index);
         let mut frame = Frame {
             closure: method.local,
             entry: self.conditional,
@@ -200,7 +199,7 @@ struct Call<'c> {
 /// Whether `expr` names `DistributedApplication`, qualified (`Aspire.Hosting.DistributedApplication`) or not.
 fn distributed_application(expr: &Expr) -> bool {
     match expr {
-        Expr::Name(name) | Expr::Member { name, .. } => name == "DistributedApplication",
+        Expr::Name(name) | Expr::Member { name, .. } => name.trim_start_matches("global::") == "DistributedApplication",
         _ => false,
     }
 }

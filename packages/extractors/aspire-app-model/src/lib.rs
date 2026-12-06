@@ -206,7 +206,8 @@ pub(crate) fn project_references(project: &str) -> Vec<String> {
 /// The `Include` of each `<ProjectReference>` of a project file, and whether it makes a project resource type of it
 /// (it doesn't with `IsAspireProjectResource="false"`).
 fn references(project: &str) -> Vec<(String, bool)> {
-    msbuild::elements(project, "ProjectReference")
+    let project = msbuild::without_comments(project);
+    msbuild::elements(&project, "ProjectReference")
         .into_iter()
         .filter_map(|attributes| {
             let include = msbuild::attribute(attributes, "Include")?;

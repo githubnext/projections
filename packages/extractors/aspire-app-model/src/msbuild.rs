@@ -60,6 +60,7 @@ pub(crate) fn in_test_project(
 
 /// Whether a project file's text is a test project's.
 pub(crate) fn test_project(text: &str) -> bool {
+    let text = &without_comments(text);
     let set = text.split("<IsTestProject>").skip(1).any(|rest| {
         rest.split('<')
             .next()
@@ -115,4 +116,16 @@ pub(crate) fn attribute(attributes: &str, name: &str) -> Option<String> {
         rest = &rest[at + name.len()..];
     }
     None
+}
+
+/// An MSBuild file's text without its `<!-- … -->` comments, which declare nothing.
+pub(crate) fn without_comments(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("<!--") {
+        kept.push_str(&rest[..start]);
+        rest = rest[start + 4..].find("-->").map_or("", |end| &rest[start + 4 + end + 3..]);
+    }
+    kept.push_str(rest);
+    kept
 }

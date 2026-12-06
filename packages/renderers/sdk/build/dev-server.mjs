@@ -51,15 +51,13 @@ const postcssConfigs = [
 
 /**
  * Whether `directory` itself configures PostCSS, as postcss-load-config would find it there: one of its configuration
- * files, or a `postcss` field in its package.json. An empty run-commands file, or a field that is `null`, is skipped,
- * as the loader skips them and searches on.
+ * files, or a `postcss` field in its package.json. An empty or whitespace-only file, whatever its name, or a field that
+ * is `null`, is skipped, as the loader skips them and searches on.
  */
 export function hasOwnPostcssConfig(directory) {
   const configures = name => {
     const path = join(directory, name)
-    if (!existsSync(path)) return false
-    if (!/^\.postcssrc(?:\.(?:json|ya?ml))?$/u.test(name)) return true
-    return readFileSync(path, 'utf8').trim() !== ''
+    return existsSync(path) && readFileSync(path, 'utf8').trim() !== ''
   }
   if (postcssConfigs.some(configures)) return true
   try {

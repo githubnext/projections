@@ -74,7 +74,8 @@ From each schema module, it reads what Ecto's macros define:
 `@primary_key`, `@foreign_key_type`, `@timestamps_opts` and `@schema_prefix` are
 read where the module sets them, or where a module it uses (`use MyApp.Schema`)
 sets them in its `__using__` macro. Association targets are resolved through the
-module's `alias` directives.
+module's `alias` directives, including those a used module's `__using__` adds
+(and those of the modules it uses in turn).
 
 The extractor also reads each repository's migrations,
 `priv/<repo>/migrations/*.exs`, in the order their timestamps give, applying the

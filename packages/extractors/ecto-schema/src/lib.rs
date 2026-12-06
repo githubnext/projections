@@ -52,7 +52,7 @@ const LIMITATIONS: [&str; 6] = [
     "Column types are Ecto types as written (:string, {:array, :string}, Ecto.Enum), not the database's types.",
     "belongs_to is drawn as a foreign key whether or not a migration enforces it; has_one and has_many add one on the related schema's column when that schema has no belongs_to for it.",
     "Indexes, unique indexes and check constraints come from the migrations' change and up functions, applied in order; those created with execute, conditionally or in loops, and those on tables no schema maps, are left out.",
-    "@primary_key, @foreign_key_type, @timestamps_opts and @schema_prefix are read where the module sets them, or where a used module's __using__ sets them literally.",
+    "@primary_key, @foreign_key_type, @timestamps_opts, @schema_prefix and aliases are read where the module sets them, or where a used module's __using__ (or a module it uses) sets them literally.",
     "Embedded schemas are drawn as cards of their own, linked from the schemas that embed them.",
 ];
 
@@ -104,11 +104,10 @@ fn declares_schema(text: &str) -> bool {
     schema_start().is_match(text)
 }
 
+/// Whether source text defines a `__using__` macro, which may configure the schemas that use it or alias their
+/// associations' modules.
 fn configures_schemas(text: &str) -> bool {
-    text.contains("__using__")
-        && ["@primary_key", "@foreign_key_type", "@timestamps_opts", "@schema_prefix"]
-            .iter()
-            .any(|attribute| text.contains(attribute))
+    text.contains("defmacro __using__")
 }
 
 /// The migration directories to read, from `inputs.migrations`: `None` to discover them, an empty list for none.

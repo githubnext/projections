@@ -15,9 +15,9 @@ impl Evaluator<'_> {
         // `scope path`, `scope path, Alias`, `scope path, options`, `scope path, Alias, options` or `scope options`.
         let options = match positional.as_slice() {
             [] => None,
-            [first] if first.string().is_none() => Some(*first),
-            [first, rest @ ..] if first.string().is_some() && rest.len() <= 2 => {
-                path = first.string().map(str::to_owned);
+            [first] if outer.text(first).is_none() => Some(*first),
+            [first, rest @ ..] if outer.text(first).is_some() && rest.len() <= 2 => {
+                path = outer.text(first);
                 match rest {
                     [] => None,
                     [second] if second.alias().is_some() => {
@@ -44,8 +44,8 @@ impl Evaluator<'_> {
         let mut alias_reset = false;
         for (key, value) in pairs {
             match key {
-                "path" => match value.string() {
-                    Some(value) => path = Some(value.to_owned()),
+                "path" => match outer.text(value) {
+                    Some(value) => path = Some(value),
                     None => return self.unresolved(statement, "the scope's path is computed", outer),
                 },
                 "alias" if value.bool() == Some(false) => alias_reset = true,

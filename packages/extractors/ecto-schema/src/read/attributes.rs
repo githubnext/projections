@@ -107,7 +107,7 @@ pub fn using_defaults(statements: &[Expr], parent: Option<&str>, found: &mut BTr
         };
         for item in &block.body {
             if let Some(("defmacro", [Arg::Positional(head), ..], Some(body))) = item.local_call()
-                && head.call().is_some_and(|(name, ..)| name == "__using__")
+                && guarded(head).call().is_some_and(|(name, ..)| name == "__using__")
             {
                 let mut defaults = Defaults::default();
                 quoted_attributes(&body.body, &mut defaults);
@@ -123,8 +123,29 @@ pub(super) fn quoted_attributes(body: &[Expr], defaults: &mut Defaults) {
     for statement in body {
         if let Kind::Attribute { name, value: Some(value) } = &statement.kind {
             attribute(defaults, name, value);
-        } else if let Some((_, _, Some(block))) = statement.call() {
-            quoted_attributes(&block.body, defaults);
+            continue;
         }
+        match statement.local_call() {
+            Some(("alias", args, None)) => {
+                let mut aliases: Aliases = defaults.aliases.iter().cloned().collect();
+                alias_directive(args, &mut aliases, "");
+                defaults.aliases = aliases.into_iter().collect();
+            }
+            Some(("use", [Arg::Positional(used), ..], None)) => {
+                if let Some(used) = used.alias().filter(|used| *used != "Ecto.Schema") {
+                    defaults.uses.push(used.to_owned());
+                }
+            }
+            Some((_, _, Some(block))) => quoted_attributes(&block.body, defaults),
+            _ => {}
+        }
+    }
+}
+
+/// A function head without its guard: `__using__(which)` for `__using__(which) when is_atom(which)`.
+fn guarded(head: &Expr) -> &Expr {
+    match &head.kind {
+        Kind::Binary { op, left, .. } if op == "when" => left,
+        _ => head,
     }
 }

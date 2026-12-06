@@ -13,7 +13,7 @@ impl Evaluator<'_> {
         if !self.positional_options(rest.first(), &mut pairs) {
             return self.unresolved(statement, "the resource's options are computed", scope);
         }
-        let Some(path) = path_arg.string() else {
+        let Some(path) = scope.text(path_arg) else {
             return self.unresolved(statement, "the path is computed", scope);
         };
         let Some(controller_name) = controller.alias() else {
@@ -45,7 +45,7 @@ impl Evaluator<'_> {
             .copied()
             .collect();
         let options = self.options(scope, &route_pairs);
-        let base = segments(path);
+        let base = segments(&path);
         let join = |suffix: &[&str]| {
             let mut joined = scope.path.clone();
             joined.extend(base.iter().cloned());

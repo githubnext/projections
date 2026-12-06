@@ -93,6 +93,8 @@ struct Scope {
     options: Vec<String>,
     conditions: Vec<String>,
     live_session: Option<String>,
+    /// The variables a `for` over literals binds, with their values as strings.
+    bindings: Vec<(String, String)>,
 }
 
 const VERBS: [&str; 9] = ["get", "post", "put", "patch", "delete", "options", "connect", "trace", "head"];
@@ -245,6 +247,14 @@ impl Evaluator<'_> {
             },
             verb if VERBS.contains(&verb) => self.route(statement, &verb.to_uppercase(), args, scope),
             "if" | "unless" => self.condition(statement, name, args, block, scope),
+            "for" if block.is_some() && loops::literal_loop(args).is_some() => {
+                let (variable, values) = loops::literal_loop(args).unwrap();
+                for value in values {
+                    let mut inner = scope.clone();
+                    inner.bindings.push((variable.clone(), value));
+                    self.body(&block.unwrap().body, &mut inner);
+                }
+            }
             "plug" => self.unresolved(statement, "a plug outside a pipeline", scope),
             _ if QUIET.contains(&name) => {}
             _ => match block {
@@ -289,7 +299,7 @@ impl Evaluator<'_> {
             return;
         };
         let mut plugs = vec![];
-        collect_plugs(&block.body, &[], &mut plugs);
+        pipelines::collect_plugs(&block.body, &[], &mut plugs);
         self.router.pipelines.push(Pipeline {
             name: name.to_owned(),
             plugs,
@@ -323,39 +333,6 @@ fn positional_atom(arg: &Arg) -> Option<&str> {
     match arg {
         Arg::Positional(expr) => expr.atom(),
         Arg::Pair(..) => None,
-    }
-}
-
-/// The plugs a pipeline's statements add, each with the conditions it is under.
-fn collect_plugs(body: &[Expr], conditions: &[String], plugs: &mut Vec<String>) {
-    let suffix = |text: String| {
-        if conditions.is_empty() {
-            text
-        } else {
-            format!("{text} ({})", conditions.join(", "))
-        }
-    };
-    for statement in body {
-        match statement.local_call() {
-            Some(("plug", args, None)) if !args.is_empty() => {
-                let text = statement.compact();
-                let text = text.strip_prefix("plug").unwrap_or(&text).trim();
-                let text = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')).unwrap_or(text);
-                plugs.push(suffix(text.to_owned()));
-            }
-            Some((name @ ("if" | "unless"), [Arg::Positional(test)], Some(block))) => {
-                let mut inner = conditions.to_vec();
-                inner.push(format!("{name} {}", test.compact()));
-                collect_plugs(&block.body, &inner, plugs);
-                if let Some(otherwise) = block.section("else") {
-                    let mut inner = conditions.to_vec();
-                    let negated = if name == "if" { "unless" } else { "if" };
-                    inner.push(format!("{negated} {}", test.compact()));
-                    collect_plugs(otherwise, &inner, plugs);
-                }
-            }
-            _ => plugs.push(suffix(statement.compact())),
-        }
     }
 }
 
@@ -395,6 +372,8 @@ pub fn routers(statements: &[Expr], path: &str) -> Vec<Router> {
     found
 }
 
+mod loops;
+mod pipelines;
 mod resources;
 mod routes;
 mod scope;

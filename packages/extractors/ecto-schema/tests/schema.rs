@@ -301,6 +301,62 @@ end
     assert!(error.to_string().contains("at least one"), "{error}");
 }
 
+#[test]
+fn using_macros_bring_aliases_and_the_modules_they_use() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("lib/shop")).unwrap();
+    fs::write(
+        root.path().join("lib/shop/schema.ex"),
+        r#"defmodule Shop.Schema do
+  defmacro __using__(which) when is_atom(which) do
+    quote do
+      use Ecto.Schema
+      @timestamps_opts [type: :utc_datetime_usec]
+      use Shop.Shared
+    end
+  end
+end
+
+defmodule Shop.Shared do
+  defmacro __using__(_opts) do
+    quote do
+      alias Shop.{Accounts.User, Billing.Invoice}
+    end
+  end
+end
+"#,
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("lib/shop/models.ex"),
+        r#"defmodule Shop.Accounts.User do
+  use Shop.Schema
+  schema "users" do
+    has_many :invoices, Invoice
+  end
+end
+
+defmodule Shop.Billing.Invoice do
+  use Shop.Schema
+  schema "invoices" do
+    belongs_to :user, User
+    timestamps()
+  end
+end
+"#,
+    )
+    .unwrap();
+    let extraction = extract(root.path(), json!({}));
+    assert_eq!(
+        relationships(&extraction, "foreign-key"),
+        [("column:table%3A%2Finvoices/user_id", "column:table%3A%2Fusers/id")]
+    );
+    assert_eq!(
+        entity(&extraction, "column:table%3A%2Finvoices/inserted_at")["data"]["type"],
+        ":utc_datetime_usec"
+    );
+}
+
 /// The `database` renderer's scenario fixtures are these revisions' extractions, as the runner normalizes them.
 #[test]
 fn the_database_renderer_scenario_is_this_extractor_s_output() {

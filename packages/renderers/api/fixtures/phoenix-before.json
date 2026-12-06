@@ -1466,7 +1466,7 @@
     "authority": "Phoenix router, evaluated statically by Projections",
     "framework": "phoenix",
     "limitations": [
-      "The routes the router module declares, read statically: routes another library's macros add (live_dashboard and the like), routes built from computed values, and a forwarded plug's own routes are listed as unresolved or as their forward, not expanded.",
+      "The routes the router module declares, read statically: routes another library's macros add (live_dashboard and the like), routes built from computed values (a for loop over a literal list is expanded), and a forwarded plug's own routes are listed as unresolved or as their forward, not expanded.",
       "Conditions such as `if Application.compile_env(:app, :dev_routes)` are recorded as written, not evaluated: a route under one is listed with it. Routes in another macro's block are listed with that macro as their condition.",
       "Helper names are recorded where an `as:` option gives them, prefixed by their scopes'; Phoenix's default helper names aren't derived.",
       "Aliases are joined as the scopes write them; `alias` directives in the router module aren't expanded.",

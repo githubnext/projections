@@ -51,7 +51,8 @@ database, and no trust.
   related schema's column when that schema has no `belongs_to` for it, and a
   `many_to_many` is a `many-to-many` relationship between the two tables.
 - Association targets resolve through `alias` directives (`alias A.{B, C}` and
-  `as:` included), nested modules and `__MODULE__`.
+  `as:` included), those a used module's `__using__` adds (following the modules
+  it uses in turn), nested modules and `__MODULE__`.
 - Fields in `if`, `unless` and other macros' blocks are read with the condition
   in `data.conditions`; other statements in a schema block are listed in the
   table's `data.unread`.

@@ -9,11 +9,11 @@ impl Evaluator<'_> {
         let Some(expr) = expr else {
             return Err("the path is missing");
         };
-        let Some(path) = expr.string() else {
+        let Some(path) = scope.text(expr) else {
             return Err("the path is computed");
         };
         let mut joined = scope.path.clone();
-        joined.extend(segments(path));
+        joined.extend(segments(&path));
         Ok(format!("/{}", joined.join("/")))
     }
 

@@ -29,6 +29,10 @@ pub struct Defaults {
     pub foreign_key_type: Option<String>,
     pub timestamps: Vec<(String, String)>,
     pub prefix: Option<String>,
+    /// The aliases a `__using__` macro's quoted code adds, short name to module.
+    pub aliases: Vec<(String, String)>,
+    /// The modules its quoted code uses in turn.
+    pub uses: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -169,15 +173,9 @@ impl Reader<'_> {
                 ("use", None) => {
                     if let Some(Arg::Positional(used)) = args.first()
                         && let Some(used) = used.alias()
-                        && let Some(set) = self.using.get(&resolve(used, module, &aliases))
                     {
-                        let set = set.clone();
-                        defaults.primary_key = set.primary_key.or(defaults.primary_key.take());
-                        defaults.foreign_key_type = set.foreign_key_type.or(defaults.foreign_key_type.take());
-                        if !set.timestamps.is_empty() {
-                            defaults.timestamps = set.timestamps;
-                        }
-                        defaults.prefix = set.prefix.or(defaults.prefix.take());
+                        let mut seen = std::collections::BTreeSet::new();
+                        self.apply_using(&resolve(used, module, &aliases), &mut defaults, &mut aliases, &mut seen);
                     }
                 }
                 ("schema", Some(block)) => {
@@ -210,6 +208,27 @@ impl Reader<'_> {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// What `use <module>` brings: the attributes its `__using__` sets, its aliases, and those of the modules it uses
+    /// in turn.
+    fn apply_using(&self, used: &str, defaults: &mut Defaults, aliases: &mut Aliases, seen: &mut std::collections::BTreeSet<String>) {
+        let Some(set) = self.using.get(used).cloned() else {
+            return;
+        };
+        if !seen.insert(used.to_owned()) {
+            return;
+        }
+        defaults.primary_key = set.primary_key.or(defaults.primary_key.take());
+        defaults.foreign_key_type = set.foreign_key_type.or(defaults.foreign_key_type.take());
+        if !set.timestamps.is_empty() {
+            defaults.timestamps = set.timestamps;
+        }
+        defaults.prefix = set.prefix.or(defaults.prefix.take());
+        aliases.extend(set.aliases);
+        for nested in &set.uses {
+            self.apply_using(nested, defaults, aliases, seen);
         }
     }
 

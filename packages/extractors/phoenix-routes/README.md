@@ -57,13 +57,16 @@ comparisons can't afford.
 - `if` and `unless` blocks, whose routes carry the condition as written (an
   `else` branch the negated one), and other macros' blocks, whose routes carry
   `within <macro>`.
+- `for` over a literal list with no filters, expanded once per value: the
+  variable can be a scope's path or interpolated in a route's path.
 
 ## What it can't see
 
 - Other libraries' route macros (`live_dashboard`, `oban_dashboard`) are
   `unresolved` entities: the routes they add aren't expanded.
-- Routes whose path, plug or options are computed (a module attribute, an
-  interpolated string, a variable) are `unresolved`, with the reason.
+- Routes whose path, plug or options are computed (a module attribute, a
+  function's result, a variable no literal loop binds) are `unresolved`, with
+  the reason.
 - A forwarded plug's own routes: the forward is one entity at its path.
 - Plugs outside pipelines, and other Elixir in the router module, are
   `unresolved`; `use`, `import`, `alias`, `require` and function definitions are

@@ -91,7 +91,10 @@ reason:
   `oban_dashboard`. The call itself is recorded, but the routes it adds aren't
   expanded.
 - **Routes built from computed values**, such as a path in a module attribute
-  (`get @health_path, ...`) or interpolated paths.
+  (`get @health_path, ...`) or a path interpolating a function's result. A `for`
+  loop over a literal list (`for prefix <- ["/", "/repos/:repository"]`) is
+  expanded once per value, with the variable in scope paths and interpolated
+  route paths.
 - **Routes inside forwarded plugs**. A forward appears as a single entity at its
   path. Read a forwarded Phoenix router as its own router (its paths are
   relative to the forward).

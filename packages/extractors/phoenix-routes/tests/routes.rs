@@ -304,6 +304,44 @@ end
     assert!(ids.contains(&"route:ShopWeb.AdminRouter:/health GET"), "{ids:?}");
 }
 
+#[test]
+fn a_loop_over_literals_expands_once_per_value() {
+    let source = r#"
+defmodule ShopWeb.Router do
+  use Phoenix.Router
+
+  scope "/api", ShopWeb.API do
+    for prefix <- ["/", "/repos/:repository"] do
+      scope prefix do
+        post "/publish", ReleaseController, :publish
+      end
+    end
+
+    for kind <- [:readme, :changelog] do
+      get "/docs/#{kind}", DocsController, :show
+    end
+
+    for kind <- Docs.kinds() do
+      get "/files/#{kind}", DocsController, :file
+    end
+  end
+end
+"#;
+    let routers = read("lib/shop_web/router.ex", source).unwrap();
+    let paths: Vec<&str> = routers[0].routes.iter().map(|r| r.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "/api/publish",
+            "/api/repos/:repository/publish",
+            "/api/docs/readme",
+            "/api/docs/changelog"
+        ]
+    );
+    // A loop over computed values stays unresolved.
+    assert_eq!(routers[0].unresolved[0].reason, "the path is computed");
+}
+
 /// The `api` renderer's scenario fixtures are these revisions' extractions, as the runner normalizes them.
 #[test]
 fn the_api_renderer_scenario_is_this_extractor_s_output() {

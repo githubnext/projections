@@ -28,20 +28,23 @@ reader chooses the rest.
 document exactly as `show` or `compare` does and writes it into the page along
 with the Inspector's page script and stylesheet, the shared Engine (its Worker
 and Wasm modules), and the renderer documents: the built-in renderer the
-definition names and the one its schema falls back to (all of them for the
-gallery, which shows the others), and the document's custom renderer under the
-same [trust rule](../contracts.md#trust) as `--png`. A custom renderer that
-differs from the default branch's needs `--trust` (also accepted with `--from`
-and `--before-extraction`, where it authorizes only the renderer); without it,
-the page draws with the built-in renderer for the schema and the CLI notes it on
-stderr. With `--from`, the custom renderer is found as it is for `--png`,
-including `--projections DIR`. Custom comparator comparisons are presented as
-computed; the page runs no comparator.
+definition names and the one its schema falls back to, and the document's custom
+renderer under the same [trust rule](../contracts.md#trust) as `--png`. A
+renderer can show other built-in renderers in frames of its own, as the gallery
+does, so with the gallery or a custom renderer the page holds every built-in
+one. A custom renderer that differs from the default branch's needs `--trust`
+(also accepted with `--from` and `--before-extraction`, where it authorizes only
+the renderer); without it, the page draws with the built-in renderer for the
+schema and the CLI notes it on stderr. With `--from`, the custom renderer is
+found as it is for `--png`, including `--projections DIR`. Custom comparator
+comparisons are presented as computed; the page runs no comparator.
 
-The Engine, the renderers and the page script make up most of the file: a few
-megabytes even for a small projection, and more for a large document. Past 32 MB
-the CLI still writes the file, with a warning that a browser may be slow to open
-it.
+The Engine, the renderers and the page script make up most of the file. All but
+the page script and stylesheet are gzipped, and the page inflates them in the
+browser, so a comparison a built-in renderer draws is about 4 MB, one a custom
+renderer draws about 8 MB, and a large document adds a fraction of its JSON.
+Past 32 MB the CLI still writes the file, with a warning that a browser may be
+slow to open it.
 
 **Isolation.** The page carries a content security policy that admits only its
 own scripts and allows no connections: nothing is fetched, from the network or

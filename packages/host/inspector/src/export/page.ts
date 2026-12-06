@@ -1,22 +1,17 @@
 // The page of an HTML export (`projections show|compare --html FILE`): one file that opens from `file://` with no
 // server and no network, and presents its document as the Inspector's chrome-free view does. The CLI writes this
 // script, the Inspector's stylesheet and everything the view reads into the file (see `readExport`): the document,
-// the engine's Worker and Wasm modules, and the renderer documents. Nothing is fetched: the transport answers from
+// the engine's Worker and Wasm modules, and the renderer documents, gzipped (see `unpackExport`). Nothing is fetched: the transport answers from
 // the file, Workers start from `data:` URLs (a `file://` page can't start a module Worker from a Blob URL), and
 // renderer documents open as Blob documents in their sandboxed frames, with this page's nonce on their scripts.
 import {loadRendererCatalog, mountInspector, relayRendererFrames, rendererDocumentHtml, type InspectorAssets} from '../mount.js'
 import {InspectorRequestError, type InspectorTransport} from '../transport.js'
 import {addBundledFonts} from '../fonts.js'
-import {readExport, type ExportData} from './data.js'
+import {readExport, unpackExport, type ExportData} from './data.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
 const customRenderers = `${origin}/custom-renderers/`
-
-/** The bytes of base64 `text`. */
-function bytes(text: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(text), character => character.charCodeAt(0))
-}
 
 /** A module Worker's source as a `data:` URL. */
 const moduleUrl = (source: string) => `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`
@@ -49,8 +44,8 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
   return {
     engine: {
       workerUrl: moduleUrl(data.engine.worker),
-      wasm: {module: bytes(data.engine.wasm)},
-      comparator: {module: bytes(data.engine.comparator)},
+      wasm: {module: data.engine.wasm},
+      comparator: {module: data.engine.comparator},
     },
     // Custom comparators don't run here: the document's comparison is presented as it was computed.
     comparator: {workerUrl: moduleUrl('throw new Error("An exported page runs no comparator")'), rulesInterpreterUrl: 'data:,'},
@@ -80,9 +75,10 @@ if (root) {
   addBundledFonts(document)
   // A module script has no `currentScript`; the page's scripts all carry its nonce.
   const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
-  try {
-    mountExport(root, readExport(document), nonce)
-  } catch (error) {
-    root.textContent = error instanceof Error ? error.message : String(error)
-  }
+  Promise.resolve()
+    .then(() => unpackExport(readExport(document)))
+    .then(data => mountExport(root, data, nonce))
+    .catch((error: unknown) => {
+      root.textContent = error instanceof Error ? error.message : String(error)
+    })
 }

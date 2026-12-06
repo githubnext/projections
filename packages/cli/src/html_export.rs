@@ -4,13 +4,16 @@
 //! The file holds the Inspector's export page (`export/page.js`, one module that imports nothing) and its stylesheet,
 //! and, in one JSON script element the page reads, the document, the engine's Worker and Wasm modules, and the
 //! renderer documents: the built-in renderers that can draw the document, and its custom renderer under the same trust
-//! rule as `--png`. The page's content security policy admits only its own scripts (by nonce), Workers
+//! rule as `--png`. Those are gzipped, in base64 (see [`packed`]), which the page inflates in the browser. The page's content security policy admits only its own scripts (by nonce), Workers
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
 use std::path::{Path, PathBuf};
 
+use std::io::Write;
+
 use anyhow::{Context, Result, ensure};
+use flate2::{Compression, write::GzEncoder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -117,18 +120,22 @@ fn builtin_renderers(document: &Value, custom: bool) -> Result<(Value, serde_jso
             .as_str()
             .filter(|name| crate::headless::asset_path(name) && !name.contains('/'))
             .context("The Inspector's renderers/index.json names an invalid renderer")?;
-        documents.insert(name.to_owned(), json!(text_asset(&format!("renderers/{name}/index.html"))?));
+        documents.insert(name.to_owned(), json!(packed(&asset(&format!("renderers/{name}/index.html"))?)?));
     }
     catalog["renderers"] = Value::Array(kept);
     Ok((catalog, documents))
 }
 
 /// The names of the built-in renderers the page needs, as the host chooses one (`resolveRenderer`): the one the
-/// definition names (by name, else the first that handles it), and, unless a custom renderer draws, the one for the
-/// extraction's schema that the host falls back to (named for its family, else handling it, else declaring it
-/// accepts the schema). The gallery presents other renderers' documents in its own frames, so it brings them all.
+/// definition names (by name, else the first that handles it), and the one for the extraction's schema that the host
+/// falls back to (named for its family, else handling it, else declaring it accepts the schema). A renderer can present
+/// other built-in renderers' documents in frames of its own (`requestDocument`), as the gallery does, and a custom
+/// renderer may name any of them, so either brings them all.
 fn needed(manifests: &[Value], document: &Value, custom: bool) -> std::collections::BTreeSet<String> {
     let name = |manifest: &Value| manifest["name"].as_str().unwrap_or_default().to_owned();
+    if custom {
+        return manifests.iter().map(name).collect();
+    }
     let handles = |manifest: &Value, wanted: &str| {
         manifest["handles"]
             .as_array()
@@ -149,7 +156,7 @@ fn needed(manifests: &[Value], document: &Value, custom: bool) -> std::collectio
         {
             names.insert(name(found));
         }
-        let Some(schema) = side["extraction"]["schema"].as_str().filter(|_| !custom) else {
+        let Some(schema) = side["extraction"]["schema"].as_str() else {
             continue;
         };
         let family = schema.split('/').next().unwrap_or_default();
@@ -177,6 +184,14 @@ fn needed(manifests: &[Value], document: &Value, custom: bool) -> std::collectio
         names.extend(manifests.iter().map(name));
     }
     names
+}
+
+/// `bytes` gzipped, in base64, for the page to inflate (`DecompressionStream`): the Wasm modules, the renderers' scripts
+/// and the document's JSON shrink to a third or less.
+fn packed(bytes: &[u8]) -> Result<String> {
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+    encoder.write_all(bytes)?;
+    Ok(artifact::base64(&encoder.finish()?))
 }
 
 /// `text` as JSON inside a `<script>` element: every `<` escaped, so nothing in it ends the element or opens a comment.
@@ -247,16 +262,16 @@ pub fn export(request: &Request) -> Result<Exported> {
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
-        "document": request.document,
+        "document": packed(&serde_json::to_vec(&request.document)?)?,
         "engine": {
-            "worker": text_asset("export/engine-worker.js")?,
-            "wasm": artifact::base64(&asset("engine/engine.wasm")?),
-            "comparator": artifact::base64(&asset("engine/default-comparator.wasm")?),
+            "worker": packed(&asset("export/engine-worker.js")?)?,
+            "wasm": packed(&asset("engine/engine.wasm")?)?,
+            "comparator": packed(&asset("engine/default-comparator.wasm")?)?,
         },
         "renderers": {"catalog": catalog, "documents": documents},
     });
     if let Some(custom) = custom {
-        data["custom"] = json!(custom);
+        data["custom"] = json!(packed(custom.as_bytes())?);
     }
     let data = script_json(&data)?;
     let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
@@ -351,12 +366,20 @@ mod tests {
         assert_eq!(names(&comparison(json!("text-diff"), "graph/v0"), false), ["graph", "text-diff"]);
         // A renderer that doesn't present the schema still comes, as the host says so and falls back.
         assert_eq!(names(&comparison(json!("database"), "graph/v0"), false), ["database", "graph"]);
-        // A custom renderer that draws needs no built-in one; one withheld falls back to the schema's.
+        // A custom renderer may present any built-in one; one withheld falls back to the schema's.
         let custom = json!({"bundle": "r/dist"});
-        assert!(names(&comparison(custom.clone(), "graph/v0"), true).is_empty());
+        assert_eq!(names(&comparison(custom.clone(), "graph/v0"), true).len(), 4);
         assert_eq!(names(&comparison(custom, "graph/v0"), false), ["graph"]);
         // The gallery draws the others.
         assert_eq!(names(&side(json!("gallery"), "graph/v0"), false).len(), 4);
+    }
+
+    #[test]
+    fn packed_bytes_are_gzip_in_base64() {
+        let text = packed(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap();
+        // The gzip magic number, 1f 8b, in base64.
+        assert!(text.starts_with("H4sI"), "{text}");
+        assert!(text.len() < 40, "{text}");
     }
 
     #[test]

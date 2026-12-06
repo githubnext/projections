@@ -1436,6 +1436,7 @@ dependencies = [
  "anyhow",
  "axum",
  "clap",
+ "flate2",
  "globset",
  "libc",
  "mime_guess",

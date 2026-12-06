@@ -97,6 +97,7 @@ impl Runner {
             rules.as_deref(),
         )?;
         notices.extend(artifact::notices(&document));
+        notices.extend(super::install_notices(&self.take_install_failures()));
         artifact::set_notices(&mut document, &notices);
         Ok(Compared { document, notices })
     }
@@ -139,6 +140,7 @@ impl Runner {
             rules.as_deref(),
         )?;
         notices.extend(artifact::notices(&document));
+        notices.extend(super::install_notices(&self.take_install_failures()));
         artifact::set_notices(&mut document, &notices);
         Ok(Compared { document, notices })
     }

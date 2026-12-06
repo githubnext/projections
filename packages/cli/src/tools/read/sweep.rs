@@ -95,7 +95,11 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
         let Some(tally) = tally else {
             let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
             let _ = writeln!(out, "- {id}: {outcome}. {}", text(&row["error"]));
-            projections.push(json!({"projection": id, "status": row["status"], "error": row["error"]}));
+            let mut projection = json!({"projection": id, "status": row["status"], "error": row["error"]});
+            if let Some(signal) = signal::of_row(row, None) {
+                projection["signal"] = json!(signal.name());
+            }
+            projections.push(projection);
             continue;
         };
         let (line, projection) = summarize_projection(id, tally, &changes, &cells);

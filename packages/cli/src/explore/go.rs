@@ -1,6 +1,6 @@
-//! `go-public-api` proposals. A root `go.mod` gets the extractor's one proposal, which loads the root module. Otherwise
-//! `go list` at the root finds no module, so each module below it is proposed on its own, with `inputs.module` set to
-//! its directory.
+//! `go-public-api` and `go-dependencies` proposals. A root `go.mod` gets the extractor's one proposal, which reads the
+//! root module (its nested modules are its own business, as `go list` at the root sees them). Otherwise there is no
+//! module at the root, so each module below it is proposed on its own, with `inputs.module` set to its directory.
 
 use serde_json::{Value, json};
 
@@ -8,10 +8,14 @@ use super::{candidate, slug};
 
 pub(super) const EXTRACTOR: &str = "go-public-api";
 
+/// The extractors that read one Go module, named by `inputs.module`.
+pub(super) const EXTRACTORS: [&str; 2] = [EXTRACTOR, "go-dependencies"];
+
 /// The proposals for the detected `go.mod` files `matched` (pattern, file); `None` for another extractor, or when
 /// the root has a `go.mod`, which the extractor's own proposal reads.
 pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], authored: &[&Value]) -> Option<Vec<Value>> {
-    if descriptor["id"] != EXTRACTOR || matched.iter().any(|(_, file)| file.as_str() == "go.mod") {
+    let extractor = *EXTRACTORS.iter().find(|id| descriptor["id"] == **id)?;
+    if matched.iter().any(|(_, file)| file.as_str() == "go.mod") {
         return None;
     }
     let mut seen = std::collections::BTreeSet::new();
@@ -25,16 +29,16 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
                 let id = [slug(name), slug(module)]
                     .into_iter()
                     .chain((2..).map(|number| format!("{}-{number}", slug(module))))
-                    .map(|suffix| format!("{EXTRACTOR}-{suffix}"))
+                    .map(|suffix| format!("{extractor}-{suffix}"))
                     .find(|id| seen.insert(id.clone()))
                     .unwrap_or_default();
                 let mut definition = descriptor["template"].clone();
                 definition["id"] = json!(id);
-                definition["title"] = json!(format!("{}: {module}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
+                definition["title"] = json!(format!("{}: {module}", descriptor["title"].as_str().unwrap_or(extractor)));
                 definition["inputs"]["module"] = json!(module);
                 let adopted = authored
                     .iter()
-                    .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && self::module(&item["inputs"]) == module))
+                    .find(|item| item["id"] == id.as_str() || (item["extractor"] == extractor && self::module(&item["inputs"]) == module))
                     .and_then(|item| item["id"].as_str());
                 let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": module});
                 candidate(descriptor, &id, basis, adopted, definition)

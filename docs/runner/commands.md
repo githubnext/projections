@@ -97,18 +97,18 @@ projections validate /tmp/services.extraction.json
   `git fetch --unshallow`. On a busy repository, where the last 100 changes may
   span only a few hours, pass `--since` with a date (`2026-11-01`) or duration
   (`30d`, `2w`, `3m`) to sweep `--last N` changes spaced evenly across all
-  changes since then. The sweep notes how many changes the window held. At the
-  end, it prints how many extractions failed and the first reason, exiting
-  nonzero if all failed. Projections that run repository code are skipped unless
-  `--trust` is passed.
+  changes since then. The sweep notes where the window starts (resolved once)
+  and how many changes it held. At the end, it prints how many extractions
+  failed and the first reason, exiting nonzero if all failed. Projections that
+  run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
   changes where each moved the most to `.projections-bookmarks.json`. It finds
   them by sweeping `--last N` changes (spread across `--since` when given),
-  defaulting to the latest `explore --sweep` range or the last 20, and writes
-  the sweep's progress to standard error as `explore --sweep` does. It reuses
-  the latest `explore --sweep` results for each pure projection (one whose
+  defaulting to the latest sweep's changes or the last 20, and writes the
+  sweep's progress to standard error as `explore --sweep` does. It reuses the
+  latest `explore --sweep` results for each pure projection (one whose
   extractions depend only on the repository's files) whose definition digest,
   change (the commits before and after) and CLI version still match, sweeping
   only the rest (environmental and observed projections are always swept), and
@@ -194,8 +194,9 @@ projections validate /tmp/services.extraction.json
   `execution.environment`, custom renderer bundles (and running dev servers),
   comparator files, tracked paths this platform can't write to disk (naming each
   one; see [Execution](execution.md)), the agent skill, and an available browser
-  for images and checks. It never runs repository code or modifies files, exits
-  nonzero if anything is missing, and supports `--json` for the
+  for images and checks, what `explore` says an adopted proposal still needs,
+  and Node package managers missing. It never runs repository code or modifies
+  files, exits nonzero if anything is missing, and supports `--json` for the
   `projections.doctor` document.
 - `prepare` runs the environment file's prepare steps in the working tree—or,
   with `--revision REV`, in the workspace for that commit. Each step runs only

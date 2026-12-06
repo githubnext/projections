@@ -43,6 +43,16 @@ root such as `samples/golang-api` in a repository without a root `go.mod`;
 repository. `projections explore` proposes the root module when there is a root
 `go.mod`, and otherwise one projection per module it finds, with `module` set.
 
+A root module that is a server or a CLI often keeps the API people import in a
+nested module, such as `api/` or `sdk/`. So beside the root module, `explore`
+also proposes each nested module that looks published: one the root `go.mod`
+requires or replaces, or one with its own version tags (`api/v1.2.0`). It leaves
+out nested modules that nothing requires and that have no tags, like a tools
+module. When the root module is a program (a `main` package at the root, or only
+commands under `cmd/` beside `internal/` packages), the published libraries are
+listed before it, so a sweep that caps how many projections it tries per
+extractor tries them first.
+
 - **The project's own Go toolchain** (1.24 or newer, found as `go` on `PATH` or
   configured via `goPath`). It runs `go list -export -compiled -deps` to resolve
   packages and build export data for dependencies, then type-checks the matched

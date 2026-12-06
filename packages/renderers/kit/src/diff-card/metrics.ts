@@ -4,12 +4,14 @@ import type {FieldLine} from '../diff/lines.js'
 import type {StatusPart} from '../emphasis.js'
 
 /**
- * A graph card's text in diff mode, laid out whole: nothing is cut off with an
- * ellipsis. The card is as wide as its longest line needs, up to the widest
- * card (`cardWidthRange`); longer names, types, versions and field values wrap
- * onto more lines (breaking after `_ . / - , :` first, see `wrapText`) and the
- * card grows to hold them; the union layout places the taller cards. Positions
- * are in card units from the card's top-left corner.
+ * A graph card's text in diff mode, laid out whole. The card is as wide as its
+ * longest line needs, up to the widest card (`cardWidthRange`); longer names,
+ * types, versions and field values wrap onto more lines (after `_ . / - , :`,
+ * a space, or before a capital inside a camelCase name; never inside a word,
+ * see `wrapText`) and the card grows to hold them; the union layout places the
+ * taller cards. Only a word longer than a whole line is cut, with an ellipsis,
+ * and the card's tooltip has it whole (`cut`). Positions are in card units from
+ * the card's top-left corner.
  */
 export interface DiffCardText {
   /** Every line of text, top to bottom, each at its own position: draw them as they are (see `DiffCardLines`). */
@@ -18,6 +20,11 @@ export interface DiffCardText {
   width: number
   /** The card's height: its kind's own height, or taller for its text, footer included. */
   height: number
+  /**
+   * Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks
+   * inside (see `wrapText`).
+   */
+  cut: string[]
 }
 
 /** One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spans. */
@@ -37,6 +44,11 @@ export interface DiffCardLine {
   identifier: boolean
   /** The line's text in runs, each in its own tone. */
   spans: DiffCardSpan[]
+  /**
+   * Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see
+   * the SDK's `wrapAttribute`).
+   */
+  wrap?: string
 }
 
 /** A run of a diff card line's text in one tone. */

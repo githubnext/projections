@@ -63,24 +63,14 @@ projections validate /tmp/services.extraction.json
   a quarter of changes (likely structural) appear ahead of those that changed
   more often, those that changed on four in five or more (likely noise), and
   those that never changed, followed by a summary of which are worth a look.
-  Fewer than four changes aren't judged. A change that only moves versions is
-  `versionOnly` and doesn't count, so a projection with only bumps is `quiet`.
-  Only a projection whose definition names its version attributes in
-  `presentation.versionAttributes` (explore writes them into the built-in
-  dependency and GitHub Actions projections) can be version-only: each item must
-  differ only in the versions in those attributes, and in a dependency graph a
-  lockfile update may also add or drop transitive packages, but not a direct
-  dependency or a workspace member. A change a bot made (by its author, or for a
-  merge commit by the pull request's author) is marked `bot` and counts a
-  quarter as much, so a run of bumps doesn't decide a signal; once four changes
-  people made were judged, one that changed only on bot changes is `quiet`. Bots
-  are listed in `BOT_AUTHORS` in `packages/cli/src/sweep/bots.rs`. Neither rule
-  changes an extraction, a comparison or a picture, only the ranking. An
-  extractor that can show several projects in one picture is proposed once for
-  all of them (a monorepo's TypeScript packages are one `typescript-public-api`
-  candidate, listing them in `basis.packages`). One that reads one project or
-  file at a time is proposed once per project, and the sweep tries only the 5 of
-  an extractor's candidates whose files the most of the swept changes touched, a
+  Fewer than four changes aren't judged. A `versionOnly` change (in a projection
+  naming `presentation.versionAttributes`) doesn't count; a `bot` change counts
+  a quarter ([Ranking](../design/onboarding-loop.md#sweeps)). An extractor that
+  can show several projects in one picture is proposed once for all of them (a
+  monorepo's TypeScript packages are one `typescript-public-api` candidate,
+  listing them in `basis.packages`). One that reads one project or file at a
+  time is proposed once per project, and the sweep tries only the 5 of an
+  extractor's candidates whose files the most of the swept changes touched, a
   count from `git diff` alone; it lists the rest as not swept with their counts.
   `--all` sweeps every candidate. Use `-p ID` to narrow the sweep, and `--json`
   to print the `projections.sweep` document with `botChanges`, each change's
@@ -90,15 +80,28 @@ projections validate /tmp/services.extraction.json
   `unknown`), `changed`, `bots`, `versionOnly` and `failed` counts, `touched`
   for a capped extractor's candidates, and `notSwept` (each left-out candidate's
   `projection`, `extractor` and `touched` count); the text says `failed 13/20`.
-  While running, the sweep writes progress to standard error (one line per
-  change when stderr isn't a terminal). In a shallow clone, it notes how many
-  changes are missing from history and suggests `git fetch --unshallow`. On a
-  busy repository, where the last 100 changes may span only a few hours, pass
-  `--since` with a date (`2026-11-01`) or duration (`30d`, `2w`, `3m`) to sweep
-  `--last N` changes spaced evenly across all changes since then. The sweep
-  notes how many changes the window held. At the end, it prints how many
-  extractions failed and the first reason, exiting nonzero if all failed.
-  Projections that run repository code are skipped unless `--trust` is passed.
+  That document comes only once the sweep ends, which in a large repository can
+  take many minutes; `--json-lines` writes the sweep as JSON Lines while it runs
+  instead, each line flushed as soon as it's finished, so a stopped or killed
+  sweep leaves the lines for what it finished. A line is complete once it ends
+  in a newline; a sweep killed while writing a long line can leave it cut off
+  without one, so discard a last line that doesn't end in a newline. A sweep
+  whose reader goes away stops and fails. Each line has a `type`: `start` (the
+  `changes`, `botChanges`, `notSwept` and `notes`), `cell` (one projection on
+  one change), `projection` (a candidate once finished: at once when it can't
+  run, else after its last change, with its counts and `touched`; one that
+  stopped on timeouts comes as `timedOut` once the sweep ends) and finally
+  `summary` (the `--json` document). `--json` stays a single document so the
+  tools that read it keep working. While running, the sweep writes progress to
+  standard error (one line per change when stderr isn't a terminal). In a
+  shallow clone, it notes how many changes are missing from history and suggests
+  `git fetch --unshallow`. On a busy repository, where the last 100 changes may
+  span only a few hours, pass `--since` with a date (`2026-11-01`) or duration
+  (`30d`, `2w`, `3m`) to sweep `--last N` changes spaced evenly across all
+  changes since then. The sweep notes how many changes the window held. At the
+  end, it prints how many extractions failed and the first reason, exiting
+  nonzero if all failed. Projections that run repository code are skipped unless
+  `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID.json` (or `.projections/` if the repository uses it,
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)

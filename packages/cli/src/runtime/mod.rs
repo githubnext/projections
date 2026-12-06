@@ -2,6 +2,7 @@
 //! where it is cheapest and still trustworthy, and compares the results.
 
 mod batch;
+mod build_outputs;
 mod capture;
 mod compare;
 mod components;
@@ -12,6 +13,7 @@ mod document;
 mod entries;
 mod environment;
 mod extract;
+mod freshness;
 mod identity;
 mod install;
 mod own_files;
@@ -23,6 +25,7 @@ mod temporary;
 mod upstream;
 
 pub use batch::{DefinitionChoice, batch_document};
+pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
 pub use definitions::invalid_summary;

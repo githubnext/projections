@@ -368,7 +368,14 @@ function DiffCard({
           <DiLine key={key} line={line} top={top} lifetime={line.role === 'lifetime' ? unit.lifetime : undefined} />
         ))}
         {keyed(card.text.dependencies, line => line.pieces.map(piece => piece.text).join('')).map(([key, line]) => (
-          <DependencyLine key={key} dependencies={card.dependencies} pieces={line.pieces} y={top + line.y} emphasis={linkEmphasis} />
+          <DependencyLine
+            key={key}
+            dependencies={card.dependencies}
+            pieces={line.pieces}
+            y={top + line.y}
+            emphasis={linkEmphasis}
+            wrap={card.text.dependencies.length > 1}
+          />
         ))}
       </g>
     </g>

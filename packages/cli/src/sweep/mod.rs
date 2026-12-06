@@ -26,6 +26,7 @@ use std::{
 };
 
 pub mod bots;
+mod lines;
 mod log;
 mod reason;
 pub mod results;
@@ -37,6 +38,7 @@ mod titles;
 mod versions;
 mod window;
 
+pub use lines::{Lines, signalled};
 use log::{LOG_FORMAT, parse_log};
 pub use titles::{history_note, merge_title};
 

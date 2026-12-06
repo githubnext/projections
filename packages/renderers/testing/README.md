@@ -206,6 +206,17 @@ Build the bundle before the tests. The checks:
   pixel) and the SDK's even icons. Measured on painted HTML boxes centred within
   a pixel in their nearest painted ancestor up to 48 px across, with up to 16 px
   either side; a collapsed table rule counts half to each cell.
+- `text-breaks`: A line breaks only between words: after a space or one of
+  `, . _ / - :`, or before a capital that starts a word inside a camelCase name
+  (`order|Service`). A word longer than its line is cut with an ellipsis
+  instead. Read on each pair of lines of a value an SVG drawing wraps itself
+  (marked `data-projections-wrap`, the SDK's `wrapAttribute`), and on HTML
+  identifiers as the browser wraps them (the kit's `BreakableText` puts a break
+  opportunity where a line may break). Checked in the extraction or diff at full
+  and phone width, and at both ends of a progress mode.
+- `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
+  (`data-projections-kind-note`): the note gives way first, and a kind still too
+  long is cut at its end, never at its start. Checked where `text-breaks` is.
 - `link-routes`: Every link a renderer routes between cards (marked
   `data-projections-route`) goes around the cards in its way. When none can, the
   renderer draws the route that overlaps them least, marks it

@@ -26,6 +26,7 @@ domain schemas an extraction's `schema` field selects.
 | [CLI prepare](cli-prepare.md) | `https://schemas.projections.githubnext.com/cli/prepare/v0.json` | The environment's prepare steps, run in the working tree or a commit's workspace (`projections prepare --json`). |
 | [CLI pull request review](cli-pull-request.md) | `https://schemas.projections.githubnext.com/cli/pull-request/v0.json` | A pull request reviewed without running its code, with the base's definitions (`projections pr --json`). |
 | [CLI viewer screenshot](cli-screenshot.md) | `https://schemas.projections.githubnext.com/cli/screenshot/v0.json` | The PNG `projections view screenshot --json` wrote, and what it shows. |
+| [CLI sweep line](cli-sweep-line.md) | `https://schemas.projections.githubnext.com/cli/sweep-line/v0.json` | One line of a streamed sweep (`projections explore --sweep --json-lines`). |
 | [CLI sweep](cli-sweep.md) | `https://schemas.projections.githubnext.com/cli/sweep/v0.json` | Each candidate and adopted projection tried on recent changes (`projections explore --sweep --json`). |
 | [CLI validation](cli-validation.md) | `https://schemas.projections.githubnext.com/cli/validation/v0.json` | A valid saved extraction, comparison or scenarios document (`projections validate --json`). |
 | [CLI viewer](cli-view.md) | `https://schemas.projections.githubnext.com/cli/view/v0.json` | What the viewer shows and what the person selected (`projections view show\|current\|refresh --json`). |

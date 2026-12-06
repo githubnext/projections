@@ -12,6 +12,7 @@ import {dashChecks} from './dashes.js'
 import {edgeChecks} from './edges.js'
 import {labelChecks} from './labels.js'
 import {craftChecks} from './craft.js'
+import {textChecks} from './text.js'
 
 /** The comparison modes a renderer declared, in preference order (the SDK's default when it declares none). */
 export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly ComparisonMode[] {
@@ -28,6 +29,7 @@ const run: Checks = {
   ...dashChecks,
   ...edgeChecks,
   ...labelChecks,
+  ...textChecks,
   ...craftChecks,
 }
 

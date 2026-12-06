@@ -45,7 +45,7 @@ pub use results::Results;
 pub use reuse::Swept;
 pub use run::run;
 pub use timeouts::{keep_row, warn_timed_out};
-pub use window::{Window, shallow_window_note, since, spread, window_note};
+pub use window::{Window, shallow_note, shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
 pub const DEFAULT_LAST: usize = 20;
@@ -125,28 +125,6 @@ pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&Window>
     let count = last.to_string();
     let args = ["log", "-z", "--first-parent", "--max-count", &count, LOG_FORMAT, "HEAD"];
     Ok(parse_log(runner, root, &runner.git_text(root, &args)?))
-}
-
-/// Why fewer than `last` changes were found, when it is because the clone is
-/// shallow: its history stops before them.
-pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> Option<String> {
-    let last = last.clamp(1, MAX_LAST);
-    if found >= last {
-        return None;
-    }
-    let shallow = runner.git_text(root, &["rev-parse", "--is-shallow-repository"]).ok()?;
-    (shallow == "true").then(|| {
-        if found == 0 {
-            "This is a shallow clone (--depth), so it has no history to sweep. \
-             Fetch the history with `git fetch --unshallow`, then sweep again"
-                .to_owned()
-        } else {
-            format!(
-                "This is a shallow clone (--depth), so only {found} of the last {last} changes could be swept. \
-                 Fetch the full history with `git fetch --unshallow` to sweep them all"
-            )
-        }
-    })
 }
 
 /// The projections a sweep tries by default: in a repository that defines its

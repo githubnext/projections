@@ -144,6 +144,28 @@ pub fn window_note(since: &Window, pool: &super::sample::Pool, last: usize) -> S
     }
 }
 
+/// Why fewer than `last` changes were found, when it is because the clone is
+/// shallow: its history stops before them.
+pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> Option<String> {
+    let last = last.clamp(1, MAX_LAST);
+    if found >= last {
+        return None;
+    }
+    let shallow = runner.git_text(root, &["rev-parse", "--is-shallow-repository"]).ok()?;
+    (shallow == "true").then(|| {
+        if found == 0 {
+            "This is a shallow clone (--depth), so it has no history to sweep. \
+             Fetch the history with `git fetch --unshallow`, then sweep again"
+                .to_owned()
+        } else {
+            format!(
+                "This is a shallow clone (--depth), so only {found} of the last {last} changes could be swept. \
+                 Fetch the full history with `git fetch --unshallow` to sweep them all"
+            )
+        }
+    })
+}
+
 /// A shallow clone's history stops early, so a window may reach past it: what to do about it.
 pub fn shallow_window_note(runner: &Runner, root: &Path) -> Option<String> {
     let shallow = runner.git_text(root, &["rev-parse", "--is-shallow-repository"]).ok()?;

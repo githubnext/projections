@@ -28,10 +28,15 @@ test('the changes-shown probe finds the old and new values an item shows, and on
       <div data-entity-id="fixture-member">list <span data-entity-id="fixture-step" data-projections-changed-value="">+ cache</span></div>
       <div data-entity-id="fixture-remote">remote</div>
       <p data-projections-changed-value='["fixture-remote"]'>1.2 → 1.3</p>
+      <div data-entity-id="fixture-card">card <span data-projections-changed-value='["fixture-edge"]'>~> 1.2 → ~> 1.4</span></div>
+      <div data-entity-id="fixture-root" data-projections-changed-value="">30 → 60</div>
+      <div data-entity-id="fixture-said">said <ins style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">60</ins></div>
       <div data-entity-id="fixture-bare" style="width:20px;height:20px;border:1px solid"></div>`
     body.prepend(fixture)
   })
-  const ids = ['marked', 'values', 'hidden', 'outer', 'inner', 'member', 'remote', 'bare'].map(name => `fixture-${name}`)
+  const ids = ['marked', 'values', 'hidden', 'outer', 'inner', 'member', 'remote', 'bare', 'card', 'edge', 'root', 'said'].map(
+    name => `fixture-${name}`,
+  )
   const found = new Map((await stage.measure<Shown[]>('changedValues', ids)).map(item => [item.id.slice('fixture-'.length), item]))
   expect(found.get('marked')).toMatchObject({drawn: true, shown: false})
   expect(found.get('values')).toMatchObject({drawn: true, shown: true})
@@ -41,6 +46,11 @@ test('the changes-shown probe finds the old and new values an item shows, and on
   expect(found.get('inner')).toMatchObject({drawn: true, shown: true})
   expect(found.get('member')).toMatchObject({drawn: true, shown: true})
   expect(found.get('remote')).toMatchObject({drawn: true, shown: true})
+  // A part naming other items shows theirs, not its card's; an item marked itself shows its own; hidden text shows none.
+  expect(found.get('card')).toMatchObject({drawn: true, shown: false})
+  expect(found.get('edge')).toMatchObject({shown: true})
+  expect(found.get('root')).toMatchObject({drawn: true, shown: true})
+  expect(found.get('said')).toMatchObject({drawn: true, shown: false})
   // A bare mark has no room for values: it isn't drawn as far as the check is concerned.
   expect(found.get('bare')).toMatchObject({drawn: false, shown: false})
 })

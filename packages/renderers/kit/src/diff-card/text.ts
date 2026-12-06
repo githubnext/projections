@@ -7,7 +7,7 @@ import {cardFooterHeight, cardHeight} from '../layout.js'
 import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
 import type {FieldLine} from '../diff/lines.js'
-import {markOf} from './of.js'
+import {markOf, shownFields} from './of.js'
 
 interface Label {
   text: string
@@ -52,8 +52,8 @@ function naturalWidth(input: DiffCardInput, kind: KindLine | undefined, labels: 
   const labelRow = Math.max(...labels.map(label => label.text.length * (input.prose ? cardTextMetrics.labelAdvance * scale : mono)))
   const fieldRow = Math.max(
     0,
-    ...(input.fields ?? [])
-      .slice(0, m.fieldLineLimit)
+    ...shownFields(input.fields ?? [], m.fieldLineLimit)
+      .flatMap(entry => ('field' in entry ? [entry.field] : []))
       .flatMap(field => [
         field.key.length * (field.prose || field.summary ? prose : mono),
         field.members
@@ -107,7 +107,9 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   const repeats = (field: FieldLine) =>
     field.of !== undefined && kind?.changed === true && field.before === kind.details[0] && field.after === kind.details[1]
   const fields = (input.fields ?? []).filter(field => !repeats(field))
-  const detailOf = (input.fields ?? []).filter(repeats).flatMap(field => field.of ?? [])
+  // The detail then shows the card's own change and the relationships': it names them all.
+  const repeated = (input.fields ?? []).filter(repeats).flatMap(field => field.of ?? [])
+  const detailOf = repeated.length ? [entity.id, ...repeated] : []
   if (kind) {
     const start = card.lines.length
     writeKindLine(card, kind)

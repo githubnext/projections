@@ -101,6 +101,16 @@ test("a relationship's change that the card's detail already shows marks the det
   assert.equal(card.lines.filter(line => line.className === 'node-field-key').length, 0)
   assert.deepEqual(
     card.lines.filter(line => line.className === 'node-detail').map(line => line.of),
-    [['web->react']],
+    [['react', 'web->react']],
+    'the detail shows the change of the card and of the relationship',
   )
+})
+
+test('two values differing inside one long word are excerpted where they differ', () => {
+  const before = `https://packages.example.com/${'a'.repeat(60)}1`
+  const after = `https://packages.example.com/${'a'.repeat(60)}2`
+  const [was, now] = cutChange(before, after, 48)
+  assert.notEqual(was, now)
+  assert.ok(was.length <= 48 && now.length <= 48)
+  assert.ok(was.endsWith('1') && now.endsWith('2'))
 })

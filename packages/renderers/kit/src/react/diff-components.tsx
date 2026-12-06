@@ -211,6 +211,9 @@ export function SvgValueChange({
   if (pane) {
     return (
       <text x={x} y={y} textAnchor={anchor} className={`pk-svg-value-change${className ? ` ${className}` : ''}`} {...rest}>
+        {(pane === 'before' ? before !== wholeBefore : after !== wholeAfter) && (
+          <title>{pane === 'before' ? wholeBefore : wholeAfter}</title>
+        )}
         <tspan className="pk-svg-own" data-change-hue="modified">
           {pane === 'before' ? before : after}
         </tspan>

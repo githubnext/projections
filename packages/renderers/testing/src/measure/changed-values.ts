@@ -1,6 +1,6 @@
 // Which drawn items show what changed in them (probe call `changedValues`): a visible part of their own that shows a
 // changed value or member.
-import {visible, visuallyHidden} from './paint.js'
+import {paintOf, visible, visuallyHidden} from './paint.js'
 
 // The SDK's `changedValueAttribute`, spelled out: the probe imports nothing from the SDK's presentation module.
 const changedValueAttribute = 'data-projections-changed-value'
@@ -14,6 +14,15 @@ function hiddenWithin(part: Element, unit: Element): boolean {
     if (visuallyHidden(node, getComputedStyle(node))) return true
   }
   return false
+}
+
+/** Whether `part` shows text: visible text of its own, not only what it says to assistive technology or in a title. */
+const shows = (part: Element) => paintOf(part).text.trim() !== ''
+
+/** Whether a part shows its item's change: it names no items, or names the item, which shows what it presents too. */
+function names(part: Element, unit: Element): boolean {
+  const ids = idsOf(part.getAttribute(changedValueAttribute))
+  return ids.length === 0 || ids.includes(unit.getAttribute('data-entity-id') ?? '')
 }
 
 /** Whether `part` belongs to `unit`: no item is drawn between them, or the part is a marked item of its own in it. */
@@ -42,8 +51,9 @@ function aliasesOf(element: Element): string[] {
  * `data-entity-aliases`, with some text of its own, its name or a title: a bare mark has no room for values, and an
  * aggregate presenting several, such as a fold, shows none of their changes) and whether one of those elements shows
  * what changed: a visible part of its own (not of an item drawn inside it, unless that item is itself marked, as a
- * member its list gained or lost) marked `data-projections-changed-value`, or a `<del>` or `<ins>`, with visible text;
- * or a visible part anywhere whose mark names it (`changedValueOf`).
+ * member its list gained or lost), or the element itself, marked `data-projections-changed-value` with no IDs, or a
+ * `<del>` or `<ins>`, with visible text; or a visible part anywhere whose mark names it (`changedValueOf`), which shows
+ * only the items it names.
  */
 export function changedValues(ids: readonly string[]): {id: string; drawn: boolean; shown: boolean}[] {
   const wanted = new Set(ids)
@@ -56,14 +66,21 @@ export function changedValues(ids: readonly string[]): {id: string; drawn: boole
     const presents = [unit.getAttribute('data-entity-id') ?? '', ...(aliases.length === 1 ? aliases : [])].filter(id => wanted.has(id))
     if (!presents.length) continue
     for (const id of presents) drawn.add(id)
-    const own = [...unit.querySelectorAll(changedParts)].some(
-      part => ownPart(part, unit) && visible(part) && !hiddenWithin(part, unit) && part.textContent.trim() !== '',
+    // Its own parts, itself included, that show its change: a mark naming other items shows theirs instead.
+    const own = [unit, ...unit.querySelectorAll(changedParts)].some(
+      part =>
+        part.matches(changedParts) &&
+        names(part, unit) &&
+        (part === unit || ownPart(part, unit)) &&
+        visible(part) &&
+        !hiddenWithin(part, unit) &&
+        shows(part),
     )
     if (own) for (const id of presents) shown.add(id)
   }
   // Parts that name the items whose change they show, wherever they are drawn.
   for (const part of document.querySelectorAll(`[${changedValueAttribute}]:not([${changedValueAttribute}=""])`)) {
-    if (!visible(part) || hiddenWithin(part, document.body) || part.textContent.trim() === '') continue
+    if (!visible(part) || hiddenWithin(part, document.body) || !shows(part)) continue
     for (const id of idsOf(part.getAttribute(changedValueAttribute))) shown.add(id)
   }
   return ids.map(id => ({id, drawn: drawn.has(id), shown: shown.has(id)}))

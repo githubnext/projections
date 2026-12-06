@@ -12,12 +12,32 @@ function same(a: unknown, b: unknown): boolean {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => same(a[key], b[key]))
 }
 
+/** A key as a JSON pointer writes it. */
+const pointer = (key: string) => key.replaceAll('~', '~0').replaceAll('/', '~1')
+
+/**
+ * The JSON pointers at which two values differ, down to the leaves: objects by key and arrays of one length by index;
+ * anything else, or arrays whose length changed, at `path` itself.
+ */
+function differences(a: unknown, b: unknown, path: string): string[] {
+  if (same(a, b)) return []
+  const lists = Array.isArray(a) && Array.isArray(b) && a.length === b.length
+  const records = isObject(a) && isObject(b) && !Array.isArray(a) && !Array.isArray(b)
+  if (!lists && !records) return [path]
+  const entries = (value: unknown) => new Map(Object.entries(isObject(value) ? value : {}))
+  const [left, right] = [entries(a), entries(b)]
+  return [...new Set([...left.keys(), ...right.keys()])].flatMap(key =>
+    differences(left.get(key), right.get(key), `${path}/${pointer(key)}`),
+  )
+}
+
 /** What a person reads of an item: its label, its kind and its data. */
 type Read = Pick<Entity, 'label' | 'kind' | 'data'> | Pick<Relationship, 'label' | 'kind' | 'data'>
 
 /**
  * What a person reads that a modified item changed, between its one Before and one After: its label, its kind and each
- * `data` field whose difference isn't wholly within tolerance (`varied`), by name. Empty when only what no one reads
+ * `data` field with a difference beyond its tolerance (a leaf that differs at a path `varied` doesn't call within), by
+ * name. Empty when only what no one reads
  * changed, such as where in its file it sits.
  */
 export function readChanges(change: Comparison['changes'][number], before: Extraction, after: Extraction): string[] {
@@ -28,15 +48,13 @@ export function readChanges(change: Comparison['changes'][number], before: Extra
   const was = find(before, change.before[0]),
     now = find(after, change.after[0])
   if (!was || !now) return []
-  const within = (key: string) => {
-    const varied = (change.varied ?? []).filter(item => item.path === `/data/${key}` || item.path.startsWith(`/data/${key}/`))
-    return varied.length > 0 && varied.every(item => item.within)
-  }
+  // The concrete paths whose difference is within tolerance: a field changed beyond them is still a change.
+  const tolerated = new Set((change.varied ?? []).filter(item => item.within).map(item => item.path))
   const keys = [...new Set([...Object.keys(was.data ?? {}), ...Object.keys(now.data ?? {})])].toSorted()
   return [
     ...(was.label !== now.label ? ['label'] : []),
     ...(was.kind !== now.kind ? ['kind'] : []),
-    ...keys.filter(key => !same(was.data?.[key], now.data?.[key]) && !within(key)),
+    ...keys.filter(key => differences(was.data?.[key], now.data?.[key], `/data/${pointer(key)}`).some(path => !tolerated.has(path))),
   ]
 }
 

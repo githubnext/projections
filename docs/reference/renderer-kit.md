@@ -1011,7 +1011,8 @@ cutChange(before: string, after: string, limit: number): [string, string]
 A changed value's two sides in at most `limit` characters each, cut as `cutAtBreak` cuts them. When what they share
 at their start would push where they differ out of sight, both start at the word they first differ in, after an
 ellipsis: `create-issue max 1, only bug, documentation` and the same with `, priority` read `…documentation` and
-`…documentation, priority`.
+`…documentation, priority`. Where a word longer than the room still hides the difference, each is an excerpt around
+it instead.
 
 ### `cutText`
 
@@ -1058,7 +1059,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `after` | `"after"?: Entity \| undefined` | The entity in the After revision; its kind is drawn, else Before's, and a changed label shows both. |
 | `before` | `"before"?: Entity \| undefined` | The entity in the Before revision; at least one of `before` and `after` must be given. |
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
-| `fields` | `"fields"?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. |
+| `fields` | `"fields"?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. |
 | `icon` | `"icon"?: false \| true \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `"kind"?: undefined \| { "identifier"?: false \| true; "note"?: string; "text": string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `prose` | `"prose"?: false \| true` | The label is human language, drawn in sans. |

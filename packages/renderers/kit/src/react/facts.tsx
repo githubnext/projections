@@ -230,6 +230,7 @@ export function ValueList({
                 type="button"
                 className={id === selectedId ? 'pk-value-select pk-part selected' : 'pk-value-select pk-part'}
                 data-entity-id={id}
+                {...memberMark(change, pane)}
                 aria-pressed={id === selectedId}
                 onClick={event => {
                   event.stopPropagation()
@@ -240,7 +241,9 @@ export function ValueList({
               </button>
             ) : id !== undefined && onSelect ? (
               // Not selectable here, still the item the host's filter and annotations find.
-              <span data-entity-id={id}>{value}</span>
+              <span data-entity-id={id} {...memberMark(change, pane)}>
+                {value}
+              </span>
             ) : (
               value
             )}

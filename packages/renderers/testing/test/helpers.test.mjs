@@ -1009,13 +1009,23 @@ test('changes-shown fails a modified item drawn without what changed, and passes
     before: {
       protocolVersion: 0,
       schema: 'graph/v0',
-      entities: [entity('test', {timeout: 30}), entity('lint', {line: 4}), entity('pinned', {version: '1.2'})],
+      entities: [
+        entity('test', {timeout: 30}),
+        entity('lint', {line: 4}),
+        entity('pinned', {version: '1.2'}),
+        entity('timed', {metrics: {duration: 10, count: 1}}),
+      ],
       relationships: [],
     },
     after: {
       protocolVersion: 0,
       schema: 'graph/v0',
-      entities: [entity('test', {timeout: 60}), entity('lint', {line: 9}), entity('pinned', {version: '1.3'})],
+      entities: [
+        entity('test', {timeout: 60}),
+        entity('lint', {line: 9}),
+        entity('pinned', {version: '1.3'}),
+        entity('timed', {metrics: {duration: 11, count: 2}}),
+      ],
       relationships: [],
     },
     comparison: {
@@ -1025,8 +1035,10 @@ test('changes-shown fails a modified item drawn without what changed, and passes
         // A difference within its tolerance isn't a change a person reads.
         {...modified('lint'), varied: [{path: '/data/line', within: true}]},
         modified('pinned'),
+        // A tolerated leaf doesn't excuse another that changed beyond it.
+        {...modified('timed'), varied: [{path: '/data/metrics/duration', within: true}]},
       ],
-      steps: [{changes: ['test', 'lint', 'pinned']}],
+      steps: [{changes: ['test', 'lint', 'pinned', 'timed']}],
     },
   }
   const asked = []
@@ -1043,12 +1055,13 @@ test('changes-shown fails a modified item drawn without what changed, and passes
   })
   const [failing] = await runChecks(shownDriver([]), changes, {checks: ['changes-shown']})
   assert.equal(failing.status, 'fail')
-  assert.deepEqual(asked[0], ['test', 'pinned'], 'only what a person reads changed')
+  assert.deepEqual(asked[0], ['test', 'pinned', 'timed'], 'only what a person reads changed')
   // The undrawn item is diff-changes' to report.
   assert.deepEqual(failing.details, [
     'The modified item "test" doesn\'t show what changed (timeout): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
+    'The modified item "timed" doesn\'t show what changed (metrics): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
   ])
-  const [passing] = await runChecks(shownDriver(['test']), changes, {checks: ['changes-shown']})
+  const [passing] = await runChecks(shownDriver(['test', 'timed']), changes, {checks: ['changes-shown']})
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
   assert.equal(skipped.status, 'skip')

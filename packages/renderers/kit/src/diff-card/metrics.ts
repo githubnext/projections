@@ -75,7 +75,7 @@ export interface DiffCardInput {
   detail?: ((entity: Entity) => string | undefined) | undefined
   /** The label is human language, drawn in sans. */
   prose?: boolean
-  /** Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit`. */
+  /** Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. */
   fields?: readonly FieldLine[] | undefined
   /** The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. */
   status?: readonly StatusPart[] | undefined

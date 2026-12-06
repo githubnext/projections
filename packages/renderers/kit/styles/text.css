@@ -80,6 +80,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: top;
+  /* Its own line starts at its start: a hanging indent around it (a signature's) would pull its first letters out of sight. */
+  text-indent: 0;
 }
 /*
  * Inline code in prose (kit `Prose`): it breaks only between its words (`BreakableText`), never inside one, whatever

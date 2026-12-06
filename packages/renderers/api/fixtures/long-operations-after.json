@@ -1,0 +1,163 @@
+{
+ "protocolVersion": 0,
+ "schema": "api/v0",
+ "entities": [
+  {
+   "id": "operation:GET /api/catalog/widgets/",
+   "kind": "operation",
+   "label": "GET /api/catalog/widgets/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/widgets/",
+    "signature": "catalog_widgets_list(filters {archived, brief, category, category_id, created, created_by_request, description, fields, id, is_shared, label, last_updated, limit, modified_by_request, name, offset, omit, ordering, owner, owner_group, owner_group_id, owner_id, q, region, region_id, required, slug, start, status, tag, tag_id, type, updated_by_request, visible, weight} (175 with lookups)) \u2192 200: PaginatedWidgetList",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/widgets/{id}/",
+   "kind": "operation",
+   "label": "GET /api/catalog/widgets/{id}/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/widgets/{id}/",
+    "signature": "catalog_widgets_retrieve(id: integer<int64>, filters {brief, fields, omit} (3 with lookups)) \u2192 200: Widget",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/gadgets/",
+   "kind": "operation",
+   "label": "GET /api/catalog/gadgets/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/gadgets/",
+    "signature": "catalog_gadgets_list(filters {archived, brief, category, category_id, created, created_by_request, description, fields, id, is_shared, label, last_updated, limit, modified_by_request, name, offset, omit, ordering, owner, owner_group, owner_group_id, owner_id, q, region, region_id, required, slug, start, status, tag, tag_id, type, updated_by_request, weight} (171 with lookups)) \u2192 200: PaginatedGadgetList",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/gadgets/{id}/",
+   "kind": "operation",
+   "label": "GET /api/catalog/gadgets/{id}/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/gadgets/{id}/",
+    "signature": "catalog_gadgets_retrieve(id: integer<int64>, filters {brief, fields, omit} (3 with lookups)) \u2192 200: Gadget",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/sprockets/",
+   "kind": "operation",
+   "label": "GET /api/catalog/sprockets/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/sprockets/",
+    "signature": "catalog_sprockets_list(filters {archived, brief, category, category_id, created, created_by_request, description, fields, id, is_shared, label, last_updated, limit, modified_by_request, name, offset, omit, ordering, owner, owner_group, owner_group_id, owner_id, q, region, region_id, required, slug, start, status, tag, tag_id, type, updated_by_request, visible, weight} (177 with lookups)) \u2192 200: PaginatedSprocketList",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/sprockets/{id}/",
+   "kind": "operation",
+   "label": "GET /api/catalog/sprockets/{id}/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/sprockets/{id}/",
+    "signature": "catalog_sprockets_retrieve(id: integer<int64>, filters {brief, fields, omit} (3 with lookups)) \u2192 200: Sprocket",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/fixtures/",
+   "kind": "operation",
+   "label": "GET /api/catalog/fixtures/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/fixtures/",
+    "signature": "catalog_fixtures_list(filters {archived, brief, category, category_id, created, created_by_request, description, fields, id, is_shared, label, last_updated, limit, modified_by_request, name, offset, omit, ordering, owner, owner_group, owner_group_id, owner_id, q, region, region_id, required, slug, start, status, tag, tag_id, type, updated_by_request, weight} (173 with lookups)) \u2192 200: PaginatedFixtureList",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/fixtures/{id}/",
+   "kind": "operation",
+   "label": "GET /api/catalog/fixtures/{id}/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/fixtures/{id}/",
+    "signature": "catalog_fixtures_retrieve(id: integer<int64>, filters {brief, fields, omit} (3 with lookups)) \u2192 200: Fixture",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/gauges/",
+   "kind": "operation",
+   "label": "GET /api/catalog/gauges/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/gauges/",
+    "signature": "catalog_gauges_list(filters {archived, brief, category, category_id, created, created_by_request, description, fields, id, is_shared, label, last_updated, limit, modified_by_request, name, offset, omit, ordering, owner, owner_group, owner_group_id, owner_id, q, region, region_id, required, slug, start, status, tag, tag_id, type, updated_by_request, visible, weight} (179 with lookups)) \u2192 200: PaginatedGaugeList",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/gauges/{id}/",
+   "kind": "operation",
+   "label": "GET /api/catalog/gauges/{id}/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/gauges/{id}/",
+    "signature": "catalog_gauges_retrieve(id: integer<int64>, filters {brief, fields, omit} (3 with lookups)) \u2192 200: Gauge",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/levers/",
+   "kind": "operation",
+   "label": "GET /api/catalog/levers/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/levers/",
+    "signature": "catalog_levers_list(filters {archived, brief, category, category_id, created, created_by_request, description, fields, id, is_shared, label, last_updated, limit, modified_by_request, name, offset, omit, ordering, owner, owner_group, owner_group_id, owner_id, q, region, region_id, required, slug, start, status, tag, tag_id, type, updated_by_request, weight} (175 with lookups)) \u2192 200: PaginatedLeverList",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  {
+   "id": "operation:GET /api/catalog/levers/{id}/",
+   "kind": "operation",
+   "label": "GET /api/catalog/levers/{id}/",
+   "data": {
+    "method": "GET",
+    "path": "/api/catalog/levers/{id}/",
+    "signature": "catalog_levers_retrieve(id: integer<int64>, filters {brief, fields, omit} (3 with lookups)) \u2192 200: Lever",
+    "tags": [
+     "catalog"
+    ]
+   }
+  }
+ ],
+ "relationships": []
+}

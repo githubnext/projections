@@ -40,6 +40,19 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("manifest").and_then(Value::as_str) == Some("dump-package")
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if !requires_trust(inputs) {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "swiftPath",
+        "swift",
+        "install Swift (https://www.swift.org/install/)",
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let definition = cx.definition();
     let root = repository_path(input(definition, "root", Some("."))?)?;

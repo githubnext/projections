@@ -2216,6 +2216,73 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     assert_eq!(moved, 2, "{messages:?}");
 }
 
+#[cfg(unix)]
+#[test]
+fn doctor_and_explore_report_a_program_an_extractor_runs_that_isnt_on_path() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("infra")).unwrap();
+    fs::write(root.join("infra/providers.tf"), "provider \"aws\" {\n  region = \"us-east-1\"\n}\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    succeed(cli(root, &["adopt", "terraform-infrastructure", "--bookmarks", "0"]));
+    // Only git on PATH.
+    let bin = tempfile::tempdir().unwrap();
+    let found = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    std::os::unix::fs::symlink(found.trim(), bin.path().join("git")).unwrap();
+    let run = |args: &[&str]| -> (Value, String) {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PATH", bin.path())
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        (serde_json::from_str(&text).unwrap_or(Value::Null), text)
+    };
+    let missing = "terraform isn't on PATH, and terraform-infrastructure runs it: install Terraform";
+
+    let (doctor, _) = run(&["doctor", "--json", "-p", "terraform-infrastructure"]);
+    assert_eq!(doctor["ok"], false, "{doctor}");
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let said: Vec<&Value> = items
+        .iter()
+        .filter(|item| item["message"].as_str().is_some_and(|message| message.contains(missing)))
+        .collect();
+    assert_eq!(said.len(), 1, "said once: {items:?}");
+    assert_eq!(said[0]["status"], "fail");
+    assert_eq!(said[0]["title"], "Extractor tools");
+    let (_, text) = run(&["doctor", "-p", "terraform-infrastructure"]);
+    assert!(text.contains("Something this checkout needs is missing"), "{text}");
+
+    let (listed, _) = run(&["explore", "--list", "--json"]);
+    let proposal = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "terraform-infrastructure")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(proposal["definition"]["inputs"]["directory"], "infra", "{proposal}");
+    let needs = proposal["needs"].as_array().unwrap();
+    assert!(
+        needs
+            .iter()
+            .any(|need| need["kind"] == "install" && need["message"].as_str().unwrap().contains(missing)),
+        "{needs:?}"
+    );
+
+    // With a terraform on PATH, neither says it.
+    let terraform = bin.path().join("terraform");
+    fs::write(&terraform, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&terraform, fs::Permissions::from_mode(0o755)).unwrap();
+    let (doctor, _) = run(&["doctor", "--json", "-p", "terraform-infrastructure"]);
+    assert!(!doctor.to_string().contains("terraform isn't on PATH"), "{doctor}");
+    let (listed, _) = run(&["explore", "--list", "--json"]);
+    assert!(!listed.to_string().contains("terraform isn't on PATH"), "{listed}");
+}
+
 #[test]
 fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
     let repo = repository(None);

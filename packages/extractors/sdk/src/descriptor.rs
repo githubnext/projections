@@ -97,3 +97,41 @@ pub struct Descriptor {
     /// so `projections explore` can propose it. Empty: never proposed.
     pub detects: &'static [&'static str],
 }
+
+/// A program a built-in extractor runs, which Projections never installs: `projections doctor` and
+/// `projections explore` say when it isn't there, before an extraction fails to start it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Program {
+    /// What the extractor runs: a name it finds on `PATH`, or a path from the project.
+    pub program: String,
+    /// How to install it, in a clause: `install Terraform (https://…)`.
+    pub install: &'static str,
+    /// The input that names another program instead, if any (`terraformPath`).
+    pub input: Option<&'static str>,
+    /// A variable naming a directory whose `bin` holds the program, which the extractor runs
+    /// instead of the one on `PATH` when its definition grants the variable (`JAVA_HOME`).
+    pub home: Option<&'static str>,
+}
+
+impl Program {
+    /// `program`, or the one `inputs` names in `input` when it names one: installed as `install` says.
+    pub fn named(inputs: &Value, input: &'static str, program: &str, install: &'static str) -> Self {
+        let program = inputs.get(input).and_then(Value::as_str).unwrap_or(program);
+        Self {
+            program: program.to_owned(),
+            install,
+            input: Some(input),
+            home: None,
+        }
+    }
+
+    /// `program`, which no input names: installed as `install` says.
+    pub fn fixed(program: &str, install: &'static str) -> Self {
+        Self {
+            program: program.to_owned(),
+            install,
+            input: None,
+            home: None,
+        }
+    }
+}

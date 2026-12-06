@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 pub(crate) mod dotnet;
 mod needs;
 mod paths;
+pub(crate) mod programs;
 pub(crate) mod toolchains;
 
 fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
@@ -63,6 +64,11 @@ fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Va
         toolchains::granted(definition, variable),
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(
+        programs::missing(&project, definition, variable)
+            .into_iter()
+            .map(|message| item("fail", "Extractor tools", message)),
+    );
     if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
         items.push(custom_renderer(root, definition, bundle));
         if let Some(message) = renderer_package(root, definition) {

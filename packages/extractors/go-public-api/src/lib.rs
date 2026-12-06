@@ -42,6 +42,16 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     true
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "goPath",
+        "go",
+        "install Go (https://go.dev/doc/install)",
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let d = cx.definition();
     let module = module(d)?;

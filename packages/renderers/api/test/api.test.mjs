@@ -680,6 +680,30 @@ test('declarations are drawn in sections by the kind of their outermost containe
   )
 })
 
+test('a section is titled by everything it holds, not only what Breaking only leaves of it', async () => {
+  const settable = api([
+    declaration('type:Card', 'class Card', 'class'),
+    declaration('property:Card.Number', 'string Number { get; set; }', 'property'),
+  ])
+  const readOnly = api([
+    declaration('type:Card', 'class Card', 'class'),
+    declaration('property:Card.Number', 'string Number { get; }', 'property'),
+  ])
+  const metadata = {
+    compatibility: {
+      ...compatibility,
+      counts: {breaking: 1, additive: 0, compatible: 0, unknown: 0},
+      changes: {'property:Card.Number': {level: 'breaking', reason: 'The setter was removed', findings: []}},
+      notices: [],
+    },
+  }
+  const model = await comparison(settable, readOnly)
+  const markup = render({...props(model, {diff: true}), controls: {breakingOnly: true}, init: {mode: 'comparison', comparison: {metadata}}})
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['property:Card.Number'])
+  assert.match(markup, /<span class="pk-group-label[^"]*"[^>]*>Declarations<\/span>/u)
+  assert.doesNotMatch(markup, />Components</u)
+})
+
 test("a row's section is its shown revision's, looked up by its entity's ID", () => {
   const contains = (from, to) => ({id: `contains:${from}:${to}`, kind: 'contains', from, to})
   const operation = declaration('operation:get', 'get()', 'operation')

@@ -1,5 +1,5 @@
 use crate::constants::Constants;
-use crate::model::{AppHost, evaluate, join};
+use crate::model::{AppHost, evaluate, evaluate_with, join};
 use crate::{declares_app_host, msbuild, project_references};
 use serde_json::json;
 
@@ -475,4 +475,100 @@ fn test_projects_are_recognized_by_their_project_files_and_directories() {
     ] {
         assert!(!msbuild::in_test_directory(file), "{file}");
     }
+}
+
+#[test]
+fn helpers_in_other_files_are_read_in_their_own_scope() {
+    let helpers = r#"
+        namespace Shop.AppHost.Resources;
+
+        public static class Backend
+        {
+            private const string Cache = "backend";
+            private const string Bus = "bus";
+
+            public static IResourceBuilder<RedisResource> AddBackend(this IDistributedApplicationBuilder builder, string name = Cache)
+                => builder.AddRedis(name);
+
+            public static IResourceBuilder<RabbitMQServerResource> AddBus(this IDistributedApplicationBuilder builder)
+                => builder.AddRabbitMQ(Bus);
+
+            extension<T>(IResourceBuilder<T> resource) where T : IResourceWithEnvironment
+            {
+                public IResourceBuilder<T> WithBus(IResourceBuilder<RabbitMQServerResource> bus) => resource.WithReference(bus);
+            }
+        }
+    "#;
+    let source = r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        // The caller's variables aren't the helper's.
+        var Cache = "frontend";
+        var Bus = "not-the-bus";
+        var bus = builder.AddBus();
+        builder.AddBackend();
+        builder.AddProject<Projects.Shop_Api>("api").WithBus(bus);
+    "#;
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.AppHost/Resources/Backend.cs", helpers)]),
+        ..AppHost::default()
+    };
+    let others = [("src/Shop.AppHost/Resources/Backend.cs".to_owned(), helpers.to_owned())];
+    evaluate_with(&mut app, "src/Shop.AppHost/AppHost.cs", source, &others);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "backend", "bus"]);
+    assert_eq!(app.resources["backend"].file, "src/Shop.AppHost/Resources/Backend.cs");
+    // A generic extension block's members extend its receiver.
+    assert_eq!(edges(&app, "references"), [pair("api", "bus")]);
+    assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}
+
+#[test]
+fn this_calls_and_variables_named_like_types() {
+    let shared = "namespace Shop.Shared { public static class Services { public const string Cache = \"cache\"; } }";
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.Shared/Services.cs", shared)]),
+        ..AppHost::default()
+    };
+    evaluate(
+        &mut app,
+        "src/Shop.AppHost/Fixture.cs",
+        r#"
+        public class Fixture
+        {
+            public void Initialize()
+            {
+                var builder = DistributedApplication.CreateBuilder();
+                builder.AddRedis(Services.Cache);
+                if (Publish())
+                {
+                    this.Optional(builder);
+                }
+                // A variable hides the type its name shares: its `Cache` is computed.
+                var Services = GetRuntimeNames();
+                builder.AddRedis(Services.Cache);
+            }
+
+            private void Optional(IDistributedApplicationBuilder builder)
+            {
+                var other = DistributedApplication.CreateBuilder();
+                builder.AddContainer("optional", "shop/optional");
+            }
+        }
+        "#,
+    );
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["cache", "optional"]);
+    assert!(app.resources["optional"].conditional);
+    assert_eq!(app.unresolved.len(), 1, "{:?}", app.unresolved);
+    assert!(app.unresolved[0].message.contains("`Services.Cache`"), "{:?}", app.unresolved);
+}
+
+#[test]
+fn constants_name_what_their_files_import() {
+    let prefixes = "namespace Shop.Shared; public static class Prefixes { public const string Prefix = \"shop\"; }";
+    let services = "using static Shop.Shared.Prefixes;\nnamespace Shop.Names; public static class Services { public const string Api = Prefix + \"-api\"; }";
+    let constants = Constants::read([("Shared/Prefixes.cs", prefixes), ("Names/Services.cs", services)]);
+    assert_eq!(constants.qualified("Services.Api").as_deref(), Some("shop-api"));
 }

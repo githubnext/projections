@@ -48,6 +48,8 @@ impl Evaluator<'_, '_> {
     }
 
     pub(super) fn call(&mut self, target: Option<&Expr>, name: &str, generics: &[String], args: &[Arg], line: usize) -> Value {
+        // `this.Method()` calls the same instance's method, as `Method()` does.
+        let target = target.filter(|target| !matches!(target, Expr::Name(name) if name == "this"));
         let Some(target) = target else {
             let values = self.values(args);
             return match self.helper(name, false, args) {
@@ -115,7 +117,10 @@ impl Evaluator<'_, '_> {
         let constants = &self.app.constants;
         let found = match expr {
             Expr::Name(name) => constants.simple(name, self.file, self.imports.get(self.file).map_or(&[], Vec::as_slice)),
-            _ => crate::constants::dotted(expr).and_then(|path| constants.qualified(&path)),
+            // A variable, even one whose value is unknown, hides a type of its name.
+            _ => crate::constants::dotted(expr)
+                .filter(|path| path.starts_with("global::") || path.split('.').next().is_none_or(|root| self.find(root).is_none()))
+                .and_then(|path| constants.qualified(&path)),
         };
         found.map_or(Value::Unknown, Value::Str)
     }
@@ -160,6 +165,8 @@ impl Evaluator<'_, '_> {
             frame.locals.insert(parameter.name.clone(), receiver.clone());
         }
         let rest: Vec<&Parameter> = parameters.collect();
+        // A helper in another file reads its defaults and body there: its constants, not the caller's variables.
+        let caller = std::mem::replace(&mut self.file, method.file);
         // An unnamed argument is its position's parameter, as C# binds it: named ones before it are in position.
         for (index, (arg, value)) in args.iter().zip(values).enumerate() {
             let parameter = match &arg.name {
@@ -177,8 +184,6 @@ impl Evaluator<'_, '_> {
             }
         }
         self.frames.push(frame);
-        // What a helper in another file adds is read there.
-        let caller = std::mem::replace(&mut self.file, method.file);
         let result = match &method.body {
             Body::Block(items) => self.items(items),
             Body::Expression(expr) => Some(self.eval(expr)),

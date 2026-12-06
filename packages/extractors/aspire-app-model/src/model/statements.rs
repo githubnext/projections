@@ -167,6 +167,10 @@ impl Evaluator<'_, '_> {
                 break;
             }
         }
+        // The AppHost file's own variables, which a helper in another file doesn't see.
+        if self.file != self.main_file {
+            return None;
+        }
         self.globals.get(name).cloned()
     }
 }

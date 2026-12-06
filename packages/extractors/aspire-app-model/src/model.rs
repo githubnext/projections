@@ -152,6 +152,7 @@ pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others:
     let mut evaluator = Evaluator {
         app,
         file,
+        main_file: file,
         methods: &methods,
         imports,
         globals: HashMap::new(),
@@ -263,6 +264,8 @@ struct Evaluator<'a, 'm> {
     app: &'a mut AppHost,
     /// The file being read: the AppHost's, or a helper's being followed.
     file: &'m str,
+    /// The AppHost's file, whose variables are `globals`.
+    main_file: &'m str,
     methods: &'a [Method<'m>],
     /// The classes each file imports with `using static`, whose constants it names unqualified.
     imports: HashMap<&'m str, Vec<String>>,

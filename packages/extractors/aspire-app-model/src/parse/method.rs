@@ -123,8 +123,26 @@ pub(crate) fn extension_receiver(head: &[Token]) -> Option<Parameter> {
     if !head.iter().any(|t| t.keyword("extension")) {
         return None;
     }
-    let open = head.iter().position(|t| t.is("("))?;
-    if !head[open.checked_sub(1)?].keyword("extension") {
+    let at = head.iter().position(|t| t.keyword("extension"))?;
+    let mut open = at + 1;
+    // `extension<T>(IResourceBuilder<T> resource) where T : IResource`
+    if head.get(open)?.is("<") {
+        let mut depth = 0usize;
+        loop {
+            let token = head.get(open)?;
+            if token.is("<") {
+                depth += 1;
+            } else if token.is(">") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            open += 1;
+        }
+        open += 1;
+    }
+    if !head.get(open)?.is("(") {
         return None;
     }
     let close = closing(head, open)?;

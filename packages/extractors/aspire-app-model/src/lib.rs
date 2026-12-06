@@ -104,19 +104,15 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let mut constant_sources: BTreeMap<&str, Option<String>> = BTreeMap::new();
     let mut hosts = Vec::new();
     for (_, (mut app, read)) in apps {
-        // The const fields its names may be: its own source's and the projects' it references.
-        let directories: Vec<&str> = std::iter::once(app.directory.as_str())
-            .chain(app.references.iter().map(String::as_str))
-            .collect();
+        // The const fields its names may be: its own project's (or a file-based AppHost's own files') and the projects'
+        // it references, each only the files that project owns, not a project nested in its directory.
+        let own = app.project.as_ref().map(|_| app.directory.as_str());
+        let directories: Vec<&str> = own.into_iter().chain(app.references.iter().map(String::as_str)).collect();
         let read_here: Vec<&str> = files
             .iter()
             .map(String::as_str)
             .filter(|file| file.ends_with(".cs") && !excluded(file))
-            .filter(|file| {
-                directories
-                    .iter()
-                    .any(|directory| *directory == "." || file.starts_with(&format!("{directory}/")))
-            })
+            .filter(|file| read.iter().any(|(read, _)| read == file) || directories.contains(&msbuild::project_directory(&projects, file)))
             .collect();
         for file in &read_here {
             constant_sources

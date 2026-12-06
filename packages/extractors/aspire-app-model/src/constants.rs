@@ -23,18 +23,28 @@ struct Declared {
     value: Expr,
 }
 
+/// Whether `class` is one `imports` (a file's `using static` classes) names.
+fn imported(class: &str, imports: &[String]) -> bool {
+    imports.iter().any(|import| match import.strip_prefix("global::") {
+        Some(import) => class == import,
+        None => class == import || class.ends_with(&format!(".{import}")),
+    })
+}
+
 const TYPES: [&str; 4] = ["class", "struct", "record", "interface"];
 
 impl Constants {
     /// The constants `sources` (file, source) declare, each resolved once every constant it names is.
     pub fn read<'a>(sources: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
         let mut declared = Vec::new();
+        let mut file_imports: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (file, source) in sources {
             if !source.contains("const") {
                 continue;
             }
             let tokens = lexer::lex(source);
             declarations(&parse::items(&tokens), &[], file, &mut declared);
+            file_imports.insert(file.to_owned(), imports(&tokens));
         }
         let mut constants = Self {
             values: BTreeMap::new(),
@@ -51,7 +61,8 @@ impl Constants {
                 if constants.values.contains_key(&key) {
                     continue;
                 }
-                if let Some(value) = constants.value(&field.value, &field.class) {
+                let imports = file_imports.get(&field.file).map_or(&[][..], Vec::as_slice);
+                if let Some(value) = constants.value(&field.value, &field.class, imports) {
                     constants.values.insert(key, value);
                     resolved = true;
                 }
@@ -78,12 +89,7 @@ impl Constants {
             let Some((class, field)) = key.rsplit_once('.') else {
                 return false;
             };
-            field == name
-                && (declared == file
-                    || imports.iter().any(|import| match import.strip_prefix("global::") {
-                        Some(import) => class == import,
-                        None => class == import || class.ends_with(&format!(".{import}")),
-                    }))
+            field == name && (declared == file || imported(class, imports))
         })
     }
 
@@ -103,12 +109,12 @@ impl Constants {
         found.cloned()
     }
 
-    /// An initializer's value, in `class`: a string, a concatenation, or a constant of the class (or one enclosing it)
-    /// or another.
-    fn value(&self, expr: &Expr, class: &str) -> Option<String> {
+    /// An initializer's value, in `class` of a file importing `imports` with `using static`: a string, a concatenation,
+    /// or a constant of the class (or one enclosing it), of an imported class, or of another class it qualifies.
+    fn value(&self, expr: &Expr, class: &str, imports: &[String]) -> Option<String> {
         match expr {
             Expr::Str(value) => value.clone(),
-            Expr::Concat(parts) => parts.iter().map(|part| self.value(part, class)).collect(),
+            Expr::Concat(parts) => parts.iter().map(|part| self.value(part, class, imports)).collect(),
             Expr::Name(name) => {
                 let mut scope = class;
                 loop {
@@ -116,7 +122,15 @@ impl Constants {
                     if self.declared.contains_key(&key) {
                         return self.values.get(&key).cloned();
                     }
-                    scope = scope.rsplit_once('.')?.0;
+                    match scope.rsplit_once('.') {
+                        Some((outer, _)) => scope = outer,
+                        None => {
+                            return self.only(|key, _| {
+                                key.rsplit_once('.')
+                                    .is_some_and(|(class, field)| field == name && imported(class, imports))
+                            });
+                        }
+                    }
                 }
             }
             Expr::Member { .. } => self.qualified(&dotted(expr)?),

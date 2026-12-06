@@ -24,9 +24,10 @@ Where a Django project has migrations, `projections explore` proposes
 and offers this extractor only when you ask for it
 (`projections explore --sweep -p django-schema`, or
 `projections adopt django-schema`). It proposes it by itself for a Django
-project without migrations: one with a `manage.py`, or a Python dependency
-manifest (`pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile` or a
-`requirements` text file) that names Django.
+project without migrations (migrations only in test, fixture, example or
+vendored apps, which `django-migrations` leaves out, count as none): one with a
+`manage.py`, or a Python dependency manifest (`pyproject.toml`, `setup.py`,
+`setup.cfg`, `Pipfile` or a `requirements` text file) that names Django.
 
 The proposal sets `inputs.settings` to the settings module that the project's
 `manage.py`, `wsgi.py` or `asgi.py` names for `DJANGO_SETTINGS_MODULE`, and

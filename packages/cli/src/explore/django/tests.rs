@@ -262,21 +262,30 @@ fn migrations_are_preferred_and_the_registry_is_offered_when_asked() {
     let candidate = |extractor: &str, adopted: Value| json!({"id": extractor, "extractor": extractor, "adopted": adopted});
     let proposed = || vec![candidate("django-migrations", Value::Null), candidate("django-schema", Value::Null)];
     let ids = |candidates: &[Value]| candidates.iter().map(|c| c["id"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    let apps = files(&["shop/migrations/__init__.py", "shop/migrations/0001_initial.py"]);
     let mut found = proposed();
-    prefer_migrations(&mut found, &[]);
+    prefer_migrations(&mut found, &[], &apps);
     assert_eq!(ids(&found), ["django-migrations"]);
     let mut found = proposed();
-    prefer_migrations(&mut found, &["django-schema".to_owned()]);
+    prefer_migrations(&mut found, &["django-schema".to_owned()], &apps);
     assert_eq!(ids(&found), ["django-migrations", "django-schema"]);
     // Without migrations, or once adopted, it stays.
     let mut found = vec![candidate("django-schema", Value::Null)];
-    prefer_migrations(&mut found, &[]);
+    prefer_migrations(&mut found, &[], &apps);
     assert_eq!(ids(&found), ["django-schema"]);
     let mut found = vec![
         candidate("django-migrations", Value::Null),
         candidate("django-schema", json!("database")),
     ];
-    prefer_migrations(&mut found, &[]);
+    prefer_migrations(&mut found, &[], &apps);
+    assert_eq!(ids(&found), ["django-migrations", "django-schema"]);
+    // Migrations only in a test app, which django-migrations leaves out, don't stand in for the models.
+    let tests = files(&[
+        "app/testing/testapp/migrations/__init__.py",
+        "app/testing/testapp/migrations/0001_initial.py",
+    ]);
+    let mut found = proposed();
+    prefer_migrations(&mut found, &[], &tests);
     assert_eq!(ids(&found), ["django-migrations", "django-schema"]);
 }
 

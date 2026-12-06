@@ -293,7 +293,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
-    django::prefer_migrations(&mut specific, ids);
+    django::prefer_migrations(&mut specific, ids, &subjects);
     needs::toolchains(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)

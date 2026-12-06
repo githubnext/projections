@@ -4,7 +4,7 @@
 //! manifest that names Django. Where the project has migrations, explore
 //! proposes `django-migrations`, which reads them without Python, and
 //! `django-schema`, which runs the project, only when asked
-//! ([`prefer_migrations`]). A `django-migrations` proposal's
+//! ([`prefer_migrations`]), unless its only migrations are test apps'. A `django-migrations` proposal's
 //! `inputs.userModel` is the `AUTH_USER_MODEL` the project's settings set,
 //! when they set one; a `django-schema` proposal's settings, import root and
 //! environment are [`settings`]' and [`environment`]'s.
@@ -97,9 +97,13 @@ pub(super) fn named(candidates: &mut Vec<Value>, requested: &[String], root: &Pa
 
 /// Keeps one Django schema proposal per project: `django-migrations`, which reads the committed migrations, where the
 /// project has them; `django-schema`, which runs the project, only where it has none, where `requested` names it, or
-/// where a definition already adopts it.
-pub(super) fn prefer_migrations(candidates: &mut Vec<Value>, requested: &[String]) {
-    if requested.iter().any(|id| id == EXTRACTOR) || !candidates.iter().any(|candidate| candidate["extractor"] == MIGRATIONS) {
+/// where a definition already adopts it. Migrations count only in apps `django-migrations` reads by default among
+/// `subjects`: those of test, fixture, example and vendored apps alone leave `django-schema` proposed.
+pub(super) fn prefer_migrations(candidates: &mut Vec<Value>, requested: &[String], subjects: &[String]) {
+    if requested.iter().any(|id| id == EXTRACTOR)
+        || !candidates.iter().any(|candidate| candidate["extractor"] == MIGRATIONS)
+        || projections_extractor_catalog::django_app_labels(subjects, |_| None).is_empty()
+    {
         return;
     }
     candidates.retain(|candidate| candidate["extractor"] != EXTRACTOR || candidate["adopted"].is_string());

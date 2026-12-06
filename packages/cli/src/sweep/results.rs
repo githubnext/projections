@@ -248,24 +248,27 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
             cli_version()
         ));
     }
-    let whole: Vec<&str> = reuse
+    let whole: Vec<&Reuse> = reuse
         .iter()
-        .filter(|reuse| reuse.why == Why::Matched && reuse.reused == reuse.changes)
-        .map(|reuse| reuse.projection.as_str())
+        .filter(|reuse| reuse.why == Why::Matched && reuse.changes > 0 && reuse.reused == reuse.changes)
         .collect();
-    if !whole.is_empty() {
+    if let Some(first) = whole.first() {
         notes.push(format!(
             "Reused the latest `explore --sweep` results for {} on {}, extracting nothing again",
-            whole.join(", "),
-            match reuse[0].changes {
+            whole.iter().map(|reuse| reuse.projection.as_str()).collect::<Vec<_>>().join(", "),
+            match first.changes {
+                _ if whole.iter().any(|reuse| reuse.changes != first.changes) => "every change each sampled".to_owned(),
                 1 => "the 1 change".to_owned(),
                 changes => format!("all {changes} changes"),
             }
         ));
     }
+    let whole: Vec<&str> = whole.iter().map(|reuse| reuse.projection.as_str()).collect();
     for reuse in reuse.iter().filter(|reuse| !whole.contains(&reuse.projection.as_str())) {
         let id = &reuse.projection;
         notes.push(match reuse.why {
+            // No change touched what it reads, so it had nothing to sweep.
+            _ if reuse.changes == 0 => continue,
             Why::Matched if reuse.reused > 0 => format!(
                 "Reused the latest `explore --sweep` results for {id} on {} of {} changes, and swept the other {}",
                 reuse.reused,

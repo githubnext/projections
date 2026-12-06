@@ -277,6 +277,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
     }
     items.extend(needs::node_installs(&root, &valid, environment.as_ref().ok()));
     items.extend(needs::renderer_sdk(&valid));
+    items.extend(crate::toolchain_caches::doctor_items(runner.cache_base(), toolchains));
     items.push(match browser::find(None) {
         Ok(path) => match browser::sandbox_caveat(browser::Sandbox::from_environment()) {
             Some(caveat) => item("warn", "Browser", format!("{} {caveat}", path.display())),

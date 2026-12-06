@@ -16,6 +16,10 @@
 //! separate module, `rules-editor.wasm` (`projections-rules-editor`), so
 //! viewers never download it. The `check`, `macros` and `rules` modules are
 //! public for it alone.
+//!
+//! The same module evaluates structural rules ([`structural`]): rules over one
+//! extraction, which the projection step enforces, exported as
+//! `projections_rules_enforce` and `projections_rules_test`.
 
 #[doc(hidden)]
 pub mod check;
@@ -32,6 +36,7 @@ mod module_abi;
 #[doc(hidden)]
 pub mod rules;
 mod steps;
+pub mod structural;
 pub mod types;
 mod value;
 #[cfg(all(target_arch = "wasm32", feature = "abi"))]

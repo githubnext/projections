@@ -73,6 +73,7 @@
           "packages/renderers/harness, webkit-desktop (database)",
           "packages/renderers/harness, chromium-mobile (database)",
           "packages/renderers/harness, webkit-mobile (database)",
+          "packages/renderers/harness, performance (database)",
           "packages/host/inspector, 1/2",
           "packages/host/inspector, 2/2",
           "rest"
@@ -94,7 +95,7 @@
       "expect": {
         "renderers": [],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 12
+        "harnessJobs": 13
       }
     },
     {
@@ -381,7 +382,7 @@
       "files": ["packages/renderers/sdk/src/protocol.ts", "packages/schemas/src/domains.ts", "packages/engine/js/src/index.ts"],
       "expect": {
         "renderers": [],
-        "harnessJobs": 12
+        "harnessJobs": 13
       }
     },
     {

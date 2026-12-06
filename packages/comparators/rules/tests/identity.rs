@@ -68,3 +68,25 @@ fn step_operations_start_from_the_rebased_steps() {
         ])
     );
 }
+
+#[test]
+fn rebased_steps_follow_changes_whose_ids_rematching_reassigned() {
+    // The baseline removes entity a:old and adds a relationship with the same
+    // ID, so it names the relationship's addition a:old~1. Paired, a:old
+    // leaves the removals, and the relationship's addition is a:old: it stays
+    // an addition, not a removal.
+    let mut before = extraction(&[("a:old", "G"), ("a:keep", "Keep")]);
+    let mut after = extraction(&[("a:new", "G"), ("a:keep", "Keep")]);
+    before["relationships"] = json!([]);
+    after["relationships"] = json!([{"id": "a:old", "kind": "uses", "from": "a:new", "to": "a:keep"}]);
+    let comparison = Comparator::from_yaml(IDENTITY)
+        .and_then(|comparator| comparator.compare(&before, &after, &json!({})))
+        .unwrap();
+    assert_eq!(
+        comparison["steps"],
+        json!([
+            {"changes": ["a:new"], "kind": "restructure"},
+            {"changes": ["a:old"], "kind": "add"},
+        ])
+    );
+}

@@ -127,23 +127,40 @@ fn rank(value: &Cel, expression: &Expression) -> Result<Option<f64>, Failure> {
     }
 }
 
-/// The baseline's steps for the changes the file's own identity passes
-/// (`passes`, by name) matched: each replaces additions and removals of the
-/// baseline, or an addition with its ID, so the steps lose them all, and the
+/// What a change is of: its collection and the items it has before and after.
+pub type Item = (&'static str, Vec<String>, Vec<String>);
+
+/// Each change's [`Item`], by its change ID.
+pub type Items = HashMap<String, Item>;
+
+/// A change's [`Item`].
+pub fn items(collection: projections_engine::Collection, before: &[String], after: &[String]) -> Item {
+    (collection.name(), before.to_vec(), after.to_vec())
+}
+
+/// The baseline's steps, whose changes are `baseline` by ID, for the changes
+/// the file's own identity passes (`passes`, by name) matched: each replaces
+/// additions and removals of the baseline, so the steps lose them all, and the
 /// pairs form one `restructure` step between the removals and the additions,
-/// entities first, each by ID in UTF-16 order.
-pub fn rebase(mut steps: Vec<Value>, changes: &[Change], passes: &HashSet<&str>) -> Vec<Value> {
+/// entities first, each by ID in UTF-16 order. The other changes are the
+/// baseline's, found by their items: an ID one of them had can now be
+/// another's, since rematching can resolve a collision of IDs differently.
+pub fn rebase(mut steps: Vec<Value>, baseline: &Items, changes: &[Change], passes: &HashSet<&str>) -> Vec<Value> {
     let paired = |change: &&Change| change.origin.as_deref().is_some_and(|origin| passes.contains(origin));
-    let kept: HashSet<&str> = changes
+    let kept: HashMap<Item, &str> = changes
         .iter()
         .filter(|change| !change.is_variation() && !paired(change))
-        .map(|change| change.id.as_str())
+        .map(|change| (items(change.collection, &change.before, &change.after), change.id.as_str()))
         .collect();
     for step in &mut steps {
-        step["changes"]
-            .as_array_mut()
+        let ids: Vec<Value> = step["changes"]
+            .as_array()
             .unwrap()
-            .retain(|id| kept.contains(id.as_str().unwrap()));
+            .iter()
+            .filter_map(|id| baseline.get(id.as_str().unwrap()).and_then(|item| kept.get(item)))
+            .map(|id| json!(id))
+            .collect();
+        step["changes"] = Value::Array(ids);
     }
     steps.retain(|step| !step["changes"].as_array().unwrap().is_empty());
     let mut pairs: Vec<&Change> = changes.iter().filter(paired).collect();

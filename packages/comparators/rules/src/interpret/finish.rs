@@ -45,7 +45,7 @@ impl Comparator {
         self.context(typed, &staged, sides, changes, &annotations_by_id)?;
         let listed: Vec<projections_engine::Change> = changes.iter().map(Change::to_change).collect();
         let json_changes: Vec<Value> = listed.iter().map(projections_engine::Change::to_json).collect();
-        let steps = self.steps(&staged, changes, &annotations_by_id, baseline.steps)?;
+        let steps = self.steps(&staged, changes, &annotations_by_id, baseline.steps, &baseline.items)?;
         let metadata = self.metadata(&staged, baseline.metadata)?;
         let variation = projections_engine::volatility::variation(&listed);
         let mut comparison = json!({
@@ -65,8 +65,16 @@ impl Comparator {
 
     /// The steps: the baseline's, one expression's, or declarative operations
     /// over the baseline's. With identity passes of the file's own, the
-    /// baseline's steps are rebased onto the pairs they make.
-    fn steps(&self, staged: &Context, changes: &[Change], annotations: &HashMap<String, Cel>, baseline: Value) -> Result<Value, Failure> {
+    /// baseline's steps are rebased onto the pairs they make, its changes
+    /// found by their `items`.
+    fn steps(
+        &self,
+        staged: &Context,
+        changes: &[Change],
+        annotations: &HashMap<String, Cel>,
+        baseline: Value,
+        items: &steps::Items,
+    ) -> Result<Value, Failure> {
         let baseline = || {
             let steps = match baseline {
                 Value::Array(steps) => steps,
@@ -76,7 +84,7 @@ impl Comparator {
                 return steps;
             }
             let passes = self.rules.identity.iter().map(|pass| pass.name.as_str()).collect();
-            steps::rebase(steps, changes, &passes)
+            steps::rebase(steps, items, changes, &passes)
         };
         Ok(match &self.rules.steps {
             Some(Steps::Value(variables, expression)) => {

@@ -195,11 +195,15 @@ pub fn collect(cx: &Context) -> Result<Value> {
     }
     let quiet = skipped.iter().filter(|(_, line, _)| *line > 0).count();
     if quiet > 0 {
-        cx.diagnose(&format!("{quiet} migration statements weren't read; they are listed in metadata.skipped"));
+        cx.diagnose(&format!(
+            "{quiet} migration statements weren't read; they are listed in metadata.skipped"
+        ));
     }
     let unread: usize = read.iter().map(|schema| schema.unread.len()).sum();
     if unread > 0 {
-        cx.diagnose(&format!("{unread} statements in schema blocks aren't Ecto's; each table lists them in data.unread"));
+        cx.diagnose(&format!(
+            "{unread} statements in schema blocks aren't Ecto's; each table lists them in data.unread"
+        ));
     }
     database_extraction(json!({
         "protocolVersion": 0,

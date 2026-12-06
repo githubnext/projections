@@ -48,9 +48,9 @@ pub struct Token {
 
 /// Operators, longest first so the longest match wins.
 const OPERATORS: &[&str] = &[
-    "===", "!==", "<<<", "//", ">>>", "<<~", "~>>", "<~>", "|||", "&&&", "^^^", "+++", "---", "...", "\\\\", "|>", "==", "!=",
-    "=~", "<=", ">=", "&&", "||", "++", "--", "..", "<>", "->", "<-", "=>", "::", "<~", "~>", "**", "<", ">", "+", "-",
-    "*", "/", "=", "|", "!", "^", "&", "@", ".", "~", "?", ":",
+    "===", "!==", "<<<", "//", ">>>", "<<~", "~>>", "<~>", "|||", "&&&", "^^^", "+++", "---", "...", "\\\\", "|>", "==", "!=", "=~", "<=",
+    ">=", "&&", "||", "++", "--", "..", "<>", "->", "<-", "=>", "::", "<~", "~>", "**", "<", ">", "+", "-", "*", "/", "=", "|", "!", "^",
+    "&", "@", ".", "~", "?", ":",
 ];
 
 fn name_start(c: char) -> bool {
@@ -104,181 +104,6 @@ impl<'a> Lexer<'a> {
 
     fn error(&self, line: usize, message: &str) -> anyhow::Error {
         anyhow::anyhow!("{}:{line}: {message}", self.path)
-    }
-
-    /// Skips an interpolation's `#{...}`, the cursor after its `#{`, with the strings and braces inside it.
-    fn interpolation(&mut self, line: usize) -> Result<()> {
-        let mut depth = 1;
-        while let Some(c) = self.peek() {
-            match c {
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        self.bump();
-                        return Ok(());
-                    }
-                }
-                '"' | '\'' => {
-                    self.bump();
-                    self.quoted(c, true, line)?;
-                    continue;
-                }
-                _ => {}
-            }
-            self.bump();
-        }
-        Err(self.error(line, "unterminated interpolation"))
-    }
-
-    /// The content up to the first unescaped `close`, after its opening delimiter (delimiters don't nest, as in
-    /// Elixir): decoded when `escapes`, and whether it interpolates.
-    fn delimited(&mut self, close: char, escapes: bool, line: usize) -> Result<(String, bool)> {
-        let mut value = String::new();
-        let mut interpolated = false;
-        loop {
-            let Some(c) = self.bump() else {
-                return Err(self.error(line, "unterminated string"));
-            };
-            if c == '\\' {
-                let Some(escaped) = self.bump() else {
-                    return Err(self.error(line, "unterminated string"));
-                };
-                if !escapes {
-                    value.push('\\');
-                    value.push(escaped);
-                    continue;
-                }
-                match escaped {
-                    'n' => value.push('\n'),
-                    't' => value.push('\t'),
-                    'r' => value.push('\r'),
-                    '0' => value.push('\0'),
-                    '\n' => {}
-                    other => value.push(other),
-                }
-                continue;
-            }
-            if escapes && c == '#' && self.peek() == Some('{') {
-                self.bump();
-                let start = self.at;
-                self.interpolation(line)?;
-                interpolated = true;
-                value.push_str("#{");
-                value.push_str(&self.text[start..self.at]);
-                continue;
-            }
-            if c == close {
-                return Ok((value, interpolated));
-            }
-            value.push(c);
-        }
-    }
-
-    /// A string or charlist after its opening quote, or a heredoc when it opens with three.
-    fn quoted(&mut self, quote: char, escapes: bool, line: usize) -> Result<(String, bool)> {
-        let triple: String = [quote, quote].iter().collect();
-        if self.rest().starts_with(&triple) {
-            self.at += 2;
-            return self.heredoc(quote, escapes, line);
-        }
-        self.delimited(quote, escapes, line)
-    }
-
-    /// A heredoc's content, after its opening `"""` or `'''`, with the closing line's indentation removed.
-    fn heredoc(&mut self, quote: char, escapes: bool, line: usize) -> Result<(String, bool)> {
-        let close: String = [quote, quote, quote].iter().collect();
-        // The rest of the opening line is ignored.
-        while let Some(c) = self.bump() {
-            if c == '\n' {
-                break;
-            }
-        }
-        let mut lines = vec![];
-        let mut interpolated = false;
-        loop {
-            if self.peek().is_none() {
-                return Err(self.error(line, "unterminated heredoc"));
-            }
-            let indent = self.rest().len() - self.rest().trim_start_matches([' ', '\t']).len();
-            if self.rest()[indent..].starts_with(&close) {
-                self.at += indent + 3;
-                let body = lines
-                    .iter()
-                    .map(|l: &String| l.get(indent.min(l.len() - l.trim_start().len())..).unwrap_or(""))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                return Ok((body, interpolated));
-            }
-            let mut current = String::new();
-            loop {
-                match self.peek() {
-                    None => return Err(self.error(line, "unterminated heredoc")),
-                    Some('\n') => {
-                        self.bump();
-                        break;
-                    }
-                    Some('\\') if escapes => {
-                        self.bump();
-                        match self.bump() {
-                            // A line continuation: the next line may close the heredoc.
-                            Some('\n') => break,
-                            Some('n') => current.push('\n'),
-                            Some('t') => current.push('\t'),
-                            Some(other) => current.push(other),
-                            None => return Err(self.error(line, "unterminated heredoc")),
-                        }
-                    }
-                    Some('#') if escapes && self.peek_at(1) == Some('{') => {
-                        self.at += 2;
-                        let start = self.at;
-                        self.interpolation(line)?;
-                        interpolated = true;
-                        current.push_str("#{");
-                        current.push_str(&self.text[start..self.at]);
-                    }
-                    Some(c) => {
-                        self.bump();
-                        current.push(c);
-                    }
-                }
-            }
-            lines.push(current);
-        }
-    }
-
-    fn sigil(&mut self, line: usize) -> Result<Tok> {
-        self.bump(); // ~
-        let letter: String = if self.peek().is_some_and(|c| c.is_ascii_uppercase()) {
-            self.rest().chars().take_while(char::is_ascii_uppercase).collect()
-        } else {
-            self.peek().filter(char::is_ascii_lowercase).map(String::from).unwrap_or_default()
-        };
-        if letter.is_empty() {
-            return Ok(Tok::Op("~".into()));
-        }
-        self.at += letter.len();
-        let escapes = letter.chars().all(|c| c.is_ascii_lowercase());
-        let Some(open) = self.peek() else {
-            return Err(self.error(line, "unterminated sigil"));
-        };
-        let Some(close) = closing(open) else {
-            return Err(self.error(line, &format!("sigil ~{letter} with an unknown delimiter {open:?}")));
-        };
-        self.bump();
-        let content = if (open == '"' || open == '\'') && self.rest().starts_with(&format!("{open}{open}")) {
-            self.at += 2;
-            self.heredoc(open, escapes, line)?.0
-        } else {
-            self.delimited(close, escapes, line)?.0
-        };
-        let modifiers: String = self.rest().chars().take_while(char::is_ascii_alphanumeric).collect();
-        self.at += modifiers.len();
-        Ok(Tok::Sigil {
-            letter,
-            content,
-            modifiers,
-        })
     }
 
     fn number(&mut self) -> Tok {
@@ -398,7 +223,9 @@ impl<'a> Lexer<'a> {
             if let Some(next) = next.filter(|c| !c.is_whitespace()) {
                 let start = self.at;
                 self.at += 1 + next.len_utf8();
-                if next == '\\' && let Some(escaped) = self.peek() {
+                if next == '\\'
+                    && let Some(escaped) = self.peek()
+                {
                     self.at += escaped.len_utf8();
                 }
                 return Ok(Tok::Char(self.text[start..self.at].to_owned()));
@@ -451,7 +278,12 @@ impl<'a> Lexer<'a> {
 
 /// The tokens of `text`, ending with [`Tok::Eof`].
 pub fn tokens(text: &str, path: &str) -> Result<Vec<Token>> {
-    let mut lexer = Lexer { text, at: 0, line: 1, path };
+    let mut lexer = Lexer {
+        text,
+        at: 0,
+        line: 1,
+        path,
+    };
     let mut tokens = vec![];
     loop {
         let before = lexer.at;
@@ -492,60 +324,6 @@ pub fn tokens(text: &str, path: &str) -> Result<Vec<Token>> {
     }
 }
 
+mod strings;
 #[cfg(test)]
-mod tests {
-    use super::{Tok, tokens};
-
-    fn toks(text: &str) -> Vec<Tok> {
-        tokens(text, "t.ex").unwrap().into_iter().map(|t| t.tok).collect()
-    }
-
-    #[test]
-    fn reads_keys_atoms_sigils_and_heredocs() {
-        assert_eq!(
-            toks("get \"/\", Page, :home, as: :root # c\n"),
-            vec![
-                Tok::Ident("get".into()),
-                Tok::Str {
-                    value: "/".into(),
-                    interpolated: false
-                },
-                Tok::Punct(","),
-                Tok::Alias("Page".into()),
-                Tok::Punct(","),
-                Tok::Atom("home".into()),
-                Tok::Punct(","),
-                Tok::Key("as".into()),
-                Tok::Atom("root".into()),
-                Tok::Newline,
-                Tok::Eof
-            ]
-        );
-        assert_eq!(
-            toks("~w(a b)a"),
-            vec![
-                Tok::Sigil {
-                    letter: "w".into(),
-                    content: "a b".into(),
-                    modifiers: "a".into()
-                },
-                Tok::Eof
-            ]
-        );
-        let heredoc = toks("@doc \"\"\"\n  Hello \"there\"\n  \"\"\"\nx");
-        assert_eq!(
-            heredoc[2],
-            Tok::Str {
-                value: "Hello \"there\"".into(),
-                interpolated: false
-            }
-        );
-        assert_eq!(toks("a :: b")[1], Tok::Op("::".into()));
-        assert_eq!(toks("x?: 1")[0], Tok::Key("x?".into()));
-        assert_eq!(toks("?a")[0], Tok::Char("?a".into()));
-        assert_eq!(toks("\"/#{a <> \"}\"}\"")[0], Tok::Str { value: "/#{a <> \"}\"}".into(), interpolated: true });
-        assert_eq!(toks(":\"foo bar\"")[0], Tok::Atom("foo bar".into()));
-        assert_eq!(toks("x not in y")[1], Tok::Op("not in".into()));
-        assert_eq!(toks("~H\"\"\"\n<div>{@x}</div>\n\"\"\"")[0], Tok::Sigil { letter: "H".into(), content: "<div>{@x}</div>".into(), modifiers: String::new() });
-    }
-}
+mod tests;

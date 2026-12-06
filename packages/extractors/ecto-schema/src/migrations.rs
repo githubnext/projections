@@ -83,7 +83,10 @@ pub fn default_index_name(table: &str, columns: &[String]) -> String {
         .chain(columns.iter().map(String::as_str))
         .chain(["index"])
         .map(|part| {
-            let replaced: String = part.chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' }).collect();
+            let replaced: String = part
+                .chars()
+                .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+                .collect();
             replaced.trim_end_matches('_').to_owned()
         })
         .collect::<Vec<_>>()
@@ -117,7 +120,9 @@ impl Migrations {
             "index" | "unique_index" => {
                 let columns = columns(positional.get(1)?)?;
                 let unique = name == "unique_index" || option("unique").and_then(Expr::bool) == Some(true);
-                let index_name = option("name").and_then(name_of).unwrap_or_else(|| default_index_name(&table, &columns));
+                let index_name = option("name")
+                    .and_then(name_of)
+                    .unwrap_or_else(|| default_index_name(&table, &columns));
                 let options = pairs
                     .iter()
                     .filter(|(k, _)| matches!(*k, "where" | "using" | "include" | "nulls_distinct" | "comment"))
@@ -193,12 +198,8 @@ impl Migrations {
             }
             ("rename", [Arg::Positional(from), Arg::Pair(to_key, to)]) if to_key == "to" => {
                 if let (Some((prefix, old)), Some((_, new))) = (table_of(from), table_of(to)) {
-                    let moved: Vec<(String, String, String)> = self
-                        .indexes
-                        .keys()
-                        .filter(|(p, t, _)| p == &prefix && t == &old)
-                        .cloned()
-                        .collect();
+                    let moved: Vec<(String, String, String)> =
+                        self.indexes.keys().filter(|(p, t, _)| p == &prefix && t == &old).cloned().collect();
                     for key in moved {
                         let mut index = self.indexes.remove(&key).unwrap();
                         index.table = new.clone();
@@ -240,9 +241,8 @@ impl Migrations {
 
 /// Whether statements create or drop an index or constraint anywhere inside them.
 fn contains_index(body: &[Expr]) -> bool {
-    body.iter().any(|statement| {
-        statement.text.contains("index(") || statement.text.contains("constraint(")
-    })
+    body.iter()
+        .any(|statement| statement.text.contains("index(") || statement.text.contains("constraint("))
 }
 
 #[cfg(test)]

@@ -81,7 +81,12 @@ fn reads_schemas_their_keys_associations_and_migration_indexes() {
             .unwrap()
             .iter()
             .filter(|e| e["kind"] == "column" && e["data"]["table"] == table)
-            .map(|e| (e["label"].as_str().unwrap().to_owned(), e["data"]["type"].as_str().unwrap().to_owned()))
+            .map(|e| {
+                (
+                    e["label"].as_str().unwrap().to_owned(),
+                    e["data"]["type"].as_str().unwrap().to_owned(),
+                )
+            })
             .collect()
     };
     assert_eq!(
@@ -117,14 +122,20 @@ fn reads_schemas_their_keys_associations_and_migration_indexes() {
     let status = entity(&extraction, "column:table%3A%2Fcustomers/role");
     assert_eq!(status["data"]["values"], "@roles");
     assert_eq!(status["data"]["default"], ":shopper");
-    assert_eq!(entity(&extraction, "column:table%3A%2Forders/currency_code")["data"]["field"], "currency");
+    assert_eq!(
+        entity(&extraction, "column:table%3A%2Forders/currency_code")["data"]["field"],
+        "currency"
+    );
     assert_eq!(
         entity(&extraction, "column:table%3A%2Forders/gift_card_code")["data"]["conditions"],
         json!(["if Application.compile_env(:storefront, :gift_cards, false)"])
     );
     // Composite keys, and a belongs_to that references a column other than the key.
     assert_eq!(
-        entity(&extraction, "constraint:table%3A%2Fline_items/primary-key/%5B%22order_id%22%2C%22sku%22%5D")["data"]["columns"],
+        entity(
+            &extraction,
+            "constraint:table%3A%2Fline_items/primary-key/%5B%22order_id%22%2C%22sku%22%5D"
+        )["data"]["columns"],
         json!(["order_id", "sku"])
     );
     let keys = relationships(&extraction, "foreign-key");
@@ -163,7 +174,10 @@ fn reads_schemas_their_keys_associations_and_migration_indexes() {
             "total_cents_not_negative",
         ]
     );
-    assert_eq!(entity(&extraction, "constraint:table%3A%2Forders/index/orders_status_index")["data"]["where"], "status <> 'cart'");
+    assert_eq!(
+        entity(&extraction, "constraint:table%3A%2Forders/index/orders_status_index")["data"]["where"],
+        "status <> 'cart'"
+    );
     let skipped: Vec<&str> = extraction["metadata"]["skipped"]
         .as_array()
         .unwrap()
@@ -219,7 +233,10 @@ end
     );
     assert_eq!(
         entity(&extraction, "table:/posts")["data"]["associations"],
-        json!(["has_many :comments, Blog.Comment", "has_one :cover, Blog.Image, foreign_key: :owner_id"])
+        json!([
+            "has_many :comments, Blog.Comment",
+            "has_one :cover, Blog.Image, foreign_key: :owner_id"
+        ])
     );
 }
 
@@ -232,7 +249,11 @@ fn a_revision_without_schemas_is_absent_and_migrations_can_be_left_out() {
     assert_eq!(absent["presence"], "absent");
     assert_eq!(absent["entities"], json!([]));
     let without = extract(&fixtures().join("storefront/v2"), json!({"migrations": false}));
-    assert!(ids(&without, "constraint").iter().all(|id| id.contains("primary-key") || id.contains("foreign-key")));
+    assert!(
+        ids(&without, "constraint")
+            .iter()
+            .all(|id| id.contains("primary-key") || id.contains("foreign-key"))
+    );
     let only = extract(&fixtures().join("storefront/v2"), json!({"paths": ["lib/storefront/catalog"]}));
     assert_eq!(ids(&only, "table"), ["table:/products"]);
 }

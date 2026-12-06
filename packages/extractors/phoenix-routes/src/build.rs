@@ -21,7 +21,13 @@ fn id(kind: &str, app: &str, key: &str) -> String {
 fn pipe_list(names: &[String]) -> String {
     names
         .iter()
-        .map(|name| if name.starts_with(char::is_uppercase) { name.clone() } else { format!(":{name}") })
+        .map(|name| {
+            if name.starts_with(char::is_uppercase) {
+                name.clone()
+            } else {
+                format!(":{name}")
+            }
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }

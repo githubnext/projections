@@ -17,6 +17,7 @@ pub mod cap;
 mod django;
 mod dotnet;
 mod efcore;
+mod elixir;
 mod evidence;
 mod go;
 mod ids;
@@ -173,6 +174,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = elixir::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;

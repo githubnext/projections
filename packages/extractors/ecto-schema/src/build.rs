@@ -13,6 +13,9 @@ fn id(kind: &str, parts: &[&str]) -> String {
     format!("{kind}:{}", parts.iter().map(|p| percent(p)).collect::<Vec<_>>().join("/"))
 }
 
+/// What wasn't read: a file, a line and why.
+pub type Skipped = Vec<(String, usize, String)>;
+
 struct Builder {
     entities: Vec<Value>,
     relationships: Vec<Value>,
@@ -31,6 +34,7 @@ impl Builder {
         Some(identity)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn relationship(&mut self, kind: &str, from: &str, to: &str, discriminator: &str, data: Value, path: &str, line: usize) {
         let identity = id(kind, &[from, to, discriminator]);
         if !self.ids.insert(identity.clone()) {
@@ -130,7 +134,14 @@ fn column(builder: &mut Builder, table: &Table, column: &Column) -> Option<Strin
         data.insert("options".into(), Value::Object(options));
     }
     let source = &table.schema.source;
-    let identity = builder.entity("column", table.column_id(&column.name), &column.name, Value::Object(data), source, column.line)?;
+    let identity = builder.entity(
+        "column",
+        table.column_id(&column.name),
+        &column.name,
+        Value::Object(data),
+        source,
+        column.line,
+    )?;
     builder.relationship("contains", &table.id, &identity, "", json!({}), source, column.line);
     Some(identity)
 }
@@ -212,7 +223,7 @@ fn foreign_key(
 
 /// The entities and relationships of `schemas` and the indexes `migrations` leave on their tables, with the
 /// indexes on tables no schema maps.
-pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, Vec<Value>, Vec<(String, usize, String)>) {
+pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, Vec<Value>, Skipped) {
     let mut builder = Builder {
         entities: vec![],
         relationships: vec![],
@@ -238,12 +249,20 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
         let associations: Vec<&str> = schema
             .associations
             .iter()
-            .filter(|a| !matches!(a.kind, AssociationKind::BelongsTo | AssociationKind::EmbedsOne | AssociationKind::EmbedsMany))
+            .filter(|a| {
+                !matches!(
+                    a.kind,
+                    AssociationKind::BelongsTo | AssociationKind::EmbedsOne | AssociationKind::EmbedsMany
+                )
+            })
             .map(|a| a.text.as_str())
             .collect();
         data.insert("associations".into(), json!(associations));
         if !schema.unread.is_empty() {
-            data.insert("unread".into(), json!(schema.unread.iter().map(|(_, text)| text).collect::<Vec<_>>()));
+            data.insert(
+                "unread".into(),
+                json!(schema.unread.iter().map(|(_, text)| text).collect::<Vec<_>>()),
+            );
         }
         if builder
             .entity("table", table.id.clone(), label, Value::Object(data), &schema.source, schema.line)
@@ -257,7 +276,17 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
         let keys: Vec<String> = schema.columns.iter().filter(|c| c.primary_key).map(|c| c.name.clone()).collect();
         if !keys.is_empty() {
             let label = format!("primary-key ({})", keys.join(", "));
-            constraint(&mut builder, table, "primary-key", &stable(&json!(keys)), &label, &keys, Map::new(), &schema.source, schema.line);
+            constraint(
+                &mut builder,
+                table,
+                "primary-key",
+                &stable(&json!(keys)),
+                &label,
+                &keys,
+                Map::new(),
+                &schema.source,
+                schema.line,
+            );
         }
     }
     // belongs_to declares the foreign key on its own table; has_one and has_many name one on the related table, which
@@ -269,7 +298,10 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
                 continue;
             };
             let to = by_module.get(target.as_str()).copied();
-            let reference = association.references.clone().unwrap_or_else(|| to.map_or_else(|| "id".to_owned(), |t| t.key()));
+            let reference = association
+                .references
+                .clone()
+                .unwrap_or_else(|| to.map_or_else(|| "id".to_owned(), |t| t.key()));
             let name = format!("belongs_to :{}", association.name);
             foreign_key(&mut builder, table, column, to, target, &reference, &name, association.line);
             keyed.insert((table.id.clone(), column.clone()));
@@ -291,12 +323,25 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
                     if target.has(&column) && keyed.insert((target.id.clone(), column.clone())) {
                         let reference = association.references.clone().unwrap_or_else(|| table.key());
                         let name = format!("{}.{} :{}", table.schema.module, association.kind.name(), association.name);
-                        foreign_key(&mut builder, target, &column, Some(table), &table.schema.module, &reference, &name, association.line);
+                        foreign_key(
+                            &mut builder,
+                            target,
+                            &column,
+                            Some(table),
+                            &table.schema.module,
+                            &reference,
+                            &name,
+                            association.line,
+                        );
                     }
                 }
                 AssociationKind::ManyToMany => {
                     let through = association.join_through.clone().unwrap_or_default();
-                    let (a, b) = if table.id <= target.id { (&table.id, &target.id) } else { (&target.id, &table.id) };
+                    let (a, b) = if table.id <= target.id {
+                        (&table.id, &target.id)
+                    } else {
+                        (&target.id, &table.id)
+                    };
                     if pairs.insert((a.clone(), b.clone(), through.clone())) {
                         let data = json!({"association": association.name, "joinThrough": through});
                         builder.relationship("many-to-many", a, b, &through, data, source, association.line);
@@ -314,7 +359,9 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
     let mut first: BTreeMap<(String, String), &Table> = BTreeMap::new();
     for table in &tables {
         if let Some(name) = &table.schema.table {
-            first.entry((table.schema.prefix.clone().unwrap_or_default(), name.clone())).or_insert(table);
+            first
+                .entry((table.schema.prefix.clone().unwrap_or_default(), name.clone()))
+                .or_insert(table);
         }
     }
     let mut unmatched = vec![];
@@ -332,7 +379,17 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
         for (key, value) in &index.options {
             extra.insert(key.clone(), json!(value));
         }
-        constraint(&mut builder, table, index.kind, &index.name, &index.name, &index.columns, extra, &index.source, index.line);
+        constraint(
+            &mut builder,
+            table,
+            index.kind,
+            &index.name,
+            &index.name,
+            &index.columns,
+            extra,
+            &index.source,
+            index.line,
+        );
     }
     (builder.entities, builder.relationships, unmatched)
 }

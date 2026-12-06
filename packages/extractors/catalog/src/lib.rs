@@ -75,6 +75,8 @@ registry!(
     projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_ecto_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_phoenix_routes => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,

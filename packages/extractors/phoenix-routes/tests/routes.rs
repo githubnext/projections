@@ -117,7 +117,10 @@ fn routes_record_their_pipelines_live_sessions_names_hosts_and_conditions() {
     let routes = storefront("v2");
     let find = |verb: &str, path: &str| routes.iter().find(|r| r.verb == verb && r.path == path).unwrap();
     let signature = |verb: &str, path: &str| projections_extractor_phoenix_routes::signature(find(verb, path));
-    assert_eq!(signature("GET", "/about"), "StorefrontWeb.PageController :about as about pipe_through [:browser]");
+    assert_eq!(
+        signature("GET", "/about"),
+        "StorefrontWeb.PageController :about as about pipe_through [:browser]"
+    );
     assert_eq!(
         signature("GET", "/account/orders/:id"),
         "live StorefrontWeb.Accounts.OrderLive.Show :show pipe_through [:browser, :require_customer] live_session :account"
@@ -196,7 +199,12 @@ fn reads_a_router_into_its_routes_pipelines_and_what_it_cannot_expand() {
 #[test]
 fn an_umbrella_s_web_application_is_found_and_names_its_routes() {
     let extraction = extract(&fixtures().join("umbrella"), json!({}));
-    let ids: Vec<&str> = extraction["entities"].as_array().unwrap().iter().map(|e| e["id"].as_str().unwrap()).collect();
+    let ids: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
     assert_eq!(
         ids,
         [
@@ -223,14 +231,24 @@ fn discovered_or_declared_routers_are_the_subject_and_a_revision_without_them_is
     let discovered = extract(root.path(), json!({}));
     assert_eq!(discovered["presence"], "present");
     assert!(discovered.get("missingInputs").is_none());
-    let declared = extract(root.path(), json!({"router": ["lib/shop_web/router.ex", "lib/admin_web/router.ex"]}));
+    let declared = extract(
+        root.path(),
+        json!({"router": ["lib/shop_web/router.ex", "lib/admin_web/router.ex"]}),
+    );
     assert_eq!(declared["presence"], "present");
     assert_eq!(declared["missingInputs"], json!(["lib/admin_web/router.ex"]));
-    assert_eq!(extract(root.path(), json!({"router": "lib/admin_web/router.ex"}))["presence"], "absent");
+    assert_eq!(
+        extract(root.path(), json!({"router": "lib/admin_web/router.ex"}))["presence"],
+        "absent"
+    );
     let empty = tempfile::tempdir().unwrap();
     assert_eq!(extract(empty.path(), json!({}))["presence"], "absent");
     // A file that defines no Phoenix router is an error, not an empty route table.
-    fs::write(root.path().join("lib/shop_web/router.ex"), "defmodule ShopWeb.Router do\n  use Plug.Router\nend\n").unwrap();
+    fs::write(
+        root.path().join("lib/shop_web/router.ex"),
+        "defmodule ShopWeb.Router do\n  use Plug.Router\nend\n",
+    )
+    .unwrap();
     let files = repository_files(root.path()).unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let error = testing::extract(&testing::context(root.path(), definition).with_files(files), collect).unwrap_err();

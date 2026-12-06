@@ -21,6 +21,7 @@ import {
 import {wrapRows} from '../dist/layout/wraps.js'
 import {LaidOutGraph} from '../dist/react/graph-canvas/laid-out-graph.js'
 import {graphCap} from '../dist/graph-canvas/cap.js'
+import {freePorts} from '../dist/layout/back-edge-ports.js'
 import {cardWidths, compare, entity, extraction, relationship, sizedNodes} from './engine.mjs'
 
 const renderers = new URL('../../', import.meta.url)
@@ -1811,6 +1812,18 @@ test('back edges and self-loops keep clear of cards, of each other, and off one 
         edge('u', 'w4', 'renamed'),
       ],
     },
+    {
+      what: 'a back edge in a fourth bundle from a card three bundles already leave, left to right',
+      orientation: 'horizontal',
+      nodes: ['r', 'u', 'p1', 'p2', 'p3'].map(id => ({id, kind: 'service'})),
+      edges: [edge('r', 'u'), edge('u', 'p1'), edge('u', 'p2', 'added'), edge('u', 'p3', 'removed'), edge('u', 'r', 'renamed')],
+    },
+    {
+      what: 'five back edges into one card, left to right',
+      orientation: 'horizontal',
+      nodes: ['r', 's1', 's2', 's3', 's4', 's5'].map(id => ({id, kind: 'service'})),
+      edges: ['s1', 's2', 's3', 's4', 's5'].flatMap(id => [edge('r', id), edge(id, 'r')]),
+    },
   ]
   const problems = []
   for (const {what, nodes, edges, orientation = 'vertical'} of cases) {
@@ -1824,6 +1837,23 @@ test('back edges and self-loops keep clear of cards, of each other, and off one 
         if (a.from === b.from && (a.bundle ?? '') !== (b.bundle ?? '') && Math.hypot(p[0].x - q[0].x, p[0].y - q[0].y) < 6) {
           problems.push(`${what}: ${a.id} and ${b.id} leave from one port`)
         }
+        // Routes into one card arrive at ports of their own, and none arrives where another leaves.
+        if (a.to === b.to && Math.hypot(p.at(-1).x - q.at(-1).x, p.at(-1).y - q.at(-1).y) < 6) {
+          problems.push(`${what}: ${a.id} and ${b.id} enter at one port`)
+        }
+        for (const [into, out, [i, o]] of [
+          [a, b, [p, q]],
+          [b, a, [q, p]],
+        ]) {
+          if (
+            into.to === out.from &&
+            into.from !== into.to &&
+            out.from !== out.to &&
+            Math.hypot(i.at(-1).x - o[0].x, i.at(-1).y - o[0].y) < 6
+          ) {
+            problems.push(`${what}: ${into.id} enters where ${out.id} leaves`)
+          }
+        }
         const loops = [a, b].filter(link => link.from === link.to).length
         const apart = loops === 2 ? a.from === b.from : loops === 1 && a.from !== b.from && a.to !== b.to
         if (apart && distance(p, q) <= 2) problems.push(`${what}: ${a.id} and ${b.id} meet`)
@@ -1831,4 +1861,13 @@ test('back edges and self-loops keep clear of cards, of each other, and off one 
     }
   }
   assert.deepEqual(problems, [])
+})
+
+test('a new bundle takes a port between the ports a face already has when there is no room past them', () => {
+  // A 74-unit face, 21 either side of its middle inside its corners, already leaving at -16, 0 and 16.
+  const [port] = freePorts([-16, 0, 16], 1, 21)
+  for (const taken of [-16, 0, 16]) assert.ok(Math.abs(port - taken) >= 6, `${port} is at least 6 from ${taken}`)
+  // Ports apart from each other too, however many.
+  const ports = freePorts([0], 3, 21)
+  for (const [index, a] of [0, ...ports].entries()) for (const b of [0, ...ports].slice(index + 1)) assert.ok(Math.abs(a - b) >= 6)
 })

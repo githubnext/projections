@@ -535,7 +535,7 @@ test('a classified diff keeps its notices, lists breaking changes first and stat
   assert.doesNotMatch(markup, /api-compatibility-counts|2 breaking|Test rules/u)
   assert.match(
     markup,
-    /^<div class="api-view pk-stage"[^>]*><div class="api-panel pk-frame" data-projections-content=""><div class="api-compatibility-notices" data-projections-content="">/u,
+    /^<div class="api-view pk-stage"[^>]*><div class="api-panel pk-frame"><div class="api-compatibility-notices" data-projections-content="">/u,
   )
   const rows = rowsOf(markup)
   assert.deepEqual(Object.keys(rows), ['legacy', 'parse', 'added', 'greet', 'stable'])
@@ -629,6 +629,54 @@ test('past the limit every change is drawn, however many, and only unchanged dec
   const scoped = Object.keys(rowsOf(render({...props(model, {diff: true}), scope})))
   assert.equal(scoped.length, 523)
   assert.ok(scoped.includes('schema:C'))
+})
+
+test('declarations are drawn in sections by the kind of their outermost container, each led by its subject', async () => {
+  const contains = (from, to) => ({id: `contains:${from}:${to}`, kind: 'contains', from, to})
+  const document = (operations, extra = []) => ({
+    ...api([
+      declaration('security:key', 'apiKey in header', 'security-scheme'),
+      declaration('schema:Pet', 'object', 'schema'),
+      declaration('property:Pet.name', 'name: string', 'property'),
+      ...operations.map(([id, signature]) => declaration(id, signature, 'operation')),
+      ...extra,
+    ]),
+    relationships: [contains('schema:Pet', 'property:Pet.name')],
+  })
+  const operations = ['a', 'b', 'c', 'd'].map(name => [`operation:${name}`, `${name}()`])
+  const model = await comparison(
+    document(operations),
+    document(
+      operations.map(([id, signature]) => [id, id === 'operation:a' ? `${signature} → 404` : signature]),
+      [declaration('schema:Tag', 'object', 'schema')],
+    ),
+  )
+  const sections = markup =>
+    [
+      ...markup.matchAll(
+        /<section class="pk-group[^"]*api-section"[^>]*>.*?data-icon="([a-z]+)".*?<span class="pk-group-label[^"]*"[^>]*>([^<]+)<\/span><span class="pk-group-meta pk-label">([^<]+)<\/span>/gu,
+      ),
+    ].map(([, icon, title, meta]) => `${icon} ${title} ${meta}`)
+  const markup = render(props(model, {diff: true}))
+  // Routes first, then the other declarations (an OpenAPI document's components), then its security schemes.
+  assert.deepEqual(sections(markup), ['route Routes 4', 'symbol Components 3', 'credential Security schemes 1'])
+  assert.deepEqual(Object.keys(rowsOf(markup)), [
+    'operation:a',
+    'operation:b',
+    'operation:c',
+    'operation:d',
+    'property:Pet.name',
+    'schema:Pet',
+    'schema:Tag',
+    'security:key',
+  ])
+  // Under the Changes scope, a run of unchanged declarations folds within its section, never across two.
+  const changed = new Set(['operation:a', 'schema:Tag'])
+  const scoped = render({...props(model, {diff: true}), scope: {changes: changed, context: new Set(), shown: changed}})
+  assert.deepEqual(
+    [...scoped.matchAll(/class="pk-fold-label[^"]*"[^>]*>([^<]+)</gu)].map(([, label]) => label),
+    ['3 unchanged declarations', '2 unchanged declarations'],
+  )
 })
 
 test('the declaration limit counts what is drawn: declarations outside folds and an opened run, never more', () => {

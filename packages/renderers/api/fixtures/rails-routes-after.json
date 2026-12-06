@@ -1,0 +1,709 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "storefront",
+        "defaults": [],
+        "endpoint": null,
+        "name": "root",
+        "path": "/",
+        "pattern": "/",
+        "scope": null,
+        "signature": "storefront#index as root",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/ GET",
+      "kind": "route",
+      "label": "GET /"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "admin_products",
+        "path": "/admin/products",
+        "pattern": "/admin/products(.:format)",
+        "scope": null,
+        "signature": "admin/products#index as admin_products",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/admin/products GET",
+      "kind": "route",
+      "label": "GET /admin/products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/products",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/admin/products/:id",
+        "pattern": "/admin/products/:id(.:format)",
+        "scope": null,
+        "signature": "admin/products#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/admin/products/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /admin/products/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "admin_product",
+        "path": "/admin/products/:id",
+        "pattern": "/admin/products/:id(.:format)",
+        "scope": null,
+        "signature": "admin/products#update as admin_product",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/admin/products/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /admin/products/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/products",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/admin/products/:id",
+        "pattern": "/admin/products/:id(.:format)",
+        "scope": null,
+        "signature": "admin/products#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/admin/products/:id PUT",
+      "kind": "route",
+      "label": "PUT /admin/products/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "edit",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "edit_admin_product",
+        "path": "/admin/products/:id/edit",
+        "pattern": "/admin/products/:id/edit(.:format)",
+        "scope": null,
+        "signature": "admin/products#edit as edit_admin_product",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/admin/products/:id/edit GET",
+      "kind": "route",
+      "label": "GET /admin/products/:id/edit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "orders",
+        "defaults": [],
+        "endpoint": null,
+        "name": "orders",
+        "path": "/orders",
+        "pattern": "/orders(.:format)",
+        "scope": null,
+        "signature": "orders#index as orders",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/orders GET",
+      "kind": "route",
+      "label": "GET /orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "orders",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/orders",
+        "pattern": "/orders(.:format)",
+        "scope": null,
+        "signature": "orders#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/orders POST",
+      "kind": "route",
+      "label": "POST /orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "orders",
+        "defaults": [],
+        "endpoint": null,
+        "name": "order",
+        "path": "/orders/:id",
+        "pattern": "/orders/:id(.:format)",
+        "scope": null,
+        "signature": "orders#show as order",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/orders/:id GET",
+      "kind": "route",
+      "label": "GET /orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "cancel",
+        "conditions": [],
+        "constraints": [],
+        "controller": "orders",
+        "defaults": [],
+        "endpoint": null,
+        "name": "cancel_order",
+        "path": "/orders/:id/cancel",
+        "pattern": "/orders/:id/cancel(.:format)",
+        "scope": null,
+        "signature": "orders#cancel as cancel_order",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 17
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/orders/:id/cancel PATCH",
+      "kind": "route",
+      "label": "PATCH /orders/:id/cancel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "receipt",
+        "conditions": [],
+        "constraints": [],
+        "controller": "orders",
+        "defaults": [],
+        "endpoint": null,
+        "name": "receipt_order",
+        "path": "/orders/:id/receipt",
+        "pattern": "/orders/:id/receipt(.:format)",
+        "scope": null,
+        "signature": "orders#receipt as receipt_order",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/orders/:id/receipt GET",
+      "kind": "route",
+      "label": "GET /orders/:id/receipt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "products",
+        "path": "/products",
+        "pattern": "/products(.:format)",
+        "scope": null,
+        "signature": "products#index as products",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products GET",
+      "kind": "route",
+      "label": "GET /products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reviews",
+        "defaults": [],
+        "endpoint": null,
+        "name": "product_reviews",
+        "path": "/products/:product_sku/reviews",
+        "pattern": "/products/:product_sku/reviews(.:format)",
+        "scope": null,
+        "signature": "reviews#index as product_reviews",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 12
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products/:product_sku/reviews GET",
+      "kind": "route",
+      "label": "GET /products/:product_sku/reviews"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reviews",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/products/:product_sku/reviews",
+        "pattern": "/products/:product_sku/reviews(.:format)",
+        "scope": null,
+        "signature": "reviews#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 12
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products/:product_sku/reviews POST",
+      "kind": "route",
+      "label": "POST /products/:product_sku/reviews"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "product",
+        "path": "/products/:sku",
+        "pattern": "/products/:sku(.:format)",
+        "scope": null,
+        "signature": "products#show as product",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products/:sku GET",
+      "kind": "route",
+      "label": "GET /products/:sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "on_sale",
+        "conditions": [],
+        "constraints": [],
+        "controller": "products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "on_sale_products",
+        "path": "/products/on-sale",
+        "pattern": "/products/on-sale(.:format)",
+        "scope": null,
+        "signature": "products#on_sale as on_sale_products",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 10
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products/on-sale GET",
+      "kind": "route",
+      "label": "GET /products/on-sale"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "search",
+        "conditions": [],
+        "constraints": [],
+        "controller": "products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "search_products",
+        "path": "/products/search",
+        "pattern": "/products/search(.:format)",
+        "scope": null,
+        "signature": "products#search as search_products",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products/search GET",
+      "kind": "route",
+      "label": "GET /products/search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "sessions",
+        "defaults": [],
+        "endpoint": null,
+        "name": "session",
+        "path": "/session",
+        "pattern": "/session(.:format)",
+        "scope": null,
+        "signature": "sessions#destroy as session",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/session DELETE",
+      "kind": "route",
+      "label": "DELETE /session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "sessions",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/session",
+        "pattern": "/session(.:format)",
+        "scope": null,
+        "signature": "sessions#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/session POST",
+      "kind": "route",
+      "label": "POST /session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "new",
+        "conditions": [],
+        "constraints": [],
+        "controller": "sessions",
+        "defaults": [],
+        "endpoint": null,
+        "name": "new_session",
+        "path": "/session/new",
+        "pattern": "/session/new(.:format)",
+        "scope": null,
+        "signature": "sessions#new as new_session",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/session/new GET",
+      "kind": "route",
+      "label": "GET /session/new"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "rails/health",
+        "defaults": [],
+        "endpoint": null,
+        "name": "rails_health_check",
+        "path": "/up",
+        "pattern": "/up(.:format)",
+        "scope": null,
+        "signature": "rails/health#show as rails_health_check",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/up GET",
+      "kind": "route",
+      "label": "GET /up"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "receive",
+        "conditions": [],
+        "constraints": [],
+        "controller": "webhooks",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/webhooks/:provider",
+        "pattern": "/webhooks/:provider",
+        "scope": null,
+        "signature": "webhooks#receive",
+        "verbs": [
+          "POST",
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 20
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/webhooks/:provider POST|PUT",
+      "kind": "route",
+      "label": "POST|PUT /webhooks/:provider"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

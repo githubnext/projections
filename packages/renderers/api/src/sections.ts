@@ -1,0 +1,62 @@
+// The sections the api renderer lists declarations in, each led by the subject it holds.
+import type {Entity} from '@githubnext/projections-schemas'
+import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
+import type {SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
+
+/**
+ * The sections a list of declarations is drawn in, in order, each a titled group led by the subject it holds: the
+ * routes an HTTP API serves (`openapi-spec`'s operations and webhooks, `rails-routes`' routes, mounts, scopes and the
+ * declarations it couldn't expand), then every other declaration (an OpenAPI document's schemas, parameters and
+ * responses are its components), then the security schemes those routes use.
+ */
+export type SectionId = 'routes' | 'declarations' | 'security'
+
+export interface ApiSection {
+  id: SectionId
+  title: string
+  icon: SubjectIconName
+}
+
+const routeKinds: ReadonlySet<string> = new Set(['operation', 'webhook', 'route', 'mount', 'scope', 'unresolved'])
+const securityKinds: ReadonlySet<string> = new Set(['security-scheme'])
+/** What an OpenAPI document declares besides its operations and security schemes: its components. */
+const componentKinds: ReadonlySet<string> = new Set(['schema', 'property', 'value', 'parameter', 'response'])
+export const sectionOrder: readonly SectionId[] = ['routes', 'declarations', 'security']
+
+/**
+ * Each declaration's section, by the kind of the outermost declaration containing it (`contains`, in either
+ * revision), so a schema's properties stay with their schema and a scope's routes with their scope.
+ */
+export function declarationSections(model: Pick<ComparisonModel, 'before' | 'after'>): Map<string, SectionId> {
+  const kinds = new Map<string, string>(),
+    parents = new Map<string, string>()
+  for (const extraction of [model.before, model.after]) {
+    for (const entity of extraction.entities) kinds.set(entity.id, entity.kind)
+    for (const relationship of extraction.relationships) {
+      if (relationship.kind === 'contains' && !parents.has(relationship.to)) parents.set(relationship.to, relationship.from)
+    }
+  }
+  const sections = new Map<string, SectionId>()
+  for (const id of kinds.keys()) {
+    let root = id
+    const seen = new Set([id])
+    for (let up = parents.get(root); up !== undefined && kinds.has(up) && !seen.has(up); up = parents.get(root)) {
+      seen.add(up)
+      root = up
+    }
+    const kind = kinds.get(root) ?? ''
+    sections.set(id, routeKinds.has(kind) ? 'routes' : securityKinds.has(kind) ? 'security' : 'declarations')
+  }
+  return sections
+}
+
+/**
+ * A section's title and subject: Routes (`route`), Security schemes (`credential`), and the other declarations
+ * (`symbol`), called Components when they are all an OpenAPI document's.
+ */
+export function apiSection(id: SectionId, entities: readonly Entity[]): ApiSection {
+  if (id === 'routes') return {id, title: 'Routes', icon: 'route'}
+  if (id === 'security') return {id, title: 'Security schemes', icon: 'credential'}
+  const components = entities.length > 0 && entities.every(entity => componentKinds.has(entity.kind))
+  return {id, title: components ? 'Components' : 'Declarations', icon: 'symbol'}
+}

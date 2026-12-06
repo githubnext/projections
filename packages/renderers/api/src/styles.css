@@ -1,31 +1,34 @@
 /*
- * Every visual value is a host theme token. The declarations are one raised panel on the stage, as a table is a card,
- * set in from the frame by the kit's stage padding on all four sides (`pk-stage`).
+ * Every visual value is a host theme token. The declarations are raised sections on the stage, one per kind of
+ * declaration (kit `Group`: Routes, the other declarations, Security schemes), each its subject's icon and title in a
+ * header band, then its rows; a panel of notices comes first when there are any. All are set in from the frame by the
+ * kit's stage padding on all four sides (`pk-stage`), a space-3 gap apart.
  */
 .api-view {
+  display: grid;
+  gap: var(--projections-space-3);
   min-width: 0;
   container-type: inline-size;
 }
 /*
- * The kit's frame (`pk-frame`): its notices and rows, which fill it to its edge, never thin its border round its
- * corners. The frame clips them to its curve.
+ * The notices' panel, the kit's frame (`pk-frame`): its notices, which fill it to its edge, never thin its border round
+ * its corners. The frame clips them to its curve.
  */
 .api-panel {
   min-width: 0;
   background: var(--raised);
   border: var(--projections-border-width) solid var(--divider);
 }
-.api-declaration:last-child {
+.api-panel > :last-child {
   border-bottom: 0;
 }
-/* A row in a corner of the panel follows its curve, so its ring does. */
-.api-panel > .api-declarations:first-child > .api-declaration:first-child {
-  border-start-start-radius: calc(var(--projections-radius) - var(--projections-border-width));
-  border-start-end-radius: calc(var(--projections-radius) - var(--projections-border-width));
-}
-.api-panel > .api-declarations:last-child > .api-declaration:last-child {
-  border-end-start-radius: calc(var(--projections-radius) - var(--projections-border-width));
-  border-end-end-radius: calc(var(--projections-radius) - var(--projections-border-width));
+/*
+ * Every row and fold keeps its bottom rule wherever it falls, so a declaration is drawn the same whatever is around it
+ * (a removed one after it in the diff, say): the last one's rule slips under the section's bottom edge, which the
+ * frame draws over it.
+ */
+.api-section > .api-declarations {
+  margin-bottom: calc(-1 * var(--projections-border-width));
 }
 /*
  * A declaration is a row: its name beside its signature, stacked when the frame is narrow, and in a comparison a
@@ -75,9 +78,6 @@
   padding-inline: var(--projections-space-4);
   border-top: 0;
   border-bottom: var(--projections-border-width) solid var(--border);
-}
-.api-declarations > .pk-fold:last-child > .pk-fold-button {
-  border-bottom: 0;
 }
 /* Hover, focus and selection: the SDK's ring, over the row's own edge, its separator included. */
 .api-declaration-name {
@@ -219,11 +219,12 @@ del.api-attribute-change .api-attribute-value,
 /*
  * A signature wraps only between its parameters: each part between break points is one unit that moves to the next
  * line whole, wrapping inside only when it alone is too long. Further lines are indented, so they read as its
- * continuation.
+ * continuation: a hanging indent, so a signature's width is its first line's, and a part cut with an ellipsis
+ * (`pk-unbreakable`, whose most is the signature's width) has the room it is drawn in, not that less the indent.
  */
 .api-signature {
-  padding-left: calc(var(--projections-space-5) + var(--projections-space-4));
-  text-indent: calc(-1 * var(--projections-space-4));
+  padding-left: var(--projections-space-5);
+  text-indent: var(--projections-space-4) hanging;
 }
 .api-part {
   display: inline-block;

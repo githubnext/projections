@@ -150,6 +150,13 @@
       "after": "fixtures/openapi-swagger-after.json"
     },
     {
+      "id": "rails-routes",
+      "title": "Storefront routes (Rails)",
+      "description": "The rails-routes extraction of a small storefront's config/routes.rb: products gain an on-sale collection route and nested shallow reviews, orders gain a cancel member route, the legacy catalog redirect is removed, the webhook receiver also accepts PUT and the admin can delete products.",
+      "before": "fixtures/rails-routes-before.json",
+      "after": "fixtures/rails-routes-after.json"
+    },
+    {
       "id": "long-type-one-property",
       "title": "A long type changes one property",
       "description": "A type alias of about 2,800 characters, with nested objects and unions, where one property gains a union member: only that member is marked, not the whole type.",

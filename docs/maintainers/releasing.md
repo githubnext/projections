@@ -261,17 +261,21 @@ version instead.
    ```
 
 2. Write the notes from `dist-manifest.json`, fitted to GitHub's limit as the
-   workflow would, in a checkout of the tag:
+   workflow would. Run the script from an up-to-date checkout of the default
+   branch, since an older tag may not have it, with the tag's `CHANGELOG.md`,
+   which the Fixes link points into:
 
    ```sh
-   git checkout "$tag"
+   git fetch origin tag "$tag"
+   git show "$tag:CHANGELOG.md" > changelog-at-tag.md
    node tools/scripts/release-notes.mjs draft --manifest release/dist-manifest.json \
-     --tag "$tag" --changelog CHANGELOG.md --out notes
+     --tag "$tag" --changelog changelog-at-tag.md --out notes
    ```
 
 3. Create the release with every asset (add `--prerelease` for a prerelease). If
    the run already drafted it, upload the assets to that draft and publish it
-   instead:
+   instead: `--clobber` replaces any a failed announce job uploaded, which is
+   also why rerunning announce alone fails after a partial upload:
 
    ```sh
    gh release create "$tag" --verify-tag --title "$(cat notes/title)" --notes-file notes/notes.md release/*

@@ -6,7 +6,7 @@ import test from 'node:test'
 import {changelogProblems, parseFragment, readFragments} from '../src/lib/changelog.ts'
 import {assembleChangelog, releaseFragments, renderSection} from '../src/lib/changelog-notes.ts'
 import {changelogReport} from '../src/commands/changelog.ts'
-import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
+import {distAllowance, notesLengthProblems, releaseBodyLimit, versionNotes} from '../src/lib/release-notes.ts'
 
 const fragment = (section: string, ...lines: string[]) => `---\nsection: ${section}\n---\n\n${lines.join('\n')}\n`
 
@@ -220,4 +220,33 @@ test("a release's notes too long for a GitHub release fail before tagging, sayin
   const short = repository({'2.md': fragment('fixes', fix(1000))})
   t.after(() => rmSync(short, {recursive: true, force: true}))
   assert.equal(changelogReport(short, {version: '0.3.2'}).status, 'pass')
+})
+
+test("a heading in fenced code neither ends a version's notes nor its Fixes, and linking Fixes must leave room for the link", () => {
+  const text = [
+    '## v0.3.2',
+    '',
+    '### Fixes',
+    '',
+    '- **Fix** (#1).',
+    '```md',
+    '## v0.3.1',
+    '### Other',
+    '```',
+    '- **More** (#2).',
+    '',
+    '## v0.3.1',
+    '',
+    '- Old.',
+  ].join('\n')
+  assert.match(versionNotes(text, '0.3.2')?.notes ?? '', /- \*\*More\*\* \(#2\)\.$/u)
+  assert.equal(versionNotes(text, '0.3.1')?.notes, '- Old.')
+  const budget = releaseBodyLimit - distAllowance
+  const notes = (fixes: number, room = 100) => `${'i'.repeat(budget - room)}\n\n### Fixes\n\n${'f'.repeat(fixes)}`
+  // Fixes a little longer than the excess, but not by the link that would replace them.
+  assert.match(notesLengthProblems(notes(600), '0.3.2')[0]?.message ?? '', /its Fixes section is only [\d,]+ characters/u)
+  assert.match(notesLengthProblems(notes(2000, 1000), '0.3.2')[0]?.message ?? '', /moving its Fixes section .* is enough/u)
+  // The Fixes section runs past a heading in fenced code.
+  const fenced = `${'i'.repeat(budget - 1000)}\n\n### Fixes\n\n\x60\x60\x60\n### Not a heading\n\x60\x60\x60\n${'f'.repeat(2000)}`
+  assert.match(notesLengthProblems(fenced, '0.3.2')[0]?.message ?? '', /moving its Fixes section .* is enough/u)
 })

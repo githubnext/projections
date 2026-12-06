@@ -144,12 +144,19 @@ export function checkReleaseBody(manifest, limit = releaseBodyLimit) {
   const over = length - limit
   const fixes = fixesLength(body)
   const format = number => number.toLocaleString('en-US')
-  const advice =
-    fixes >= over
-      ? `moving its Fixes section (${format(fixes)} characters) to a link to CHANGELOG.md is enough`
-      : fixes
-        ? `its Fixes section is only ${format(fixes)} characters, so trim other sections too`
-        : 'trim its sections'
+  // Whether the link that replaces Fixes leaves the body within the limit, as the release would write it.
+  const changelogUrl = `https://github.com/${process.env.GITHUB_REPOSITORY || 'githubnext/projections'}/blob/${tag}/CHANGELOG.md#fixes`
+  let linked = false
+  try {
+    linked = fixes > 0 && fitReleaseBody(body, {changelogUrl, limit}).shortened === 'fixes'
+  } catch {
+    // dist's own sections are over the limit: no link is enough.
+  }
+  const advice = linked
+    ? `moving its Fixes section (${format(fixes)} characters) to a link to CHANGELOG.md is enough`
+    : fixes
+      ? `its Fixes section is only ${format(fixes)} characters, so trim other sections too`
+      : 'trim its sections'
   return `${tag}'s GitHub release body would be ${format(length)} characters, ${format(over)} over the ${format(limit)} GitHub allows. Shorten its CHANGELOG.md section by at least ${format(over)} characters before tagging: ${advice}. Tagged as it is, the release still publishes, with its Fixes section (or all its notes) replaced by a link to CHANGELOG.md.`
 }
 

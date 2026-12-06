@@ -14,28 +14,46 @@ export const releaseBodyLimit = 125_000
 /** Room left for what dist adds around the notes: its heading and install, download and attestation sections (3,081 characters for v0.3.5). */
 export const distAllowance = 5_000
 
+/** About how long the link that replaces a Fixes section is (tools/scripts/release-notes.mjs writes it). */
+const fixesLinkLength = 300
+
+/** Each line of `markdown`, and whether it is inside a fenced code block (its fences included), where `#` isn't a heading. */
+function fencedLines(markdown: string): {line: string; fenced: boolean}[] {
+  let fence: string | undefined
+  return markdown.split('\n').map(line => {
+    const marker = /^\s{0,3}(\x60{3,}|~{3,})/u.exec(line)?.[1]
+    if (fence !== undefined) {
+      if (marker?.startsWith(fence.charAt(0)) && marker.length >= fence.length && line.trim() === marker) fence = undefined
+      return {line, fenced: true}
+    }
+    if (marker !== undefined) fence = marker
+    return {line, fenced: marker !== undefined}
+  })
+}
+
+/** The index of the first line after `start` that is a heading of `level` or above outside fenced code, else the end. */
+function nextHeading(lines: readonly {line: string; fenced: boolean}[], start: number, level: number): number {
+  const heading = new RegExp(`^#{1,${level}} `, 'u')
+  const index = lines.findIndex((entry, at) => at > start && !entry.fenced && heading.test(entry.line))
+  return index < 0 ? lines.length : index
+}
+
 /** The text of `## v<version>`'s section in `changelog`, without its heading, and its heading's line (1-based). */
 export function versionNotes(changelog: string, version: string): {notes: string; line: number} | undefined {
-  const lines = changelog.split('\n')
-  const start = lines.findIndex(line => line.trim() === `## v${version}`)
+  const lines = fencedLines(changelog)
+  const start = lines.findIndex(entry => !entry.fenced && entry.line.trim() === `## v${version}`)
   if (start < 0) return undefined
-  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '))
-  return {
-    notes: lines
-      .slice(start + 1, end < 0 ? undefined : end)
-      .join('\n')
-      .trim(),
-    line: start + 1,
-  }
+  const notes = lines.slice(start + 1, nextHeading(lines, start, 2)).map(entry => entry.line)
+  return {notes: notes.join('\n').trim(), line: start + 1}
 }
 
 /** The length of the `### Fixes` section in `notes`, or 0 without one. */
 function fixesLength(notes: string): number {
-  const lines = notes.split('\n')
-  const start = lines.indexOf('### Fixes')
+  const lines = fencedLines(notes)
+  const start = lines.findIndex(entry => !entry.fenced && entry.line === '### Fixes')
   if (start < 0) return 0
-  const end = lines.findIndex((line, index) => index > start && /^#{1,3} /u.test(line))
-  return lines.slice(start, end < 0 ? undefined : end).join('\n').length
+  const section = lines.slice(start, nextHeading(lines, start, 3)).map(entry => entry.line)
+  return section.join('\n').length
 }
 
 /** A problem when `notes` would make `release`'s GitHub release body longer than GitHub allows. */
@@ -46,7 +64,7 @@ export function notesLengthProblems(notes: string, release: string, line?: numbe
   const format = (number: number) => number.toLocaleString('en-US')
   const fixes = fixesLength(notes)
   const advice =
-    fixes >= over
+    fixes - fixesLinkLength >= over
       ? `moving its Fixes section (${format(fixes)} characters) to a link to CHANGELOG.md is enough`
       : fixes
         ? `its Fixes section is only ${format(fixes)} characters, so trim other sections too`

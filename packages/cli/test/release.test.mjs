@@ -308,15 +308,12 @@ test('the release pull request fails when its notes would be too long for a GitH
     announcement_github_body: `## Release Notes\n\n${'i'.repeat(intro)}\n\n### Fixes\n\n${fixes}\n\n## Install\n`,
   })
   assert.equal(checkReleaseBody({announcement_tag: 'v1.0.0', announcement_github_body: 'short'}), undefined)
-  assert.match(
-    checkReleaseBody(manifest('f'.repeat(500))),
-    /v1\.0\.0's GitHub release body would be [\d,]+ characters, \d+ over the 125,000 GitHub allows/u,
-  )
-  assert.match(
-    checkReleaseBody(manifest('f'.repeat(500))),
-    /moving its Fixes section \(5\d\d characters\) to a link to CHANGELOG\.md is enough/u,
-  )
-  assert.match(checkReleaseBody(manifest('f'.repeat(500))), /the release still publishes/u)
+  const enough = checkReleaseBody(manifest('f'.repeat(1000), releaseBodyLimit - 500))
+  assert.match(enough, /v1\.0\.0's GitHub release body would be [\d,]+ characters, \d+ over the 125,000 GitHub allows/u)
+  assert.match(enough, /moving its Fixes section \(1,0\d\d characters\) to a link to CHANGELOG\.md is enough/u)
+  assert.match(enough, /the release still publishes/u)
+  // Longer than the excess, but not once the link takes their place.
+  assert.match(checkReleaseBody(manifest('f'.repeat(500))), /its Fixes section is only 5\d\d characters, so trim other sections too/u)
   assert.match(
     checkReleaseBody(manifest('f'.repeat(50), releaseBodyLimit)),
     /its Fixes section is only \d+ characters, so trim other sections too/u,
@@ -541,11 +538,19 @@ test('once approved, the release is drafted with notes read from dist-manifest.j
   )
   assert.match(create.notes, /## Install projections-cli 1\.0\.0\n\nThe installers\.\n$/u)
 
-  // A rerun updates its own draft; a published release is never changed.
-  const edited = await draftRelease(t, 'draft', '## Release Notes\n\nShort.\n')
-  assert.equal(edited.code, 0, edited.output)
-  assert.deepEqual(edited.calls.at(-1).args.slice(0, 3), ['release', 'edit', 'v1.0.0'])
-  assert.equal(edited.calls.at(-1).notes, '## Release Notes\n\nShort.\n')
+  // A rerun replaces its own draft, so announce uploads to one without assets; a published release is never changed.
+  const redrafted = await draftRelease(t, 'draft', '## Release Notes\n\nShort.\n')
+  assert.equal(redrafted.code, 0, redrafted.output)
+  assert.deepEqual(
+    redrafted.calls.map(call => call.args.slice(0, 3)),
+    [
+      ['release', 'view', 'v1.0.0'],
+      ['release', 'delete', 'v1.0.0'],
+      ['release', 'create', 'v1.0.0'],
+    ],
+  )
+  assert.ok(!redrafted.calls[1].args.includes('--cleanup-tag'), 'the tag stays')
+  assert.equal(redrafted.calls.at(-1).notes, '## Release Notes\n\nShort.\n')
   const published = await draftRelease(t, 'published', '## Release Notes\n\nShort.\n')
   assert.equal(published.code, 1)
   assert.match(published.output, /v1\.0\.0 is already published/u)

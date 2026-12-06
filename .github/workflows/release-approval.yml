@@ -123,14 +123,14 @@ jobs:
           release="$RUNNER_TEMP/release"
           node tools/scripts/release-notes.mjs draft --manifest manifest/dist-manifest.json --tag "$TAG" --changelog CHANGELOG.md --out "$release"
           title=$(cat "$release/title")
-          # A rerun finds its own draft and updates it; a published release is never changed.
+          # A rerun replaces its own draft, so announce uploads to a draft without assets (its upload doesn't replace
+          # any); a published release is never changed.
           if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null); then
             if [ "$draft" != true ]; then
               echo "::error title=$TAG is already published::A published release is never changed. Nothing was published."
               exit 1
             fi
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file "$release/notes.md"
-          else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file "$release/notes.md"
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
           fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file "$release/notes.md"
           echo "Drafted $TAG; the announce job uploads its assets and publishes it."

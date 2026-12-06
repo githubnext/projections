@@ -227,11 +227,20 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
   let highlighted = false
   let moving = false
   let scrolls = true
+  let beside = false
   const items = ['a', 'b', 'c']
   const sample = (key, index) => ({
     key,
     id: key,
-    box: [0, index * 40 - (highlighted ? 3639 : 0) + (highlighted && moving && key === 'c' ? 4 : 0), 10, 10],
+    box: [
+      0,
+      index * 40 -
+        (highlighted && !beside ? 3639 : 0) -
+        (highlighted && beside && key === (moving ? 'b' : 'a') ? 100 : 0) +
+        (highlighted && moving && key === 'c' ? 4 : 0),
+      10,
+      10,
+    ],
     opacity: 1,
     paint: 'plain',
     text: key,
@@ -248,8 +257,12 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
     async measure(call) {
       if (call === 'samples') return items.map(sample)
       if (call === 'opening') return {viewport: {width: 1280, height: 720}, canvases: []}
-      // The view scrolled by that much, or (a header added above every row) not at all.
-      if (call === 'scroll') return [0, highlighted && scrolls ? 3639 : 0]
+      // The view scrolled by that much, or (a header added above every row) not at all; or only the box around one
+      // item scrolled, which moves no other.
+      if (call === 'scroll') {
+        if (beside) return {a: [0, highlighted ? 100 : 0], b: [0, 0], c: [0, 0]}
+        return Object.fromEntries(items.map(key => [key, [0, highlighted && scrolls ? 3639 : 0]]))
+      }
       return []
     },
     sleep: () => Promise.resolve(),
@@ -266,6 +279,18 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
   const [header] = await runChecks(driver, subject, {checks: ['stable-layout']})
   assert.equal(header.status, 'fail')
   assert.equal(header.details.filter(line => / is at /u.test(line)).length, 3)
+  // Two scrollers side by side: the first scrolls its item; the other's item keeps its place, or moves and fails.
+  scrolls = true
+  beside = true
+  const [sideBySide] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(sideBySide.status, 'pass', sideBySide.details.join('\n'))
+  moving = true
+  const [besideMoved] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(besideMoved.status, 'fail')
+  assert.ok(
+    besideMoved.details.some(line => /"b" is at /u.test(line)),
+    besideMoved.details.join('\n'),
+  )
 })
 
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {

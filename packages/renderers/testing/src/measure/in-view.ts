@@ -70,35 +70,47 @@ export function outOfViewStatus(element: Element, parts: readonly Element[]): st
   if (!name || textShown(name) < wholeInView) return []
   return parts.flatMap(part => {
     const text = paintOf(part).text
-    return text !== '' && wordsShown(part) < noneInView ? [text] : []
+    const shown = text === '' ? undefined : wordsShown(part)
+    return shown !== undefined && shown < noneInView ? [text] : []
   })
 }
 
 /**
  * How much of a status part's words show: the most of any of its painted text runs, each clipped by the boxes around it,
- * the part's own included, so an icon or padding in view doesn't count for words out of it.
+ * the part's own included, so an icon or padding in view doesn't count for words out of it. Undefined when it has no
+ * text run to measure, its words generated (`::before` content), which a range can't hold.
  */
-function wordsShown(part: Element): number {
+function wordsShown(part: Element): number | undefined {
   const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT)
-  let most = 0
+  let most: number | undefined
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const holder = node.parentElement
     if (!(node instanceof Text) || node.data.trim() === '' || !holder || !visible(holder) || hiddenWithin(holder, part)) continue
-    most = Math.max(most, textShown(node))
+    most = Math.max(most ?? 0, textShown(node))
   }
   return most
 }
 
 /**
- * How far the page and every box in it are scrolled, summed: two loads of one view whose items all sit the same distance
- * apart scrolled by it, not shifted.
+ * How far each shown entity is scrolled, keyed as `entitySamples` keys it: the page's scroll and that of every box
+ * around it, summed. Two loads of one view whose items moved by their own scroll were scrolled, not shifted; a box
+ * scrolled beside an item doesn't move it.
  */
-export function scrollOffset(): [number, number] {
-  let [x, y] = [globalThis.scrollX, globalThis.scrollY]
-  for (const element of document.querySelectorAll('*')) {
-    if (element === document.scrollingElement) continue
-    x += element.scrollLeft
-    y += element.scrollTop
+export function scrollOffsets(root: Element = document.body): Record<string, [number, number]> {
+  const seen = new Map<string, number>()
+  const offsets: Record<string, [number, number]> = {}
+  for (const element of root.querySelectorAll('[data-entity-id]')) {
+    if (!visible(element)) continue
+    const id = element.getAttribute('data-entity-id') ?? ''
+    const count = seen.get(id) ?? 0
+    seen.set(id, count + 1)
+    let [x, y] = [globalThis.scrollX, globalThis.scrollY]
+    for (let box = element.parentElement; box; box = box.parentElement) {
+      if (box === document.scrollingElement) continue
+      x += box.scrollLeft
+      y += box.scrollTop
+    }
+    offsets[count ? `${id}#${count}` : id] = [x, y]
   }
-  return [x, y]
+  return offsets
 }

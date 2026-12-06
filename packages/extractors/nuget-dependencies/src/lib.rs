@@ -133,7 +133,7 @@ fn imported(cx: &Context, d: &Value) -> Result<Vec<Project>> {
         .into_iter()
         .zip(unique)
         .map(|((source, assets, file), unique)| Project {
-            path: if unique { file.clone() } else { None }.unwrap_or_else(|| source.clone()),
+            path: file.clone().filter(|_| unique).unwrap_or_else(|| source.clone()),
             file: file.unwrap_or_else(|| source.clone()),
             source,
             assets,

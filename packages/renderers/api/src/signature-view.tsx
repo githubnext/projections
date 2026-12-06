@@ -133,7 +133,7 @@ function valueText(value: unknown): string | undefined {
  * One field's old value struck through, an arrow, then its new value, as the kit's `ValueChange variant="text"` draws
  * them. They are marked as parts of the row's change (`data-change-hue`), like the signature's runs. The kit marks its
  * values as changed items (`data-change`), and the kit's nesting rule would then draw the row as one holding changes, with
- * its Modified status muted.
+ * a neutral edge and band.
  */
 function FieldChange({before, after, code}: {before: string | undefined; after: string | undefined; code: boolean}) {
   const label = code ? identifier : {}

@@ -106,7 +106,16 @@ function chipPage() {
 async function open(target: Page) {
   await target.setContent(await chipPage())
   await target.addScriptTag({path: probeScript})
-  await target.evaluate(() => document.fonts.ready)
+  // The bundled faces, loaded before the first chips are drawn, as `connectRenderer` loads them before a renderer lays
+  // out its first text. `document.fonts.ready` isn't enough: a face starts loading only once laid-out text asks for it,
+  // so before anything is laid out it resolves at once, and the first frame measured is laid out in a fallback face.
+  await target.evaluate(async () => {
+    const faces: FontFace[] = []
+    document.fonts.forEach(face => {
+      faces.push(face)
+    })
+    await Promise.all(faces.map(face => face.load()))
+  })
 }
 
 /** Calls the checks' probe in the page: a top-level page is its own parent. */
@@ -230,9 +239,7 @@ for (const {scene, before, after} of scenes) {
         }
       })
     const steps = Array.from({length: 101}, (_, index) => index / 100)
-    // The baseline once the bundled fonts have loaded, as a host waits for them before it shows a frame.
-    await at(0)
-    await target.evaluate(() => document.fonts.ready)
+    // The baseline, in the bundled faces `open` loaded.
     await at(0)
     const first = await read()
     let frames = 0,

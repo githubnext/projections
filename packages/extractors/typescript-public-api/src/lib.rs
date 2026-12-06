@@ -31,6 +31,14 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    vec![projections_extractor_sdk::Program::fixed(
+        "node",
+        projections_extractor_typescript_support::INSTALL_NODE,
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     match projections_extractor_typescript_support::present_inputs(cx)? {
         // Present, also when the definition declares no paths and the helper finds the project.

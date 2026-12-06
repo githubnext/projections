@@ -3,8 +3,10 @@
 //!
 //! Once the image is captured at the width asked for (or `NARROWEST`), the page's estimate of the width its content
 //! asks for (`data-requested-width`, each pane's reported aspect times the height it asks for, see the Inspector's
-//! `requestedWidth`) tells whether it may have been cut off. The estimate can overstate it (a renderer can keep a frame
-//! taller than its content), so the page is then laid out wider, where its renderer draws the content whole at its own
+//! `requestedWidth`) tells whether it may have been cut off, and so does content running into a frame's edge, which
+//! the estimate misses for a renderer that opens on part of its content (a diff's changes) and reports that part's
+//! shape. The estimate can overstate it (a renderer can keep a frame taller than its content), so the page is then laid
+//! out wider, where its renderer draws the content whole at its own
 //! size, and the content's drawn box measured from the page's pixels there and at the first width (`measure`): its
 //! height gives the scale it opened at, and so the width it had, which says whether its frame cut it off. A frame can
 //! cut off the tallest of the content too, which makes that scale too small, so the page is also opened at the first
@@ -41,9 +43,6 @@ const WIDEST_PAGE: u32 = 20_000;
 /// any smaller and body text falls below that floor, and the theme's smallest (12 px) text to 7 px or less.
 pub const READABLE: f64 = 0.6;
 
-/// How far, as a share of the frame's width, the content may reach beyond it and still count as fitting.
-const SLACK: f64 = 0.02;
-
 /// Room, CSS px, a fitted frame leaves on each side of its content's drawn extent: a renderer's padding around it.
 const PADDING: f64 = 40.0;
 
@@ -55,6 +54,20 @@ const PROBE_PIXELS: f64 = 8000.0;
 /// the faint patterns a renderer draws on its background (the graph renderers' dot grid is 17 levels darker), less than
 /// a border or text.
 const DIFFERS: u8 = 24;
+
+/// How many levels a channel of a pixel differs from the background's for `measure` to count it as part of something
+/// drawn at a frame's edge: less than `DIFFERS`, so a card's faint fill and border count too.
+const FAINT: u8 = 2;
+
+/// How long a run of pixels that differ from a frame's background (`FAINT`), CSS px, shows content running into the
+/// frame's left or right edge, cut off there: down the edge, as a card cut off there draws, or in from one edge but not
+/// the other, as a line leading off it does (a rule right across the frame meets both). Longer than the dots of a
+/// background pattern, shorter than a card.
+const EDGE_RUN: f64 = 8.0;
+
+/// Room, CSS px, `measure` leaves around what the stage draws over the frames, for the shadow and anti-aliasing at its
+/// edges.
+const COVER_MARGIN: f64 = 4.0;
 
 /// The suggestion every warning ends with.
 const NARROW: &str = "--entity ID or --focus changes narrows the view";
@@ -87,30 +100,55 @@ fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec
     serde_json::from_str(&text).context("The snapshot page described its frames wrongly")
 }
 
+/// What the stage draws over the renderers' frames (`data-stage-cover`: side by side's and swipe's chips, the summary
+/// and legend at its foot), which is not their content: each one's left edge, top edge, width and height.
+fn covers(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<[f64; 4]>> {
+    let text = evaluate_string(
+        browser,
+        session,
+        "JSON.stringify([...document.querySelectorAll('#snapshot [data-stage-cover]')].map(cover => { \
+         const box = cover.getBoundingClientRect(); return [box.left, box.top, box.width, box.height] }) \
+         .filter(([, , width, height]) => width > 0 && height > 0))",
+        deadline,
+    )?;
+    serde_json::from_str(&text).context("The snapshot page described what covers its frames wrongly")
+}
+
 /// The page's URL asking its renderers to fit the content whole, whatever size that draws its text at: everything, or
 /// what the request focuses on.
 fn fitted(options: &Capture) -> String {
-    if options.focusable {
+    if options.url.contains("&fit=1") {
+        options.url.clone()
+    } else if options.focusable {
         // A comparison asked only to fit opens on its changes.
         format!("{}&focus=all&fit=1", options.url)
-    } else if options.url.contains("&fit=1") {
-        options.url.clone()
     } else {
         format!("{}&fit=1", options.url)
     }
 }
 
-/// The renderers' frames on the page (`frames`) and the content's drawn box in each, `[width, height]` in CSS px, from
-/// a capture of the page: the columns and rows
-/// that differ from the frame's background (the colour most of its left edge has), leaving out a band 16 px wide along
-/// its edges for the columns' and rows' far ends, which a card's rounded corners clip. The capture is at most
-/// `PROBE_PIXELS` wide; its pixels are read in the page, from the capture's own bytes.
-#[allow(clippy::type_complexity)]
-fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<(Vec<[f64; 4]>, Vec<[f64; 2]>)>> {
+/// The renderers' content as a capture of the page draws it (see `measure`).
+#[derive(Clone, Debug, PartialEq)]
+struct Drawn {
+    /// The renderers' frames on the page (`frames`).
+    frames: Vec<[f64; 4]>,
+    /// The content's drawn box in each frame, `[width, height]` in CSS px.
+    boxes: Vec<[f64; 2]>,
+    /// Whether the content in each frame runs into its left or right edge (`EDGE_RUN`).
+    edges: Vec<bool>,
+}
+
+/// The renderers' frames on the page and the content drawn in each (`Drawn`), from a capture of the page: the columns
+/// and rows that differ from the frame's background (the colour most of its left edge has), leaving out a band 16 px
+/// wide along its edges for the columns' and rows' far ends, which a card's rounded corners clip, and what the stage
+/// draws over the frames (`covers`). The capture is at most `PROBE_PIXELS` wide; its pixels are read in the page, from
+/// the capture's own bytes.
+fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
     let frames = frames(browser, session, deadline)?;
     if frames.is_empty() {
         return Ok(None);
     }
+    let covers = covers(browser, session, deadline)?;
     let shot = browser.call(
         "Page.captureScreenshot",
         json!({"format": "png", "fromSurface": true, "captureBeyondViewport": false}),
@@ -127,6 +165,10 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
            context.drawImage(bitmap, 0, 0); \
            const {{data, width}} = context.getImageData(0, 0, bitmap.width, bitmap.height); \
            const density = bitmap.width / {page}; \
+           const covers = {covers}.map(([left, top, across, down]) => [ \
+             Math.floor((left - {COVER_MARGIN}) * density), Math.floor((top - {COVER_MARGIN}) * density), \
+             Math.ceil((left + across + {COVER_MARGIN}) * density), Math.ceil((top + down + {COVER_MARGIN}) * density)]); \
+           const covered = (x, y) => covers.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1); \
            return JSON.stringify({frames}.map(([left, top, across, down]) => {{ \
              const inset = Math.min(16, across / 3, down / 3); \
              const x0 = Math.ceil(left * density) + 1, x1 = Math.floor((left + across) * density) - 2; \
@@ -142,22 +184,45 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
              const key = [...counts].sort((a, b) => b[1] - a[1])[0][0]; \
              const red = key >> 16, green = (key >> 8) & 255, blue = key & 255; \
              const differs = (x, y) => {{ \
+               if (covered(x, y)) return false; \
                const at = 4 * (y * width + x); \
                return Math.abs(data[at] - red) > {DIFFERS} || Math.abs(data[at + 1] - green) > {DIFFERS} || Math.abs(data[at + 2] - blue) > {DIFFERS}; \
              }}; \
              const column = x => {{ for (let y = by0; y <= by1; y++) if (differs(x, y)) return true; return false; }}; \
              const row = y => {{ for (let x = bx0; x <= bx1; x++) if (differs(x, y)) return true; return false; }}; \
+             const faint = (x, y) => {{ \
+               if (covered(x, y)) return false; \
+               const at = 4 * (y * width + x); \
+               return Math.abs(data[at] - red) > {FAINT} || Math.abs(data[at + 1] - green) > {FAINT} || Math.abs(data[at + 2] - blue) > {FAINT}; \
+             }}; \
+             const run = x => {{ \
+               let longest = 0, length = 0; \
+               for (let y = by0; y <= by1; y++) {{ length = faint(x, y) ? length + 1 : 0; longest = Math.max(longest, length); }} \
+               return longest / density; \
+             }}; \
+             const reach = Math.ceil({EDGE_RUN} * density); \
+             const line = (from, step, y) => {{ \
+               for (let x = from, length = 0; x >= x0 && x <= x1; x += step) {{ \
+                 if (!faint(x, y)) return false; \
+                 if (++length >= reach) return true; \
+               }} \
+               return false; \
+             }}; \
+             let crosses = false; \
+             for (let y = by0; y <= by1 && !crosses; y++) crosses = line(x0, 1, y) !== line(x1, -1, y); \
+             const edge = crosses || Math.max(run(x0), run(x1)) >= {EDGE_RUN} ? 1 : 0; \
              let first = x0; while (first <= x1 && !column(first)) first++; \
-             if (first > x1) return [0, 0]; \
+             if (first > x1) return [0, 0, edge]; \
              let last = x1; while (last > first && !column(last)) last--; \
              let high = y0; while (high <= y1 && !row(high)) high++; \
              let low = y1; while (low > high && !row(low)) low--; \
-             return [(last - first + 1) / density, Math.max(0, low - high + 1) / density]; \
+             return [(last - first + 1) / density, Math.max(0, low - high + 1) / density, edge]; \
            }})); \
          }})()",
         data = serde_json::to_string(data)?,
         page = options.width,
         frames = serde_json::to_string(&frames)?,
+        covers = serde_json::to_string(&covers)?,
     );
     let result = browser.call(
         "Runtime.evaluate",
@@ -165,27 +230,62 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: In
         Some(session),
         deadline,
     )?;
-    let boxes: Vec<Option<[f64; 2]>> = serde_json::from_str(result["result"]["value"].as_str().unwrap_or("[]"))
+    let measured: Vec<Option<[f64; 3]>> = serde_json::from_str(result["result"]["value"].as_str().unwrap_or("[]"))
         .context("The snapshot page measured its content wrongly")?;
-    Ok(boxes.into_iter().collect::<Option<Vec<_>>>().map(|boxes| (frames, boxes)))
+    Ok(measured.into_iter().collect::<Option<Vec<_>>>().map(|measured| Drawn {
+        boxes: measured.iter().map(|[width, height, _]| [*width, *height]).collect(),
+        edges: measured.iter().map(|[_, _, edge]| *edge > 0.0).collect(),
+        frames,
+    }))
 }
 
-/// Lays the page out `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and measures its content there.
-#[allow(clippy::type_complexity)]
-fn measure_at(
-    browser: &mut Browser,
-    session: &str,
-    options: &mut Capture,
-    width: u32,
-    deadline: Instant,
-) -> Result<Option<(Vec<[f64; 4]>, Vec<[f64; 2]>)>> {
+/// How many times `steady` measures the page at most, `STEADY_PAUSE` apart, before it takes the last measure.
+const STEADY_TRIES: usize = 12;
+
+/// How long `steady` waits between measures.
+const STEADY_PAUSE: Duration = Duration::from_millis(250);
+
+/// The page's content measured (`measure`) once its renderers have drawn it again after the page changed: the page
+/// stays ready while a renderer lays out a resized frame, which on a wide page can leave the frame blank or show the
+/// drawing it had for a while, so the page is measured until two measures in a row agree and every pane drew something
+/// (or, half the tries in, until two agree: a pane may draw nothing).
+fn steady(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
+    // One pixel of the capture, CSS px.
+    let pixel = 1.0 / (options.scale * options.zoom);
+    let mut last: Option<Drawn> = None;
+    for tries in 0..STEADY_TRIES {
+        let measured = measure(browser, session, options, deadline)?;
+        if let (Some(now), Some(before)) = (&measured, &last) {
+            let drawn = now.boxes.iter().all(|[width, height]| *width > 0.0 && *height > 0.0);
+            let agree = now.frames == before.frames
+                && now.edges == before.edges
+                && now.boxes.len() == before.boxes.len()
+                && now
+                    .boxes
+                    .iter()
+                    .zip(&before.boxes)
+                    .all(|(a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= pixel));
+            if agree && (drawn || tries >= STEADY_TRIES / 2) {
+                return Ok(measured);
+            }
+        }
+        last = measured;
+        pause(&options.cancel, STEADY_PAUSE)?;
+        hugging::settle(browser, session, options, deadline)?;
+    }
+    Ok(last)
+}
+
+/// Lays the page out `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and measures its content there once
+/// its renderers have drawn it again (`steady`).
+fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width: u32, deadline: Instant) -> Result<Option<Drawn>> {
     options.width = width;
     options.zoom = (PROBE_PIXELS / f64::from(width) / options.scale).min(1.0);
     hugging::resize(browser, session, options, deadline)?;
     // The renderer hears of its new frame, lays out and paints again before the page is ready once more.
     pause(&options.cancel, Duration::from_millis(300))?;
     hugging::settle(browser, session, options, deadline)?;
-    measure(browser, session, options, deadline)
+    steady(browser, session, options, deadline)
 }
 
 /// What a hugging card's content needs, when its frame cut it off (see `needed`).
@@ -198,20 +298,32 @@ struct Needed {
     fills: bool,
 }
 
-/// Whether two drawn boxes of the content, `[width, height]`, are the same within a little.
-fn same(a: [f64; 2], b: [f64; 2]) -> bool {
-    a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= (SLACK * a.max(*b)).max(4.0))
+/// Whether two drawn boxes of the content, `[width, height]`, measured `pixel` CSS px apart, are the same: within a pixel
+/// at either end of each side, what measuring the same drawing twice can differ by, and no more, so a drawing at another
+/// scale, however near, differs.
+fn same(a: [f64; 2], b: [f64; 2], pixel: f64) -> bool {
+    a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= 2.0 * pixel)
 }
 
 /// What a hugging card's content needs, once captured (see the module), when it was cut off. Lays the page out wider,
 /// and opens it again fitted, to tell, which the captured image no longer depends on.
 fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Needed>> {
-    let start = options.width;
+    let (start, zoom) = (options.width, options.zoom);
     let page = f64::from(start);
-    let Some(estimate) = estimate(browser, session, deadline)?.filter(|estimate| *estimate > page * (1.0 + SLACK)) else {
+    // One pixel of the first capture, CSS px.
+    let pixel = 1.0 / (options.scale * zoom);
+    // An estimate within the page can still leave content cut off: a renderer that opens on part of it (a diff's
+    // changes) reports that part's shape, and cuts what is around it off at the frame's edges. A focus the request asks
+    // for (`--focus`, `--entity`) frames part of it on purpose, so then only the estimate tells.
+    let Some(estimate) = estimate(browser, session, deadline)?.filter(|estimate| *estimate > page || options.focusable) else {
         return Ok(None);
     };
-    let Some((frames, opened)) = measure(browser, session, options, deadline)? else {
+    let Some(Drawn {
+        frames,
+        boxes: opened,
+        edges,
+    }) = steady(browser, session, options, deadline)?.filter(|drawn| estimate > page || drawn.edges.contains(&true))
+    else {
         return Ok(None);
     };
     let count = frames.len();
@@ -223,45 +335,52 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
     };
     // Its own size: on the widest page its renderer fits it to that, at most at full size; then measured again on a
     // page just wide enough for every pane's, drawn at a higher density, for a finer measure of its height.
-    let Some((widest_frames, widest)) =
-        measure_at(browser, session, options, WIDEST_PAGE, deadline)?.filter(|(_, boxes)| boxes.len() == count)
+    let Some(Drawn {
+        frames: widest_frames,
+        boxes: widest,
+        ..
+    }) = measure_at(browser, session, options, WIDEST_PAGE, deadline)?.filter(|drawn| drawn.boxes.len() == count)
     else {
         return Ok(None);
     };
+    let widest_pixel = 1.0 / (options.scale * options.zoom);
     let fills = widest_frames
         .iter()
         .zip(&widest)
         .any(|(frame, [width, _])| width + 2.0 * PADDING >= frame[2] - 2.0);
     let lack = frames
         .iter()
-        .zip(&widest)
-        .map(|(frame, [width, _])| width + 4.0 * PADDING - frame[2])
+        .zip(widest.iter().zip(&opened))
+        .map(|(frame, ([widest, _], [opened, _]))| widest.max(*opened) + 4.0 * PADDING - frame[2])
         .fold(0.0, f64::max);
     let probe = ((page + columns * lack).ceil() as u32).clamp(start, WIDEST_PAGE);
-    let Some((_, probed)) = measure_at(browser, session, options, probe, deadline)?.filter(|(_, boxes)| boxes.len() == count) else {
+    let Some(Drawn { boxes: probed, .. }) =
+        measure_at(browser, session, options, probe, deadline)?.filter(|drawn| drawn.boxes.len() == count)
+    else {
         return Ok(None);
     };
-    // Where the probe still cuts a pane off or fits it smaller, the widest page's coarser measure stands.
+    let own_pixel = widest_pixel.max(1.0 / (options.scale * options.zoom));
+    // No page draws the content larger than its own size: where the probe still cuts a pane off or fits it smaller,
+    // the widest page's coarser measure is the larger, and where the widest page's renderer was slow to draw it again,
+    // the probe's.
     let own: Vec<[f64; 2]> = probed
         .iter()
         .zip(&widest)
-        .map(|(probed, widest)| {
-            if (probed[0] - widest[0]).abs() <= (SLACK * widest[0]).max(4.0) {
-                *probed
-            } else {
-                *widest
-            }
-        })
+        .map(|(probed, widest)| [probed[0].max(widest[0]), probed[1].max(widest[1])])
         .collect();
-    let (mut whole, mut full, mut cut) = (f64::NEG_INFINITY, f64::NEG_INFINITY, false);
-    for ((frame, [_, opened_height]), [own_width, own_height]) in frames.iter().zip(&opened).zip(&own) {
-        if *own_height <= 0.0 || *own_width <= 0.0 {
+    // Content that runs into a frame's edge is cut off there, however much of it the frame shows.
+    let (mut whole, mut full, mut cut) = (f64::NEG_INFINITY, f64::NEG_INFINITY, edges.contains(&true));
+    for ((frame, [opened_span, opened_height]), [own_width, own_height]) in frames.iter().zip(&opened).zip(&own) {
+        if *own_height <= 0.0 || *own_width <= 0.0 || *opened_height <= 0.0 {
             continue;
         }
         // The scale it opened at, from its height, which the frame's width doesn't cut.
         let scale = (opened_height / own_height).min(1.0);
         let opened_width = own_width * scale;
-        cut |= opened_width > (frame[2] - 2.0) * (1.0 + SLACK);
+        // Drawn at that scale, the content is wider than what the frame shows of it, on either side, by more than
+        // measuring it can be off by: a pixel of each measure, and the scale's error across its width.
+        let error = pixel + own_pixel + opened_width * (pixel / opened_height + own_pixel / own_height);
+        cut |= opened_width - opened_span > error;
         whole = whole.max(opened_width + 2.0 * PADDING - frame[2]);
         full = full.max(own_width + 2.0 * PADDING - frame[2]);
     }
@@ -269,17 +388,32 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
     if !cut {
         // The frame can cut off the content's tallest parts too, which leaves too little height for that scale: opened
         // at the first width asking its renderers to fit it whole, content drawn other than it opened was cut off, as
-        // wide as the page's estimate says.
+        // wide as the page's estimate says. It is opened at the first capture's density, which keeps a page wider than
+        // the image from drawing a larger capture.
         options.width = start;
-        options.zoom = 1.0;
+        options.zoom = zoom;
         hugging::resize(browser, session, options, deadline)?;
         navigate(browser, session, &fitted(options), deadline)?;
         pause(&options.cancel, Duration::from_millis(300))?;
         hugging::settle(browser, session, options, deadline)?;
-        let Some((_, whole_boxes)) = measure(browser, session, options, deadline)?.filter(|(_, boxes)| boxes.len() == count) else {
+        let Some(Drawn {
+            frames: whole_frames,
+            boxes: whole_boxes,
+            ..
+        }) = steady(browser, session, options, deadline)?.filter(|drawn| drawn.boxes.len() == count)
+        else {
             return Ok(None);
         };
-        cut = opened.iter().zip(&whole_boxes).any(|(opened, fitted)| !same(*opened, *fitted));
+        // Fitted, side by side's panes can be arranged otherwise, in frames of other sizes, which tells nothing.
+        let arranged = frames
+            .iter()
+            .zip(&whole_frames)
+            .all(|(a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 1.0));
+        cut = arranged
+            && opened
+                .iter()
+                .zip(&whole_boxes)
+                .any(|(opened, fitted)| !same(*opened, *fitted, pixel));
         whole = whole.max(estimate);
     }
     Ok(cut.then(|| Needed {
@@ -291,9 +425,16 @@ fn needed(browser: &mut Browser, session: &str, options: &mut Capture, deadline:
 
 /// After a hugging card is captured at the width asked for, when its content was cut off: with an explicit width, a
 /// warning; without one, whether to capture it again at the width (and density, and most height) this sets in
-/// `options`, with a warning when that draws it too small to read (below `READABLE`). `height` is the most the image
-/// is, as asked for.
-fn widen(browser: &mut Browser, session: &str, options: &mut Capture, height: u32, deadline: Instant) -> Result<(bool, Option<String>)> {
+/// `options`, with a warning when that draws it too small to read (below `READABLE`), or a warning that it is cut off
+/// when it can't be drawn wider, or this is the `last` time it may be. `height` is the most the image is, as asked for.
+fn widen(
+    browser: &mut Browser,
+    session: &str,
+    options: &mut Capture,
+    height: u32,
+    last: bool,
+    deadline: Instant,
+) -> Result<(bool, Option<String>)> {
     if !options.hug {
         return Ok((false, None));
     }
@@ -314,16 +455,23 @@ fn widen(browser: &mut Browser, session: &str, options: &mut Capture, height: u3
     }
     // At its own size, which a page wider than the image may be draws smaller; content that fills even the widest
     // page, fitted to it by its renderer, smaller still.
-    options.width = (full.ceil() as u32).clamp(given, WIDEST_PAGE);
-    if fills {
-        options.url = fitted(options);
+    let width = (full.ceil() as u32).clamp(given, WIDEST_PAGE);
+    let url = if fills { fitted(options) } else { options.url.clone() };
+    if last || (width <= given && url == options.url) {
+        // Widened as often as it may be, or already as wide, and as fitted, as it can be drawn.
+        return Ok((
+            false,
+            Some(format!(
+                "The image cuts off part of {projection}, which may hide changed items: its content needs about {} px of \
+                 width, more than the {given} px the image can give it; {NARROW}",
+                whole.round()
+            )),
+        ));
     }
+    options.width = width;
+    options.url = url;
     let widest = widest(options.scale);
-    options.zoom = if options.width > widest {
-        f64::from(widest) / f64::from(options.width)
-    } else {
-        1.0
-    };
+    options.zoom = (f64::from(widest) / f64::from(options.width)).min(1.0);
     // The page keeps its layout and draws at a lower density, so `height` stays what the image may be.
     options.height = ((f64::from(height) / options.zoom).ceil() as u32).min(WIDEST_PAGE);
     let warning = (options.zoom < READABLE).then(|| {
@@ -337,35 +485,45 @@ fn widen(browser: &mut Browser, session: &str, options: &mut Capture, height: u3
     Ok((true, warning))
 }
 
+/// How many times `fit` captures a card again, wider each time, at most: a page given more width can arrange its panes
+/// otherwise (side by side's stacked panes go left and right), which can cut the content off again.
+const WIDENINGS: usize = 3;
+
 /// After a hugging card is captured (`first`) at the width asked for, with at most `height`: `first`, or when its
 /// content was cut off and the request lets it, the card captured again by `capture`, opened afresh at the content's
-/// width (a renderer keeps the view it opened on as its frame resizes); and a warning when the image cuts the content
-/// off or draws it too small to read (see `widen`).
+/// width (a renderer keeps the view it opened on as its frame resizes), and checked again, until it isn't cut off; and
+/// a warning when the image cuts the content off or draws it too small to read (see `widen`).
 pub(super) fn fit<T>(
     browser: &mut Browser,
     session: &str,
     options: &mut Capture,
     height: u32,
     first: T,
-    capture: impl FnOnce(&mut Browser, &str, &mut Capture) -> Result<T>,
+    mut capture: impl FnMut(&mut Browser, &str, &mut Capture) -> Result<T>,
 ) -> Result<(T, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
-    let (again, warning) = match widen(browser, session, options, height, deadline) {
-        Ok(fitted) => fitted,
-        Err(error) if options.cancel.load(Ordering::SeqCst) => return Err(error),
-        // The image is captured: measuring its content further only adds to it, so a failure there doesn't fail it.
-        Err(error) => (
-            false,
-            Some(format!(
-                "Could not tell whether the image cuts its content off at its width: {error:#}"
-            )),
-        ),
-    };
-    if !again {
-        return Ok((first, warning));
+    let (mut captured, mut drawn) = (first, None);
+    for widening in 0..=WIDENINGS {
+        // What the capture so far draws too small to read, unless a wider one draws it smaller still.
+        let (again, warning) = match widen(browser, session, options, height, widening == WIDENINGS, deadline) {
+            Ok(fitted) => fitted,
+            Err(error) if options.cancel.load(Ordering::SeqCst) => return Err(error),
+            // The image is captured: measuring its content further only adds to it, so a failure there doesn't fail it.
+            Err(error) => (
+                false,
+                Some(format!(
+                    "Could not tell whether the image cuts its content off at its width: {error:#}"
+                )),
+            ),
+        };
+        if !again {
+            return Ok((captured, warning.or(drawn)));
+        }
+        drawn = warning;
+        hugging::resize(browser, session, options, deadline)?;
+        captured = capture(browser, session, options)?;
     }
-    hugging::resize(browser, session, options, deadline)?;
-    Ok((capture(browser, session, options)?, warning))
+    unreachable!("the last widening doesn't capture again")
 }
 
 /// How warnings name the document's projection: its title and ID, or its ID.

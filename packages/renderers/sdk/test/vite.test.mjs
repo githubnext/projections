@@ -193,6 +193,12 @@ test("a renderer inside a repository builds with its own PostCSS configuration, 
   try {
     await build({...rendererConfig(options), root, configFile: false, logLevel: 'silent'})
     assert.match(readFileSync(join(root, 'dist/index.html'), 'utf8'), /\.pk\s*\{\s*display:\s*block/u)
+    // An empty run-commands file, or a package.json field that is null, configures nothing: the search stays stopped.
+    writeFileSync(join(root, '.postcssrc'), '  \n')
+    writeFileSync(join(root, 'package.json'), '{"postcss": null}\n')
+    await build({...rendererConfig(options), root, configFile: false, logLevel: 'silent'})
+    rmSync(join(root, '.postcssrc'))
+    rmSync(join(root, 'package.json'))
     // Its own configuration still applies.
     writeFileSync(
       join(root, 'postcss.config.cjs'),

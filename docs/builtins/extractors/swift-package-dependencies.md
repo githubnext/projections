@@ -128,6 +128,13 @@ Your package's targets and products sit on the left as the graph's roots.
 {
   "extractor": "swift-package-dependencies",
   "id": "swift-package-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Swift package dependencies"
 }

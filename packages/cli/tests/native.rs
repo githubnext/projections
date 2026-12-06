@@ -1338,7 +1338,8 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
     let a = commit(repo);
     let presentation = json!({"highlighting":"on","changesOnly":true,"mode":"side-by-side",
         "durationMs":4000,"rendererOptions":{"showFiles":false,"depth":2},
-        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal"}}});
+        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal"}},
+        "versionAttributes":["version","resolved"]});
     write(Some(presentation.clone()));
     fs::write(repo.join("second.txt"), "second").unwrap();
     let b = commit(repo);
@@ -1376,6 +1377,10 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
         json!({"kinds":{"secret":{"noun":{"singular":"secret"}}}}),
         json!({"kinds":{"secret":{"tone":"danger"}}}),
         json!({"speed":2}),
+        json!({"versionAttributes":[]}),
+        json!({"versionAttributes":"version"}),
+        json!({"versionAttributes":["version","version"]}),
+        json!({"versionAttributes":[""]}),
     ] {
         write(Some(invalid.clone()));
         let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--json"]);

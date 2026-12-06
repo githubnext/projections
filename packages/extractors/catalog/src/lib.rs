@@ -83,6 +83,29 @@ registry!(
     projections_extractor_command_output => 180_000,
 );
 
+/// The data attributes that hold only versions, by built-in extractor: written into its template as
+/// `presentation.versionAttributes`, so `explore --sweep` can tell a change that only moved versions (a dependency or
+/// action bump) from one that changed what the projection shows. Extractors not listed are never version-only.
+pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
+    // A package's version, and a declaration's range and the version it resolved to.
+    ("workspace-dependencies", &["version", "resolved"]),
+    ("cargo-dependencies", &["version"]),
+    ("nuget-dependencies", &["version"]),
+    // A pin's version or revision, and the requirement it was declared with.
+    ("swift-package-dependencies", &["version", "revision", "requirement"]),
+    // The same, and each project's pin where projects pin a package differently.
+    ("xcode-modules", &["version", "revision", "requirement", "resolved"]),
+    // An action's ref, a reusable workflow's `@ref`, and the tag or digest of a job's container, a service's image and
+    // a Docker step's `docker://` action.
+    ("github-actions-jobs", &["ref", "uses", "container", "image", "action"]),
+    // A gem's version or a Git source's revision, tag or ref, a requirement, and the Ruby and Bundler versions locked.
+    ("bundler-dependencies", &["version", "revision", "tag", "ref", "ruby", "bundler"]),
+    // A module's version and replacement, and the `go` and `toolchain` directives.
+    ("go-dependencies", &["version", "replace", "go", "toolchain"]),
+    ("mix-dependencies", &["version", "revision"]),
+    ("python-dependencies", &["version", "resolved"]),
+];
+
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
     if let Some(inputs) = &descriptor.template_inputs {
@@ -90,6 +113,9 @@ fn template(descriptor: &Descriptor) -> Value {
     }
     if let Some(execution) = &descriptor.template_execution {
         template["execution"] = execution.clone();
+    }
+    if let Some((_, attributes)) = VERSION_ATTRIBUTES.iter().find(|(id, _)| *id == descriptor.id) {
+        template["presentation"] = json!({"versionAttributes": attributes});
     }
     template
 }

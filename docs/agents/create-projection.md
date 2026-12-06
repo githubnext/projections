@@ -219,14 +219,21 @@ adopt.
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
    row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
-   more), `quiet` (never), `unknown` (fewer than four changes swept),
-   `partial` (failed on some changes, so not judged) or `failed` (failed on
-   every change); any failure is counted (`failed 13/20`). A
-   cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. A cell with `presence`
-   (`added`, `removed` or `absent`) is a change that added or removed what the
-   projection describes, or lacked it on both sides: it isn't judged either,
-   and the row's `presence` counts them. On a busy repository, the last 20 changes may span only hours, leaving every
+   more), `quiet` (never, or only on bot changes), `unknown` (fewer than
+   four changes swept), `partial` (failed on some changes, so not judged) or
+   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   A cell with `presence` (`added`, `removed` or `absent`) is a change that
+   added or removed what the projection describes, or lacked it on both sides:
+   it isn't judged, whoever made it, and the row's `presence` counts them. Of
+   the rest, a cell marked `versionOnly` changed only versions (a dependency or
+   action bump, or a lockfile update that only moved transitive packages) and
+   doesn't count as a change. Only a projection whose definition lists its
+   version attributes in `presentation.versionAttributes` can be version-only;
+   explore fills it in for the built-in dependency and GitHub Actions
+   projections. A custom projection whose versions are what it shows leaves it
+   out and always counts them. A change marked `bot` (Renovate, Dependabot, a
+   release bot; `botChanges` counts them) counts a quarter as much. Both affect
+   only the ranking, never extractions, comparisons or pictures. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.

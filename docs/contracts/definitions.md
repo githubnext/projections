@@ -176,6 +176,16 @@ still override in the UI:
   also set a `noun`, `{"singular": …, "plural": …}` (1–64 characters each), for
   the summary bar's counts. A kind's key also names the matching flag wherever a
   renderer draws flags. Renderers ignore any kinds they don't draw.
+- `versionAttributes` lists the data attributes of entities and relationships
+  that hold only versions (1–16 names, such as `["version", "resolved"]`).
+  Viewers ignore it. When `projections explore --sweep` ranks projections, a
+  change that only moved the versions in these attributes counts as version-only
+  (`versionOnly`), not as a change, and in a dependency graph so does a lockfile
+  update that only adds or drops transitive packages. Without it, no change is
+  version-only. `projections explore` and `projections init` fill it in for the
+  built-in dependency and GitHub Actions extractors. Leave it out of a
+  projection whose versions are what it shows, such as one of releases. It never
+  changes an extraction, a comparison or a picture.
 
 ```json
 "presentation": {

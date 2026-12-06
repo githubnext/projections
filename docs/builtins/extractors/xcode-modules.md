@@ -116,6 +116,14 @@ Your targets sit on the left as the graph's roots.
 {
   "extractor": "xcode-modules",
   "id": "xcode-modules",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Xcode modules"
 }

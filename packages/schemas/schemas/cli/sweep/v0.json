@@ -5,11 +5,17 @@
   "description": "Each candidate and adopted projection tried on recent changes (`projections explore --sweep --json`).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "changes", "projections", "cells", "notes"],
+  "required": ["format", "version", "changes", "botChanges", "projections", "cells", "notes"],
   "properties": {
     "format": {"type": "string", "const": "projections.sweep"},
     "version": {"type": "number", "const": 0},
     "changes": {"type": "array", "items": {"$ref": "#/$defs/change"}},
+    "botChanges": {
+      "description": "How many of the changes a bot made.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
     "projections": {"type": "array", "items": {"$ref": "#/$defs/projection"}},
     "notSwept": {"type": "array", "items": {"$ref": "#/$defs/notSwept"}},
     "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
@@ -19,7 +25,7 @@
     "change": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["before", "after", "title", "number", "kind", "date"],
+      "required": ["before", "after", "title", "number", "kind", "date", "bot"],
       "properties": {
         "before": {"type": "string"},
         "after": {"type": "string"},
@@ -29,7 +35,15 @@
           "anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]
         },
         "kind": {"description": "A merge commit, or a first-parent commit.", "enum": ["merge", "commit"]},
-        "date": {"description": "The commit's date, ISO 8601.", "type": "string"}
+        "date": {"description": "The commit's date, ISO 8601.", "type": "string"},
+        "author": {
+          "description": "Who made it: a commit's author, or the author of the pull request a merge merged.",
+          "type": "string"
+        },
+        "bot": {
+          "description": "Whether a bot made it (Renovate, Dependabot, a release bot), so it counts a quarter as much when ranking.",
+          "type": "boolean"
+        }
       }
     },
     "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut"]},
@@ -56,8 +70,14 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "bots": {
+          "description": "Of the changes it changed on, those a bot made.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
         "versionOnly": {
-          "description": "Changes where only version strings moved.",
+          "description": "Changes where only the versions in its definition's `presentation.versionAttributes` moved.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
@@ -139,12 +159,17 @@
           "maximum": 9007199254740991
         },
         "versionOnly": {
-          "description": "Changed, but only version strings moved (a dependency or action bump).",
+          "description": "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages).",
+          "type": "boolean",
+          "const": true
+        },
+        "bot": {
+          "description": "A bot made the change, so it counts a quarter as much when ranking.",
           "type": "boolean",
           "const": true
         },
         "presence": {
-          "description": "What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's `presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`.",
+          "description": "What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's `presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`, whether or not a bot made it, and is never `versionOnly`.",
           "enum": ["added", "removed", "absent"]
         },
         "error": {"type": "string"},

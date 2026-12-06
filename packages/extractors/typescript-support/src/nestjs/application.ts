@@ -1,9 +1,13 @@
+import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
+import {withoutBom} from '../json/parse.js'
 import type {Extraction} from '../types.js'
 import type {ResolvedPackage} from '../toolchain.js'
 import {compose} from './compose.js'
-import {describe, slash, type NestModule, type SerializedGraph} from './model.js'
+import {describe, nearest, slash, type NestModule, type SerializedGraph} from './model.js'
+
+const LIMITATIONS = 'https://github.com/githubnext/projections/blob/main/docs/builtins/extractors/nestjs-di.md#limitations'
 
 interface ApplicationContext {
   get: (token: unknown, options?: unknown) => unknown
@@ -25,6 +29,19 @@ export interface Application {
   include: string
 }
 
+/** Why Node runs `file` as a native ES module: an `.mts` file, or one in a package whose `package.json` sets `"type": "module"`. */
+function nativeModule(root: string, file: string): string | undefined {
+  if (file.endsWith('.mts')) return 'it is an .mts file'
+  const manifest = nearest(root, path.dirname(file), 'package.json')
+  if (!manifest) return undefined
+  try {
+    const type = (JSON.parse(withoutBom(readFileSync(manifest, 'utf8'))) as {type?: unknown}).type
+    return type === 'module' ? `${slash(path.relative(root, manifest))} sets "type": "module"` : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Loads the root module, composes it in preview mode with the repository's `@nestjs/core`, and reads its container. */
 export async function composeApplication({root, core, moduleFile, moduleName, entry, include}: Application): Promise<Extraction> {
   const load = createRequire(path.join(core.directory, 'package.json'))
@@ -33,7 +50,16 @@ export async function composeApplication({root, core, moduleFile, moduleName, en
   try {
     exported = createRequire(moduleFile)(moduleFile) as Record<string, unknown>
   } catch (error) {
-    throw new Error(`Cannot load the root module ${slash(path.relative(root, moduleFile))}: ${describe(error)}`, {cause: error})
+    const relative = slash(path.relative(root, moduleFile))
+    const esm = nativeModule(root, moduleFile)
+    if (esm) {
+      throw new Error(
+        `nestjs-di cannot load ${relative}: ${esm}, so Node runs it as a native ES module, and nestjs-di loads applications only as CommonJS (${describe(error)}). ` +
+          `Native ES module applications are not supported; see ${LIMITATIONS}`,
+        {cause: error},
+      )
+    }
+    throw new Error(`Cannot load the root module ${relative}: ${describe(error)}`, {cause: error})
   }
   const rootClass = exported[moduleName]
   if (typeof rootClass !== 'function') {

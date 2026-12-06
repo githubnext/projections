@@ -40,7 +40,10 @@ In most repositories, it works out of the box with no extra configuration:
 
 - **The root module** is discovered from your bootstrap file (`src/main.ts`, or
   the single source file calling `NestFactory`) via `NestFactory.create`,
-  `createApplicationContext`, or `createMicroservice`. Use `entry` to point at a
+  `createApplicationContext`, or `createMicroservice`. The bootstrap file may import the root
+  module by a relative path or through a tsconfig `paths` or `baseUrl` alias
+  (`@app/app.module.js`, `src/app.module.js`), with a `.js` specifier naming its
+  `.ts` source as TypeScript resolves it. Use `entry` to point at a
   different bootstrap file, or `module` to name the root module directly
   (`apps/api/src/app.module.ts#AppModule`) in a monorepo with multiple apps.
 - **The project's own toolchain** must be installed in the checkout: Node.js 20
@@ -138,8 +141,14 @@ zoom controls.
   module appears as a removal and an addition. Class tokens are identified by
   class name, falling back to file path only when two classes share the same
   name.
-- Native ESM-only applications and Yarn Plug'n'Play are not supported (use
-  `nodeLinker: node-modules` with Yarn).
+- Applications that run as native ES modules (a `package.json` with
+  `"type": "module"`, or `.mts` sources) are not supported: the extractor loads
+  applications as CommonJS, and Node fails to load such modules with "exports is
+  not defined in ES module scope". `projections explore` still proposes them,
+  with a need naming this limitation, and extraction fails with an error that
+  says so. Build the application as CommonJS, or export its graph and load it
+  with `snapshot`.
+- Yarn Plug'n'Play is not supported (use `nodeLinker: node-modules` with Yarn).
 - Nest's preview mode omits a few edge-case injections (such as property
   injection inside a request-scoped subtree); the extractor fills those in using
   Nest's lookup rules and marks them `derived`.

@@ -720,11 +720,30 @@ fn an_action_bump_only_moves_versions() {
     let root = |data: serde_json::Value| json!({"extraction": {"entities": [{"id": "root", "kind": "project", "data": data}]}});
     let project = compared(&[("entities", "root", "modified")]);
     let versions = |before: serde_json::Value, after: serde_json::Value| {
-        version_only(&["ruby", "toolchain", "name"], &project, &root(before), &root(after))
+        version_only(&["ruby", "toolchain", "version", "name"], &project, &root(before), &root(after))
     };
     assert!(versions(json!({"ruby": "3.4.4p34"}), json!({"ruby": "3.4.13p195"})));
     assert!(versions(json!({"toolchain": "go1.24.2"}), json!({"toolchain": "go1.25.0"})));
     assert!(versions(json!({"toolchain": "go1.24rc1"}), json!({"toolchain": "go1.24beta2"})));
+    // PEP 440's pre-, post- and development releases, epochs and local versions; SemVer's pre-releases and builds.
+    for (before, after) in [
+        ("0.65b0", "0.66b1"),
+        ("1.0a1", "1.0rc2"),
+        ("2.0.post1", "2.0.post3"),
+        ("3.1.dev2", "3.1.0.dev5"),
+        ("1!2.0", "1!2.1"),
+        ("2.3.1+cu121", "2.4.0+cpu"),
+        ("1.0.0-beta.1", "1.0.0+build.5"),
+        ("1.0.0-beta1.1", "1.0.0-beta1.2"),
+        ("2.0-post1", "2.0-dev3"),
+    ] {
+        assert!(
+            versions(json!({"version": before}), json!({"version": after})),
+            "{before} -> {after}"
+        );
+    }
+    // A word that only starts like a pre-release is no version.
+    assert!(!versions(json!({"name": "3.4cache"}), json!({"name": "3.4clean"})));
     assert!(!versions(json!({"name": "argo1.2"}), json!({"name": "algo1.2"})));
 }
 

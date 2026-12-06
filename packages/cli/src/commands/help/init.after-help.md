@@ -22,8 +22,12 @@ If you can't download release assets, add the repository as a Git submodule,
 build and pack the package there (docs/guides/develop-a-renderer.md, "Install
 @githubnext/projections-sdk") and set PROJECTIONS_RENDERER_PACKAGES to the
 directory holding the tarball; it takes precedence. A development build from a
-clone (npm run tools -- install there) instead references the tarball packed
-there, dist/dogfood/githubnext-projections-sdk.tgz, with a file: specifier. A
-development build copied out of its clone has neither, and no release has its
-version's package: init stops before writing anything and asks for npm pack
---workspace packages/sdk in that clone and PROJECTIONS_RENDERER_PACKAGES.
+clone (npm run tools -- install there) instead uses the tarball packed there,
+dist/dogfood/githubnext-projections-sdk.tgz. Either way the file: specifier is
+relative to the renderer package: a tarball outside the repository is copied
+into the package's vendor/ first, so the renderer installs from any clone, such
+as in CI. Commit the copy. projections doctor warns about a file: path that is
+absolute or leads out of the repository. A development build copied out of its
+clone has neither, and no release has its version's package: init stops before
+writing anything and asks for npm pack --workspace packages/sdk in that clone
+and PROJECTIONS_RENDERER_PACKAGES.

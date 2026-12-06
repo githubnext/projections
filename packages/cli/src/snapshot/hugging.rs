@@ -19,7 +19,7 @@ pub(super) fn tallest(scale: f64) -> u32 {
 
 /// The tallest page a card grows to, in CSS pixels: `tallest`, more when the page is drawn smaller (`Capture::zoom`),
 /// so the image is at most `tallest`, and at most `rendererLimits.maxHeight`, the tallest frame a renderer asks for.
-fn tallest_page(options: &Capture) -> u32 {
+pub(super) fn tallest_page(options: &Capture) -> u32 {
     ((f64::from(tallest(options.scale)) / options.zoom).floor() as u32).min(20_000)
 }
 

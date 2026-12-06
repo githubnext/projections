@@ -28,3 +28,47 @@ export function resolveFile(root, file) {
   const exists = existsSync(path)
   return {path: (exists ? realpathSync(path) : path).replaceAll('\\', '/'), exists}
 }
+
+/** The PostCSS configuration files postcss-load-config, which Vite uses, finds in a directory. */
+const postcssConfigs = [
+  'postcss.config.js',
+  'postcss.config.cjs',
+  'postcss.config.mjs',
+  'postcss.config.ts',
+  'postcss.config.cts',
+  'postcss.config.mts',
+  '.postcssrc',
+  '.postcssrc.json',
+  '.postcssrc.yaml',
+  '.postcssrc.yml',
+  '.postcssrc.js',
+  '.postcssrc.cjs',
+  '.postcssrc.mjs',
+  '.postcssrc.ts',
+  '.postcssrc.cts',
+  '.postcssrc.mts',
+]
+
+/**
+ * Whether `directory` itself configures PostCSS, as postcss-load-config would find it there: one of its configuration
+ * files, or a `postcss` field in its package.json. An empty or whitespace-only file, whatever its name, or a field that
+ * is `null`, is skipped, as the loader skips them and searches on.
+ */
+export function hasOwnPostcssConfig(directory) {
+  const configures = name => {
+    const path = join(directory, name)
+    return existsSync(path) && readFileSync(path, 'utf8').trim() !== ''
+  }
+  if (postcssConfigs.some(configures)) return true
+  try {
+    const field = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).postcss
+    return field !== undefined && field !== null
+  } catch {
+    return false
+  }
+}
+
+/** `directory` resolved from the working directory, as Vite resolves its root. */
+export function resolveDirectory(directory) {
+  return resolve(directory ?? '.')
+}

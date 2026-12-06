@@ -98,6 +98,7 @@ export const checkTitles: Record<CheckId, string> = {
   'repeated-headers': "Cells don't repeat their headings",
   'status-bands': 'Card status in a footer band',
   'pane-marks': "Each pane marks its own side's changes",
+  'unchecked-surfaces': 'Edges, bands and labels drawn by checked primitives',
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
 }
@@ -170,13 +171,15 @@ export const checkDescriptions: Record<CheckId, string> = {
   'kind-lines':
     "A card's kind label (marked data-projections-kind, as the kit's cards mark theirs) is the more important of it and its note (data-projections-kind-note): when the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end, never its start (`…dency`). Checked where `text-breaks` is.",
   'link-routes':
-    'Every link a renderer routes between cards (marked data-projections-route) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
+    'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:
     "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap, and none sits less than 1.5px inside the frame of the unit holding it (a card edged on all four sides, or filled and rounded): inset chips from a card's border. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
   'repeated-headers':
     "A table's cells say what their headings don't. Fails when more than half of a table's cells (in a table with a row of column headings and a heading cell on each row) contain both their row's and their column's heading, as a matrix cell reading `windows-latest · TransparentCompiler` under and beside those headings does. Show a mark, or only what differs, instead.",
   'status-bands':
-    "A card's change status is a footer band, as the kit's cards draw it: status words centred at the foot of a card (below everything else it shows) sit in an element that paints a surface or a rule and reaches the card's inner sides and bottom, not as loose text under its body. Use the kit's `EntityCard` with `change` and `emphasis`, which draws the band. Status in a header, beside a row or in SVG is left out. Checked at full width in the diff (or the extraction).",
+    "A card's change status is in one of the kit's status primitives, which mark what they draw (data-projections-surface): a footer band across a card or group (`EntityCard` with `change`, `ChangeFooter`, a graph card's band, a `Group` header), a row's status cell (`ChangeStatus`, `ChangeGlyph`) or a chip's status tab. Fails for status words (`pk-status-text`, or `pk-svg-status` in SVG) anywhere in a unit that none of them holds. Checked at full width in the diff (or the extraction).",
+  'unchecked-surfaces':
+    "Edges, bands and labels are drawn with the kit's marked primitives (data-projections-surface, data-projections-route), so the checks that read those markers see them. Fails for an SVG line or open path with a visible stroke at least 24px long outside a marked route or card (an edge), text on a surface at most 48px tall across its unit's top or bottom outside a marked primitive (a band), and text on any other such surface outside a marked primitive and `pk-label` (a label). A renderer declares reviewed exceptions in one place, the kit's `MountOptions.uncheckedSurfaces` (CSS selectors, each with its reason): what they match passes, listed with its reason. Checked at full width in the diff (or the extraction).",
   'chip-density':
     "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
   'mixed-treatments':

@@ -1,5 +1,5 @@
 import type {Plugin, UserConfig} from 'vite'
-import {readText, recordDevServer, resolveFile} from '../build/dev-server.mjs'
+import {hasOwnPostcssConfig, readText, recordDevServer, resolveDirectory, resolveFile} from '../build/dev-server.mjs'
 import {bundledFontFiles, bundleNotices} from '../build/notices.mjs'
 import {
   parseAccepts,
@@ -393,6 +393,28 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
 }
 
 /**
+ * Keeps the build to the renderer package's own configuration. A renderer usually lives inside the repository it
+ * draws, and Vite looks for a PostCSS configuration from its root up to the file system's: without this it would load
+ * the repository's (Tailwind's, say), whose plugins the renderer doesn't install, and fail. PostCSS is configured from
+ * the renderer's root alone (its own configuration, else none), and `.env` files are read from there, unless the
+ * renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
+ * the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
+ * the build sets its target and transforms with esbuild.
+ */
+export function rendererOwnConfigPlugin(): Plugin {
+  return {
+    name: 'projections-renderer-own-config',
+    config(config) {
+      const root = resolveDirectory(config.root)
+      return {
+        envDir: config.envDir ?? root,
+        ...(config.css?.postcss === undefined ? {css: {postcss: hasOwnPostcssConfig(root) ? root : {plugins: []}}} : {}),
+      }
+    },
+  }
+}
+
+/**
  * Lints the renderer's own stylesheets as they are built (`lintRendererStyles`): a `var(--projections-…)` that isn't a
  * theme token fails the build; hard-coded colors, font sizes and families and `!important` are reported as warnings.
  * The kit's and SDK's stylesheets, and installed packages', are left out: the renderer can't change them.
@@ -488,7 +510,13 @@ export function rendererConfig(options: RendererBuildOptions): UserConfig {
       // Vite resolves a library entry as a file under the root; the generated entry is a module id.
       rollupOptions: {...(options.view ? {input: rendererEntryId} : {}), output: {inlineDynamicImports: true}},
     },
-    plugins: [rendererStyleLintPlugin(), rendererEntryPlugin(options), rendererBundlePlugin(options), rendererDevServerPlugin(options)],
+    plugins: [
+      rendererOwnConfigPlugin(),
+      rendererStyleLintPlugin(),
+      rendererEntryPlugin(options),
+      rendererBundlePlugin(options),
+      rendererDevServerPlugin(options),
+    ],
   }
 }
 export {lintRendererStyles} from './style-lint.js'

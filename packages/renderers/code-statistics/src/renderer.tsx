@@ -9,7 +9,14 @@ import {
   plainCategory,
   type RendererLegend,
 } from '@githubnext/projections-renderer-kit'
-import {EmptyDomain, useFrameFill, useFrameSizing, useLegend, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {
+  EmptyDomain,
+  StatusNotice,
+  useFrameFill,
+  useFrameSizing,
+  useLegend,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
 import {genericMetrics, sentenceCase, sharedUnit, type StatisticsKey} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import {codeStatisticsMeasures, statisticsMotion, type StatisticsMotion} from './timeline.js'
@@ -165,10 +172,10 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
         )}
 
         {chart !== 'table' && series.length > shown.length && (
-          <p className="graph-notice" role="status">
+          <StatusNotice>
             Showing the largest {statisticsRowLimit} of {series.length} {metrics ? humanizeKind(rows).plural : 'languages'}. Use the host's
             table for the complete model.
-          </p>
+          </StatusNotice>
         )}
         {!byLanguage && chart !== 'table' && (
           <p className="domain-caption">Every physical line counts once. A line carrying both code and a comment counts as code.</p>

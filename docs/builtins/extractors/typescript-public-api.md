@@ -64,6 +64,15 @@ workspace with `--trust`, or map the package to its sources with
 `compilerOptions.paths`. The need stays listed while the types aren't committed,
 since explore can't tell which packages a prepare step builds.
 
+Likewise, when a package's public API imports a file Git doesn't list, such as
+generated code that `.gitignore` leaves out (a Prisma client from
+`prisma generate`), the proposal needs it generated: no revision a sweep or
+comparison reads has it, however long your working tree has. Declare a prepare
+step that generates it; the need names the package's script that does, when it
+has one. A monorepo's packages are proposed together as one candidate, and a
+package that needs a build or configuration first keeps its own proposal, so it
+can't fail the extraction of the others.
+
 If Node runs out of memory checking the program, the error reports it. Narrow
 the tsconfig to the package, set `inputs.entrypoints`, or give Node more memory:
 set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in

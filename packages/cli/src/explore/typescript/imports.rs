@@ -93,7 +93,7 @@ static SPECIFIERS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLo
 });
 
 /// The module specifiers `text` imports, exports from or requires, its comments and other strings aside.
-fn specifiers(text: &str) -> Vec<String> {
+pub(super) fn specifiers(text: &str) -> Vec<String> {
     let (Some(comments), Some(specifiers)) = (COMMENTS.as_ref(), SPECIFIERS.as_ref()) else {
         return Vec::new();
     };
@@ -204,7 +204,7 @@ pub(super) fn unbuilt(
 }
 
 /// The project's environment file, where prepare steps are declared.
-fn environment_file() -> String {
+pub(super) fn environment_file() -> String {
     format!("{}/{}", crate::project::directories()[0], crate::environment::FILE)
 }
 

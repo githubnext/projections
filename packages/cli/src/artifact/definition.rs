@@ -226,6 +226,7 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
             "determinism",
             "scope",
             "buildOutputs",
+            "dependencies",
         ],
         "execution",
     )?;
@@ -268,7 +269,21 @@ fn normalized_execution(execution: &Value) -> Result<Value> {
     if let Some(value) = execution.get("buildOutputs") {
         normalized["buildOutputs"] = build_outputs(value)?;
     }
+    if let Some(value) = execution.get("dependencies") {
+        ensure!(
+            matches!(value.as_str(), Some("installed" | "none")),
+            "execution.dependencies must be installed or none"
+        );
+        normalized["dependencies"] = value.clone();
+    }
     Ok(normalized)
+}
+
+/// Whether `definition`'s extractor reads the repository's installed
+/// dependencies (`node_modules`, a virtual environment): unless its
+/// `execution.dependencies` is `none`, it may.
+pub fn reads_installed_dependencies(definition: &Value) -> bool {
+    definition["execution"]["dependencies"] != "none"
 }
 
 /// `execution.buildOutputs`: 1–50 distinct globs relative to the project, in

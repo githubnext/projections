@@ -186,6 +186,28 @@ get it (for Yarn or pnpm, `corepack enable`, which provides the version
 `package.json`'s `packageManager` names), and `projections doctor` warns about
 it. Such an extraction isn't cached, so the next run tries the install again.
 
+An extractor that `node` or `bun` runs but that imports nothing the repository
+installs (only the runtime's built-in modules, the Projections SDK the runner
+supplies and files of its own) can say so with `"dependencies": "none"` in its
+definition's `execution`:
+
+```json
+{
+  "id": "routes",
+  "extractor": {"command": ["node", "routes/extract.mjs"], "sources": ["routes"]},
+  "renderer": "graph",
+  "execution": {"dependencies": "none"}
+}
+```
+
+Then no commit installs anything for it, nothing is borrowed, and a commit whose
+lockfiles differ from your working tree's isn't marked `approximate`. Like the
+rest of the definition, the setting comes from the definition's revision, so
+`--definition-revision working-tree` applies it to past commits that don't have
+it. Declared prepare steps still run, since they may produce files the extractor
+reads. An environment file with an empty `prepare` list declares no steps, so it
+doesn't stop the install; `execution.dependencies` does.
+
 Installing runs the package manager on the commit's lockfile and fetches what it
 names, so it happens only with `--trust`. Without it, an extraction whose
 lockfile differs borrows your installation and its limitation says to pass

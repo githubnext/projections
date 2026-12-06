@@ -246,6 +246,15 @@ export const DefinitionSchema = define(
           network: Type.Optional(Type.Boolean()),
           reproducibility: Type.Optional(ReproducibilityLevel),
           determinism: Type.Optional(DeterminismClass),
+          dependencies: Type.Optional(
+            Type.Enum(['installed', 'none'], {
+              description:
+                "Whether the extractor reads the repository's installed dependencies (`node_modules`, a virtual environment): `installed`, the default, may; " +
+                "`none` reads only the revision's files, the runtime's own modules and what the runner supplies (the Projections SDK). " +
+                "With `none`, a commit examined elsewhere installs nothing for it (not even the runner's own Node install), borrows nothing, " +
+                "and isn't marked approximate because its lockfiles differ from the working tree's. Declared prepare steps still run.",
+            }),
+          ),
           scope: Type.Optional(
             Type.Array(Type.String({minLength: 1, maxLength: 1024, pattern: '^[^/*?\\[\\\\]([^*?\\[\\\\]*[^/*?\\[\\\\])?/?$'}), {
               minItems: 1,

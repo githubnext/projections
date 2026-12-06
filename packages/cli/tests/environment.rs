@@ -950,3 +950,45 @@ fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
     assert_eq!(stdout.matches(missing).count(), 1, "{stdout}");
     assert!(!stdout.contains("Nothing is missing."), "{stdout}");
 }
+
+#[test]
+fn a_node_extractor_that_reads_no_installed_dependencies_installs_nothing() {
+    // A yarn that fails: running it would make the extraction approximate.
+    let (repository, bin) = yarn_repository(Some("exit 1\n"));
+    let cache = tempfile::tempdir().unwrap();
+    // The working tree's definition says so; the commits' don't.
+    fs::write(
+        repository.path().join(".github/projections/probe.json"),
+        r#"{"id":"probe","renderer":"graph","extractor":{"command":["node","probe.mjs"]},"execution":{"dependencies":"none"}}"#,
+    )
+    .unwrap();
+    let (stdout, stderr) = run_with(
+        repository.path(),
+        bin.path(),
+        cache.path(),
+        &[
+            "compare",
+            "HEAD~2..HEAD~1",
+            "-p",
+            "probe",
+            "--trust",
+            "--no-cache",
+            "--definition-revision",
+            "working-tree",
+            "--workspace",
+            "fresh",
+            "--json",
+        ],
+    );
+    assert!(!stderr.contains("preparing node-install"), "{stderr}");
+    let comparison: Value = serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}{stderr}"));
+    for side in ["before", "after"] {
+        let execution = &comparison[side]["provenance"]["execution"];
+        assert_eq!(execution["fidelity"], "exact", "{execution}");
+        assert!(execution["prepared"].as_array().is_none_or(Vec::is_empty), "{execution}");
+        assert!(
+            limitations(&comparison[side]).contains("execution.dependencies: none"),
+            "{execution}"
+        );
+    }
+}

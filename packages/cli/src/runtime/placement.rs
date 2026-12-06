@@ -280,6 +280,13 @@ impl Runner {
                     .collect();
                 root.clone()
             }
+            // It reads no installed dependencies: whatever the lockfiles say, nothing to install or borrow.
+            _ if !crate::artifact::reads_installed_dependencies(definition) => {
+                limitations.push(
+                    "The definition reads no installed dependencies (execution.dependencies: none), so none were installed or borrowed for this commit.".into(),
+                );
+                root.clone()
+            }
             _ => {
                 let differing = self.borrowed_lockfiles(examined)?;
                 let install = self.node_install(examined, definition, &differing);

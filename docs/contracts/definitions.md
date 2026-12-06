@@ -77,6 +77,14 @@ Execution settings control caching and what files an extractor depends on:
   `["target/rewrite/datatables/**/*.csv"]`. They're read from disk where the
   revision is extracted in place, even when Git ignores them, and are otherwise
   unavailable. See [build outputs](../runner/execution.md#build-outputs).
+- `execution.dependencies` says whether the extractor reads the repository's
+  installed dependencies (`node_modules`, a virtual environment): `installed`,
+  the default, or `none` for an extractor that reads only the revision's files,
+  its runtime's own modules and the Projections SDK the runner supplies. With
+  `none`, a commit examined in a workspace installs nothing for it and borrows
+  nothing, and isn't marked approximate because its lockfiles differ from the
+  working tree's. See
+  [Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself).
 
 A definition directory can also contain `environment.json`, the repository's
 environment file (`format: "projections.environment"`,

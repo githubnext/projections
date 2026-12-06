@@ -104,8 +104,12 @@ impl Install {
 
 /// Whether `definition`'s extractor reads the project's installed Node
 /// packages: a built-in that uses the project's TypeScript, or a custom
-/// command that Node or Bun runs.
+/// command that Node or Bun runs, unless its `execution.dependencies` says it
+/// needs none.
 pub(crate) fn reads_node_packages(definition: &Value) -> bool {
+    if !crate::artifact::reads_installed_dependencies(definition) {
+        return false;
+    }
     match &definition["extractor"] {
         Value::String(id) => crate::extractors::reads_node_packages(id),
         extractor => extractor["command"][0].as_str().is_some_and(|program| {
@@ -354,6 +358,9 @@ mod tests {
             &json!({"extractor": {"command": ["/usr/local/bin/bun", "extract.ts"]}})
         ));
         assert!(!reads_node_packages(&json!({"extractor": {"command": ["python3", "extract.py"]}})));
+        assert!(!reads_node_packages(
+            &json!({"extractor": {"command": ["node", "extract.mjs"]}, "execution": {"dependencies": "none"}})
+        ));
     }
 
     /// A revision of `files` on disk, as a temporary materialization.

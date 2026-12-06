@@ -81,6 +81,10 @@
         "network": {"type": "boolean"},
         "reproducibility": {"$ref": "#/$defs/reproducibility"},
         "determinism": {"$ref": "#/$defs/determinism"},
+        "dependencies": {
+          "description": "Whether the extractor reads the repository's installed dependencies (`node_modules`, a virtual environment): `installed`, the default, may; `none` reads only the revision's files, the runtime's own modules and what the runner supplies (the Projections SDK). With `none`, a commit examined elsewhere installs nothing for it (not even the runner's own Node install), borrows nothing, and isn't marked approximate because its lockfiles differ from the working tree's. Declared prepare steps still run.",
+          "enum": ["installed", "none"]
+        },
         "scope": {
           "description": "Files and directories the extractor reads, not globs, relative to the definition's project: `.` is the project itself, and leading `../` segments widen a nested project's scope beyond it. Optional and enforced where reads are mediated; the default is the whole repository, or a nested project's own directory.",
           "type": "array",

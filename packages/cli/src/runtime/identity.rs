@@ -119,8 +119,9 @@ impl Runner {
     /// the cache key: the prepare steps' keys at a commit when they run
     /// (trusted), the runner's own install of its Node packages when it runs
     /// (trusted, and a lockfile governing the extraction differs), else the
-    /// working tree's lockfiles it borrows. The steps come from the environment
-    /// file in `program` (the definition revision).
+    /// working tree's lockfiles it borrows, unless the definition reads no
+    /// installed dependencies. The steps come from the environment file in
+    /// `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);
@@ -137,6 +138,10 @@ impl Runner {
                 .map(|step| json!([step.id, keys.get(&step.id)]))
                 .collect();
             return Ok(json!({"prepared": prepared}));
+        }
+        // An extractor that reads no installed dependencies doesn't depend on lockfiles.
+        if !artifact::reads_installed_dependencies(definition) {
+            return Ok(Value::Null);
         }
         if self.trust
             && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles(examined)?)

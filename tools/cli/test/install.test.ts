@@ -97,6 +97,7 @@ test('formerPackage: a project still on the former SDK name gets the rename and 
   const scaffolded = formerPackage(
     {dependencies: {'@githubnext/projections': spec}, overrides: {'@githubnext/projections': spec}},
     '/work/my renderer',
+    'linux',
   )
   assert.ok(
     scaffolded?.hint.includes(

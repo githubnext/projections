@@ -26,6 +26,50 @@ pub(super) struct Scenarios<'a> {
     pub checks: &'a [String],
 }
 
+/// How long the renderer checks may take: `--timeout` when `given`, else each scenario's own default
+/// ([`checks_timeout`]), from the loaded `scenarios` (their keys and subjects).
+pub(super) struct Timeouts<'a> {
+    pub given: Option<Duration>,
+    pub scenarios: &'a Value,
+}
+
+impl Timeouts<'_> {
+    /// The time scenario `key` may take.
+    fn of(&self, key: &str) -> Duration {
+        self.given.unwrap_or_else(|| {
+            let scenario = self
+                .scenarios
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|scenario| scenario["key"] == key);
+            checks_timeout(scenario.map_or(&Value::Null, |scenario| &scenario["subject"]))
+        })
+    }
+}
+
+/// The checks' own time on a scenario of no unusual size, which also bounds opening the stage.
+pub(super) const CHECKS_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// The default time the renderer checks may take on a scenario `subject` (`{mode, extraction}` or `{mode, before,
+/// after}`): two minutes, and a second more for every ten entities its larger revision holds beyond a thousand, at most
+/// fifteen minutes. Every check reads every part of the document drawn, so a large schema takes longer, most of all on a
+/// runner of few cores.
+pub(super) fn checks_timeout(subject: &Value) -> Duration {
+    let count = |extraction: &Value| {
+        extraction["entities"]
+            .as_array()
+            .or_else(|| extraction["extraction"]["entities"].as_array())
+            .map_or(0, Vec::len) as u64
+    };
+    let entities = [&subject["extraction"], &subject["before"], &subject["after"]]
+        .into_iter()
+        .map(count)
+        .max()
+        .unwrap_or(0);
+    (CHECKS_TIMEOUT + Duration::from_secs(entities.saturating_sub(1_000) / 10)).min(Duration::from_secs(900))
+}
+
 /// Runs the host's renderer checks on `scenarios` in a headless browser.
 pub(super) async fn renderer_checks(
     Scenarios {
@@ -37,9 +81,11 @@ pub(super) async fn renderer_checks(
     }: Scenarios<'_>,
     (executable, sandbox): (&Path, browser::Sandbox),
     browsers: &browser::Pool,
-    timeout: Duration,
+    timeouts: Timeouts<'_>,
     cancel: Arc<AtomicBool>,
 ) -> Result<Vec<(String, Value)>> {
+    let timeout = timeouts.given.unwrap_or(CHECKS_TIMEOUT);
+    let budgets: Vec<Duration> = keys.iter().map(|key| timeouts.of(key)).collect();
     let client = assets::inspector_assets()?;
     let host = Arc::new(
         Host::new(InspectorOptions {
@@ -78,13 +124,13 @@ pub(super) async fn renderer_checks(
             startup: timeout,
             cancel,
         })?;
-        // Opening the stage has its own budget, from after any wait for a launch slot; each scenario then gets the
-        // whole timeout.
+        // Opening the stage has its own budget, from after any wait for a launch slot; each scenario then gets its own
+        // time (`budgets`, one per key).
         let deadline = Instant::now() + timeout;
         let page = browser.open_page(deadline)?;
         let results = served
             .attach(&mut browser, &page.session, handle, deadline)
-            .and_then(|()| run_stage(&mut browser, &page.session, &url, (keys, &options), timeout, deadline));
+            .and_then(|()| run_stage(&mut browser, &page.session, &url, (keys, &options), &budgets, deadline));
         browsers.give(browser, page)?;
         results
     })
@@ -100,7 +146,7 @@ fn run_stage(
     session: &str,
     url: &str,
     (keys, options): (Vec<String>, &Value),
-    timeout: Duration,
+    budgets: &[Duration],
     deadline: Instant,
 ) -> Result<Vec<(String, Value)>> {
     let navigated = browser.call("Page.navigate", json!({"url": url}), Some(session), deadline)?;
@@ -109,7 +155,7 @@ fn run_stage(
     }
     wait_for_stage(browser, session, deadline)?;
     let mut results = Vec::new();
-    for key in keys {
+    for (key, timeout) in keys.into_iter().zip(budgets.iter().copied()) {
         let deadline = Instant::now() + timeout;
         let value = evaluate(
             browser,
@@ -177,5 +223,39 @@ fn wait_for_stage(browser: &mut browser::Browser, session: &str, deadline: Insta
             ),
             _ => thread::sleep(Duration::from_millis(100)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An extraction of `count` entities.
+    fn extraction(count: usize) -> Value {
+        json!({"entities": (0..count).map(|index| json!({"id": format!("e{index}")})).collect::<Vec<_>>()})
+    }
+
+    #[test]
+    fn a_larger_scenario_gets_longer_by_default() {
+        let alone = |count| checks_timeout(&json!({"mode": "extraction", "extraction": extraction(count)}));
+        assert_eq!(alone(0), CHECKS_TIMEOUT);
+        assert_eq!(alone(1_000), CHECKS_TIMEOUT);
+        // A schema of some 120 tables: its larger revision counts, and an extraction document's entities as a raw one's.
+        let compared = json!({"mode": "comparison", "before": extraction(2_146), "after": {"extraction": extraction(2_165)}});
+        assert_eq!(checks_timeout(&compared), Duration::from_secs(120 + 116));
+        assert_eq!(alone(100_000), Duration::from_secs(900));
+        // --timeout applies as given, and a scenario not found gets the checks' own time.
+        let scenarios = json!([{"key": "check/head", "subject": compared}]);
+        let given = Timeouts {
+            given: Some(Duration::from_secs(30)),
+            scenarios: &scenarios,
+        };
+        assert_eq!(given.of("check/head"), Duration::from_secs(30));
+        let scaled = Timeouts {
+            given: None,
+            scenarios: &scenarios,
+        };
+        assert_eq!(scaled.of("check/head"), Duration::from_secs(236));
+        assert_eq!(scaled.of("check/other"), CHECKS_TIMEOUT);
     }
 }

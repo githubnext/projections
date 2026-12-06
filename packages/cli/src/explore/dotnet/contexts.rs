@@ -1,7 +1,7 @@
 //! Where `efcore-schema` reads each EF Core context's model from, as `dotnet ef` would: the project holding a
 //! design-time factory for it, else the startup project that references its class library, else the library.
 
-use super::super::efcore::{Connection, Read, Source};
+use super::super::efcore::{Connection, Read, SecretsId, Source};
 use super::{directory, harness, project_above, read};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -168,8 +168,9 @@ fn set(read: &Read, project: &str) -> Option<String> {
         Source::Environment(None) => Some("list the environment variable that sets it in execution.environment".to_owned()),
         Source::UserSecrets { id, key } => {
             let (secrets, option) = match id {
-                Some(id) => (format!("the user secrets {id}"), format!("--id {id}")),
-                None => (format!("{project}'s user secrets"), format!("--project {project}")),
+                SecretsId::Named(id) => (format!("the user secrets {id}"), format!("--id {id}")),
+                SecretsId::Assembly => (format!("{project}'s user secrets"), format!("--project {project}")),
+                SecretsId::Unknown => ("the user secrets it names".to_owned(), "--id <its id>".to_owned()),
             };
             Some(format!(
                 "set {} in {secrets} (dotnet user-secrets set \"{}\" \"<connection string>\" {option}) and grant HOME (APPDATA on Windows), where they are read from, in execution.environment",

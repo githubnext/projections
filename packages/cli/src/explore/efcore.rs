@@ -8,7 +8,7 @@ use std::path::Path;
 mod connection;
 
 use connection::Code;
-pub(super) use connection::{Connection, Read, Source};
+pub(super) use connection::{Connection, Read, SecretsId, Source};
 
 const EXTRACTOR: &str = "efcore-schema";
 

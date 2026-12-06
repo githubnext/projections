@@ -62,7 +62,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
             for value in values(schema) {
                 let value_id = format!("{id} {}", id_part(&literal(value)));
                 entities.push(json!({
-                    "id": value_id, "kind": "value", "label": value.as_str().map_or_else(|| literal(value), str::to_owned),
+                    "id": value_id, "kind": "value", "label": label(value),
                     "confidence": "authoritative",
                     "data": {"signature": literal(value)},
                     "evidence": evidence(source),
@@ -72,6 +72,14 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
         }
     }
     (entities, relationships)
+}
+
+/// A value's label: a string as itself, anything else as JSON.
+fn label(value: &Value) -> String {
+    match (crate::json::big_integer(value), value.as_str()) {
+        (None, Some(text)) => text.to_owned(),
+        _ => literal(value),
+    }
 }
 
 /// The values a named enum schema allows, each once, in the order it lists them: its members, so a value added to a

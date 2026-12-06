@@ -20,6 +20,7 @@ import {
 import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
+import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
 const noop = () => undefined
@@ -388,6 +389,12 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   assert.doesNotMatch(long, /class="semantic-id"/u)
   // An extraction's list is compact alike.
   assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
+  // Each pane names a nested declaration by its own revision's names, so a renamed container reads as it was.
+  const renamed = schema(31)
+  renamed.entities[0] = {...renamed.entities[0], label: 'Animal'}
+  const panes = await comparison(schema(31), renamed)
+  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], />Pet\.field3<\/button>/u)
+  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], />Animal\.field3<\/button>/u)
 })
 
 test('a label that spells its container path is not prefixed with it again', () => {
@@ -743,6 +750,19 @@ test('attributes follow the signature; a changed one marks its change in place, 
   const alone = render(props(extractionModel(api([a])), {comparing: false, highlighting: 0}))
   assert.match(plain(alone), /security oauth\(items:read\)/u)
   assert.doesNotMatch(alone, /<(ins|del|mark)/u)
+})
+
+test('a row the comparison counts unchanged shows its attributes unmarked', () => {
+  const operation = value => ({
+    ...declaration('get', 'get()', 'operation'),
+    data: {signature: 'get()', attributes: [{name: 'x-build', value}]},
+  })
+  const row = {id: 'get', status: 'unchanged', before: operation('41'), after: operation('42')}
+  for (const side of [undefined, 'after']) {
+    const markup = renderToStaticMarkup(createElement(Attributes, {row, side, emphasized: true}))
+    assert.doesNotMatch(markup, /<(ins|del|mark)|changed from/u)
+    assert.match(plain(markup), /x-build 42/u)
+  }
 })
 
 test('a signature wraps only between its parameters, each part whole', () => {

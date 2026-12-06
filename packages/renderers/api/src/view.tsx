@@ -72,6 +72,7 @@ function Declaration({
   diff,
   names,
   compact,
+  side,
   children,
 }: {
   row: EntityChange<Entity>
@@ -87,13 +88,15 @@ function Declaration({
   names: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
   /** In a compact list a nested declaration is named by its qualified name alone, on one line. */
   compact: boolean
+  /** The revision a pane shows, whose names it uses; none in the diff. */
+  side?: Side | undefined
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
-  const nameOf = (item: Entity) => names.after.get(item.id) ?? names.before.get(item.id) ?? item.id
+  const nameOf = (item: Entity) => (side ? names[side].get(item.id) : (names.after.get(item.id) ?? names.before.get(item.id))) ?? item.id
   const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
   // Its qualified name in place of its label, when it names the declaration in both revisions alike.
   const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
@@ -267,7 +270,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
               // A held pane's emphasis is the host's highlighting of its own changes (`props.emphasis` knows the pane).
               const emphasis = emphasisOf(row)
               return (
-                <Declaration key={row.id} {...common} entity={row[side]!} emphasis={emphasis}>
+                <Declaration key={row.id} {...common} entity={row[side]!} emphasis={emphasis} side={side}>
                   <div className="api-signature-line">
                     <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />
                     <Attributes row={row} side={side} emphasized={emphasis > 0} />

@@ -9,14 +9,14 @@
             "value": "petstore_auth(read:pets)"
           },
           {
-            "name": "X-Request-ID format",
-            "quiet": true,
-            "value": "uuid"
-          },
-          {
             "name": "body.file format",
             "quiet": true,
             "value": "binary"
+          },
+          {
+            "name": "header X-Request-ID format",
+            "quiet": true,
+            "value": "uuid"
           }
         ],
         "method": "POST",

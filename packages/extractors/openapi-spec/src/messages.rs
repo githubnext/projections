@@ -91,7 +91,8 @@ pub fn text(value: &Value, key: &str) -> String {
 pub fn located_text(document: &Document, located: &Located) -> String {
     match &located.shared {
         Some(name) => name.clone(),
-        None => document.within(&located.name, || {
+        // Named for its location too, as names are unique only within one: `header id pattern`.
+        None => document.within(&format!("{} {}", located.location, located.name), || {
             parameter_text(document, &located.location, &located.name, located.parameter)
         }),
     }

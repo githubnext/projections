@@ -122,9 +122,11 @@ signature, each a `name` and a `value`, in order: an operation's `security`, the
 requirements it is under (its own, else the document's), its alternatives joined
 with `|`, each its schemes joined with `+` and `anonymous` for an empty one; the
 `x-` extensions `inputs.extensions` keeps, each its value as text (a string as
-itself unless it would read as another JSON value, `"true"`, which is quoted);
-then its types' `format` and `pattern`, marked `quiet` (named for where they
-are, `X-Request-ID format`, `body.file format`, `oneOf[1] pattern`,
+itself unless it would read as JSON, `"true"`, which is quoted; anything else as
+JSON); then its types' `format` and `pattern`, marked `quiet` (named for where
+they are: a parameter by its location and name, `header X-Request-ID format`, a
+body member, `body.file format`, a media type when there are several,
+`body.text/plain pattern`, a composition member, `oneOf[1] pattern`, or
 `not pattern`), which the api renderer draws muted so a changed pattern doesn't
 outweigh its row.
 

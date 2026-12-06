@@ -120,14 +120,14 @@ fn an_openapi_3_document_is_its_operations_schemas_and_security_schemes() {
         signature(&base, "operation:POST /pets/{petId}/photo"),
         "(path petId: string, header X-Request-ID?: string, body?: { caption?: string(maxLength: 140), file: string } (multipart/form-data)) → 204"
     );
-    // Details name where they apply: a parameter, or a member of the body.
+    // Details name where they apply: a parameter by its location and name, or a member of the body.
     assert_eq!(
         entity(&base, "operation:POST /pets/{petId}/photo")["data"]["attributes"]
             .as_array()
             .unwrap()[1..],
         [
-            json!({"name": "X-Request-ID format", "value": "uuid", "quiet": true}),
             json!({"name": "body.file format", "value": "binary", "quiet": true}),
+            json!({"name": "header X-Request-ID format", "value": "uuid", "quiet": true}),
         ]
     );
 

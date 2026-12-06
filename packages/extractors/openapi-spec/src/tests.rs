@@ -211,6 +211,8 @@ fn a_kept_extension_reads_differently_when_its_type_changes() {
     assert_eq!(read(json!(10)), "10");
     assert_eq!(read(json!("10")), "\"10\"");
     assert_eq!(read(json!(["a"])), "[\"a\"]");
+    // A string that reads as a JSON string is quoted too, so it differs from the string it spells.
+    assert_eq!(read(json!("\"true\"")), "\"\\\"true\\\"\"");
 }
 
 #[test]
@@ -305,4 +307,69 @@ fn integers_past_javascripts_safe_range_are_read_exactly() {
             assert_eq!(signature("schema:Ratio"), Some(json!("number(maximum: 1.5e+300)")));
         }
     }
+}
+
+#[test]
+fn an_integer_past_64_bits_stays_a_number() {
+    let json = r#"{"openapi": "3.0.3", "info": {"title": "Big", "version": "1"}, "paths": {}, "components": {"schemas": {
+        "Limit": {"enum": [18446744073709551616, "18446744073709551616"], "x-max": 18446744073709551616, "x-text": "18446744073709551616"}
+    }}}"#;
+    let root = crate::parse("openapi.json", json).unwrap();
+    let (extraction, _) = crate::extract(&root, "openapi.json", &["x-*".to_owned()]).unwrap();
+    let rows: Vec<String> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entity| format!("{} {} {}", entity["id"], entity["label"], entity["data"]))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            r#""schema:Limit" "Limit" {"attributes":[{"name":"x-max","value":"18446744073709551616"},{"name":"x-text","value":"\"18446744073709551616\""}],"signature":"enum"}"#,
+            r#""schema:Limit 18446744073709551616" "18446744073709551616" {"signature":"18446744073709551616"}"#,
+            r#""schema:Limit \"18446744073709551616\"" "18446744073709551616" {"signature":"\"18446744073709551616\""}"#,
+        ]
+    );
+}
+
+#[test]
+fn constraints_are_named_for_the_parameter_location_and_media_type_they_constrain() {
+    let root = json!({
+        "openapi": "3.0.3",
+        "info": {"title": "Places", "version": "1"},
+        "paths": {"/items": {"post": {
+            "operationId": "create",
+            "parameters": [
+                {"name": "id", "in": "query", "schema": {"type": "string", "pattern": "^a"}},
+                {"name": "id", "in": "header", "schema": {"type": "string", "pattern": "^b"}},
+            ],
+            "requestBody": {"content": {
+                "application/json": {"schema": {"type": "string", "pattern": "^c"}},
+                "text/plain": {"schema": {"type": "string", "pattern": "^d"}},
+            }},
+            "responses": {"204": {"description": "done"}},
+        }}},
+    });
+    let (extraction, _) = crate::extract(&root, "openapi.json", &[]).unwrap();
+    let operation = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["id"] == "operation:create")
+        .unwrap();
+    let names: Vec<(&str, &str)> = operation["data"]["attributes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|attribute| (attribute["name"].as_str().unwrap(), attribute["value"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("body.application/json pattern", "^c"),
+            ("body.text/plain pattern", "^d"),
+            ("header id pattern", "^b"),
+            ("query id pattern", "^a"),
+        ]
+    );
 }

@@ -19,21 +19,26 @@ function AttributeItem({change, children}: {change: AttributeChange; children: R
  * and, quieter, its types' details (`format`, `pattern`). In the diff an attribute only one revision has is struck out
  * or underlined whole, and a changed value shows its removed and added runs in place, as the signature does; a pane marks
  * the attributes the other revision lacks or gives another value. A quiet attribute's change is drawn with less
- * emphasis, so a changed pattern never dominates its row.
+ * emphasis, so a changed pattern never dominates its row. A row the comparison counts unchanged marks nothing.
  */
 export function Attributes({row, side, emphasized}: {row: EntityChange<Entity>; side?: Side | undefined; emphasized: boolean}) {
   const changes = useMemo(() => attributeChanges(row.before, row.after), [row.before, row.after])
-  const shown = side ? changes.filter(change => change[side] !== undefined) : changes
+  // A row the comparison counts unchanged (its attributes differ only within a volatile tolerance) shows its own
+  // revision's attributes, unmarked.
+  const settled = row.status === 'unchanged'
+  const own = side ?? (settled ? (row.after ? 'after' : 'before') : undefined)
+  const marked = emphasized && !settled
+  const shown = own ? changes.filter(change => change[own] !== undefined) : changes
   if (!shown.length) return null
   return (
     <span className="api-attributes" {...identifier}>
       {shown.map(change => {
         const key = change.name
-        if (side) {
-          const value = change[side] ?? ''
+        if (own) {
+          const value = change[own] ?? ''
           return (
             <AttributeItem key={key} change={change}>
-              {emphasized && change.status !== 'unchanged' ? <mark>{value}</mark> : value}
+              {marked && change.status !== 'unchanged' ? <mark>{value}</mark> : value}
             </AttributeItem>
           )
         }

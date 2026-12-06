@@ -16,6 +16,9 @@ const DEPTH: usize = 3;
 
 /// A JSON value as a literal: `"sold"`, `3`, `null`.
 pub fn literal(value: &Value) -> String {
+    if let Some(digits) = crate::json::big_integer(value) {
+        return digits.to_owned();
+    }
     serde_json::to_string(value).unwrap_or_default()
 }
 

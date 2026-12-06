@@ -110,8 +110,8 @@ impl<'a> Document<'a> {
     }
 
     /// The extensions of `object` its patterns keep, by name, each value as text: a string as itself, anything else as
-    /// JSON. A string that would read as another JSON value (`"true"`, `"10"`) is written as JSON too, quoted, so a
-    /// value whose type changes always reads differently.
+    /// JSON. A string that would read as JSON (`"true"`, `"10"`, `"\"a\""`) is written as JSON too, quoted, so a value
+    /// whose type changes always reads differently.
     pub fn extensions(&self, object: &Value) -> Vec<(String, String)> {
         let kept = |name: &str| {
             self.extensions.iter().any(|pattern| match pattern.strip_suffix('*') {
@@ -125,9 +125,10 @@ impl<'a> Document<'a> {
             .flatten()
             .filter(|(name, _)| name.starts_with("x-") && kept(name))
             .map(|(name, value)| {
-                let reads_as_other = |text: &str| serde_json::from_str::<Value>(text).is_ok_and(|parsed| !parsed.is_string());
-                let text = match value.as_str() {
-                    Some(text) if !reads_as_other(text) => text.to_owned(),
+                let reads_as_json = |text: &str| serde_json::from_str::<Value>(text).is_ok();
+                let text = match (crate::json::big_integer(value), value.as_str()) {
+                    (Some(digits), _) => digits.to_owned(),
+                    (None, Some(text)) if !reads_as_json(text) => text.to_owned(),
                     _ => value.to_string(),
                 };
                 (name.clone(), text)

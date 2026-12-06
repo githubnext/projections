@@ -22,10 +22,20 @@ pub fn media(document: &Document, content: Option<&Map<String, Value>>) -> Strin
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     let mut entries: Vec<(&String, &Value)> = content.into_iter().flatten().collect();
     entries.sort_by_key(|(media, _)| *media);
+    let several = entries.len() > 1;
     for (media, object) in entries {
-        let schema = object
-            .get("schema")
-            .map_or_else(|| "any".to_owned(), |schema| type_of(document, schema, 1));
+        // Each media type's details are its own when there are several (`application/xml pattern`).
+        let read = |schema| type_of(document, schema, 1);
+        let schema = object.get("schema").map_or_else(
+            || "any".to_owned(),
+            |schema| {
+                if several {
+                    document.within(media, || read(schema))
+                } else {
+                    read(schema)
+                }
+            },
+        );
         match groups.iter_mut().find(|(existing, _)| *existing == schema) {
             Some((_, types)) => types.push(media.clone()),
             None => groups.push((schema, vec![media.clone()])),

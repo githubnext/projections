@@ -87,9 +87,10 @@ selectable fields (including promoted ones). IDs use the import path
 the same package produces no diff. Every declaration records its full contract
 (type without parameter names, exact constant value, method receiver,
 comparability, and numeric sizes) so the `api-compatibility` rules can evaluate
-it. The contract spells the empty interface `any` whether the source writes
-`any` or `interface{}`, since Go treats them as one type, so respelling it is no
-compatibility change; the signature shown keeps the source's spelling. Load or
+it. The contract writes the predeclared `any` as the empty interface it stands
+for, `interface{}`, since Go treats them as one type, so respelling either as
+the other is no compatibility change. A package's own type named `any` stays
+distinct, and the signature shown keeps the source's spelling. Load or
 type-checking errors fail the extraction rather than emitting a partial API.
 
 ## Options

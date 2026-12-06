@@ -50,16 +50,9 @@ func contract(declaration, term string, other map[string]any) map[string]any {
 	return facts
 }
 
-// canonical is a type's text as the compatibility contract compares it: the empty interface spelled one way, any,
-// whether the source writes any or interface{}, since the two are identical types (go/types prints each as written).
-// Display text keeps the source's spelling.
-func canonical(text string) string {
-	return strings.ReplaceAll(text, "interface{}", "any")
-}
-
 // typeRef is a type where values flow, as api/v0 writes it.
 func typeRef(text string) map[string]any {
-	return map[string]any{"text": canonical(text)}
+	return map[string]any{"text": text}
 }
 
 // qualifier writes other packages by name and the package itself unqualified.
@@ -110,7 +103,7 @@ func typeParamFacts(list *types.TypeParamList, qualify types.Qualifier) []any {
 	params := make([]any, list.Len())
 	for i := range params {
 		param := list.At(i)
-		params[i] = map[string]any{"name": param.Obj().Name(), "constraints": []string{canonical(types.TypeString(param.Constraint(), qualify))}}
+		params[i] = map[string]any{"name": param.Obj().Name(), "constraints": []string{typeText(param.Constraint(), qualify)}}
 	}
 	return params
 }

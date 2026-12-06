@@ -192,8 +192,9 @@ fn native_go_public_api_reads_a_module_below_the_root() {
 /// when `PROJECTIONS_APIDIFF=1` allows downloading it.
 const APIDIFF: &str = "golang.org/x/exp/cmd/apidiff@v0.0.0-20261014143641-f0251eb4aa3e";
 
-/// A module that respells the empty interface (`interface{}` to `any`), which Go treats as the same type, and changes
-/// one parameter's type: only the real change is breaking.
+/// A module that respells the empty interface (`interface{}` to `any`), which Go treats as the same type, and makes
+/// three real changes: a parameter's type, a struct tag that reads `interface{}` and then `any`, and a parameter of a
+/// package whose own type is named `any`. Only the real changes are breaking.
 #[test]
 fn native_go_public_api_compares_any_and_interface_as_one_type() {
     if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
@@ -237,12 +238,13 @@ fn native_go_public_api_compares_any_and_interface_as_one_type() {
     assert_eq!(put(&before)["data"]["contract"], put(&after)["data"]["contract"]);
     let comparison = api_compatibility(&before, &after);
     let verdicts = verdicts(&comparison, &before, &after);
-    let breaking: Vec<&str> = verdicts
+    let mut breaking: Vec<&str> = verdicts
         .iter()
         .filter(|(_, level, _)| level == "breaking")
         .map(|(label, ..)| label.as_str())
         .collect();
-    assert_eq!(breaking, ["Encode"], "{verdicts:?}");
+    breaking.sort_unstable();
+    assert_eq!(breaking, ["Convert", "Encode", "Tagged"], "{verdicts:?}");
     assert!(!verdicts.iter().any(|(_, level, _)| level == "unknown"), "{verdicts:?}");
 }
 

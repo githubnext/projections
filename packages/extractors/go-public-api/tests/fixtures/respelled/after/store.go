@@ -32,3 +32,9 @@ func Get[T any](key string) (T, bool) {
 
 // Encode encodes a value.
 func Encode(value string) ([]byte, error) { return nil, nil }
+
+// Tagged takes a struct whose tag names any as text: changing the tag changes the type.
+func Tagged(value struct {
+	Name string `json:"any"`
+}) {
+}

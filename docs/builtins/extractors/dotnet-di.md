@@ -47,7 +47,11 @@ project:
 
 - **The project's own build.** It runs `dotnet build` into a scratch directory
   using the .NET SDK (8.0.100 or newer) selected by `global.json`, or the
-  executable specified in `dotnet`.
+  executable specified in `dotnet`. A build that runs the application (an
+  OpenAPI document generated at build time with
+  `Microsoft.Extensions.ApiDescription.Server`) also needs the runtime of the
+  project's target framework, which a later SDK doesn't include;
+  `projections doctor` and `projections explore` report it when it's missing.
 - **The application's host**, discovered the same way `dotnet ef` finds it: a
   `CreateWebHostBuilder` or `CreateHostBuilder` method on the entry point type,
   or the entry point itself for minimal hosting

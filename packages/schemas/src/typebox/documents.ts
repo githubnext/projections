@@ -108,7 +108,14 @@ export const ExecutionSchema = define(
 /** The JSON Schema of a saved extraction's `Provenance`. */
 export const ProvenanceSchema = Closed({
   revision: RevisionSchema,
-  extractor: Closed({id: NonEmpty, version: NonEmpty}),
+  extractor: Closed({
+    id: NonEmpty,
+    version: Type.String({
+      minLength: 1,
+      description:
+        "A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor.",
+    }),
+  }),
   definition: DefinitionSchema,
   definitionDigest: Type.String({
     description: '`sha256:` digest of the canonical definition and its declared sources.',

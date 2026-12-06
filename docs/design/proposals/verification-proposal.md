@@ -725,9 +725,33 @@ evaluation can show that the debt is gone:
 - **Inputs.** The extraction was made with the canonical inputs (below).
   Otherwise a violation that exists only under other inputs may be absent from
   this one.
+- **Identities.** The exceptions were recorded against the extractor and
+  identity version that made the extraction (below). Otherwise an ID may name
+  another item, or the same item may have another ID
+  ([#460](https://github.com/githubnext/projections/issues/460)).
 
-When either fails, entries are kept as they are, and neither state is reported.
+When any fails, entries are kept as they are, and neither state is reported.
 Observed violations are still matched and enforced.
+
+### Identity versions
+
+An exception keys its violation by IDs, and an ID names the same unit only as
+long as the extractor writes IDs the same way. A release can change that: #440
+gave every non-local `cargo-dependencies` package a new ID. With the `@v0`
+Action, the first run on that release is in a pull request that changed nothing,
+and without a guard every exception there would be stale while the same
+violations returned unexcepted under their new IDs.
+
+Each built-in extractor therefore has an **identity version**, recorded as the
+extraction's `provenance.extractor.version`, which changes whenever a release
+changes how it writes IDs (`cargo-dependencies` is at 2 since #440; the others
+are at 1). The rules file records the version its exceptions were recorded
+against, in `recorded-with: {extractor, version}`, which the recording command
+writes. When the extraction's differ, the step treats it like non-canonical
+inputs: it enforces what it observes, concludes nothing from an absence (no
+exception is stale or loose), and warns that the exceptions need re-recording.
+Both values come from the commit and its extraction, so the verdict still judges
+one revision. A file without `recorded-with` is never checked.
 
 ### Canonical inputs
 
@@ -748,9 +772,24 @@ Agents record and pay down exceptions through the CLI rather than by editing
 YAML: a command such as `projections enforce --record` rewrites the rules file
 from a canonical, fully covered evaluation. It removes stale entries and lowers
 loose budgets to the current count, and it refuses to run on any other
-evaluation. With `--add`, it also appends an exact entry for each violation that
-no entry matches, with an empty `reason` that the schema rejects until someone
-writes one; it never adds a budget. It adds nothing for a rule with
+evaluation. It records the extraction's extractor and identity version in
+`recorded-with`, so recording is also how exceptions are brought up to a new
+identity version.
+
+A rename would otherwise lose the reason: the renaming pull request makes the
+entry stale, and the violation returns under the new ID with no entry. A
+definition already declares renames for comparisons, as `correspondence`, which
+the runner records as each renamed item's `previousIds`. When a stale entry's
+IDs, renamed that way, name a violation no entry accepts, the verification
+document lists the entry as moved, and the recording command rewrites its IDs in
+place, keeping its reason, so the diff reads as one debt renamed rather than one
+debt paid and one new. The renaming revision still fails until the entry moves,
+since it changed what the entry names. A built-in whose IDs change could ship
+the same mapping as `previousIds`; until one does, re-recording after an
+identity version change keeps only the entries whose IDs didn't change. With
+`--add`, it also appends an exact entry for each violation that no entry
+matches, with an empty `reason` that the schema rejects until someone writes
+one; it never adds a budget. It adds nothing for a rule with
 `reach: transitive`, which takes no exceptions, nor for a violation an entry
 matches but does not accept (a relationship outside its `via`, or a budget
 exceeded): an added entry would mix exact entries with a budget or repeat an

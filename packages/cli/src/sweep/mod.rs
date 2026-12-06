@@ -151,17 +151,27 @@ pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> 
 /// The projections a sweep tries by default: in a repository that defines its
 /// own, those plus the candidates; otherwise just the candidates. A definition
 /// file that isn't valid is tried too, so its row fails with the validation
-/// error, as it does when `-p` names it, rather than being left out.
+/// error, as it does when `-p` names it, rather than being left out; and so is
+/// a candidate no definition stands for (by its ID, or the one that adopted
+/// it), so its row says why rather than the candidate vanishing.
 pub fn projections(runner: &Runner, candidates: &[Value]) -> Result<Vec<String>> {
     let root = runner.repository_root()?;
     let authored = crate::workspace::authored(&root);
     let (definitions, invalid) = runner.discover_all("working-tree")?;
+    let defined = |id: &Value| definitions.iter().chain(&invalid).any(|definition| definition["id"] == *id);
+    let missing: Vec<&Value> = candidates
+        .iter()
+        .filter(|candidate| !defined(&candidate["id"]) && !defined(&candidate["adopted"]))
+        .map(|candidate| &candidate["id"])
+        .collect();
     let mut seen = std::collections::BTreeSet::new();
     Ok(definitions
         .iter()
         .filter(|definition| authored || candidates.iter().any(|candidate| candidate["id"] == definition["id"]))
         .chain(&invalid)
-        .filter_map(|item| item["id"].as_str().map(str::to_owned))
+        .map(|item| &item["id"])
+        .chain(missing)
+        .filter_map(|id| id.as_str().map(str::to_owned))
         .filter(|id| seen.insert(id.clone()))
         .collect())
 }

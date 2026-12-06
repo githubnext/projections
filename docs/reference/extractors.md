@@ -562,6 +562,7 @@ A definition to start from:
 - Schema: `architecture/v0`
 - Default renderer: `architecture`
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
 |---|---|

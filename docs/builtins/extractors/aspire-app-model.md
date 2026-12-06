@@ -17,6 +17,7 @@ container runtime, or credentials.
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`architecture`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/AppHost.cs`, `**/apphost.cs`,
   `**/Program.cs`
 

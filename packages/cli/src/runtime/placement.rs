@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::{
-    Runner, effective_scope,
+    Runner, effective_scope, listing,
     revision::{Revision, Storage, named_paths, unwritable_limitation},
     short,
 };
@@ -64,19 +64,6 @@ pub(super) struct Placement {
     pub(super) _held: Vec<Revision>,
 }
 
-impl Placement {
-    /// Names, in the request's `repository`, the revision's own files
-    /// (`files`) and the build outputs the extractor is given (`buildOutputs`).
-    pub(super) fn describe_files(&self, repository: &mut Value) {
-        if !self.build_outputs.is_empty() {
-            repository["buildOutputs"] = self.build_outputs.iter().map(|file| file["path"].clone()).collect();
-        }
-        if let Some(files) = &self.files {
-            repository["files"] = json!({"file": files.path()});
-        }
-    }
-}
-
 impl Runner {
     /// Where an extractor examines `examined`, with `program`'s definition:
     ///
@@ -106,7 +93,7 @@ impl Runner {
             let cwd = definition
                 .as_ref()
                 .map_or_else(|| root.clone(), |revision| revision.root().to_path_buf());
-            let files = Some(files_list(&copy.files)?);
+            let files = Some(listing::files_list(&copy.files)?);
             return Ok(Placement {
                 mode: "materialized",
                 root: Some(root),
@@ -190,7 +177,7 @@ impl Runner {
                     "Extracted in place (--in-place) in a checkout of this commit whose tracked files are unmodified; untracked and ignored files, such as build output, were present."
                 }
             };
-            let files = Some(files_list(&on_disk(&repository, examined))?);
+            let files = Some(listing::files_list(&listing::on_disk(&repository, examined))?);
             return Ok(Placement {
                 mode: "in-place",
                 root: Some(repository.clone()),
@@ -255,7 +242,7 @@ impl Runner {
                     "Extracted in a {} workspace Projections owns, checked out at this commit; ignored files from earlier uses (prepared dependencies, build caches) remain.",
                     lease.strategy.as_str()
                 ));
-                let files = on_disk(&lease.root, examined);
+                let files = listing::on_disk(&lease.root, examined);
                 (
                     "workspace",
                     "local-workspace",
@@ -269,7 +256,7 @@ impl Runner {
         };
         // The revision's own files, listed before any prepare step writes
         // dependencies or generated files beside them.
-        let files = Some(files_list(&files)?);
+        let files = Some(listing::files_list(&files)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
         let mut fidelity = "exact";
@@ -480,33 +467,6 @@ impl Runner {
             }
         }
     }
-}
-
-/// A read-only file listing `files`, repository-relative, as a JSON array in
-/// byte order: what `repository.files` names.
-pub(super) fn files_list(files: &[String]) -> Result<tempfile::NamedTempFile> {
-    let mut sorted: Vec<&str> = files.iter().map(String::as_str).collect();
-    sorted.sort_unstable();
-    sorted.dedup();
-    let mut file = tempfile::Builder::new().prefix("projections-files-").suffix(".json").tempfile()?;
-    let mut writer = std::io::BufWriter::new(file.as_file_mut());
-    serde_json::to_writer(&mut writer, &sorted)?;
-    std::io::Write::flush(&mut writer)?;
-    drop(writer);
-    file.as_file().sync_all()?;
-    Ok(file)
-}
-
-/// `revision`'s files present under `root`, a checkout of it: files a sparse
-/// or partial checkout left out (in the working tree, skip-worktree entries,
-/// which Git doesn't report as deleted) aren't there to read.
-pub(super) fn on_disk(root: &Path, revision: &Revision) -> Vec<String> {
-    revision
-        .files
-        .iter()
-        .filter(|file| std::fs::symlink_metadata(root.join(file)).is_ok_and(|stat| stat.is_file() || stat.file_type().is_symlink()))
-        .cloned()
-        .collect()
 }
 
 /// What running a definition's extractor needs of the revision that defines

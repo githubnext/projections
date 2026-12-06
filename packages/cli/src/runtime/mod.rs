@@ -17,6 +17,7 @@ mod freshness;
 mod identity;
 mod install;
 mod install_report;
+mod listing;
 mod own_files;
 mod placement;
 mod portable;

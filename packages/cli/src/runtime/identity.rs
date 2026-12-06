@@ -229,7 +229,7 @@ impl Runner {
             .cloned()
             .unwrap_or_default();
         // The copy's own files, listed before the build outputs join them.
-        let files = Some(super::placement::files_list(&copy.files)?);
+        let files = Some(super::listing::files_list(&copy.files)?);
         super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
         let placement = Placement {
             mode: "materialized",

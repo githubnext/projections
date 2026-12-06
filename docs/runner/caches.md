@@ -77,8 +77,10 @@ toolchains extractors run build into caches Projections keeps under
 Every extractor the runner starts on this machine gets the cache in its
 variable, replacing any value the definition grants, so `go-public-api`, a Go
 starter and any other extractor that runs `go` build there rather than in
-`~/.cache/go-build`. Containerized runs keep the container's own. The cache is
-shared by every extraction and every sweep, so a repeat sweep stays warm.
+`~/.cache/go-build`. When the per-user cache can't hold it, an extraction gets a
+private one in its temporary directory instead, removed when it ends.
+Containerized runs keep the container's own. The cache is shared by every
+extraction and every sweep, so a repeat sweep stays warm.
 
 Between the revisions of a sweep, and when you run `projections cache prune`, a
 cache over its budget is trimmed: its least recently used files (Go marks the

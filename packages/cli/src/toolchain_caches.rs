@@ -128,15 +128,17 @@ static CHANGED: Condvar = Condvar::new();
 
 /// An extraction's hold on the toolchain caches, released when dropped.
 pub struct Lease {
-    _locks: Vec<fs::File>,
+    locks: Vec<fs::File>,
 }
 
 impl Lease {
     /// Points `environment`'s toolchain variables at Projections' caches under
     /// `base`, overriding anything granted, and holds them until dropped. Waits
-    /// while this process trims them. A cache that can't be prepared leaves its
-    /// variable as it was, so the toolchain uses what it would have.
-    pub fn acquire(base: &Path, environment: &mut BTreeMap<String, String>) -> Self {
+    /// while this process trims them. Without a cache it can use (no `base`, or
+    /// one it can't prepare or lock), a variable names a directory in the
+    /// extraction's temporary directory (`TMPDIR`), removed with it, so the
+    /// toolchain doesn't fall back on the user's own cache.
+    pub fn acquire(base: Option<&Path>, environment: &mut BTreeMap<String, String>) -> Self {
         {
             let mut gate = GATE.lock().expect("toolchain cache gate");
             while gate.trimming {
@@ -146,20 +148,32 @@ impl Lease {
         }
         let mut locks = Vec::new();
         for kind in KINDS {
-            let path = kind.path(base);
-            let Ok(lock) = prepare(kind, base) else { continue };
-            // Another process trimming holds it only briefly.
-            if lock.lock_shared().is_ok() {
-                environment.insert(kind.variable.into(), path.to_string_lossy().into_owned());
-                locks.push(lock);
-            }
+            // Another process trimming holds the lock only briefly.
+            let owned = base.and_then(|base| {
+                let lock = prepare(kind, base).ok()?;
+                lock.lock_shared().ok()?;
+                Some((kind.path(base), lock))
+            });
+            let path = match owned {
+                Some((path, lock)) => {
+                    locks.push(lock);
+                    Some(path)
+                }
+                None => environment.get("TMPDIR").map(|temporary| Path::new(temporary).join(kind.directory)),
+            };
+            match path {
+                Some(path) => environment.insert(kind.variable.into(), path.to_string_lossy().into_owned()),
+                None => environment.remove(kind.variable),
+            };
         }
-        Self { _locks: locks }
+        Self { locks }
     }
 }
 
 impl Drop for Lease {
     fn drop(&mut self) {
+        // The file locks go first, so a trim this wakes finds them released.
+        self.locks.clear();
         let mut gate = GATE.lock().expect("toolchain cache gate");
         gate.running -= 1;
         CHANGED.notify_all();
@@ -274,14 +288,29 @@ fn trim(kind: &Kind, base: &Path, budget: u64, wait: bool) -> Result<Trimmed> {
     }
     let target = budget / TRIM_TO.1 * TRIM_TO.0;
     files.sort_by(|a, b| a.2.cmp(&b.2).then_with(|| a.0.cmp(&b.0)));
+    let mut failure = None;
     for (file, length, _) in files {
         if trimmed.after <= target {
             break;
         }
-        if fs::remove_file(&file).is_ok() {
-            trimmed.after -= length;
-            trimmed.removed += 1;
+        match fs::remove_file(&file) {
+            Ok(()) => {
+                trimmed.after -= length;
+                trimmed.removed += 1;
+            }
+            Err(error) => {
+                failure.get_or_insert((file, error));
+            }
         }
+    }
+    // A cache left over its budget because files couldn't be removed says why.
+    if let Some((file, error)) = failure.filter(|_| trimmed.after > budget) {
+        bail!(
+            "The {} is {} bytes, over its budget of {budget}, because {} can't be removed: {error}",
+            kind.title,
+            trimmed.after,
+            file.display()
+        );
     }
     Ok(trimmed)
 }
@@ -381,7 +410,7 @@ mod tests {
     fn an_extraction_gets_projections_cache_whatever_it_was_granted() {
         let base = tempfile::tempdir().unwrap();
         let mut environment = BTreeMap::from([("GOCACHE".to_owned(), "/home/me/.cache/go-build".to_owned())]);
-        let lease = Lease::acquire(base.path(), &mut environment);
+        let lease = Lease::acquire(Some(base.path()), &mut environment);
         let path = GO.path(base.path());
         assert_eq!(environment["GOCACHE"], path.to_string_lossy());
         assert!(path.is_dir());
@@ -391,6 +420,26 @@ mod tests {
             assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
         }
         drop(lease);
+    }
+
+    #[test]
+    fn without_a_cache_it_can_use_an_extraction_gets_a_private_one_never_the_users() {
+        let temporary = tempfile::tempdir().unwrap();
+        let granted = || {
+            BTreeMap::from([
+                ("GOCACHE".to_owned(), "/home/me/.cache/go-build".to_owned()),
+                ("TMPDIR".to_owned(), temporary.path().to_string_lossy().into_owned()),
+            ])
+        };
+        let mut environment = granted();
+        let _lease = Lease::acquire(None, &mut environment);
+        assert_eq!(environment["GOCACHE"], temporary.path().join("go-build").to_string_lossy());
+        // A base that is a file can't hold the cache.
+        let file = temporary.path().join("file");
+        fs::write(&file, "").unwrap();
+        let mut environment = granted();
+        let _lease = Lease::acquire(Some(&file), &mut environment);
+        assert_eq!(environment["GOCACHE"], temporary.path().join("go-build").to_string_lossy());
     }
 
     #[test]
@@ -438,7 +487,7 @@ mod tests {
         let cache = GO.path(base.path());
         let file = entry(&cache, "00/entry-d", 1000, 4000);
         let mut environment = BTreeMap::new();
-        let running = Lease::acquire(base.path(), &mut environment);
+        let running = Lease::acquire(Some(base.path()), &mut environment);
         let order = std::sync::Arc::new(Mutex::new(Vec::new()));
         std::thread::scope(|scope| {
             let trimmer = scope.spawn(|| {
@@ -456,7 +505,24 @@ mod tests {
         });
         assert_eq!(*order.lock().unwrap(), ["extracted", "trimmed"]);
         // Leases are granted again once it's done.
-        let _again = Lease::acquire(base.path(), &mut environment);
+        let _again = Lease::acquire(Some(base.path()), &mut environment);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pruning_says_why_a_cache_stays_over_its_budget() {
+        use std::os::unix::fs::PermissionsExt;
+        // Root removes files from a read-only directory anyway.
+        if unsafe { libc::geteuid() } == 0 {
+            return;
+        }
+        let base = tempfile::tempdir().unwrap();
+        let cache = GO.path(base.path());
+        entry(&cache, "00/entry-d", 1000, 4000);
+        fs::set_permissions(cache.join("00"), fs::Permissions::from_mode(0o500)).unwrap();
+        let error = trim(&GO, base.path(), 10, true).unwrap_err().to_string();
+        fs::set_permissions(cache.join("00"), fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(error.contains("over its budget of 10") && error.contains("entry-d"), "{error}");
     }
 
     #[test]

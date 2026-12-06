@@ -34,6 +34,7 @@ import {CliScreenshotSchema, CliViewSchema} from './cli-viewer.js'
 import {DefinitionSchema, Identifier, RendererReference} from './definition.js'
 import {ComparisonDocumentSchema, ExtractionDocumentSchema, RevisionSchema} from './documents.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
+import {VerificationSchema} from './verification.js'
 
 export * from './cli-common.js'
 export * from './cli-environment.js'
@@ -96,6 +97,14 @@ export const BatchResultSchema = define(
       ),
       diagnostics: Type.Optional(Type.Array(CliDiagnosticSchema, {description: 'Why it failed, for `error`.'})),
       definition: Type.Optional(annotated(DefinitionSchema, {description: 'Its definition, for `error` once it resolved.'})),
+      verification: Type.Optional(
+        annotated(VerificationSchema, {
+          description: "What enforcing the projection's structural rules found in its extraction (`show --all`), when it has a rules file.",
+        }),
+      ),
+      verificationDiagnostics: Type.Optional(
+        Type.Array(CliDiagnosticSchema, {description: "Why the projection's rules couldn't be enforced: an invalid rules file, say."}),
+      ),
     },
     {description: "One projection's (or bookmark's) result: its document, or why it failed."},
   ),
@@ -113,6 +122,35 @@ export const CliBatchSchema = define(
       failed: annotated(Count, {description: 'Results whose status is `error`.'}),
     },
     {description: 'Every projection (or bookmark) at once: `show --all`, `compare --all` and `bookmark run` with `--json` or `--output`.'},
+  ),
+)
+
+/** The JSON Schema of `projections.enforce`, what `projections enforce --json` prints. */
+export const CliEnforceSchema = define(
+  'cli/enforce',
+  undefined,
+  Document(
+    'projections.enforce',
+    {
+      enforcement: Type.Enum(['pass', 'warn', 'fail'], {
+        description: "`fail` when any projection's is, `warn` when any warns, else `pass`.",
+      }),
+      projections: Type.Array(
+        Type.Union([
+          VerificationSchema,
+          Closed(
+            {
+              projection: Identifier,
+              rules: Closed({path: Type.String()}),
+              enforcement: Type.Literal('fail'),
+              error: CliDiagnosticSchema,
+            },
+            {description: "A projection whose rules couldn't be enforced: its extraction failed, or its rules file is invalid."},
+          ),
+        ]),
+      ),
+    },
+    {description: "Structural verification of one revision: each selected projection's verification document."},
   ),
 )
 
@@ -211,6 +249,7 @@ export const cliSchemaDocuments = [
   {name: 'cli/cache-prune', title: 'CLI cache prune', schema: CliCachePruneSchema},
   {name: 'cli/check', title: 'CLI check', schema: CliCheckSchema},
   {name: 'cli/doctor', title: 'CLI doctor', schema: CliDoctorSchema},
+  {name: 'cli/enforce', title: 'CLI enforce', schema: CliEnforceSchema},
   {name: 'cli/error', title: 'CLI error', schema: CliErrorSchema},
   {name: 'cli/explore', title: 'CLI explore candidates', schema: CliExploreSchema},
   {name: 'cli/extractor', title: 'CLI extractor', schema: CliExtractorSchema},
@@ -277,6 +316,8 @@ export type CliPrepare = Static<typeof CliPrepareSchema>
 export type BatchResult = Static<typeof BatchResultSchema>
 /** The `projections.batch` document `show --all`, `compare --all` and `bookmark run` print with `--json` or write with `--output`. */
 export type CliBatch = Static<typeof CliBatchSchema>
+/** The `projections.enforce` document `projections enforce --json` prints. */
+export type CliEnforce = Static<typeof CliEnforceSchema>
 /** The `projections.pull-request` document `projections pr --json` prints. */
 export type CliPullRequest = Static<typeof CliPullRequestSchema>
 /** A built-in extractor, as `projections extractor list --json` lists it. */

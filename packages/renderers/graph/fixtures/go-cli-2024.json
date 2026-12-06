@@ -627,7 +627,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v2.0.1"
       },
       "evidence": [
         {
@@ -645,7 +646,9 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "version": "v0.12.1"
+      },
       "evidence": [
         {
           "kind": "manifest",
@@ -663,7 +666,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.1.4"
       },
       "evidence": [
         {
@@ -682,7 +686,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.7.0"
       },
       "evidence": [
         {
@@ -700,7 +705,9 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "version": "v62.0.0"
+      },
       "evidence": [
         {
           "kind": "manifest",
@@ -718,7 +725,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.1.0"
       },
       "evidence": [
         {
@@ -737,7 +745,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.0.0"
       },
       "evidence": [
         {
@@ -756,7 +765,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.1.0"
       },
       "evidence": [
         {
@@ -775,7 +785,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.2.0"
       },
       "evidence": [
         {
@@ -794,7 +805,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.8.7"
       },
       "evidence": [
         {
@@ -813,7 +825,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.0.20"
       },
       "evidence": [
         {
@@ -832,7 +845,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.0.15"
       },
       "evidence": [
         {
@@ -851,7 +865,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.5.0"
       },
       "evidence": [
         {
@@ -870,7 +885,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.15.2"
       },
       "evidence": [
         {
@@ -889,7 +905,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v2.2.2"
       },
       "evidence": [
         {
@@ -908,7 +925,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.4.7"
       },
       "evidence": [
         {
@@ -927,7 +945,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.4.0"
       },
       "evidence": [
         {
@@ -946,7 +965,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.1.0"
       },
       "evidence": [
         {
@@ -965,7 +985,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.3.0"
       },
       "evidence": [
         {
@@ -984,7 +1005,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.11.0"
       },
       "evidence": [
         {
@@ -1003,7 +1025,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.6.0"
       },
       "evidence": [
         {
@@ -1021,7 +1044,9 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "version": "v1.8.1"
+      },
       "evidence": [
         {
           "kind": "manifest",
@@ -1039,7 +1064,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.0.5"
       },
       "evidence": [
         {
@@ -1057,7 +1083,9 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "version": "v1.19.0"
+      },
       "evidence": [
         {
           "kind": "manifest",
@@ -1075,7 +1103,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.6.0"
       },
       "evidence": [
         {
@@ -1094,7 +1123,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.9.0"
       },
       "evidence": [
         {
@@ -1113,7 +1143,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.9.0"
       },
       "evidence": [
         {
@@ -1132,7 +1163,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.0.0-20230905200255-921286631fa9"
       },
       "evidence": [
         {
@@ -1150,7 +1182,9 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "version": "v0.21.0"
+      },
       "evidence": [
         {
           "kind": "manifest",
@@ -1168,7 +1202,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.20.0"
       },
       "evidence": [
         {
@@ -1187,7 +1222,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v0.15.0"
       },
       "evidence": [
         {
@@ -1206,7 +1242,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v1.67.0"
       },
       "evidence": [
         {
@@ -1225,7 +1262,8 @@
     {
       "confidence": "authoritative",
       "data": {
-        "indirect": true
+        "indirect": true,
+        "version": "v3.0.1"
       },
       "evidence": [
         {

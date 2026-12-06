@@ -1,0 +1,5 @@
+# `before`'s facade, after its `serve` module's items moved into the sibling
+# crate `facade-serve`, which the facade re-exports by name.
+[workspace]
+members = ["facade", "serve"]
+resolver = "2"

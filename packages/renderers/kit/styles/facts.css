@@ -45,40 +45,25 @@
 .pk .pk-value-item {
   /*
    * Each item stays whole where it fits, so a line breaks between items rather than inside one. Its value wraps
-   * between its words where it is wider than the line, and its separator stays on the value's last line (no break
-   * between them).
+   * between its words where it is wider than the line, and its separator follows it on the value's last line, never on
+   * a line of its own: the value gives way to it, so a word too long for the line (`BreakableText`) is cut short just
+   * enough to leave it room, and one that fits is never cut.
    */
-  display: inline-block;
+  display: inline-flex;
+  align-items: last baseline;
   max-width: 100%;
-  white-space: nowrap;
+  vertical-align: baseline;
 }
 .pk .pk-value-item > :not(.pk-value-separator) {
-  white-space: normal;
+  min-width: 0;
 }
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);
 }
-/*
- * A separator is as wide as the room it is given (`--pk-separator-room`), so a word cut short in its item where the line
- * is too narrow (`BreakableText`) leaves exactly that room on its line, and one that fits is never cut.
- */
-.pk .pk-value-list[data-separator='comma'] {
-  --pk-separator-room: 1ch;
-}
-.pk .pk-value-list[data-separator='dot'] {
-  --pk-separator-room: 2ch;
-}
 .pk .pk-value-separator {
-  display: inline-block;
-  width: var(--pk-separator-room);
+  flex: none;
   color: var(--muted);
-  text-align: start;
-}
-.pk .pk-value-list[data-separator='dot'] .pk-value-separator {
-  text-align: center;
-}
-.pk .pk-value-item:has(> .pk-value-separator) .pk-unbreakable {
-  max-width: calc(100% - var(--pk-separator-room));
+  white-space: pre;
 }
 .pk .pk-value-list[data-separator='none'] > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-2);

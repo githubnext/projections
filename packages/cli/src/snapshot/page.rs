@@ -125,12 +125,17 @@ fn settle(
 /// `documentElement` (the expression throws), or its execution context is gone (the browser answers the evaluation
 /// with an error). Only the connection to the browser failing fails it.
 pub(super) fn probe(browser: &mut crate::browser::Browser, session: &str, expression: &str, deadline: Instant) -> Result<Option<String>> {
-    match browser.call(
+    reading(browser.call(
         "Runtime.evaluate",
         json!({"expression": expression, "returnByValue": true}),
         Some(session),
         deadline,
-    ) {
+    ))
+}
+
+/// What the browser's answer to a `probe`'s evaluation says (see `probe`).
+fn reading(answer: Result<serde_json::Value>) -> Result<Option<String>> {
+    match answer {
         Ok(result) => Ok(result["result"]["value"].as_str().map(str::to_owned)),
         Err(error) if unanswered(&error) => Ok(None),
         Err(error) => Err(error),
@@ -194,6 +199,44 @@ mod tests {
         );
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(readings, 5);
+    }
+
+    /// The browser answering an evaluation with an error, as it does while the page navigates, is a reading that says
+    /// nothing, read again; losing the browser, or being cancelled, still fails the capture.
+    #[test]
+    fn an_evaluation_the_browser_answers_with_an_error_is_read_again() {
+        let navigating = || Err(anyhow::anyhow!("Runtime.evaluate failed: Execution context was destroyed."));
+        assert!(super::reading(navigating()).unwrap().is_none());
+        // No value: the expression threw, with no document element to read.
+        assert!(
+            super::reading(Ok(serde_json::json!({"result": {"type": "undefined"}})))
+                .unwrap()
+                .is_none()
+        );
+        for fatal in [
+            "The browser closed its DevTools connection",
+            "Cancelled",
+            "The browser did not answer Runtime.evaluate in time",
+        ] {
+            assert_eq!(super::reading(Err(anyhow::anyhow!(fatal))).unwrap_err().to_string(), fatal);
+        }
+        let ready = serde_json::json!({"result": {"type": "string", "value": r#"["ready","Graph",""]"#}});
+        let mut answers = vec![Ok(ready), navigating()].into_iter().rev().collect::<Vec<_>>();
+        let result = super::settle(
+            || super::reading(answers.pop().unwrap()),
+            || Ok(()),
+            Instant::now() + Duration::from_secs(5),
+            Duration::from_secs(5),
+        );
+        assert!(result.is_ok(), "{result:?}");
+        let mut answers = vec![Err(anyhow::anyhow!("Cancelled"))];
+        let result = super::settle(
+            || super::reading(answers.pop().unwrap()),
+            || Ok(()),
+            Instant::now() + Duration::from_secs(5),
+            Duration::from_secs(5),
+        );
+        assert_eq!(result.unwrap_err().to_string(), "Cancelled");
     }
 
     /// Only the page saying it failed, or not being ready in time, fails the capture; out of time, it names the renderer

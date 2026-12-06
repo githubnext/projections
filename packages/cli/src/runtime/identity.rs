@@ -122,8 +122,28 @@ impl Runner {
     /// working tree's lockfiles it borrows. The steps come from the environment
     /// file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
-        if files_only || !examined.is_commit() || crate::environment::reads_files(definition) {
+        if files_only || !examined.is_commit() {
             return Ok(Value::Null);
+        }
+        // A command that only reads files depends on nothing prepared; an upstream it builds on that reads a
+        // checkout depends on what is prepared or installed for it, as its own run does.
+        if crate::environment::reads_files(definition) {
+            let mut upstream = Vec::new();
+            for (name, entry) in definition["extractor"]["upstream"].as_object().into_iter().flatten() {
+                let Some(id) = entry["extractor"]
+                    .as_str()
+                    .filter(|id| !extractors::reads_files_only(id, &entry["inputs"]))
+                else {
+                    continue;
+                };
+                let built_in = json!({"extractor": id, "inputs": entry["inputs"], "execution": definition["execution"]});
+                upstream.push(json!([name, self.dependencies(examined, program, &built_in, false)?]));
+            }
+            return Ok(if upstream.is_empty() {
+                Value::Null
+            } else {
+                json!({"upstream": upstream})
+            });
         }
         if let Some(environment) = self.environment_of(program)?
             && let selected = crate::environment::selected(definition, &environment.prepare)

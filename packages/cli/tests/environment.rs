@@ -380,6 +380,16 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
             .any(|limitation| limitation.as_str().unwrap().contains("access: files")),
         "{limitations:?}"
     );
+    // An upstream built-in that reads a checkout runs the steps the definition names: none, so the broken one doesn't
+    // fail it; and every one when it names none.
+    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
+    probe["execution"]["prepare"] = json!([]);
+    define(&probe);
+    show(true).unwrap();
+    probe["execution"] = json!({"environment": ["PROBE"]});
+    define(&probe);
+    let error = format!("{:#}", show(true).unwrap_err());
+    assert!(error.contains("Prepare step broken"), "{error}");
 }
 
 #[test]

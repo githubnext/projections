@@ -57,15 +57,9 @@ export function clippedContent(root: Element = document.body): string[] {
     const truncated = style.textOverflow === 'ellipsis' || (style.getPropertyValue('-webkit-line-clamp') || 'none') !== 'none'
     // An ellipsis cuts a line short; a box less than half as tall as its text (the smallest font its text is set in, in
     // its own coordinates, so a rotated heading reads as drawn) hides the text instead. An inline box's height isn't a
-    // clip (`clientHeight` is 0).
-    const size = textSize(element)
-    if (
-      truncated &&
-      style.display !== 'inline' &&
-      cuts(style.overflowY) &&
-      element.textContent.trim() !== '' &&
-      element.clientHeight * 2 < size
-    ) {
+    // clip (`clientHeight` is 0). Only a box that could hide its text measures the fonts it is set in.
+    const size = truncated && style.display !== 'inline' && cuts(style.overflowY) ? textSize(element) : 0
+    if (size > 0 && element.textContent.trim() !== '' && element.clientHeight * 2 < size) {
       // Whatever else was said of its glyphs, they are hidden whole.
       const said = found.findIndex(text => text.startsWith(describe(element)))
       const words = `${describe(element)} hides its text "${element.textContent.trim().slice(0, 40)}": it shows ${element.clientWidth}×${element.clientHeight}px for text ${Math.round(size)}px tall`

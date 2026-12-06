@@ -28,10 +28,7 @@ const layouts = {
   stacked: (name: string) =>
     h(Stack, {
       gap: 1,
-      children: [
-        h('span', {key: 'name'}, h(Identifier, {children: name})),
-        h(Text, {key: 'note', variant: 'meta', as: 'div', children: 'A note'}),
-      ],
+      children: [h(Identifier, {key: 'name', children: name}), h(Text, {key: 'note', variant: 'meta', as: 'div', children: 'A note'})],
     }),
 }
 globalThis.showIdentifiers = (names, width) =>

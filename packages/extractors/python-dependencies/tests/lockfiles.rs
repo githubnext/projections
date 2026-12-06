@@ -291,7 +291,7 @@ fn a_dependency_no_lockfile_entry_resolves_is_unresolved() {
 }
 
 #[test]
-fn several_locked_versions_of_one_name_keep_the_most_used_copy_under_the_plain_id() {
+fn several_locked_versions_of_one_name_keep_the_highest_under_the_plain_id() {
     let lock = r#"version = 1
 requires-python = ">=3.9"
 
@@ -347,6 +347,97 @@ dependencies = [{ name = "numpy", version = "2.1.0", source = { registry = "http
         ]
     );
     let _ = fs::remove_dir_all(&root);
+}
+
+/// A `uv.lock` for `app`, whose `docs` dependency group locks `widget` at each of `forks`, `(version, marker)`.
+fn forked_lock(forks: &[(&str, &str)]) -> String {
+    let registry = r#"source = { registry = "https://pypi.org/simple" }"#;
+    let mut lock = String::from("version = 1\nrequires-python = \">=3.10\"\n");
+    let markers: Vec<String> = forks.iter().map(|(_, marker)| format!("{marker:?}")).collect();
+    if forks.len() > 1 {
+        lock += &format!("resolution-markers = [{}]\n", markers.join(", "));
+    }
+    let dependencies: Vec<String> = forks
+        .iter()
+        .map(|(version, marker)| {
+            let marker = if forks.len() > 1 {
+                format!(", marker = {marker:?}")
+            } else {
+                String::new()
+            };
+            format!(r#"{{ name = "widget", version = "{version}", {registry}{marker} }}"#)
+        })
+        .collect();
+    lock += &format!(
+        "\n[[package]]\nname = \"app\"\nversion = \"1.0.0\"\nsource = {{ virtual = \".\" }}\n\n[package.dev-dependencies]\ndocs = [{}]\n",
+        dependencies.join(", ")
+    );
+    for (version, marker) in forks {
+        lock += &format!("\n[[package]]\nname = \"widget\"\nversion = \"{version}\"\n{registry}\n");
+        if forks.len() > 1 {
+            lock += &format!("resolution-markers = [{marker:?}]\n");
+        }
+    }
+    lock
+}
+
+#[test]
+fn dropping_a_resolution_fork_leaves_the_kept_copy_s_id_alone() {
+    let pyproject = "[project]\nname = \"app\"\nversion = \"1.0.0\"\n\n[dependency-groups]\ndocs = [\"widget\"]\n";
+    let extracted = |name: &str, forks: &[(&str, &str)]| {
+        let root = scratch(name, &[("pyproject.toml", pyproject), ("uv.lock", &forked_lock(forks))]);
+        let extraction = extract(&root, json!({})).unwrap();
+        let _ = fs::remove_dir_all(&root);
+        let mut widgets: Vec<(String, String)> = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["label"] == "widget")
+            .map(|e| {
+                (
+                    e["id"].as_str().unwrap().to_owned(),
+                    e["data"]["version"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        widgets.sort();
+        widgets
+    };
+    // Listed oldest first and depended on equally, so neither the lockfile's order nor a count picks the plain ID.
+    let before = extracted(
+        "fork-before",
+        &[
+            ("8.1.3", "python_full_version < '3.11'"),
+            ("8.2.3", "python_full_version >= '3.11'"),
+        ],
+    );
+    let after = extracted("fork-after", &[("8.2.3", "")]);
+    assert_eq!(
+        before,
+        [
+            ("package:widget".to_owned(), "8.2.3".to_owned()),
+            ("package:widget@8.1.3".to_owned(), "8.1.3".to_owned()),
+        ]
+    );
+    assert_eq!(after, [("package:widget".to_owned(), "8.2.3".to_owned())]);
+
+    let before = extracted(
+        "fork-lines",
+        &[
+            ("1.0.0", "python_full_version < '3.11'"),
+            ("2.0.0", "python_full_version == '3.11.*'"),
+            ("2.1.0", "python_full_version >= '3.12'"),
+        ],
+    );
+    let after = extracted(
+        "fork-lines-after",
+        &[
+            ("1.0.0", "python_full_version < '3.11'"),
+            ("2.1.0", "python_full_version >= '3.11'"),
+        ],
+    );
+    assert!(before.contains(&("package:widget@1".to_owned(), "1.0.0".to_owned())), "{before:?}");
+    assert!(after.contains(&("package:widget@1".to_owned(), "1.0.0".to_owned())), "{after:?}");
 }
 
 #[test]

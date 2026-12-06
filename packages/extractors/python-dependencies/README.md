@@ -123,7 +123,7 @@ or unsupported lockfile is an error.
 | Project | `project:<normalized name>` | `project` | `path`, `version` from its manifest |
 | Project without a name (the root) | `project-root` | `project` | as above; labelled `(project root)` |
 | Workspace member without a name | `project:./<path>` | `project` | as above; labelled with its path |
-| Package | `package:<normalized name>`; when several versions are locked at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>` (major version, or `0.<minor>`), or the full version if two share a line | `package` | `version`, and `source` (the registry URL, `git+<url>` with the locked commit, or a local path) |
+| Package | `package:<normalized name>`; when several versions are locked at once (uv's resolution forks), the highest version keeps it, so it stays the same when the forks for older Pythons or platforms are dropped, and each other copy is `package:<name>@<line>` (major version, or `0.<minor>`), or its full version if another copy shares its line | `package` | `version`, and `source` (the registry URL, `git+<url>` with the locked commit, or a local path) |
 
 Names are normalized as installers compare them (PEP 503: lowercase, runs of
 `-`, `_` and `.` as one `-`), so `Typing_Extensions` and `typing-extensions` are

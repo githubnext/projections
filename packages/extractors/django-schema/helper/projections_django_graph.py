@@ -1,5 +1,5 @@
 """The database/v0 graph of the initialized Django model registry: tables, columns, constraints and relations."""
-from projections_django_values import identity, serialize, stable, symbol
+from projections_django_values import Unserializable, identity, qualified, serialize, stable, symbol
 
 
 def table_id(model):
@@ -24,9 +24,13 @@ class Graph:
         """A value's stable serialization, or null and a limitation naming where it is when it has none."""
         try:
             return convert(value)
+        except Unserializable as error:
+            reason = str(error)
         except Exception as error:
-            self.limitations.append(where + " was recorded as null: " + str(error))
-            return None
+            # Project code such as deconstruct() raised it; its message may include a memory address.
+            reason = "serializing it raised " + qualified(type(error))
+        self.limitations.append(where + " was recorded as null: " + reason)
+        return None
 
     def node(self, kind, key, label, data, model):
         if key in self.node_ids:

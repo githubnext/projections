@@ -152,12 +152,16 @@ instead.
   their class (`{"callableInstance": "app.defaults.NextNumber"}`). The same code
   records the same name in every run, but moving a lambda or class to another
   module changes it.
-- Lazy translation strings (`gettext_lazy`), such as a constraint's
-  `violation_error_message`, are recorded as their untranslated text.
-- A value with no stable representation (an arbitrary object, for example) is
-  recorded as `null` rather than failing the extraction, and
-  `metadata.limitations` names its model and field or constraint
-  (`app.Ticket.opaque default was recorded as null: …`).
+- Lazy translation strings (`gettext_lazy`, `pgettext_lazy`, `ngettext_lazy`,
+  and `format_lazy` over them), such as a constraint's
+  `violation_error_message`, are recorded as their untranslated text. Other lazy
+  values (`lazy()` of any other function) are never evaluated.
+- A value with no stable representation (an arbitrary object or a lazy value
+  that isn't a translation, for example) is recorded as `null` rather than
+  failing the extraction, and `metadata.limitations` names its model and field
+  or constraint (`app.Ticket.opaque default was recorded as null: …`). When your
+  code raises an error while the value is serialized (in `deconstruct()`, for
+  example), the limitation names only the error's type.
 - Importing your project executes its code with your user's privileges—blocking
   ORM queries is not a sandbox. Use a settings module with safe startup behavior
   and only trust repositories you have reviewed.

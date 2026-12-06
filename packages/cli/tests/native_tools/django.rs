@@ -188,8 +188,20 @@ fn native_django_names_a_lambda_default_by_its_qualified_name() {
 #[test]
 fn native_django_records_an_opaque_value_as_a_limitation_without_failing() {
     let Some(state) = extract_with(
-        r#"class Ticket(models.Model):
+        r#"import uuid
+
+from django.utils.functional import lazy
+
+
+class Failing:
+    def deconstruct(self):
+        raise ValueError("Failing at " + hex(id(self)))
+
+
+class Ticket(models.Model):
     opaque = models.CharField(max_length=8, default=object())
+    token = models.CharField(max_length=32, default=lazy(lambda: uuid.uuid4().hex, str)())
+    failing = models.CharField(max_length=8, default=Failing())
 
     class Meta:
         db_table = "tickets"
@@ -202,12 +214,18 @@ fn native_django_records_an_opaque_value_as_a_limitation_without_failing() {
     };
     assert_eq!(entity(&state, "opaque")["data"]["default"], Value::Null);
     assert_eq!(entity(&state, "opaque")["data"]["hasDefault"], true);
+    assert_eq!(entity(&state, "token")["data"]["default"], Value::Null);
+    assert_eq!(entity(&state, "failing")["data"]["default"], Value::Null);
     assert_eq!(entity(&state, "tickets_opaque_message")["data"]["definition"], Value::Null);
     assert!(entity(&state, "posts_positive_rating")["data"]["definition"].is_object());
     let limitations = state["metadata"]["limitations"].as_array().unwrap();
     for expected in [
         "schemaapp.Ticket.opaque default was recorded as null: Unsupported stable schema metadata type: builtins.object",
         "schemaapp.Ticket.tickets_opaque_message definition was recorded as null: Unsupported stable schema metadata type: builtins.object",
+        // A lazy value that isn't a translation is never evaluated, so it can't differ between runs.
+        "schemaapp.Ticket.token default was recorded as null: Lazy value of schemaapp.models.Ticket.<lambda> is not a translation and is never evaluated",
+        // An error raised by project code is named by its type, never by a message that may hold a memory address.
+        "schemaapp.Ticket.failing default was recorded as null: serializing it raised builtins.ValueError",
     ] {
         assert!(limitations.iter().any(|item| item == expected), "{expected} not in {limitations:?}");
     }

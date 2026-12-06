@@ -80,12 +80,14 @@ with `__call__` by their class (`{"callableInstance": "app.defaults.Next"}`).
 These names never include memory addresses, so unchanged code records the same
 name in every run and revision. Lazy translation strings (`gettext_lazy`, for
 example in a constraint's `violation_error_message`) are recorded as their
-untranslated text, whatever language is active. Partials, deconstructible
-expressions, decimals, UUIDs, dates, durations, bytes, collections, and JSON
-values have stable serialization. A value with no stable serialization, such as
-an opaque object, never fails the extraction: it is recorded as `null`, and
-`metadata.limitations` names the model and field, index or constraint
-(`app.Ticket.opaque default was recorded as null: …`). Generated expressions and
+untranslated text, whatever language is active; other lazy values are never
+evaluated. Partials, deconstructible expressions, decimals, UUIDs, dates,
+durations, bytes, collections, and JSON values have stable serialization. A
+value with no stable serialization, such as an opaque object, never fails the
+extraction: it is recorded as `null`, and `metadata.limitations` names the model
+and field, index or constraint
+(`app.Ticket.opaque default was recorded as null: …`); an error your code raises
+while a value is serialized is named only by its type. Generated expressions and
 persistence are recorded when exposed by Django.
 
 ### Django boundaries and safety

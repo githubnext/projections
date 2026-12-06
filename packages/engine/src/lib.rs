@@ -39,8 +39,10 @@ pub const COLLECTIONS: [&str; 2] = ["entities", "relationships"];
 /// Engine request ABI version, independent of the wire protocol version.
 pub const ABI_VERSION: u32 = 0;
 pub const PROTOCOL_VERSION: u32 = 0;
-/// Room for a saved document at its ceiling, escaped as a JSON string.
-pub const MAX_REQUEST_BYTES: usize = 512 * 1024 * 1024;
+/// Room for a raw artifact at its ceiling ([`MAX_JSON_BYTES`]) escaped as a JSON
+/// string, which at most doubles it (each `"`, `\` and whitespace control character
+/// becomes two bytes), and the request's other fields.
+pub const MAX_REQUEST_BYTES: usize = 2 * MAX_JSON_BYTES + 1024 * 1024;
 /// Room for a saved document at its ceiling, parsed.
 pub const MAX_RESPONSE_BYTES: usize = 384 * 1024 * 1024;
 /// A raw saved artifact: room for a comparison of two extractions at their

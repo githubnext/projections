@@ -15,7 +15,7 @@ pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 /// Room for upstream extractions: up to eight, together twice the 128 MiB the
 /// largest extractor output may be.
 pub const MAX_UPSTREAM_BYTES: usize = 2 * 128 * 1024 * 1024;
-/// Diagnostics stay short: the runner shows their first 4,096 characters.
+/// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 
 /// The revision's own files the runner listed in `listing`: a JSON array of

@@ -335,9 +335,11 @@ impl Runner {
     pub fn supplied(&self, id: &str, path: &Path) -> Result<Value> {
         // The most any extractor may write to stdout.
         let bytes = artifact::read_artifact(path, super::limits::MAX_OUTPUT_BYTES as usize)?;
+        let written = bytes.len() as u64;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
         let extraction = engine("decode", json!({"json": text}))?;
-        self.supplied_documents(id, vec![(extraction, path.to_path_buf())])?.remove(0)
+        self.supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
+            .remove(0)
     }
 
     /// The extraction document for a file to compare or show: a saved
@@ -371,12 +373,23 @@ impl Runner {
     /// file it came from, made with the working tree's definition of `id`
     /// (captured once). Each fails on its own.
     pub fn supplied_documents(&self, id: &str, extractions: Vec<(Value, PathBuf)>) -> Result<Vec<Result<Value>>> {
+        self.supplied_within(
+            id,
+            extractions.into_iter().map(|(extraction, path)| (extraction, path, None)).collect(),
+        )
+    }
+
+    /// [`Runner::supplied_documents`], each extraction held to the definition's
+    /// limits as an extractor's output is: its entities, and the bytes it was
+    /// written in, when it came as extractor output.
+    fn supplied_within(&self, id: &str, extractions: Vec<(Value, PathBuf, Option<u64>)>) -> Result<Vec<Result<Value>>> {
         let working = self.capture("working-tree")?;
         let definition = self.definition(&working, id)?;
         let digest = self.definition_digest(&definition, &working)?;
         Ok(extractions
             .into_iter()
-            .map(|(extraction, path)| {
+            .map(|(extraction, path, written)| {
+                super::limits::supplied(&definition, &extraction, written)?;
                 self.extraction_document(&working, &working, &definition, digest.clone(), extraction, Origin::Supplied(&path))
             })
             .collect())

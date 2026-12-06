@@ -1845,6 +1845,17 @@ fn an_extraction_over_its_limits_says_which_setting_to_raise_and_to_what() {
             && message.contains("set execution.maxEntities to at least 3"),
         "{message}"
     );
+    // Extractor output from a file is held to the same limits.
+    let supplied = |id: &str| {
+        format!(
+            "{:#}",
+            repository.runner().supplied(id, &repository.path().join("small.json")).unwrap_err()
+        )
+    };
+    let message = supplied("bytes");
+    assert!(message.contains("set execution.maxOutputBytes to at least"), "{message}");
+    let message = supplied("entities");
+    assert!(message.contains("set execution.maxEntities to at least 3"), "{message}");
     // Doctor says which came near a limit in its latest extraction.
     printing(&repository, "near", "small.json", json!({"maxEntities": 3}));
     let cache = tempfile::tempdir().unwrap();
@@ -1909,6 +1920,13 @@ fn a_long_stderr_never_fails_an_extraction_and_all_of_it_is_logged() {
     )
     .unwrap();
     let error = runner.show("failing", "working-tree", None).unwrap_err();
+    // What the terminal shows: where all of it is, and how it ended.
+    let shown = format!("{error:#}");
+    assert!(
+        shown.contains("[earlier output omitted; all of it is in ") && shown.ends_with("error: the real problem\n"),
+        "{shown}"
+    );
+    assert!(shown.len() < 8 * 1024, "{}", shown.len());
     let failure = error
         .chain()
         .find_map(|cause| cause.downcast_ref::<projections_cli::runtime::ProcessFailure>())

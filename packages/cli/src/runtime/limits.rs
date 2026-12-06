@@ -95,6 +95,20 @@ pub fn entities_error(definition: &Value, count: u64) -> Option<String> {
     })
 }
 
+/// Holds a supplied extraction (extractor output from a file, or a saved one
+/// edited by hand) to `definition`'s limits, as one its extractor wrote is held:
+/// its entities and, for extractor output, the bytes it was `written` in.
+pub(super) fn supplied(definition: &Value, extraction: &Value, written: Option<u64>) -> Result<()> {
+    if let Some(written) = written.filter(|written| *written > output_bytes(definition)) {
+        bail!(output_error(definition, Some(written)));
+    }
+    let count = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
+    if let Some(message) = entities_error(definition, count) {
+        bail!(message);
+    }
+    Ok(())
+}
+
 /// How many extraction logs the cache keeps, the latest.
 const KEPT_LOGS: usize = 32;
 

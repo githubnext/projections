@@ -70,9 +70,9 @@ extraction, comparison or manifest envelope before artifact validation. It
 returns generic protocol `Json`, not a validated artifact or extraction. It uses
 the same Rust duplicate-key, Unicode and safe-number checks, with the 64-level
 transport depth bound and 320 MiB raw artifact cap. The transport envelope has a
-separate 512 MiB cap to accommodate JSON-string escaping without weakening the
-raw bound. `decode` additionally normalizes and validates an extraction with its
-tighter 50-level/128-MiB limits.
+separate 641 MiB cap to accommodate JSON-string escaping (which at most doubles
+it) without weakening the raw bound. `decode` additionally normalizes and
+validates an extraction with its tighter 50-level/128-MiB limits.
 
 Semantic failures reject with `EngineError` and structured `diagnostics`
 (`severity`, `code`, JSON Pointer `path`, `message`). `EngineTransportError`
@@ -127,7 +127,7 @@ artifact-byte hash.
 | Entities / relationships per extraction |                                                                                             250,000 / 500,000 |
 | Extraction nesting                      |                                                                               50 JSON levels, root at depth 0 |
 | Extraction JSON size                    |                          128 MiB compact input and normalized output; raw `decode` also bounds original bytes |
-| Raw artifact JSON / request / response  |                                                                                   320 MiB / 512 MiB / 384 MiB |
+| Raw artifact JSON / request / response  |                                                                                   320 MiB / 641 MiB / 384 MiB |
 | Comparator module input                 |                                                                                                       320 MiB |
 | Transport JSON nesting                  |                                                                                                     64 levels |
 | Native timeout                          |                                                                         30 s default, configurable 1 ms–300 s |

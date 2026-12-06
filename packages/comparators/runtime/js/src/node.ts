@@ -4,7 +4,16 @@ import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {settings, type RunComparatorOptions} from './host.js'
 import {run} from './node-worker.js'
-import {cachedChecks, checkedRules, diagnostic, compareRequest, inspectRequest, loadRulesInterpreter, type RulesRuntime} from './rules.js'
+import {
+  cachedChecks,
+  checkedRules,
+  scaledDeadline,
+  diagnostic,
+  compareRequest,
+  inspectRequest,
+  loadRulesInterpreter,
+  type RulesRuntime,
+} from './rules.js'
 import {ComparatorRuntimeError, abortable, cancelled, limits} from './abi.js'
 
 const noop = () => undefined
@@ -45,7 +54,7 @@ export function createRulesRuntime(options: RunComparatorOptions = {}): RulesRun
     async compare(rules, input, call) {
       const interpreter = await abortable(nodeRulesInterpreter(), call?.signal)
       const request = compareRequest(interpreter, rules, input, resolved.maxInputBytes, resolved.maxMemoryPages, resolved.maxOutputBytes)
-      return run(request, resolved.deadlineMs, call?.signal)
+      return run(request, scaledDeadline(resolved.deadlineMs, request, resolved.maxInputBytes), call?.signal)
     },
   }
 }

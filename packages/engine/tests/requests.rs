@@ -34,7 +34,7 @@ fn padded(json: &str, length: usize) -> String {
 
 #[test]
 fn limits_match_the_contracts() {
-    assert_eq!(MAX_REQUEST_BYTES, 512 * 1024 * 1024);
+    assert_eq!(MAX_REQUEST_BYTES, 641 * 1024 * 1024);
     assert_eq!(MAX_RESPONSE_BYTES, 384 * 1024 * 1024);
     assert_eq!(MAX_JSON_BYTES, 320 * 1024 * 1024);
     assert_eq!(MAX_EXTRACTION_BYTES, 128 * 1024 * 1024);
@@ -173,7 +173,8 @@ fn decode_bounds_extractor_json_at_128_mib() {
 
 #[test]
 fn parse_json_bounds_artifact_json_at_320_mib() {
-    let at_limit = padded("[]", MAX_JSON_BYTES);
+    // Newlines, which escaping doubles, as it does `"` and `\`: the worst case fits the request too.
+    let at_limit = format!("[]{}", "\n".repeat(MAX_JSON_BYTES - 2));
     assert_eq!(
         request(&json!({"version": 0, "operation": "parse-json", "json": at_limit})),
         json!({"ok": true, "result": []})
@@ -232,7 +233,7 @@ fn validate_comparison_normalizes_both_sides_and_returns_the_comparison() {
 }
 
 #[test]
-fn requests_are_bounded_at_512_mib() {
+fn requests_are_bounded_at_641_mib() {
     let at_limit = padded("[]", MAX_REQUEST_BYTES);
     // At the limit the request is read, and then rejected as a non-object.
     error(&handle(at_limit.as_bytes()), "invalid-type", "");
@@ -240,7 +241,7 @@ fn requests_are_bounded_at_512_mib() {
     let response = handle(over.as_bytes());
     assert_eq!(
         response,
-        diagnostic_response("request-size-limit", "Engine request exceeds 512 MiB")
+        diagnostic_response("request-size-limit", "Engine request exceeds 641 MiB")
     );
 }
 

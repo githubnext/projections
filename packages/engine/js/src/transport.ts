@@ -15,7 +15,7 @@ export const limits = Object.freeze({
   extractionDepth: 50,
   extractionBytes: 128 * 1024 * 1024,
   artifactBytes: 320 * 1024 * 1024,
-  requestBytes: 512 * 1024 * 1024,
+  requestBytes: 641 * 1024 * 1024,
   responseBytes: 384 * 1024 * 1024,
   comparatorInputBytes: 320 * 1024 * 1024,
 })

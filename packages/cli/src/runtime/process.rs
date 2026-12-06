@@ -408,6 +408,33 @@ impl ProcessFailure {
         String::from_utf8_lossy(&self.stderr).into_owned()
     }
 
+    /// The process's stderr in at most about `maximum` bytes: all of it, or its
+    /// start (where the runner names the log holding all of it, and a built-in
+    /// extractor puts its error) and its end (where a tool says why it failed),
+    /// each cut at a line.
+    pub fn stderr_shown(&self, maximum: usize) -> String {
+        let stderr = self.stderr();
+        if stderr.len() <= maximum {
+            return stderr;
+        }
+        let half = maximum / 2;
+        let mut head = half;
+        while !stderr.is_char_boundary(head) {
+            head -= 1;
+        }
+        let head = stderr[..head].rfind('\n').map_or(&stderr[..head], |newline| &stderr[..=newline]);
+        let mut tail = stderr.len() - half;
+        while !stderr.is_char_boundary(tail) {
+            tail += 1;
+        }
+        let tail = &stderr[tail..];
+        let tail = tail
+            .split_once('\n')
+            .filter(|(_, rest)| !rest.is_empty())
+            .map_or(tail, |(_, rest)| rest);
+        format!("{head}[…]\n{tail}")
+    }
+
     /// A process `program` that exited (or timed out) with `message`, having written `stderr`.
     #[cfg(test)]
     pub(crate) fn exited(program: &str, message: &str, stderr: &str, timed_out: bool) -> Self {
@@ -423,11 +450,10 @@ impl ProcessFailure {
 }
 impl std::fmt::Display for ProcessFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let stderr = String::from_utf8_lossy(&self.stderr);
-        if stderr.trim().is_empty() {
+        if String::from_utf8_lossy(&self.stderr).trim().is_empty() {
             return write!(formatter, "{}", self.message);
         }
-        write!(formatter, "{}: {}", self.message, stderr.chars().take(4096).collect::<String>())
+        write!(formatter, "{}: {}", self.message, self.stderr_shown(4096))
     }
 }
 impl std::error::Error for ProcessFailure {}

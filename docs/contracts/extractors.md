@@ -34,11 +34,12 @@ or upstream extractors:
   example, `{"crates": {"protocolVersion": 0, "schema": "graph/v0", …}}`).
   Before launching the command, the runner extracts each upstream from the same
   revision as `<id>.<name>` using the built-in's `inputs` and the definition's
-  `execution.scope` and `timeoutMs`. If any upstream fails, the projection fails
-  before the command runs. Only command extractors can declare `upstream`, and
-  only built-ins (1 to 8 of them) can serve as upstream, which rules out
-  recursion. Because upstream payloads can exceed 2 MiB, the Rust SDK accepts
-  requests up to 66 MiB (`MAX_REQUEST_BYTES` plus `MAX_UPSTREAM_BYTES`).
+  `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`. If any
+  upstream fails, the projection fails before the command runs. Only command
+  extractors can declare `upstream`, and only built-ins (1 to 8 of them) can
+  serve as upstream, which rules out recursion. Because upstream payloads can
+  exceed 2 MiB, the Rust SDK accepts requests up to 66 MiB (`MAX_REQUEST_BYTES`
+  plus `MAX_UPSTREAM_BYTES`).
 
 `repository.mode` tells the extractor how the runner is exposing the examined
 revision (see [why](../design/local-execution.md)):

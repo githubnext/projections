@@ -39,6 +39,7 @@ A built-in projection that applies to the repository, as a trial definition.
 | `schema` | string | Yes | The domain schema its extractions use, such as `graph/v0`. |
 | `renderer` | string | Yes |  |
 | `requiresTrust` | boolean | Yes |  |
+| `timeoutMs` | integer |  | How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default. At least 1. At most 300000. |
 | `basis` | object | Yes | Why it was proposed: the detection pattern that matched, how many files and the first few. |
 | `basis.pattern` | string |  | The detection pattern that matched; absent for a candidate named by ID. |
 | `basis.named` | `true` |  | `adopt` named the built-in extractor; explore did not propose it. |

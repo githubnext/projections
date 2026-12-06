@@ -85,7 +85,7 @@ projections adopt [OPTIONS] <ID>...
 | `<ID>...` | The candidates to adopt (see projections explore --list), or built-in extractor IDs. Required. |
 | `--bookmarks <N>` | Bookmark each projection's N most-changed recent changes (0 sweeps nothing). Default: `3`. |
 | `--last <N>` | The recent changes to look for them in (1-100). Default: as many as the latest `explore --sweep` swept, else 20. |
-| `--since <DATE\|DURATION>` | Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does. Default: the latest sweep's. |
+| `--since <DATE\|DURATION>` | Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does; the latest sweep's own, while HEAD hasn't moved, means the very changes it swept. Default: the latest sweep's. |
 | `--dry-run` | Print what would be written, writing nothing. |
 | `--trust` | Let candidates that run repository code extract, to find their bookmarks. |
 | `--json` | Print the result as JSON. |
@@ -488,7 +488,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `<RANGE>` | <BASE>[..<HEAD>] or <BASE>...<HEAD>. |
 | `-p, --projection <ID>` | The projection. Default: the only one defined. |
 | `--all` | Compare every projection either revision defines, keeping each one's failure. |
-| `--definition <DEFINITION>` | Which revision's projection definition and component code to apply to both revisions. One of: `base` — The first (base) revision's definition; `head` — The second (head) revision's definition. Default: `base`. |
+| `--definition <DEFINITION>` | Which revision's projection definition and component code to apply to both revisions. Default: base, or the working tree's when neither revision defines the projection. One of: `base` — The first (base) revision's definition; `head` — The second (head) revision's definition. |
 | `--definition-revision <REVISION>` | Apply this revision's definition and component code to both instead, for example working-tree to try uncommitted projection code on real history. |
 | `--before-extraction <FILE>` | Compare two saved extractions instead of running extractors. With -p ID, either may also be extractor output (or a saved extraction edited by hand), made a document with the working tree's definition of ID. |
 | `--after-extraction <FILE>` | The saved extraction to compare with --before-extraction. |

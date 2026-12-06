@@ -29,6 +29,18 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     true
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: each
+/// command's own.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    inputs["commands"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|command| command["command"].get(0).and_then(Value::as_str))
+        .map(|program| projections_extractor_sdk::Program::fixed(program, "install it, as the project's own tooling does"))
+        .collect()
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let (root, d) = (cx.root(), cx.definition());
     let commands = array(&d["inputs"]["commands"], "inputs.commands")?;

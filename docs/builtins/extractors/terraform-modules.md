@@ -19,6 +19,7 @@ place, replace it or leave it alone is a plan's question, which
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`infrastructure`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `*.tf`, `**/*.tf`
 
 <!-- end generated: facts -->

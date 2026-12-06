@@ -135,7 +135,7 @@ export function labelRoom(width: number, prose: boolean, textScale = 1, reserve 
 
 /**
  * A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
- * other separators, or before a capital inside a camelCase name (see `wrapText`), onto at most `max` lines, the last
+ * other separators, or before a capital inside a camelCase name or an opening bracket (see `wrapText`), onto at most `max` lines, the last
  * ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
  * label is cut to one line.
  */

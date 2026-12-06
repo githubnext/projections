@@ -59,6 +59,39 @@ pub fn requires_trust(inputs: &Value) -> bool {
         .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()))
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    // Already rendered manifests are read instead, whatever would render them.
+    if inputs.get("renderedManifestsPath").is_some_and(|value| !value.is_null()) {
+        return Vec::new();
+    }
+    let tool = |name: &str, path: &str, input: &'static str, install: &'static str| {
+        let settings = inputs.get(name).filter(|value| !value.is_null())?;
+        let program = settings.get(path).and_then(Value::as_str).unwrap_or(name);
+        Some(projections_extractor_sdk::Program {
+            input: Some(input),
+            ..projections_extractor_sdk::Program::fixed(program, install)
+        })
+    };
+    [
+        tool(
+            "helm",
+            "helmPath",
+            "helm.helmPath",
+            "install Helm (https://helm.sh/docs/intro/install/)",
+        ),
+        tool(
+            "kustomize",
+            "kustomizePath",
+            "kustomize.kustomizePath",
+            "install kustomize (https://kubectl.docs.kubernetes.io/installation/kustomize/)",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 /// The vocabulary every extraction declares, defined in `docs/models/runtime-policy-model.md`.
 pub const VOCABULARY: &str = "runtime-policy/v0";
 

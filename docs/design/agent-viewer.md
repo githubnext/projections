@@ -325,15 +325,20 @@ full viewer page — header, toolbar, and summary bar around the stage — inste
 of just the projection. The CLI opens the viewer URL in its headless browser
 with `?capture`, which polls without a page ID and sends no reports so it never
 counts as a real user page or alters `current_view`. Once the page finishes
-settling (extraction done or failed, renderer built), it sets
-`data-projections-viewer="ready"`, and capture waits for that plus two identical
-frames. It reflects the viewer's current projection, pair, mode, selection,
-size, and color mode (though not the user's playback position or zoom). It stays
-a CLI subcommand rather than an input on `screenshot` to keep the tool catalog
-uniform across surfaces, since VS Code can't capture its own webview chrome.
-`view show` auto-starts a background server if none is running (exiting after 15
-minutes with no open pages or requests), and `projections view stop` shuts it
-down early.
+settling (extraction done or failed, renderer built) and, presenting an
+extraction, its renderer has painted it (the controller's `paint`, the signal
+`--png` waits for), it sets `data-projections-viewer="ready"`, and capture waits
+for that plus two identical frames. Until the renderer paints, the mark is
+`painting`, with `data-projections-viewer-renderer` naming it; a renderer that
+stops marks `failed`. Either way the capture saves nothing: it fails with the
+renderer's error, or at the timeout with a message naming the renderer, never
+with its loading placeholder. It reflects the viewer's current projection, pair,
+mode, selection, size, and color mode (though not the user's playback position
+or zoom). It stays a CLI subcommand rather than an input on `screenshot` to keep
+the tool catalog uniform across surfaces, since VS Code can't capture its own
+webview chrome. `view show` auto-starts a background server if none is running
+(exiting after 15 minutes with no open pages or requests), and
+`projections view stop` shuts it down early.
 
 ### 5. Renderer builds move into the CLI service
 

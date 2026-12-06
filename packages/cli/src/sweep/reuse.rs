@@ -41,6 +41,7 @@ impl Plan {
                     on_cell(Cell {
                         value: cell.clone(),
                         comparison: None,
+                        reused: true,
                     });
                 }
             }

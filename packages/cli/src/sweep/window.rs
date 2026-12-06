@@ -126,6 +126,22 @@ pub fn window_note(runner: &Runner, root: &Path, since: &Window, swept: usize) -
     })
 }
 
+/// `count` changes swept from the window `since`, in words: `the 20 changes sampled from the 1975 since
+/// 2026-11-06T00:00:00Z (--since 30d)`, or `the 5 changes since …` when those are all it holds.
+pub(super) fn span(runner: &Runner, root: &Path, since: &Window, count: usize) -> String {
+    let changes = if count == 1 { "change" } else { "changes" };
+    match window(runner, root, since) {
+        Ok(commits) if commits.len() > count => {
+            format!(
+                "the {count} {changes} sampled from the {} since {}",
+                commits.len(),
+                since.describe()
+            )
+        }
+        _ => format!("the {count} {changes} since {}", since.describe()),
+    }
+}
+
 /// A shallow clone's history stops early, so a window may reach past it: what to do about it.
 pub fn shallow_window_note(runner: &Runner, root: &Path) -> Option<String> {
     let shallow = runner.git_text(root, &["rev-parse", "--is-shallow-repository"]).ok()?;

@@ -69,6 +69,9 @@ impl Runner {
         if request["generations"]["file"].is_string() {
             request["generations"]["file"] = json!("/generations.jsonl");
         }
+        if request["repository"]["files"]["file"].is_string() {
+            request["repository"]["files"]["file"] = json!("/files.json");
+        }
         // The working checkout is not mounted into the container.
         request["repository"]
             .as_object_mut()
@@ -161,6 +164,11 @@ fn create_argv(
             "--mount".into(),
             format!("type=bind,src={snapshot},dst=/generations.jsonl,readonly"),
         ]);
+    }
+    // The revision's own files, listed before anything ran, read-only at a fixed path.
+    if let Some(files) = request["repository"]["files"]["file"].as_str() {
+        ensure!(!files.contains(','), "The revision's file list path must not contain a comma");
+        create.extend(["--mount".into(), format!("type=bind,src={files},dst=/files.json,readonly")]);
     }
     // The definition's revision supplies the extractor program when it
     // differs from the examined revision.

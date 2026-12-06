@@ -207,7 +207,8 @@ Build the bundle before the tests. The checks:
   a pixel in their nearest painted ancestor up to 48 px across, with up to 16 px
   either side; a collapsed table rule counts half to each cell.
 - `text-breaks`: A line breaks only between words: after a space or one of
-  `, . _ / - :`, or before a capital that starts a word inside a camelCase name
+  `, . _ / - :`, before a `(`, `[` or `<` that opens an argument list, index or
+  generic, or before a capital that starts a word inside a camelCase name
   (`order|Service`). A word longer than its line is cut with an ellipsis
   instead. Read on each pair of lines of a value an SVG drawing wraps itself
   (marked `data-projections-wrap`, the SDK's `wrapAttribute`), and on HTML
@@ -382,7 +383,10 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
 - `checkScenario(page, inspector, key, {checks?, shareLayouts?})` returns the
   results. The frames a check run loads share their graph layouts through the
   check probe, so each picture is laid out once and the frames are the same as
-  when each lays out its own; `shareLayouts: false` lays out in every frame.
+  when each lays out its own; `shareLayouts: false` lays out in every frame. The
+  checks also share presentations: a presentation (the same documents, loaded
+  the same way) that checks only read is loaded and sampled once, and loaded
+  again only when a check seeks, selects, hovers or clicks in it.
   `expectScenarioToPass` asserts that none failed; `checkFailures(results)`
   formats failures. `scenarioKeys(path)` lists a file's keys, and
   `samples(n, {roundTrip})` makes evenly spaced progress values.

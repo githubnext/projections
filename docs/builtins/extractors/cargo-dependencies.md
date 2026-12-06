@@ -13,6 +13,7 @@ what pulls each one into the build.
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `Cargo.toml`, `**/Cargo.toml`
 
 <!-- end generated: facts -->
@@ -44,11 +45,11 @@ rustup and its caches, so the definition `projections adopt` writes grants
 `execution.environment`; keep them in a definition you write yourself. Cargo
 uses a toolchain rustup already has (one your `rust-toolchain.toml` pins, too)
 and never installs one mid-extraction, so `projections doctor` names one that is
-missing. Bump `execution.timeoutMs` (30 seconds by default) if resolution takes
-longer:
+missing. Bump `execution.timeoutMs` (three minutes by default) if resolution
+takes longer:
 
 ```json
-"execution": {"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"], "timeoutMs": 120000}
+"execution": {"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"], "timeoutMs": 300000}
 ```
 
 If you set `metadataPath`, the extractor reads that repository-relative JSON

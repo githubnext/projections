@@ -9,6 +9,7 @@ import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {artifactManifest, cliArguments, eventSubject, isComparison, splitBatch} from './lib.mjs'
+import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -87,7 +88,16 @@ for (const projection of failed) {
     console.log(`::error title=Projection ${projection.id}::${diagnostic.code}: ${diagnostic.message.replaceAll(/\r?\n/gu, ' ')}`)
   }
 }
+// Structural verification: what enforcing each projection's rules found, reported apart from extraction failures.
+const verifications = new Map()
+for (const projection of manifest.projections) {
+  if (projection.verification?.path) {
+    verifications.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.verification.path), 'utf8')))
+  }
+}
+for (const line of verificationAnnotations(manifest, verifications)) console.log(line)
 output('directory', directory)
+output('verification-failed', failedVerifications(manifest))
 output('manifest', path.join(directory, artifactManifest))
 output('projections', manifest.projections.length)
 output('failed', failed.length)

@@ -7,6 +7,7 @@ import {cutBoth, MemberChange, scalarList, type Scalar} from './value-change-par
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
+import type {TextFont} from './type.js'
 
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false
 
@@ -27,8 +28,9 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  * A value that changed: the old one struck through in a removed pill, then
  * the new one in an added pill, stacked (the default) or on one line with an
  * arrow. Assistive technology reads "was …, now …". A missing side shows
- * only the other pill. `code` marks the values as identifiers (a type, a
- * version), in the monospace font. `variant="text"` draws the same change as
+ * only the other pill. `font="code"` marks the values as code (a type, a
+ * version, a path, an expression), in the monospace font; the UI font is the
+ * default, for values in words. `variant="text"` draws the same change as
  * text, with no pills: the old value struck through in the removed hue, an
  * arrow, then the new one in the added hue (always on one line); use it in
  * key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
@@ -45,6 +47,7 @@ export function ValueChange({
   before,
   after,
   layout = 'stacked',
+  font,
   code = false,
   variant = 'pills',
   limit = valueChangeLimit,
@@ -56,6 +59,9 @@ export function ValueChange({
   /** The new value: text or any node, or a list of strings, numbers or booleans. */
   after?: ReactNode | readonly Scalar[]
   layout?: 'stacked' | 'inline'
+  /** `text` (the default) for values in words; `code` for code (a type, a version, a path), in the monospace font. */
+  font?: TextFont
+  /** The older spelling of `font="code"`, kept for renderers written before `font`. */
   code?: boolean
   /** `pills` (the default): each side in its own pill; `text`: plain text in the change hues. */
   variant?: 'pills' | 'text'
@@ -69,10 +75,10 @@ export function ValueChange({
   className?: string
 }) {
   const pane = useHeldPane()
+  const isCode = (font ?? (code ? 'code' : 'text')) === 'code'
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
-  if (members) return <MemberChange members={members} variant={variant} code={code} limit={limit} className={className} />
-  // A list shown whole, as it reads: its members, comma-separated.
+  if (members) return <MemberChange members={members} variant={variant} code={isCode} limit={limit} className={className} />
   // Lists read as their members, comma-separated; as JSON where that would read the same for different members (`1`, `'1'`).
   const listed = (value: readonly Scalar[]) => value.map(item => formatValue(item)).join(', ')
   const ambiguous = lists && listed(before) === listed(after) && JSON.stringify(before) !== JSON.stringify(after)
@@ -80,7 +86,7 @@ export function ValueChange({
     scalarList(value) ? (ambiguous ? JSON.stringify(value) : listed(value)) : value
   const [was, now] = cutBoth(asRead(before), asRead(after), limit)
   const has = present
-  const label = code ? identifierAttributes : {}
+  const label = isCode ? identifierAttributes : {}
   if (pane && variant === 'pills') {
     const shown = paneValue(was.shown, now.shown, pane)
     if (!shown) return null

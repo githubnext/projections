@@ -189,7 +189,11 @@
           "items": {"$ref": "#/$defs/comparatorTestDiagnostic"}
         },
         "written": {"description": "The snapshots `--update` wrote.", "type": "array", "items": {"type": "string"}},
-        "coverage": {"$ref": "#/$defs/comparatorCoverage"}
+        "coverage": {"$ref": "#/$defs/comparatorCoverage"},
+        "verification": {
+          "$ref": "https://schemas.projections.githubnext.com/verification/v0.json",
+          "description": "On a structural rules step: what enforcing the rules found in the working tree's extraction."
+        }
       }
     },
     "projection": {

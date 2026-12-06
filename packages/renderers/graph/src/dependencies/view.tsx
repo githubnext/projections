@@ -1,5 +1,13 @@
 import {useEffect, useMemo, useState} from 'react'
-import {countText, entityKindLine, fieldLines, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {
+  countText,
+  entityKindLine,
+  fieldLines,
+  statusGlyphs,
+  statusIcons,
+  stepEmphasis,
+  type StatusPart,
+} from '@githubnext/projections-renderer-kit'
 import {GraphCanvas, graphCanvasControls, useSummaryNouns, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
@@ -149,8 +157,14 @@ export function DependencyGraph(props: RendererProps) {
       detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
       focus={focus}
+      describeStatus={node => {
+        // A card holding folded changes says how many, in place of a status of its own.
+        const count = view.held.get(node.id)
+        if (count !== undefined) return heldStatus(count, locale)
+        return diff ? bumpStatus(node) : versionStatus(node)
+      }}
+      holdsChanges={id => view.held.has(id)}
       changedFields={packageFields}
-      describeStatus={diff ? bumpStatus : versionStatus}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
       synthetic={id => id.startsWith('transitive')}
@@ -182,6 +196,18 @@ function packageFields(row: EntityChange<Entity>) {
 
 function shows(view: DependencyView, id: string) {
   return view.model.entities.some(row => row.id === id) || view.model.relationships.some(row => row.id === id)
+}
+
+/** What an unchanged card holding changed packages folded into it says: `1 change below`, in the modified hue. */
+function heldStatus(count: number, locale: string | undefined): StatusPart[] {
+  return [
+    {
+      status: 'modified',
+      glyph: statusGlyphs.modified,
+      icon: statusIcons.modified,
+      label: `${countText(count, 'change', 'changes', locale)} below`,
+    },
+  ]
 }
 
 function bumpStatus(change: Parameters<typeof versionStatus>[0]) {

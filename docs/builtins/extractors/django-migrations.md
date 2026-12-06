@@ -1,0 +1,194 @@
+# Django migrations
+
+This extractor replays the migrations a Django project or reusable library
+commits, without running Python, and maps out the tables a new database would
+have: columns with their database types, keys, indexes, constraints, and foreign
+keys. Compared across a pull request, it shows what the change's migrations do
+to your schema: which tables and columns are added, removed or renamed, and how
+types, nullability, constraints, and relations shift.
+
+<!-- generated: facts -->
+
+- ID: `django-migrations`
+- Extraction schema: [`database/v0`](../../reference/schemas/database.md)
+- Drawn by default with: [`database`](../renderers/database.md)
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+- Suggested when the repository has: `**/migrations/0*.py`
+
+<!-- end generated: facts -->
+
+`projections explore` proposes it for every Django project or library that has
+migrations: a `migrations/0*.py` file outside test directories, in a project
+with a `manage.py` or a Python dependency manifest (`pyproject.toml`,
+`setup.py`, `setup.cfg`, `Pipfile` or a `requirements` text file) that names
+Django. When the project's settings set `AUTH_USER_MODEL`, the proposal sets
+`inputs.userModel` to it.
+
+## When to use it
+
+Use this extractor in any Django project or reusable Django library to review
+model changes as an entity-relationship diagram. Every app commits its
+migrations, so the schema is already in the repository: Projections reads it
+without Python, your project's dependencies, its settings or a database, and
+without `--trust`. It runs in seconds, works safely on pull requests from forks,
+and reads any commit in your history, even one whose dependencies no longer
+install.
+
+A library's own apps are read and its test apps left out by default, so the
+diagram shows what the library ships. Use `apps` to choose which apps to read.
+
+Keep in mind that it shows the schema the committed migrations build, not a live
+database, and not model changes that have no migration yet (Django's
+`makemigrations --check` finds those). When you want exactly what Django's model
+registry builds at runtime, or the project has no migrations, use
+[`django-schema`](django-schema.md) instead.
+
+## What it reads
+
+An app is any directory with a `migrations/` package, labelled as its `apps.py`
+`AppConfig` labels it, or by its directory's name. The extractor reads each
+migration's imports, dependencies, `replaces` and operations, orders the
+migrations by their dependencies across apps (a squashed migration stands in for
+the ones it replaces, as on a new database), and replays the operations:
+
+- `CreateModel`, `DeleteModel` and `RenameModel`, with the model's `db_table`,
+  `unique_together`, `index_together`, `indexes` and `constraints`.
+- `AddField`, `RemoveField`, `AlterField` and `RenameField`.
+- `AlterUniqueTogether`, `AlterIndexTogether`, `AddIndex`, `RemoveIndex`,
+  `RenameIndex`, `AddConstraint` and `RemoveConstraint`.
+- `AlterModelTable`, `AlterModelTableComment`, `AlterModelOptions` and
+  `AlterOrderWithRespectTo`.
+- `SeparateDatabaseAndState`, whose state operations apply.
+
+Each concrete model becomes a `table`, and each many-to-many field without a
+`through` model adds the table Django creates for it. Each `column` records
+Django's field type as `data.type` (`CharField`) and the column type Django
+writes for `backend` as `databaseType` (`varchar(200)`), along with nullability,
+length, precision, defaults and comments. Keys, unique fields, indexes,
+constraints and foreign keys become `constraint` entities, and foreign keys
+connect their columns to the target table. Defaults are recorded, never called:
+`django.utils.timezone.now` is `{"callable": "django.utils.timezone.now"}`.
+
+`RunSQL` and `RunPython` operations, operations Django doesn't define, and
+custom field classes are opaque: they are listed in `metadata.opaque` with their
+file and line, and counted in `metadata.limitations`, never guessed. A custom
+field's column keeps its name, with its class as its type; name the Django field
+class it stands for in `fields` to read it as that class.
+
+`settings.AUTH_USER_MODEL` is `auth.User` unless `userModel` names another
+model, and other swappable settings resolve through `swappable`. A key to a
+model outside the apps read (Django's own `auth_user`, say) names its table but
+links to nothing.
+
+## Options
+
+<!-- generated: inputs -->
+
+| Input       | Meaning                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| `apps`      | Globs of the app directories to read (the directories holding migrations/); default every app.  |
+| `backend`   | The database backend whose column types are shown: postgresql (default), mysql or sqlite.       |
+| `exclude`   | Globs of app directories to leave out; default test, fixture, example and vendored directories. |
+| `fields`    | Custom field classes' Django field classes, as {"package.fields.MoneyField": "DecimalField"}.   |
+| `swappable` | Other swappable settings' models, as {"SETTING": "app_label.ModelName"}.                        |
+| `userModel` | The model settings.AUTH_USER_MODEL names, as app_label.ModelName; default auth.User.            |
+
+<!-- end generated: inputs -->
+
+## What a comparison shows
+
+The [`database`](../renderers/database.md) renderer draws each table as a card
+listing its columns, keys, and indexes, with foreign keys drawn as links from
+the dependent row to the principal one.
+
+- **Tables and columns** that were added, removed, or modified.
+- **Column changes**, such as a type change (`numeric(8, 2)` to
+  `numeric(10, 2)`) or `null=True` added or removed, shown as made optional or
+  made required.
+- **Keys, indexes, constraints, and foreign keys** that were added, removed, or
+  modified.
+
+Table and column IDs come from database names (`db_table`, the column name), as
+[`django-schema`](django-schema.md)'s do, so the two extractors' extractions of
+one schema line up. A `RenameField` or `RenameModel` changes those names, so it
+appears as a removal and an addition unless you map the old ID in the
+definition's `correspondence`.
+
+## Start from this definition
+
+<!-- generated: definition -->
+
+```json
+{
+  "extractor": "django-migrations",
+  "id": "django-migrations",
+  "renderer": "database",
+  "title": "Django migrations"
+}
+```
+
+<!-- end generated: definition -->
+
+## Limitations
+
+- It shows what the committed migrations build on a new database, not a live
+  database or model changes without a migration.
+- `RunSQL` and `RunPython` changes aren't applied: a table a `RunSQL` creates or
+  alters doesn't appear, unless the migration also declares it in
+  `state_operations`.
+- Custom field classes have no database type unless `fields` maps them.
+- `MIGRATION_MODULES`, database routers and settings aren't read.
+- An automatic many-to-many table's key has the class of its model's automatic
+  key.
+
+## Related
+
+- [`database`](../renderers/database.md) is the renderer that draws these
+  schemas.
+- [`django-schema`](django-schema.md) reads the same schema from Django's model
+  registry, running the project.
+- [`rails-schema`](rails-schema.md), [`prisma-schema`](prisma-schema.md) and
+  [`efcore-schema`](efcore-schema.md) provide the same model for other
+  frameworks.
+- [The default comparator](../comparators/default.md) determines what changed
+  between revisions.
+
+## How it works
+
+See the
+[package README](../../../packages/extractors/django-migrations/README.md) for
+how migrations are read and ordered, and how the extraction is shaped.
+
+## Build your own
+
+Consider writing a custom extractor when committed migrations aren't the view
+you need:
+
+- **The migration graph itself**, such as which migrations a pull request adds
+  and what each depends on.
+- **The live database**, to see deployed state or schema drift.
+- **Facts Django doesn't track**, like which app or team owns each table or
+  which columns hold personal data.
+
+Try the lighter options first: `apps` and `exclude` choose which apps to read,
+`fields` reads custom field classes, and a comparator file can flag destructive
+changes such as a dropped column or a field made required without a default.
+
+**In VS Code**, open the Projections view, select **+ New Projection…**, choose
+**Write a custom extractor, renderer or comparator** › **Custom extractor**, and
+pick a language. You can also choose **Ask an agent to write it** and describe
+what you want to see.
+
+**With the CLI**, keep the `database` renderer:
+
+```sh
+projections init <id> --language python --renderer database
+```
+
+An extractor can be any program that prints an extraction. Test it as you go
+with `projections show -p <id> --trust`.
+[Write your first extractor](../../guides/first-extractor.md) walks through a
+complete example, and the
+[`database/v0` schema](../../reference/schemas/database.md) documents the fields
+the `database` renderer expects.

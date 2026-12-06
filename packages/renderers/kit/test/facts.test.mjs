@@ -2,7 +2,21 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {BreakableText, Chip, EntityCard, Fact, Facts, Field, Fields, HeldPane, ValueChange, ValueList, ValueMark} from '../dist/react.js'
+import {
+  BreakableText,
+  Chip,
+  EntityCard,
+  Fact,
+  Facts,
+  Field,
+  Fields,
+  HeldPane,
+  RelationshipItem,
+  Tag,
+  ValueChange,
+  ValueList,
+  ValueMark,
+} from '../dist/react.js'
 import {DiffEmphasis} from '../dist/react/shell/frame.js'
 import {plain} from './markup.mjs'
 
@@ -18,6 +32,64 @@ test('facts are human labels in the UI font, each with its value and an optional
   assert.match(
     html(createElement(Fields, null, createElement(Field, {name: 'timeoutMinutes'}, '40'))),
     /class="pk-fields pk-facts" data-label-font="code"/u,
+  )
+})
+
+test("each value's font is the caller's to choose: words by default, code with font, raw data as code", () => {
+  const identifier = /data-projections-identifier/u
+  // Values are words unless told otherwise; a list's valueFont sets its rows, a row's font its own, and the note stays sans.
+  assert.doesNotMatch(html(createElement(Facts, null, createElement(Fact, {label: 'Cache'}, '5 minutes'))), identifier)
+  const facts = html(
+    createElement(
+      Facts,
+      {valueFont: 'code'},
+      createElement(Fact, {label: 'Handler', meta: 'and 2 more'}, 'EmbedController@getPayload'),
+      createElement(Fact, {label: 'Cache', font: 'text'}, '5 minutes'),
+    ),
+  )
+  assert.match(facts, /<dd><span data-projections-identifier=""><span class="pk-breakable">Embed<span class="pk-wbr">/u)
+  assert.match(facts, /<span class="pk-fact-meta">and 2 more<\/span>/u)
+  assert.match(facts, /<dd>5 minutes<\/dd>/u)
+  assert.match(
+    html(createElement(Fact, {label: 'Path', font: 'code'}, 'api')),
+    /<dd><span data-projections-identifier=""><span class="pk-breakable">api<\/span><\/span><\/dd>/u,
+  )
+  // Raw data's values are code unless a row or the list says they are words.
+  assert.match(
+    html(createElement(Fields, null, createElement(Field, {name: 'runsOn'}, 'ubuntu'))),
+    /<dd><span data-projections-identifier=""><span class="pk-breakable">ubuntu/u,
+  )
+  assert.match(html(createElement(Fields, {valueFont: 'text'}, createElement(Field, {name: 'about'}, 'A note'))), /<dd>A note<\/dd>/u)
+  assert.match(html(createElement(Fields, null, createElement(Field, {name: 'about', font: 'text'}, 'A note'))), /<dd>A note<\/dd>/u)
+  // Value changes, value lists and tags take `font`, as `code` before it.
+  const change = (props, ...args) => html(createElement(ValueChange, {variant: 'text', before: 'a.b', after: 'a.c', ...props}, ...args))
+  assert.doesNotMatch(change({}), identifier)
+  assert.equal((change({font: 'code'}).match(/data-projections-identifier/gu) ?? []).length, 2)
+  assert.equal(change({font: 'code'}), change({code: true}))
+  const list = props => html(createElement(ValueList, {label: 'x', items: [{key: 'a', label: 'throttle:60'}], ...props}))
+  assert.doesNotMatch(list({}), identifier)
+  assert.equal(list({font: 'code'}), list({code: true}))
+  assert.match(list({font: 'code'}), identifier)
+  assert.match(html(createElement(Tag, {font: 'code'}, 'scoped')), identifier)
+  // A relationship's label and a card's subtitle, too.
+  const item = props => html(createElement(RelationshipItem, {id: 'r', selected: false, onSelect: () => undefined, ...props}, 'auth:api'))
+  assert.doesNotMatch(item({}), identifier)
+  assert.match(item({font: 'code'}), /<span class="pk-label" data-projections-identifier="">auth:api<\/span>/u)
+  const card = props =>
+    html(
+      createElement(EntityCard, {
+        id: 'c',
+        label: 'Embeds',
+        subtitle: 'GET /api/embeds',
+        selected: false,
+        onSelect: () => undefined,
+        ...props,
+      }),
+    )
+  assert.match(card({}), /<span class="pk-entity-card-subtitle pk-type-meta">GET \/api\/embeds<\/span>/u)
+  assert.match(
+    card({subtitleFont: 'code'}),
+    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier="">GET \/api\/embeds<\/span>/u,
   )
 })
 

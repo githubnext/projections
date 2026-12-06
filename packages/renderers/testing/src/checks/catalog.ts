@@ -102,6 +102,7 @@ export const checkTitles: Record<CheckId, string> = {
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
   'changes-shown': 'Every modification shows what changed',
+  'code-font': 'Code in monospace, words in sans',
 }
 
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
@@ -189,10 +190,23 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
   'changes-shown':
     "In diff mode, every modified item the renderer draws, entity or relationship, shows what changed in it, not only that it changed: a visible part of its own (not of an item drawn inside it) shows an old and a new value, or a list member gained, lost or changed. The kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`, `ChangePills`, a graph card's field lines and a relationship's change label mark theirs (`data-projections-changed-value`, the SDK's `changedValue`); `<del>` and `<ins>` count too. Only changes to what a person reads count: the label, the kind and each data field changed beyond its tolerance. Items the diff doesn't draw are passed by.",
+  'code-font':
+    'Advice: monospace for code, the UI font for words. Reported for text in the UI font that holds code, a token that is ' +
+    'a path (`/api/embeds/{embed}`, `./src`, `src/app/main.ts`, `a/b/c`, `@scope/name`), a handler or package reference ' +
+    '(`EmbedController@getPayload`, `actions/checkout@v5`), a flag (`--force`), an identifier (`snake_case`, ' +
+    '`SCREAMING_CASE`, a dotted name starting with a lowercase word such as `user.currentLicenseId`, a call such as ' +
+    '`getPayload()`, `Foo::bar`, `App\\Http\\Kernel`, `Order#total`), an expression (`throttle:60,1,embeds`, `node:22`, ' +
+    '`env=production`) or a version (`1.2.3`, `^18.2.0`, `v4`); and for text in the monospace font that reads as prose: ' +
+    'a sentence of four or more plain words (letters only, capitalized at most at the start, and no brackets or `=`) ' +
+    'with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a full stop, or six or ' +
+    "more plain words. A run is the text laid out in one element in one font; a document's own text, quoted as written " +
+    "(`pre`, or text that keeps its spaces, as a text diff's lines do), is left out. Words joined by one slash " +
+    '(`and/or`), hyphenated words, camelCase and acronyms are not code. Set code in monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and ' +
+    'labels, prose, counts and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
-export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments']
+export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font']
 
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

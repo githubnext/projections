@@ -254,6 +254,28 @@ test('deployment facts: agent, kernels and workloads with the policies covering 
   assert.deepEqual(warnings(tcp.entity), ['Unavailable on `general`: `tcp_connect` is not a kernel symbol there.'])
 })
 
+test('a CRD violation sets the value it found, and the pattern or values it allows, as code', () => {
+  const policy = {
+    id: 'policy:p',
+    kind: 'policy',
+    label: 'p',
+    data: {
+      invalid: [
+        'spec.options[0].name: "Policy_Mode" doesn\'t match ^[a-z][a-z-]*$',
+        'spec.kprobes[0].action: "Explode" is not one of Post, Sigkill',
+        'spec.kprobes: has 2 items; at most 1',
+        'spec.options[1].name: "" doesn\'t match ^[a-z][a-z-]*$',
+      ],
+    },
+  }
+  assert.deepEqual(warnings(policy), [
+    "The repository's CRD rejects this policy: `spec.options[0].name` `Policy_Mode` doesn't match `^[a-z][a-z-]*$`",
+    "The repository's CRD rejects this policy: `spec.kprobes[0].action` `Explode` is not one of `Post`, `Sigkill`",
+    "The repository's CRD rejects this policy: `spec.kprobes` has 2 items; at most 1",
+    'The repository\'s CRD rejects this policy: `spec.options[1].name` `""` doesn\'t match `^[a-z][a-z-]*$`',
+  ])
+})
+
 test('an empty revision says so', () => {
   const empty = {protocolVersion: 0, schema: 'architecture/v0', entities: [], relationships: []}
   const markup = renderToStaticMarkup(

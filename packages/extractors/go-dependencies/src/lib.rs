@@ -104,7 +104,13 @@ fn graph(gomod: &GoMod, path: &str, directory: &str) -> Value {
         }
         entities.push(json!({"id": id, "kind": "package", "label": module, "data": data, "confidence": "authoritative", "evidence": evidence(require.line)}));
         let mut relationship = json!({"id": key(&["depends-on", ROOT, &id]), "kind": "depends-on", "from": ROOT, "to": id, "confidence": "authoritative", "evidence": evidence(require.line)});
-        relationship["data"] = if require.indirect { json!({"indirect": true}) } else { json!({}) };
+        // The requirement carries the version it requires, as an npm dependency carries its range: a version bump
+        // changes the requirement too, so the comparison says the module's requirements changed, indirect ones included.
+        relationship["data"] = if require.indirect {
+            json!({"version": require.version, "indirect": true})
+        } else {
+            json!({"version": require.version})
+        };
         relationships.push(relationship);
     }
     entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));

@@ -32,10 +32,14 @@ interface Narrow {
   suite: string
   kept: string[]
   others: readonly string[]
+  /** Projects that test only some members, by the members they test: left out unless one is kept. */
+  projects?: Readonly<Record<string, readonly string[]>>
 }
 
 function shards(suite: string, projects: Record<string, number>, filter: Narrow | undefined): BrowserJob[] {
   return Object.entries(projects).flatMap(([project, count]) => {
+    const tests = filter?.projects?.[project]
+    if (filter && tests && !tests.some(member => filter.kept.includes(member))) return []
     const total = filter ? Math.min(count, filter.kept.length) : count
     return Array.from({length: total}, (_, index) => {
       const shard = total > 1 ? `${index + 1}/${total}` : ''

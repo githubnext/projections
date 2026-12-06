@@ -115,7 +115,12 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
     const {touched, reached} = evaluate(rules, facts, others, false)
     if (suiteRuns(facts, rules, path, {...context, touched, reached})) continue
     const name = (unit: string) => unit.slice(unit.lastIndexOf('/') + 1)
-    return {suite: path, kept: kept.map(name), others: [...members].filter(unit => !kept.includes(unit)).map(name)}
+    return {
+      suite: path,
+      kept: kept.map(name),
+      others: [...members].filter(unit => !kept.includes(unit)).map(name),
+      projects: suite.narrow.projects ?? {},
+    }
   }
   return undefined
 }

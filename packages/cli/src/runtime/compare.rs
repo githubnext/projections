@@ -66,9 +66,11 @@ impl Runner {
     pub fn compare_by_default(&self, id: &str, before: &str, after: &str) -> Result<(Compared, bool)> {
         let before = self.capture(before)?;
         let after = self.capture(after)?;
-        if !self.has_definition(&before, id) && !self.has_definition(&after, id) {
+        // A bare repository has no working tree to fall back to: the usual diagnostic says what would work.
+        let bare = self.git_text(&self.repository_root()?, &["rev-parse", "--is-bare-repository"])? == "true";
+        if !bare && !self.defines(&before, id)? && !self.defines(&after, id)? {
             let program = self.capture(WORKING_TREE)?;
-            if self.has_definition(&program, id) {
+            if self.defines(&program, id)? {
                 let reason =
                     format!("Neither revision defines projection {id}, so both were extracted with the working tree's definition.");
                 return Ok((

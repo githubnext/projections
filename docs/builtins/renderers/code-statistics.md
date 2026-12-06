@@ -105,12 +105,13 @@ default.
   dashed, hatched ghost at the end.
 - **Diff** combines both revisions into one static frame. Each bar row lists the
   Before count struck through, the After count, and the signed delta in fixed
-  columns along with its status in words. Rows are marked green when added, red
-  (with a struck-through name) when removed, and amber when modified; inside the
-  bar, gained lines are hatched in the added color and lost lines show as a
-  dashed ghost in the removed color. In Share view, the donut becomes two
-  concentric rings—After on the outside and Before on the inside—so removed
-  languages keep their inner slice.
+  columns along with its status in words. Change colours never nest: a row holds
+  its bar, so the row itself stays neutral (a removed language's name is struck
+  through) while its status word keeps its change's colour, and inside the bar
+  gained lines are hatched in the added color and lost lines show as a dashed
+  ghost in the removed color. In Share view, the donut becomes two concentric
+  rings—After on the outside and Before on the inside—so removed languages keep
+  their inner slice.
 
 Every row reserves fixed-width columns for counts and its status cell
 (`+ Added`, `− Removed`, `~ Modified`), so toggling change marks never shifts

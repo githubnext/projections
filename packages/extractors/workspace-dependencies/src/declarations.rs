@@ -179,10 +179,9 @@ pub(crate) fn relate(declarations: Vec<Declaration>, workspace: &Workspace, inst
             To::Installed(i) => installed_ids[&i].clone(),
             To::Unresolved(name) => {
                 let id = format!("package:{name}");
-                graph
-                    .external
-                    .entry(id.clone())
-                    .or_insert_with(|| json!({"id":id,"kind":"external-package","label":name,"data":{},"confidence":"authoritative"}));
+                graph.external.entry(id.clone()).or_insert_with(
+                    || json!({"id":id,"kind":"external-package","label":name,"data":{"name":name},"confidence":"authoritative"}),
+                );
                 id
             }
         };

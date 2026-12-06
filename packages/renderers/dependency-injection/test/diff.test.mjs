@@ -32,6 +32,7 @@ test("the summary bar's facts say what changed about units in both revisions; ad
     scoring: ['1 lifetime changed'],
     'nestjs-orders': ['1 implementation changed', '1 lifetime changed'],
     'spring-orders': ['1 implementation changed', '1 lifetime changed'],
+    wide: ['1 lifetime changed'],
   }
   for (const scenario of scenarios) {
     const {model} = await diffOf(scenario)

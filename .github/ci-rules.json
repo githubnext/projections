@@ -384,7 +384,7 @@
           "performance": 1
         },
         "macos": {
-          "webkit-desktop": 2
+          "webkit-desktop": 3
         },
         "narrow": {
           "description": "A change to some built-in renderers alone leaves the other renderers' tests out (--grep-invert)",

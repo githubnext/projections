@@ -3,6 +3,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "acme",
         "path": ".",
         "workspaceMember": true
       },
@@ -19,6 +20,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@acme/api",
         "path": "packages/api",
         "version": "1.0.0",
         "workspaceMember": true
@@ -36,6 +38,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@acme/legacy",
         "path": "packages/legacy",
         "version": "0.0.1",
         "workspaceMember": true
@@ -53,6 +56,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@acme/shared",
         "path": "packages/shared",
         "version": "2.1.0",
         "workspaceMember": true
@@ -70,6 +74,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "@acme/cli",
         "path": "tools/cli",
         "version": "0.1.0",
         "workspaceMember": true
@@ -87,6 +92,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-buffer",
         "version": "1.1.6"
       },
       "evidence": [
@@ -102,6 +108,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-even",
         "version": "1.0.0"
       },
       "evidence": [
@@ -117,6 +124,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "6.0.0"
       },
       "evidence": [
@@ -132,6 +140,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "1.1.2"
       },
       "evidence": [
@@ -147,6 +156,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "3.0.0"
       },
       "evidence": [
@@ -162,6 +172,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-number",
         "version": "7.0.0"
       },
       "evidence": [
@@ -177,6 +188,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-odd",
         "version": "0.1.2"
       },
       "evidence": [
@@ -192,6 +204,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "is-odd",
         "version": "3.0.1"
       },
       "evidence": [
@@ -207,6 +220,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "kind-of",
         "version": "3.2.2"
       },
       "evidence": [

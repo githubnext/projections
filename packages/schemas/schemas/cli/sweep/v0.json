@@ -10,6 +10,12 @@
     "format": {"type": "string", "const": "projections.sweep"},
     "version": {"type": "number", "const": 0},
     "changes": {"type": "array", "items": {"$ref": "#/$defs/change"}},
+    "window": {
+      "description": "The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
     "botChanges": {
       "description": "How many of the changes a bot made.",
       "type": "integer",
@@ -48,7 +54,7 @@
     },
     "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut"]},
     "projection": {
-      "description": "One projection of the sweep, and its tally over the swept changes.",
+      "description": "One projection of the sweep, and its tally over the changes it sampled.",
       "type": "object",
       "additionalProperties": false,
       "required": ["projection", "status"],
@@ -127,7 +133,19 @@
           "maximum": 9007199254740991
         },
         "touched": {
-          "description": "For a candidate of an extractor whose per-project candidates were capped: the swept changes that touched its project's files.",
+          "description": "For a candidate of an extractor whose per-project candidates were capped: the window's changes that touched its project's files.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "touching": {
+          "description": "The window's changes that touched the files it reads (the paths its `execution.scope` names, or what a built-in’s inputs name when it reads only that, such as a workflow, a lockfile or an OpenAPI document; else all of them): it sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sampled": {
+          "description": "The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none (and nothing extracted) when no change touched it.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
@@ -194,7 +212,7 @@
         "projection": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
         "extractor": {"type": "string"},
         "touched": {
-          "description": "The swept changes that touched its project's files.",
+          "description": "The window's changes that touched its project's files.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991

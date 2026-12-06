@@ -218,9 +218,12 @@ code; it runs in the same sandboxed frame under the same content security policy
 `current_view` reports the document's path and renderer source, `refresh`
 reloads the file, and `screenshot` renders the document. Named viewers let you
 display several documents side by side. `projections show --from FILE --png`
-resolves the document's renderer in order: first from the repository at the
-document's revision, then from the working tree, and finally from
-`--projections DIR` or the folder beside `documents/`.
+(and `--html`) resolves the document's renderer in order: first from the
+repository at the document's revision, then from the working tree, and finally
+from `--projections DIR` or the folder beside `documents/`. To hand a person a
+document they can explore without Projections or the viewer, write it as one
+interactive page with `projections show --from FILE --html PAGE.html` (see
+[HTML pages](commands.md#html-pages)).
 
 A page counts as open as long as it polls the viewer (at most every 20 seconds).
 When no page is polling, `current_view` reports what the viewer saw instead: a

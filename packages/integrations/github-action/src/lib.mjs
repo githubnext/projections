@@ -6,7 +6,8 @@ import {verificationMarkdown, withVerification} from './verification.mjs'
 export const artifactManifest = 'projections.artifact.json'
 export const commentMarker = '<!-- projections:sticky-comment -->'
 export const maxProjections = 60
-export const maxDocumentBytes = 8 * 1024 * 1024
+// As the CLI reads a saved document back: a comparison of two extractions at the Engine's 128 MiB ceiling, and more.
+export const maxDocumentBytes = 320 * 1024 * 1024
 const projectionId = /^[a-zA-Z0-9][\w.-]{0,99}$/u
 const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 const documentStatuses = new Set(['changed', 'unchanged', 'extracted', 'head-only', 'base-only'])

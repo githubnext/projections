@@ -32,6 +32,8 @@ exclude:
     # ESLint's bulk suppressions, written by `npm run lint -- --prune-suppressions` (docs/maintainers/linting.md#turning-on-a-rule).
     - 'eslint-suppressions.json'
     - 'packages/schemas/schemas/**'
+    # Generated from packages/schemas/src/runner/api.ts, which is measured.
+    - 'packages/schemas/internal/**'
     - 'docs/reference/**'
     - 'docs/agents/**'
     - 'packages/comparators/rules/language.json'

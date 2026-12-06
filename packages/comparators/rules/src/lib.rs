@@ -55,8 +55,9 @@ pub use module_abi::{call, cover, inspect};
 pub use rules::FORMAT;
 pub use yaml::{MAX_BYTES, MAX_DEPTH};
 
-/// Upper bound for one module call's UTF-8 JSON input.
-pub const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
+/// Upper bound for one module call's UTF-8 JSON input: two extractions at the
+/// Engine's ceiling and room to spare, as the Engine bounds a saved artifact.
+pub const MAX_INPUT_BYTES: usize = projections_engine::MAX_JSON_BYTES;
 
 /// A rules file, read, checked and compiled.
 pub struct Comparator {

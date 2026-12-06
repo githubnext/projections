@@ -537,6 +537,20 @@
           "*.comparator.test.yml"
         ],
         "url": "./dist/schemas/comparator-tests/v0.json"
+      },
+      {
+        "fileMatch": [
+          "*.rules.yaml",
+          "*.rules.yml"
+        ],
+        "url": "./dist/schemas/rules/v0.json"
+      },
+      {
+        "fileMatch": [
+          "*.rules.test.yaml",
+          "*.rules.test.yml"
+        ],
+        "url": "./dist/schemas/rule-tests/v0.json"
       }
     ],
     "menus": {

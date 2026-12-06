@@ -103,7 +103,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const cutDetails = details.filter((text, index) => text !== undefined && fileDetails[index] !== shownDetails[index])
   const whole = [
     !card && !fileNode && kindShown !== kindLine.text ? kindLine.text : undefined,
-    !card && !fileNode && note !== fullNote && !kindLine.context ? fullNote : undefined,
+    !card && !fileNode && note !== fullNote ? fullNote : undefined,
     ...(card ? [] : [...new Set(cutDetails)]),
     !card && shown.join('') !== entity.label ? entity.label : undefined,
   ].filter(Boolean) as string[]

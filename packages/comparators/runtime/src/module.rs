@@ -228,9 +228,10 @@ impl ComparatorModule {
         if !self.is_rules() {
             return (Err(ComparatorError::MissingExport(RULES_COVER_EXPORT)), None);
         }
+        // Grown for a large input, as compare_scaled does.
         let output = serde_json::to_vec(input)
             .map_err(|error| ComparatorError::InvalidInput(error.to_string()))
-            .and_then(|bytes| self.execute(RULES_COVER_EXPORT, &bytes, limits))
+            .and_then(|bytes| self.execute(RULES_COVER_EXPORT, &bytes, &limits.for_input(bytes.len())))
             .and_then(|output| parse_object(&output, "output").map_err(ComparatorError::InvalidOutput));
         let mut output = match output {
             Ok(output) => output,
@@ -336,6 +337,14 @@ impl ComparatorModule {
     pub fn compare(&self, input: &Value, limits: &Limits) -> Result<Value, ComparatorError> {
         let bytes = serde_json::to_vec(input).map_err(|error| ComparatorError::InvalidInput(error.to_string()))?;
         let output = self.run(&bytes, limits)?;
+        serde_json::from_slice(&output).map_err(|error| ComparatorError::InvalidOutput(error.to_string()))
+    }
+
+    /// [`ComparatorModule::compare`] with `limits` grown for the input's size
+    /// ([`Limits::for_input`]), as a host comparing large extractions runs it.
+    pub fn compare_scaled(&self, input: &Value, limits: &Limits) -> Result<Value, ComparatorError> {
+        let bytes = serde_json::to_vec(input).map_err(|error| ComparatorError::InvalidInput(error.to_string()))?;
+        let output = self.run(&bytes, &limits.for_input(bytes.len()))?;
         serde_json::from_slice(&output).map_err(|error| ComparatorError::InvalidOutput(error.to_string()))
     }
 

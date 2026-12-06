@@ -1063,7 +1063,10 @@ fn v2_show_compare_definition_source_and_comparators() {
             "tools/order.comparator.yaml",
         ],
     );
-    assert!(!ok && stderr.contains("declared component sources differ"), "{stderr}");
+    assert!(
+        !ok && stderr.contains("declared sources of the definition's extractor or comparator differ"),
+        "{stderr}"
+    );
 
     // A comparator's diagnostics name the file loaded, not the definition's.
     fs::write(
@@ -1393,6 +1396,69 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
     write(Some(json!({"mode":"diff"})));
     let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--json"]);
     assert!(ok && !stdout.contains("\"error\""), "mode diff was rejected: {stdout}{stderr}");
+}
+
+#[test]
+fn renderer_sources_stay_out_of_the_definition_digest() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::create_dir_all(repo.join("viewer/src")).unwrap();
+    let definition = json!({"id":"files","extractor":"repository-map",
+        "renderer":{"bundle":"viewer/dist","sources":["viewer/src"]}});
+    fs::write(repo.join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 1").unwrap();
+    let a = commit(repo);
+    // Only the renderer changes: what draws the extractions, not what produces them.
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 2").unwrap();
+    let b = commit(repo);
+
+    let show = |revision: &str| {
+        let (ok, stdout, stderr) = run(repo, path.path(), &["show", revision, "-p", "files", "--json"]);
+        assert!(ok, "{stderr}");
+        serde_json::from_str::<Value>(&stdout).unwrap()
+    };
+    let (before, after) = (show(&a), show(&b));
+    assert_eq!(before["provenance"]["definitionDigest"], after["provenance"]["definitionDigest"]);
+    // Each revision's definition, with its own renderer sources, explains its own extraction.
+    let (ok, stdout, stderr) = run(
+        repo,
+        path.path(),
+        &["compare", &format!("{a}..{b}"), "-p", "files", "--definition", "head", "--json"],
+    );
+    assert!(ok, "{stderr}");
+    assert!(!stderr.contains("changes the component code"), "{stderr}");
+    assert!(!stdout.contains("changes the component code"), "{stdout}");
+
+    // Editing the renderer between two extractions of the working tree, as
+    // while a comparison runs, leaves them comparable.
+    let saved = tempfile::tempdir().unwrap();
+    let save = |name: &str| {
+        let file = saved.path().join(name);
+        let (ok, _, stderr) = run(
+            repo,
+            path.path(),
+            &["show", "-p", "files", "--json", "--output", file.to_str().unwrap()],
+        );
+        assert!(ok, "{stderr}");
+        file
+    };
+    let first = save("first.json");
+    fs::write(repo.join("viewer/src/draw.js"), "export const draw = 3").unwrap();
+    let second = save("second.json");
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            first.to_str().unwrap(),
+            "--after-extraction",
+            second.to_str().unwrap(),
+        ],
+    );
+    assert!(ok, "{stderr}");
 }
 
 #[test]

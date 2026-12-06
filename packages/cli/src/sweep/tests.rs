@@ -674,6 +674,11 @@ fn a_change_that_only_moves_versions_is_told_apart() {
         &root(json!({"toolchain": "go1.24.2"})),
         &root(json!({"toolchain": "go1.25.0"}))
     ));
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"toolchain": "go1.24rc1"})),
+        &root(json!({"toolchain": "go1.24beta2"}))
+    ));
     assert!(!super::run::version_only(
         &project,
         &root(json!({"name": "argo1.2"})),

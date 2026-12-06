@@ -154,6 +154,27 @@
   /* Room for the frame's left edge (its inset shadow), which the button's hover would cover. */
   padding-left: var(--stroke);
 }
+/*
+ * In a table with a frozen column the frame's left edge stays put when the table scrolls sideways, drawn by each row's
+ * sticky first cell: a fold spans the table, so it draws the edge again in a sticky line of its own, layered with it.
+ */
+.pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell {
+  display: grid;
+}
+.pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell > * {
+  grid-area: 1 / 1;
+}
+.pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell::before {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  grid-area: 1 / 1;
+  width: var(--stroke);
+  margin-left: calc(-1 * var(--stroke));
+  background: var(--pk-table-edge);
+  pointer-events: none;
+}
 .pk .pk-table-fold .pk-fold-button {
   border-block: 0;
   background: none;

@@ -224,3 +224,21 @@ test('the frame-edges probe reads transparency, shadows, fitted radii, frames an
   const found = (await stage.measure<CoveredFrame[]>('frames')).map(frame => frame.element).filter(element => element.includes('.fe-'))
   expect(found.toSorted()).toEqual(['div.fe-faded', 'div.fe-frame', 'div.fe-pill', 'div.fe-shadow', 'div.fe-under'])
 })
+
+test("the frames probe finds a row that breaks the edge its frame's rows draw, unless the frame draws it", async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
+  const stage = await openStage(page, harnessInspector(), {scenario: 'runtime-policy/deployment', progress: 1, comparisonMode: 'diff'})
+  await stage.measure('settle')
+  await stage.frame.locator('.pk').evaluate(root => {
+    const edge = 'box-shadow:inset 1px 0 0 #444'
+    const row = (drawn: boolean) => `<div style="height:20px;${drawn ? edge : ''}"></div>`
+    const rows = [row(true), row(false), row(true)].join('')
+    const fixture = document.createElement('div')
+    fixture.innerHTML = `
+      <div class="fixture-rows" style="width:200px;border-radius:6px;overflow:hidden">${rows}</div>
+      <div class="fixture-framed" style="width:200px;border-radius:6px;overflow:hidden;${edge}">${rows}</div>`
+    root.prepend(fixture)
+  })
+  const found = (await stage.measure<CoveredFrame[]>('frames')).filter(frame => frame.element.includes('fixture-'))
+  expect(found).toEqual([{element: 'div.fixture-rows', fill: 'div', side: 'left', gap: true}])
+})

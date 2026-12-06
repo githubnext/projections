@@ -84,3 +84,48 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
   }
 })
+
+test("a fold keeps the frame's left edge when a table with a frozen column scrolls sideways", async ({page: target}) => {
+  await target.setViewportSize({width: 600, height: 500})
+  await target.setContent(await tablePage())
+  await target.evaluate(() => globalThis.showTable({diff: true, progress: 1, emphasis: 1, folded: true}))
+  // Wider than its frame, scrolled past its first column.
+  await target.addStyleTag({content: '.pk .pk-table.pk-table { min-width: 1200px }'})
+  await target
+    .locator('.pk-table-scroll')
+    .first()
+    .evaluate(scroll => {
+      scroll.scrollLeft = 200
+    })
+  const box = async (selector: string) => {
+    const found = await target.locator(selector).first().boundingBox()
+    if (!found) throw new Error(`${selector} isn't shown`)
+    return found
+  }
+  const frame = await box('.pk-table-scroll')
+  const fold = await box('.pk-table-fold')
+  // The heading draws the frame's edge in its own neutral color, as a fold does.
+  const row = await box('.pk-table > .pk-table-head')
+  const clip = {x: Math.round(frame.x), y: Math.floor(frame.y), width: 1, height: Math.ceil(frame.height)}
+  const picture = await target.screenshot({clip, animations: 'disabled', scale: 'css'})
+  // The edge's pixel beside the fold and beside the heading, read from the picture.
+  const [beside, besideRow] = await target.evaluate(
+    async ({url, ys}) => {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('No 2D canvas')
+      context.drawImage(image, 0, 0)
+      return ys.map(y => [...context.getImageData(0, y, 1, 1).data.slice(0, 3)].join(','))
+    },
+    {
+      url: `data:image/png;base64,${picture.toString('base64')}`,
+      ys: [Math.round(fold.y + fold.height / 2 - clip.y), Math.round(row.y + row.height / 2 - clip.y)],
+    },
+  )
+  expect(beside).toBe(besideRow)
+})

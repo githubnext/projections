@@ -66,10 +66,21 @@ function rounded(element: Element, side: Side): boolean {
   return false
 }
 
+/** Whether a box, or an ancestor whose side is the same, draws that side itself: its rows needn't. */
+function drawnAround(element: Element, side: Side): boolean {
+  const box = element.getBoundingClientRect()
+  for (let frame: Element | null = element; frame; frame = frame.parentElement) {
+    if (Math.abs(inward(box, frame.getBoundingClientRect(), side)) > 1) return false
+    if (drawsSide(getComputedStyle(frame), side)) return true
+  }
+  return false
+}
+
 /**
  * Rows that leave a gap in a frame's side: in a rounded box drawn by its rows (a data table's frame, each row its
  * stretch of the edge), a row across the box's width that draws no edge where at least two others do, so the edge
- * breaks off beside it (a fold's band, a row of another kind).
+ * breaks off beside it (a fold's band, a row of another kind). A box that draws the side itself, or sits flush in one
+ * that does, has its edge whole whatever its rows draw.
  */
 export function undrawnSides(root: Element = document.body): CoveredFrame[] {
   const found: CoveredFrame[] = []
@@ -84,7 +95,7 @@ export function undrawnSides(root: Element = document.body): CoveredFrame[] {
     if (rows.length < 3) continue
     for (const side of sides) {
       const drawing = rows.filter(row => rowDraws(row, side))
-      if (drawing.length < 2 || drawing.length === rows.length || !rounded(parent, side)) continue
+      if (drawing.length < 2 || drawing.length === rows.length || !rounded(parent, side) || drawnAround(parent, side)) continue
       for (const row of rows) {
         if (!drawing.includes(row)) found.push({element: describe(parent), fill: describe(row), side, gap: true})
       }

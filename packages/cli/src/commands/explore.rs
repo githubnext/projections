@@ -288,10 +288,11 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     }
     let cache = sweep::Cache::default();
     let progress = SweepProgress::new(changes.len());
+    let bot_changes = changes.iter().filter(|change| change.bot).count();
     let lines = sweep::Lines::start(
         args.json_lines,
         json!({"changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
-            "notSwept": capped.not_swept, "notes": notes}),
+            "botChanges": bot_changes, "notSwept": capped.not_swept, "notes": notes}),
         capped.touched.clone(),
         runner.cancel.clone(),
     );
@@ -338,6 +339,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             .collect();
         let document = json!({"format": "projections.sweep", "version": 0,
             "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(),
+            "botChanges": bot_changes,
             "projections": rows, "notSwept": capped.not_swept, "cells": cells, "notes": notes});
         if args.json_lines {
             lines.summary(document)?;

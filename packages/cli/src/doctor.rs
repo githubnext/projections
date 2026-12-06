@@ -315,11 +315,20 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
             let log = step["last"]["log"].as_str().unwrap_or_default();
             items.push(match step["state"].as_str() {
                 Some("current") => item("pass", &title, "prepared in the working tree; its key files are unchanged since"),
-                Some("stale") => item(
-                    "warn",
-                    &title,
-                    "its key files changed since it last ran in the working tree; run projections prepare --trust",
-                ),
+                Some("stale") => match step["after"].as_str() {
+                    Some(earlier) => item(
+                        "warn",
+                        &title,
+                        format!(
+                            "{earlier}, before it, is due, and what that writes may undo what this step did, so it runs again after it; run projections prepare --trust"
+                        ),
+                    ),
+                    None => item(
+                        "warn",
+                        &title,
+                        "its key files changed since it last ran in the working tree; run projections prepare --trust",
+                    ),
+                },
                 Some("failed") => item(
                     "warn",
                     &title,

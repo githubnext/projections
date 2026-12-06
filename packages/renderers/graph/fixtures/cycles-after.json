@@ -1,0 +1,21 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {"id": "gateway", "kind": "service", "label": "gateway"},
+    {"id": "auth", "kind": "service", "label": "auth"},
+    {"id": "sessions", "kind": "service", "label": "sessions"},
+    {"id": "scheduler", "kind": "service", "label": "scheduler"},
+    {"id": "store", "kind": "database", "label": "store"}
+  ],
+  "relationships": [
+    {"id": "gateway->auth", "kind": "calls", "from": "gateway", "to": "auth"},
+    {"id": "auth->sessions", "kind": "calls", "from": "auth", "to": "sessions"},
+    {"id": "sessions->auth", "kind": "calls", "from": "sessions", "to": "auth"},
+    {"id": "sessions->store", "kind": "reads", "from": "sessions", "to": "store"},
+    {"id": "scheduler->scheduler", "kind": "calls", "from": "scheduler", "to": "scheduler"},
+    {"id": "scheduler->store", "kind": "reads", "from": "scheduler", "to": "store"},
+    {"id": "store->gateway", "kind": "notifies", "from": "store", "to": "gateway"},
+    {"id": "store->store", "kind": "replicates", "from": "store", "to": "store"}
+  ]
+}

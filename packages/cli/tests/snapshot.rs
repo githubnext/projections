@@ -874,6 +874,64 @@ fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
     assert_eq!(draw(39), widened);
 }
 
+/// The renderer's `fanout` scenario: triggers that start a dozen jobs, one of which collects three others' coverage in a
+/// second column, wider than 1280 px at its renderer's smallest readable text and taller than its frame there. Without
+/// `--width`, the image widens to show every card whole, with no warning, measuring the content's own width on a page
+/// as tall as its renderer asks for (a shorter one draws it smaller, so it measured narrower, and the image cut it off
+/// while warning that it needed as many pixels as it had). With `--width`, the warning says how much more it needs.
+#[test]
+fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
+    let Some(browser) = prerequisites("snapshot of a tall, wide workflow") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    jobs_projection(repo.path());
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/github-actions-jobs/tests/fixtures/fanout");
+    let side = |name: &str| fixtures.join(format!("{name}.expected.json")).to_string_lossy().into_owned();
+    let output = tempfile::tempdir().unwrap();
+    let draw = |extra: &[&str]| {
+        let png = output.path().join("drawn.png").to_string_lossy().into_owned();
+        let _ = fs::remove_file(&png);
+        let compare = [
+            "compare",
+            "--before-extraction",
+            &side("before"),
+            "--after-extraction",
+            &side("after"),
+            "-p",
+            "jobs",
+            "--png",
+            &png,
+        ];
+        let drawn = cli(repo.path(), &browser, &[&compare[..], extra].concat());
+        succeeded(&drawn);
+        (fs::read(&png).unwrap(), String::from_utf8_lossy(&drawn.stderr).into_owned())
+    };
+    let (png, notes) = draw(&[]);
+    let width = dimensions(&png).0;
+    assert!(width > 1280 && !notes.contains("warning:"), "{width} px: {notes}");
+    // Clear of the image's edges, every card is whole across: one cut off there fills up to the edge. (Whether its
+    // border and the stage lie beyond it, which `cards` reads a quarter of the way down, an arrow can meet there.)
+    let drawn = cards(&png);
+    assert!(
+        drawn.len() >= 10 && drawn.iter().all(|([left, right, ..], _)| *left > 8 && *right + 8 < width),
+        "{width} px: every card clear of the edges expected, found {drawn:?}"
+    );
+    let (png, notes) = draw(&["--width", "1400"]);
+    let cut = cards(&png);
+    assert!(
+        cut.iter().any(|([_, right, ..], _)| *right + 8 >= 1400),
+        "the 1400 px image cuts a card off: {cut:?}"
+    );
+    let needed: f64 = notes
+        .split("needs about ")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|number| number.parse().ok())
+        .unwrap_or_else(|| panic!("no width needed: {notes}"));
+    assert!(needed > 1400.0 && notes.contains("more than the 1400 px it is given"), "{notes}");
+}
+
 /// The `deps` projection, drawn by the dependencies renderer, in `repo`, and in `output` a long path of 16 workspace
 /// members before and after a package is added at its end: `before.json` and `after.json`.
 fn added_at_the_end_of_a_path(repo: &Path, output: &Path) {

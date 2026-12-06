@@ -30,7 +30,7 @@ impl Runner {
         {
             return Ok(None);
         }
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let runner = self.uncached();
         let paths = program_paths(&definition);
         let own = self.materialize_paths("working-tree", Some(&paths))?;

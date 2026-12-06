@@ -34,7 +34,7 @@ impl Plan {
         on_cell: &(dyn Fn(Cell) + Sync),
     ) -> (Self, Vec<Reuse>) {
         let kept =
-            |id: &str, definition: &Prepared, change: &Change| results.filter(|_| pure(definition))?.cell(id, &definition.digest, change);
+            |id: &str, definition: &Prepared, change: &Change| results.filter(|_| pure(definition))?.cell(id, &digest(definition), change);
         for change in changes {
             for (id, definition) in prepared {
                 if let Some(cell) = kept(id, definition, change) {
@@ -57,7 +57,7 @@ impl Plan {
                 .map(|((id, definition), mine)| Reuse {
                     projection: id.clone(),
                     why: if pure(definition) {
-                        results.why(id, &definition.digest)
+                        results.why(id, &digest(definition))
                     } else {
                         Why::Environment
                     },
@@ -99,4 +99,15 @@ impl Plan {
 /// a pure projection's results are kept and reused, as the persistent extraction cache keys only them by files alone.
 pub(super) fn pure(definition: &Prepared) -> bool {
     crate::runtime::determinism(&definition.definition) == projections_extractor_sdk::Determinism::Pure
+}
+
+/// What a pure projection's kept results are kept by: its definition's digest, which leaves `presentation` out, and the
+/// version attributes there that decide which of its cells are `versionOnly` ([`super::versions`]).
+pub(super) fn digest(definition: &Prepared) -> String {
+    let attributes = super::versions::attributes(&definition.definition);
+    if attributes.is_empty() {
+        definition.digest.clone()
+    } else {
+        format!("{} versionAttributes:{}", definition.digest, attributes.join(","))
+    }
 }

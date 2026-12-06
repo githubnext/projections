@@ -1,16 +1,21 @@
 import path from 'node:path'
 import ts from 'typescript'
+import {implicitAny, unresolvedType} from './implicit.js'
+import type {UntypedModule} from './untyped.js'
 
 /** A type the public API uses that didn't resolve: its name as the source writes it, and where (a compiler file name). */
 export interface Unresolved {
   name: string
   file: string
   line: number
+  /**
+   * Whether it is a name imported from a module that resolved to JavaScript without declarations, which TypeScript
+   * types as `any` unless `noImplicitAny` says so (TS7016): an implicit `any`, rather than a type that didn't resolve.
+   */
+  implicit?: boolean
 }
 
-/** What the checker gives an unresolved name or module, which is never published as if it were `any`. */
-export const unresolvedType = (value: ts.Type): boolean =>
-  Boolean(value.flags & ts.TypeFlags.Any) && Reflect.get(value, 'intrinsicName') === 'error'
+export {unresolvedType}
 
 /** Whether an identifier names what its parent declares or accesses, rather than referring to something by itself. */
 function naming(identifier: ts.Identifier): boolean {
@@ -58,12 +63,15 @@ function hidden(node: ts.Node): boolean {
 /**
  * The type references and names in `node` that don't resolve, outside function bodies, which aren't the API's. Where
  * none does (a type inferred from another module's), the declaration itself, so the failure still says where to look.
+ * Without `noImplicitAny`, one imported from a module that resolved to JavaScript without declarations (`untyped`) is
+ * marked `implicit`: TypeScript types it as `any`.
  */
-export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node): Unresolved[] {
+export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node, untyped?: UntypedModule): Unresolved[] {
   const source = node.getSourceFile()
   const found: Unresolved[] = []
   const at = (child: ts.Node, name: string): void => {
-    found.push({name, file: source.fileName, line: source.getLineAndCharacterOfPosition(child.getStart(source)).line + 1})
+    const line = source.getLineAndCharacterOfPosition(child.getStart(source)).line + 1
+    found.push({name, file: source.fileName, line, ...(untyped && implicitAny(checker, child, untyped) ? {implicit: true} : {})})
   }
   const visit = (child: ts.Node): void => {
     const reference =

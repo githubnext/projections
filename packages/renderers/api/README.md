@@ -13,10 +13,21 @@ definition renderer name.
 
 `api/v0` entities, one per declaration. Declaration kinds (`function`, `class`,
 `interface`, `method`, …) carry a string `data.signature`; any other entity
-shows its kind instead. Relationships are ignored. Rows are listed in ID order;
-at most 500 rows are shown, with a notice, and a diff with more lists its
-changes first. A declaration's ID is shown under its label only when it differs
-from the label.
+shows its kind instead. `contains` relationships qualify nested names
+(`Pet.id`); others are ignored. Rows are listed in ID order; at most 500 rows
+are shown, with a notice, but every change is always drawn, with the
+declarations containing it. A declaration's qualified name is shown under its
+label only when it differs from the label; in a list of more than 30 rows, rows
+are compact and a nested declaration is named by its qualified name alone, on
+one line.
+
+`data.attributes`, a list of `{name, value, quiet?}`, follows the signature:
+each attribute a muted name and its value, a quiet one (such as a type's
+`format` or `pattern`) muted whole. In a diff an attribute only one revision has
+is struck out or underlined, and a changed value marks its runs in place, as a
+signature does; a pane marks the attributes the other revision lacks or gives
+another value. A comparison without a compatibility classification puts each
+row's status in a column after the signature.
 
 Labels, IDs and signatures are code identifiers, drawn in the theme's monospace
 font; status words stay in the text font. A long or renamed label ends in an

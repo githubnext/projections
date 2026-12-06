@@ -48,6 +48,25 @@
   padding: var(--projections-space-2) var(--projections-space-4);
   border-bottom: var(--projections-border-width) solid var(--border);
 }
+/*
+ * A long list (more rows than `compactRows`) is compact: a nested declaration's name is one line (its qualified name),
+ * and rows are closer together, so hundreds of operations or properties stay scannable.
+ */
+.api-declarations[data-density='compact'] > .api-declaration {
+  padding-block: var(--projections-space-1);
+}
+/*
+ * In an unclassified comparison the change status is a column after the signature, as wide as the longest status
+ * (`--pk-status-width`) on every row, so a row is no taller than its name and signature and status never moves it.
+ */
+.api-declarations[data-status-column] {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr) var(--pk-status-width);
+}
+.api-declarations[data-status-column] > .api-declaration > .api-declaration-footer {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+}
 /* A fold (the Changes scope) spans the row, aligned with the names, and separates like a row. */
 .api-declarations > .pk-fold {
   grid-column: 1 / -1;
@@ -110,6 +129,75 @@
   min-width: 0;
 }
 /*
+ * A signature and its attributes share a line while they fit; the attributes wrap after it, their text set in as far as
+ * the signature's.
+ */
+.api-signature-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: calc(var(--projections-space-1) / 2);
+  min-width: 0;
+}
+.api-signature-line > * {
+  min-width: 0;
+}
+/*
+ * Attributes: small, after the signature, each a muted name and its value. A quiet one (a type's format or pattern) is
+ * muted whole, and its change is struck out or underlined in its hue without a fill, so it never outweighs the row.
+ */
+.api-attributes {
+  box-sizing: border-box;
+  padding-left: var(--projections-space-5);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--projections-space-3);
+  row-gap: calc(var(--projections-space-1) / 2);
+  min-width: 0;
+  font-size: var(--projections-font-size-xs);
+  color: var(--muted);
+}
+.api-attribute {
+  overflow-wrap: anywhere;
+}
+.api-attribute-value {
+  font: inherit;
+  color: var(--text);
+}
+.api-attribute[data-quiet] .api-attribute-value {
+  color: var(--muted);
+}
+.api-attribute-change {
+  text-decoration: none;
+}
+ins.api-attribute-change .api-attribute-value,
+.api-attribute-value ins {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+del.api-attribute-change .api-attribute-value,
+.api-attribute-value del {
+  text-decoration: line-through;
+}
+.api-attribute-value :is(ins, del, mark) {
+  color: inherit;
+  background: transparent;
+  border-radius: var(--projections-radius-sm);
+}
+[data-highlighting='on'] .api-attribute-change[data-change-hue] .api-attribute-value,
+[data-highlighting='on'] .api-attribute-value :is(ins, del)[data-change-hue] {
+  color: var(--pk-change-ink);
+}
+[data-highlighting='on'] .api-attribute:not([data-quiet]) .api-attribute-value :is(ins, del, mark),
+[data-highlighting='on'] .api-attribute-change:not(:has([data-quiet])) .api-attribute-value {
+  background: var(--pk-change-highlight);
+}
+.api-attribute-value mark {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/*
  * Signatures leave a gutter for the `+`/`−` marker, so every line's text starts at the same edge. A line is as wide as
  * its text (its marker, text and inset), so a whole added or removed line's tint hugs it; a long one wraps in the column.
  */
@@ -128,12 +216,27 @@
   overflow-wrap: normal;
   border-radius: var(--projections-radius-sm);
 }
+/*
+ * A signature wraps only between its parameters: each part between break points is one unit that moves to the next
+ * line whole, wrapping inside only when it alone is too long. Further lines are indented, so they read as its
+ * continuation.
+ */
+.api-signature {
+  padding-left: calc(var(--projections-space-5) + var(--projections-space-4));
+  text-indent: calc(-1 * var(--projections-space-4));
+}
+.api-part {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+}
 .api-signature + .api-signature {
   margin-top: calc(var(--projections-space-1) / 2);
 }
 .api-line-mark {
   position: absolute;
   left: var(--projections-space-2);
+  text-indent: 0;
   font-weight: var(--projections-font-weight-bold);
   color: var(--muted);
   user-select: none;
@@ -176,8 +279,13 @@
 }
 
 @container (max-width: 640px) {
-  .api-declarations {
+  .api-declarations,
+  .api-declarations[data-status-column] {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .api-declarations[data-status-column] > .api-declaration > .api-declaration-footer {
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
   .api-declaration {
     padding: var(--projections-space-3);

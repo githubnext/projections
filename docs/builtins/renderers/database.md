@@ -35,6 +35,7 @@ Built-in extractors that use it by default:
 | [`efcore-schema`](../extractors/efcore-schema.md) | `database`             |
 | [`django-schema`](../extractors/django-schema.md) | `database`             |
 | [`prisma-schema`](../extractors/prisma-schema.md) | `database`             |
+| [`jpa-schema`](../extractors/jpa-schema.md)       | `database`             |
 | [`rails-schema`](../extractors/rails-schema.md)   | `database`             |
 
 <!-- end generated: extractors -->
@@ -166,8 +167,10 @@ it into view.
 ## Related
 
 - Default extractors: [`efcore-schema`](../extractors/efcore-schema.md),
-  [`django-schema`](../extractors/django-schema.md), and
-  [`prisma-schema`](../extractors/prisma-schema.md).
+  [`django-schema`](../extractors/django-schema.md),
+  [`prisma-schema`](../extractors/prisma-schema.md),
+  [`jpa-schema`](../extractors/jpa-schema.md), and
+  [`rails-schema`](../extractors/rails-schema.md).
 - The [`database/v0` schema](../../reference/schemas/database.md).
 - [`graph`](graph.md) — for relationships beyond foreign keys.
 - [The default comparator](../comparators/default.md) — determines the step

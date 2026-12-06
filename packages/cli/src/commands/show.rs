@@ -220,17 +220,31 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         return batch_failed(&value);
     }
     let id = projection(&runner, args.projection, args.definition_revision.as_deref().unwrap_or(reference))?;
-    let value = runner.show(&id, reference, args.definition_revision.as_deref())?;
-    let notices: Vec<String> = candidate.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
+    // Without --definition-revision, a revision that doesn't define the projection is extracted with the working
+    // tree's definition, as compare does.
+    let (value, fallback) = runner.show_by_default(&id, reference, args.definition_revision.as_deref())?;
+    let said: Vec<String> = candidate.iter().chain(&fallback).cloned().collect();
+    let notices: Vec<String> = said.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
     let text = || {
         let mut text = render::extraction(&value);
-        if let Some(notice) = &candidate {
+        for notice in &said {
             text.push_str(&format!("\nNote: {notice}\n"));
         }
         text
     };
     present(&value, &args.format, text, &notices)?;
-    draw(&args.png, value, &runner, DefinitionSource::Base, runner.cancel.clone()).await
+    // The image draws with the renderer of the definition that applied.
+    let definition_revision = fallback.map(|_| "working-tree".to_owned());
+    draw_with(
+        &args.png,
+        value,
+        &runner,
+        DefinitionSource::Base,
+        definition_revision,
+        None,
+        runner.cancel.clone(),
+    )
+    .await
 }
 
 pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
@@ -301,12 +315,12 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
 /// `compare --before-extraction FILE --after-extraction FILE`: two saved
 /// extractions (or, with `-p ID`, extractor output) compared without running
 /// an extractor.
-async fn compare_saved(directory: &Path, args: &Compare, before: &Path) -> Result<()> {
+async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> Result<()> {
     ready_to_draw(&args.png, Some(true))?;
     // Nothing is extracted; --trust lets the definition's custom renderer draw the image.
     let runner = Runner::at_checkout(directory.to_path_buf(), args.execution.trust);
     let id = args.projection.as_deref();
-    let before = runner.saved_or_supplied(id, before)?;
+    let before = runner.saved_or_supplied(id, before_file)?;
     let after = runner.saved_or_supplied(id, args.after_extraction.as_deref().context("Missing after extraction")?)?;
     // The comparator file: as given, else (with -p) the one the working tree's definition names.
     let comparator = match (&args.comparator, artifact::custom_comparator(&before["provenance"]["definition"])) {
@@ -317,13 +331,20 @@ async fn compare_saved(directory: &Path, args: &Compare, before: &Path) -> Resul
         }
         (None, _) => None,
     };
-    let value = artifact::compare_extractions_from(
+    let mut value = artifact::compare_extractions_from(
         &before,
         &after,
         comparator.as_ref().map(|(bytes, _)| bytes.as_slice()),
         comparator.as_ref().map(|(_, file)| file.as_str()),
     )?;
-    present(&value, &args.format, || render::comparison(&value, &[]), &[])?;
+    // Each side by its file, not as the working tree or a revision this command never read.
+    let after_file = args.after_extraction.as_deref().context("Missing after extraction")?;
+    let was = render::saved_side(&render::shown_path(before_file), &value["before"]);
+    let now = render::saved_side(&render::shown_path(after_file), &value["after"]);
+    let mut notices = artifact::notices(&value);
+    notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
+    artifact::set_notices(&mut value, &notices);
+    present(&value, &args.format, || render::comparison_of(&value, &[], Some((&was, &now))), &[])?;
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await

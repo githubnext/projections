@@ -48,6 +48,8 @@ pub fn descriptor() -> Descriptor {
             "features": "Features to enable",
             "allFeatures": "Enable every feature",
             "noDefaultFeatures": "Disable default features",
+            "rustflags": "rustc flags for every crate built, such as a --cfg",
+            "rustdocflags": "rustdoc flags, such as a --cfg",
             "cargoPath": "Cargo executable",
             "rustdocJson": "Pre-generated rustdoc JSON file; otherwise runs cargo rustdoc"
         }),
@@ -181,6 +183,16 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
         );
         overrides.insert("RUSTUP_TOOLCHAIN".to_owned(), toolchain.to_owned());
     }
+    // Each list in Cargo's encoded form, which keeps a flag with spaces whole; it takes the place of `RUSTFLAGS` (or
+    // `RUSTDOCFLAGS`) and `build.rustflags`, as docs.rs's `rustc-args` and `rustdoc-args` do.
+    for (name, variable) in [
+        ("rustflags", "CARGO_ENCODED_RUSTFLAGS"),
+        ("rustdocflags", "CARGO_ENCODED_RUSTDOCFLAGS"),
+    ] {
+        if let Some(flags) = d["inputs"].get(name) {
+            overrides.insert(variable.to_owned(), strings(flags, &format!("inputs.{name}"))?.join("\u{1f}"));
+        }
+    }
     let cargo = Cargo {
         cx,
         root,
@@ -311,7 +323,8 @@ mod tests {
     fn runs_cargo_rustdoc_with_the_selected_toolchain_and_reads_its_json() {
         let root = scratch_root();
         let runs = Arc::default();
-        let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly-2026-09-17", "features": ["serde"], "noDefaultFeatures": true}});
+        let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly-2026-09-17", "features": ["serde"], "noDefaultFeatures": true,
+            "rustflags": ["--cfg", "acme_unstable"], "rustdocflags": ["--cfg", "docsrs", "--cfg", "acme_unstable"]}});
         let extraction = collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
         assert_eq!(extraction["metadata"]["ecosystem"], "rust");
         let runs = runs.lock().unwrap();
@@ -322,6 +335,16 @@ mod tests {
         assert_eq!(argv[argv.len() - 5..], ["--", "-Z", "unstable-options", "--output-format", "json"]);
         assert_eq!(environment["RUSTUP_TOOLCHAIN"], "nightly-2026-09-17");
         assert_eq!(environment["RUSTUP_AUTO_INSTALL"], "0");
+        // Flags reach rustc and rustdoc as Cargo's encoded lists, for every crate documented.
+        assert_eq!(environment["CARGO_ENCODED_RUSTFLAGS"], "--cfg\u{1f}acme_unstable");
+        assert_eq!(
+            environment["CARGO_ENCODED_RUSTDOCFLAGS"],
+            "--cfg\u{1f}docsrs\u{1f}--cfg\u{1f}acme_unstable"
+        );
+        assert!(
+            runs.iter()
+                .all(|(_, environment)| environment["CARGO_ENCODED_RUSTFLAGS"] == "--cfg\u{1f}acme_unstable")
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

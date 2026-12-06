@@ -401,7 +401,7 @@ cardLabelLines(label: string, room: number, max?: number): Array<string>
 ```
 
 A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
-other separators, or before a capital inside a camelCase name (see `wrapText`), onto at most `max` lines, the last
+other separators, or before a capital inside a camelCase name or an opening bracket (see `wrapText`), onto at most `max` lines, the last
 ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
 label is cut to one line.
 
@@ -1101,7 +1101,8 @@ interface DiffCardText
 A graph card's text in diff mode, laid out whole. The card is as wide as its
 longest line needs, up to the widest card (`cardWidthRange`); longer names,
 types, versions and field values wrap onto more lines (after `_ . / - , :`,
-a space, or before a capital inside a camelCase name; never inside a word,
+a space, or before a capital inside a camelCase name or a bracket opening
+arguments, an index or a generic; never inside a word,
 see `wrapText`) and the card grows to hold them; the union layout places the
 taller cards. Only a word longer than a whole line is cut, with an ellipsis,
 and the card's tooltip has it whole (`cut`). Positions are in card units from
@@ -1683,8 +1684,8 @@ foldMassChanges<X extends Extraction>(model: ComparisonModel<X>, options?: MassF
 ```
 
 Folds every run of `minimum` or more sibling items removed together, or added together, into one card: items of
-one kind with the same status in the same container (or at the top level, outside any) when the container itself
-stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
+one kind with the same status in the same container (or at the top level, outside any, sharing their neighbours
+unless not `byNeighbours`) when the container itself stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
 definition's noun (`48 tables removed`). It stands for the items, the parts they contain and the relationships among
 them; a relationship from one of them to an item that stays is drawn once from the card, for each item, kind and
 direction. Steps place the card and its links in the first step that changes what they stand for. A fold in `open`
@@ -1847,6 +1848,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 |---|---|---|
 | `alignment` | `"alignment": "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How this layout placed its cards (see `GraphLayoutOptions.alignment`). |
 | `blocks` | `"blocks": Map<string, LayoutBlock>` | Sibling blocks by block ID: many cards that share every relationship, wrapped into a grid of lines in one place in their layer (see `GraphLayoutOptions.blocks`). Their relationships' routes are the block's: one from each source into the block's in face, one from its out face to each target, shared by every card in it. |
+| `columnPitch` | `"columnPitch"?: number` | The space from one column line to the next on the grid a top-to-bottom layout (or a left-to-right one whose cards share one height) snaps its cards to, or undefined for a layout that keeps ELK's placement (see `GraphLayoutOptions.columnPitch`). |
 | `groups` | `"groups": Map<string, Array<string>>` | Compound module boundaries and their direct members. |
 | `height` | `"height": number` | The height of the drawing, everything in it, its padding included. |
 | `junctions` | `"junctions": Array<Point>` | Join/split points of shared-prerequisite stages (see `GraphLayoutOptions.junctions`). |
@@ -1857,6 +1859,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 | `shared` | `"shared": Set<string>` | Edges routed through a junction. |
 | `sizes` | `"sizes": Map<string, { "height": number; "width": number }>` | Card and boundary sizes, keyed like `points`; a boundary is as large as it needs to enclose its members. |
 | `width` | `"width": number` | The width of the drawing, everything in it, its padding included. |
+| `wraps` | `"wraps": Map<string, LayoutWrap>` | Wide layers wrapped into rows, by wrap ID: a top-to-bottom layer of more than `wrapAcross` columns stands as a block of rows that many wide, in the layer's order, each row a layer of its own. Relationships into its cards come in from above it, between the rows' columns, and those out of them leave below it (see `GraphLayoutOptions.wraps`). |
 
 ### `GraphLayoutOptions`
 
@@ -1871,12 +1874,14 @@ How `layoutGraph` lays out a graph; every option has a default.
 | `alignment` | `"alignment"?: "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How to place the cards (see `GraphLayout.alignment`); chosen when absent. A transition passes its union's, so every step places its cards alike, in one ELK run. |
 | `blocks` | `"blocks"?: ReadonlyMap<string, Array<string>>` | The blocks of a reference layout (`GraphLayout.blocks`, by block ID, their cards in order). Without it, a layout wraps every `blockMinimum` or more cards that share all their relationships (the same sources and targets, kinds and bundles) into a block; with it, only cards one of these held, two or more still alike, so a transition's steps keep their union's blocks. |
 | `boundaries` | `"boundaries"?: ReadonlySet<string>` | Compound boundaries that stay boundaries even when nothing is left in them (see `moduleGroups`): a transition passes its union's, so no boundary turns into a card between steps. |
+| `columnPitch` | `"columnPitch"?: number` | The column pitch of a reference layout (`GraphLayout.columnPitch`): the cards snap to columns this far apart, and count their spans by it, whatever their own breadths. A transition passes its union's, so a step whose cards are narrower or wider than the union's on the whole keeps its columns, and a wrapped layer's cards their places. |
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries: `true` for `module`s (architecture), or the entity kinds that may become boundaries (infrastructure: modules, resource groups, parent resources). |
 | `hints` | `"hints"?: ReadonlyMap<string, Point>` | Where cards were in a reference layout. ELK then keeps that order within each layer (semi-interactive crossing minimization) and still minimizes the crossings of long edges. Transitions pass their union layout, so cards keep their relative places from step to step. |
 | `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). Ignored by `layering: 'depth'`. |
 | `layerGap` | `"layerGap"?: number` | Space between layers. Defaults to `layerGap`, grown (once) to fit the widest bundle of parallel runs that share one gap at full radius; pass a layout's own `layerGap` to lay another out with the same spacing, as a transition does for every layout it moves between. |
 | `layering` | `"layering"?: "balanced" \| "depth"` | Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run. Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers either way. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
+| `wraps` | `"wraps"?: ReadonlyMap<string, LayoutWrap>` | The wraps of a reference layout (`GraphLayout.wraps`). Without it, a layout without hints wraps every top-to-bottom layer of more than `wrapAcross` columns into rows; with it, the cards one of these held keep their cells (with `hints`, which keep their rows), so a transition's steps keep their union's. |
 
 ### `GraphTransition`
 
@@ -2227,6 +2232,21 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 | `kind` | `"kind": string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |
 | `width` | `"width"?: number \| undefined` | The card's width, when it is sized to its text (see `graphCardWidth`). |
 
+### `LayoutWrap`
+
+```ts
+interface LayoutWrap extends WrapCells
+```
+
+A layer wrapped into rows (see `GraphLayout.wraps`): the cell of each of its cards, by card ID (a sibling block's by
+block ID), and where the block starts. Each row is a layer of its own, its cards in the layer's order from the
+block's first column.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cells` | `"cells": ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
+| `start` | `"start": number` | The block's first column, counted from the grid's first (see `GraphLayout.columnPitch`): a card in column `c` of its row starts `start + c` columns along. |
+
 ### `leafChanges`
 
 ```ts
@@ -2359,6 +2379,7 @@ How `foldMassChanges` folds.
 
 | Member | Signature | Description |
 |---|---|---|
+| `byNeighbours` | `"byNeighbours"?: false \| true` | Whether items outside any container fold together only when they share their neighbours (the default), so a dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database schema's tables do: they fold by status and kind alone. |
 | `locale` | `"locale"?: string` | BCP 47 locale for the count (`en-US` by default). |
 | `minimum` | `"minimum"?: number` | The fewest siblings that fold (`massFoldMinimum` by default). |
 | `noun` | `"noun"?: { (kind: string): SummaryNoun \| undefined }` | A kind's words (the definition's noun); `humanizeKind` by default. |
@@ -3861,9 +3882,11 @@ textBreaks(text: string): Array<number>
 ```
 
 Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
-`, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
-camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
-The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+`, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
+a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
+`IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
+(`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
+bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
 
 ### `textPill`
 
@@ -4195,6 +4218,42 @@ withSegments(points: Spline, segments: number): Spline
 
 A chain with exactly `segments` segments drawing the same curve.
 
+### `wrapAcross`
+
+```ts
+wrapAcross: 6
+```
+
+The most columns a row of a wrapped layer takes. Six is where a layer of alike cards already wraps into a block
+(`blockMinimum`), and keeps a row of the kit's widest graph cards (`cardWidthRange`), a column gap apart, about 1,600
+units wide. It is a count, not a width, so a card keeps its cell when the other revision's cards are a different width.
+
+### `WrapCell`
+
+```ts
+interface WrapCell
+```
+
+Where a card of a wrapped layer sits in its block: its row (the first is 0) and its column from the block's start.
+
+| Member | Signature | Description |
+|---|---|---|
+| `column` | `"column": number` | Its first column, counted from the block's first column. |
+| `row` | `"row": number` | Its row: 0 for the first, top to bottom. |
+
+### `WrapCells`
+
+```ts
+interface WrapCells
+```
+
+A wrapped layer's cells, before its block has a place on the grid.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cells` | `"cells": ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
+| `start` | `"start"?: number` | The block's first column on the grid, once it has one (see `LayoutWrap.start`). |
+
 ### `wrapCut`
 
 ```ts
@@ -4281,14 +4340,16 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText(__0: { "text": string }): Element | string
+BreakableText(__0: { "next"?: string | undefined; "text": string }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
-opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name (`textSegments`), and nowhere inside a
+opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name or a bracket opening arguments, an index or a generic (`textSegments`), and nowhere inside a
 word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
-that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may break after it.
+that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
+break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
+the same rules across runs.
 
 ### `CardChangeMarks`
 
@@ -4922,6 +4983,23 @@ KitRenderer(__0: { "component": ComponentType<RendererProps<undefined>>; "option
 
 Connects a kit renderer component to its host through the renderer frame protocol.
 
+### `MassFolding`
+
+```ts
+interface MassFolding<P>
+```
+
+A renderer's props with its mass changes folded (`useMassFolds`), and the folds.
+
+| Member | Signature | Description |
+|---|---|---|
+| `aliases` | `"aliases": { (id: string): Array<string> \| undefined }` | The items a closed fold's card presents (for its `data-entity-aliases`, the SDK's `entityAliasesAttribute`), so the host's selection, hover and filter of one find the card; undefined for an open fold or any other item. |
+| `drawnFor` | `"drawnFor": { (id: string): string }` | The card or link drawn for an item: the fold's, while it hides the item, else the item itself. |
+| `foldOf` | `"foldOf": { (id: string): string \| undefined }` | The fold a card, or a link drawn for one, opens or closes. |
+| `folds` | `"folds": ReadonlyMap<string, MassFold>` | Each fold, by its card's ID; empty when nothing folds. |
+| `props` | `"props": P` | The props to draw: `model` and `schedule` with each fold's card and links in place of what they stand for, a card's or link's emphasis the most of what it stands for, the host's selection and focus of a folded item moved onto its card, and `onSelect` of a fold's card, or of a link drawn for it, opening or closing the fold. The props passed, when nothing folds. |
+| `toggle` | `"toggle": { (id: string): void }` | Opens a fold, or closes an open one. |
+
 ### `MatrixAxis`
 
 ```ts
@@ -5496,6 +5574,20 @@ Reports the renderer's legend to the host whenever its content changes; the
 host draws it once beside every pane. Pass `undefined` (or no items) to
 clear it; unmounting clears it too. Describe the whole document, not the current progress, so the
 legend never changes while scrubbing.
+
+### `useMassFolds`
+
+```ts
+useMassFolds<P extends Pick<RendererProps<undefined>, "comparing" | "emphasis" | "focusRequest" | "locale" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, __2?: Pick<MassFoldOptions, "byNeighbours">): MassFolding<P>
+```
+
+Folds a renderer's mass changes (`foldMassChanges`) as the graph canvas and card grid do, for a renderer that lays out
+its own model: draw `props` and give each fold's card (an entity row whose ID `isMassFold`) its label, its status's
+style, `data-entity-aliases` from `aliases` and `data-fold`, and activate it with `onSelect` (or `toggle`). The cards
+are labeled with the definition's plural noun for their kind, as the summary bar counts it. What the person opened
+stays open while the same `document` is shown (by default the Changes scope's `all`, else `model`), the Changes
+scope's views of it included. `options.byNeighbours: false` folds top-level items that share one namespace, such as a
+database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbours`). A single revision folds nothing.
 
 ### `useOpeningFloor`
 

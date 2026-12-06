@@ -47,7 +47,7 @@ Options:
 #[derive(Parser)]
 #[command(
     name = "projections",
-    version,
+    version = projections_cli::VERSION,
     disable_help_subcommand = true,
     about = "See the systems in your codebase, and how a change reshapes them, without reading code",
     help_template = HELP,

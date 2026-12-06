@@ -148,9 +148,12 @@ how it is explained. Pass `--definition head` to use the head revision's
 definition instead. If the chosen definition revision doesn't define the
 projection, the CLI returns an explicit error suggesting an option that works:
 `--definition` for the other revision if it defines the projection, or
-`--definition-revision` pointing to the working tree (or `HEAD`). For
-`bookmark run`, if neither revision defines the projection, it falls back to the
-working tree's definition automatically with a notice.
+`--definition-revision` pointing to the working tree (or `HEAD`). Without
+`--definition` or `--definition-revision`, `compare` and `bookmark run` fall
+back to the working tree's definition when neither revision defines the
+projection (as right after `adopt`, before the definition is committed), with a
+notice saying so. A definition either revision has is always read from that
+revision, so a committed definition explains comparisons in CI as before.
 
 Because the extractor program always comes from the definition revision,
 relative `extractor.command` paths and the process working directory resolve in

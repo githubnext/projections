@@ -1,6 +1,7 @@
 import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 'react'
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
 import {
+  presenceLabel,
   summaryCountText,
   summaryDeltas,
   summaryDeltaText,
@@ -244,11 +245,32 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
 }
 
 /**
+ * Where what the projection describes is, when it isn't present throughout (`presenceLabel`): `Added in this change`
+ * in the added color, `Removed in this change` in the removed color, or `Not in this revision`. It leads the figures,
+ * which then count the side that has it without changes, so a new workflow reads `Added in this change · 7 jobs`
+ * rather than `7 jobs +7`. It always stays in the bar (`data-summary-fixed`), never in the "…" popover.
+ */
+function PresenceLead({change, text, separated}: {change: string; text: string; separated: boolean}) {
+  const tone = change === 'added' ? deltaTone.added : change === 'removed' ? deltaTone.removed : undefined
+  return (
+    // Narrower than its words, it cuts them with an ellipsis (its tooltip says them whole), so it never pushes the bar
+    // wider than its room; it clips only across, as `ScopeHiddenFigure` does, keeping `ph-cap`'s descenders.
+    <span data-summary-fixed="" data-summary-presence={change} className="pj:flex pj:min-w-0 pj:items-center">
+      <span className={cn('ph-cap pj:min-w-0 pj:overflow-x-clip pj:px-1 pj:text-ellipsis pj:whitespace-nowrap', tone)} title={text}>
+        {text}
+      </span>
+      {separated && <Separator />}
+    </span>
+  )
+}
+
+/**
  * The summary bar along the bottom of every projection view, like an editor's status bar: a band of the header's
  * surface, edge to edge, 28px under the hairline that rules it off above (so its 20px figures sit on whole pixels),
  * whose figures sit centred, at least as far from its edges as a capital E's cap height is from its top and bottom (its
  * padding is that space less the figure's own 4px and the E's left side bearing, about 0.1em). It shows a figure per kind in the renderer's words (`12 workspaces · 18
- * dependencies`), and in a comparison the changes of each in their change colors (`+1 −1`). Every figure emphasizes
+ * dependencies`), and in a comparison the changes of each in their change colors (`+1 −1`), led by whether the
+ * comparison adds or removes what the projection describes, when it does (`PresenceLead`). Every figure emphasizes
  * its items within the scope, receding the rest and moving nothing; pressed again, every item returns. The count of items that varied within
  * tolerance sits at its end as the same kind of toggle, and so does the count of items whose generated values were
  * regenerated from the same inputs ("N regenerated"), after what the Changes scope hides ("57 unchanged tables hidden ·
@@ -271,7 +293,8 @@ export function SummaryBar({
   const figures = p.summary
   const within = p.comparing ? (p.variation?.within ?? 0) : 0
   const regenerated = p.comparing ? (p.variation?.regenerated ?? 0) : 0
-  const sentence = figuresSentence(figures, p.comparing)
+  const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
+  const lead = presenceLabel(p.presence)
   const shown = useSummaryFit(
     bar,
     figures.length,
@@ -309,8 +332,10 @@ export function SummaryBar({
       {/* With the trailing spacer, centres the figures and their "…" in the bar (the toggles stay at its end); it gives
           way first where the end needs more room. */}
       <span aria-hidden="true" className="ph-summary-lead pj:min-w-0 pj:flex-1" />
-      <span className="ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1 pj:in-data-tight:shrink-0">
-        <ul className="ph-summary-figures pj:flex pj:min-w-0 pj:items-center" aria-label={sentence}>
+      {/* Tight, the figures' "…" keeps its room, unless the presence lead is here to give way instead. */}
+      <span className={cn('ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1', !lead && 'pj:in-data-tight:shrink-0')}>
+        {lead && <PresenceLead change={p.presence.change} text={lead} separated={figures.length > 0} />}
+        <ul className="ph-summary-figures pj:flex pj:min-w-0 pj:items-center pj:overflow-x-clip" aria-label={sentence}>
           {figures.slice(0, shown).map((figure, index) => (
             <Figure key={figure.key} projection={p} figure={figure} first={index === 0} />
           ))}

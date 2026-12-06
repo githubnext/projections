@@ -66,6 +66,7 @@ export {
   summaryToggleTitle,
   useSummaryFit,
 } from './summary.js'
+export {presenceFigures, presenceSentence, viewPresence} from './presence.js'
 export type {SummaryFigure, SummaryFilter, SummaryKind} from './summary.js'
 export {chooseFitPlan, fitWidth, toolbarHysteresis, useFitPlan} from './fit-plan.js'
 export type {FitChoice, FitHysteresis, FitPlanOptions} from './fit-plan.js'
@@ -249,8 +250,9 @@ export {
   variedWithin,
   variedWords,
   viewScopes,
+  presenceLabel,
 } from '@githubnext/projections-renderer-sdk/presentation'
-export type {SummaryCount, SummaryDelta, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
+export type {SubjectPresence, SummaryCount, SummaryDelta, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
 export {useFullscreen} from './fullscreen.js'
 export type {FullscreenState} from './fullscreen.js'
 export {paneMinWidth, usePaneRoom, usePinnedPane} from './projections-pane.js'

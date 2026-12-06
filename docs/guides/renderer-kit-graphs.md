@@ -18,10 +18,11 @@ For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. Diff cards show their data in full (`diffCardText`): kind lines, names,
 versions, and values wrap with `wrapText` and the card expands to hold them.
 Lines break only between words: after a space or one of `, . _ / - :`, or before
-a capital that starts a word inside a camelCase name, never inside a word. Only
-a word longer than a whole line is cut with an ellipsis, and the card's tooltip
-has it whole. If a value exceeds six lines, the card notes that the full value
-is in the detail panel.
+a capital that starts a word inside a camelCase name or a `(`, `[` or `<` that
+opens an argument list, index or generic, never inside a word. Only a word
+longer than a whole line is cut with an ellipsis, and the card's tooltip has it
+whole. If a value exceeds six lines, the card notes that the full value is in
+the detail panel.
 
 Several props tailor how cards look and behave:
 
@@ -136,6 +137,18 @@ status and kind from its `change` row, and a card a fold takes keeps its place,
 hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
 `presents` for a fold the host can find its items on.
 
+A renderer that lays out its own model, as the database renderer does, folds the
+same way with `useMassFolds(props)`: it returns the props to draw (`model` and
+`schedule` folded, emphasis, selection and focus request moved onto the cards,
+and `onSelect` of a fold's card or link opening it) and, for each card (an
+entity row whose ID `isMassFold`), the items it presents (`aliases`). Draw the
+card in its status's style with its `label`, `data-fold`,
+`data-projections-action` and `data-entity-aliases`, and draw a fold's links
+without a `data-entity-id`, since they stand for no item of the host's. Pass
+`{byNeighbours: false}` as its third argument when the top-level items share one
+namespace, as a schema's tables do, so they fold by status and kind alone rather
+than only when they share their neighbours.
+
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one
 long row. Sharing every relationship means having the same sources and targets,
@@ -153,6 +166,29 @@ block's tray and cards. Within a frame, each block in `blocks` is as visible as
 its most visible card. Each step of a transition keeps the union's blocks
 (`GraphLayoutOptions.blocks`) so the same cards stay together through the
 animation.
+
+**Wrapped layers.** In a top-to-bottom graph without boundaries, a layer of more
+than six columns (`wrapAcross`) wraps into rows instead of one long row: as few
+rows as hold six columns each, about as full (22 cards in rows of 6, 6, 6 and
+4), in the layer's order, every row starting at the block's first column on the
+column grid. A card counts its columns as the grid does, and a sibling block
+counts the columns it spans. Six matches `blockMinimum`, where a row of alike
+cards already wraps, and keeps a row of the kit's widest cards about 1,600 units
+wide. It is a count rather than a width, so a card keeps its cell when the other
+revision's cards are a different width. Each row is a layer of its own, a layer
+gap apart. ELK places the block with each column held together and the layer's
+relationships entering its columns' top cards and leaving their bottom ones, so
+nothing runs through the rows while the cards are placed; the kit's router then
+routes every relationship to its own card. Relationships into the layer come in
+from above, down the channels between the columns and the rows' gaps, and those
+out of it leave from below the same way, around every card. `GraphLayout.wraps`
+gives each wrapped card's cell (its row and column). Each step of a transition
+keeps the union's cells (`GraphLayoutOptions.wraps`) and moves its block back
+onto the union's columns, so a card keeps its cell from Before to After and
+never moves sideways. Left-to-right graphs, graphs with boundaries and graphs of
+more than 300 relationships keep each layer in one row: rows of a left-to-right
+graph sit too close for a route between them, and the largest graphs would pay
+many times their layout cost for the routes between rows.
 
 For flat graphs with relationships and 300 or fewer nodes, ELK first orders
 cards to minimize crossings and then places them with one centered port per face
@@ -289,14 +325,16 @@ card order and alignment. Transitions reuse the union's gap across every step
 
 Converging routes are prevented from crossing: one turns earlier or later in its
 band, shifts to a later gap, or routes around via a card corridor or ELK's
-course. Corridors are re-solved after sibling moves, crossing trunks swap runs,
-and ports swap only as a last resort; routes leaving the same card never cross
-either (`routesCross` and `routeCrossings` treat routes sharing a start or end
-point as touching only there). A card with one incoming route that cannot arrive
-straight takes it at the center. `GraphLayout.ports` stores each edge's ports
-and, for a single S, its band and track (`RoutePorts`), while `tidyRoute` strips
-floating-point slivers. Diff mode renders its union layout with the same routing
-pipeline.
+course. Corridor routes leaving one port the same way jog as one trunk, as
+direct routes do, so routes drawn differently out of the same card keep tracks
+of their own. Corridors are re-solved after sibling moves, crossing trunks swap
+runs, and ports swap only as a last resort; routes leaving the same card never
+cross either (`routesCross` and `routeCrossings` treat routes sharing a start or
+end point as touching only there). A card with one incoming route that cannot
+arrive straight takes it at the center. `GraphLayout.ports` stores each edge's
+ports and, for a single S, its band and track (`RoutePorts`), while `tidyRoute`
+strips floating-point slivers. Diff mode renders its union layout with the same
+routing pipeline.
 
 **Splines and transition morphing.** The spline utilities—`splinePath`,
 `interpolateSpline`, `withSegments`, `followEndpoints`, `arrowEnding`,

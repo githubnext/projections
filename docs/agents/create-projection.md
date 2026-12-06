@@ -223,7 +223,10 @@ adopt.
    `partial` (failed on some changes, so not judged) or `failed` (failed on
    every change); any failure is counted (`failed 13/20`). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. On a busy repository, the last 20 changes may span only hours, leaving every
+   action bump) and doesn't count as a change. A cell with `presence`
+   (`added`, `removed` or `absent`) is a change that added or removed what the
+   projection describes, or lacked it on both sides: it isn't judged either,
+   and the row's `presence` counts them. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
@@ -271,8 +274,10 @@ adopt.
    `.github/workflows/`; the default is a step in the job that already
    installs the dependencies and builds (a single build, test and lint
    workflow's job, say), after those steps, so nothing installs twice, with
-   that job's checkout changed to `fetch-depth: 0` and
-   `persist-credentials: false`. A workflow of its own is the fallback.
+   that job's checkout changed to `persist-credentials: false`. A workflow
+   of its own is the fallback. The step projects only the commit the job
+   checked out; comparing pull requests (`compare: true`, with
+   `fetch-depth: 0`) is opt-in.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.
@@ -431,11 +436,13 @@ Read the examined revision under `repository.root`, the project's files in its
 `repository.project` directory (empty for the root). **Be correct in place:**
 the working tree is extracted in the user's own checkout (`"mode": "in-place"`),
 so `root` also holds ignored files (`node_modules`, build output). Other
-commits run in a workspace or in a copy (`"mode": "materialized"`) that holds
-only the revision's files and has no `.git`, where `git ls-files` fails. List
-the revision's files with the helpers' `request.files()` (below), or, in
-another language, walk `root` in a copy and run `git ls-files --cached --others
---exclude-standard` there otherwise, never walking a checkout. Write only
+commits run in a workspace or in a copy (`"mode": "materialized"`) that has no
+`.git`, where `git ls-files` fails, and where prepare steps may have installed
+dependencies or generated files. List the revision's own files with the
+helpers' `request.files()` (below), the same list in every mode, or, in another
+language, read the JSON array of paths that `repository.files.file` names;
+never walk `root`. Prepare output stays on disk to read by path; a generated
+file that is input must be declared in `execution.buildOutputs`. Write only
 ignored scratch files in `root`. Read
 installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own

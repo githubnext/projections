@@ -143,6 +143,13 @@
       "after": "fixtures/openapi-after.json"
     },
     {
+      "id": "long-type-one-property",
+      "title": "A long type changes one property",
+      "description": "A type alias of about 2,800 characters, with nested objects and unions, where one property gains a union member: only that member is marked, not the whole type.",
+      "before": "fixtures/long-type-before.json",
+      "after": "fixtures/long-type-after.json"
+    },
+    {
       "id": "http-client-surface",
       "title": "HTTP client surface",
       "description": "The exported declarations of one release, with their signatures.",

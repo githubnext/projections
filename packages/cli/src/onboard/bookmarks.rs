@@ -92,7 +92,7 @@ fn oversized(cell: &Value) -> Option<Oversized> {
 /// passing over (and reporting) any whose picture would be too large to read
 /// (see `oversized`) for the next most-changed.
 pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Highlights {
-    let mut ranked: Vec<(usize, Highlight, Option<Oversized>)> = cells
+    let mut ranked: Vec<(usize, bool, Highlight, Option<Oversized>)> = cells
         .iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "changed")
         .filter_map(|cell| {
@@ -105,14 +105,15 @@ pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], 
                 change: change.clone(),
                 changes: cell["changes"].as_u64().unwrap_or(0),
             };
-            Some((index, highlight, oversized(cell)))
+            Some((index, sweep::presence::outside(cell), highlight, oversized(cell)))
         })
         .collect();
-    // Equal counts keep the newest first, the order of `changes`, whatever order the cells came in: a sweep reports
-    // the cells it reused before the ones it extracted.
-    ranked.sort_by_key(|(index, highlight, _)| (std::cmp::Reverse(highlight.changes), *index));
+    // A change that added or removed what it describes counts every item as changed, which says nothing about its
+    // size: it comes after every other change, whatever its count. Equal counts keep the newest first, the order of
+    // `changes`, whatever order the cells came in: a sweep reports the cells it reused before the ones it extracted.
+    ranked.sort_by_key(|(index, outside, highlight, _)| (*outside, std::cmp::Reverse(highlight.changes), *index));
     let mut result = Highlights::default();
-    for (_, highlight, oversized) in ranked {
+    for (_, _, highlight, oversized) in ranked {
         if result.found.len() >= count {
             break;
         }

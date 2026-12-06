@@ -78,9 +78,9 @@ pub struct Compare {
     /// Compare every projection either revision defines, keeping each one's failure
     #[arg(long, conflicts_with = "image")]
     pub all: bool,
-    /// Which revision's projection definition and component code to apply to both revisions
-    #[arg(long, value_enum, default_value = "base")]
-    pub definition: Definition,
+    /// Which revision's projection definition and component code to apply to both revisions [default: base, or the working tree's when neither revision defines the projection]
+    #[arg(long, value_enum)]
+    pub definition: Option<Definition>,
     /// Apply this revision's definition and component code to both instead, for example working-tree to try uncommitted projection code on real history
     #[arg(long, value_name = "REVISION", conflicts_with_all = ["definition", "all"])]
     pub definition_revision: Option<String>,
@@ -249,7 +249,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         .collect();
     let (runner, candidate) = with_candidate(runner, args.projection.as_deref(), &references)?;
     install_cancellation(&runner)?;
-    let source = DefinitionSource::from(args.definition);
+    let source = args.definition.map_or(DefinitionSource::Base, DefinitionSource::from);
     if args.all {
         let value = runner.compare_all(&before, &after, &[], source)?;
         present(&value, &args.format, || render::batch(&value), &[])?;
@@ -264,9 +264,10 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
             None => &after,
         },
     )?;
-    let mut compared = match &args.definition_revision {
-        Some(revision) => runner.compare_using(&id, &before, &after, revision)?,
-        None => runner.compare_with(&id, &before, &after, source)?,
+    let (mut compared, working_tree_definition) = match (&args.definition_revision, args.definition) {
+        (Some(revision), _) => (runner.compare_using(&id, &before, &after, revision)?, false),
+        (None, Some(_)) => (runner.compare_with(&id, &before, &after, source)?, false),
+        (None, None) => runner.compare_by_default(&id, &before, &after)?,
     };
     if let Some(notice) = candidate {
         compared.notices.insert(0, notice);
@@ -280,6 +281,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
     )?;
     // The image serves the renderer of a commit (or the working tree), not a symbolic ref.
     let definition_revision = match args.definition_revision.as_deref() {
+        _ if working_tree_definition => Some("working-tree".to_owned()),
         Some("working-tree") => Some("working-tree".to_owned()),
         Some(reference) => Some(runner.resolve(&runner.repository_root()?, reference)?),
         None => None,

@@ -240,6 +240,77 @@ export class StandaloneModule {}
   assert.match(error.stderr, /inputs\.module must be "<file>#<exported module class>"/u)
 })
 
+test('the bootstrap file imports the root module through a tsconfig paths or baseUrl alias with a .js specifier', async t => {
+  const tsconfig = (compilerOptions: Record<string, unknown>) =>
+    JSON.stringify({
+      compilerOptions: {
+        module: 'commonjs',
+        target: 'ES2021',
+        experimentalDecorators: true,
+        emitDecoratorMetadata: true,
+        ...compilerOptions,
+      },
+    })
+  const main = (specifier: string) =>
+    `import { NestFactory } from '@nestjs/core';\nimport { AppModule } from '${specifier}';\nvoid NestFactory.create(AppModule);\n`
+  const paths = await revision(t, {
+    files: {
+      'tsconfig.json': tsconfig({module: 'nodenext', moduleResolution: 'nodenext', paths: {'@app/*': ['./src/*']}}),
+      'src/main.ts': main('@app/app.module.js'),
+    },
+  })
+  const aliased = await collect(paths)
+  assert.equal(aliased.metadata?.rootModule, 'AppModule')
+  assert.equal(entity(aliased, 'module:OrdersModule').label, 'OrdersModule')
+  // Modules beneath baseUrl are imported by their path from it, in the bootstrap file and the modules it loads.
+  const baseUrl = await revision(t, {
+    files: {
+      'tsconfig.json': tsconfig({baseUrl: '.'}),
+      'src/main.ts': main('src/app.module.js'),
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { ConfigModule } from 'src/config/config.module.js';
+import { OrdersModule } from 'src/orders/orders.module';
+@Module({ imports: [ConfigModule, OrdersModule] })
+export class AppModule {}
+`,
+    },
+  })
+  assert.deepEqual(
+    (await collect(baseUrl)).entities.filter(item => item.kind === 'module').map(item => item.label),
+    ['AppModule', 'ConfigModule', 'OrdersModule', 'PaymentsModule'],
+  )
+  // A package is still not a source file.
+  const external = await revision(t, {files: {'src/main.ts': main('@acme/app')}})
+  const error = await runHelper('nestjs-di', request(external), await checkout())
+  assert.match(error.stderr, /imports AppModule from @acme\/app, which is neither a relative path nor a tsconfig/u)
+})
+
+test('an application that runs as native ES modules says it is not supported', async t => {
+  // Code only an ES module accepts (import.meta) makes Node run the module, transpiled to CommonJS, as one.
+  const root = await revision(t, {
+    files: {
+      'package.json': JSON.stringify({name: 'esm-fixture', private: true, type: 'module'}),
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.module.js';
+import { OrdersModule } from './orders/orders.module.js';
+export const here = import.meta.url;
+@Module({ imports: [ConfigModule, OrdersModule] })
+export class AppModule {}
+`,
+    },
+  })
+  const result = await runHelper('nestjs-di', request(root), await checkout())
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /exports is not defined in ES module scope/u)
+  assert.match(result.stderr, /package\.json sets "type": "module", so Node runs it as a native ES module/u)
+  assert.match(result.stderr, /docs\/builtins\/extractors\/nestjs-di\.md#limitations/u)
+  // A failure that isn't about ES modules, in the same package, keeps its own message.
+  await writeFile(path.join(root, 'src/app.module.ts'), `import '@acme/missing';\nexport class AppModule {}\n`)
+  const missing = await runHelper('nestjs-di', request(root), await checkout())
+  assert.match(missing.stderr, /Cannot load the root module src\/app\.module\.ts: Cannot find module '@acme\/missing'/u)
+  assert.doesNotMatch(missing.stderr, /native ES module/u)
+})
+
 test('a bootstrap file is required when none is conventional', async t => {
   const root = await revision(t, {
     files: {

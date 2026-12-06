@@ -264,6 +264,91 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
 }
 
 #[test]
+fn a_renderer_scaffolded_from_a_pack_directory_installs_from_any_clone() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let version = env!("CARGO_PKG_VERSION");
+    let file = format!("githubnext-projections-sdk-{version}.tgz");
+    let init = |id: &str, packages: &Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["init", id, "--extractor", "workspace-dependencies", "--renderer", "custom"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_RENDERER_PACKAGES", packages)
+            .output()
+            .unwrap();
+        succeed(output)
+    };
+    // A pack directory outside the repository, such as a cache: the renderer package holds a copy.
+    let packs = tempfile::tempdir().unwrap();
+    fs::write(packs.path().join(&file), b"packed").unwrap();
+    let report = init("flags", packs.path());
+    let specifier = format!("file:vendor/{file}");
+    assert!(
+        report.contains(&format!("installs @githubnext/projections-sdk from {specifier}")),
+        "{report}"
+    );
+    let manifest = read(root, ".github/projections/flags/renderer/package.json");
+    assert_eq!(manifest["dependencies"]["@githubnext/projections-sdk"], json!(specifier));
+    assert_eq!(manifest["overrides"]["@githubnext/projections-sdk"], json!(specifier));
+    let copy = format!(".github/projections/flags/renderer/vendor/{file}");
+    assert_eq!(fs::read(root.join(&copy)).unwrap(), b"packed");
+    // It's committed, even in a repository that ignores vendor/ or tarballs.
+    fs::write(root.join(".gitignore"), "vendor/\n*.tgz\n").unwrap();
+    let ignored = Command::new("git")
+        .args(["check-ignore", "-q", "--no-index", &copy])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .status()
+        .unwrap();
+    assert_eq!(ignored.code(), Some(1), "{copy} is ignored");
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    assert!(items.iter().all(|item| item["title"] != "Renderer package"), "{items:?}");
+
+    // One the repository holds is referred to where it is.
+    fs::create_dir_all(root.join("vendor/packs")).unwrap();
+    fs::write(root.join("vendor/packs").join(&file), b"packed").unwrap();
+    init("inner", &root.join("vendor/packs"));
+    let manifest = read(root, ".github/projections/inner/renderer/package.json");
+    assert_eq!(
+        manifest["dependencies"]["@githubnext/projections-sdk"],
+        json!(format!("file:../../../../vendor/packs/{file}"))
+    );
+    assert!(!root.join(".github/projections/inner/renderer/vendor").exists());
+
+    // doctor and check say a file: path only this machine has won't install elsewhere.
+    let path = ".github/projections/flags/renderer/package.json";
+    let mut manifest = read(root, path);
+    let absolute = format!("file:{}", packs.path().join(&file).display().to_string().replace('\\', "/"));
+    manifest["dependencies"]["@githubnext/projections-sdk"] = json!(absolute);
+    manifest["overrides"]["@githubnext/projections-sdk"] = json!(absolute);
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let warning = items
+        .iter()
+        .find(|item| item["title"] == "Renderer package")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    assert_eq!(warning["status"], "warn");
+    assert!(
+        warning["message"].as_str().unwrap().contains("an absolute path on this machine"),
+        "{warning}"
+    );
+    let check: Value = serde_json::from_slice(&cli(root, &["check", "-p", "flags", "--no-render", "--json"]).stdout).unwrap();
+    let steps = check["projections"][0]["steps"].as_array().unwrap();
+    let warning = steps
+        .iter()
+        .find(|step| step["id"] == "renderer-package")
+        .unwrap_or_else(|| panic!("{steps:?}"));
+    assert!(
+        warning["message"].as_str().unwrap().contains("an absolute path on this machine"),
+        "{warning}"
+    );
+}
+
+#[test]
 fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     let repo = repository(Some("package.json"));
     let root = repo.path();
@@ -2652,4 +2737,51 @@ fn a_ruby_patchlevel_bump_is_only_a_version() {
         ),
         "{adopted}"
     );
+}
+
+/// A definitions directory holding only the environment file (as explore's build needs ask for) defines no
+/// projection: no candidate reads as adopted by the built-in defaults, and the sweep tries every one.
+#[test]
+fn an_environment_file_alone_leaves_every_candidate_swept() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |version: &str| {
+        fs::write(
+            root.join("package.json"),
+            format!("{{\"name\": \"app\", \"version\": \"1.0.0\", \"dependencies\": {{\"left-pad\": \"{version}\"}}}}\n"),
+        )
+        .unwrap();
+    };
+    write("1.0.0");
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/environment.json"),
+        "{\"format\": \"projections.environment\", \"version\": 0, \"prepare\": []}\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    write("1.1.0");
+    git(root, &["commit", "--quiet", "-am", "Bump left-pad (#1)"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap();
+    assert!(candidates.iter().all(|candidate| candidate["adopted"].is_null()), "{listed}");
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1"]))).unwrap();
+    let rows: Vec<(&str, &str)> = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| (row["projection"].as_str().unwrap(), row["status"].as_str().unwrap()))
+        .collect();
+    for candidate in candidates {
+        let id = candidate["id"].as_str().unwrap();
+        assert!(rows.contains(&(id, "ready")), "{id}: {rows:?}");
+    }
+    assert!(rows.iter().any(|(id, _)| *id == "workspace-dependencies"), "{rows:?}");
 }

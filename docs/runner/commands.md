@@ -148,9 +148,9 @@ projections validate /tmp/services.extraction.json
   `@githubnext/projections-sdk` isn't published to npm yet, custom renderers
   depend on the tarball attached to this CLI's GitHub release by URL; setting
   `PROJECTIONS_RENDERER_PACKAGES=DIR` installs it from an `npm pack` tarball in
-  `DIR` (for instance, one built from a Git submodule), while a development
-  build from a clone (`npm run tools -- install`) uses a `file:` reference to
-  `dist/dogfood/githubnext-projections-sdk.tgz`.
+  `DIR` (for instance, one built from a Git submodule) and a development build
+  from a clone from its `dist/dogfood/`, by a relative `file:` path (a tarball
+  outside the repository is copied into the package's `vendor/` first).
 - `check [-p ID]...` verifies projections end to end (all projections defined in
   the working tree by default). It confirms that the definition is valid, the
   working tree extracts cleanly, and a rerun produces the same extraction up to

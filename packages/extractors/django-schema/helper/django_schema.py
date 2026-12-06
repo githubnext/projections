@@ -63,7 +63,8 @@ def collect(request):
                 "Abstract/proxy/swapped models have no separate table; unmanaged and auto-created many-to-many tables are included.",
                 "Database types are backend field metadata; routers, backend feature support, generated SQL names, and migration-only objects are not inferred.",
                 "onDelete describes Django ORM behavior, not a database ON DELETE action. Defaults are serialized, never evaluated.",
-                "Constraint expressions use Django deconstruction, retaining framework field references; unsupported opaque values fail rather than use memory-address repr.",
+                "Constraint expressions use Django deconstruction, retaining framework field references; values with no stable serialization are recorded as null, never as a memory-address repr.",
+                *sorted(graph.limitations),
             ],
         },
     }

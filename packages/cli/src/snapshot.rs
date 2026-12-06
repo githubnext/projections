@@ -327,7 +327,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         height: request.height,
         scale: request.scale,
         zoom: 1.0,
-        projection: width::projection(&request.document),
+        projection: hugging::projection(&request.document),
         hug: false,
         grow: request.grow,
         fit_width: request.fit_width,

@@ -224,12 +224,15 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
             argv.push(format!("-getResultOutputFile:{}", build.display()));
         }
         let output = match dotnet.run_unabridged(cx, root, argv.clone(), None) {
-            // A Windows-only project the SDK refuses on this operating system builds with
-            // EnableWindowsTargeting; any other project builds without it, since it makes a
-            // restore download the Windows targeting packs, which the feeds may not have.
-            Err(error) if windows_only(&error) => {
+            // A Windows-only project the SDK refuses on this operating system compiles with
+            // EnableWindowsTargeting, so its public API is read; any other project builds
+            // without it, since it makes a restore download the Windows targeting packs, which
+            // the feeds may not have. An application's services and model need it to run, which
+            // the Windows desktop runtime it needs can't here, so they keep the SDK's error.
+            Err(error) if !contract.composition && windows_only(&error) => {
                 argv.push(WINDOWS_TARGETING.into());
-                match dotnet.run(cx, root, argv, None) {
+                // Its limitation is told from all the retry said.
+                match dotnet.run_unabridged(cx, root, argv, None) {
                     Ok(output) => output,
                     Err(error) => {
                         let limitation = windows_skip(input(d, "project", None)?, &error);

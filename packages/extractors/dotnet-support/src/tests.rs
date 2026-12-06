@@ -495,3 +495,24 @@ fn a_windows_only_project_that_still_cannot_be_built_is_skipped_with_a_limitatio
         "Skipped App.csproj (NU1101: Unable to find package Microsoft.WindowsDesktop.App.Ref. No packages exist with this id in source(s): offline): it targets Windows, and building it on this operating system with EnableWindowsTargeting failed."
     );
 }
+
+#[test]
+fn an_application_that_targets_windows_keeps_the_sdks_error() {
+    // Its services and model are read by running it, which the Windows desktop runtime it needs can't off Windows.
+    const COMPOSITION_CONTRACT: Contract = Contract {
+        id: "dotnet-di",
+        schema: "api/v0",
+        composition: true,
+        validate: |_| Ok(()),
+    };
+    let fixture = installed("windows-application");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.windows = Some(None);
+    let definition = json!({"id":"services","extractor":"dotnet-di","inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let error = format!(
+        "{:#}",
+        collect(&fake.context(&fixture.0.join("repository"), definition), &COMPOSITION_CONTRACT).unwrap_err()
+    );
+    assert!(error.contains("error NETSDK1100"), "{error}");
+    assert_eq!(fake.runs().iter().filter(|argv| argv[1] == "build").count(), 1);
+}

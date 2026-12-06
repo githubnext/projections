@@ -1,8 +1,12 @@
 //! What a sweep says about each projection: how often it changed across the
 //! swept changes, and so whether it singles out the changes that reshape the
-//! system it shows. The Inspector's Explore view judges the same way
+//! system it shows. A projection that sampled its changes from those touching
+//! its files ([`super::sample`]) is judged by both rates: how often changes
+//! touch it, times how often the sampled ones changed it. The Inspector's
+//! Explore view judges the same way, for sweeps that don't sample
 //! (packages/host/inspector/src/sweep/stats.ts); keep the two together.
 
+use super::sample::Touch;
 use serde_json::Value;
 
 /// Below this many judged changes (swept, not failed, and with what it describes on both sides), a projection isn't
@@ -59,6 +63,8 @@ pub struct Tally {
     /// Changes at whose revisions what it describes doesn't exist (`presence: "absent"`): nothing to compare.
     pub absent: usize,
     pub signal: Signal,
+    /// How often changes touch it, when it sampled its changes from those that do.
+    pub touch: Option<Touch>,
 }
 
 impl Tally {
@@ -88,8 +94,10 @@ impl Tally {
     }
 }
 
-/// The tally of `projection`'s cells.
-pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -> Tally {
+/// The tally of `projection`'s cells, given how often changes touch it (`touch`) when it sampled them from those that
+/// do: it changes on about (touching / window) × (changed / judged) of the window's changes, and it is judged on that.
+/// With no change touching it, it is `quiet`; having swept every change that touches it, it is judged however few.
+pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, touch: Option<Touch>) -> Tally {
     let (mut changed, mut versions, mut judged, mut failed) = (0, 0, 0, 0);
     let (mut added, mut removed, mut absent) = (0, 0, 0);
     for cell in cells.into_iter().filter(|cell| cell["projection"] == projection) {
@@ -111,18 +119,24 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
             _ => judged += 1,
         }
     }
+    // Without sampling, every change of the window touches it.
+    let (touching, window) = touch.map_or((judged, judged), |touch| (touch.touching, touch.window));
+    // Every change that touches it was swept, so its rate is known however few there were.
+    let whole = touch.is_some() && judged + added + removed + absent == touching && window >= JUDGED_FROM;
     // Any failure is said, never read as a projection that showed nothing.
-    let signal = if failed > 0 && judged + added + removed + absent == 0 {
+    let signal = if touch.is_some_and(|touch| touch.touching == 0) {
+        Signal::Quiet
+    } else if failed > 0 && judged + added + removed + absent == 0 {
         Signal::Failed
     } else if failed > 0 {
         Signal::Partial
-    } else if judged < JUDGED_FROM {
+    } else if judged < JUDGED_FROM && !whole {
         Signal::Unknown
     } else if changed == 0 {
         Signal::Quiet
-    } else if changed * 5 >= judged * 4 {
+    } else if changed * touching * 5 >= judged * window * 4 {
         Signal::Noisy
-    } else if changed * 4 <= judged {
+    } else if changed * touching * 4 <= judged * window {
         Signal::Rare
     } else {
         Signal::Steady
@@ -136,6 +150,7 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
         removed,
         absent,
         signal,
+        touch,
     }
 }
 
@@ -163,19 +178,29 @@ pub fn note(tally: &Tally) -> Option<String> {
             tally.swept()
         )),
         Signal::Noisy => Some(format!(
-            "likely noise: it changed on {} of {} changes, so it doesn't single out the ones that reshape what it shows. \
+            "likely noise: it changed on {} of {} changes{}, so it doesn't single out the ones that reshape what it shows. \
              Adopt it only if every change really does; for a custom extractor, look for data that changes for unrelated reasons",
-            tally.changed, tally.judged
+            tally.changed,
+            tally.judged,
+            touched_text(tally)
+        )),
+        Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) => Some(format!(
+            "none of these {} changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
+            tally.touch.map_or(0, |touch| touch.window)
         )),
         Signal::Quiet if tally.versions > 0 => Some(format!(
             "only versions changed on these {} changes (a dependency or action bump on {} of them): nothing structural to show",
             tally.judged, tally.versions
         )),
         Signal::Quiet => Some(format!(
-            "never changed on these {} changes: nothing to show unless older or larger changes touch what it reads (--last N sweeps more)",
-            tally.judged
+            "never changed on these {} changes{}: nothing to show unless older or larger changes touch what it reads (--last N sweeps more)",
+            tally.judged,
+            touched_text(tally)
         )),
-        Signal::Rare => Some("changes only on a few changes, likely the structural ones: worth a look".to_owned()),
+        Signal::Rare => Some(format!(
+            "changes only on a few changes{}, likely the structural ones: worth a look",
+            touched_text(tally)
+        )),
         Signal::Unknown if tally.outside() > 0 => Some(format!(
             "what it describes isn't on both sides of most of these changes ({}), so it isn't judged: --last N sweeps more",
             tally.presence_text().unwrap_or_default()
@@ -184,15 +209,27 @@ pub fn note(tally: &Tally) -> Option<String> {
     }
 }
 
+/// How often changes touch a sampling projection, said after its change rate: `, sampled from the 49 of 475 that
+/// touched its files`; nothing when every change touches it.
+fn touched_text(tally: &Tally) -> String {
+    match tally.touch {
+        Some(touch) if touch.touching < touch.window => {
+            format!(", sampled from the {} of {} that touched its files", touch.touching, touch.window)
+        }
+        _ => String::new(),
+    }
+}
+
 /// Ready rows in signal order (rare, steady, unknown, partial, noisy, quiet, failed), then by
-/// how often they changed and by ID; rows that didn't run come last, as they came.
-pub fn ranked<'a>(rows: impl IntoIterator<Item = &'a Value>, cells: &[&Value]) -> Vec<(&'a Value, Option<Tally>)> {
+/// how often they changed and by ID; rows that didn't run come last, as they came. A row with `touching` sampled its
+/// changes from the `window`'s.
+pub fn ranked<'a>(rows: impl IntoIterator<Item = &'a Value>, cells: &[&Value], window: Option<usize>) -> Vec<(&'a Value, Option<Tally>)> {
     let mut ready: Vec<(&Value, Option<Tally>)> = Vec::new();
     let mut skipped = Vec::new();
     for row in rows {
         if row["status"] == "ready" {
             let id = row["projection"].as_str().unwrap_or_default();
-            ready.push((row, Some(tally(id, cells.iter().copied()))));
+            ready.push((row, Some(tally(id, cells.iter().copied(), touch(row, window)))));
         } else {
             skipped.push((row, None));
         }
@@ -206,6 +243,14 @@ pub fn ranked<'a>(rows: impl IntoIterator<Item = &'a Value>, cells: &[&Value]) -
     });
     ready.extend(skipped);
     ready
+}
+
+/// How often changes touch the projection of `row`, when it sampled its changes from the `window`'s that do.
+pub fn touch(row: &Value, window: Option<usize>) -> Option<Touch> {
+    Some(Touch {
+        touching: usize::try_from(row["touching"].as_u64()?).ok()?,
+        window: window?,
+    })
 }
 
 /// The closing advice for a ranked sweep: which projections are worth a look,

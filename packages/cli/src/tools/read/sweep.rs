@@ -92,7 +92,11 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
         }
     );
     let mut projections = Vec::new();
-    let ranked = signal::ranked(rows.iter().copied(), &cells);
+    let ranked = signal::ranked(
+        rows.iter().copied(),
+        &cells,
+        sweep["window"].as_u64().and_then(|window| usize::try_from(window).ok()),
+    );
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {

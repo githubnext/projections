@@ -17,6 +17,7 @@ import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
+import type {TextFont} from './type.js'
 
 interface StatusChange {
   status: Status
@@ -47,7 +48,7 @@ export interface GroupProps {
    * The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the
    * monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font.
    */
-  titleFont?: 'text' | 'code'
+  titleFont?: TextFont
   /**
    * The subject the group holds, as an icon before its title (`file` for files, `workload` for workloads): muted and
    * decorative, since the title names it. Give every group of a view one, or none.
@@ -185,11 +186,16 @@ export interface EntityCardProps {
   /** The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. */
   label: ReactNode
   /** The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. */
-  titleFont?: 'text' | 'code'
+  titleFont?: TextFont
   /** What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. */
   kind?: ReactNode
   /** One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). */
   subtitle?: ReactNode
+  /**
+   * The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in
+   * monospace; `text` (the default) for secondary facts in words.
+   */
+  subtitleFont?: TextFont
   /** A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). */
   aside?: ReactNode
   /** A code name shown under the label in the monospace font, usually the entity's ID. */
@@ -232,6 +238,7 @@ export function EntityCard({
   titleFont = 'text',
   kind,
   subtitle,
+  subtitleFont = 'text',
   aside,
   identifier,
   selected,
@@ -291,7 +298,11 @@ export function EntityCard({
         </span>
         {has(kind) && name}
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
-        {has(subtitle) && <span className="pk-entity-card-subtitle pk-type-meta">{subtitle}</span>}
+        {has(subtitle) && (
+          <span className="pk-entity-card-subtitle pk-type-meta" {...(subtitleFont === 'code' ? identifierAttributes : {})}>
+            {subtitle}
+          </span>
+        )}
       </button>
       {children}
       {change && (
@@ -327,12 +338,14 @@ export function RelationshipList({children, label = 'Relationships'}: {children:
 /**
  * A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
  * grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
- * change to assistive technology.
+ * change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
+ * for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
  */
 export function RelationshipItem({
   id,
   selected,
   onSelect,
+  font = 'text',
   presence = 1,
   mark,
   emphasis = 0,
@@ -342,6 +355,8 @@ export function RelationshipItem({
   id: string
   selected: boolean
   onSelect: (id: string) => void
+  /** `text` (the default) for a label in words; `code` for a label that is code, in monospace. */
+  font?: TextFont
   presence?: number
   mark?: ChangeClassification | StatusChange
   emphasis?: number
@@ -362,34 +377,12 @@ export function RelationshipItem({
       style={style}
     >
       <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
-        <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'}>{children}</span>
+        <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'} {...(font === 'code' ? identifierAttributes : {})}>
+          {children}
+        </span>
         {changeText && <span className="sr-only">, {changeText}</span>}
       </button>
     </li>
-  )
-}
-
-/**
- * Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels. For human
- * labels ("Runs on"), use `Facts` and `Fact`.
- */
-export function Fields({children}: {children: ReactNode}) {
-  return (
-    <dl className="pk-fields pk-facts" data-label-font="code">
-      {children}
-    </dl>
-  )
-}
-
-/** One row of `Fields`: the name is a code name, in the monospace font. */
-export function Field({name, children}: {name: string; children: ReactNode}) {
-  return (
-    <div className="pk-field pk-fact">
-      <dt className="pk-type-label">
-        <Identifier>{name}</Identifier>
-      </dt>
-      <dd>{children}</dd>
-    </div>
   )
 }
 

@@ -4,6 +4,7 @@ import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
+import type {TextFont} from './type.js'
 
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false
 
@@ -21,8 +22,9 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  * A value that changed: the old one struck through in a removed pill, then
  * the new one in an added pill, stacked (the default) or on one line with an
  * arrow. Assistive technology reads "was …, now …". A missing side shows
- * only the other pill. `code` marks the values as identifiers (a type, a
- * version), in the monospace font. `variant="text"` draws the same change as
+ * only the other pill. `font="code"` marks the values as code (a type, a
+ * version, a path, an expression), in the monospace font; the UI font is the
+ * default, for values in words. `variant="text"` draws the same change as
  * text, with no pills: the old value struck through in the removed hue, an
  * arrow, then the new one in the added hue (always on one line); use it in
  * key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
@@ -32,6 +34,7 @@ export function ValueChange({
   before,
   after,
   layout = 'stacked',
+  font,
   code = false,
   variant = 'pills',
   className,
@@ -39,13 +42,16 @@ export function ValueChange({
   before?: ReactNode
   after?: ReactNode
   layout?: 'stacked' | 'inline'
+  /** `text` (the default) for values in words; `code` for code (a type, a version, a path), in the monospace font. */
+  font?: TextFont
+  /** The older spelling of `font="code"`, kept for renderers written before `font`. */
   code?: boolean
   /** `pills` (the default): each side in its own pill; `text`: plain text in the change hues. */
   variant?: 'pills' | 'text'
   className?: string
 }) {
   const has = present
-  const label = code ? identifierAttributes : {}
+  const label = (font ?? (code ? 'code' : 'text')) === 'code' ? identifierAttributes : {}
   const pane = useHeldPane()
   if (pane && variant === 'pills') {
     const shown = paneValue(before, after, pane)

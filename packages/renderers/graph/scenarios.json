@@ -26,6 +26,29 @@
       }
     },
     {
+      "id": "cycles",
+      "title": "Cycles and self-loops",
+      "description": "Sessions and auth call each other and the scheduler calls itself in both revisions; the store starts notifying the gateway, closing a cycle through every layer, and replicating to itself.",
+      "renderer": "graph",
+      "before": "fixtures/cycles-before.json",
+      "after": "fixtures/cycles-after.json"
+    },
+    {
+      "id": "two-cycle",
+      "title": "A two-card cycle",
+      "description": "A module the namespace registers starts loading the namespace: the only two cards close a cycle.",
+      "renderer": "graph",
+      "before": "fixtures/two-cycle-before.json",
+      "after": "fixtures/two-cycle-after.json"
+    },
+    {
+      "id": "two-cycle-snapshot",
+      "title": "A two-card cycle, one revision",
+      "description": "A namespace and the module it registers, which loads it back.",
+      "renderer": "graph",
+      "extraction": "fixtures/two-cycle-after.json"
+    },
+    {
       "id": "mass-removal",
       "title": "Reporting retired, 16 reports with it",
       "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed, which opens in place. An analytics service arrives.",
@@ -1806,6 +1829,14 @@
       }
     },
     {
+      "renderer": "architecture",
+      "id": "aspire-ordering",
+      "title": "Aspire: ordering joins the app model",
+      "description": "What aspire-app-model reads from a synthetic shop's AppHost: an ordering API and worker arrive with their own database and a RabbitMQ broker, which helper extension methods reference and wait for; the catalog now waits for a migrations container to complete, the basket waits for the cache, and an Azure Container Apps environment is added only when publishing. Every resource sits inside the AppHost's boundary.",
+      "before": "fixtures/aspire-before.json",
+      "after": "fixtures/aspire-after.json"
+    },
+    {
       "renderer": "infrastructure",
       "id": "terraform-database-replacement",
       "title": "Terraform: the database is replaced",
@@ -1890,6 +1921,14 @@
       "renderer": "dependencies",
       "before": "fixtures/nuget-library-before.json",
       "after": "fixtures/nuget-library-after.json"
+    },
+    {
+      "id": "nuget-project-references",
+      "title": "NuGet project references to a patched package",
+      "description": "A host with three target frameworks, below its project card, whose project references (its commands, security and core libraries, one referencing the next) end in the core's native package, which gets a patch upgrade in each. Nothing the frameworks declare reaches the references, so every one shows: the graph is wider and taller than its changes, which a diff opens on.",
+      "renderer": "dependencies",
+      "before": "fixtures/nuget-references-before.json",
+      "after": "fixtures/nuget-references-after.json"
     },
     {
       "id": "python-uv-workspace",

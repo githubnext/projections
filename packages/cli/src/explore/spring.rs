@@ -65,7 +65,7 @@ pub(super) fn excluded(extractor: &str, root: &Path, files: &[String], matched: 
 /// Whether the project in the repository at `root`, whose files are `files`
 /// (relative to it), uses Spring Boot: one of the `matched` application classes
 /// is a Spring Boot application, or a build file applies or depends on it.
-fn uses_spring_boot(root: &Path, files: &[String], matched: &[(&str, &String)]) -> bool {
+pub(super) fn uses_spring_boot(root: &Path, files: &[String], matched: &[(&str, &String)]) -> bool {
     let project = crate::project::directory(root);
     if matched.iter().any(|(_, file)| annotated(&project, file)) {
         return true;

@@ -201,3 +201,46 @@ pub(super) fn bookmark_change(root: &Path, highlights: &[Highlight]) -> Result<(
     };
     Ok((change, bookmarked))
 }
+
+/// Why Git ignores the bookmarks file, when it does (an untracked file a `.gitignore` rule matches, such as `.*`): the
+/// rule, what that means and how to fix it. Then the file isn't committed, and `bookmark list`, `bookmark run` and
+/// `view show`, which read the working tree through Git, don't find its bookmarks.
+pub fn ignored(runner: &crate::runtime::Runner, root: &Path) -> Option<String> {
+    let path = crate::project::path(BOOKMARKS);
+    // `<source>:<line>:<pattern>\t<path>`; a tracked file isn't ignored, and a `!` pattern is the one that unignores it.
+    let matched = runner.git_text(root, &["check-ignore", "-v", "--", &path]).ok()?;
+    ignored_by(&matched, &path)
+}
+
+/// Warns once on stderr, whatever the output, when the bookmarks file adopt's `result` writes (or would) is ignored
+/// ([`ignored`]); and, for `--json` (`json`), the warning for its notes too.
+pub fn warn_if_ignored(runner: &crate::runtime::Runner, root: &Path, result: &Value, json: bool) -> Option<String> {
+    let path = crate::project::path(BOOKMARKS);
+    let writes = result["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|file| file["path"] == path.as_str());
+    let ignored = writes.then(|| ignored(runner, root)).flatten()?;
+    eprintln!("projections: warning: {ignored}");
+    json.then_some(ignored)
+}
+
+/// What [`ignored`] says, given what `git check-ignore -v` said about the bookmarks file at `path`.
+pub(super) fn ignored_by(matched: &str, path: &str) -> Option<String> {
+    let (rule, _) = matched.split_once('\t')?;
+    let mut parts = rule.splitn(3, ':');
+    let (source, line, pattern) = (parts.next()?, parts.next()?, parts.next()?);
+    // A `.gitignore`'s patterns are relative to its directory; other sources' to the repository's root.
+    let directory = source
+        .strip_suffix(".gitignore")
+        .filter(|directory| directory.is_empty() || directory.ends_with('/'))
+        .unwrap_or_default();
+    let negated = path.strip_prefix(directory).unwrap_or(path);
+    (!pattern.starts_with('!')).then(|| {
+        format!(
+            "{source}:{line} (`{pattern}`) ignores {path}, so Git won't commit it and `projections bookmark list`, `bookmark run` and `view show` won't find its bookmarks. \
+             Add `!{negated}` to {source}, or commit it with `git add -f {path}`"
+        )
+    })
+}

@@ -19,12 +19,13 @@ use std::{
 };
 
 pub use crate::skill::authoring_guide;
-#[cfg(test)]
-use package::checkout_for;
 pub use package::{
-    CHECKOUT_TARBALL, PackageSource, RENDERER_PACKAGE, RENDERER_PACKAGES_VARIABLE, file_specifier, packages_directory_set, release_tarball,
-    renderer_package_version, sdk_source, source_checkout, unreleased_sdk, version_mismatch,
+    CHECKOUT_TARBALL, PackageSource, RENDERER_PACKAGE, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, file_specifier,
+    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version, sdk_source,
+    source_checkout, unreleased_sdk, version_mismatch,
 };
+#[cfg(test)]
+use package::{checkout_for, local_tarball};
 use parts::Draft;
 
 mod package;
@@ -211,7 +212,7 @@ fn fill(template: &str, values: &[(&str, &str)]) -> String {
 
 /// Creates `relative` under `root` (and its parents), refusing symlinked
 /// directories and existing files.
-pub(crate) fn create(root: &Path, relative: &str, contents: &str) -> Result<()> {
+pub(crate) fn create(root: &Path, relative: &str, contents: impl AsRef<[u8]>) -> Result<()> {
     let mut path = root.to_path_buf();
     let parts: Vec<_> = relative.split('/').collect();
     for part in &parts[..parts.len() - 1] {
@@ -234,7 +235,7 @@ pub(crate) fn create(root: &Path, relative: &str, contents: &str) -> Result<()> 
         .create_new(true)
         .open(&path)
         .with_context(|| format!("Cannot create {relative}"))?
-        .write_all(contents.as_bytes())?;
+        .write_all(contents.as_ref())?;
     Ok(())
 }
 
@@ -325,6 +326,7 @@ pub fn init(options: Options) -> Result<Report> {
         values: &values,
         definition,
         files: Vec::new(),
+        copies: Vec::new(),
     };
     if let Some(extractor) = options.extractor.or_else(|| (!existing).then_some(Extractor::Starter(None))) {
         draft.extractor(extractor)?;
@@ -338,13 +340,16 @@ pub fn init(options: Options) -> Result<Report> {
     if options.comparator {
         draft.comparator();
     }
-    let Draft { definition, files, .. } = draft;
+    let Draft {
+        definition, files, copies, ..
+    } = draft;
 
     artifact::validate_definition(&definition).context("The scaffolded definition is invalid")?;
 
     let conflicts: Vec<&str> = files
         .iter()
         .map(|(path, _)| path.as_str())
+        .chain(copies.iter().map(|(path, _)| path.as_str()))
         .chain(report.renderer.as_deref())
         .filter(|path| exists(root, path))
         .collect();
@@ -356,6 +361,11 @@ pub fn init(options: Options) -> Result<Report> {
     }
     for (path, contents) in &files {
         create(root, path, contents)?;
+        report.created.push(path.clone());
+    }
+    for (path, source) in &copies {
+        let contents = fs::read(source).with_context(|| format!("Cannot read {}", source.display()))?;
+        create(root, path, &contents)?;
         report.created.push(path.clone());
     }
     // An existing definition keeps its indentation and field order.

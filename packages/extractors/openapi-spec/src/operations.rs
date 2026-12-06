@@ -2,11 +2,11 @@
 //! OpenAPI 3.1 webhook) whose signature reads like a function's: its
 //! operationId, parameters and request body, then its responses.
 //!
-//! `listPets(query limit?: integer($int32) = 20) → 200: Pet[], default: Error`
+//! `listPets(query limit?: integer = 20) → 200: Pet[], default: Error`
 
 use crate::document::Document;
-use crate::messages::{body, parameter_text, parameters, responses};
-use crate::{evidence, id_part, security};
+use crate::messages::{body, located_text, parameters, responses};
+use crate::{attributes, evidence, id_part, security};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -96,8 +96,11 @@ pub fn operations(document: &Document, source: &str) -> Vec<Value> {
 }
 
 fn entity(document: &Document, operation: &Operation, id: String, source: &str) -> Value {
+    document.take_details();
+    let signature = signature(document, operation);
+    let details = document.take_details();
     let mut data = json!({
-        "signature": signature(document, operation),
+        "signature": signature,
         "method": operation.method.to_uppercase(),
     });
     data[if operation.webhook { "webhook" } else { "path" }] = json!(operation.key);
@@ -111,9 +114,17 @@ fn entity(document: &Document, operation: &Operation, id: String, source: &str) 
     {
         data["tags"] = tags.clone();
     }
-    if let Some(requirements) = security::requirements(document, operation.operation) {
-        data["security"] = json!(requirements);
-    }
+    let security = security::requirements(document, operation.operation).map(|alternatives| {
+        if alternatives.is_empty() {
+            "none".to_owned()
+        } else {
+            alternatives.join(" | ")
+        }
+    });
+    attributes::set(
+        &mut data,
+        attributes::attributes(security, document.extensions(operation.operation), details),
+    );
     json!({
         "id": id,
         "kind": if operation.webhook { "webhook" } else { "operation" },
@@ -124,7 +135,8 @@ fn entity(document: &Document, operation: &Operation, id: String, source: &str) 
     })
 }
 
-/// `deprecated listPets(path petId: string, body: Pet) → 200: Pet, 404: Error`.
+/// `deprecated listPets(path petId: string, body: Pet, limit) → 200: Pet, 404: NotFound`: shared parameters,
+/// request bodies and responses by their names.
 fn signature(document: &Document, operation: &Operation) -> String {
     let mut text = String::new();
     if operation.operation.get("deprecated") == Some(&Value::Bool(true)) {
@@ -132,11 +144,7 @@ fn signature(document: &Document, operation: &Operation) -> String {
     }
     text.push_str(operation.operation_id().unwrap_or_default());
     let parameters = parameters(document, operation);
-    let mut inputs: Vec<String> = parameters
-        .others
-        .iter()
-        .map(|(location, name, parameter)| parameter_text(document, location, name, parameter))
-        .collect();
+    let mut inputs: Vec<String> = parameters.others.iter().map(|located| located_text(document, located)).collect();
     inputs.extend(body(document, operation, &parameters));
     text.push_str(&format!("({})", inputs.join(", ")));
     let responses = responses(document, operation);

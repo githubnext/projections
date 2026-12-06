@@ -78,7 +78,7 @@ export const craftChecks: Pick<Checks, 'touching' | 'repeated-headers' | 'status
       for (const {card, status} of report.bands) {
         found.push({
           key: `${where}|${unitName(card)}`,
-          line: `${where}, ${card} shows its change status (${status}) as loose text at its foot: draw it as a footer band across the card's bottom (the kit's \`EntityCard\` with \`change\` does)`,
+          line: `${where}, ${card} shows its change status (${status}) outside the kit's status band: draw it as a footer band across the card's bottom (the kit's \`EntityCard\` with \`change\`, or \`ChangeFooter\`), or in a row's status cell (\`ChangeStatus\`)`,
         })
       }
     }

@@ -12,6 +12,7 @@ import {dashChecks} from './dashes.js'
 import {edgeChecks} from './edges.js'
 import {labelChecks} from './labels.js'
 import {craftChecks} from './craft.js'
+import {surfaceChecks} from './surfaces.js'
 import {textChecks} from './text.js'
 import {sharingPresentations} from './presentations.js'
 
@@ -32,6 +33,7 @@ const run: Checks = {
   ...labelChecks,
   ...textChecks,
   ...craftChecks,
+  ...surfaceChecks,
 }
 
 /**

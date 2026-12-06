@@ -1527,6 +1527,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-aspire-app-model"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+ "projections-comparator-default",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-azure-what-if"
 version = "0.3.4"
 dependencies = [
@@ -1562,6 +1573,7 @@ name = "projections-extractor-catalog"
 version = "0.3.4"
 dependencies = [
  "anyhow",
+ "projections-extractor-aspire-app-model",
  "projections-extractor-azure-what-if",
  "projections-extractor-bundler-dependencies",
  "projections-extractor-cargo-dependencies",
@@ -1575,6 +1587,7 @@ dependencies = [
  "projections-extractor-github-agentic-workflows",
  "projections-extractor-go-dependencies",
  "projections-extractor-go-public-api",
+ "projections-extractor-jpa-schema",
  "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
@@ -1721,6 +1734,16 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-jpa-schema"
+version = "0.3.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

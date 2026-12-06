@@ -1,7 +1,27 @@
-import {changeMark, describeChange, arrowHeadStyle, edgePaint, isChanged, isMassFold} from '@githubnext/projections-renderer-kit'
+import {
+  arrowHeadStyle,
+  changeMark,
+  crossedCards,
+  describeChange,
+  edgePaint,
+  isChanged,
+  isMassFold,
+  routeMark,
+  type RouteObstacle,
+} from '@githubnext/projections-renderer-kit'
 import {useSelectControl, type RendererProps} from '@githubnext/projections-renderer-kit/react'
-import type {FrameLink} from './frame.js'
-import {linkHead, linkPath} from './link-geometry.js'
+import type {FrameLink, SchemaFrame} from './frame.js'
+import {linkHead, linkPath, linkRoute} from './link-geometry.js'
+
+/** The tables each link's route passes through, by link key (the kit's `crossedCards`): shown tables but its own two. */
+export function linkCrossings(frame: Pick<SchemaFrame, 'tables' | 'links'>): Map<string, string[]> {
+  const tables: RouteObstacle[] = frame.tables
+    .filter(table => table.opacity > 0.5)
+    .map(({change, box}) => ({id: change.id, x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height}))
+  return new Map(
+    frame.links.map(link => [link.key, link.points.length ? crossedCards(linkRoute(link), tables, [link.dependent, link.principal]) : []]),
+  )
+}
 
 /** A link's stroke: the accent when it or an end is selected, else its change emphasis. */
 function linkPaint(link: FrameLink, props: RendererProps) {
@@ -36,12 +56,15 @@ export function Link({
   name,
   focusable,
   diff,
+  crosses,
 }: {
   link: FrameLink
   props: RendererProps
   name: string
   focusable: boolean
   diff: boolean
+  /** The tables its route passes through (the kit's `crossedCards`), for its route's marker. */
+  crosses: readonly string[]
 }) {
   const selectControl = useSelectControl()
   const own = props.selectedId === link.relationship
@@ -63,6 +86,7 @@ export function Link({
       data-from={link.dependent}
       data-to={link.principal}
       data-sides={link.sides.join('/')}
+      {...routeMark(crosses)}
       {...(diff ? changeMark(link.status) : {})}
     >
       <path

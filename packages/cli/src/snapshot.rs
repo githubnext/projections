@@ -32,6 +32,7 @@ use crate::headless::{self, Host};
 use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
+mod height;
 mod hugging;
 mod page;
 mod recording;
@@ -82,8 +83,9 @@ pub struct Request {
     pub fit_width: bool,
     /// Device pixels per CSS pixel.
     pub scale: f64,
-    /// Lets a card frame whose content asks for more than `height` grow to it, at most the tallest snapshot
-    /// (`hugging::tallest`); otherwise `height` is the most the image is, and a notice says when it cuts the content off.
+    /// Lets a card frame whose content asks for more than `height`, or runs into its top or bottom, grow to it, at most
+    /// the tallest snapshot (`hugging::tallest`, `height::lengthen`); otherwise `height` is the most the image is, and a
+    /// notice or warning says when it cuts the content off.
     pub grow: bool,
     pub browser: PathBuf,
     pub transport: Transport,
@@ -231,7 +233,7 @@ pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<S
     Ok(Snapshot {
         png,
         notices,
-        warnings: narrowed.into_iter().collect(),
+        warnings: narrowed,
     })
 }
 
@@ -325,7 +327,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         height: request.height,
         scale: request.scale,
         zoom: 1.0,
-        projection: width::projection(&request.document),
+        projection: hugging::projection(&request.document),
         hug: false,
         grow: request.grow,
         fit_width: request.fit_width,
@@ -381,19 +383,16 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     Ok(())
 }
 
-/// The page's snapshot state: `ready`, `failed` (with its message) or empty.
+/// The page's snapshot state: `ready`, `failed` (with its message) or empty, which it also is while the page can't say
+/// yet (see `page::probe`).
 fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<(String, String)> {
-    let result = browser.call(
-        "Runtime.evaluate",
-        json!({
-            "expression": "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
-            "returnByValue": true,
-        }),
-        Some(session),
+    let text = page::probe(
+        browser,
+        session,
+        "JSON.stringify([document.documentElement.dataset.projectionsSnapshot ?? '', document.documentElement.dataset.projectionsSnapshotError ?? ''])",
         deadline,
     )?;
-    let text = result["result"]["value"].as_str().unwrap_or("[\"\",\"\"]");
-    let value: Value = serde_json::from_str(text).unwrap_or(json!(["", ""]));
+    let value: Value = text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(json!(["", ""]));
     Ok((
         value[0].as_str().unwrap_or_default().to_owned(),
         value[1].as_str().unwrap_or_default().to_owned(),
@@ -474,21 +473,29 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
 }
 
 /// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
-/// for (`hugging::fit`), and captured again as wide as its content when that was cut off and the request lets it
-/// (`width::fit`): the PNG, whether two consecutive captures matched, a notice when the image cuts the content's height
-/// off, and a warning when it draws the content too small to read or cuts it off at its width.
+/// for (`hugging::fit`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
+/// captured again as wide as its content when that was cut off and the request lets it (`width::fit`): the PNG, whether
+/// two consecutive captures matched, a notice when the image cuts the content's height off, and warnings when it draws
+/// the content too small to read or cuts it off at its width, top or bottom.
 #[allow(clippy::type_complexity)]
-fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Option<String>)> {
+fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Vec<String>)> {
     let height = options.height;
     let first = capture_card(browser, session, options)?;
-    let ((png, settled, cropped), warning) = width::fit(browser, session, options, height, first, capture_card)?;
-    Ok((png, settled, cropped, warning))
+    let ((png, settled, cropped, cut), warning) = width::fit(browser, session, options, height, first, capture_card)?;
+    Ok((png, settled, cropped, warning.into_iter().chain(cut).collect()))
+}
+
+/// Captures a hugging card (`capture_hugging`), again as tall as its content when that ran into its top or bottom
+/// (`height::capture`).
+#[allow(clippy::type_complexity)]
+fn capture_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Option<String>)> {
+    height::capture(browser, session, options, capture_hugging)
 }
 
 /// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
 /// for (`hugging::fit`): the PNG, whether two consecutive captures matched, and a notice when the image cuts the
 /// content's height off, suggesting `--focus changes` only where it opens on something else (`hugging::focusable`).
-fn capture_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
+fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
     navigate(browser, session, &options.url, deadline)?;
     wait_ready(browser, session, options, deadline)?;

@@ -1,11 +1,14 @@
 //! The parts `init` adds to a projection's definition, each with the files it
 //! scaffolds: an extractor, a renderer and a comparator.
 
-use super::{COMPARATOR, COMPARATOR_TESTS, Extractor, RENDERER, Renderer, Report, detect_language, fill, package::renderer_manifest};
+use super::{
+    COMPARATOR, COMPARATOR_TESTS, Extractor, RENDERER, Renderer, Report, detect_language, fill,
+    package::{VENDOR_DIRECTORY, renderer_manifest},
+};
 use crate::extractors;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The projection one `init` run is building: its definition so far and the
 /// files its parts need.
@@ -24,6 +27,8 @@ pub(super) struct Draft<'a> {
     pub definition: Value,
     /// Files to create, relative to the repository root.
     pub files: Vec<(String, String)>,
+    /// Files to copy, from the path given to one relative to the repository root.
+    pub copies: Vec<(String, PathBuf)>,
 }
 
 impl Draft<'_> {
@@ -80,10 +85,11 @@ impl Draft<'_> {
         for (key, value) in template.as_object().context("Invalid extractor template")? {
             if key == "execution" {
                 merge_execution(&mut self.definition["execution"], value);
-            } else if key != "id" && key != "title" && (key != "renderer" || !self.existing) {
+            } else if key != "id" && key != "title" && key != "presentation" && (key != "renderer" || !self.existing) {
                 self.definition[key] = value.clone();
             }
         }
+        replace_version_attributes(&mut self.definition, &template);
         Ok(())
     }
 
@@ -105,8 +111,17 @@ impl Draft<'_> {
         for (relative, template) in RENDERER {
             let contents = fill(template, self.values);
             let contents = if *relative == "package.json" {
-                let directory = self.root.canonicalize()?.join(&package);
-                renderer_manifest(&contents, checkout, &directory, report)?
+                let root = self.root.canonicalize()?;
+                let (manifest, vendor) = renderer_manifest(&contents, checkout, &root, &root.join(&package), report)?;
+                if let Some(tarball) = vendor {
+                    let file = tarball
+                        .file_name()
+                        .context("A tarball has a file name")?
+                        .to_string_lossy()
+                        .into_owned();
+                    self.copies.push((format!("{package}/{VENDOR_DIRECTORY}/{file}"), tarball));
+                }
+                manifest
             } else {
                 contents
             };
@@ -131,6 +146,22 @@ impl Draft<'_> {
             fill(COMPARATOR_TESTS, self.values),
         ));
         self.definition["comparator"] = json!(self.declared(&file));
+    }
+}
+
+/// A built-in extractor's `presentation.versionAttributes` in place of the definition's, which described another
+/// extractor's data; the definition's other presentation settings stay.
+fn replace_version_attributes(definition: &mut Value, template: &Value) {
+    if let Some(presentation) = definition.get_mut("presentation").and_then(Value::as_object_mut) {
+        presentation.remove("versionAttributes");
+        if presentation.is_empty()
+            && let Some(fields) = definition.as_object_mut()
+        {
+            fields.remove("presentation");
+        }
+    }
+    if let Some(attributes) = template["presentation"].get("versionAttributes") {
+        definition["presentation"]["versionAttributes"] = attributes.clone();
     }
 }
 

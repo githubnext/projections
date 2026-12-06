@@ -203,8 +203,17 @@ export const PresentationSettingsSchema = define(
         }),
       ),
       kinds: Type.Optional(KindsSchema),
+      versionAttributes: Type.Optional(
+        Type.Array(Type.String({minLength: 1, maxLength: 64}), {
+          minItems: 1,
+          maxItems: 16,
+          uniqueItems: true,
+          description:
+            'The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it.',
+        }),
+      ),
     },
-    {description: 'Initial host and renderer settings for viewers. Viewers can still change them.'},
+    {description: 'Initial host and renderer settings for viewers, and how a sweep ranks the projection. Viewers can still change them.'},
   ),
 )
 

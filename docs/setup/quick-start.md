@@ -68,7 +68,12 @@ projections explore --sweep
 
 The sweep reports how often each projection changed across those pull requests
 and distinguishes noisy ones (changing on nearly every pull request) from
-structural ones (showing up only when a change reshapes something). Pass
+structural ones (showing up only when a change reshapes something). Dependency
+bumps count for less: a pull request from Renovate, Dependabot or a release bot
+counts a quarter as much. In the built-in dependency and GitHub Actions
+projections, whose definitions name their version attributes, a change that only
+moves versions, transitive lockfile entries included, doesn't count. Neither
+changes what a projection extracts or draws, only how the sweep ranks it. Pass
 `--json` if you want structured output for scripts or tools.
 
 A monorepo can hold dozens of projects. Where a projection can show them all in
@@ -110,7 +115,10 @@ bookmarks the pull requests where it showed the most change, so your team can
 revisit them later with `projections bookmark run`. It skips any change too
 large to read, such as one that changed more than 200 items, bookmarks the next
 one instead, and says which it skipped and why. It never overwrites existing
-files, and you can commit the definitions whenever you're ready.
+files, and you can commit the definitions whenever you're ready. If your
+`.gitignore` ignores `.projections-bookmarks.json` (a rule such as `.*`), adopt
+and `projections doctor` say which rule does: add `!.projections-bookmarks.json`
+to it, or commit the file with `git add -f`, so the bookmarks are found.
 
 To find those pull requests, `adopt` reuses what the latest
 `projections explore --sweep` found, as long as it swept the same changes with

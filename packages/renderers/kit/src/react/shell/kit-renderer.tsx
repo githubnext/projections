@@ -43,6 +43,7 @@ import {useScopeView} from './scope.js'
 import {useHostFilter, useOpeningReveal} from './focus.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
+import {uncheckedSurfacesAttribute} from '../../surfaces.js'
 
 const ignoreSelect = () => undefined
 
@@ -270,6 +271,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       data-scope={scope ? 'changes' : undefined}
       data-reduced-motion={renderer.environment?.reducedMotion ? 'true' : undefined}
       data-selectable={selectable ? undefined : 'false'}
+      {...(options.uncheckedSurfaces ? {[uncheckedSurfacesAttribute]: JSON.stringify(options.uncheckedSurfaces)} : {})}
       onKeyDown={onKeyDown}
     >
       <StageInsetTop value={stageInsetTop}>

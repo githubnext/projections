@@ -365,3 +365,28 @@ test("a field naming icons picks each card's icon; an unknown name draws none an
     },
   ])
 })
+
+test('a relationship kind never takes a change hue, whatever slot its name hashes to', async () => {
+  // `references` and `parent` hash to change-hued slots (13 and 11); `waits-for` to a calm one.
+  const kinds = ['references', 'waits-for', 'parent']
+  const graph = extraction(
+    [entity('api', 'project'), entity('db', 'database'), entity('server', 'database-server')],
+    [link('api', 'db', 'references'), link('api', 'db', 'waits-for'), link('db', 'server', 'parent')],
+  )
+  const facts = cardFacts(comparisonModel(graph, graph, await engine.compare(graph, graph)), {
+    badges: 'none',
+    colorBy: 'none',
+    kinds,
+    colorMode: 'light',
+  })
+  const slots = graph.relationships.map(relationship => Number(/chart-(\d+)/u.exec(facts.relationshipColor(relationship))?.[1]))
+  assert.ok(
+    slots.every(slot => slot >= 1 && slot <= 8),
+    `${slots}`,
+  )
+  assert.equal(new Set(slots).size, kinds.length)
+  assert.deepEqual(
+    facts.legend.items.map(item => item.token),
+    slots.map(slot => `chart-${slot}`),
+  )
+})

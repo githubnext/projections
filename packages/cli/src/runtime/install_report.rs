@@ -63,7 +63,7 @@ pub fn install_notices(failures: &[InstallFailure]) -> Vec<String> {
     let mut groups: Vec<(&InstallFailure, Vec<&str>)> = Vec::new();
     for failure in failures {
         let same = |other: &&InstallFailure| {
-            other.unavailable == failure.unavailable && other.failure == failure.failure && other.said == failure.said
+            other.unavailable == failure.unavailable && other.failure == failure.failure && other.said.first() == failure.said.first()
         };
         match groups.iter_mut().find(|(first, _)| same(first)) {
             Some((_, commits)) if !commits.contains(&failure.commit.as_str()) => commits.push(&failure.commit),
@@ -96,7 +96,9 @@ pub fn install_notices(failures: &[InstallFailure]) -> Vec<String> {
                     let logs: Vec<String> = failures
                         .iter()
                         .filter(|other| {
-                            commits.contains(&other.commit.as_str()) && other.failure == failure.failure && other.said == failure.said
+                            commits.contains(&other.commit.as_str())
+                                && other.failure == failure.failure
+                                && other.said.first() == failure.said.first()
                         })
                         .filter_map(|other| other.log.as_ref().map(|log| log.display().to_string()))
                         .collect::<std::collections::BTreeSet<_>>()

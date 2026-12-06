@@ -2321,7 +2321,7 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
     commit_at(root, now - month - 3600, "Start");
     // The oldest change in the window leaves it seconds after the sweep: a window resolved again would hold one fewer
     // change, and spread its picks differently.
-    commit_at(root, now - month + 12, "Leaving");
+    commit_at(root, now - month + 20, "Leaving");
     for (index, model) in ["B", "C", "D", "E", "F"].iter().enumerate() {
         commit_at(root, now - 3600 * (5 - index as u64), model);
     }
@@ -2351,7 +2351,7 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
     assert!(window.contains("Swept 3 changes spread across the 6 since 20"), "{window}");
     assert!(window.contains("Z (--since 30d)"), "{window}");
     std::thread::sleep(std::time::Duration::from_secs(
-        (now + 14).saturating_sub(
+        (now + 22).saturating_sub(
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()

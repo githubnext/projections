@@ -274,9 +274,10 @@ Custom SVG renderers—such as the dependency injection renderer—reuse it to m
 graph cards directly, passing `fill: false` when child parts tint their own
 slices. Cards that display internal changes (old/new values or changed fields)
 and cards marked `pk-holds-changes` stay visually neutral—no fill, neutral
-border and band, muted status—so change colors never nest. Boundaries containing
-changed cards or links stay neutral in the same way
-(`boundariesHoldingChanges`).
+border and band—so change colors never nest. Their status words keep their
+change's hue: they say what happened to the card, beside what changed in it
+rather than around it. Boundaries containing changed cards or links stay neutral
+in the same way (`boundariesHoldingChanges`).
 
 **Edge routing.** Across every graph view (graph, DAG, architecture,
 infrastructure, dependencies) as well as dependency injection arrows and

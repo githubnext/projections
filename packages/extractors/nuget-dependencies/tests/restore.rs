@@ -352,3 +352,87 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
         "Skipped docs/Sample/Sample.csproj (NU1801: Unable to load the service index for source https://pkgs.example.test/org/_packaging/docs/nuget/v3/index.json.): a package feed it restores from couldn't be reached or refused access."
     );
 }
+
+/// A trusted context whose `dotnet restore` restores `App.csproj` and fails the others as projects that need
+/// properties their build passes do.
+fn build_properties(root: &Path) -> Context {
+    testing::trusted(root, definition(json!({}))).with_tools(|call| {
+        let stdout = match call.argv[1].as_str() {
+            "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+            "restore" => {
+                let output = call
+                    .argv
+                    .iter()
+                    .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                    .unwrap();
+                let project = Path::new(&call.argv[2]).file_name().unwrap().to_str().unwrap();
+                let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS)?)?;
+                match project {
+                    // Its package's version is `$(UNSET)`, which only its build sets.
+                    "Versioned.csproj" => {
+                        return Err(Failure {
+                            message: "dotnet exited with exit status: 1".into(),
+                            stdout: format!(
+                                "{0} : error NU1015: The following PackageReference item(s) do not have a version specified: Example.Client\n",
+                                call.argv[2]
+                            )
+                            .into_bytes(),
+                            stderr: Vec::new(),
+                        }
+                        .into());
+                    }
+                    // It imports the .NET SDK only when its build sets a property, so there is nothing to restore.
+                    "Conditional.csproj" => {
+                        return Ok(Output {
+                            stdout: String::new(),
+                            stderr: String::new(),
+                        });
+                    }
+                    "Logged.csproj" => {
+                        assets["logs"] = json!([{"code": "NU1101", "level": "Error", "message": "Unable to find package Example.Missing."}]);
+                    }
+                    _ => {}
+                }
+                fs::create_dir_all(output)?;
+                fs::write(Path::new(output).join("project.assets.json"), assets.to_string())?;
+                String::new()
+            }
+            other => panic!("Unexpected dotnet {other}"),
+        };
+        Ok(Output {
+            stdout,
+            stderr: String::new(),
+        })
+    })
+}
+
+#[test]
+fn a_project_that_fails_to_restore_on_its_own_is_skipped_with_a_limitation() {
+    let fixture = Fixture::new("properties");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put(
+        "src/Versioned/Versioned.csproj",
+        "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><PackageReference Include=\"Example.Client\" Version=\"$(UNSET)\" /></ItemGroup></Project>",
+    );
+    fixture.put(
+        "src/Conditional/Conditional.csproj",
+        "<Project><Import Project=\"Sdk.props\" Sdk=\"Microsoft.NET.Sdk\" Condition=\"'$(SDKToUse)' != ''\" /></Project>",
+    );
+    fixture.put("src/Logged/Logged.csproj", "<Project />");
+    let extraction = collect(&build_properties(&fixture.0)).unwrap();
+    assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
+    assert_eq!(
+        extraction["metadata"]["limitations"].as_array().unwrap()[2..],
+        [
+            "Skipped src/Conditional/Conditional.csproj: restoring it wrote no assets, as for a project that imports the .NET SDK only when its build sets a property.",
+            "Skipped src/Logged/Logged.csproj (NU1101: Unable to find package Example.Missing.): restoring it failed.",
+            "Skipped src/Versioned/Versioned.csproj (NU1015: The following PackageReference item(s) do not have a version specified: Example.Client): restoring it failed.",
+        ]
+    );
+    // With nothing left to restore, the extraction fails rather than showing an empty graph.
+    let none = Fixture::new("properties-only");
+    none.put("src/Versioned/Versioned.csproj", "<Project />");
+    let error = format!("{:#}", collect(&build_properties(&none.0)).unwrap_err());
+    assert!(error.contains("No project could be restored"), "{error}");
+    assert!(error.contains("Skipped src/Versioned/Versioned.csproj (NU1015: "), "{error}");
+}

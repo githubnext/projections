@@ -13,6 +13,7 @@ which scenarios were added, removed, or redrawn.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`gallery`](../renderers/gallery.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/scenarios.json`
 
 <!-- end generated: facts -->

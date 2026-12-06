@@ -75,7 +75,7 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-jobs'), '["./release-approval"]')
   // dist skips a publish job for a prerelease without it, and would announce the prerelease unapproved.
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
-  assert.equal(setting(toml, 'post-announce-jobs'), '["./publish-schemas", "./publish-npm", "./move-major-tag"]')
+  assert.equal(setting(toml, 'post-announce-jobs'), '["./schemas-pages", "./publish-schemas", "./publish-npm", "./move-major-tag"]')
 })
 
 test('the generated workflow pins every action and announces only after every proof passes', async () => {
@@ -84,7 +84,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|publish-schemas|publish-npm|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -101,8 +101,10 @@ test('the generated workflow pins every action and announces only after every pr
   // dist attests the CLI archives as it builds them, so its build jobs' token is read-only.
   assert.deepEqual(release.jobs['build-local-artifacts'].permissions, {attestations: 'write', contents: 'read', 'id-token': 'write'})
   // The JSON Schemas and the npm package are published only once the release is announced. The npm job dispatches
-  // publish-npm.yml at the release's tag, so npm's trusted publishing sees that workflow rather than release.yml.
+  // publish-npm.yml at the release's tag, so npm's trusted publishing sees that workflow rather than release.yml, and
+  // the schemas site dispatches schemas-pages.yml on the default branch, the only one the github-pages environment allows.
   for (const [job, permissions] of [
+    ['custom-schemas-pages', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write', pages: 'write'}],
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
   ]) {

@@ -222,10 +222,11 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
-test('stable-layout takes a view scrolled to a change below the fold as a scroll, and still finds what moved', async () => {
+test('stable-layout takes a view scrolled to a change below the fold as a scroll, and still finds what moved or shifted', async () => {
   // With highlighting the diff opens scrolled to its change, so every item sits 3639 px higher; one item also moves.
   let highlighted = false
   let moving = false
+  let scrolls = true
   const items = ['a', 'b', 'c']
   const sample = (key, index) => ({
     key,
@@ -247,6 +248,8 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
     async measure(call) {
       if (call === 'samples') return items.map(sample)
       if (call === 'opening') return {viewport: {width: 1280, height: 720}, canvases: []}
+      // The view scrolled by that much, or (a header added above every row) not at all.
+      if (call === 'scroll') return [0, highlighted && scrolls ? 3639 : 0]
       return []
     },
     sleep: () => Promise.resolve(),
@@ -257,6 +260,12 @@ test('stable-layout takes a view scrolled to a change below the fold as a scroll
   const [shift] = await runChecks(driver, subject, {checks: ['stable-layout']})
   assert.equal(shift.status, 'fail')
   assert.match(shift.details[0], /"c" is at \[0, 80, 10, 10\] without highlighting but \[0, -3555, 10, 10\] with it/u)
+  // Every row moved alike but nothing scrolled: a layout shift, every row of it.
+  moving = false
+  scrolls = false
+  const [header] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(header.status, 'fail')
+  assert.equal(header.details.filter(line => / is at /u.test(line)).length, 3)
 })
 
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {

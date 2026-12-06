@@ -163,6 +163,7 @@ export type ProbeCall =
   | 'identifiers'
   | 'statusText'
   | 'contentTop'
+  | 'scroll'
   | 'opening'
   | 'focus'
   | 'selectControls'

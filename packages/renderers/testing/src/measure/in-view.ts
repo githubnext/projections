@@ -32,9 +32,6 @@ function shownOf(box: DOMRect, from: Element | null): number {
   return area > 0 ? (Math.max(0, right - left) * Math.max(0, bottom - top)) / area : 0
 }
 
-/** How much of an element's box shows where it is (`shownOf`). */
-const shown = (element: Element) => shownOf(element.getBoundingClientRect(), element.parentElement)
-
 /** How much of a run of text shows where it is (`shownOf`): its own box, clipped by its element and those around it. */
 function textShown(text: Text): number {
   const range = document.createRange()
@@ -73,6 +70,35 @@ export function outOfViewStatus(element: Element, parts: readonly Element[]): st
   if (!name || textShown(name) < wholeInView) return []
   return parts.flatMap(part => {
     const text = paintOf(part).text
-    return text !== '' && shown(part) < noneInView ? [text] : []
+    return text !== '' && wordsShown(part) < noneInView ? [text] : []
   })
+}
+
+/**
+ * How much of a status part's words show: the most of any of its painted text runs, each clipped by the boxes around it,
+ * the part's own included, so an icon or padding in view doesn't count for words out of it.
+ */
+function wordsShown(part: Element): number {
+  const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT)
+  let most = 0
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const holder = node.parentElement
+    if (!(node instanceof Text) || node.data.trim() === '' || !holder || !visible(holder) || hiddenWithin(holder, part)) continue
+    most = Math.max(most, textShown(node))
+  }
+  return most
+}
+
+/**
+ * How far the page and every box in it are scrolled, summed: two loads of one view whose items all sit the same distance
+ * apart scrolled by it, not shifted.
+ */
+export function scrollOffset(): [number, number] {
+  let [x, y] = [globalThis.scrollX, globalThis.scrollY]
+  for (const element of document.querySelectorAll('*')) {
+    if (element === document.scrollingElement) continue
+    x += element.scrollLeft
+    y += element.scrollTop
+  }
+  return [x, y]
 }

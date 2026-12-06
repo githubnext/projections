@@ -23,7 +23,8 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
       <div style="width:300px;overflow-x:auto">${row('fixture-fits', 280)}</div>
       <div style="width:300px;overflow:hidden">${row('fixture-edge', 200, 285)}</div>
       <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-direct" style="width:900px">direct name<span class="pk-change-status" data-change-status="added" style="margin-left:700px">Added</span></div></div>
-      <div style="width:300px;overflow:hidden"><svg width="900" height="40"><g data-entity-id="fixture-svg"><title>a tooltip</title><text x="10" y="20">svg name</text><g data-change-status="added"><text x="800" y="20">Added</text></g></g></svg></div>`
+      <div style="width:300px;overflow:hidden"><svg width="900" height="40"><g data-entity-id="fixture-svg"><title>a tooltip</title><text x="10" y="20">svg name</text><g data-change-status="added"><text x="800" y="20">Added</text></g></g></svg></div>
+      <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-icon" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" data-change-status="added" style="display:inline-block;width:24px;overflow:hidden;white-space:nowrap"><i style="display:inline-block;width:16px;height:8px;background:currentColor"></i><span style="margin-left:40px">Added</span></span></div></div>`
     body.prepend(fixture)
   })
   const texts = new Map((await stage.measure<EntityText[]>('statusText')).map(text => [text.id, text]))
@@ -35,4 +36,6 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
   // A name of the item's own text is measured as that text; an SVG card's tooltip isn't its name.
   expect(texts.get('fixture-direct')?.outOfView).toEqual(['Added'])
   expect(texts.get('fixture-svg')?.outOfView).toEqual(['Added'])
+  // An icon in view doesn't stand for words out of it.
+  expect(texts.get('fixture-icon')?.outOfView).toEqual(['Added'])
 })

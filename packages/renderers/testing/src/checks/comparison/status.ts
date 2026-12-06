@@ -13,10 +13,13 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
       await driver.load(subject, {progress: 1, comparisonMode: 'diff', highlighting: 1})
       await sized(driver)
       const on = await samples(driver)
+      const scrollOn = await scrollOf(driver)
       const framedOn = await framed(driver)
       await driver.load(subject, {progress: 1, comparisonMode: 'diff', highlighting: 'off'})
       await sized(driver)
-      const moved = shifted(on, await samples(driver), 'In the diff')
+      const off = await samples(driver)
+      const scrollOff = await scrollOf(driver)
+      const moved = shifted(on, off, 'In the diff', [scrollOn[0] - scrollOff[0], scrollOn[1] - scrollOff[1]])
       // Two loads of one diff that differ: say how each was framed, so a difference the frame makes shows.
       if (moved.length) moved.push(`In the diff, the frame with highlighting ${framedOn}; without it ${await framed(driver)}.`)
       failures.push(...moved)
@@ -86,6 +89,12 @@ function progressSamples(modes: readonly ComparisonMode[]): number[] {
   return modes.includes('animated') ? [0, 0.25, 0.5, 0.75, 1] : modes.some(mode => progressModes.includes(mode)) ? [0, 1] : []
 }
 
+/** How far the view is scrolled (the probe's `scroll`), or not at all when the probe doesn't say. */
+async function scrollOf(driver: CheckDriver): Promise<[number, number]> {
+  const offset = await driver.measure('scroll')
+  return Array.isArray(offset) && typeof offset[0] === 'number' && typeof offset[1] === 'number' ? [offset[0], offset[1]] : [0, 0]
+}
+
 /**
  * Waits, a bounded while, for the frame to reach the height the renderer last asked for. A load resolves at the
  * renderer's first painted frame, which a new frame paints at its initial height before the host has applied the
@@ -121,28 +130,17 @@ async function grown(driver: CheckDriver, where: string): Promise<string[]> {
 }
 
 /**
- * The offset most items share between two loads, when they share one: a view scrolled to a change below the fold moves
- * everything by the same amount, which is a scroll, not a shift.
+ * Where items moved between two loads, less how far the view scrolled between them (`scroll`, measured with each): a
+ * view scrolled to a change below the fold moves everything by that much, which is a scroll, not a shift.
  */
-function scrolled(on: Map<string, EntitySample>, off: Map<string, EntitySample>): [number, number] {
-  const counts = new Map<string, {offset: [number, number]; count: number}>()
-  let total = 0
-  for (const [key, sample] of on) {
-    const other = off.get(key)
-    if (other?.box[2] !== sample.box[2] || other.box[3] !== sample.box[3]) continue
-    const offset: [number, number] = [sample.box[0] - other.box[0], sample.box[1] - other.box[1]]
-    const found = counts.get(offset.join(',')) ?? {offset, count: 0}
-    found.count += 1
-    counts.set(offset.join(','), found)
-    total += 1
-  }
-  const most = [...counts.values()].toSorted((a, b) => b.count - a.count)[0]
-  return most !== undefined && most.count * 2 > total ? most.offset : [0, 0]
-}
-
-function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {
+function shifted(
+  on: Map<string, EntitySample>,
+  off: Map<string, EntitySample>,
+  where: string,
+  scrolled: readonly [number, number] = [0, 0],
+): string[] {
   const failures: string[] = []
-  const [dx, dy] = scrolled(on, off)
+  const [dx, dy] = [-scrolled[0], -scrolled[1]]
   for (const [key, sample] of on) {
     const other = off.get(key)
     const [x, y, width, height] = sample.box

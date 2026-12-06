@@ -49,9 +49,12 @@ pub(super) fn candidates(
     }
     let project = crate::project::directory(root);
     let detected: Vec<&String> = matched.iter().map(|(_, file)| *file).collect();
-    let schemas = schemas(&detected, &named(&project, files), |file| {
-        std::fs::read_to_string(project.join(file)).is_ok_and(|source| declares_datasource(&source))
-    });
+    let schemas = schemas(
+        &detected,
+        &named(&project, files),
+        |file| std::fs::read_to_string(project.join(file)).is_ok_and(|source| declares_datasource(&source)),
+        |folder| prisma_files(&project, folder),
+    );
     if schemas.is_empty() {
         return None;
     }
@@ -160,7 +163,15 @@ fn named(project: &Path, files: &[String]) -> Vec<String> {
 /// datasource keeps every other file with it, as the extractor read them all before. A schema of every file of its
 /// folder (with no other schema's file inside) is named by the folder; one of a single file by the file; any other by
 /// its files.
-fn schemas(detected: &[&String], named: &[String], declares: impl Fn(&str) -> bool) -> Vec<Schema> {
+///
+/// `in_folder` lists a folder's `.prisma` files as the extractor reads it, those explore leaves out (an example's,
+/// a fixture's) too: a folder that holds one of those isn't this schema's alone.
+fn schemas(
+    detected: &[&String],
+    named: &[String],
+    declares: impl Fn(&str) -> bool,
+    in_folder: impl Fn(&str) -> Vec<String>,
+) -> Vec<Schema> {
     let under = |file: &str, folder: &str| folder.is_empty() || file.starts_with(&format!("{folder}/"));
     let mut found: Vec<Schema> = Vec::new();
     let mut claimed: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
@@ -204,9 +215,11 @@ fn schemas(detected: &[&String], named: &[String], declares: impl Fn(&str) -> bo
         let folder = directory(datasource);
         // Its folder names it only when the folder holds just its files: no other schema's, which reading the folder
         // would merge in again.
-        let whole = !folder.is_empty()
-            && files.iter().all(|file| under(file, folder))
-            && detected.iter().filter(|file| under(file, folder)).count() == files.len();
+        let whole = !folder.is_empty() && files.iter().all(|file| under(file, folder)) && {
+            let mut all = in_folder(folder);
+            all.sort();
+            all == files
+        };
         let path = match files.len() {
             1 => Some((*datasource).clone()),
             _ if whole => Some(folder.to_owned()),
@@ -218,10 +231,32 @@ fn schemas(detected: &[&String], named: &[String], declares: impl Fn(&str) -> bo
     found
 }
 
+/// The `.prisma` files in `folder` (project-relative) and below, as the working tree has them; dependencies'
+/// `node_modules` aside.
+fn prisma_files(project: &Path, folder: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut pending = vec![folder.to_owned()];
+    while let Some(directory) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(project.join(&directory)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = format!("{directory}/{name}");
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() && name != "node_modules" && name != ".git" => pending.push(path),
+                Ok(kind) if kind.is_file() && name.ends_with(".prisma") => found.push(path),
+                _ => (),
+            }
+        }
+    }
+    found
+}
+
 /// Whether Prisma schema source declares a `datasource` block (`datasource db {`), outside comments: not a model's
 /// field named `datasource`.
 fn declares_datasource(source: &str) -> bool {
-    source.lines().any(|line| {
+    source.trim_start_matches('\u{feff}').lines().any(|line| {
         let line = line.split("//").next().unwrap_or_default().trim();
         let mut words = line.split_whitespace();
         words.next() == Some("datasource")
@@ -305,6 +340,24 @@ mod tests {
                 ("prisma-schema-db".to_owned(), "db/models.prisma,db/schema.prisma".to_owned()),
                 ("prisma-schema-example".to_owned(), "db/example/schema.prisma".to_owned()),
             ]
+        );
+        // Nor merges in a schema explore leaves out (an example's), which the extractor would read in the folder.
+        let root = tempfile::tempdir().unwrap();
+        for (path, contents) in [
+            ("db/schema.prisma", DATASOURCE),
+            ("db/models.prisma", MODEL),
+            ("db/examples/schema.prisma", DATASOURCE),
+        ] {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, contents).unwrap();
+        }
+        let listed = ["db/models.prisma".to_owned(), "db/schema.prisma".to_owned()];
+        let matched: Vec<(&str, &String)> = listed.iter().map(|file| ("**/*.prisma", file)).collect();
+        let found = candidates(&descriptor(), root.path(), &listed, &matched, &[]).unwrap();
+        assert_eq!(
+            read(&found),
+            [("prisma-schema".to_owned(), "db/models.prisma,db/schema.prisma".to_owned())]
         );
         // At the root, its companions stay with it.
         let found = propose(&[("base.prisma", DATASOURCE), ("models.prisma", MODEL)]);
@@ -413,5 +466,6 @@ mod tests {
         assert!(propose(&[("models.prisma", "model User {\n  id Int @id\n}\n")]).is_empty());
         assert!(!declares_datasource("// datasource db {\nmodel A {\n  id Int @id\n}\n"));
         assert!(declares_datasource("  datasource\tdb {\n"));
+        assert!(declares_datasource("\u{feff}datasource db {\n"));
     }
 }

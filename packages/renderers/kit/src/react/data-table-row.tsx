@@ -14,9 +14,12 @@ const join = (...names: (string | false | undefined)[]) => names.filter(Boolean)
 
 const shown = (value: ReactNode) => value !== undefined && value !== null && value !== false
 
-/** A cell value in words: numbers in the locale; a missing value stays missing, so a value change shows only the other side. */
+/**
+ * A cell value in words: numbers in the locale; a missing value stays missing, so a value change shows only the other
+ * side. An empty string, as a column gives for a field one version lacks, is missing too.
+ */
 function formatted(value: TableValue, locale: string | undefined): string | undefined {
-  if (value === undefined || value === null || (typeof value === 'number' && Number.isNaN(value))) return undefined
+  if (value === undefined || value === null || value === '' || (typeof value === 'number' && Number.isNaN(value))) return undefined
   if (typeof value === 'number') return value.toLocaleString(locale)
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
   return value

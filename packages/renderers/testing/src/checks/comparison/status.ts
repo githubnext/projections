@@ -13,10 +13,13 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
       await driver.load(subject, {progress: 1, comparisonMode: 'diff', highlighting: 1})
       await sized(driver)
       const on = await samples(driver)
+      const scrollOn = await scrollOf(driver)
       const framedOn = await framed(driver)
       await driver.load(subject, {progress: 1, comparisonMode: 'diff', highlighting: 'off'})
       await sized(driver)
-      const moved = shifted(on, await samples(driver), 'In the diff')
+      const off = await samples(driver)
+      const scrollOff = await scrollOf(driver)
+      const moved = shifted(on, off, 'In the diff', scrollOn, scrollOff)
       // Two loads of one diff that differ: say how each was framed, so a difference the frame makes shows.
       if (moved.length) moved.push(`In the diff, the frame with highlighting ${framedOn}; without it ${await framed(driver)}.`)
       failures.push(...moved)
@@ -86,6 +89,16 @@ function progressSamples(modes: readonly ComparisonMode[]): number[] {
   return modes.includes('animated') ? [0, 0.25, 0.5, 0.75, 1] : modes.some(mode => progressModes.includes(mode)) ? [0, 1] : []
 }
 
+/** How far each entity is scrolled (the probe's `scroll`), by sample key; none when the probe doesn't say. */
+async function scrollOf(driver: CheckDriver): Promise<Map<string, readonly [number, number]>> {
+  const offsets = await driver.measure<Record<string, unknown> | undefined>('scroll')
+  const found = new Map<string, readonly [number, number]>()
+  for (const [key, offset] of Object.entries(offsets ?? {})) {
+    if (Array.isArray(offset) && typeof offset[0] === 'number' && typeof offset[1] === 'number') found.set(key, [offset[0], offset[1]])
+  }
+  return found
+}
+
 /**
  * Waits, a bounded while, for the frame to reach the height the renderer last asked for. A load resolves at the
  * renderer's first painted frame, which a new frame paints at its initial height before the host has applied the
@@ -120,11 +133,26 @@ async function grown(driver: CheckDriver, where: string): Promise<string[]> {
   return (await driver.measure<string[]>('growth')).map(failure => `${where}, ${failure}`)
 }
 
-function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, where: string): string[] {
+/**
+ * Where items moved between two loads, less how far each was scrolled between them (`scroll`, measured with each, by
+ * the boxes around it): a view scrolled to a change below the fold moves everything in it by that much, which is a
+ * scroll, not a shift, and a box scrolled beside an item moves nothing.
+ */
+function shifted(
+  on: Map<string, EntitySample>,
+  off: Map<string, EntitySample>,
+  where: string,
+  scrollOn: ReadonlyMap<string, readonly [number, number]> = new Map(),
+  scrollOff: ReadonlyMap<string, readonly [number, number]> = new Map(),
+): string[] {
   const failures: string[] = []
   for (const [key, sample] of on) {
     const other = off.get(key)
-    if (other && other.box.join(',') !== sample.box.join(',')) {
+    const [onX, onY] = scrollOn.get(key) ?? [0, 0]
+    const [offX, offY] = scrollOff.get(key) ?? [0, 0]
+    const [dx, dy] = [offX - onX, offY - onY]
+    const [x, y, width, height] = sample.box
+    if (other && [x - dx, y - dy, width, height].join(',') !== other.box.join(',')) {
       failures.push(
         `${where}, "${key}" is at [${other.box.join(', ')}] without highlighting but [${sample.box.join(', ')}] with it: status must not move or resize anything.`,
       )
@@ -158,6 +186,13 @@ function missingStatus(
     if (!drawn.length) continue
     if (!drawn.some(text => statusWords.test(text.text))) {
       failures.push(`${where}, the ${word.toLowerCase()} "${id}" states no status as text (expected "${word}" or another status word).`)
+    }
+    // Words drawn for the eye but out of its view say nothing to it: the item shows, its status doesn't.
+    const hidden = drawn.flatMap(text => text.outOfView ?? [])
+    if (hidden.length) {
+      failures.push(
+        `${where}, the ${word.toLowerCase()} "${id}" is in view but its status ("${hidden[0]}") is drawn out of view, past the edge of a box that scrolls or clips it: keep its status in view, as the kit's DataTable keeps its Change column.`,
+      )
     }
   }
   return failures

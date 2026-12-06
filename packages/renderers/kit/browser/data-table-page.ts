@@ -1,6 +1,6 @@
 // The data table page's script (data-table.spec.ts bundles it): a `DataTable` in a `Group` on the `ContentView` stage, as
 // the kit's guide composes them, comparing packages: its first column and versions in the code font, with a renamed row,
-// a changed value, an added and an unchanged row, in the mode asked for.
+// a changed value, an added and an unchanged row, and a long changed summary if asked, in the mode asked for.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -14,12 +14,15 @@ interface Package {
   name: string
   version: string
   files: number
+  summary?: string
 }
 
 export interface TableMode {
   diff: boolean
   progress: number
   emphasis: number
+  /** Adds a summary column, and a row whose long summary changed. */
+  long?: boolean
 }
 
 declare global {
@@ -54,14 +57,27 @@ const rows: TableRow<Package>[] = [
   },
 ]
 
+const summary = (version: string) =>
+  `Parses workflow files, resolves every action and reusable workflow they use, checks their permissions against the repository policy and reports each violation with its line and the rule it breaks, in ${version}`
+const longColumns: DataTableColumn<Package>[] = [...columns, {id: 'summary', label: 'Summary', value: item => item.summary}]
+const longRows: TableRow<Package>[] = [
+  ...rows,
+  {
+    id: 'linter',
+    before: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the first release')},
+    after: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the second release, with fixes')},
+    status: 'modified',
+  },
+]
+
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-globalThis.showTable = ({diff, progress, emphasis}) => {
+globalThis.showTable = ({diff, progress, emphasis, long = false}) => {
   const table = h(DataTable<Package>, {
     label: 'Packages',
-    columns,
-    rows,
+    columns: long ? longColumns : columns,
+    rows: long ? longRows : rows,
     comparing: true,
     diff,
     progress,

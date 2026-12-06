@@ -24,7 +24,10 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   font?: 'text' | 'code'
   /** The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. */
   align?: 'start' | 'end'
-  /** `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content. */
+  /**
+   * `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content,
+   * up to 24rem, past which its cells wrap between their words.
+   */
   width?: 'fill' | 'fit'
 }
 
@@ -74,9 +77,15 @@ export interface DataTableProps<T> {
   noun?: string
 }
 
+/**
+ * The widest a fitted column grows before its cells wrap between their words: a long cell (a list of a dozen
+ * middleware) takes more lines rather than pushing the columns after it, the Change column among them, out of the frame.
+ */
+const longestCell = '24rem'
+
 /** The width each column's grid track takes. */
 function track<T>(column: DataTableColumn<T>, index: number): string {
-  return (column.width ?? (index === 0 ? 'fill' : 'fit')) === 'fill' ? 'minmax(max-content, 1fr)' : 'max-content'
+  return (column.width ?? (index === 0 ? 'fill' : 'fit')) === 'fill' ? 'minmax(max-content, 1fr)' : `fit-content(${longestCell})`
 }
 
 /** The sort mark after a sortable heading: both ways unsorted, else the direction, in a box that never changes size. */

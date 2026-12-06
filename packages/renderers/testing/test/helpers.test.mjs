@@ -222,6 +222,77 @@ test('stable-layout compares two diffs once each frame has the height its render
   assert.equal(result.status, 'pass', result.details.join('\n'))
 })
 
+test('stable-layout takes a view scrolled to a change below the fold as a scroll, and still finds what moved or shifted', async () => {
+  // With highlighting the diff opens scrolled to its change, so every item sits 3639 px higher; one item also moves.
+  let highlighted = false
+  let moving = false
+  let scrolls = true
+  let beside = false
+  const items = ['a', 'b', 'c']
+  const sample = (key, index) => ({
+    key,
+    id: key,
+    box: [
+      0,
+      index * 40 -
+        (highlighted && !beside ? 3639 : 0) -
+        (highlighted && beside && key === (moving ? 'b' : 'a') ? 100 : 0) +
+        (highlighted && moving && key === 'c' ? 4 : 0),
+      10,
+      10,
+    ],
+    opacity: 1,
+    paint: 'plain',
+    text: key,
+    parts: [],
+    categories: {},
+  })
+  const driver = {
+    async load(_subject, options) {
+      highlighted = options.highlighting === 1
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}, steps: []}
+    },
+    seek: () => Promise.resolve(),
+    state: () => ({selections: []}),
+    async measure(call) {
+      if (call === 'samples') return items.map(sample)
+      if (call === 'opening') return {viewport: {width: 1280, height: 720}, canvases: []}
+      // The view scrolled by that much, or (a header added above every row) not at all; or only the box around one
+      // item scrolled, which moves no other.
+      if (call === 'scroll') {
+        if (beside) return {a: [0, highlighted ? 100 : 0], b: [0, 0], c: [0, 0]}
+        return Object.fromEntries(items.map(key => [key, [0, highlighted && scrolls ? 3639 : 0]]))
+      }
+      return []
+    },
+    sleep: () => Promise.resolve(),
+  }
+  const [scroll] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(scroll.status, 'pass', scroll.details.join('\n'))
+  moving = true
+  const [shift] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(shift.status, 'fail')
+  assert.match(shift.details[0], /"c" is at \[0, 80, 10, 10\] without highlighting but \[0, -3555, 10, 10\] with it/u)
+  // Every row moved alike but nothing scrolled: a layout shift, every row of it.
+  moving = false
+  scrolls = false
+  const [header] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(header.status, 'fail')
+  assert.equal(header.details.filter(line => / is at /u.test(line)).length, 3)
+  // Two scrollers side by side: the first scrolls its item; the other's item keeps its place, or moves and fails.
+  scrolls = true
+  beside = true
+  const [sideBySide] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(sideBySide.status, 'pass', sideBySide.details.join('\n'))
+  moving = true
+  const [besideMoved] = await runChecks(driver, subject, {checks: ['stable-layout']})
+  assert.equal(besideMoved.status, 'fail')
+  assert.ok(
+    besideMoved.details.some(line => /"b" is at /u.test(line)),
+    besideMoved.details.join('\n'),
+  )
+})
+
 test('a card that presents a changed item in data-entity-aliases draws its change, and may show it', async () => {
   // A package folded into the card of the package that brought it: no element of its own. Only the comparison's card
   // presents it; an unchanged comparison draws the same card plain and presenting nothing.
@@ -1069,4 +1140,22 @@ test('runChecks names the checks when asked for one that does not exist', async 
     runChecks({}, {mode: 'extraction'}, {checks: ['opens-fitted', 'no-such-check']}),
     /No renderer check is named no-such-check; the checks are neutral-endpoints, /u,
   )
+})
+
+test('status-text fails a row in view whose status words are drawn out of view', async () => {
+  const textDriver = texts => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'statusText' ? texts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  // A table whose long cell pushed its Change column past the frame: the row says Added only past the edge.
+  const [pushed] = await runChecks(textDriver([{id: 'a', text: 'a Added', outOfView: ['Added']}]), subject, {checks: ['status-text']})
+  assert.equal(pushed.status, 'fail')
+  assert.match(pushed.details[0], /^In the diff, the added "a" is in view but its status \("Added"\) is drawn out of view/u)
+  const [shown] = await runChecks(textDriver([{id: 'a', text: 'a Added'}]), subject, {checks: ['status-text']})
+  assert.equal(shown.status, 'pass', shown.details.join('\n'))
 })

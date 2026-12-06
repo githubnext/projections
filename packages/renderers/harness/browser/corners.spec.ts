@@ -101,7 +101,7 @@ test("the report finds a data table's square heading poking past its frame", asy
     const style = document.createElement('style')
     // Without the frame's top drawn over the table, which would hide it.
     style.textContent =
-      '.pk .pk-table > .pk-table-head, .pk .pk-table > .pk-table-head > .pk-table-cell:first-child { border-radius: 0 !important } .pk .pk-table-frame::before { content: none !important } .pk .pk-table-head { border-top-color: var(--pk-table-line) !important }'
+      '.pk .pk-table > .pk-table-head, .pk .pk-table > .pk-table-head > .pk-table-cell:is(:first-child, :last-child) { border-radius: 0 !important } .pk .pk-table-frame::before { content: none !important } .pk .pk-table-head { border-top-color: var(--pk-table-line) !important }'
     head.append(style)
   })
   await stage.measure('settle')

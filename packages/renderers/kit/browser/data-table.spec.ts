@@ -81,3 +81,24 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
   }
 })
+
+test('a long changed value wraps within its column, in the diff and while it changes', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  for (const mode of [
+    {diff: true, progress: 1, emphasis: 1, long: true},
+    {diff: false, progress: 0.25, emphasis: 0.5, long: true},
+  ] satisfies TableMode[]) {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    const cell = target.locator('[data-entity-id="linter"] > .pk-table-cell').nth(3)
+    await expect(cell).toBeVisible()
+    const measured = await cell.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const parts = [...element.querySelectorAll('.pk-change-pill, .pk-table-reserve')].map(part => part.getBoundingClientRect())
+      return {width: box.width, limit: 24 * rem, outside: parts.filter(part => part.right > box.right + 0.5).length}
+    })
+    // Its column grows to 24rem, the cell's padding beside it, and no further: its values wrap inside it.
+    expect(measured.width, JSON.stringify(mode)).toBeLessThan(measured.limit + 40)
+    expect(measured.outside, JSON.stringify(mode)).toBe(0)
+  }
+})

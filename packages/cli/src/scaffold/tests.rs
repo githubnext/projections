@@ -199,6 +199,36 @@ fn a_renderer_package_on_the_former_name_is_told_the_rename_and_its_fix() {
 }
 
 #[test]
+fn a_development_build_outside_its_checkout_has_no_sdk_to_give_a_renderer() {
+    let checkout = Path::new("/work/projections");
+    let message = unreleased_sdk("0.3.4-dev.57230f1", None, false).unwrap();
+    assert!(
+        message.contains("development build (0.3.4-dev.57230f1) outside the source checkout"),
+        "{message}"
+    );
+    assert!(message.contains("npm pack --workspace packages/sdk"), "{message}");
+    assert!(message.contains("PROJECTIONS_RENDERER_PACKAGES"), "{message}");
+    // Its checkout, a pack directory or a release each give it one.
+    assert_eq!(unreleased_sdk("0.3.4-dev.57230f1", Some(checkout), false), None);
+    assert_eq!(unreleased_sdk("0.3.4-dev.57230f1", None, true), None);
+    assert_eq!(unreleased_sdk("0.3.3", None, false), None);
+
+    // A renderer that depends on a development version's release tarball is told no release has it.
+    let package = tempfile::tempdir().unwrap();
+    let url = release_tarball("0.3.4-dev.57230f1");
+    fs::write(
+        package.path().join("package.json"),
+        json!({"dependencies": {RENDERER_PACKAGE: url}}).to_string(),
+    )
+    .unwrap();
+    let message = version_mismatch(package.path(), "flags/renderer").unwrap();
+    assert!(
+        message.starts_with(&format!("flags/renderer depends on {url}, which no release has")),
+        "{message}"
+    );
+}
+
+#[test]
 fn definitions_are_pretty_and_keep_an_existing_files_layout() {
     let repository = tempfile::tempdir().unwrap();
     let options = |renderer: Option<Renderer>, extractor: Option<Extractor>| Options {

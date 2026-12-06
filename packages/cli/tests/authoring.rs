@@ -335,6 +335,68 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     );
 }
 
+#[test]
+fn a_development_build_outside_its_checkout_says_it_has_no_renderer_sdk_before_scaffolding_one() {
+    // The build, copied out of the checkout it was built in, as one copied onto another machine is.
+    let elsewhere = tempfile::tempdir().unwrap();
+    let projections = elsewhere
+        .path()
+        .join(Path::new(env!("CARGO_BIN_EXE_projections")).file_name().unwrap());
+    fs::copy(env!("CARGO_BIN_EXE_projections"), &projections).unwrap();
+    let version = String::from_utf8(Command::new(&projections).arg("--version").output().unwrap().stdout).unwrap();
+    if !version.contains("-dev.") {
+        // A build of a release's commit is the release, whose SDK the release has.
+        return;
+    }
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let run = |args: &[&str], packages: Option<&Path>| {
+        let mut command = Command::new(&projections);
+        command
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env_remove("PROJECTIONS_RENDERER_PACKAGES");
+        if let Some(packages) = packages {
+            command.env("PROJECTIONS_RENDERER_PACKAGES", packages);
+        }
+        command.output().unwrap()
+    };
+    let init = ["init", "flags", "--extractor", "workspace-dependencies", "--renderer", "custom"];
+
+    let refused = run(&init, None);
+    assert!(!refused.status.success());
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("development build"), "{stderr}");
+    assert!(stderr.contains("npm pack --workspace packages/sdk"), "{stderr}");
+    assert!(stderr.contains("PROJECTIONS_RENDERER_PACKAGES"), "{stderr}");
+    assert!(!root.join(".github/projections/flags").exists(), "nothing is written");
+
+    // With a pack of the SDK, it scaffolds the renderer from it; doctor then says nothing of it, and without the pack
+    // says what init did.
+    let packs = tempfile::tempdir().unwrap();
+    let tarball = format!("githubnext-projections-sdk-{}.tgz", env!("CARGO_PKG_VERSION"));
+    fs::write(packs.path().join(&tarball), "").unwrap();
+    succeed(run(&init, Some(packs.path())));
+    let doctor = |packages| -> Value { serde_json::from_slice(&run(&["doctor", "--json", "-p", "flags"], packages).stdout).unwrap() };
+    let sdk = |report: &Value| {
+        report["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["title"] == "Renderer SDK")
+            .cloned()
+    };
+    assert_eq!(sdk(&doctor(Some(packs.path()))), None);
+    let warned = sdk(&doctor(None)).expect("a renderer SDK item");
+    assert_eq!(warned["status"], "warn");
+    assert!(
+        warned["message"].as_str().unwrap().contains("npm pack --workspace packages/sdk"),
+        "{warned}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {

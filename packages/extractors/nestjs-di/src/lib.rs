@@ -33,6 +33,17 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if inputs.get("snapshot").is_some() {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::fixed(
+        "node",
+        projections_extractor_typescript_support::INSTALL_NODE,
+    )]
+}
+
 /// The vocabulary every extraction declares, defined in `docs/models/dependency-injection-model.md`.
 pub const VOCABULARY: &str = "dependency-injection/v0";
 

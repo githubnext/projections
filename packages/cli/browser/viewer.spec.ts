@@ -186,15 +186,15 @@ test('the page reflects what the agent shows, reports the selection and mirrors 
   await expect.poll(async () => (await state()).page?.view?.status, {timeout: 30_000}).toBe('ok')
 
   // The agent shows another mode and selects an item: the page follows and says so.
-  expect((await control('control/show', {mode: 'side-by-side', entity: 'workspace:b'})).status).toBe(200)
-  await expect.poll(async () => (await state()).page?.selection, {timeout: 15_000}).toBe('workspace:b')
+  expect((await control('control/show', {mode: 'side-by-side', entity: 'workspace:./packages/b'})).status).toBe(200)
+  await expect.poll(async () => (await state()).page?.selection, {timeout: 15_000}).toBe('workspace:./packages/b')
   expect((await state()).page?.mode).toBe('side-by-side')
 
   // A second page shows the same, and what the person does in it mirrors to the first.
   const second = await context.newPage()
   await second.goto(url)
   await expect
-    .poll(async () => (await state()).views.filter(view => view.selection === 'workspace:b').length, {
+    .poll(async () => (await state()).views.filter(view => view.selection === 'workspace:./packages/b').length, {
       timeout: 30_000,
     })
     .toBe(2)
@@ -205,7 +205,7 @@ test('the page reflects what the agent shows, reports the selection and mirrors 
 
   // The agent reads what the person sees and did, through the same tool VS Code's agent calls.
   const current = await currentView()
-  expect(current.content[0].text).toContain('[workspace:b]')
+  expect(current.content[0].text).toContain('[workspace:./packages/b]')
   expect(current.structuredContent.mode).toBe('swipe')
   expect(current.structuredContent.pages).toBe(2)
 

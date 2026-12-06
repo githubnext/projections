@@ -25,8 +25,10 @@ test('a diff whose only change is a relationship opens on the row the link leave
   const before = {...invoicing, relationships: invoicing.relationships.filter(row => row.id !== key)}
   const renderer = await openDiff(page, before, invoicing)
   const shown = await renderer.frame.locator('.database-view').evaluate((view, id) => {
-    const link = view.querySelector<SVGPathElement>(`[data-entity-id="${CSS.escape(id)}"][data-change] path.database-link`)!
-    const start = new DOMPoint(link.getPointAtLength(0).x, link.getPointAtLength(0).y).matrixTransform(link.getScreenCTM()!)
+    const link = view.querySelector<SVGPathElement>(`[data-entity-id="${CSS.escape(id)}"][data-change] path.database-link`)
+    const matrix = link?.getScreenCTM()
+    if (!link || !matrix) return false
+    const start = new DOMPoint(link.getPointAtLength(0).x, link.getPointAtLength(0).y).matrixTransform(matrix)
     const area = view.getBoundingClientRect()
     return start.x >= area.left && start.x <= area.right && start.y >= area.top && start.y <= area.bottom
   }, key)
@@ -44,7 +46,8 @@ const revision = (first: string, last: string) => ({
 const changedTagShown = (renderer: Awaited<ReturnType<typeof openDiff>>) =>
   renderer.frame.locator('.database-view').evaluate(view => {
     const area = view.getBoundingClientRect()
-    const tag = view.querySelector('.database-tags > .database-tag-slot .database-tag[data-change]')!.getBoundingClientRect()
+    const tag = view.querySelector('.database-tags > .database-tag-slot .database-tag[data-change]')?.getBoundingClientRect()
+    if (!tag) return false
     const [x, y] = [tag.left + tag.width / 2, tag.top + tag.height / 2]
     return x >= area.left && x <= area.right && y >= area.top && y <= area.bottom
   })
@@ -61,4 +64,29 @@ test('another comparison presented in the same frame opens on its own changes', 
   await openDiff(page, revision('1.0', '1.0'), revision('1.0', '2.0'), true)
   const renderer = await openDiff(page, revision('1.0', '1.0'), revision('2.0', '1.0'), true)
   expect(await changedTagShown(renderer), 'the second comparison’s changed tag is in view').toBe(true)
+})
+
+test('a schema that opens zoomed opens on the item the host focuses (--entity)', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 320})
+  for (const id of ['table:Customers', 'table:Invoices', 'table:InvoiceLines', 'table:Users']) {
+    const renderer = await openRenderer(page, {
+      renderer: 'database',
+      before: invoicing,
+      after: invoicing,
+      comparisonMode: 'animated',
+      width: 390,
+      height: 320,
+      focus: {id},
+    })
+    await renderer.measure('settle')
+    expect(Number(await renderer.frame.locator('.database-view').getAttribute('data-zoom')), 'opens zoomed').toBeGreaterThan(1)
+    const shown = await renderer.frame.locator('.database-view').evaluate((view, table) => {
+      const area = view.getBoundingClientRect()
+      const card = view.querySelector(`.database-table[data-entity-id="${CSS.escape(table)}"]`)?.getBoundingClientRect()
+      if (!card) return false
+      const [x, y] = [card.left + card.width / 2, card.top + Math.min(card.height, 24) / 2]
+      return x >= area.left && x <= area.right && y >= area.top && y <= area.bottom
+    }, id)
+    expect(shown, `${id} is in the opening view`).toBe(true)
+  }
 })

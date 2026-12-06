@@ -77,6 +77,14 @@ export const ExploreCandidateSchema = Type.Object({
   schema: Type.String(),
   renderer: Type.String(),
   requiresTrust: Type.Boolean(),
+  timeoutMs: Type.Optional(
+    Type.Integer({
+      minimum: 1,
+      maximum: 300000,
+      description:
+        "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
+    }),
+  ),
   basis: Type.Object(
     {
       pattern: Type.String(),

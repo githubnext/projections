@@ -1,4 +1,4 @@
-import {changeMark, describeChange, arrowHeadStyle, edgePaint, isChanged} from '@githubnext/projections-renderer-kit'
+import {changeMark, describeChange, arrowHeadStyle, edgePaint, isChanged, isMassFold} from '@githubnext/projections-renderer-kit'
 import {useSelectControl, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {FrameLink} from './frame.js'
 import {linkHead, linkPath} from './link-geometry.js'
@@ -58,7 +58,8 @@ export function Link({
     <g
       opacity={link.opacity}
       data-link-key={link.key}
-      data-entity-id={link.relationship}
+      // A fold's link stands for relationships its card presents: drawn, and opening the fold, but no item of the host's.
+      {...(isMassFold(link.relationship) ? {} : {'data-entity-id': link.relationship})}
       data-from={link.dependent}
       data-to={link.principal}
       data-sides={link.sides.join('/')}

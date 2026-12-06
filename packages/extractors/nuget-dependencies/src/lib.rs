@@ -106,11 +106,13 @@ fn ignored(cx: &Context, relative: &str) -> bool {
 /// covers only its project (`RestoreRecursive=false`): referenced projects are
 /// restored as projects of their own, and their assets never overwrite another's.
 /// A Windows-only project the SDK refuses on this operating system is restored
-/// again with [`WINDOWS_TARGETING`]. A project that needs a workload this .NET
-/// installation lacks, restores from a package feed that can't be reached or
-/// refuses access (a docs sample's private feed, say), or is Windows-only and
-/// still can't be restored here, is skipped and returned as a limitation saying
-/// why, rather than failing every other project's restore.
+/// again with [`WINDOWS_TARGETING`]. A project that can't be restored on its own
+/// is skipped and returned as a limitation saying why, rather than failing every
+/// other project's restore: one that needs a workload this .NET installation
+/// lacks, restores from a package feed that can't be reached or refuses access (a
+/// docs sample's private feed, say), is Windows-only and still can't be restored
+/// here, or needs properties its build passes (a version, or the SDK it imports
+/// only when one is set), which fails or writes no assets.
 fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
     cx.require_trust()?;
     let projects = match d["inputs"].get("projects") {
@@ -182,19 +184,32 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
             let _ = std::fs::remove_dir_all(&output);
             restore = dotnet.run_unabridged(cx, root, arguments(true), None);
         }
-        if let Err(error) = &restore
-            && let Some(limitation) = skip(project, error).or_else(|| windows.then(|| windows_skip(project, error)))
-        {
-            skipped.push(limitation);
+        if let Err(error) = &restore {
+            skipped.push(skip(project, error).unwrap_or_else(|| {
+                if windows {
+                    windows_skip(project, error)
+                } else {
+                    failed(project, error)
+                }
+            }));
             continue;
         }
-        restore.map_err(projections_extractor_dotnet_support::abridged)?;
-        let model = read_json(&output, "project.assets.json").with_context(|| format!("dotnet restore wrote no assets for {project}"))?;
+        if !output.join("project.assets.json").is_file() {
+            skipped.push(format!(
+                "Skipped {project}: restoring it wrote no assets, as for a project that imports the .NET SDK only when its build sets a property."
+            ));
+            continue;
+        }
+        let model = read_json(&output, "project.assets.json")?;
+        if let Some(error) = logged_error(&model) {
+            skipped.push(format!("Skipped {project} ({error}): restoring it failed."));
+            continue;
+        }
         assets.push((project.clone(), model));
     }
     ensure!(
         !assets.is_empty() || skipped.is_empty(),
-        "No project could be restored. {} Install the workloads they need (dotnet workload restore), extract Windows-only projects on Windows, grant the restore access to the feeds, or list the projects to restore in inputs.projects",
+        "No project could be restored. {} Install the workloads they need (dotnet workload restore), extract Windows-only projects on Windows, grant the restore access to the feeds, grant the environment variables that set the properties their build passes, or list the projects to restore in inputs.projects",
         skipped.join(" ")
     );
     Ok((assets, skipped))
@@ -238,13 +253,7 @@ fn skip(project: &str, error: &anyhow::Error) -> Option<String> {
 /// when the project overrides the property, or what else it failed with, such as
 /// a Windows targeting pack its feeds don't have.
 fn windows_skip(project: &str, error: &anyhow::Error) -> String {
-    let said = projections_extractor_dotnet_support::said_in_full(error);
-    let first = said.lines().find_map(|line| {
-        let (_, said) = line.split_once(" error ").or_else(|| line.split_once("error "))?;
-        let said = message(said.trim_start_matches([':', ' ']));
-        (!said.is_empty()).then_some(said)
-    });
-    match first {
+    match first_error(error) {
         // Its message says to set EnableWindowsTargeting, which the restore already did.
         Some(said) if said.starts_with(WINDOWS_ONLY) => format!(
             "Skipped {project} ({WINDOWS_ONLY}): it targets Windows, which this operating system can't restore it for even with EnableWindowsTargeting."
@@ -256,6 +265,38 @@ fn windows_skip(project: &str, error: &anyhow::Error) -> String {
             format!("Skipped {project}: it targets Windows, and restoring it on this operating system with EnableWindowsTargeting failed.")
         }
     }
+}
+
+/// The limitation that skips `project`, whose restore failed for any other reason
+/// (a package version from a property only its build passes, NU1015, say), naming
+/// its first error.
+fn failed(project: &str, error: &anyhow::Error) -> String {
+    match first_error(error) {
+        Some(said) => format!("Skipped {project} ({said}): restoring it failed."),
+        None => format!("Skipped {project}: restoring it failed."),
+    }
+}
+
+/// The first error the failed `dotnet` command in `error`'s chain reported, without
+/// the paths MSBuild puts around it: `NU1015: The following PackageReference item(s)
+/// do not have a version specified: Example`.
+fn first_error(error: &anyhow::Error) -> Option<String> {
+    projections_extractor_dotnet_support::said_in_full(error).lines().find_map(|line| {
+        let (_, said) = line.split_once(" error ").or_else(|| line.split_once("error "))?;
+        let said = message(said.trim_start_matches([':', ' ']));
+        (!said.is_empty()).then_some(said)
+    })
+}
+
+/// The first error a restore logged in its `assets`, as `code: message`.
+fn logged_error(assets: &Value) -> Option<String> {
+    assets["logs"].as_array()?.iter().find(|log| log["level"] == "Error").map(|log| {
+        let said = message(log["message"].as_str().unwrap_or_default());
+        match log["code"].as_str() {
+            Some(code) => format!("{code}: {said}"),
+            None => said,
+        }
+    })
 }
 
 /// The error with one of `codes` that `line` reports, without the paths MSBuild

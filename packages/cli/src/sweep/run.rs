@@ -334,6 +334,7 @@ fn compared(mut value: Value, comparison: Value) -> Cell {
     Cell {
         value,
         comparison: (changes > 0).then(|| Arc::new(comparison)),
+        reused: false,
     }
 }
 
@@ -375,8 +376,12 @@ pub(super) fn version_only(comparison: &Value, before: &Value, after: &Value) ->
 /// An item with every version-like string masked and its evidence left out.
 fn masked(item: &Value) -> Value {
     static VERSION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text.
-        regex::Regex::new(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\bv?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b")
+        // A commit or digest only as a whole value or after `@` (a pinned action or image), not any hash in text. A
+        // version may carry Ruby's patchlevel (`3.4.4p34`) or name Go's toolchain, a prerelease's too (`go1.24.2`,
+        // `go1.24rc1`).
+        regex::Regex::new(
+            r"^[0-9a-f]{40}$|^[0-9a-f]{64}$|@(?:sha256:)?[0-9a-f]{40,64}\b|\b(?:go)?v?\d+(?:\.\d+)+(?:p\d+|rc\d+|beta\d+)?(?:[-+][0-9A-Za-z.-]+)?|\bv\d+\b",
+        )
             .expect("a valid pattern")
     });
     match item {
@@ -404,7 +409,11 @@ fn failed(mut value: Value, failure: Value) -> Cell {
             value[field] = failure[field].clone();
         }
     }
-    Cell { value, comparison: None }
+    Cell {
+        value,
+        comparison: None,
+        reused: false,
+    }
 }
 
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.

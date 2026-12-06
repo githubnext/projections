@@ -1,5 +1,5 @@
 """The database/v0 graph of the initialized Django model registry: tables, columns, constraints and relations."""
-from projections_django_values import identity, serialize, stable, symbol
+from projections_django_values import Unserializable, identity, qualified, serialize, stable, symbol
 
 
 def table_id(model):
@@ -18,6 +18,19 @@ class Graph:
     def __init__(self):
         self.nodes, self.edges = [], []
         self.node_ids, self.edge_ids = set(), set()
+        self.limitations = []
+
+    def value(self, where, value, convert=serialize):
+        """A value's stable serialization, or null and a limitation naming where it is when it has none."""
+        try:
+            return convert(value)
+        except Unserializable as error:
+            reason = str(error)
+        except Exception as error:
+            # Project code such as deconstruct() raised it; its message may include a memory address.
+            reason = "serializing it raised " + qualified(type(error))
+        self.limitations.append(where + " was recorded as null: " + reason)
+        return None
 
     def node(self, kind, key, label, data, model):
         if key in self.node_ids:
@@ -59,7 +72,7 @@ def add_model(graph, model, connection):
         if not field.column:
             continue
         try:
-            data = column(table, field, connection, NOT_PROVIDED)
+            data = column(graph, opts.label + "." + field.name, table, field, connection, NOT_PROVIDED)
         except Exception as error:
             raise RuntimeError(opts.label + "." + field.name + ": " + str(error)) from error
         key = column_id(model, field)
@@ -77,17 +90,18 @@ def add_model(graph, model, connection):
         raise RuntimeError(opts.label + ": " + str(error)) from error
 
 
-def column(table, field, connection, NOT_PROVIDED):
+def column(graph, where, table, field, connection, NOT_PROVIDED):
     """A column's data, its defaults serialized, never evaluated."""
     params = field.db_parameters(connection)
+    db_default = getattr(field, "db_default", NOT_PROVIDED)
     data = {
         "table": table, "type": field.get_internal_type(),
         "databaseType": params.get("type"), "nullable": field.null,
         "primaryKey": field.primary_key, "unique": field.unique,
         "maxLength": field.max_length, "autoCreated": field.auto_created,
         "hasDefault": field.has_default(),
-        "default": serialize(field.default) if field.has_default() else None,
-        "dbDefault": serialize(field.db_default) if getattr(field, "db_default", NOT_PROVIDED) is not NOT_PROVIDED else None,
+        "default": field.default if field.has_default() else None,
+        "dbDefault": db_default if db_default is not NOT_PROVIDED else None,
         "precision": getattr(field, "max_digits", None),
         "scale": getattr(field, "decimal_places", None),
         "autoNow": getattr(field, "auto_now", False),
@@ -95,10 +109,10 @@ def column(table, field, connection, NOT_PROVIDED):
         "comment": getattr(field, "db_comment", None),
         "collation": params.get("collation"), "check": params.get("check"),
         "tablespace": field.db_tablespace or None,
-        "generated": serialize(field.expression) if getattr(field, "generated", False) else None,
+        "generated": field.expression if getattr(field, "generated", False) else None,
         "persisted": getattr(field, "db_persist", None),
     }
-    return serialize(data)
+    return {key: graph.value(where + " " + key, value) for key, value in sorted(data.items())}
 
 
 def add_constraints(graph, model):
@@ -116,7 +130,7 @@ def add_constraints(graph, model):
         kwargs.pop("name", None)
         kwargs.pop("fields", None)
         graph.constraint(model, "index", columns(model, index.fields), index.name, {
-            "definition": serialize({"class": symbol(type(index)), "args": args, "options": kwargs}),
+            "definition": graph.value(opts.label + "." + index.name + " definition", (index, args, kwargs), definition),
             "orders": ["desc" if name.startswith("-") else "asc" for name in index.fields],
         })
     for item in opts.constraints:
@@ -126,8 +140,13 @@ def add_constraints(graph, model):
         fields = columns(model, getattr(item, "fields", ()))
         kind = "unique" if item.__class__.__name__ == "UniqueConstraint" else "check" if item.__class__.__name__ == "CheckConstraint" else "constraint"
         graph.constraint(model, kind, fields, item.name, {
-            "definition": serialize({"class": symbol(type(item)), "args": args, "options": kwargs}),
+            "definition": graph.value(opts.label + "." + item.name + " definition", (item, args, kwargs), definition),
         })
+
+
+def definition(deconstructed):
+    item, args, kwargs = deconstructed
+    return serialize({"class": symbol(type(item)), "args": args, "options": kwargs})
 
 
 def add_relations(graph, model, models):
@@ -145,7 +164,7 @@ def add_relations(graph, model, models):
         kind = "foreign-key" if enforced else "relation"
         key = graph.constraint(model, kind, from_columns, options={
             "target": table_id(target), "references": to_columns, "databaseConstraint": enforced,
-            "onDelete": serialize(field.remote_field.on_delete),
+            "onDelete": graph.value(model._meta.label + "." + field.name + " onDelete", field.remote_field.on_delete),
         })
         graph.edge("references", key, table_id(target))
         for local, remote in pairs:

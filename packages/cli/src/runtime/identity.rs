@@ -228,6 +228,8 @@ impl Runner {
             .as_array()
             .cloned()
             .unwrap_or_default();
+        // The copy's own files, listed before the build outputs join them.
+        let files = Some(super::listing::files_list(&copy.files)?);
         super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
         let placement = Placement {
             mode: "materialized",
@@ -243,6 +245,7 @@ impl Runner {
             check: None,
             prepared: Vec::new(),
             build_outputs,
+            files,
             install_failed: false,
             _lease: None,
             _scratch: Vec::new(),

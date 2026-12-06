@@ -36,7 +36,10 @@ export interface ContentBox {
  * box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
  * column across (a graph laid out left to right), whose top row is usually in a middle column: `'left'` would open
  * on that row with the first columns past the view's left edge. So a first column far down a tall drawing never
- * opens on empty canvas above it. Neither edge cuts a box the view reaches, as none starts before them.
+ * opens on empty canvas above it. Neither edge cuts a box the view reaches, as none starts before them. Where that would
+ * leave the top row above the view (a first column far down a drawing taller than the view), it opens on the
+ * drawing's top instead when the first column's top box is still whole in view from there, else on the top row as
+ * `'left'` does: the start of the content is always in view.
  *
  * `clear` keeps that many more CSS px clear at the view's left, beside `margin`, reaching into the padding: content
  * drawn flush with a host's stage inset (`inset.x` and `clear` the same) opens with its leftmost box that inset from
@@ -54,17 +57,41 @@ export function contentStart(
   const pad = typeof inset === 'number' ? {x: inset, y: inset} : inset
   const above = typeof inset === 'number' ? inset : (inset.top ?? inset.y)
   const top = Math.min(...boxes.map(box => box.y))
+  const fromRow = rowStart(boxes, bounds, pad, above, margin, align === 'centre' ? 'centre' : 'left', clear)
   if (align === 'top-left') {
     const leftmost = Math.min(...boxes.map(box => box.x))
-    return ({scale, width = 0}) => {
+    return view => {
+      const {scale, width = 0, height = Infinity} = view
       if (!scale) return {left: 0, top: 0}
       const x = Math.max(bounds.x - Math.min(pad.x, clear) / scale, leftmost - margin - clear / scale)
       const span = width ? width / scale : Infinity
       const reached = boxes.filter(box => box.x < x + span && box.x + box.width > x)
-      const y = Math.max(bounds.y, Math.min(...(reached.length ? reached : boxes).map(box => box.y)) - margin)
+      const first = (reached.length ? reached : boxes).reduce((upper, box) => (box.y < upper.y ? box : upper))
+      let y = Math.max(bounds.y, first.y - margin)
+      if (top < y - 0.5) {
+        // The top row is above the view. The drawing's top, where the first column's top box is still whole in view;
+        // else the top row, from its leftmost box, as `'left'` opens it.
+        const highest = Math.max(bounds.y, top - margin)
+        if (first.y + first.height + margin > highest + height / scale) return fromRow(view)
+        y = highest
+      }
       return {left: (x - bounds.x) * scale + pad.x, top: (y - bounds.y) * scale + above}
     }
   }
+  return fromRow
+}
+
+/** `contentStart`'s `'left'` and `'centre'` openings, on the top row of `boxes`. */
+function rowStart(
+  boxes: readonly ContentBox[],
+  bounds: ContentBox,
+  pad: {x: number; y: number},
+  above: number,
+  margin: number,
+  align: 'left' | 'centre',
+  clear: number,
+): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {
+  const top = Math.min(...boxes.map(box => box.y))
   const band = Math.min(...boxes.map(box => box.height))
   const row = boxes.filter(box => box.y <= top + band)
   const first = row.reduce((leftmost, box) => (box.x < leftmost.x ? box : leftmost))
@@ -102,4 +129,68 @@ export function contentStart(
     const left = nearest(first.x + first.width - span, most) ?? nearest(first.x - span + 1, most) ?? least
     return {left: (left - bounds.x) * scale + pad.x, top: (y - bounds.y) * scale + above}
   }
+}
+
+/**
+ * The opening on part of the content, `cards` (a diff's changes, or what a host focuses on): `contentStart`'s on them,
+ * with its `inset`, `margin` and `align`, where the view holds them all from there; else the corner of the window of
+ * the view's size that holds the most of them whole (`busiestWindow`, by `orientation`), as the graph canvas opens on
+ * its changes. So changes spread wider or taller than the view (a column of jobs beside the trigger that starts them,
+ * on a phone) open on the most of them, not on the corner of all of them, which can be empty canvas.
+ */
+export function focusStart(
+  cards: readonly ContentBox[],
+  bounds: ContentBox,
+  inset: number | {x: number; y: number; top?: number},
+  margin: number,
+  align: 'left' | 'centre' | 'top-left',
+  orientation: 'vertical' | 'horizontal',
+): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {
+  const opening = contentStart(cards, bounds, inset, margin, align)
+  const pad = typeof inset === 'number' ? {x: inset, y: inset} : inset
+  const above = typeof inset === 'number' ? inset : (inset.top ?? inset.y)
+  return view => {
+    const at = opening(view)
+    const {scale, width = 0, height = 0} = view
+    if (!scale || !width || !height || !cards.length) return at
+    const span = {width: width / scale, height: height / scale}
+    const x = bounds.x + (at.left - pad.x) / scale,
+      y = bounds.y + (at.top - above) / scale
+    const held = (card: ContentBox) =>
+      card.x >= x && card.y >= y && card.x + card.width <= x + span.width && card.y + card.height <= y + span.height
+    if (cards.every(held)) return at
+    const corner = busiestWindow(cards, span, orientation)
+    return {left: (corner.x - bounds.x) * scale + pad.x, top: (corner.y - bounds.y) * scale + above}
+  }
+}
+
+/** Room left between a view's edge and a card it no longer cuts, content units. */
+const edgeMargin = 8
+
+/**
+ * The top left corner, content units, of a window of `size` that holds the most of `cards` whole: each card's corner
+ * (less a margin) is a candidate on each axis. Of equally full ones, the one where the most of them start (their top
+ * left corner in it: cards wider than the window, as on a phone, start in view though none is whole), then the first
+ * along the layers (down a layout of `orientation` `'vertical'`, across one of `'horizontal'`), then across them. A
+ * view that opens on part of its content (a diff's changes) opens there.
+ */
+export function busiestWindow(
+  cards: readonly ContentBox[],
+  size: {width: number; height: number},
+  orientation: 'vertical' | 'horizontal',
+): {x: number; y: number} {
+  const xs = [...new Set(cards.map(card => card.x - edgeMargin))],
+    ys = [...new Set(cards.map(card => card.y - edgeMargin))]
+  let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, count: -1, starts: -1}
+  const earlier = (x: number, y: number) =>
+    orientation === 'vertical' ? y < best.y || (y === best.y && x < best.x) : x < best.x || (x === best.x && y < best.y)
+  for (const x of xs) {
+    for (const y of ys) {
+      const started = cards.filter(card => card.x >= x && card.y >= y && card.x < x + size.width && card.y < y + size.height)
+      const count = started.filter(card => card.x + card.width <= x + size.width && card.y + card.height <= y + size.height).length
+      const fuller = count - best.count || started.length - best.starts
+      if (fuller > 0 || (fuller === 0 && earlier(x, y))) best = {x, y, count, starts: started.length}
+    }
+  }
+  return {x: best.x, y: best.y}
 }

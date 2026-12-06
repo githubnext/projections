@@ -15,7 +15,7 @@ fn default_module() -> Result<&'static projections_comparator_runtime::Comparato
     MODULE
         .get_or_init(|| {
             let bytes = crate::assets::default_comparator_module().ok_or_else(|| {
-                "The default comparator module is not embedded in this build; build packages/comparators/default (npm run build) first"
+                "The default comparator module is not embedded in this build; build it first with npm run tools -- build packages/engine/js"
                     .to_owned()
             })?;
             projections_comparator_runtime::ComparatorModule::load(bytes)
@@ -48,7 +48,7 @@ pub fn rules_interpreter() -> Result<projections_comparator_runtime::ComparatorM
     INTERPRETER
         .get_or_init(|| {
             let bytes = crate::assets::rules_comparator_module().ok_or_else(|| {
-                "The rules comparator module is not embedded in this build; build packages/comparators/rules (npm run build) first"
+                "The rules comparator module is not embedded in this build; build it first with npm run tools -- build packages/comparators/runtime/js"
                     .to_owned()
             })?;
             ComparatorModule::load(bytes).map_err(|error| format!("The embedded rules comparator module is invalid: {error}"))

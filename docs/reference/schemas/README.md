@@ -16,6 +16,7 @@ domain schemas an extraction's `schema` field selects.
 | [Bookmarks](bookmarks.md) | `https://schemas.projections.githubnext.com/bookmarks/v0.json` | `.projections-bookmarks.json` at the repository root: saved comparisons to revisit, each a projection and two revisions. `projections bookmark` reads it; bookmark IDs are unique within the file. |
 | [CLI adopt](cli-adopt.md) | `https://schemas.projections.githubnext.com/cli/adopt/v0.json` | The definitions and bookmarks adopting projections writes (`projections adopt --json`). |
 | [CLI batch](cli-batch.md) | `https://schemas.projections.githubnext.com/cli/batch/v0.json` | Every projection (or bookmark) at once: `show --all`, `compare --all` and `bookmark run` with `--json` or `--output`. |
+| [CLI cache prune](cli-cache-prune.md) | `https://schemas.projections.githubnext.com/cli/cache-prune/v0.json` | The toolchain caches `projections cache prune --json` trimmed to their budgets. |
 | [CLI check](cli-check.md) | `https://schemas.projections.githubnext.com/cli/check/v0.json` | Projections verified end to end: extraction, comparison and renderer checks (`projections check --json`). |
 | [CLI doctor](cli-doctor.md) | `https://schemas.projections.githubnext.com/cli/doctor/v0.json` | What the checkout needs to run its projections, found without running anything (`projections doctor --json`). |
 | [CLI error](cli-error.md) | `https://schemas.projections.githubnext.com/cli/error/v0.json` | What a command run with `--json` or `--output` prints to stdout when it fails, besides its message on stderr. |

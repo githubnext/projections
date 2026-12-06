@@ -45,6 +45,7 @@ pub(crate) mod supervision;
 pub mod sweep;
 #[cfg(test)]
 mod test_support;
+pub mod toolchain_caches;
 pub mod tools;
 pub mod version;
 pub mod view;

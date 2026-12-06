@@ -1,8 +1,8 @@
 use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser, Subcommand};
 use projections_cli::commands::{
-    self, Adopt, Bookmark, Canvas, Check, Compare, Doctor, Explore, Extractor, Init, List, Mcp, Prepare, PullRequest, Reported, Serve,
-    Show, Validate, View, Workspace, output,
+    self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Explore, Extractor, Init, List, Mcp, Prepare, PullRequest, Reported,
+    Serve, Show, Validate, View, Workspace, output,
 };
 use projections_cli::{assets, diagnostics, help_text, scaffold};
 use std::{
@@ -91,6 +91,9 @@ enum Commands {
     /// List or remove the workspaces Projections keeps for this repository
     #[command(subcommand)]
     Workspace(Workspace),
+    /// Trim the caches Projections keeps for the toolchains extractors run
+    #[command(subcommand)]
+    Cache(Cache),
     /// Show one revision (the working tree by default) through a projection
     Show(Show),
     /// Serve the VS Code extension over standard input and output (--stdio)
@@ -194,6 +197,7 @@ fn wants_json(command: &Commands) -> bool {
         Commands::Doctor(args) => args.json,
         Commands::Prepare(args) => args.json,
         Commands::Workspace(Workspace::List { json } | Workspace::Clean { json }) => *json,
+        Commands::Cache(Cache::Prune { json }) => *json,
         Commands::List(args) => args.json,
         Commands::Explore(args) => args.json,
         Commands::Adopt(args) => args.json,
@@ -279,6 +283,7 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         Commands::Doctor(args) => commands::doctor(directory, args),
         Commands::Prepare(args) => commands::prepare(directory, args),
         Commands::Workspace(command) => commands::workspace(directory, command),
+        Commands::Cache(command) => commands::cache(command),
         Commands::Show(args) => commands::show(directory, args).await,
         Commands::Compare(args) => commands::compare(directory, args).await,
         Commands::List(args) => commands::list(directory, args),

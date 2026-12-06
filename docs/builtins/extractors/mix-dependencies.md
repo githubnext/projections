@@ -75,6 +75,12 @@ toggle **All packages** to expand them.
 {
   "extractor": "mix-dependencies",
   "id": "mix-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Mix dependencies"
 }

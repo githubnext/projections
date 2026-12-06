@@ -77,6 +77,12 @@ A definition to start from:
 {
   "extractor": "workspace-dependencies",
   "id": "workspace-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Workspace dependencies"
 }
@@ -273,6 +279,11 @@ A definition to start from:
   },
   "extractor": "cargo-dependencies",
   "id": "cargo-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Cargo dependencies"
 }
@@ -300,6 +311,13 @@ A definition to start from:
 {
   "extractor": "swift-package-dependencies",
   "id": "swift-package-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Swift package dependencies"
 }
@@ -326,6 +344,14 @@ A definition to start from:
 {
   "extractor": "xcode-modules",
   "id": "xcode-modules",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "requirement",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Xcode modules"
 }
@@ -360,6 +386,11 @@ A definition to start from:
   },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "NuGet dependencies"
 }
@@ -386,6 +417,12 @@ A definition to start from:
 {
   "extractor": "python-dependencies",
   "id": "python-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Python dependencies"
 }
@@ -410,6 +447,16 @@ A definition to start from:
 {
   "extractor": "bundler-dependencies",
   "id": "bundler-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision",
+      "tag",
+      "ref",
+      "ruby",
+      "bundler"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Bundler dependencies"
 }
@@ -434,6 +481,14 @@ A definition to start from:
 {
   "extractor": "go-dependencies",
   "id": "go-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "replace",
+      "go",
+      "toolchain"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Go dependencies"
 }
@@ -458,6 +513,12 @@ A definition to start from:
 {
   "extractor": "mix-dependencies",
   "id": "mix-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "revision"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Mix dependencies"
 }
@@ -602,6 +663,15 @@ A definition to start from:
   "id": "github-actions-jobs",
   "inputs": {
     "workflowPath": ".github/workflows/ci.yml"
+  },
+  "presentation": {
+    "versionAttributes": [
+      "ref",
+      "uses",
+      "container",
+      "image",
+      "action"
+    ]
   },
   "renderer": "github-actions",
   "title": "GitHub Actions jobs"

@@ -27,7 +27,7 @@ const TOOLCHAINS: [Toolchain; 4] = [
         variables: &["GOPATH", "GOCACHE", "GOMODCACHE"],
     },
     Toolchain {
-        name: "The JDK",
+        name: "the JDK",
         programs: &["java", "javac", "mvn", "mvnw", "gradle", "gradlew"],
         builtins: &["spring-di"],
         variables: &["JAVA_HOME", "GRADLE_USER_HOME"],
@@ -223,6 +223,11 @@ mod tests {
         let custom = json!({"id": "x", "extractor": {"command": ["/usr/bin/cargo", "run"]}, "execution": {"environment": ["CARGO_HOME"]}});
         let found = toolchain_environment(&custom, rustup).unwrap();
         assert!(found["message"].as_str().unwrap().starts_with("RUSTUP_HOME is set here"), "{found}");
+
+        // Named mid-sentence: "so the JDK may not find".
+        let java = json!({"id": "x", "extractor": {"command": ["java", "-jar", "x.jar"]}});
+        let found = toolchain_environment(&java, |name| (name == "JAVA_HOME").then(|| "/opt/jdk".to_owned())).unwrap();
+        assert!(found["message"].as_str().unwrap().contains(", so the JDK may not find"), "{found}");
 
         let granted = json!({"extractor": "rust-public-api", "execution": {"environment": ["RUSTUP_HOME", "CARGO_HOME"]}});
         assert_eq!(toolchain_environment(&granted, rustup), None);

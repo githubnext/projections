@@ -96,7 +96,7 @@ fn glob(pattern: &str) -> Result<regex::Regex> {
     regex::Regex::new(&expression).with_context(|| format!("Invalid detection pattern {pattern}"))
 }
 
-/// Files Git tracks or would track in the working tree, sorted.
+/// Files Git tracks or would track in the working tree, sorted, including those in [`IGNORED`] directories.
 fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
     let listed = runner.git(
         root,
@@ -109,7 +109,6 @@ fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
         .filter(|path| !path.is_empty())
         .take(MAX_FILES)
         .map(|path| String::from_utf8_lossy(path).into_owned())
-        .filter(|path| !ignored(path))
         // A nested project proposes from its own files.
         .filter(|path| crate::project::prefix().is_empty() || path.starts_with(&format!("{}/", crate::project::prefix())))
         .collect();
@@ -131,7 +130,8 @@ fn generic(patterns: &[Value]) -> bool {
 /// candidate of the whole repository excludes them. A candidate whose
 /// extractor or ID an authored definition already uses is marked `adopted`.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
-    let listed = files(runner, root)?;
+    let every = files(runner, root)?;
+    let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
     // A nested project's definitions name its files relative to it.
     let project = |path: &String| match crate::project::prefix() {
@@ -139,6 +139,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         prefix => path.strip_prefix(&format!("{prefix}/")).unwrap_or(path).to_owned(),
     };
     let listed: Vec<String> = listed.iter().map(project).collect();
+    // Every file of the revision, as an extractor that reads them all (restoring every project, say) sees it.
+    let every: Vec<String> = every.iter().map(project).collect();
     let vendored: std::collections::BTreeSet<String> = marked.vendored.iter().map(project).collect();
     let marked: std::collections::BTreeSet<String> = marked.all().iter().map(project).collect();
     let exclusions = vendored::exclusions(&listed, &marked);
@@ -236,7 +238,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
-            nuget::prepare(&definition, id, root, &files),
+            nuget::prepare(&definition, id, root, &every),
         ]
         .concat();
         if !configuration.is_empty() {

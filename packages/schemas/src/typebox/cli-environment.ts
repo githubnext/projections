@@ -192,6 +192,11 @@ const LastRun = Closed({
   log: Type.String(),
   status: Type.Enum(['succeeded', 'failed']),
   error: Type.Optional(Type.String()),
+  after: Type.Optional(
+    Type.String({
+      description: 'The earlier step that has run since, which may have undone what this run did: until this step runs again, it is due.',
+    }),
+  ),
 })
 
 /** The JSON Schema of the environment report, `cli/doctor#/$defs/environment`. */
@@ -226,6 +231,12 @@ export const EnvironmentReportSchema = define(
           directory: Type.String(),
           key: Type.String(),
           state: Type.Enum(['current', 'stale', 'failed', 'never']),
+          after: Type.Optional(
+            Type.String({
+              description:
+                'Why a step whose own key files are unchanged is stale: this earlier step has run since its last run, or is due, and what it writes may undo what this one did.',
+            }),
+          ),
           last: Type.Optional(LastRun),
         }),
       ),

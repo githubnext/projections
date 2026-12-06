@@ -2622,6 +2622,145 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     assert_eq!(moved, 2, "{messages:?}");
 }
 
+/// An npm package `web` at `version` depending on `a`, which pulls in `b` at `transitive` and `b` each of `extra`.
+fn npm_workspace(root: &Path, version: &str, transitive: &str, extra: &[&str]) {
+    let manifest = json!({"name": "web", "version": version, "dependencies": {"a": "^1.0.0"}});
+    fs::write(root.join("package.json"), format!("{manifest:#}\n")).unwrap();
+    let mut packages = json!({
+        "": {"name": "web", "version": version, "dependencies": {"a": "^1.0.0"}},
+        "node_modules/a": {"version": "1.0.0", "dependencies": {"b": format!("^{transitive}")}},
+        "node_modules/b": {"version": transitive, "dependencies": {}},
+    });
+    for name in extra {
+        packages["node_modules/b"]["dependencies"][*name] = json!("^0.1.0");
+        packages[format!("node_modules/{name}")] = json!({"version": "0.1.0"});
+    }
+    let lockfile = json!({"name": "web", "version": version, "lockfileVersion": 3, "requires": true, "packages": packages});
+    fs::write(root.join("package-lock.json"), format!("{lockfile:#}\n")).unwrap();
+}
+
+#[test]
+fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projections() {
+    let repo = repository(None);
+    let root = repo.path();
+    // The same graph twice: as the dependencies explore proposes, which name their version attributes, and as a custom
+    // projection that doesn't, whose versions are what it shows (as a projection of releases would be).
+    npm_workspace(root, "1.0.0", "2.0.0", &[]);
+    let candidates: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let proposed = candidates["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["id"] == "workspace-dependencies")
+        .unwrap();
+    assert_eq!(
+        proposed["definition"]["presentation"]["versionAttributes"],
+        json!(["version", "resolved"]),
+        "{proposed}"
+    );
+    let mut deps = proposed["definition"].clone();
+    deps["id"] = json!("deps");
+    let releases = json!({"id": "releases", "title": "releases", "extractor": "workspace-dependencies", "renderer": "graph"});
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    for definition in [deps, releases] {
+        let id = definition["id"].as_str().unwrap();
+        fs::write(root.join(format!(".github/projections/{id}.json")), format!("{definition:#}\n")).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // Renovate updates the lockfile alone: a transitive package moves and pulls in another.
+    npm_workspace(root, "1.0.0", "2.1.0", &["c"]);
+    let renovate = "--author=renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-am", "Update dependency b to v2.1.0 (#2)", renovate]);
+    npm_workspace(root, "1.1.0", "2.1.0", &["c"]);
+    git(root, &["commit", "--quiet", "-am", "Release 1.1.0 (#3)"]);
+    for number in [4, 5] {
+        fs::write(root.join("README.md"), format!("# Web {number}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Write docs (#{number})")]);
+    }
+
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "deps", "-p", "releases"],
+    )))
+    .unwrap();
+    assert_eq!(swept["botChanges"], 1, "{swept}");
+    let changes = swept["changes"].as_array().unwrap();
+    let bumped = changes.iter().find(|change| change["number"] == 2).unwrap();
+    assert_eq!((&bumped["bot"], &bumped["author"]), (&json!(true), &json!("renovate[bot]")));
+    let release = changes.iter().find(|change| change["number"] == 3).unwrap();
+    assert_eq!(release["bot"], false);
+    let cell = |projection: &str, change: &Value| {
+        swept["cells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|cell| cell["projection"] == projection && cell["after"] == change["after"])
+            .unwrap()
+            .clone()
+    };
+    // As dependencies, the lockfile churn and the release only moved versions: it's quiet.
+    assert_eq!(
+        (&cell("deps", bumped)["versionOnly"], &cell("deps", bumped)["bot"]),
+        (&json!(true), &json!(true))
+    );
+    assert_eq!(cell("deps", release)["versionOnly"], true);
+    let row = |id: &str| {
+        swept["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["projection"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!((&row("deps")["signal"], &row("deps")["versionOnly"]), (&json!("quiet"), &json!(2)));
+    // The custom projection shows those versions: the release is a change, and it isn't degraded to quiet.
+    assert_eq!(cell("releases", release)["status"], "changed");
+    assert!(cell("releases", release)["versionOnly"].is_null(), "{swept}");
+    assert_eq!((&row("releases")["changed"], &row("releases")["bots"]), (&json!(2), &json!(1)));
+    assert_ne!(row("releases")["signal"], "quiet", "{swept}");
+
+    let text = succeed(cli(root, &["explore", "--sweep", "-p", "deps", "-p", "releases"]));
+    assert!(text.contains("1 of 4 changes was a bot update"), "{text}");
+    assert!(text.contains("#2 (") && text.contains(", bot update)"), "{text}");
+}
+
+#[test]
+fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
+    let repo = swept_repository();
+    let root = repo.path();
+    git(root, &["checkout", "--quiet", "-b", "bump"]);
+    fs::write(root.join("README.md"), "# Docs, bumped\n").unwrap();
+    let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-am", "Bump b from 2.0.0 to 2.1.0", dependabot]);
+    git(root, &["checkout", "--quiet", "-"]);
+    git(
+        root,
+        &[
+            "merge",
+            "--quiet",
+            "--no-ff",
+            "bump",
+            "-m",
+            "Merge pull request #9 from acme/bump",
+            "-m",
+            "Bump b",
+        ],
+    );
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]))).unwrap();
+    let bots: Vec<_> = swept["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| (change["number"].clone(), change["bot"].clone()))
+        .collect();
+    assert_eq!(bots, [(json!(9), json!(true)), (json!(8), json!(false)), (json!(7), json!(false))]);
+    assert_eq!(swept["changes"][0]["author"], "dependabot[bot]");
+    assert_eq!(swept["botChanges"], 1);
+}
+
 #[cfg(unix)]
 #[test]
 fn doctor_and_explore_report_a_program_an_extractor_runs_that_isnt_on_path() {

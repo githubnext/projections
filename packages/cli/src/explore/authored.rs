@@ -21,16 +21,21 @@ pub(super) fn authored(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
 
 /// Whether the repository has anything in its definition directories to read:
 /// a definition file, or a directory or entry that can't be listed. Only
-/// their absence means it authors none; anything else is read strictly.
+/// their absence means it authors none; anything else is read strictly. The
+/// environment file (`environment.json`) is no definition: a directory holding
+/// only it authors none, so the built-in defaults never pass for adopted ones.
 fn definitions_present(root: &Path) -> bool {
     crate::project::directories().iter().any(|directory| {
         let path = root.join(directory);
         match std::fs::symlink_metadata(&path) {
             Err(error) => error.kind() != std::io::ErrorKind::NotFound,
             Ok(_) => std::fs::read_dir(&path).map_or(true, |entries| {
-                entries
-                    .into_iter()
-                    .any(|entry| entry.map_or(true, |entry| entry.path().extension().is_some_and(|extension| extension == "json")))
+                entries.into_iter().any(|entry| {
+                    entry.map_or(true, |entry| {
+                        entry.path().extension().is_some_and(|extension| extension == "json")
+                            && entry.file_name() != crate::runtime::ENVIRONMENT_FILE
+                    })
+                })
             }),
         }
     })

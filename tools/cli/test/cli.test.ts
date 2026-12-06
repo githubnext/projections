@@ -1,5 +1,8 @@
 // The commands through incur, in-process, against the fixture repository: output envelopes, schemas and exit codes.
 import assert from 'node:assert/strict'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import type {docsRead, docsSearch} from '../src/commands/docs.ts'
@@ -96,6 +99,21 @@ test('usage errors exit 2 with a hint', async () => {
   const unknownGate = await runJson<Failure>(['check', '--only', 'nope', '--json'])
   assert.equal(unknownGate.exit, exitCodes.usage)
   assert.match(unknownGate.json.message, /Unknown gate nope/u)
+})
+
+test('install --project stops at a renderer still on the former SDK name, before packing or changing anything', async () => {
+  // Not a dry run: the usage error comes before any part installs.
+  const renderer = mkdtempSync(join(tmpdir(), 'renderer-'))
+  const manifest = `${JSON.stringify({name: 'renderer', dependencies: {'@githubnext/projections': 'file:../gone.tgz'}}, null, 2)}\n`
+  writeFileSync(join(renderer, 'package.json'), manifest)
+  try {
+    const {json, exit} = await runJson<Failure>(['install', '--only', 'npm', '--project', renderer, '--json'])
+    assert.equal(exit, exitCodes.usage)
+    assert.match(json.message, /depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u)
+    assert.equal(readFileSync(join(renderer, 'package.json'), 'utf8'), manifest)
+  } finally {
+    rmSync(renderer, {recursive: true, force: true})
+  }
 })
 
 test('check: a failing gate reports {file, line, message} and next, and exits 1', async () => {

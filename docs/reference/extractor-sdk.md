@@ -657,6 +657,26 @@ Captured output of a completed tool process.
 | `stderr` | `pub stderr: String` |  |
 | `stdout` | `pub stdout: String` |  |
 
+### `Program`
+
+```rust
+pub struct Program { .. }
+```
+
+A program a built-in extractor runs, which Projections never installs: `projections doctor` and
+`projections explore` say when it isn't there, before an extraction fails to start it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `directory` | `pub directory: Option<String>` | Where the extractor runs it, from the project, when not the project's root: a relative `program` (`./bin/indexer`) is found from there. |
+| `fixed` | `pub fn fixed(program: &str, install: &'static str) -> Self` | `program`, which no input names: installed as `install` says. |
+| `from` | `pub fn from(self, directory: Option<&str>) -> Self` | This program, run from `directory` (from the project) when one is given. |
+| `home` | `pub home: Option<&'static str>` | A variable naming a directory whose `bin` holds the program, which the extractor runs instead of the one on `PATH` when its definition grants the variable (`JAVA_HOME`). |
+| `input` | `pub input: Option<&'static str>` | The input that names another program instead, if any (`terraformPath`). |
+| `install` | `pub install: &'static str` | How to install it, in a clause: `install Terraform (https://…)`. |
+| `named` | `pub fn named(inputs: &Value, input: &'static str, program: &str, install: &'static str) -> Self` | `program`, or the one `inputs` names in `input` when it names one: installed as `install` says. |
+| `program` | `pub program: String` | What the extractor runs: a name it finds on `PATH`, or a path from the project. |
+
 ### `Scratch`
 
 ```rust

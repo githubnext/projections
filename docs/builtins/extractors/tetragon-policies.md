@@ -15,6 +15,7 @@ new, drops enforcement, widens a policy's scope, or leaves a hook unwatched.
 - Drawn by default with: [`runtime-policy`](../renderers/runtime-policy.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*.yaml`, `**/*.yml`
 
 <!-- end generated: facts -->

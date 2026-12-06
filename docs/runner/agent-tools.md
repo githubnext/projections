@@ -188,7 +188,9 @@ cache lets CLI subcommands and other MCP servers locate the active viewer:
 automatically after 15 idle minutes), while `current [--json]`,
 `screenshot --out FILE`, and `refresh` invoke the same tools and print their
 results. Passing `screenshot --page` captures the full viewer page—header,
-toolbar, and summary bar included—in a headless browser.
+toolbar, and summary bar included—in a headless browser, once the projection's
+renderer has painted it. A renderer that stops, or hasn't painted within the
+timeout, fails the screenshot, naming the renderer, and nothing is saved.
 
 ### Saved documents
 

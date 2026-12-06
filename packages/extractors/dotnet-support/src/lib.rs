@@ -10,7 +10,7 @@
 
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{Context, Scratch, exported, extraction, input, parse_json, path, read_json, relative_path};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -41,6 +41,56 @@ const COMPOSITION: [&str; 3] = ["-t:Build", "-getProperty:TargetPath", "-getProp
 
 /// Turns off NuGet's vulnerability audit for extraction builds and restores.
 pub const NO_AUDIT: &str = "-p:NuGetAudit=false";
+
+/// Lets a Windows-only project (a `net8.0-windows` target, `UseWPF` or
+/// `UseWindowsForms`) build or restore on Linux and macOS, where the SDK otherwise
+/// refuses it with [`WINDOWS_ONLY`]. Only such a project gets it: it also makes a
+/// restore download the Windows targeting packs, which an offline cache or a
+/// private feed may not have.
+const WINDOWS_TARGETING: &str = "-p:EnableWindowsTargeting=true";
+
+/// The .NET SDK error that says a project targets Windows, which this operating
+/// system can't build or restore without [`WINDOWS_TARGETING`].
+const WINDOWS_ONLY: &str = "NETSDK1100";
+
+/// Whether the failed `dotnet` command in `error`'s chain refused a Windows-only
+/// project ([`WINDOWS_ONLY`]).
+fn windows_only(error: &anyhow::Error) -> bool {
+    said_in_full(error)
+        .lines()
+        .any(|line| line.contains("error") && line.contains(&format!("{WINDOWS_ONLY}: ")))
+}
+
+/// The limitation that skips the Windows-only `project` whose build or restore
+/// with [`WINDOWS_TARGETING`] failed too, naming its first error: still
+/// [`WINDOWS_ONLY`] when the project overrides the property, or what else it
+/// failed with, such as a Windows targeting pack its feeds don't have.
+fn windows_skip(project: &str, error: &anyhow::Error) -> String {
+    let said = said_in_full(error);
+    let first = said.lines().find_map(|line| {
+        let (_, said) = line.split_once(" error ").or_else(|| line.split_once("error "))?;
+        let said = said.trim_start_matches([':', ' ']).trim();
+        // Without MSBuild's trailing `[project]` or a feed URL's credentials.
+        let said = match said.rfind(" [") {
+            Some(at) if said.ends_with(']') => &said[..at],
+            _ => said,
+        };
+        let said = without_credentials(said.trim_end());
+        (!said.is_empty()).then_some(said)
+    });
+    match first {
+        // Its message says to set EnableWindowsTargeting, which was already done.
+        Some(said) if said.starts_with(WINDOWS_ONLY) => format!(
+            "Skipped {project} ({WINDOWS_ONLY}): it targets Windows, which this operating system can't build it for even with EnableWindowsTargeting."
+        ),
+        Some(said) => format!(
+            "Skipped {project} ({said}): it targets Windows, and building it on this operating system with EnableWindowsTargeting failed."
+        ),
+        None => {
+            format!("Skipped {project}: it targets Windows, and building it on this operating system with EnableWindowsTargeting failed.")
+        }
+    }
+}
 
 /// The largest MSBuild results file the helper reads.
 const MAX_BUILD_RESULTS: u64 = 256 * 1024 * 1024;
@@ -173,7 +223,30 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
         if to_file {
             argv.push(format!("-getResultOutputFile:{}", build.display()));
         }
-        let output = dotnet.run(cx, root, argv, None)?;
+        let output = match dotnet.run_unabridged(cx, root, argv.clone(), None) {
+            // A Windows-only project the SDK refuses on this operating system compiles with
+            // EnableWindowsTargeting, so its public API is read; any other project builds
+            // without it, since it makes a restore download the Windows targeting packs, which
+            // the feeds may not have. An application's services and model need it to run, which
+            // the Windows desktop runtime it needs can't here, so they keep the SDK's error.
+            Err(error) if !contract.composition && windows_only(&error) => {
+                argv.push(WINDOWS_TARGETING.into());
+                // Its limitation is told from all the retry said.
+                match dotnet.run_unabridged(cx, root, argv, None) {
+                    Ok(output) => output,
+                    Err(error) => {
+                        let limitation = windows_skip(input(d, "project", None)?, &error);
+                        return parse(extraction(
+                            contract.schema,
+                            vec![],
+                            vec![],
+                            Some(json!({"limitations": [limitation]})),
+                        ));
+                    }
+                }
+            }
+            output => output.map_err(abridged)?,
+        };
         if to_file {
             let size = fs::symlink_metadata(&build)
                 .ok()

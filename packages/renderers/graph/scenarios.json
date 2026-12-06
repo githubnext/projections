@@ -1908,6 +1908,136 @@
       "after": "fixtures/bundler-rails-7.1.4.json"
     },
     {
+      "id": "bundler-ruby-update",
+      "title": "Bundler: the Ruby version moves",
+      "description": "A Gemfile.lock whose only change is its RUBY VERSION, read by bundler-dependencies: the project's card says how its Ruby moved, as the gems' cards say how theirs did.",
+      "renderer": "dependencies",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "project-root",
+            "kind": "project",
+            "label": "Gemfile",
+            "data": {"bundler": "2.6.9", "path": ".", "platforms": ["ruby", "x86_64-linux"], "ruby": "3.4.4p34"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock"}]
+          },
+          {
+            "id": "package:rails",
+            "kind": "package",
+            "label": "rails",
+            "data": {"source": "https://rubygems.org/", "version": "8.0.2"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 10}}]
+          },
+          {
+            "id": "package:puma",
+            "kind": "package",
+            "label": "puma",
+            "data": {"source": "https://rubygems.org/", "version": "6.6.0"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 20}}]
+          },
+          {
+            "id": "package:rack",
+            "kind": "package",
+            "label": "rack",
+            "data": {"source": "https://rubygems.org/", "version": "3.1.14"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 30}}]
+          }
+        ],
+        "relationships": [
+          {
+            "id": "depends-on:project-root:package%3Arails",
+            "kind": "depends-on",
+            "from": "project-root",
+            "to": "package:rails",
+            "data": {},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+          },
+          {
+            "id": "depends-on:project-root:package%3Apuma",
+            "kind": "depends-on",
+            "from": "project-root",
+            "to": "package:puma",
+            "data": {},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+          },
+          {
+            "id": "depends-on:package%3Apuma:package%3Arack",
+            "kind": "depends-on",
+            "from": "package:puma",
+            "to": "package:rack",
+            "label": ">= 3",
+            "data": {"version": ">= 3"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 21}}]
+          }
+        ],
+        "metadata": {"lockfile": "Gemfile.lock"}
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "project-root",
+            "kind": "project",
+            "label": "Gemfile",
+            "data": {"bundler": "2.6.9", "path": ".", "platforms": ["ruby", "x86_64-linux"], "ruby": "3.4.13"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock"}]
+          },
+          {
+            "id": "package:rails",
+            "kind": "package",
+            "label": "rails",
+            "data": {"source": "https://rubygems.org/", "version": "8.0.2"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 10}}]
+          },
+          {
+            "id": "package:puma",
+            "kind": "package",
+            "label": "puma",
+            "data": {"source": "https://rubygems.org/", "version": "6.6.0"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 20}}]
+          },
+          {
+            "id": "package:rack",
+            "kind": "package",
+            "label": "rack",
+            "data": {"source": "https://rubygems.org/", "version": "3.1.14"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 30}}]
+          }
+        ],
+        "relationships": [
+          {
+            "id": "depends-on:project-root:package%3Arails",
+            "kind": "depends-on",
+            "from": "project-root",
+            "to": "package:rails",
+            "data": {},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+          },
+          {
+            "id": "depends-on:project-root:package%3Apuma",
+            "kind": "depends-on",
+            "from": "project-root",
+            "to": "package:puma",
+            "data": {},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+          },
+          {
+            "id": "depends-on:package%3Apuma:package%3Arack",
+            "kind": "depends-on",
+            "from": "package:puma",
+            "to": "package:rack",
+            "label": ">= 3",
+            "data": {"version": ">= 3"},
+            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 21}}]
+          }
+        ],
+        "metadata": {"lockfile": "Gemfile.lock"}
+      }
+    },
+    {
       "id": "go-module-update",
       "title": "Go module: a year of go.mod",
       "description": "A command-line tool's go.mod a year apart, read by go-dependencies: lipgloss crosses a major version in one module path (one modified package), go-github's /v62 gives way to /v72 (another module), cobra's fork is dropped, an in-repository module arrives by a directory replacement, and the indirect requirements fold into the module's summary, which carries their upgrades.",

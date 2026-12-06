@@ -1,7 +1,7 @@
 /*
  * No nested change colors: only the innermost changed elements take a change hue. An item that holds changes is drawn
- * neutral, with a neutral edge and muted status words, so it can still be found but only what changed inside it is
- * colored. An item holds changes when it is marked with a change (`data-change`, or `data-status` in the progress
+ * neutral, with no fill and a neutral edge and band, so only what changed inside it is colored. Its status words keep
+ * their change's hue (status.css): they say what happened to the item, beside its contents rather than around them. An item holds changes when it is marked with a change (`data-change`, or `data-status` in the progress
  * modes) and holds changed parts marked `data-change` (a `ValueChange`'s pills are) or an SVG value change (`pk-svg-was`,
  * `pk-svg-now`); a group holds the changed items in it; and a renderer marks `pk-holds-changes` on anything else that
  * has changes drawn over it (a boundary around changed cards, a folder around changed files).
@@ -33,20 +33,4 @@
   :is(.graph-node:has(:is([data-change], .pk-svg-was, .pk-svg-now, .pk-svg-own)), .pk-holds-changes, .pk-mixed-change)
   > .node-footer-band {
   fill: var(--recessed);
-}
-/*
- * Its own status words (`.pk-status-part`) are muted, not those of the changes inside it: every changed element resets
- * `--pk-status-ink`, so status words follow the nearest changed element around them.
- */
-.pk :is([data-change], [data-status]) {
-  --pk-status-ink: initial;
-}
-.pk
-  :is(
-    :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now, .pk-svg-own)),
-    .graph-node:has(:is([data-change], .pk-svg-was, .pk-svg-now, .pk-svg-own)),
-    .pk-holds-changes,
-    .pk-group:has(:is([data-change], [data-status]))
-  ) {
-  --pk-status-ink: var(--muted);
 }

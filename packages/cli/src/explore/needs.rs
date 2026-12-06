@@ -1,6 +1,7 @@
 //! What a proposal's toolchain needs installed before it can extract, as `projections doctor` finds it for an adopted
-//! definition: a `dotnet` with an SDK the project's `global.json` accepts, and the rustup toolchain its
-//! `rust-toolchain.toml` pins. Each is an `install` need, beside those the TypeScript proposals find.
+//! definition: a `dotnet` with an SDK the project's `global.json` accepts, the rustup toolchain its
+//! `rust-toolchain.toml` pins, and each program its extractor runs (`terraform`, `helm`). Each is an `install` need,
+//! beside those the TypeScript proposals find.
 
 use crate::doctor::{dotnet, toolchains};
 use serde_json::{Value, json};
@@ -27,6 +28,7 @@ pub(super) fn toolchains(root: &Path, candidates: &mut [Value]) {
 /// this process's environment.
 fn of(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
     let mut found: Vec<String> = dotnet::need(root, project, definition).into_iter().collect();
+    found.extend(crate::doctor::programs::missing(project, definition, variable));
     // rustup reads the pin from where Cargo runs: the manifest's directory, or above it.
     let manifest = definition["inputs"]["manifestPath"]
         .as_str()

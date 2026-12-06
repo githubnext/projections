@@ -16,18 +16,20 @@ import {isSvg, markedEdges, otherEdges, paintSignature, ringUnitOf, ringUnits, t
  */
 let neutral: Neutral | null = null
 
-/** Resolves once nothing in the document animates (or after `timeoutMs`), then after a painted frame. */
-async function still(timeoutMs = 1500): Promise<void> {
-  const running = document
-    .getAnimations()
-    .filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity)
-  if (running.length) {
-    await Promise.race([
-      Promise.allSettled(running.map(animation => animation.finished)),
-      new Promise(resolve => {
-        setTimeout(resolve, timeoutMs)
-      }),
-    ])
+/**
+ * Brings the document to rest: every running animation that ends (the SDK's selection pulse, a renderer's own
+ * transition) is finished, as it would be once it ran its course, then a frame is painted. Waiting for each instead
+ * cost the pulse's 900 ms for every item a check selects.
+ */
+async function still(): Promise<void> {
+  for (const animation of document.getAnimations()) {
+    const timing = animation.effect?.getComputedTiming()
+    if (animation.playState !== 'running' || !Number.isFinite(timing?.endTime ?? Infinity)) continue
+    try {
+      animation.finish()
+    } catch {
+      // An animation that can't finish (a zero playback rate) is left to run, as it was before.
+    }
   }
   await settle()
 }

@@ -383,7 +383,10 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
 - `checkScenario(page, inspector, key, {checks?, shareLayouts?})` returns the
   results. The frames a check run loads share their graph layouts through the
   check probe, so each picture is laid out once and the frames are the same as
-  when each lays out its own; `shareLayouts: false` lays out in every frame.
+  when each lays out its own; `shareLayouts: false` lays out in every frame. The
+  checks also share presentations: a presentation (the same documents, loaded
+  the same way) that checks only read is loaded and sampled once, and loaded
+  again only when a check seeks, selects, hovers or clicks in it.
   `expectScenarioToPass` asserts that none failed; `checkFailures(results)`
   formats failures. `scenarioKeys(path)` lists a file's keys, and
   `samples(n, {roundTrip})` makes evenly spaced progress values.

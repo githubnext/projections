@@ -12,6 +12,7 @@ one question: how does this change the API's contract?
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/openapi.json`, `**/openapi.yaml`,
   `**/openapi.yml`, `**/swagger.json`, `**/swagger.yaml`, `**/swagger.yml`,
   `**/*.json`, `**/*.yaml`, `**/*.yml`

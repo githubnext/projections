@@ -12,6 +12,7 @@ are added or removed, and which types, defaults, or nullability rules changed.
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `db/schema.rb`, `**/db/schema.rb`,
   `db/*_schema.rb`, `**/db/*_schema.rb`, `db/structure.sql`,
   `**/db/structure.sql`, `db/*_structure.sql`, `**/db/*_structure.sql`

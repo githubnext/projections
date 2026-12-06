@@ -170,6 +170,13 @@ test('a package holding a folded change is drawn neutral and says how many chang
   await expect(card).toHaveAttribute('aria-label', /, Unchanged, 1 change below$/u)
 })
 
+test("a project's own change, such as its Ruby version, is a line on its diff card", async ({page}) => {
+  const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/bundler-ruby-update', comparisonMode: 'diff'})
+  const card = renderer.frame.locator('[data-entity-id="project-root"]')
+  await expect(card.locator('.node-field-key')).toHaveText(['ruby'])
+  await expect(card.locator('.node-field-value')).toHaveText(['3.4.4p34 → 3.4.13'])
+})
+
 test("a Cargo workspace's summary counts its crates as packages while the Changes scope shows only workspace crates", async ({page}) => {
   // cargo-dependencies: every crate is a `package`, its workspace's flagged `workspaceMember`.
   const crate = (name: string, member: boolean) => ({

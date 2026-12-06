@@ -84,7 +84,8 @@ export function describeExport(
   name: string,
   declaration: ts.Declaration,
 ): ExportDescription {
-  if (symbol.flags & ts.SymbolFlags.NamespaceModule && !(symbol.flags & ts.SymbolFlags.Value)) {
+  // A namespace merged with an interface, class or type alias is described by that declaration, as before.
+  if (symbol.flags & ts.SymbolFlags.NamespaceModule && !(symbol.flags & (ts.SymbolFlags.Value | ts.SymbolFlags.Type))) {
     return describeNamespace(checker, render, symbol, name)
   }
   const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)

@@ -1309,6 +1309,8 @@ test('a namespace that declares types alone is its exports, its imports through 
           '  export type ContentPart = string | ContentPartImage',
           '}',
           'export namespace Values { export const answer = 42 }',
+          'export interface Api { value: string }',
+          'export namespace Api { export type Options = number }',
         ].join('\n'),
       },
       'typescript-public-api',
@@ -1322,9 +1324,12 @@ test('a namespace that declares types alone is its exports, its imports through 
     // The other namespace's interface isn't the package's to name, so it is spelled out, as unexported types are.
     'namespace JSX { type ContentPart = string | { "url": string }; interface IntrinsicElements extends { "div": { "id"?: string | undefined } } { "div": { "id"?: string | undefined }; [key: string]: unknown } }',
   )
-  assert.deepEqual((jsx?.data?.contract as {term?: string}).term, 'namespace')
+  assert.deepEqual(jsx.data?.contract, {declaration: 'module', term: 'namespace', visibility: 'public'})
   // A namespace with values is its value, as before.
   assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { "answer": 42 }')
+  // A namespace merged with an interface is the interface, with its members.
+  assert.deepEqual(byLabel.get('Api')?.data?.contract, {declaration: 'interface', term: 'interface', visibility: 'public'})
+  assert.equal(byLabel.get('value')?.kind, 'member')
 })
 test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
   const context = await fixture(

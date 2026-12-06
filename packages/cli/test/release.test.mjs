@@ -6,7 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import YAML from 'yaml'
 import {majorTagMove} from '../../../tools/scripts/major-tag.mjs'
-import {changelogAnchor, checkReleaseBody, fitReleaseBody, releaseBodyLimit} from '../../../tools/scripts/release-notes.mjs'
+import {changelogAnchors, checkReleaseBody, fitReleaseBody, releaseBodyLimit} from '../../../tools/scripts/release-notes.mjs'
 import {assetName, vsce} from '../../integrations/vscode/scripts/release-asset.mjs'
 
 const read = file => readFile(new URL(`../../../${file}`, import.meta.url), 'utf8')
@@ -254,14 +254,15 @@ test('no release step takes the plan, the manifest or the release notes through 
 
 test('notes too long for a GitHub release link their Fixes to CHANGELOG.md, then all of them', () => {
   const url = 'https://github.com/o/r/blob/v1.0.0/CHANGELOG.md#fixes'
+  const section = 'https://github.com/o/r/blob/v1.0.0/CHANGELOG.md#v100'
   const tail = '## Install x 1.0.0\n\n```sh\ncurl … | sh\n```\n'
   const body = (fixes, rest = 'An intro.') => `## Release Notes\n\n${rest}\n\n### Fixes\n\n${fixes}\n\n${tail}`
   const short = body('- **A fix** (#1).')
-  assert.deepEqual(fitReleaseBody(short, {changelogUrl: url}), {body: short, shortened: undefined})
+  assert.deepEqual(fitReleaseBody(short, {fixesUrl: url}), {body: short, shortened: undefined})
 
   // A heading-like line in fenced code inside Fixes doesn't end it.
   const fixes = ['- **A fix** (#1).', '  ```sh', '  # not a heading', '  ```', `- ${'f'.repeat(2000)}`].join('\n')
-  const fitted = fitReleaseBody(body(fixes), {changelogUrl: url, limit: 1000})
+  const fitted = fitReleaseBody(body(fixes), {fixesUrl: url, limit: 1000})
   assert.equal(fitted.shortened, 'fixes')
   assert.ok(fitted.body.length <= 1000)
   assert.match(
@@ -272,13 +273,13 @@ test('notes too long for a GitHub release link their Fixes to CHANGELOG.md, then
   assert.ok(fitted.body.startsWith('## Release Notes\n\nAn intro.\n\n') && fitted.body.endsWith(tail), 'the rest stays')
 
   // Fixes aren't enough: the notes become the link, and dist's sections stay.
-  const notes = fitReleaseBody(body('- **A fix** (#1).', 'i'.repeat(400)), {changelogUrl: url, limit: 300})
+  const notes = fitReleaseBody(body('- **A fix** (#1).', 'i'.repeat(400)), {fixesUrl: url, notesUrl: section, limit: 300})
   assert.equal(notes.shortened, 'notes')
   assert.equal(
     notes.body,
-    `## Release Notes\n\nThis release's notes are in [CHANGELOG.md](${url}): they're longer than the 300 characters GitHub allows a release.\n\n${tail}`,
+    `## Release Notes\n\nThis release's notes are in [CHANGELOG.md](${section}): they're longer than the 300 characters GitHub allows a release.\n\n${tail}`,
   )
-  assert.throws(() => fitReleaseBody(body('x', 'i'.repeat(400)), {changelogUrl: url, limit: 10}), /without its notes/u)
+  assert.throws(() => fitReleaseBody(body('x', 'i'.repeat(400)), {fixesUrl: url, limit: 10}), /without its notes/u)
 })
 
 test("a release's Fixes link points at its own section of CHANGELOG.md, a prerelease's at its base version's", () => {
@@ -295,11 +296,11 @@ test("a release's Fixes link points at its own section of CHANGELOG.md, a prerel
     '## v0.2.0',
     '### Highlights',
   ].join('\n')
-  assert.equal(changelogAnchor(changelog, 'v0.4.0'), 'fixes')
-  assert.equal(changelogAnchor(changelog, 'v0.4.0-beta.1'), 'fixes')
-  assert.equal(changelogAnchor(changelog, 'v0.3.0'), 'fixes-1', 'code blocks define no anchor')
-  assert.equal(changelogAnchor(changelog, 'v0.2.0'), 'v020', 'without Fixes, the section')
-  assert.equal(changelogAnchor(changelog, 'v0.1.0'), '')
+  assert.deepEqual(changelogAnchors(changelog, 'v0.4.0'), {section: 'v040', fixes: 'fixes'})
+  assert.deepEqual(changelogAnchors(changelog, 'v0.4.0-beta.1'), {section: 'v040', fixes: 'fixes'})
+  assert.deepEqual(changelogAnchors(changelog, 'v0.3.0'), {section: 'v030', fixes: 'fixes-1'}, 'code blocks define no anchor')
+  assert.deepEqual(changelogAnchors(changelog, 'v0.2.0'), {section: 'v020', fixes: ''})
+  assert.deepEqual(changelogAnchors(changelog, 'v0.1.0'), {section: '', fixes: ''})
 })
 
 test('the release pull request fails when its notes would be too long for a GitHub release, saying what to shorten', () => {

@@ -59,10 +59,10 @@ const slug = text =>
     .replaceAll(' ', '-')
 
 /**
- * The anchor, in CHANGELOG.md as GitHub renders it, of `tag`'s Fixes heading (its version section's, or for a
- * prerelease without one its base version's), else of that section, else none.
+ * The anchors, in CHANGELOG.md as GitHub renders it, of `tag`'s section (or for a prerelease without one its base
+ * version's) and of that section's Fixes heading, each '' when there is none.
  */
-export function changelogAnchor(changelog, tag) {
+export function changelogAnchors(changelog, tag) {
   const all = headings(changelog)
   const seen = new Map()
   const anchors = all.map(heading => {
@@ -77,11 +77,11 @@ export function changelogAnchor(changelog, tag) {
     const start = all.findIndex(heading => heading.level === 2 && heading.text === `v${candidate}`)
     if (start < 0) continue
     for (let index = start + 1; index < all.length && all[index].level > 2; index += 1) {
-      if (all[index].level === 3 && all[index].text === 'Fixes') return anchors[index]
+      if (all[index].level === 3 && all[index].text === 'Fixes') return {section: anchors[start], fixes: anchors[index]}
     }
-    return anchors[start]
+    return {section: anchors[start], fixes: ''}
   }
-  return ''
+  return {section: '', fixes: ''}
 }
 
 /** Where in `body` its `## Release Notes` and their `### Fixes` run, as `[start, end)` offsets. */
@@ -109,10 +109,10 @@ export function fixesLength(body) {
 const splice = (text, [start, end], replacement) => `${text.slice(0, start)}${replacement}${text.slice(end)}`
 
 /**
- * `body` fitted to `limit`: as it is, else with its Fixes section a link to `changelogUrl`, else with its release notes
+ * `body` fitted to `limit`: as it is, else with its Fixes section a link to `fixesUrl`, else with its release notes a link to `notesUrl`
  * that link. `shortened` says which; it throws only if dist's own sections are over the limit.
  */
-export function fitReleaseBody(body, {changelogUrl, limit = releaseBodyLimit}) {
+export function fitReleaseBody(body, {fixesUrl, notesUrl = fixesUrl, limit = releaseBodyLimit}) {
   if (bodyLength(body) <= limit) return {body, shortened: undefined}
   const allows = `the ${limit.toLocaleString('en-US')} characters GitHub allows a release`
   const {notes, fixes} = regions(body)
@@ -120,7 +120,7 @@ export function fitReleaseBody(body, {changelogUrl, limit = releaseBodyLimit}) {
     const linked = splice(
       body,
       fixes,
-      `### Fixes\n\nThis release's fixes are in [CHANGELOG.md](${changelogUrl}): with them, these notes are longer than ${allows}.\n\n`,
+      `### Fixes\n\nThis release's fixes are in [CHANGELOG.md](${fixesUrl}): with them, these notes are longer than ${allows}.\n\n`,
     )
     if (bodyLength(linked) <= limit) return {body: linked, shortened: 'fixes'}
   }
@@ -128,7 +128,7 @@ export function fitReleaseBody(body, {changelogUrl, limit = releaseBodyLimit}) {
     const linked = splice(
       body,
       notes,
-      `${notesHeading}\n\nThis release's notes are in [CHANGELOG.md](${changelogUrl}): they're longer than ${allows}.\n\n`,
+      `${notesHeading}\n\nThis release's notes are in [CHANGELOG.md](${notesUrl}): they're longer than ${allows}.\n\n`,
     )
     if (bodyLength(linked) <= limit) return {body: linked, shortened: 'notes'}
   }
@@ -145,10 +145,10 @@ export function checkReleaseBody(manifest, limit = releaseBodyLimit) {
   const fixes = fixesLength(body)
   const format = number => number.toLocaleString('en-US')
   // Whether the link that replaces Fixes leaves the body within the limit, as the release would write it.
-  const changelogUrl = `https://github.com/${process.env.GITHUB_REPOSITORY || 'githubnext/projections'}/blob/${tag}/CHANGELOG.md#fixes`
+  const fixesUrl = `https://github.com/${process.env.GITHUB_REPOSITORY || 'githubnext/projections'}/blob/${tag}/CHANGELOG.md#fixes`
   let linked = false
   try {
-    linked = fixes > 0 && fitReleaseBody(body, {changelogUrl, limit}).shortened === 'fixes'
+    linked = fixes > 0 && fitReleaseBody(body, {fixesUrl, limit}).shortened === 'fixes'
   } catch {
     // dist's own sections are over the limit: no link is enough.
   }
@@ -215,19 +215,21 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!tag || !out) fail('draft takes --tag and --out')
     if (manifest.announcement_tag !== tag) fail(`dist-manifest.json announces ${manifest.announcement_tag}, not ${tag}`)
     const changelog = values.changelog ? readFileSync(values.changelog, 'utf8') : ''
-    const anchor = changelogAnchor(changelog, tag)
+    const anchors = changelogAnchors(changelog, tag)
     const server = process.env.GITHUB_SERVER_URL || 'https://github.com'
     const repository = process.env.GITHUB_REPOSITORY || 'githubnext/projections'
-    const changelogUrl = `${server}/${repository}/blob/${tag}/CHANGELOG.md${anchor ? `#${anchor}` : ''}`
+    const url = anchor => `${server}/${repository}/blob/${tag}/CHANGELOG.md${anchor ? `#${anchor}` : ''}`
+    const fixesUrl = url(anchors.fixes || anchors.section)
+    const notesUrl = url(anchors.section)
     const body = manifest.announcement_github_body ?? ''
-    const fitted = fitReleaseBody(body, {changelogUrl})
+    const fitted = fitReleaseBody(body, {fixesUrl, notesUrl})
     mkdirSync(out, {recursive: true})
     writeFileSync(join(out, 'title'), manifest.announcement_title ?? tag)
     writeFileSync(join(out, 'notes.md'), fitted.body)
     if (fitted.shortened) {
       const what = fitted.shortened === 'fixes' ? 'its Fixes section' : 'its release notes'
       console.log(
-        `::warning title=Release notes shortened::${tag}'s notes are ${bodyLength(body).toLocaleString('en-US')} characters, over the ${releaseBodyLimit.toLocaleString('en-US')} GitHub allows a release, so ${what} became a link to ${changelogUrl}.`,
+        `::warning title=Release notes shortened::${tag}'s notes are ${bodyLength(body).toLocaleString('en-US')} characters, over the ${releaseBodyLimit.toLocaleString('en-US')} GitHub allows a release, so ${what} became a link to ${fitted.shortened === 'fixes' ? fixesUrl : notesUrl}.`,
       )
     }
     console.log(`${tag}: ${bodyLength(fitted.body).toLocaleString('en-US')} characters of notes`)

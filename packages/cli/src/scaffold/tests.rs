@@ -162,6 +162,42 @@ fn a_file_dependency_outside_the_repository_is_machine_specific() {
         None
     );
     assert_eq!(depend("dependencies", &release_tarball("0.3.3")), None);
+    // A portable dependency doesn't hide an override that isn't, and the fix drops the override npm would refuse.
+    fs::write(
+        package.join("package.json"),
+        json!({
+            "dependencies": {RENDERER_PACKAGE: "file:vendor/githubnext-projections-sdk-0.3.3.tgz"},
+            "overrides": {RENDERER_PACKAGE: "file:/opt/packs/githubnext-projections-sdk-0.3.3.tgz"},
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let message = machine_specific_dependency(&package, root, "flags/renderer").unwrap();
+    assert!(
+        message.contains("at file:/opt/packs/githubnext-projections-sdk-0.3.3.tgz, an absolute path"),
+        "{message}"
+    );
+    assert!(
+        message.contains(
+            "npm pkg delete \"overrides.@githubnext/projections-sdk\" && npm install ./vendor/githubnext-projections-sdk-0.3.3.tgz"
+        ),
+        "{message}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_tarball_is_vendored_under_the_name_it_was_found_by() {
+    let repository = tempfile::tempdir().unwrap();
+    let root = projections_extractor_sdk::canonical(repository.path()).unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let object = cache.path().join("sdk-cache-object.tgz");
+    fs::write(&object, b"packed").unwrap();
+    let link = cache.path().join("githubnext-projections-sdk-0.3.3.tgz");
+    std::os::unix::fs::symlink(&object, &link).unwrap();
+    let (specifier, copy) = local_tarball(&root, &root.join("renderer"), &link);
+    assert_eq!(specifier, "file:vendor/githubnext-projections-sdk-0.3.3.tgz");
+    assert_eq!(copy.unwrap().file_name().unwrap(), "githubnext-projections-sdk-0.3.3.tgz");
 }
 
 #[test]

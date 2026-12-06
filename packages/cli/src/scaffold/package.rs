@@ -250,7 +250,7 @@ pub(super) fn renderer_manifest(
 
 /// The `file:` specifier for a local `tarball` from the renderer `package` in the repository `root`: relative to it
 /// when the repository holds the tarball, else `vendor/<file>` with the tarball to copy there.
-fn local_tarball(root: &Path, package: &Path, tarball: &Path) -> (String, Option<PathBuf>) {
+pub(super) fn local_tarball(root: &Path, package: &Path, tarball: &Path) -> (String, Option<PathBuf>) {
     let inside = |path: &Path, directory: &Path| without_verbatim_prefix(path).starts_with(without_verbatim_prefix(directory));
     let canonical = projections_extractor_sdk::canonical(tarball).unwrap_or_else(|_| tarball.to_path_buf());
     if inside(&canonical, root) {
@@ -259,7 +259,8 @@ fn local_tarball(root: &Path, package: &Path, tarball: &Path) -> (String, Option
     let file = tarball
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    (format!("file:{VENDOR_DIRECTORY}/{file}"), Some(canonical))
+    // Copied from the path it was found at, so the copy keeps the name the specifier gives it, even through a symlink.
+    (format!("file:{VENDOR_DIRECTORY}/{file}"), Some(tarball.to_path_buf()))
 }
 
 /// Why the renderer package in `package`, in the repository `root` (shown as
@@ -268,22 +269,32 @@ fn local_tarball(root: &Path, package: &Path, tarball: &Path) -> (String, Option
 /// repository, such as into a CLI checkout or cache. `None` otherwise.
 pub fn machine_specific_dependency(package: &Path, root: &Path, shown: &str) -> Option<String> {
     let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
-    let specifier = ["dependencies", "devDependencies", "overrides"]
+    let place = |specifier: &str| {
+        let path = specifier.strip_prefix("file:")?;
+        let drive = path.as_bytes().get(1) == Some(&b':') && path.as_bytes()[0].is_ascii_alphabetic();
+        if path.starts_with(['/', '\\']) || drive {
+            Some("an absolute path on this machine")
+        } else if !lexical(&package.join(path)).starts_with(lexical(root)) {
+            Some("a path outside the repository")
+        } else {
+            None
+        }
+    };
+    // Each entry, the first that only this machine has: a portable dependency may sit beside an override that isn't.
+    let (specifier, place) = ["dependencies", "devDependencies", "overrides"]
         .iter()
         .filter_map(|field| manifest[field][RENDERER_PACKAGE].as_str())
-        .find(|specifier| specifier.starts_with("file:"))?;
+        .find_map(|specifier| place(specifier).map(|place| (specifier, place)))?;
     let path = specifier.trim_start_matches("file:");
-    let drive = path.as_bytes().get(1) == Some(&b':') && path.as_bytes()[0].is_ascii_alphabetic();
-    let place = if path.starts_with(['/', '\\']) || drive {
-        "an absolute path on this machine"
-    } else if !lexical(&package.join(path)).starts_with(lexical(root)) {
-        "a path outside the repository"
-    } else {
-        return None;
-    };
     let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    // npm refuses to install a dependency its override contradicts, so the fix drops the override.
+    let unoverride = if manifest["overrides"].get(RENDERER_PACKAGE).is_some() {
+        format!("npm pkg delete \"overrides.{RENDERER_PACKAGE}\" && ")
+    } else {
+        String::new()
+    };
     Some(format!(
-        "{shown} depends on {RENDERER_PACKAGE} at {specifier}, {place}, so it won't install from another clone, such as in CI: copy the tarball into {shown}/{VENDOR_DIRECTORY}/ and run npm install ./{VENDOR_DIRECTORY}/{file} there, or depend on a release's tarball (projections help init)"
+        "{shown} depends on {RENDERER_PACKAGE} at {specifier}, {place}, so it won't install from another clone, such as in CI: copy the tarball into {shown}/{VENDOR_DIRECTORY}/ and run {unoverride}npm install ./{VENDOR_DIRECTORY}/{file} there, or depend on a release's tarball (projections help init)"
     ))
 }
 

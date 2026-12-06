@@ -85,8 +85,8 @@ one replaces any `RUSTFLAGS` or `RUSTDOCFLAGS` and `build.rustflags` or
   environment variables explicitly allowed by the definition, the starter
   definition grants `HOME`, `USERPROFILE`, `RUSTUP_HOME` and `CARGO_HOME` in
   `execution.environment` so rustup and Cargo can find toolchains and caches. It
-  defaults to five minutes, the longest `execution.timeoutMs` allows, for a cold
-  build; set `execution.timeoutMs` to stop sooner.
+  defaults to five minutes, for a cold build; set `execution.timeoutMs` (up to
+  3600000, an hour) to give a slower machine longer or to stop sooner.
 - **Pre-generated JSON.** If you set `rustdocJson`, the extractor reads that
   file from each revision instead—nothing executes and no trust is required.
 

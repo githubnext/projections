@@ -14,7 +14,7 @@ it was removed) isn't an error: the extractor describes that revision without it
 
 Each extractor declares how long it may run when its definition sets no `execution.timeoutMs`: 30 seconds for one
 that reads files, and three to five minutes for one that runs a toolchain, enough for a first run on a cold cache.
-`execution.timeoutMs` (at most 300000) overrides it, and `projections doctor` and `projections explore` show the
+`execution.timeoutMs` (at most 3600000, an hour) overrides it, and `projections doctor` and `projections explore` show the
 timeout that applies.
 
 | Extractor | Schema | Default renderer | Needs `--trust` |

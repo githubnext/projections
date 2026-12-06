@@ -2,7 +2,7 @@
 import Type from 'typebox'
 import {Count, Document, Nullable, Sha256Digest} from './cli-common.js'
 import {DefinitionSchema, Identifier} from './definition.js'
-import {annotated, Closed, define, Dictionary} from './support.js'
+import {annotated, Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 
 // Explore --------------------------------------------------------------------------------------------------------
 
@@ -29,7 +29,7 @@ export const CandidateSchema = define(
       timeoutMs: Type.Optional(
         Type.Integer({
           minimum: 1,
-          maximum: 300000,
+          maximum: MaxTimeoutMs,
           description:
             "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
         }),

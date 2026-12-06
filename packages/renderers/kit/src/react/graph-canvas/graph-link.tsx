@@ -9,6 +9,7 @@ import type {TransitionBlock, TransitionEdge, TransitionNode} from '../../graph-
 import {changeMark} from '../../diff/model.js'
 import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
+import {crossedCards, routeMark, surfaceMark, type RouteObstacle} from '../../surfaces.js'
 import {edgeDescription, type Drawing} from './drawing.js'
 
 /** The defaults for optional list and set props: one each, so a default never changes between renders. */
@@ -25,6 +26,8 @@ export interface DrawnLink {
   paint: ReturnType<typeof edgePaint>
   /** The block whose tray it leaves or enters, when its source or target is a block's card (see `GraphLayout.blocks`). */
   blocks: {from: string | undefined; to: string | undefined}
+  /** The cards its route passes through, when no route around them was found (`data-projections-route="crossing"`). */
+  crosses: string[]
 }
 
 /** Each relationship's route, name, change and paint as drawn now. */
@@ -42,6 +45,8 @@ export function drawnLinks(
   // In the diff a rewired relationship is drawn twice: its old route is removed and its new one added.
   const edgeChange = (edge: TransitionEdge): ChangeClassification =>
     edge.part === 'before' ? 'removed' : edge.part === 'after' ? 'added' : classifyChange(edge)
+  // The cards a route could cross: shown ones, not boundaries (which hold what they enclose).
+  const cards: RouteObstacle[] = [...nodeById.values()].filter(node => !node.group && node.opacity > 0.5)
   return edges.map(edge => {
     const relationship =
       edge.part === 'before' ? edge.before! : edge.local < 0.5 ? (edge.before ?? edge.after!) : (edge.after ?? edge.before!)
@@ -51,6 +56,7 @@ export function drawnLinks(
       edge,
       arrow: drawnEdge(edge, end(edge.fromId), end(edge.toId), cardBorderOutset(borders)),
       blocks: {from: blockOf.get(edge.fromId)?.key, to: blockOf.get(edge.toId)?.key},
+      crosses: crossedCards(edge.points, cards, [edge.fromId, edge.toId]),
       relationship,
       name: relationshipLabel(relationship, relationship === edge.after ? labelsIn.after : labelsIn.before),
       emphasis,
@@ -100,6 +106,7 @@ export function RaisedLink({link, drawing, hot}: {link: DrawnLink; drawing: Draw
       className={`graph-link-raised${linkRecedes(link, drawing) ? ' receded' : ''}${synthetic && hot ? ' hot' : ''}`}
       opacity={link.edge.opacity}
       data-edge-key={link.edge.key}
+      {...surfaceMark('route')}
       {...(synthetic ? {} : {'data-projections-ring-with': link.edge.id})}
     >
       <EdgeLine link={link} />
@@ -142,6 +149,8 @@ export function GraphLink({
       opacity={edge.opacity}
       {...(synthetic ? {'data-graph-synthetic': edge.id} : {'data-entity-id': edge.id})}
       data-edge-key={edge.key}
+      {...surfaceMark('route')}
+      {...routeMark(link.crosses)}
       {...(diff ? changeMark(change) : {})}
       data-projections-annotation-anchor="bottom-right"
       data-from={edge.fromId}
@@ -208,7 +217,7 @@ export function Arrowheads({
 }) {
   const {props, receded} = drawing
   return (
-    <g className="graph-arrowheads" aria-hidden="true">
+    <g className="graph-arrowheads" aria-hidden="true" {...surfaceMark('route')}>
       {links.map(({edge, arrow, paint}) => (
         <g
           key={edge.key}

@@ -679,6 +679,29 @@ fn a_change_that_only_moves_versions_is_told_apart() {
         &root(json!({"toolchain": "go1.24rc1"})),
         &root(json!({"toolchain": "go1.24beta2"}))
     ));
+    // PEP 440's pre-, post- and development releases, epochs and local versions; SemVer's pre-releases and builds.
+    for (before, after) in [
+        ("0.65b0", "0.66b1"),
+        ("1.0a1", "1.0rc2"),
+        ("2.0.post1", "2.0.post3"),
+        ("3.1.dev2", "3.1.0.dev5"),
+        ("1!2.0", "1!2.1"),
+        ("2.3.1+cu121", "2.4.0+cpu"),
+        ("1.0.0-beta.1", "1.0.0+build.5"),
+        ("1.0.0-beta1.1", "1.0.0-beta1.2"),
+        ("2.0-post1", "2.0-dev3"),
+    ] {
+        assert!(
+            super::run::version_only(&project, &root(json!({"version": before})), &root(json!({"version": after}))),
+            "{before} -> {after}"
+        );
+    }
+    // A word that only starts like a pre-release is no version.
+    assert!(!super::run::version_only(
+        &project,
+        &root(json!({"name": "3.4cache"})),
+        &root(json!({"name": "3.4clean"}))
+    ));
     assert!(!super::run::version_only(
         &project,
         &root(json!({"name": "argo1.2"})),

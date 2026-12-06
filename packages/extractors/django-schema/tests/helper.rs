@@ -19,7 +19,7 @@ fn helper_is_valid_python_without_importing_django_or_running_target_code() {
 }
 
 #[test]
-fn callable_defaults_are_named_by_their_import_path_without_being_called() {
+fn callable_defaults_are_named_by_their_qualified_name_without_being_called() {
     let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("helper");
     let output = Command::new("python3")
         .args([
@@ -30,8 +30,9 @@ fn callable_defaults_are_named_by_their_import_path_without_being_called() {
              assert serialize(datetime.date.today) == {'callable': 'datetime.date.today'}, serialize(datetime.date.today)\n\
              assert serialize(datetime.datetime.now) == {'callable': 'datetime.datetime.now'}\n\
              assert serialize(uuid.uuid4) == {'callable': 'uuid.uuid4'}\n\
-             try:\n    serialize(lambda: None)\nexcept TypeError as error:\n    assert '<lambda>' in str(error), error\n\
-             else:\n    raise AssertionError('a lambda has no import path')",
+             class Next:\n    def __call__(self):\n        raise AssertionError('never called')\n\
+             assert serialize(Next()) == {'callableInstance': '__main__.Next'}, serialize(Next())\n\
+             assert serialize(lambda: None) == {'callable': '__main__.<lambda>'}, serialize(lambda: None)",
         ])
         .arg(&helper)
         .env_clear()

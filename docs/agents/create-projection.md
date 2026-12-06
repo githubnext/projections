@@ -550,7 +550,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   - Fields and strictness: the engine checks, on entities, `data.signature` (string on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`, required) and `data.contract` (`contract`), a closed object: no fields beyond its schema's, and `declaration`, `term` and `visibility` required; other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/api.md).
 - `database/v0`: tables, columns, keys and constraints; `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`. Built-in extractors present it with `database`.
   - Fields and strictness: the engine checks, on entities, `data.databaseType` (string or null on `column`), `data.nullable` (boolean on `column`), `data.primaryKey` (boolean on `column`), `data.type` (string on `column` and `constraint`, required on `column`), `data.columns` (array of string on `constraint` and `primary-key`) and `data.table` (string on `constraint` and `primary-key`); and on relationships, `data.columns` (array of string on `foreign-key` and `relation`) and `data.principalColumns` (array of string on `foreign-key` and `relation`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
-- `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `dependency-injection`, `infrastructure`, `runtime-policy`.
+- `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `architecture`, `dependency-injection`, `infrastructure`, `runtime-policy`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/architecture.md).
   - With `"vocabularies": ["dependency-injection/v0"]`: `service`, `registration` and `implementation` entities and `dependsOn` relationships of a dependency-injection container, with lifetimes and keys. Fields and strictness: the engine checks, on entities, `data.key` (string on `service`), `data.module` (string on `service` and `registration`), `data.name` (string on `service`), `data.type` (string on `service` and `implementation`), `data.declaredLifetime` (string on `registration`), `data.implementation` (string on `registration`), `data.lifetime` (string on `registration`), `data.ordinal` (number on `registration`) and `data.scope` (string on `registration`); and on relationships, `data.collection` (boolean on `dependsOn`), `data.optional` (boolean on `dependsOn`) and `data.parameter` (string on `dependsOn`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-dependency-injection.md).
   - With `"vocabularies": ["infrastructure/v0"]`: resources, data sources, modules and resource groups with their `data.type`, `data.provider` and planned `data.action`. Fields and strictness: the engine checks, on entities, `data.action` (string), `data.provider` (string), `data.replaceOrder` (string) and `data.type` (string); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-infrastructure.md).
@@ -683,7 +683,10 @@ release, by URL, at `projections --version`; keep the two at one version
 (`projections doctor` warns when they differ). If `npm install` can't download
 it, the person can build it from a Git submodule
 ([Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk));
-never replace it with a `file:` link to a package directory.
+never replace it with a `file:` link to a package directory. A local tarball
+lives in the repository (`init` copies one from outside into the package's
+`vendor/`); a `file:` path out of it installs only on this machine, never in
+CI (`projections doctor` warns).
 
 **Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:
 'src/view.tsx', name, title, comparisonModes, capabilities})` is the only
@@ -942,8 +945,8 @@ width and in dark mode, and check:
 7. In the diff, is change color only on what changed?
 
 Fix what fails, redraw and check again before showing the person.
-`projections check` catches some of these: `touching`, `repeated-headers` and
-`status-bands` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`projections check` catches some of these: `touching`, `repeated-headers`,
+`status-bands` and `unchecked-surfaces` fail, and `chip-density` and `mixed-treatments` report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ### Comparator
 

@@ -73,12 +73,22 @@ supported through their registry field names. Unmanaged models are included and
 marked; abstract, proxy, and swapped-out models do not add tables.
 
 Defaults are **never evaluated**. Importable functions, including methods of
-built-in classes such as `datetime.date.today`, are stored by qualified name;
-partials, deconstructible expressions, decimals, UUIDs, dates, durations, bytes,
-collections, and JSON values have stable serialization. Opaque objects and
-anonymous/local callables fail with an error naming the model and field instead
-of leaking nondeterministic memory-address representations. Generated
-expressions and persistence are recorded when exposed by Django.
+built-in classes such as `datetime.date.today`, are stored by import path
+(`{"callable": "datetime.date.today"}`); lambdas and local functions by module
+and qualified name (`{"callable": "app.models.Event.<lambda>"}`); and objects
+with `__call__` by their class (`{"callableInstance": "app.defaults.Next"}`).
+These names never include memory addresses, so unchanged code records the same
+name in every run and revision. Lazy translation strings (`gettext_lazy`, for
+example in a constraint's `violation_error_message`) are recorded as their
+untranslated text, whatever language is active; other lazy values are never
+evaluated. Partials, deconstructible expressions, decimals, UUIDs, dates,
+durations, bytes, collections, and JSON values have stable serialization. A
+value with no stable serialization, such as an opaque object, never fails the
+extraction: it is recorded as `null`, and `metadata.limitations` names the model
+and field, index or constraint
+(`app.Ticket.opaque default was recorded as null: …`); an error your code raises
+while a value is serialized is named only by its type. Generated expressions and
+persistence are recorded when exposed by Django.
 
 ### Django boundaries and safety
 

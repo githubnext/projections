@@ -1,9 +1,10 @@
 /* The diff's card and row styling: change edges, tints, and the one line between rows (see styles.css). */
 /*
- * Diff mode: the union of both revisions, laid out once, with the summary line above it. Changed cards are edged in
- * their change's hue (dashed when removed); a wholly added or removed card is tinted, its rows marked by glyph only.
- * Changed rows of a card in both revisions are the kit's change regions. Every tint follows --emphasis, so with
- * highlighting off the diff draws plain.
+ * Diff mode: the union of both revisions, laid out once, with the summary line above it. A changed card is edged and,
+ * wholly added or removed, tinted in its change's hue (dashed when removed), but change colours never nest: a card
+ * that holds changed rows (an added or removed table's every row) is drawn neutral by the kit's nesting rule, keeping
+ * its dashes and its status badge's hue, and its rows carry the colour. Changed rows of a card in both revisions are the
+ * kit's change regions. Every tint follows --emphasis, so with highlighting off the diff draws plain.
  */
 .database-view[data-diff] .database-zoom {
   margin: 0 auto auto;

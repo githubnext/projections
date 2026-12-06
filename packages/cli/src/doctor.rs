@@ -186,12 +186,13 @@ fn custom_renderer(root: &Path, definition: &Value, bundle: &str) -> Value {
     }
 }
 
-/// Why the custom renderer's package needs updating, when the
-/// `@githubnext/projections-sdk` it uses isn't this CLI's version.
+/// Why the custom renderer's package needs updating: its
+/// `@githubnext/projections-sdk` is a `file:` path only this machine has, or
+/// isn't this CLI's version.
 fn renderer_package(root: &Path, definition: &Value) -> Option<String> {
     let package = dev_server::package(root, definition)?;
     let shown = package.strip_prefix(root).unwrap_or(&package).display().to_string();
-    scaffold::version_mismatch(&package, &shown)
+    scaffold::renderer_package_problems(&package, root, &shown)
 }
 
 /// The doctor report, as a `projections.doctor` document.
@@ -219,6 +220,9 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         ));
     }
     items.extend(paths::items(runner));
+    if let Some(ignored) = crate::onboard::bookmarks::ignored(runner, &root) {
+        items.push(item("warn", "Bookmarks", ignored));
+    }
     let (status, message) = crate::skill::health::status(&root);
     items.push(item(status, "Agent skill", message));
     let environment = runner.environment_report();

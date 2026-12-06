@@ -198,6 +198,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         }
     }
     let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    notes.extend(onboard::bookmarks::warn_if_ignored(&runner, &root, &result, args.json));
     result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
     if !skipped.is_empty() {
         let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();

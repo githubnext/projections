@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 pub(crate) use typescript::tsconfig::jsonc;
 
+mod aspire;
 mod authored;
 mod azure;
 pub mod cap;
@@ -173,6 +174,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             .collect();
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);

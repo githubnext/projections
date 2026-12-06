@@ -187,6 +187,14 @@ but missing tools or broken native tests fail explicitly when enabled.
   helper built offline with the project's Go, supporting user or granted caches,
   `GOTOOLCHAIN=local`, multi-package loading and type checking, and narrower
   patterns.
+- `aspire-app-model`: Golden extractions of a synthetic AppHost at two revisions
+  and a file-based AppHost, covering project, container, executable, database,
+  cache, broker, parameter and environment resources, project references,
+  variables, same-file helper extension methods and local functions,
+  `WithReference`, `WaitFor`, `WaitForCompletion`, parents, endpoints, images,
+  replicas, conditional resources, constant names (concatenation, `nameof`,
+  verbatim and raw strings), unresolved computed names and receivers, include
+  and exclude globs, absence, and explore's detection of AppHosts.
 - `terraform-modules`: Golden extractions of a module library (root module,
   `modules/flow-log`, `examples/complete`) at two revisions, covering resources,
   data sources, module calls followed into local modules, variables, outputs,

@@ -263,9 +263,9 @@ footer lines center on the same axis: `SvgFooterRow` renders change details
 extra centered lines when needed so text never crowds the card edges while
 keeping each row's vertical position stable. The HTML footer in `EntityCard`
 uses the same band—same rule, tint, centered layout, and ellipsis truncation.
-Its space is reserved, and it fades with `emphasis`. Don't place status text at
-the bottom of a card yourself; the `status-bands` check fails on loose status
-text there.
+Its space is reserved, and it fades with `emphasis`. Don't place status text in
+a card yourself; the `status-bands` check fails on status text outside the kit's
+bands and status cells, which mark what they draw (`data-projections-surface`).
 
 **Card change marks (`CardChangeMarks`).** `CardChangeMarks` draws the standard
 visual treatment for a changed SVG card: a soft change-colored fill, a strong

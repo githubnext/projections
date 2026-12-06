@@ -2,7 +2,7 @@
 //! changes apart; `umbrella` is an umbrella project whose web application has
 //! its own router. The expected route tables below follow `Phoenix.Router`'s
 //! own expansion (scope joins, resource actions in Phoenix's order, member
-//! paths named after the controller). Regenerate the golden extraction with
+//! paths named after the controller). The renderer scenario's fixtures are the golden extractions; regenerate them with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-phoenix-routes`.
 
 use projections_extractor_phoenix_routes::{Route, collect, read};
@@ -156,7 +156,6 @@ fn routes_record_their_pipelines_live_sessions_names_hosts_and_conditions() {
 #[test]
 fn reads_a_router_into_its_routes_pipelines_and_what_it_cannot_expand() {
     let extraction = extract(&fixtures().join("storefront/v2"), json!({}));
-    golden(&fixtures().join("storefront.expected.json"), &extraction);
     assert_eq!(extraction["presence"], "present");
     let entity = |id: &str| {
         extraction["entities"]

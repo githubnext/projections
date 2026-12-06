@@ -3,7 +3,7 @@
 //! customer segments (a many-to-many through a join table no schema maps) and
 //! an analytics event in its own prefix, and drops a customer column and its
 //! index. Most schemas `use Storefront.Schema`, whose `__using__` sets binary
-//! IDs and UTC timestamps. Regenerate the golden extraction with
+//! IDs and UTC timestamps. The renderer scenario's fixtures are the golden extractions; regenerate them with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-ecto-schema`.
 
 use projections_extractor_ecto_schema::collect;
@@ -59,7 +59,6 @@ fn relationships<'a>(extraction: &'a Value, kind: &str) -> Vec<(&'a str, &'a str
 #[test]
 fn reads_schemas_their_keys_associations_and_migration_indexes() {
     let extraction = extract(&fixtures().join("storefront/v2"), json!({}));
-    golden(&fixtures().join("storefront.expected.json"), &extraction);
     assert_eq!(extraction["presence"], "present");
     assert_eq!(
         ids(&extraction, "table"),

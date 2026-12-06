@@ -6,6 +6,7 @@
 //! Descriptions are documentation, left out as elsewhere.
 
 use crate::document::{Document, Shared, Specification};
+use crate::media::media;
 use crate::types::type_of;
 use serde_json::Value;
 
@@ -39,25 +40,40 @@ pub fn of_response(document: &Document, response: &Value, prefix: &str) -> Vec<(
         .into_iter()
         .map(|(name, header)| {
             let label = format!("{prefix}header {name}");
-            // One that can't be read (another file's) is the name its reference points at, as a schema's is.
-            let value = match document.resolve(header) {
-                Some(header) => document.within(&label, || text(document, header)),
-                None => document.schema_name(header.get("$ref").and_then(Value::as_str).unwrap_or_default()),
+            // One that can't be read (another file's) is the name the last reference points at, as a schema's is.
+            let value = match followed(document, header) {
+                Ok(header) => document.within(&label, || text(document, header)),
+                Err(reference) => document.schema_name(reference),
             };
             (label, value)
         })
         .collect()
 }
 
+/// `header` through its local `$ref`s, or the first reference that leads nowhere the document holds.
+fn followed<'a>(document: &Document<'a>, header: &'a Value) -> Result<&'a Value, &'a str> {
+    let mut current = header;
+    for _ in 0..16 {
+        let Some(reference) = current.get("$ref").and_then(Value::as_str) else {
+            return Ok(current);
+        };
+        current = document.pointer(reference).ok_or(reference)?;
+    }
+    // A cycle, which resolving notes: the header's own reference names it.
+    let _ = document.resolve(header);
+    Err(header.get("$ref").and_then(Value::as_str).unwrap_or_default())
+}
+
 /// A header as its value reads: its type, after `deprecated` and `required` when it is.
 fn text(document: &Document, header: &Value) -> String {
-    let schema = match document.specification {
+    let kind = match (document.specification, header.get("content").and_then(Value::as_object)) {
         // Swagger 2.0 writes a header's type on the header itself.
-        Specification::Swagger2 => Some(header),
-        Specification::OpenApi3 => header.get("schema").or_else(|| {
-            let content = header.get("content")?.as_object()?;
-            content.iter().min_by_key(|(media, _)| *media)?.1.get("schema")
-        }),
+        (Specification::Swagger2, _) => type_of(document, header, 1),
+        // A header described by its content: its type with the media type, unless only JSON (`string (text/plain)`).
+        (Specification::OpenApi3, Some(content)) => media(document, Some(content)),
+        (Specification::OpenApi3, None) => header
+            .get("schema")
+            .map_or_else(|| "any".to_owned(), |schema| type_of(document, schema, 1)),
     };
     let mut text = String::new();
     if header.get("deprecated") == Some(&Value::Bool(true)) {
@@ -66,6 +82,6 @@ fn text(document: &Document, header: &Value) -> String {
     if header.get("required") == Some(&Value::Bool(true)) {
         text.push_str("required ");
     }
-    text.push_str(&schema.map_or_else(|| "any".to_owned(), |schema| type_of(document, schema, 1)));
+    text.push_str(&kind);
     text
 }

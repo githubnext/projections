@@ -123,7 +123,9 @@ requirements it is under (its own, else the document's), its alternatives joined
 with `|`, each its schemes joined with `+` and `anonymous` for an empty one;
 each header its responses declare in place, named for the status code and header
 (`500 header X-Correlation-Id`), its value its type after `deprecated` and
-`required` when it is (`required string`), sorted by name without case and
+`required` when it is (`required string`), a header described by its `content`
+with its media type unless only JSON (`string (text/plain)`), one in another
+file by the name its last reference points at, sorted by name without case and
 leaving out `Content-Type` (a shared response lists its own,
 `header Retry-After`, so a header added to it shows once); the `x-` extensions
 `inputs.extensions` keeps, each its value as text (a string as itself unless it

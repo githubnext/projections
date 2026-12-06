@@ -566,6 +566,33 @@ fn response_headers_are_attributes_so_adding_one_is_a_change() {
         entity(&head, "operation:get0")["data"]["attributes"],
         json!([{"name": "500 header X-Correlation-Id", "value": "CorrelationId"}])
     );
+    // Through a header component to another file: the name at the end of the chain, so retargeting it is a change.
+    let chained = |target: &str| {
+        let mut chained = document(false, false, "integer");
+        chained["paths"]["/items0"]["get"]["responses"]["500"]["headers"] =
+            json!({"X-Correlation-Id": {"$ref": "#/components/headers/Correlation"}});
+        chained["components"]["headers"] = json!({"Correlation": {"$ref": format!("common.yaml#/components/headers/{target}")}});
+        chained
+    };
+    let (_, head, comparison) = compare_documents(&chained("CorrelationId"), &chained("OtherId"), &[]);
+    assert_eq!(modified(&comparison), ["modified operation:get0"]);
+    assert_eq!(
+        entity(&head, "operation:get0")["data"]["attributes"],
+        json!([{"name": "500 header X-Correlation-Id", "value": "OtherId"}])
+    );
+    // A header described by its content keeps its media type, so moving it to another is a change.
+    let described_by = |media: &str| {
+        let mut described_by = document(false, false, "integer");
+        described_by["paths"]["/items0"]["get"]["responses"]["500"]["headers"] =
+            json!({"X-Trace": {"content": {media: {"schema": {"type": "string"}}}}});
+        described_by
+    };
+    let (_, head, comparison) = compare_documents(&described_by("application/json"), &described_by("text/plain"), &[]);
+    assert_eq!(modified(&comparison), ["modified operation:get0"]);
+    assert_eq!(
+        entity(&head, "operation:get0")["data"]["attributes"],
+        json!([{"name": "500 header X-Trace", "value": "string (text/plain)"}])
+    );
     // A description alone is documentation, which changes nothing.
     let mut described = document(true, true, "string");
     described["paths"]["/page"]["get"]["responses"]["200"]["headers"]["X-Total"]["description"] = json!("the total");

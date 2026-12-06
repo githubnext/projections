@@ -20,7 +20,7 @@ mod group;
 mod imports;
 mod install;
 mod plan;
-mod prepare;
+pub(super) mod prepare;
 pub(super) mod tsconfig;
 mod versions;
 

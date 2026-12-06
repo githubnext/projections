@@ -90,7 +90,8 @@ fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifest> {
     let package = path(root, if dir.is_empty() { "." } else { dir }, false, false)?;
     let scratch = Scratch::temporary("swiftpm")?;
     let resolved;
-    let swift = if swift.contains(['/', '\\']) && !std::path::Path::new(swift).is_absolute() {
+    // A rooted path (`/opt/swift/bin/swift`, which isn't absolute on Windows) is left as it is.
+    let swift = if swift.contains(['/', '\\']) && !std::path::Path::new(swift).has_root() {
         resolved = root
             .join(if top.is_empty() { "." } else { top })
             .join(swift)

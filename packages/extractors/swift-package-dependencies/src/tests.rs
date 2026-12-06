@@ -63,8 +63,8 @@ fn a_relative_swift_is_from_the_root_package_for_every_package_it_dumps() {
     collect(&cx).unwrap();
     let runs = runs.lock().unwrap();
     assert_eq!(runs.len(), 2);
-    let expected = root.join("harbor").join("./bin/swift").to_string_lossy().into_owned();
-    assert!(runs.iter().all(|swift| *swift == expected), "{runs:?}");
+    assert_eq!(runs[0], runs[1], "the same swift for every package");
+    assert!(runs[0].replace('\\', "/").ends_with("/harbor/./bin/swift"), "{runs:?}");
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //! source each subpath comes from, named in `inputs.entrypoints` for the person adopting it to check.
 
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::entries::{self, Export};
@@ -248,7 +248,7 @@ fn need(message: String) -> Value {
 /// tests, then `tsconfig.json`), and its entry points when the extractor wouldn't find them in its program by itself.
 pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
     let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package.exports.iter().partition(|export| !export.wildcard());
-    let (_, config, found, expanded, covered) = tsconfigs(project, files, package.directory)
+    let (_, config, found, mut expanded, covered) = tsconfigs(project, files, package.directory)
         .into_iter()
         .filter(|config| !config.solution())
         .map(|config| {
@@ -283,6 +283,45 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         || expanded.iter().any(|expansion| !expansion.alone)
         || broader(&config, &covered, &found, &expanded);
     let fix = "set inputs.entrypoints to its source files";
+    let mut unmatched = Vec::new();
+    for (export, expansion) in patterns.iter().zip(&expanded) {
+        if expansion.subpaths.is_empty() {
+            unmatched.push(need(format!(
+                "its pattern export {} matches no committed source: {fix}",
+                export.label()
+            )));
+        }
+    }
+    // A pattern's match that is a fixed export's own source (`./index` beside `.`) is that export, spelled again.
+    let fixed_files: BTreeSet<String> = found.iter().flat_map(|sources| sources.files.iter().cloned()).collect();
+    for expansion in &mut expanded {
+        expansion.subpaths.retain(|(_, file)| !fixed_files.contains(file));
+    }
+    // A pattern that reaches most of the package's modules (`./*`) makes each of them an entry point, internal ones
+    // too, in a program few machines hold: its matches are left out, under every condition it is reached through, and
+    // the proposal names its other exports, so the extractor doesn't expand the pattern by itself. The person adopting
+    // it names the modules that are the API.
+    let mut reach: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for (export, expansion) in patterns.iter().zip(&expanded) {
+        let modules = reach.entry(export.subpath.as_str()).or_default();
+        modules.extend(expansion.subpaths.iter().map(|(_, file)| file.clone()));
+    }
+    reach.retain(|_, modules| modules.len() > MOST_PATTERN_ENTRIES);
+    for (export, expansion) in patterns.iter().zip(expanded.iter_mut()) {
+        if reach.contains_key(export.subpath.as_str()) {
+            expansion.subpaths.clear();
+        }
+    }
+    let capped: Vec<Value> = reach
+        .iter()
+        .map(|(subpath, modules)| {
+            let modules = modules.len();
+            need(format!(
+                "its pattern export {subpath} reaches {modules} modules, more than the {MOST_PATTERN_ENTRIES} entry points a proposal reads as one public API, so the proposal leaves them out: to read the ones that are its API, name them in inputs.entrypoints"
+            ))
+        })
+        .collect();
+    let explicit = explicit || !capped.is_empty();
     for (export, sources) in fixed.iter().zip(&found) {
         if sources.files.is_empty() {
             let target = export.targets.first().map_or("", String::as_str);
@@ -303,14 +342,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             )));
         }
     }
-    for (export, expansion) in patterns.iter().zip(&expanded) {
-        if expansion.subpaths.is_empty() {
-            needs.push(need(format!(
-                "its pattern export {} matches no committed source: {fix}",
-                export.label()
-            )));
-        }
-    }
+    needs.extend(unmatched);
     let mut subpaths = Vec::new();
     if needs.is_empty() {
         for (export, sources) in fixed.iter().zip(&found) {
@@ -387,6 +419,8 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         }
         inputs["entrypoints"] = Value::Object(entrypoints);
     }
+    needs.extend(capped);
+    // The modules a capped pattern reaches still say whether the package has an API to read.
     let entries = found
         .iter()
         .flat_map(|sources| sources.files.iter().cloned())
@@ -395,6 +429,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
                 .iter()
                 .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file.clone())),
         )
+        .chain(reach.into_values().flatten())
         .collect();
     Some(Plan {
         inputs,
@@ -404,6 +439,9 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         subpaths,
     })
 }
+
+/// The most entry points one pattern export may add to a proposal; past it, they are left for the person to name.
+const MOST_PATTERN_ENTRIES: usize = 64;
 
 /// The time a proposal sets when its project needs longer than `typescript-public-api`'s default: two minutes, for a
 /// cold module cache, and a tenth of a second more for each source its tsconfig includes, in whole seconds up to the

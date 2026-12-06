@@ -212,3 +212,37 @@ fn skipped_changes_read_as_the_command_reports_them() {
     assert!(expected.contains("skipped #4 for p: it changed 201 items"), "{expected}");
     assert_eq!(skipped_text(&json!({})), "");
 }
+
+#[test]
+fn an_ignored_bookmarks_file_is_unignored_relative_to_the_gitignore_that_ignores_it() {
+    use super::bookmarks::ignored_by;
+    let root = ignored_by(".gitignore:1:.*\t.projections-bookmarks.json", ".projections-bookmarks.json").unwrap();
+    assert!(
+        root.starts_with(".gitignore:1 (`.*`) ignores .projections-bookmarks.json"),
+        "{root}"
+    );
+    assert!(
+        root.ends_with("Add `!.projections-bookmarks.json` to .gitignore, or commit it with `git add -f .projections-bookmarks.json`"),
+        "{root}"
+    );
+    // A nested project's `.gitignore` takes a pattern relative to its directory; `git add -f` the repository's path.
+    let path = "packages/app/.projections-bookmarks.json";
+    let nested = ignored_by(&format!("packages/app/.gitignore:2:.*\t{path}"), path).unwrap();
+    assert!(
+        nested.ends_with(&format!(
+            "Add `!.projections-bookmarks.json` to packages/app/.gitignore, or commit it with `git add -f {path}`"
+        )),
+        "{nested}"
+    );
+    // The repository's exclude file is relative to its root.
+    let excluded = ignored_by(&format!(".git/info/exclude:1:.*\t{path}"), path).unwrap();
+    assert!(excluded.contains(&format!("Add `!{path}` to .git/info/exclude")), "{excluded}");
+    // A `!` pattern is the one that unignores it.
+    assert_eq!(
+        ignored_by(
+            ".gitignore:3:!.projections-bookmarks.json\t.projections-bookmarks.json",
+            ".projections-bookmarks.json"
+        ),
+        None
+    );
+}

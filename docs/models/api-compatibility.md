@@ -305,6 +305,7 @@ Contract (`typescript`):
 | `visibility` | all | `protected` for a `protected` member or constructor; otherwise `public` |
 | `supertypes` | classes, interfaces | The heritage clauses' types, as `extends` or `implements` |
 | `native.nominalBrand`, `native.staticNominalBrand` | classes | It has private instance (static) members, so TypeScript compares it nominally |
+| `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
 
 Every type is shaped as `{text, union: [{text, primitive?}]}` — the checker's
 canonical text plus its union constituents (a single entry for non-unions), with

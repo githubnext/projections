@@ -211,6 +211,12 @@ export interface MountOptions {
   /** Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). */
   controls?: readonly RendererControl[]
   /**
+   * The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names
+   * something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The
+   * check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives.
+   */
+  uncheckedSurfaces?: Readonly<Record<string, string>>
+  /**
    * The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see
    * `declareNouns` for words that depend on the document.
    */

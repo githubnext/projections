@@ -54,9 +54,40 @@ pub(super) fn prepare(definition: &mut Value, id: &str, root: &Path, files: &[St
         .map_or("", |entry| entry.rsplit_once('/').map_or("", |(directory, _)| directory));
     needs.extend(super::typescript::installed(&project, start));
     if let Some(entry) = &entry {
-        needs.extend(core(&project, files, entry));
+        let package = package(files, entry);
+        needs.extend(native_module(&project, package));
+        needs.extend(core(&project, package));
     }
     Some(needs)
+}
+
+/// The directory of the package that holds `entry`: the nearest with a `package.json` among `files`, else the root.
+fn package<'a>(files: &[String], entry: &'a str) -> &'a str {
+    let mut package = entry;
+    loop {
+        package = package.rsplit_once('/').map_or("", |(directory, _)| directory);
+        if package.is_empty() || files.iter().any(|file| *file == format!("{package}/package.json")) {
+            return package;
+        }
+    }
+}
+
+/// Why the application in the package at `directory` runs as native ES modules, which the extractor doesn't support: it
+/// loads applications as CommonJS, and ES-module-only code then fails to load. The bootstrap file is only read, never
+/// loaded, so an `.mts` one says nothing about the modules that are.
+fn native_module(project: &Path, directory: &str) -> Option<Value> {
+    let manifest = if directory.is_empty() {
+        "package.json".to_owned()
+    } else {
+        format!("{directory}/package.json")
+    };
+    let text = std::fs::read_to_string(project.join(&manifest)).ok()?;
+    let parsed: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    (parsed["type"] == "module").then(|| {
+        json!({"kind": "configuration", "message": format!(
+            "the application runs as native ES modules ({manifest} sets \"type\": \"module\"), which nestjs-di doesn't support: it loads applications as CommonJS, so code only an ES module accepts (import.meta, top-level await) fails to load (see {}docs/builtins/extractors/nestjs-di.md#limitations). Build it as CommonJS, or export its graph and set inputs.snapshot",
+            crate::docs::DOCS_BASE)})
+    })
 }
 
 /// The source files in the directories of the `matched` modules or above them that call `NestFactory`, as the
@@ -91,20 +122,8 @@ fn bootstraps(project: &Path, files: &[String], matched: &[(&str, &String)]) -> 
         .collect()
 }
 
-/// Why the application's own `@nestjs/core`, resolved from the package that holds `entry`, can't run the extractor.
-fn core(project: &Path, files: &[String], entry: &str) -> Option<Value> {
-    let mut package = entry;
-    let directory = loop {
-        package = package.rsplit_once('/').map_or("", |(directory, _)| directory);
-        let manifest = if package.is_empty() {
-            "package.json".to_owned()
-        } else {
-            format!("{package}/package.json")
-        };
-        if package.is_empty() || files.contains(&manifest) {
-            break package;
-        }
-    };
+/// Why the application's own `@nestjs/core`, resolved from the package at `directory`, can't run the extractor.
+fn core(project: &Path, directory: &str) -> Option<Value> {
     let Some(manifest) = super::typescript::package(project, directory, "@nestjs/core") else {
         return Some(json!({"kind": "install", "message": format!(
             "the application's own @nestjs/core isn't installed: run {}",
@@ -213,5 +232,51 @@ mod tests {
         let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
         prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
         assert_eq!(definition["inputs"]["entry"], "main.ts");
+    }
+
+    #[test]
+    fn an_application_that_runs_as_native_es_modules_is_proposed_with_the_limitation() {
+        let root = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write("package.json", r#"{"name": "repo", "private": true}"#);
+        write("package-lock.json", "{}");
+        write("server/package.json", r#"{"name": "server", "type": "module"}"#);
+        write(
+            "server/node_modules/typescript/package.json",
+            r#"{"name": "typescript", "version": "5.9.3"}"#,
+        );
+        write(
+            "server/node_modules/@nestjs/core/package.json",
+            r#"{"name": "@nestjs/core", "version": "11.0.0"}"#,
+        );
+        write("server/src/main.ts", "NestFactory.create(AppModule)");
+        let files: Vec<String> = [
+            "package.json",
+            "server/package.json",
+            "server/src/main.ts",
+            "server/src/app.module.ts",
+        ]
+        .map(str::to_owned)
+        .into();
+        let matched: Vec<(&str, &String)> = vec![("**/*.module.ts", &files[3])];
+        let mut definition = json!({"id": EXTRACTOR, "extractor": EXTRACTOR, "renderer": "dependency-injection"});
+        let needs = prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched).unwrap();
+        assert_eq!(definition["inputs"]["entry"], "server/src/main.ts");
+        assert_eq!(needs.len(), 1, "{needs:?}");
+        assert_eq!(needs[0]["kind"], "configuration");
+        let message = needs[0]["message"].as_str().unwrap();
+        assert!(message.contains(r#"server/package.json sets "type": "module""#), "{message}");
+        assert!(message.contains("docs/builtins/extractors/nestjs-di.md#limitations"), "{message}");
+        // A package that doesn't set it has no such need.
+        write("server/package.json", r#"{"name": "server", "type": "commonjs"}"#);
+        assert!(
+            prepare(&mut definition, EXTRACTOR, root.path(), &files, &matched)
+                .unwrap()
+                .is_empty()
+        );
     }
 }

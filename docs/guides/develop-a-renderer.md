@@ -123,12 +123,17 @@ Point your renderer's `package.json` at the resulting tarball using a relative
 path—for example,
 `"@githubnext/projections-sdk": "file:../../../../vendor/packs/githubnext-projections-sdk-0.1.0.tgz"`.
 You can also scaffold new renderers with `PROJECTIONS_RENDERER_PACKAGES` set to
-`vendor/packs` so `init` wires up that dependency automatically. Whenever you
-bump the submodule to a new release, rebuild and repack the tarball. Stick to
-the packed tarball rather than `npm link` or a `file:` link straight to the
-`package` directory, because direct links resolve React and other peer
-dependencies from the submodule's `node_modules` and leave your renderer with
-two copies of React.
+`vendor/packs` so `init` wires up that dependency automatically. When the
+directory is outside the repository, `init` copies the tarball into the
+renderer's own `vendor/` folder and references that copy instead, so the
+renderer installs from any clone, including in CI; commit it. A `file:` path
+that is absolute or leads out of the repository installs only on the machine
+that wrote it, and `projections doctor` and `projections check` warn about it.
+Whenever you bump the submodule to a new release, rebuild and repack the
+tarball. Stick to the packed tarball rather than `npm link` or a `file:` link
+straight to the `package` directory, because direct links resolve React and
+other peer dependencies from the submodule's `node_modules` and leave your
+renderer with two copies of React.
 
 ### With or without React
 
@@ -329,6 +334,16 @@ what broke and where), or skipped:
   `:where(:root:not([data-selectable='false']))`, spread the kit's
   `useSelectControl` attributes onto each selection control, and mark other
   controls like toggles with `data-projections-action` so the check skips them.
+- **Edges, bands and labels drawn by checked primitives** — The checks find
+  routes, cards, status bands, chips and labels by the markers the kit's
+  primitives carry (`data-projections-surface`, `data-projections-route`,
+  `pk-label`), so a renderer built on them is checked without doing anything. A
+  stroked line, a band of text across a card or text on a chip that a renderer
+  draws outside them fails. Draw them with the kit, or spread its `routeMark`
+  (with `crossedCards`) onto links you route yourself. Where a renderer has
+  reviewed reason to draw its own, declare it once in `mountRenderer`'s
+  `uncheckedSurfaces`, a CSS selector mapped to the reason, and the check lists
+  it as exempt.
 
 These checks work on any renderer that marks entities with `data-entity-id` and
 units with `data-projections-unit`, which the SDK's interaction helpers add for

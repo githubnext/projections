@@ -1130,7 +1130,7 @@ test('past the entity limit a graph keeps its changes, then its hubs, and the re
       emphasis: () => 0,
     }),
   )
-  assert.match(markup, /class="graph-notice" role="status">Showing 10 of 34 entities\. Changes come first/u)
+  assert.match(markup, /class="graph-notice" role="status" data-projections-surface="band">Showing 10 of 34 entities\. Changes come first/u)
   assert.match(markup, /left out are 24 entities and 24 relationships\./u)
   // Within the limit, everything is laid out.
   assert.equal(graphCap(model, 34).include.size, 34)
@@ -1621,7 +1621,10 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
     }),
   )
   assert.match(changed, /<li class="pk-entity-card pk-frame pk-mixed-change pk-region"/u)
-  assert.match(changed, /<div class="pk-entity-card-foot"><div class="pk-change-footer" data-change-footer="">/u)
+  assert.match(
+    changed,
+    /<div class="pk-entity-card-foot"><div class="pk-change-footer" data-change-footer="" data-projections-surface="band">/u,
+  )
   // Without a kind, the name is the first line.
   const plain = renderToStaticMarkup(createElement(EntityCard, {id: 'a', label: 'a', selected: false, onSelect: () => undefined}))
   assert.match(

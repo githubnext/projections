@@ -1,5 +1,5 @@
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {Fragment} from 'react'
+import {Fragment, type ReactNode} from 'react'
 import {textBreaks, textSegments} from '../wrap.js'
 
 /** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
@@ -77,4 +77,9 @@ export function BreakableText({text, next}: {text: string; next?: string | undef
       {trailing}
     </span>
   )
+}
+
+/** A value as data text: a string wraps only between its words (`BreakableText`); anything else is drawn as it is. */
+export function breakable(value: ReactNode): ReactNode {
+  return typeof value === 'string' ? <BreakableText text={value} /> : value
 }

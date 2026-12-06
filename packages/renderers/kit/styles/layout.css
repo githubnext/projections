@@ -79,6 +79,14 @@
   border: var(--projections-border-width) solid var(--divider);
   background: var(--raised);
 }
+/*
+ * A group in another's body (a chart's component in the chart) sits under that group's paint, in the stacking context
+ * its frame makes (`isolation`): browsers paint an outline under a positioned box, so it would cover the outer group's
+ * ring where it reaches the outer group's edge.
+ */
+.pk .pk-group > .pk-group {
+  z-index: -1;
+}
 .pk .pk-content-view > .pk-group + .pk-group {
   margin-top: var(--projections-space-3);
 }

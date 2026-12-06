@@ -58,10 +58,11 @@ production, and it doesn't read `orm.xml` mappings. For EF Core use
 Annotations count only when they come from the persistence package, written
 qualified or imported, so an `@Entity` from another library isn't read.
 Constants used as annotation arguments, such as `@Table(name = Tables.ORDERS)`,
-are followed through `static final` fields and Kotlin `const val`s, and
-evaluated as Java and Kotlin evaluate them. Anything the scanned sources don't
-declare, such as a relationship to an entity or a superclass in another module,
-and any argument the extractor can't evaluate, is listed in the extraction's
+are followed through `static final` fields and Kotlin `const val`s (in string
+templates such as `"${PREFIX}orders"` too), and evaluated as Java and Kotlin
+evaluate them. Anything the scanned sources don't declare, such as a
+relationship to an entity or a superclass in another module, and any argument
+the extractor can't evaluate, is listed in the extraction's
 `metadata.unresolved` rather than guessed. A foreign key declared with
 `@ForeignKey(ConstraintMode.NO_CONSTRAINT)` keeps its join columns but no
 constraint.

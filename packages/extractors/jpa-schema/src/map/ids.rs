@@ -25,9 +25,11 @@ pub(super) enum Shape {
 
 impl<'a> Mapper<'a> {
     pub(super) fn shape(&self, attr: &super::expand::Attr<'a>) -> Shape {
+        // `mappedBy = ""` is JPA's default, the owning side; a name the sources don't resolve still names an inverse.
         let mapped_by = |simple: &str| {
-            self.field_annotation(attr, simple)
-                .map(|annotation| jpa::arg(annotation, "mappedBy").is_some())
+            self.field_annotation(attr, simple).map(|annotation| {
+                jpa::arg(annotation, "mappedBy").is_some_and(|expr| self.index.text(&attr.at, expr).is_none_or(|text| !text.is_empty()))
+            })
         };
         if self.field_annotation(attr, "ManyToOne").is_some() {
             return Shape::ToOne { one: false };
@@ -95,9 +97,19 @@ impl<'a> Mapper<'a> {
         if let Some(list) = self.type_annotation(ty, "PrimaryKeyJoinColumns") {
             joins.extend(jpa::nested(jpa::arg(list, "value")));
         }
-        let mut key = self.key_columns(parent);
-        for (column, join) in key.iter_mut().zip(joins) {
-            if let Some(name) = self.text(&at, Some(join), "name") {
+        let parent_key = self.key_columns(parent);
+        let mut key = parent_key.clone();
+        for (position, join) in joins.into_iter().enumerate() {
+            // Each declaration renames the parent key column it references, or the one in its position.
+            let referenced = self
+                .text(&at, Some(join), "referencedColumnName")
+                .map(|name| self.naming.physical(&name));
+            let index = match referenced {
+                Some(referenced) => parent_key.iter().position(|column| column.name == referenced),
+                None => Some(position),
+            };
+            let name = self.text(&at, Some(join), "name");
+            if let (Some(column), Some(name)) = (index.and_then(|index| key.get_mut(index)), name) {
                 column.name = self.naming.physical(&name);
                 column.logical = name;
             }

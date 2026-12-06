@@ -3,13 +3,31 @@
 //! concatenation.
 
 use super::Parser;
-use crate::lex::Tok;
+use crate::lex::{Piece, Tok};
 use crate::syntax::{Annotation, Expr};
 use anyhow::{Result, bail};
 
 /// Kotlin functions that build an array argument: `arrayOf("a", "b")`.
 fn array_builder(name: &str) -> bool {
     name == "emptyArray" || name.ends_with("arrayOf") || name.ends_with("ArrayOf")
+}
+
+/// A template piece: its text, a character literal (`${'$'}`), a name (`$PREFIX`,
+/// `${Names.TABLE}`), or other code, which no mapping reads.
+fn interpolated(piece: &Piece) -> Expr {
+    let code = match piece {
+        Piece::Text(text) => return Expr::Str(text.clone()),
+        Piece::Code(code) => code.trim(),
+    };
+    let mut chars = code.chars();
+    if let (Some('\''), Some(c), Some('\''), None) = (chars.next(), chars.next(), chars.next(), chars.next()) {
+        return Expr::Str(c.to_string());
+    }
+    let path: Vec<String> = code.split('.').map(|part| part.trim().to_owned()).collect();
+    let name = |part: &String| {
+        part.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && part.chars().all(|c| c.is_alphanumeric() || c == '_')
+    };
+    if path.iter().all(name) { Expr::Path(path) } else { Expr::Other }
 }
 
 impl Parser<'_> {
@@ -55,6 +73,7 @@ impl Parser<'_> {
     fn primary(&mut self) -> Result<Expr> {
         let value = match self.tok().cloned() {
             Some(Tok::Str(text)) => Expr::Str(text),
+            Some(Tok::Template(pieces)) => Expr::Template(pieces.iter().map(interpolated).collect()),
             Some(Tok::Num(text)) => Expr::Num(text),
             Some(Tok::Char) => Expr::Other,
             Some(Tok::Punct('-')) if matches!(self.tok_at(1), Some(Tok::Num(_))) => {

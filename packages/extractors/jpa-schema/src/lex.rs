@@ -10,9 +10,18 @@ use anyhow::{Result, bail};
 pub enum Tok {
     Ident(String),
     Str(String),
+    /// A Kotlin string with templates (`"${PREFIX}orders"`, `"$name"`), in pieces.
+    Template(Vec<Piece>),
     Char,
     Num(String),
     Punct(char),
+}
+
+/// A piece of a Kotlin string template: text, or the code of a `${…}` or `$name` template.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Piece {
+    Text(String),
+    Code(String),
 }
 
 #[derive(Clone, Debug)]

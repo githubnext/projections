@@ -65,7 +65,7 @@ const LIMITATIONS: [&str; 7] = [
     "Field access only: mapping annotations on getters (property access) are not read, and a Kotlin @get: target is ignored.",
     "Not modeled: @SecondaryTable, @OrderColumn and map key columns, @MapsId, @Any, Hibernate @NaturalId and @Check, Bean Validation beyond @NotNull, collections inside an embeddable collection element, and generated constraint names.",
     "Types, superclasses and constants are resolved only among the scanned sources; what they don't declare is listed in metadata.unresolved.",
-    "Annotation arguments are evaluated from literals and declared constants, with + on strings and integers; an argument evaluated any other way is listed in metadata.unresolved and JPA's default applies.",
+    "Annotation arguments are evaluated from literals and declared constants, with + on strings and integers and Kotlin templates of constant names; an argument evaluated any other way is listed in metadata.unresolved and JPA's default applies.",
 ];
 
 /// Whether `source` may hold a JPA mapping: it names the persistence package.
@@ -90,7 +90,12 @@ pub fn declares_entity(path: &str, source: &str) -> bool {
     };
     let mut pending: Vec<&syntax::TypeDecl> = unit.types.iter().collect();
     while let Some(decl) = pending.pop() {
-        if jpa::find(&unit, &decl.annotations, jpa::Family::Persistence, "Entity", false).is_some() {
+        let local = |name: &str| jpa::declared_in(&unit, name);
+        let names = jpa::Names {
+            unit: &unit,
+            local: &local,
+        };
+        if jpa::find(names, &decl.annotations, jpa::Family::Persistence, "Entity", false).is_some() {
             return true;
         }
         pending.extend(&decl.nested);

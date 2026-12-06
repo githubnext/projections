@@ -6,7 +6,7 @@ mod constants;
 
 pub use constants::Constant;
 
-use crate::syntax::{Field, TypeDecl, Unit};
+use crate::syntax::{Field, Kind, TypeDecl, Unit};
 use std::collections::BTreeMap;
 
 /// A parsed source file and its repository-relative path.
@@ -144,13 +144,29 @@ impl<'a> Index<'a> {
         })
     }
 
+    /// Whether a simple type name written in `file` is taken by a type its file or package declares,
+    /// before any wildcard import: those come first as the compilers resolve names.
+    pub fn local(&self, file: usize, name: &str) -> bool {
+        let unit = self.unit(file);
+        let qualified = if unit.package.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{}.{name}", unit.package)
+        };
+        crate::jpa::declared_in(unit, name) || self.find(&qualified).is_some()
+    }
+
     /// A field of a declared type or its companion object, with where it is written.
     pub fn field(&self, index: usize, name: &str) -> Option<(&'a Field, At<'a>)> {
         let decl = self.types[index].decl;
         if let Some(field) = decl.fields.iter().find(|field| field.name == name) {
             return Some((field, self.inside(index)));
         }
-        let companion = decl.nested.iter().find(|nested| nested.name == "Companion")?;
+        // A companion object, named or not.
+        let companion = decl
+            .nested
+            .iter()
+            .find(|nested| nested.kind == Kind::Object && nested.modifiers.iter().any(|m| m == "companion"))?;
         let field = companion.fields.iter().find(|field| field.name == name)?;
         let mut at = self.inside(index);
         at.scope.push(companion);

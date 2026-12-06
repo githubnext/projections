@@ -57,11 +57,23 @@ impl<'a> Mapper<'a> {
         Span { file: at.file, line }
     }
 
+    /// Where annotation names in `file` are written.
+    fn names<'b>(&self, file: usize, local: jpa::Local<'b>) -> jpa::Names<'b>
+    where
+        'a: 'b,
+    {
+        jpa::Names {
+            unit: self.index.unit(file),
+            local,
+        }
+    }
+
     /// A JPA annotation of a type declaration.
     fn type_annotation(&self, ty: usize, simple: &str) -> Option<&'a Annotation> {
         let declared = &self.index.types[ty];
+        let local = |name: &str| self.index.local(declared.file, name);
         jpa::find(
-            self.index.unit(declared.file),
+            self.names(declared.file, &local),
             &declared.decl.annotations,
             Family::Persistence,
             simple,
@@ -78,7 +90,8 @@ impl<'a> Mapper<'a> {
         simple: &str,
         parameter: bool,
     ) -> Option<&'a Annotation> {
-        jpa::find(self.index.unit(at.file), annotations, family, simple, parameter)
+        let local = |name: &str| self.index.local(at.file, name);
+        jpa::find(self.names(at.file, &local), annotations, family, simple, parameter)
     }
 
     /// Every entity, then how they relate.

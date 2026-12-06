@@ -85,14 +85,19 @@ impl<'a> Mapper<'a> {
 
     /// The `@AttributeOverride`s and `@AssociationOverride`s among `annotations`.
     pub(super) fn overrides(&mut self, at: &At<'a>, annotations: &'a [Annotation], parameter: bool) -> Overrides<'a> {
-        let unit = self.index.unit(at.file);
+        let index = self.index;
+        let local = |name: &str| index.local(at.file, name);
+        let names = jpa::Names {
+            unit: index.unit(at.file),
+            local: &local,
+        };
         let mut overrides = Overrides::default();
         let of = |simple: &str, plural: &str| -> Vec<&'a Annotation> {
             let mut found: Vec<&'a Annotation> = annotations
                 .iter()
-                .filter(|a| jpa::qualified(unit, &a.name) == Some((Family::Persistence, simple)))
+                .filter(|a| names.is(&a.name, Family::Persistence, simple))
                 .collect();
-            if let Some(list) = jpa::find(unit, annotations, Family::Persistence, plural, parameter) {
+            if let Some(list) = jpa::find(names, annotations, Family::Persistence, plural, parameter) {
                 found.extend(jpa::nested(jpa::arg(list, "value")));
             }
             found

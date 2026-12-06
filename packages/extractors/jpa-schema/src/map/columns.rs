@@ -17,7 +17,9 @@ const KOTLIN_PRIMITIVES: [&str; 8] = ["Boolean", "Byte", "Char", "Short", "Int",
 fn primitive(ty: &TypeRef, kotlin: bool) -> bool {
     let plain = ty.array == 0 && ty.args.is_empty() && ty.path.len() == 1;
     if kotlin {
-        plain && !ty.nullable && KOTLIN_PRIMITIVES.contains(&ty.simple())
+        // `kotlin.Int` is `Int`.
+        let builtin = plain || (ty.array == 0 && ty.args.is_empty() && ty.path.len() == 2 && ty.path[0] == "kotlin");
+        builtin && !ty.nullable && KOTLIN_PRIMITIVES.contains(&ty.simple())
     } else {
         plain && JAVA_PRIMITIVES.contains(&ty.simple())
     }

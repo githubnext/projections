@@ -14,7 +14,7 @@ impl<'a> Mapper<'a> {
         let annotation = annotation?;
         let expr = jpa::arg(annotation, name)?;
         let value = self.index.value(at, expr);
-        if value.is_none() && matches!(expr, Expr::Path(_) | Expr::Concat(_) | Expr::Num(_)) {
+        if value.is_none() && matches!(expr, Expr::Path(_) | Expr::Concat(_) | Expr::Num(_) | Expr::Template(_)) {
             let path = &self.index.sources[at.file].path;
             let line = annotation.line;
             self.unresolved(format!(

@@ -78,6 +78,10 @@ impl<'a> Index<'a> {
             Expr::Str(text) => Some(Constant::Str(text.clone())),
             Expr::Num(text) => value::integer(text).map(Constant::Int),
             Expr::Bool(value) => Some(Constant::Bool(*value)),
+            Expr::Template(parts) => {
+                let texts = parts.iter().map(|part| self.value_at(at, part, depth).map(|value| value.display()));
+                texts.collect::<Option<String>>().map(Constant::Str)
+            }
             Expr::Concat(parts) => {
                 let mut values = parts.iter().map(|part| self.value_at(at, part, depth));
                 let first = values.next()??;

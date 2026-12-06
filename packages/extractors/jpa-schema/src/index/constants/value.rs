@@ -11,7 +11,7 @@ pub enum Constant {
 
 impl Constant {
     /// The value as string concatenation writes it.
-    fn display(&self) -> String {
+    pub fn display(&self) -> String {
         match self {
             Constant::Str(text) => text.clone(),
             Constant::Int(value) => value.to_string(),

@@ -21,7 +21,7 @@ fn number_type(text: &str) -> &'static str {
 /// string takes part, and otherwise the widest of its numbers.
 fn literal_type(value: &Expr) -> Option<&'static str> {
     match value {
-        Expr::Str(_) => Some("String"),
+        Expr::Str(_) | Expr::Template(_) => Some("String"),
         Expr::Bool(_) => Some("Boolean"),
         Expr::Num(text) => Some(number_type(text)),
         Expr::Concat(parts) => {

@@ -1,6 +1,6 @@
 //! Comments, string and character literals and numbers.
 
-use super::{Lexer, Tok, identifier_char};
+use super::{Lexer, Piece, Tok, identifier_char};
 use anyhow::{Result, bail};
 
 impl Lexer<'_> {
@@ -74,29 +74,57 @@ impl Lexer<'_> {
         }))
     }
 
-    /// A Kotlin template expression after `${`, kept as written: it may hold strings and braces of its own.
-    fn template(&mut self, value: &mut String, line: usize) -> Result<()> {
+    /// A character literal inside a template's code, kept as written: its quote or brace is no delimiter.
+    fn template_character(&mut self, code: &mut String) -> Result<()> {
+        let start = self.i;
+        self.character()?;
+        self.tokens.pop();
+        code.extend(&self.chars[start..self.i]);
+        Ok(())
+    }
+
+    /// The code of a Kotlin template expression after `${`, as written up to its
+    /// closing `}`: it may hold strings, characters and braces of its own.
+    fn template(&mut self, line: usize) -> Result<String> {
         let mut depth = 1usize;
-        value.push_str("${");
+        let mut code = String::new();
         self.i += 2;
-        while depth > 0 {
+        loop {
             match self.peek(0) {
                 Some('{') => depth += 1,
+                Some('}') if depth == 1 => {
+                    self.i += 1;
+                    return Ok(code);
+                }
                 Some('}') => depth -= 1,
                 Some('"') => {
                     self.string()?;
-                    if let Some(super::Token { tok: Tok::Str(inner), .. }) = self.tokens.pop() {
-                        value.push_str(&format!("{inner:?}"));
+                    match self.tokens.pop().map(|token| token.tok) {
+                        Some(Tok::Str(inner)) => code.push_str(&format!("{inner:?}")),
+                        _ => code.push_str("\"…\""),
                     }
+                    continue;
+                }
+                Some('\'') => {
+                    self.template_character(&mut code)?;
                     continue;
                 }
                 Some(_) => {}
                 None => bail!(self.error(line, "unclosed string template")),
             }
-            value.push(self.chars[self.i]);
+            code.push(self.chars[self.i]);
             self.advance(1);
         }
-        Ok(())
+    }
+
+    /// A Kotlin `$name` template's name.
+    fn template_name(&mut self) -> String {
+        let start = self.i + 1;
+        self.i = start;
+        while self.peek(0).is_some_and(|c| c.is_alphanumeric() || c == '_') {
+            self.i += 1;
+        }
+        self.chars[start..self.i].iter().collect()
     }
 
     /// Whether the string being read ends here, advancing past its closing quotes.
@@ -125,6 +153,7 @@ impl Lexer<'_> {
         // A Kotlin raw string has no escapes; a Java text block has.
         let escapes = !(block && self.kotlin);
         let mut value = String::new();
+        let mut pieces = Vec::new();
         loop {
             match self.peek(0) {
                 None => bail!(self.error(line, "unclosed string")),
@@ -134,7 +163,14 @@ impl Lexer<'_> {
                     self.i += 1;
                     value.extend(self.escape(line)?);
                 }
-                Some('$') if self.kotlin && self.peek(1) == Some('{') => self.template(&mut value, line)?,
+                Some('$') if self.kotlin && self.peek(1) == Some('{') => {
+                    pieces.push(Piece::Text(std::mem::take(&mut value)));
+                    pieces.push(Piece::Code(self.template(line)?));
+                }
+                Some('$') if self.kotlin && self.peek(1).is_some_and(|c| c.is_alphabetic() || c == '_') => {
+                    pieces.push(Piece::Text(std::mem::take(&mut value)));
+                    pieces.push(Piece::Code(self.template_name()));
+                }
                 Some(c) => {
                     value.push(c);
                     self.advance(1);
@@ -142,7 +178,13 @@ impl Lexer<'_> {
             }
         }
         let value = if block && !self.kotlin { text_block(&value) } else { value };
-        self.push(Tok::Str(value), line);
+        if pieces.is_empty() {
+            self.push(Tok::Str(value), line);
+        } else {
+            pieces.push(Piece::Text(value));
+            pieces.retain(|piece| *piece != Piece::Text(String::new()));
+            self.push(Tok::Template(pieces), line);
+        }
         Ok(())
     }
 

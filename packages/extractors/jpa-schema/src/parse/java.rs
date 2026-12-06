@@ -2,7 +2,7 @@
 //! with their fields. Methods, constructors and initializer blocks are skipped.
 
 use super::Parser;
-use crate::syntax::{Annotation, Field, Kind, TypeDecl};
+use crate::syntax::{Annotation, Kind, TypeDecl};
 use anyhow::{Result, bail};
 
 const MODIFIERS: [&str; 13] = [
@@ -120,50 +120,6 @@ impl Parser<'_> {
         Ok(decl)
     }
 
-    /// A record's components, which are its fields.
-    fn components(&mut self, decl: &mut TypeDecl) -> Result<()> {
-        self.expect('(')?;
-        while !self.eat(')') {
-            let line = self.line();
-            let (annotations, modifiers) = self.java_prefix()?;
-            let ty = self.type_ref()?;
-            let name = self.expect_ident()?;
-            decl.fields.push(Field {
-                name,
-                ty: Some(ty),
-                annotations,
-                modifiers,
-                value: None,
-                parameter: true,
-                line,
-            });
-            if !self.eat(',') && !self.at(')') {
-                bail!(self.error("expected `,` or `)`"));
-            }
-        }
-        Ok(())
-    }
-
-    /// An enum's constants, up to the `;` that ends them or the body's `}`.
-    fn java_constants(&mut self, decl: &mut TypeDecl) -> Result<()> {
-        loop {
-            self.annotation_run()?;
-            if self.eat(';') || self.at('}') {
-                return Ok(());
-            }
-            decl.constants.push(self.expect_ident()?);
-            if self.at('(') {
-                self.skip_group()?;
-            }
-            if self.at('{') {
-                self.skip_group()?;
-            }
-            if !self.eat(',') && !self.at(';') && !self.at('}') {
-                bail!(self.error("expected `,`, `;` or `}` after an enum constant"));
-            }
-        }
-    }
-
     /// A class body's members up to its closing `}`.
     fn java_body(&mut self, decl: &mut TypeDecl) -> Result<()> {
         loop {
@@ -183,6 +139,10 @@ impl Parser<'_> {
                 decl.nested.push(nested);
             } else if self.at('{') {
                 self.skip_group()?;
+            } else if decl.kind == Kind::Record && self.ident() == Some(decl.name.as_str()) && self.at_offset(1, '{') {
+                // A record's compact constructor: its name, then its body.
+                self.bump();
+                self.skip_group()?;
             } else {
                 self.java_member(decl, annotations, modifiers, line)?;
             }
@@ -191,3 +151,4 @@ impl Parser<'_> {
 }
 
 mod members;
+mod parts;

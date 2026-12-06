@@ -6,7 +6,7 @@
 
 mod types;
 
-use crate::syntax::{Annotation, Expr, Unit};
+use crate::syntax::{Annotation, Expr, TypeDecl, Unit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family {
@@ -27,8 +27,26 @@ fn family(package: &str) -> Option<Family> {
     PACKAGES.iter().find(|(name, _)| *name == package).map(|(_, family)| *family)
 }
 
-/// The family and simple name of the annotation type `name`, written in `unit`, refers to.
-pub fn qualified<'a>(unit: &'a Unit, name: &'a str) -> Option<(Family, &'a str)> {
+/// Whether `unit` declares a type named `name`, at any depth.
+pub fn declared_in(unit: &Unit, name: &str) -> bool {
+    let mut pending: Vec<&TypeDecl> = unit.types.iter().collect();
+    while let Some(decl) = pending.pop() {
+        if decl.name == name {
+            return true;
+        }
+        pending.extend(&decl.nested);
+    }
+    false
+}
+
+/// Whether a simple name is a type the compilers find before wildcard imports:
+/// one its file or (by `package`) its package declares.
+pub type Local<'b> = &'b dyn Fn(&str) -> bool;
+
+/// The family and simple name of the annotation type `name`, written in `unit`,
+/// refers to; `local` says which simple names a declaration of the file or its
+/// package takes before any wildcard import.
+pub fn qualified<'a>(unit: &'a Unit, name: &'a str, local: Local<'_>) -> Option<(Family, &'a str)> {
     if let Some((package, simple)) = name.rsplit_once('.') {
         return Some((family(package)?, simple));
     }
@@ -40,7 +58,10 @@ pub fn qualified<'a>(unit: &'a Unit, name: &'a str) -> Option<(Family, &'a str)>
         let (package, simple) = import.path.rsplit_once('.')?;
         return Some((family(package)?, simple));
     }
-    // A wildcard import brings in the name only from the package that declares it.
+    // A wildcard import brings in the name only from the package that declares it, unless a local type takes it.
+    if local(name) {
+        return None;
+    }
     unit.imports
         .iter()
         .filter(|import| import.wildcard)
@@ -76,11 +97,26 @@ fn reaches_field(annotation: &Annotation, family: Family, parameter: bool) -> bo
     }
 }
 
-/// The annotation `simple` of `family` among `annotations`, written in `unit`.
-pub fn find<'b>(unit: &Unit, annotations: &'b [Annotation], family: Family, simple: &str, parameter: bool) -> Option<&'b Annotation> {
+/// Where annotation names are written: a file, and which simple names a type of
+/// the file or its package takes before wildcard imports.
+#[derive(Clone, Copy)]
+pub struct Names<'b> {
+    pub unit: &'b Unit,
+    pub local: Local<'b>,
+}
+
+impl Names<'_> {
+    /// Whether the annotation type `name` is `simple` of `family`.
+    pub fn is(&self, name: &str, family: Family, simple: &str) -> bool {
+        qualified(self.unit, name, self.local) == Some((family, simple))
+    }
+}
+
+/// The annotation `simple` of `family` among `annotations`, written where `names` says.
+pub fn find<'b>(names: Names<'_>, annotations: &'b [Annotation], family: Family, simple: &str, parameter: bool) -> Option<&'b Annotation> {
     annotations
         .iter()
-        .find(|annotation| reaches_field(annotation, family, parameter) && qualified(unit, &annotation.name) == Some((family, simple)))
+        .find(|annotation| reaches_field(annotation, family, parameter) && names.is(&annotation.name, family, simple))
 }
 
 /// An annotation's argument by name; `value` is also the single unnamed one.

@@ -139,3 +139,23 @@ fn physical_strategies_are_read_from_active_keys() {
         assert_eq!(physical(file, &text), expected, "{file}: {text}");
     }
 }
+
+#[test]
+fn an_entity_source_larger_than_a_prefix_is_read_whole() {
+    let root = tempfile::tempdir().unwrap();
+    let padding = "    // padding\n".repeat(30_000);
+    let source = format!("package shop;\nimport jakarta.persistence.*;\n@Entity class Order {{\n    @Id Long id;\n{padding}}}\n");
+    assert!(source.len() > 256 * 1024);
+    write(root.path(), "src/main/java/shop/Order.java", &source);
+    let files = ["src/main/java/shop/Order.java".to_owned()];
+    let matched: Vec<(&str, &String)> = files.iter().map(|file| ("**/*.java", file)).collect();
+    assert_eq!(entities("jpa-schema", root.path(), matched.clone()), matched);
+    #[cfg(unix)]
+    {
+        // A link to a source isn't followed.
+        std::os::unix::fs::symlink(root.path().join("src/main/java/shop/Order.java"), root.path().join("Linked.java")).unwrap();
+        let files = ["Linked.java".to_owned()];
+        let matched: Vec<(&str, &String)> = files.iter().map(|file| ("**/*.java", file)).collect();
+        assert!(entities("jpa-schema", root.path(), matched).is_empty());
+    }
+}

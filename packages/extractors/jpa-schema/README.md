@@ -48,21 +48,24 @@ contribute enums and constants.
 An annotation is JPA's when it resolves to `javax.persistence` or
 `jakarta.persistence`: written qualified, imported by name (or under a Kotlin
 alias) or by a wildcard import, which brings in a name only from the package
-that declares it, whatever order the imports come in. An `@Entity` of another
-package, such as another data store's, isn't read. Hibernate's `@OnDelete`,
-`@ColumnDefault` and `@Formula`, and Bean Validation's `@NotNull`, are
-recognized the same way.
+that declares it, whatever order the imports come in, and only when no type of
+the file or its package (among the scanned sources) takes the name first. An
+`@Entity` of another package, such as another data store's, isn't read.
+Hibernate's `@OnDelete`, `@ColumnDefault` and `@Formula`, and Bean Validation's
+`@NotNull`, are recognized the same way.
 
 Types, superclasses, enums and constants are resolved among the scanned sources
 as the compilers resolve them: nested types, an explicit import (which decides
 the name even when the sources don't declare what it imports), the file's
 package and wildcard imports. A constant used as an annotation argument
 (`@Table(name = Tables.ORDERS)`) is followed through `static final` fields
-(static imports included), and `const val`s in objects, companion objects and
-files of the package or an import. Its value is evaluated as Java and Kotlin
-evaluate it: integer literals in any radix, and `+` adding integers or, when a
-string takes part, concatenating. What the sources don't declare, and an
-argument this reader can't evaluate (floating-point arithmetic, a method call),
+(static imports included), and `const val`s in objects, companion objects (named
+or not) and files of the package or an import. Its value is evaluated as Java
+and Kotlin evaluate it: integer literals in any radix, `+` adding integers or,
+when a string takes part, concatenating, and Kotlin string templates of constant
+names (`"${PREFIX}orders"`, `"$PREFIX"`) and character literals. What the
+sources don't declare, and an argument this reader can't evaluate
+(floating-point arithmetic, a method call, a template of any other expression),
 is listed in `metadata.unresolved` instead of being guessed, and the mapping
 keeps JPA's default: a relationship whose target isn't a scanned entity maps no
 foreign key, and an entity extending a class the sources don't declare is mapped
@@ -108,29 +111,34 @@ applies them:
   column map a join table (`@JoinTable`, otherwise
   `<owning table>_<target table>`), whose owner columns are named for the
   inverse attribute when the relationship is bidirectional and for the entity
-  otherwise; a set's join table is keyed by both sides, and a one-to-many's
-  target columns are unique. A unidirectional `@OneToMany` with `@JoinColumn`
-  puts the foreign key in the target's table. `mappedBy` sides map nothing.
+  otherwise (an inverse counts when its own target is the owner, and
+  `mappedBy = ""` is JPA's default, the owning side); a set's join table is
+  keyed by both sides, and a one-to-many's target columns are unique. A
+  unidirectional `@OneToMany` with `@JoinColumn` puts the foreign key in the
+  target's table. `mappedBy` sides map nothing.
 - **Element collections**: `@ElementCollection` maps a collection table
   (`@CollectionTable`, otherwise `<entity>_<attribute>`) with a foreign key to
-  the owner and the element's column, or an embeddable element's columns and the
-  join columns of its `@ManyToOne` and `@OneToOne` attributes; a set of values
-  is keyed by every column. A collection inside an embeddable element isn't
-  mapped, and `metadata.unresolved` says so.
+  the owner and the element's column (of `@ElementCollection(targetClass)`, or
+  the collection's element type), or an embeddable element's columns and the
+  join columns of its `@ManyToOne` and `@OneToOne` attributes. A set of values
+  is keyed by every column, and a set of embeddables too when none of their
+  columns accepts null, as Hibernate keys it. A collection inside an embeddable
+  element isn't mapped, and `metadata.unresolved` says so.
 - **Inheritance**: `@Inheritance` single table (the default) maps a hierarchy to
   the root's table, with subclass columns nullable and a discriminator column
   (`@DiscriminatorColumn`, otherwise `DTYPE`); joined maps each class to its own
-  table, keyed by the parent's key (`@PrimaryKeyJoinColumn` renames it) with a
-  foreign key to the parent; table per class maps each concrete class to a table
-  with every inherited column.
+  table, keyed by the parent's key (`@PrimaryKeyJoinColumn` renames the column
+  its `referencedColumnName`, or its position, names) with a foreign key to the
+  parent; table per class maps each concrete class to a table with every
+  inherited column.
 - **Keys and indexes**: primary keys, `@Table(indexes, uniqueConstraints)`, and
   those of `@JoinTable` and `@CollectionTable`; `@Index(columnList)` keeps each
   column's `ASC` or `DESC`, and `@Index(unique = true)` is a `unique` constraint
   with `index: true`. `@ForeignKey(name)` (on `@JoinColumn`, `@JoinColumns`,
-  `@JoinTable`, `@CollectionTable` and `@PrimaryKeyJoinColumn`) and Hibernate's
-  `@OnDelete` name a foreign key and its delete action;
-  `@ForeignKey(ConstraintMode.NO_CONSTRAINT)` keeps the join columns without a
-  foreign key constraint.
+  `@JoinTable`, `@CollectionTable`, `@PrimaryKeyJoinColumn` and
+  `@PrimaryKeyJoinColumns`) and Hibernate's `@OnDelete` name a foreign key and
+  its delete action; `@ForeignKey(ConstraintMode.NO_CONSTRAINT)` keeps the join
+  columns without a foreign key constraint.
 
 ### Physical names
 
@@ -179,12 +187,13 @@ declare no entity is `absent`.
 - Custom physical and implicit naming strategies aren't applied.
 - Column types are the declared types; dialect SQL types aren't inferred.
 - Property access (annotations on getters, or Kotlin's `@get:`) isn't read.
+- Annotation arguments are evaluated only from literals, constants the scanned
+  sources declare, `+` on strings and integers, and Kotlin templates of constant
+  names.
 - `@SecondaryTable`, `@OrderColumn`, map keys, `@MapsId`, `@Any`, Hibernate's
   `@NaturalId` and `@Check`, Bean Validation beyond `@NotNull`, collections
   inside an embeddable collection element and generated constraint names aren't
   modeled.
-- Annotation arguments are evaluated only from literals and constants the
-  scanned sources declare, with `+` on strings and integers.
 
 ## Tests
 

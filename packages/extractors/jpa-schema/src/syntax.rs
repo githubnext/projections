@@ -34,6 +34,8 @@ pub enum Expr {
     Array(Vec<Expr>),
     /// String concatenation: `"owner" + "_id"`.
     Concat(Vec<Expr>),
+    /// A Kotlin string template, `"${PREFIX}orders"`: text, and the names or other code it interpolates.
+    Template(Vec<Expr>),
     /// Anything else, which no mapping reads.
     Other,
 }

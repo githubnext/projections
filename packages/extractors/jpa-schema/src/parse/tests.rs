@@ -188,3 +188,18 @@ fn explicit_type_arguments_in_initializers_and_defaults_are_one_unit() {
     let unit = kotlin("@Tag(names = listOf<String>(\"a\", \"b\"), size = 2) class C");
     assert_eq!(unit.types[0].annotations[0].args.len(), 2);
 }
+
+#[test]
+fn compact_record_constructors_are_skipped() {
+    let unit = java(
+        "@Embeddable record Coordinates(double lat, double lon) { Coordinates { if (lat > 90) throw new IllegalArgumentException(); } static int count; }",
+    );
+    assert_eq!(
+        fields(&unit.types[0]),
+        [
+            ("lat", "double".to_owned()),
+            ("lon", "double".to_owned()),
+            ("count", "int".to_owned())
+        ]
+    );
+}

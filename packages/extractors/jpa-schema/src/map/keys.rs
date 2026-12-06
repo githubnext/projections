@@ -25,7 +25,11 @@ impl<'a> Mapper<'a> {
             .into_iter()
             .map(|c| c.name)
             .collect();
-        let join = self.type_annotation(ty, "PrimaryKeyJoinColumn");
+        // A `@PrimaryKeyJoinColumn`'s `@ForeignKey`, else its `@PrimaryKeyJoinColumns` container's.
+        let join = self
+            .type_annotation(ty, "PrimaryKeyJoinColumn")
+            .filter(|join| jpa::arg(join, "foreignKey").is_some())
+            .or_else(|| self.type_annotation(ty, "PrimaryKeyJoinColumns"));
         let declared = self.foreign_key_of(&at, join, "foreignKey");
         let Some(table) = self.schema.table_mut(&mapped.table) else {
             return;

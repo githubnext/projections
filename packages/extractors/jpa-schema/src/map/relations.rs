@@ -24,6 +24,21 @@ impl<'a> Mapper<'a> {
     /// The entity a relationship or element collection attribute refers to: its
     /// `targetEntity`, or its type (a collection's element type, a map's value type).
     pub(super) fn target(&mut self, attr: &Attr<'a>) -> Option<usize> {
+        let (found, path) = self.target_of(attr)?;
+        if found.is_none() {
+            let source = &self.index.sources[attr.at.file].path;
+            let line = attr.field.line;
+            let name = path.join(".");
+            self.unresolved(format!(
+                "{source}:{line}: {}'s target {name} isn't an entity in the scanned sources",
+                attr.field.name
+            ));
+        }
+        found
+    }
+
+    /// The entity a relationship attribute refers to, if the sources declare it, and the type it names.
+    pub(super) fn target_of(&self, attr: &Attr<'a>) -> Option<(Option<usize>, Vec<String>)> {
         let (position, relationship) = RELATIONSHIPS
             .iter()
             .enumerate()
@@ -37,16 +52,7 @@ impl<'a> Mapper<'a> {
             .map(<[String]>::to_vec)
             .unwrap_or_else(|| element.path.clone());
         let found = self.index.resolve(&attr.at, &path).and_then(|ty| self.by_type.get(&ty).copied());
-        if found.is_none() {
-            let source = &self.index.sources[attr.at.file].path;
-            let line = attr.field.line;
-            let name = path.join(".");
-            self.unresolved(format!(
-                "{source}:{line}: {}'s target {name} isn't an entity in the scanned sources",
-                attr.field.name
-            ));
-        }
-        found
+        Some((found, path))
     }
 
     /// The `@JoinColumn`s an attribute declares, or an `@AssociationOverride` gives it.

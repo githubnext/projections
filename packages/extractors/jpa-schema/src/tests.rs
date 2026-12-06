@@ -481,3 +481,111 @@ fn embeddable_collection_elements_map_their_relationships_and_declared_keys() {
         ]
     );
 }
+
+#[test]
+fn named_companions_and_string_templates_hold_constants() {
+    let source = r#"
+        package shop
+        import jakarta.persistence.*
+        const val PREFIX = "app_"
+        @Entity @Table(name = Order.TABLE) class Order(@Id val id: Long = 0) {
+            companion object Names { const val TABLE = "${PREFIX}orders" }
+        }
+        @Entity @Table(name = "$PREFIX${'$'}lines") class Line(@Id val id: Long = 0, @Column(name = "${PREFIX.lowercase()}x") val x: String = "")
+    "#;
+    let extraction = jpa(&[("Order.kt", source)]);
+    assert_eq!(tables(&extraction), ["table:/app_orders", "table:/app_%24lines"]);
+    // A template this reader can't evaluate keeps the default name and is reported.
+    column(&extraction, "table:/app_%24lines", "x");
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["Order.kt:8: the value of name isn't a constant this reader evaluates from the scanned sources"])
+    );
+}
+
+#[test]
+fn local_annotation_types_take_names_before_wildcard_imports() {
+    let local = "package shop;\nimport jakarta.persistence.*;\n@interface Entity {}\n@Entity class Note { @Id Long id; }";
+    assert!(tables(&jpa(&[("shop/Note.java", local)])).is_empty());
+    assert!(!declares_entity("shop/Note.java", local));
+    // An annotation type of the same package, in another scanned file, takes the name too.
+    let annotation = "package shop;\npublic @interface Entity {}";
+    let note = "package shop;\nimport jakarta.persistence.*;\n@Entity class Note { @Id Long id; }";
+    assert!(tables(&jpa(&[("shop/Entity.java", annotation), ("shop/Note.java", note)])).is_empty());
+    assert_eq!(tables(&jpa(&[("shop/Note.java", note)])), ["table:/Note"]);
+}
+
+#[test]
+fn a_join_tables_owner_column_is_named_for_an_inverse_that_maps_back_to_it() {
+    let source = r#"
+        import jakarta.persistence.*;
+        import java.util.Set;
+        @Entity class Writer { @Id Long id; @ManyToMany Set<Book> books; }
+        @Entity class Reader { @Id Long id; @ManyToMany Set<Book> books; }
+        @Entity class Book { @Id Long id; @ManyToMany(mappedBy = "books") Set<Writer> authors; }"#;
+    let extraction = jpa(&[("Model.java", source)]);
+    assert_eq!(columns(&extraction, "table:/Writer_Book"), ["authors_id* Long", "books_id* Long"]);
+    assert_eq!(columns(&extraction, "table:/Reader_Book"), ["Reader_id* Long", "books_id* Long"]);
+}
+
+#[test]
+fn element_collections_read_target_class_and_key_sets_of_embeddables() {
+    let source = r#"
+        import jakarta.persistence.*;
+        import java.util.*;
+        @Embeddable class Address { @Column(nullable = false) String street; int number; }
+        @Embeddable class Note { String text; }
+        @Entity class Customer {
+            @Id Long id;
+            @ElementCollection(targetClass = Address.class) List addresses;
+            @ElementCollection Set<Address> homes;
+            @ElementCollection Set<Note> notes;
+        }"#;
+    let extraction = jpa(&[("Customer.java", source)]);
+    assert_eq!(
+        columns(&extraction, "table:/Customer_addresses"),
+        ["Customer_id Long", "street String", "number int"]
+    );
+    assert_eq!(
+        columns(&extraction, "table:/Customer_homes"),
+        ["Customer_id* Long", "street* String", "number* int"]
+    );
+    assert_eq!(columns(&extraction, "table:/Customer_notes"), ["Customer_id Long", "text String?"]);
+}
+
+#[test]
+fn owning_defaults_kotlin_builtins_and_joined_keys_follow_jpa() {
+    let source = r#"
+        import jakarta.persistence.*;
+        @Entity class Badge { @Id Long id; }
+        @Entity class Person { @Id Long id; @OneToOne(mappedBy = "") Badge badge; }
+        @IdClass(Key.class) @Entity @Inheritance(strategy = InheritanceType.JOINED) class Shape { @Id String a; @Id int b; }
+        @Entity
+        @PrimaryKeyJoinColumns(value = {
+            @PrimaryKeyJoinColumn(name = "b_fk", referencedColumnName = "b"),
+            @PrimaryKeyJoinColumn(name = "a_fk", referencedColumnName = "a")
+        }, foreignKey = @ForeignKey(name = "fk_circle_shape"))
+        class Circle extends Shape { double radius; }
+        @Entity @PrimaryKeyJoinColumns(value = {}, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
+        class Square extends Shape { }"#;
+    let kotlin = "import jakarta.persistence.*\n@Entity class Counter(@Id var id: kotlin.Long = 0, var count: kotlin.Int = 0)";
+    let extraction = jpa(&[("Model.java", source), ("Counter.kt", kotlin)]);
+    assert_eq!(columns(&extraction, "table:/Person"), ["id* Long", "badge_id Long?"]);
+    assert_eq!(columns(&extraction, "table:/Counter"), ["id* kotlin.Long", "count kotlin.Int"]);
+    assert_eq!(
+        columns(&extraction, "table:/Circle"),
+        ["radius double", "a_fk* String", "b_fk* int"]
+    );
+    let foreign = of_kind(&extraction, "constraint")
+        .find(|c| c["data"]["table"] == "table:/Circle" && c["data"]["type"] == "foreign-key")
+        .unwrap();
+    assert_eq!(
+        (
+            &foreign["data"]["columns"],
+            &foreign["data"]["references"],
+            &foreign["data"]["databaseName"]
+        ),
+        (&json!(["a_fk", "b_fk"]), &json!(["a", "b"]), &json!("fk_circle_shape"))
+    );
+    assert_eq!(constraints(&extraction, "table:/Square"), ["primary-key [\"a\",\"b\"]"]);
+}

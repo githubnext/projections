@@ -212,8 +212,10 @@ adopt.
    row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never, or only on bot changes), `unknown` (fewer than
-   four changes swept), `partial` (failed on some changes, so not judged) or
-   `failed` (failed on every change); any failure is counted (`failed 13/20`).
+   four judged changes, such as when what it describes is absent from most of
+   them: sweep more with `--last N`), `partial` (failed on some changes, so
+   not judged) or `failed` (failed on every change); any failure is counted
+   (`failed 13/20`).
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of

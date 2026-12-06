@@ -152,6 +152,11 @@ const ExtractorProperties = {
   inputs: Dictionary(Type.String(), {description: 'Its inputs, each with what it means.'}),
   template: annotated(DefinitionSchema, {description: 'The definition `projections init --extractor` writes.'}),
   detects: Type.Array(Type.String(), {description: 'The file patterns that mean it may apply.'}),
+  timeoutMs: Type.Integer({
+    minimum: 1,
+    maximum: 300000,
+    description: 'How long it may run, in milliseconds, when its definition sets no `execution.timeoutMs`.',
+  }),
 }
 
 /** The JSON Schema of a built-in extractor, `cli/extractors#/$defs/extractor`. */

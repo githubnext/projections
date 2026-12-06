@@ -146,7 +146,7 @@ impl Workspace {
             })
             .collect();
         Some(format!(
-            "Several workspace packages share a name, which pnpm accepts for packages that aren't published, such as test fixtures, so each is identified by its directory: {}. A dependency on a shared name points at the package the lockfile links or installs; without either, at the one whose version it names, else the highest version for any version, else the first by directory.",
+            "Several workspace packages share a name, which pnpm accepts for packages that aren't published, such as test fixtures: {}. A dependency on a shared name points at the package the lockfile links or installs; without either, at the one whose version it names, else the highest version for any version, else the first by directory.",
             names.join("; ")
         ))
     }
@@ -179,12 +179,13 @@ struct Identities {
     owners: Vec<String>,
 }
 
-/// Package identity is its name; versions are data. Where a name can't identify a package, its place does: an unnamed
-/// member (npm's `private: true` without `name`) is `workspace:./<directory>` (a package name never starts with `.`), and
-/// a root whose name a member also uses is `workspace-root`, the member keeping the name and the name referring to it. A
-/// package's owner, which its relationships' IDs name, is its name, `.` for the root identified as `workspace-root`, and
-/// `./<directory>` for an unnamed member. Members sharing a name are identified by their places too where the manager
-/// accepts them (`shared`, as pnpm does); npm, Yarn and Bun refuse such a workspace, so there they are an error.
+/// A workspace package's identity is its place in the workspace, never its name, so a name another package takes (a
+/// rename onto it, a copy pnpm accepts, the root's) changes no other package's identity, and a package renamed in place
+/// is modified rather than removed and added: the root is `workspace-root`, each member `workspace:./<directory>` (a
+/// package name never starts with `.`). A package's owner, which its relationships' IDs name, is its place too: `.` for
+/// the root and `./<directory>` for a member. Names still resolve dependencies: each name one member uses, or the
+/// root's where no member uses it, refers to that package. Members sharing a name are allowed where the manager accepts
+/// them (`shared`, as pnpm does); npm, Yarn and Bun refuse such a workspace, so there they are an error.
 fn identities(packages: &[Package], shared: bool) -> Result<Identities> {
     let names = packages
         .iter()
@@ -203,41 +204,31 @@ fn identities(packages: &[Package], shared: bool) -> Result<Identities> {
         members.into_iter().partition(|(_, indexes)| indexes.len() > 1);
     if let Some((name, indexes)) = duplicates.iter().next().filter(|_| !shared) {
         bail!(
-            "Duplicate workspace package name \"{name}\": {} and {} both use it. Workspace members are identified by name, so each needs its own; rename one",
+            "Duplicate workspace package name \"{name}\": {} and {} both use it. This package manager refuses two workspace packages with one name; rename one",
             packages[indexes[0]].manifest_path,
             packages[indexes[1]].manifest_path
         );
     }
     let mut ids: BTreeMap<String, usize> = unique.into_iter().map(|(name, indexes)| (name, indexes[0])).collect();
-    // The root keeps its name unless a member uses it too.
-    let root = names[0]
+    // The root's name refers to it unless a member uses it too.
+    if let Some(name) = names[0]
         .as_ref()
-        .filter(|name| !ids.contains_key(*name) && !duplicates.contains_key(*name));
-    if let Some(name) = root {
+        .filter(|name| !ids.contains_key(*name) && !duplicates.contains_key(*name))
+    {
         ids.insert(name.clone(), 0);
     }
-    let mut package_ids = vec![];
-    let mut owners = vec![];
-    for (index, (package, name)) in packages.iter().zip(&names).enumerate() {
-        let unique = name.as_ref().filter(|name| index == 0 || !duplicates.contains_key(*name));
-        let (id, owner) = match unique {
-            Some(name) if index > 0 || root.is_some() => (format!("workspace:{name}"), name.clone()),
-            _ if index == 0 => ("workspace-root".to_owned(), ".".to_owned()),
-            _ => {
+    let (package_ids, owners) = packages
+        .iter()
+        .enumerate()
+        .map(|(index, package)| {
+            if index == 0 {
+                ("workspace-root".to_owned(), ".".to_owned())
+            } else {
                 let place = format!("./{}", package.directory);
-                if let Some(other) = ids.get(&place) {
-                    bail!(
-                        "{} is named \"{place}\", the identity of the workspace package in {}, which is unnamed or shares its name: rename one of them",
-                        packages[*other].manifest_path,
-                        package.directory
-                    );
-                }
                 (format!("workspace:{place}"), place)
             }
-        };
-        package_ids.push(id);
-        owners.push(owner);
-    }
+        })
+        .unzip();
     Ok(Identities {
         ids,
         duplicates,

@@ -1,13 +1,15 @@
 // Entities as drawn: samples, texts, fonts, the content's top and legends.
 import type {ContentTop, EntitySample, EntityText, IdentifierMeasurement} from '../types.js'
-import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf} from './paint.js'
+import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf, type OpacityCache} from './paint.js'
 
 /** Every visible entity element, as painted. */
 export function entitySamples(root: Element = document.body): EntitySample[] {
   const seen = new Map<string, number>()
   const samples: EntitySample[] = []
+  // Read in one go, changing nothing: each element's opacity is read once.
+  const opacities: OpacityCache = new Map()
   for (const element of root.querySelectorAll('[data-entity-id]')) {
-    if (!visible(element)) continue
+    if (!visible(element, opacities)) continue
     const id = element.getAttribute('data-entity-id') ?? ''
     const count = seen.get(id) ?? 0
     seen.set(id, count + 1)
@@ -17,9 +19,9 @@ export function entitySamples(root: Element = document.body): EntitySample[] {
       key: count ? `${id}#${count}` : id,
       id,
       box: [round(box.left), round(box.top), round(box.width), round(box.height)],
-      opacity: Math.round(effectiveOpacity(element) * 100) / 100,
-      ...paintOf(element),
-      status: statusTexts(element),
+      opacity: Math.round(effectiveOpacity(element, opacities) * 100) / 100,
+      ...paintOf(element, opacities),
+      status: statusTexts(element, opacities),
       parts: [...new Set([...element.querySelectorAll('[data-entity-id]')].map(part => part.getAttribute('data-entity-id')!))],
       aliases: aliasesOf(element),
     })
@@ -44,7 +46,7 @@ const statusMarks = '[data-change-status], .badge, .pk-status-text, .pk-status-t
  * The visible text of each status part of an entity element, outermost parts only and not its nested entities'. The
  * element itself is never one, whatever its class: its text is its name; nor is a nested entity.
  */
-function statusTexts(element: Element): string[] {
+function statusTexts(element: Element, opacities: OpacityCache): string[] {
   return [...element.querySelectorAll(statusMarks)]
     .filter(
       part =>
@@ -52,7 +54,7 @@ function statusTexts(element: Element): string[] {
         part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
         !hiddenWithin(part, element),
     )
-    .map(part => paintOf(part).text)
+    .map(part => paintOf(part, opacities).text)
     .filter(text => text !== '')
 }
 
@@ -162,6 +164,6 @@ export function legends(): string[] {
         (/legend/iu.test(element.getAttribute('aria-label') ?? '') && !element.closest('[data-entity-id]')),
     )
     .filter(element => !element.parentElement?.closest('[data-projections-legend], .kind-legend'))
-    .filter(visible)
+    .filter(element => visible(element))
     .map(describe)
 }

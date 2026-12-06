@@ -49,6 +49,25 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("index").is_none_or(Value::is_null)
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if !requires_trust(inputs) {
+        return Vec::new();
+    }
+    inputs["indexer"]
+        .get(0)
+        .and_then(Value::as_str)
+        .map(|indexer| {
+            projections_extractor_sdk::Program::fixed(
+                indexer,
+                "install the SCIP indexer inputs.indexer names, as the project's own tooling does",
+            )
+            .from(inputs["root"].as_str())
+        })
+        .into_iter()
+        .collect()
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let (root, files, definition) = (cx.root(), cx.files()?, cx.definition());
     let inputs = &definition["inputs"];

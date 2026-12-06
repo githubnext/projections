@@ -1,4 +1,4 @@
-import type {InspectorHandle} from '../control.js'
+import type {InspectorHandle, InspectorSummary} from '../control.js'
 import type {ViewerState} from './state.js'
 
 type View = NonNullable<ReturnType<InspectorHandle['view']>>
@@ -58,13 +58,43 @@ export function pageId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/** Whether the page shows the view settled (see `viewerMark`), and when not yet, the renderer it waits for or why it can't. */
+export interface ViewerMark {
+  mark: 'busy' | 'painting' | 'failed' | 'ready'
+  /** The renderer's title, while it hasn't painted (`painting`) or once it stopped (`failed`). */
+  renderer?: string
+  /** Why it can't show the view (`failed`). */
+  error?: string
+}
+
 /**
- * Marks the document `data-projections-viewer="ready"` once the page shows the state settled (`projections view
- * screenshot --page` waits for it), `busy` until then.
+ * Whether the page shows the view settled: `busy` until it shows the state, extracted (or failed, or needing trust)
+ * and with its renderer built; then, presenting the extraction, `painting` until its renderer has painted it (the
+ * signal `--png` waits for too), or `failed` when the renderer stopped. A renderer still loading would otherwise be
+ * captured as its loading placeholder. While playing, the frames chase the playhead, so loading is all it waits for.
+ */
+export function viewerMark(settled: boolean, status: InspectorSummary['status'], view: View | null): ViewerMark {
+  if (!settled || !(status === 'ok' || status === 'failed' || status === 'trust')) return {mark: 'busy'}
+  if (status !== 'ok' || !view?.renderer) return {mark: 'ready'}
+  const renderer = view.renderer.title
+  if (view.paint === 'failed') {
+    const stopped = Object.values(view.panes).find(pane => pane.status === 'failed')
+    return {mark: 'failed', renderer, error: `The ${renderer} renderer stopped: ${stopped?.message ?? 'unknown failure'}`}
+  }
+  const painting = view.paint === 'loading' || (view.paint === 'painting' && !view.playing)
+  return painting ? {mark: 'painting', renderer} : {mark: 'ready'}
+}
+
+/**
+ * Marks the document `data-projections-viewer` with the page's `viewerMark` (`projections view screenshot --page`
+ * waits for `ready`), with `data-projections-viewer-renderer` and `-error` saying what it waits for or why it can't.
  */
 export function markReady(viewer: ViewerPage, handle: InspectorHandle, build: string | undefined) {
-  const status = handle.summary().status
-  const ready = viewer.applied.settled && build !== 'building' && (status === 'ok' || status === 'failed' || status === 'trust')
-  const mark = ready ? 'ready' : 'busy'
-  if (document.documentElement.dataset.projectionsViewer !== mark) document.documentElement.dataset.projectionsViewer = mark
+  const {mark, renderer, error} = viewerMark(viewer.applied.settled && build !== 'building', handle.summary().status, handle.view())
+  const data = document.documentElement.dataset
+  if (data.projectionsViewer !== mark) data.projectionsViewer = mark
+  if (renderer) data.projectionsViewerRenderer = renderer
+  else delete data.projectionsViewerRenderer
+  if (error) data.projectionsViewerError = error
+  else delete data.projectionsViewerError
 }

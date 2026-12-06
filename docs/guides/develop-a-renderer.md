@@ -123,12 +123,17 @@ Point your renderer's `package.json` at the resulting tarball using a relative
 path—for example,
 `"@githubnext/projections-sdk": "file:../../../../vendor/packs/githubnext-projections-sdk-0.1.0.tgz"`.
 You can also scaffold new renderers with `PROJECTIONS_RENDERER_PACKAGES` set to
-`vendor/packs` so `init` wires up that dependency automatically. Whenever you
-bump the submodule to a new release, rebuild and repack the tarball. Stick to
-the packed tarball rather than `npm link` or a `file:` link straight to the
-`package` directory, because direct links resolve React and other peer
-dependencies from the submodule's `node_modules` and leave your renderer with
-two copies of React.
+`vendor/packs` so `init` wires up that dependency automatically. When the
+directory is outside the repository, `init` copies the tarball into the
+renderer's own `vendor/` folder and references that copy instead, so the
+renderer installs from any clone, including in CI; commit it. A `file:` path
+that is absolute or leads out of the repository installs only on the machine
+that wrote it, and `projections doctor` and `projections check` warn about it.
+Whenever you bump the submodule to a new release, rebuild and repack the
+tarball. Stick to the packed tarball rather than `npm link` or a `file:` link
+straight to the `package` directory, because direct links resolve React and
+other peer dependencies from the submodule's `node_modules` and leave your
+renderer with two copies of React.
 
 ### With or without React
 

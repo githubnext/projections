@@ -65,14 +65,13 @@ Schemas live on their own dedicated host,
   don't want to pick up additive changes automatically. Prereleases publish
   snapshots only, while stable releases also update `v<major>.json`.
 
-The release workflow publishes the full set in order—snapshots first, then each
-`v<major>.json`—and never deletes old files. Every file is served as
-`application/schema+json` with `Access-Control-Allow-Origin: *`, so validators,
-browser editors, and vscode.dev can fetch them directly. `v<major>.json` is
-cached for five minutes, while snapshots are cached as immutable for a year. See
-[Schema publishing](maintainers/schema-publishing.md) for the infrastructure
-details. CI verifies that every `$id` and `$ref` points to the schemas host and
-that the published set is complete.
+Each release adds its snapshots, and a stable release replaces each
+`v<major>.json`; old files are never deleted or changed. Every file is served
+with `Access-Control-Allow-Origin: *`, so validators, browser editors, and
+vscode.dev can fetch them directly. See
+[Schema publishing](maintainers/schema-publishing.md) for the hosting details.
+CI verifies that every `$id` and `$ref` points to the schemas host and that the
+published set is complete.
 
 TypeScript types for every document are available publicly from
 `@githubnext/projections-sdk/schemas` (see [Packages](contracts/packages.md)).

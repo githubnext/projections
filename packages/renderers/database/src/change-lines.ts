@@ -1,12 +1,12 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldChanges, formatValue} from '@githubnext/projections-renderer-kit'
-import {keyColumnNames, keyType} from './vocabulary.js'
+import {keyColumnNames, keyColumnsShown, keyType} from './vocabulary.js'
 import {baseType} from './types.js'
 
 /** One thing that changed about a row, in words, with the old and new values when there are any. */
 export interface ChangeLine {
-  /** `label`, `type`, `nullable`, `columns` or `fields`. */
+  /** `label`, `type`, `nullable`, `columns`, `order` or `fields`, or a key's `on-delete` or `on-update`. */
   key: string
   word: string
   before?: string
@@ -79,7 +79,7 @@ const actions = [
 const keyName = (entity: Entity) => text(entity.data?.databaseName) ?? entity.label
 
 /**
- * What changed about a key or index: its name (`Renamed`), the columns it covers, its kind, a foreign key's referential
+ * What changed about a key or index: its name (`Renamed`), the columns it covers, else their sort order, its kind, a foreign key's referential
  * actions (`On delete changed`, `Restrict` → `Cascade`), else its other changed fields.
  */
 export function keyChanges(row: EntityChange<Entity>): ChangeLine[] {
@@ -88,7 +88,9 @@ export function keyChanges(row: EntityChange<Entity>): ChangeLine[] {
   const lines: ChangeLine[] = []
   if (keyName(before) !== keyName(after)) lines.push({key: 'label', word: 'Renamed', before: keyName(before), after: keyName(after)})
   const columns = [keyColumnNames(before).join(', '), keyColumnNames(after).join(', ')] as const
-  if (columns[0] !== columns[1]) lines.push({key: 'columns', word: 'Columns changed', before: columns[0], after: columns[1]})
+  const ordered = [keyColumnsShown(before).join(', '), keyColumnsShown(after).join(', ')] as const
+  if (columns[0] !== columns[1]) lines.push({key: 'columns', word: 'Columns changed', before: ordered[0], after: ordered[1]})
+  else if (ordered[0] !== ordered[1]) lines.push({key: 'order', word: 'Sort order changed', before: ordered[0], after: ordered[1]})
   if (keyType(before) !== keyType(after)) lines.push({key: 'type', word: 'Kind changed', before: keyType(before), after: keyType(after)})
   for (const [field, key, word] of actions) {
     const from = before.data?.[field],

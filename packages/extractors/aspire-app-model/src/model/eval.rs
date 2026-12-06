@@ -1,10 +1,9 @@
 //! Expressions: values, calls, and the helper methods a call runs.
 
 use super::values::relationship;
-use super::{Evaluator, MAX_DEPTH, Value};
+use super::{Evaluator, Frame, MAX_DEPTH, Value, merge};
 use crate::kinds;
 use crate::parse::{Arg, Body, Expr, Parameter};
-use std::collections::HashMap;
 
 impl Evaluator<'_, '_> {
     pub(super) fn eval(&mut self, expr: &Expr) -> Value {
@@ -32,12 +31,7 @@ impl Evaluator<'_, '_> {
                 self.conditional += 1;
                 let values: Vec<Value> = options.iter().map(|option| self.eval(option)).collect();
                 self.conditional -= 1;
-                let first = values.first().cloned().unwrap_or(Value::Unknown);
-                if values.iter().all(|value| *value == first) {
-                    first
-                } else {
-                    Value::Unknown
-                }
+                merge(values)
             }
             Expr::Call {
                 target,
@@ -57,20 +51,46 @@ impl Evaluator<'_, '_> {
                 None => Value::Unknown,
             };
         };
-        if matches!(target, Expr::Name(n) if n == "DistributedApplication") && name == "CreateBuilder" {
+        if name == "CreateBuilder" && distributed_application(target) {
             self.values(args);
             return Value::Builder;
         }
         let receiver = self.eval(target);
         let values = self.values(args);
+        let call = Call {
+            target,
+            name,
+            generics,
+            args,
+            line,
+        };
+        self.dispatch(receiver, &call, &values)
+    }
+
+    /// A call on `receiver`: a helper the file declares, an integration method, or each of the resources a condition
+    /// chooses between.
+    fn dispatch(&mut self, receiver: Value, call: &Call<'_>, values: &[Value]) -> Value {
+        let Call {
+            target,
+            name,
+            generics,
+            args,
+            line,
+        } = *call;
         if matches!(receiver, Value::Builder | Value::Resource(_))
             && let Some(method) = self.helper(name, true, args)
         {
-            return self.inline(method, Some(receiver), args, values, line);
+            return self.inline(method, Some(receiver), args, values.to_vec(), line);
         }
         match receiver {
-            Value::Builder if kinds::adds(name) && !args.is_empty() => self.add(None, name, generics, args, &values, line),
-            Value::Resource(resource) => self.on_resource(&resource, name, generics, args, &values, line),
+            Value::Builder if kinds::adds(name) && !args.is_empty() => self.add(None, name, generics, args, values, line),
+            Value::Resource(resource) => self.on_resource(&resource, name, generics, args, values, line),
+            Value::Either(options) => {
+                self.conditional += 1;
+                let results = options.into_iter().map(|option| self.dispatch(option, call, values)).collect();
+                self.conditional -= 1;
+                merge(results)
+            }
             Value::Builder | Value::Str(_) => Value::Unknown,
             Value::Part(..) | Value::Unknown => {
                 if relationship(name).is_some() {
@@ -106,31 +126,32 @@ impl Evaluator<'_, '_> {
             self.unresolved(line, format!("{}: helper calls nest more than {MAX_DEPTH} deep", method.name));
             return Value::Unknown;
         }
-        let mut frame = HashMap::new();
+        let mut frame = Frame {
+            closure: method.local,
+            entry: self.conditional,
+            ..Frame::default()
+        };
         let mut parameters = method.parameters.iter();
         if let Some(receiver) = &receiver
             && let Some(parameter) = parameters.next()
         {
-            frame.insert(parameter.name.clone(), receiver.clone());
+            frame.locals.insert(parameter.name.clone(), receiver.clone());
         }
         let rest: Vec<&Parameter> = parameters.collect();
-        let mut position = 0;
-        for (arg, value) in args.iter().zip(values) {
+        // An unnamed argument is its position's parameter, as C# binds it: named ones before it are in position.
+        for (index, (arg, value)) in args.iter().zip(values).enumerate() {
             let parameter = match &arg.name {
                 Some(name) => rest.iter().find(|p| &p.name == name),
-                None => {
-                    position += 1;
-                    rest.get(position - 1)
-                }
+                None => rest.get(index),
             };
             if let Some(parameter) = parameter {
-                frame.insert(parameter.name.clone(), value);
+                frame.locals.insert(parameter.name.clone(), value);
             }
         }
         for parameter in &rest {
-            if !frame.contains_key(&parameter.name) {
+            if !frame.locals.contains_key(&parameter.name) {
                 let value = parameter.default.as_ref().map_or(Value::Unknown, |default| self.eval(default));
-                frame.insert(parameter.name.clone(), value);
+                frame.locals.insert(parameter.name.clone(), value);
             }
         }
         self.frames.push(frame);
@@ -138,11 +159,32 @@ impl Evaluator<'_, '_> {
             Body::Block(items) => self.items(items),
             Body::Expression(expr) => Some(self.eval(expr)),
         };
-        self.frames.pop();
-        match result {
-            Some(value) => value,
-            None if method.returns_void => Value::Unknown,
-            None => receiver.unwrap_or(Value::Unknown),
+        let frame = self.frames.pop().unwrap_or_default();
+        self.conditional -= frame.diverged;
+        let mut returns = frame.returns;
+        returns.extend(result);
+        match returns.is_empty() {
+            false => merge(returns),
+            true if method.returns_void => Value::Unknown,
+            true => receiver.unwrap_or(Value::Unknown),
         }
+    }
+}
+
+/// A call as written: what it is called on, its name, generic arguments, arguments and line.
+#[derive(Clone, Copy)]
+struct Call<'c> {
+    target: &'c Expr,
+    name: &'c str,
+    generics: &'c [String],
+    args: &'c [Arg],
+    line: usize,
+}
+
+/// Whether `expr` names `DistributedApplication`, qualified (`Aspire.Hosting.DistributedApplication`) or not.
+fn distributed_application(expr: &Expr) -> bool {
+    match expr {
+        Expr::Name(name) | Expr::Member { name, .. } => name == "DistributedApplication",
+        _ => false,
     }
 }

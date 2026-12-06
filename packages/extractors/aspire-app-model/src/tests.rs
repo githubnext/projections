@@ -227,3 +227,97 @@ fn project_references_name_project_resources() {
     );
     assert_eq!(join(".", "../outside"), "../outside");
 }
+
+#[test]
+fn arguments_bind_as_csharp_binds_them() {
+    let app = app(r#"
+        var builder = global::Aspire.Hosting.DistributedApplication.CreateBuilder(args);
+        var password = builder.AddParameter("password", secret: true);
+        builder.AddContainer(name: "web", "shop/web", "1.0")
+            .WithEnvironment(parameter: password, name: "PASSWORD");
+        builder.AddContainer("api", "localhost:5000/shop/api", "v1").WithImageTag("v2");
+        AddCache(builder: builder, "cache");
+        builder.AddRedis("\u0063ache-\x0032");
+        builder.AddAzureSqlServer("sql").ConfigureInfrastructure(infra => { }).AddDatabase("db");
+
+        static IResourceBuilder<RedisResource> AddCache(IDistributedApplicationBuilder builder, string name)
+            => builder.AddRedis(name);
+    "#);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "cache", "cache-2", "db", "password", "sql", "web"]);
+    assert_eq!(app.resources["web"].data["image"], "shop/web:1.0");
+    assert_eq!(app.resources["api"].data["image"], "localhost:5000/shop/api:v2");
+    assert_eq!(edges(&app, "references"), [pair("web", "password")]);
+    assert_eq!(
+        app.edges[&("references".to_owned(), "web".to_owned(), "password".to_owned())]
+            .via
+            .iter()
+            .collect::<Vec<_>>(),
+        ["WithEnvironment(PASSWORD)"]
+    );
+    assert_eq!(edges(&app, "parent"), [pair("db", "sql")]);
+    assert_eq!(app.resources["sql"].calls, ["ConfigureInfrastructure"]);
+}
+
+#[test]
+fn what_a_condition_chooses_between_is_every_alternative() {
+    let app = app(r#"
+        var builder = DistributedApplication.CreateBuilder(args);
+        var cache = builder.AddRedis("local");
+        if (builder.ExecutionContext.IsPublishMode)
+        {
+            cache = builder.AddRedis("published");
+        }
+        var api = builder.AddProject<Projects.Shop_Api>("api").WithReference(cache);
+        api.WithReference(Store(builder, true));
+        switch (mode)
+        {
+            case "publish":
+                builder.AddRabbitMQ("published-bus");
+                break;
+            default:
+                builder.AddRabbitMQ("local-bus");
+                break;
+        }
+        AddServices(builder);
+
+        static IResourceBuilder<IResourceWithConnectionString> Store(IDistributedApplicationBuilder builder, bool publish)
+        {
+            if (publish)
+            {
+                return builder.AddAzureStorage("cloud");
+            }
+            return builder.AddContainer("disk", "shop/disk");
+        }
+
+        static void AddServices(IDistributedApplicationBuilder b)
+        {
+            var db = b.AddPostgres("pg").AddDatabase("db");
+            AddWorker();
+
+            void AddWorker() => b.AddProject<Projects.Shop_Api>("worker").WithReference(db);
+        }
+    "#);
+    assert!(!app.resources["local"].conditional);
+    for name in ["published", "published-bus", "local-bus", "cloud", "disk"] {
+        assert!(app.resources[name].conditional, "{name}");
+    }
+    assert_eq!(
+        edges(&app, "references"),
+        [
+            pair("api", "cloud"),
+            pair("api", "disk"),
+            pair("api", "local"),
+            pair("api", "published"),
+            pair("worker", "db")
+        ]
+    );
+    for to in ["cloud", "disk", "local", "published"] {
+        assert!(
+            app.edges[&("references".to_owned(), "api".to_owned(), to.to_owned())].conditional,
+            "{to}"
+        );
+    }
+    assert!(!app.edges[&("references".to_owned(), "worker".to_owned(), "db".to_owned())].conditional);
+    assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}

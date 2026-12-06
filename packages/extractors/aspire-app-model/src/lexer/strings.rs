@@ -88,16 +88,13 @@ pub(super) fn string(chars: &[char], quote: usize, interpolated: usize, verbatim
             }
         } else {
             if character == '\\' {
-                if let Some(next) = chars.get(index + 1) {
-                    value.push(match next {
-                        'n' => '\n',
-                        't' => '\t',
-                        'r' => '\r',
-                        '0' => '\0',
-                        other => *other,
-                    });
+                let (escaped, end) = escape(chars, index + 1);
+                match escaped {
+                    Some(escaped) => value.push(escaped),
+                    // An escape that names no character makes the string no constant this reader can trust.
+                    None => holes = true,
                 }
-                index += 2;
+                index = end;
                 continue;
             }
             if character == '"' {
@@ -122,4 +119,38 @@ fn raw_text(value: &str) -> String {
         .map(|line| line.get(indent.min(line.len())..).unwrap_or(""))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The character the escape sequence after a `\` at `at` stands for, and the index after it: C#'s simple escapes,
+/// `\x` with one to four hex digits, `\u` with four and `\U` with eight. `None` for one that names no character.
+fn escape(chars: &[char], at: usize) -> (Option<char>, usize) {
+    let Some(&kind) = chars.get(at) else {
+        return (None, at);
+    };
+    let hex = |most: usize, exact: bool| {
+        let digits: String = chars[at + 1..].iter().take(most).take_while(|c| c.is_ascii_hexdigit()).collect();
+        let valid = !digits.is_empty() && (!exact || digits.len() == most);
+        let character = u32::from_str_radix(&digits, 16).ok().filter(|_| valid).and_then(char::from_u32);
+        (character, at + 1 + digits.len())
+    };
+    match kind {
+        'x' => hex(4, false),
+        'u' => hex(4, true),
+        'U' => hex(8, true),
+        _ => {
+            let simple = match kind {
+                'n' => '\n',
+                't' => '\t',
+                'r' => '\r',
+                '0' => '\0',
+                'a' => '\u{7}',
+                'b' => '\u{8}',
+                'f' => '\u{c}',
+                'v' => '\u{b}',
+                'e' => '\u{1b}',
+                other => other,
+            };
+            (Some(simple), at + 1)
+        }
+    }
 }

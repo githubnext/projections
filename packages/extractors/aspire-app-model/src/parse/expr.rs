@@ -114,6 +114,10 @@ pub(crate) fn expression(tokens: &[Token]) -> Expr {
 
 /// A primary expression and its member accesses and calls: `builder.AddRedis("cache").WithDataVolume()`.
 fn chain(tokens: &[Token]) -> Option<Expr> {
+    // `global::Aspire.Hosting.DistributedApplication` names what `Aspire.Hosting.DistributedApplication` does.
+    if tokens.first().is_some_and(|t| t.keyword("global")) && tokens.get(1).is_some_and(|t| t.is("::")) {
+        return chain(&tokens[2..]);
+    }
     let first = tokens.first()?;
     let (mut expr, mut index) = match &first.kind {
         Kind::Str(value) => (Expr::Str(value.clone()), 1),

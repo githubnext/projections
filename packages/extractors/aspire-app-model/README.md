@@ -47,10 +47,14 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
    builders, resources, constant strings or a resource's endpoint
    (`api.GetEndpoint("https")`). A call to a method the same file declares is
    followed with its parameters bound to the arguments (and defaults), up to 16
-   calls deep. A resource added more than once (in both branches of an `if`) is
-   one entity. Statements under `if`, `else`, `switch` or a loop mark what they
-   add as conditional. A `Main` method runs as the entry point; other methods
-   run only when called.
+   calls deep (a local function also sees its declaring method's locals). A
+   resource added more than once (in both branches of an `if`) is one entity.
+   Statements under `if`, `else`, `switch` or a loop mark what they add as
+   conditional, and so does what follows a `return` under a condition in a
+   helper. A value a condition chooses (a variable assigned in a branch,
+   `a ? b : c`, a helper's different returns) is every alternative, and a
+   reference to it is a conditional relationship to each. A `Main` method runs
+   as the entry point; other methods run only when called.
 4. **`graph.rs`** writes one `app-host` entity per AppHost directory (labelled
    by its `.csproj`, or its directory for a file-based AppHost) with `contains`
    to each resource, and the `references`, `waits-for` and `parent`

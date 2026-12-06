@@ -1,6 +1,6 @@
 //! What the calls chained on a resource say about it: relationships, endpoints, images and the rest.
 
-use super::values::{argument, integer, is_true, relationship, string, target};
+use super::values::{argument, integer, is_true, relationship, string};
 use super::{Evaluator, Value};
 use crate::kinds;
 use crate::parse::{Arg, Expr};
@@ -20,29 +20,27 @@ impl Evaluator<'_, '_> {
         if let Some(kind) = relationship(name) {
             let at =
                 argument(args, if kind == "references" { "source" } else { "dependency" }, 0).or_else(|| argument(args, "resource", 0));
-            match at.and_then(|at| target(&values[at])) {
-                Some((target, endpoint)) => {
-                    let mut via = name.to_owned();
-                    if let Some(endpoint) = endpoint {
-                        via = format!("{name}(endpoint {endpoint})");
-                    } else if let Some(connection) = argument(args, "connectionName", usize::MAX).and_then(|at| string(&values[at])) {
-                        via = format!("{name}(connectionName {connection})");
-                    }
-                    self.edge(kind, resource, &target, via);
-                }
-                None => {
-                    let written = at.map_or_else(String::new, |at| args[at].text.clone());
-                    self.unresolved(line, format!("{name}({written}): the argument isn't a resource this file declares"));
-                }
+            let connection = argument(args, "connectionName", usize::MAX).and_then(|at| string(&values[at]));
+            let via = |endpoint: Option<&str>| match (endpoint, &connection) {
+                (Some(endpoint), _) => format!("{name}(endpoint {endpoint})"),
+                (None, Some(connection)) => format!("{name}(connectionName {connection})"),
+                (None, None) => name.to_owned(),
+            };
+            if !at.is_some_and(|at| self.link(kind, resource, &values[at], via)) {
+                let written = at.map_or_else(String::new, |at| args[at].text.clone());
+                self.unresolved(line, format!("{name}({written}): the argument isn't a resource this file declares"));
             }
             return same;
         }
         match name {
             "WithEnvironment" if args.len() >= 2 => {
-                if let Some((target, _)) = target(&values[1]) {
-                    let variable = string(&values[0]).unwrap_or_else(|| args[0].text.clone());
-                    self.edge("references", resource, &target, format!("WithEnvironment({variable})"));
-                } else {
+                // `name` and its value (a string, an endpoint, a parameter, a resource) in either order.
+                let name_at = argument(args, "name", 0);
+                let value_at = (0..args.len()).find(|at| Some(*at) != name_at);
+                let variable = name_at.map_or_else(String::new, |at| string(&values[at]).unwrap_or_else(|| args[at].text.clone()));
+                let linked =
+                    value_at.is_some_and(|at| self.link("references", resource, &values[at], |_| format!("WithEnvironment({variable})")));
+                if !linked {
                     self.call_made(resource, name);
                 }
                 same
@@ -66,10 +64,7 @@ impl Evaluator<'_, '_> {
             "WithImageTag" => {
                 if let Some(tag) = argument(args, "tag", 0).and_then(|at| string(&values[at])) {
                     let data = self.data(resource);
-                    let image = data
-                        .get("image")
-                        .and_then(Json::as_str)
-                        .map(|image| image.split(':').next().unwrap_or(image).to_owned());
+                    let image = data.get("image").and_then(Json::as_str).map(untagged);
                     match image {
                         Some(image) => data.insert("image".into(), json!(format!("{image}:{tag}"))),
                         None => data.insert("imageTag".into(), json!(tag)),
@@ -94,13 +89,11 @@ impl Evaluator<'_, '_> {
             _ if kinds::configures(name) => {
                 self.call_made(resource, name);
                 for (arg, value) in args.iter().zip(values) {
-                    if let Some((target, _)) = target(value) {
-                        let label = arg
-                            .name
-                            .as_ref()
-                            .map_or_else(|| name.to_owned(), |label| format!("{name}({label})"));
-                        self.edge("references", resource, &target, label);
-                    }
+                    let label = arg
+                        .name
+                        .as_ref()
+                        .map_or_else(|| name.to_owned(), |label| format!("{name}({label})"));
+                    self.link("references", resource, value, |_| label.clone());
                 }
                 same
             }
@@ -160,5 +153,14 @@ impl Evaluator<'_, '_> {
         {
             resource.calls.push(method.to_owned());
         }
+    }
+}
+
+/// An image reference without its tag: a `:` after the last `/`, so a registry's port (`localhost:5000/api`) stays.
+fn untagged(image: &str) -> String {
+    let name = image.rfind('/').map_or(0, |slash| slash + 1);
+    match image[name..].rfind(':') {
+        Some(colon) => image[..name + colon].to_owned(),
+        None => image.to_owned(),
     }
 }

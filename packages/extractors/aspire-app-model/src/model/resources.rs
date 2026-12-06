@@ -1,6 +1,6 @@
 //! The resources `Add*` calls add, and what their arguments say about them.
 
-use super::values::{argument, is_true, target};
+use super::values::{argument, is_true};
 use super::{Evaluator, Resource, Value};
 use crate::kinds;
 use crate::parse::Arg;
@@ -61,10 +61,8 @@ impl Evaluator<'_, '_> {
             if index == at {
                 continue;
             }
-            if let Some((target, _)) = target(value) {
-                let label = arg.name.clone().unwrap_or_else(|| format!("argument {}", index + 1));
-                self.edge("references", &name, &target, format!("{method}({label})"));
-            }
+            let label = arg.name.clone().unwrap_or_else(|| format!("argument {}", index + 1));
+            self.link("references", &name, value, |_| format!("{method}({label})"));
         }
         Value::Resource(name)
     }

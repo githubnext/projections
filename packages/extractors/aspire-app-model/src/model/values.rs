@@ -22,6 +22,19 @@ impl Evaluator<'_, '_> {
         edge.conditional &= conditional;
     }
 
+    /// Relationships of `kind` from `from` to the resource `value` is, or to each a condition chooses between (made
+    /// conditional), named by `via` with the endpoint the value names. Whether there is any.
+    pub(super) fn link(&mut self, kind: &str, from: &str, value: &Value, via: impl Fn(Option<&str>) -> String) -> bool {
+        let found = targets(value);
+        let alternatives = usize::from(matches!(value, Value::Either(_)));
+        self.conditional += alternatives;
+        for (to, endpoint) in &found {
+            self.edge(kind, from, to, via(endpoint.as_deref()));
+        }
+        self.conditional -= alternatives;
+        !found.is_empty()
+    }
+
     pub(super) fn unresolved(&mut self, line: usize, message: String) {
         self.app.unresolved.push(Unresolved {
             file: self.file.to_owned(),
@@ -46,12 +59,13 @@ pub(super) fn relationship(method: &str) -> Option<&'static str> {
     }
 }
 
-/// The resource a value is, or is part of, and the endpoint it names.
-pub(super) fn target(value: &Value) -> Option<(String, Option<String>)> {
+/// The resources a value is, or is part of (each, for what a condition chooses between), with the endpoint it names.
+fn targets(value: &Value) -> Vec<(String, Option<String>)> {
     match value {
-        Value::Resource(resource) => Some((resource.clone(), None)),
-        Value::Part(resource, endpoint) => Some((resource.clone(), endpoint.clone())),
-        _ => None,
+        Value::Resource(resource) => vec![(resource.clone(), None)],
+        Value::Part(resource, endpoint) => vec![(resource.clone(), endpoint.clone())],
+        Value::Either(options) => options.iter().flat_map(targets).collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -69,18 +83,13 @@ pub(super) fn integer(arg: &Arg) -> Option<i64> {
     }
 }
 
-/// The index of the argument for parameter `name`: named, else the `position`th positional one.
+/// The index of the argument for parameter `name`, the `position`th: named, else the unnamed argument in that
+/// position (C# allows an unnamed argument after named ones only when those are in their own positions).
 pub(super) fn argument(args: &[Arg], name: &str, position: usize) -> Option<usize> {
     if let Some(at) = args.iter().position(|arg| arg.name.as_deref() == Some(name)) {
         return Some(at);
     }
-    let positional: Vec<usize> = args
-        .iter()
-        .enumerate()
-        .filter(|(_, arg)| arg.name.is_none())
-        .map(|(at, _)| at)
-        .collect();
-    positional.get(position).copied()
+    args.get(position).filter(|arg| arg.name.is_none()).map(|_| position)
 }
 
 /// `path`, as a project file or AppHost names it, relative to the repository directory `directory`, normalized.

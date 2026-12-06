@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test'
+import {readFileSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
@@ -10,7 +11,16 @@ import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
 const fixture = async (name: string) =>
   JSON.parse(await readFile(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as Extraction
 
-scrubSuite([architectureModules(), emptiedBoundaries(), capabilityUnits()])
+/** An extraction in this renderer's fixtures, read as the suites are declared. */
+const fixtureNow = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as Extraction
+
+scrubSuite([
+  architectureModules(),
+  emptiedBoundaries(),
+  capabilityUnits(),
+  // aspire-app-model's goldens: an AppHost boundary that gains ordering, with references and waits across it.
+  {name: 'aspire app model', renderer: 'architecture', before: fixtureNow('aspire-before'), after: fixtureNow('aspire-after')},
+])
 selectionSuite(architectureModules(), 'worker')
 statusSuite(architectureModules())
 paneStatusSuite(architectureModules())

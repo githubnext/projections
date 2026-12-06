@@ -98,8 +98,13 @@ are only checked for that call.
 Variables are followed: `var db = postgres.AddDatabase("db")` and later
 `.WithReference(db)` connect the two. So are helper methods the same file
 declares, such as an extension method that adds a resource or a local function
-that wires up references. Resources added inside an `if`, `else`, `switch` or
-loop are marked `data.conditional`, as are relationships only made there.
+that wires up references (with the locals of the method it is declared in).
+Arguments bind to parameters as C# binds them, by name or position. Resources
+added inside an `if`, `else`, `switch` or loop, or after a helper's conditional
+`return`, are marked `data.conditional`, as are relationships only made there. A
+variable assigned under a condition, a conditional expression (`a ? b : c`) or a
+helper that returns different resources on different paths may be any of them: a
+reference to it is a conditional relationship to each.
 
 Anything the source can't resolve without running it is listed in
 `metadata.unresolved` with its file and line, rather than guessed: a resource

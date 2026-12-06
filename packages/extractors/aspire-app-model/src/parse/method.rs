@@ -11,6 +11,8 @@ pub(crate) struct Method<'a> {
     pub parameters: Vec<Parameter>,
     pub returns_void: bool,
     pub body: Body<'a>,
+    /// Declared inside another method's body: a local function.
+    pub local: bool,
 }
 
 #[derive(Debug)]
@@ -108,6 +110,7 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
         parameters,
         returns_void,
         body,
+        local: false,
     })
 }
 

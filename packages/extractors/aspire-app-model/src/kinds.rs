@@ -102,7 +102,7 @@ pub(crate) fn adds(method: &str) -> bool {
 
 /// Whether `method`, called on a resource, configures it and returns the same resource's builder.
 pub(crate) fn configures(method: &str) -> bool {
-    ["With", "Wait", "Run", "Publish", "As", "Exclude", "Disable", "On"]
+    ["With", "Wait", "Run", "Publish", "As", "Exclude", "Disable", "On", "Configure"]
         .iter()
         .any(|prefix| {
             method

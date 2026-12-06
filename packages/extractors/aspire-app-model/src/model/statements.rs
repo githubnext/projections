@@ -1,6 +1,6 @@
 //! Statements in order: declarations, assignments and expressions, under the conditions and loops that enclose them.
 
-use super::{CONDITIONS, Evaluator, Value};
+use super::{CONDITIONS, Evaluator, Value, merge};
 use crate::lexer::Token;
 use crate::parse::{self, Item};
 
@@ -59,6 +59,10 @@ impl Evaluator<'_, '_> {
             } else if first.keyword("else") {
                 conditional = true;
                 tokens = &tokens[1..];
+            } else if first.keyword("case") || (first.keyword("default") && tokens.get(1).is_some_and(|t| t.is(":"))) {
+                // A switch section's label, before its first statement.
+                conditional = true;
+                tokens = &tokens[parse::find(tokens, ":")? + 1..];
             } else if [
                 "using",
                 "do",
@@ -90,9 +94,20 @@ impl Evaluator<'_, '_> {
     pub(super) fn simple_statement(&mut self, tokens: &[Token]) -> Option<Value> {
         let first = tokens.first()?;
         if first.keyword("return") {
-            return Some(self.eval(&parse::expression(&tokens[1..])));
+            let value = self.eval(&parse::expression(&tokens[1..]));
+            let conditional = self.conditional;
+            if let Some(frame) = self.frames.last_mut()
+                && conditional > frame.entry
+            {
+                // One path returns here; the rest of the helper is another, which runs only when this one doesn't.
+                frame.returns.push(value);
+                frame.diverged += 1;
+                self.conditional += 1;
+                return None;
+            }
+            return Some(value);
         }
-        if ["yield", "throw", "break", "continue", "goto", "case", "default"]
+        if ["yield", "throw", "break", "continue", "goto"]
             .iter()
             .any(|word| first.keyword(word))
         {
@@ -117,19 +132,30 @@ impl Evaluator<'_, '_> {
         None
     }
 
+    /// Binds `name`; under a condition, to what it held or this, since either path may run.
     pub(super) fn bind(&mut self, name: &str, value: Value) {
-        match self.frames.last_mut() {
-            Some(frame) => frame.insert(name.to_owned(), value),
-            None => self.globals.insert(name.to_owned(), value),
+        let conditional = self.conditional > self.frames.last().map_or(0, |frame| frame.entry);
+        let locals = match self.frames.last_mut() {
+            Some(frame) => &mut frame.locals,
+            None => &mut self.globals,
         };
+        let value = match locals.get(name) {
+            Some(existing) if conditional && *existing != value => merge(vec![existing.clone(), value]),
+            _ => value,
+        };
+        locals.insert(name.to_owned(), value);
     }
 
+    /// A name's value: a helper's local (or, in a local function, its declaring method's), else the file's.
     pub(super) fn lookup(&self, name: &str) -> Value {
-        self.frames
-            .last()
-            .and_then(|frame| frame.get(name))
-            .or_else(|| self.globals.get(name))
-            .cloned()
-            .unwrap_or(Value::Unknown)
+        for frame in self.frames.iter().rev() {
+            if let Some(value) = frame.locals.get(name) {
+                return value.clone();
+            }
+            if !frame.closure {
+                break;
+            }
+        }
+        self.globals.get(name).cloned().unwrap_or(Value::Unknown)
     }
 }

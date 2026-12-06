@@ -596,3 +596,6 @@ export type {
   SweepProjection,
   Workspace,
 } from './typebox/cli.js'
+
+/** What enforcing a projection's structural rules found (`projections.verification`), with its results and violations. */
+export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'

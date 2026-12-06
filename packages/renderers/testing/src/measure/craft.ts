@@ -1,5 +1,6 @@
 // What a person sees at a glance in each unit: boxed values, boxes that touch, tables whose cells repeat their headings,
-// lines with more than one emphasis, and card status outside the kit's status primitives (probe call `craft`). The craft checks read it.
+// lines with more than one emphasis, card status outside the kit's status primitives, and text in the wrong font (code
+// in the UI font, words in monospace) (probe call `craft`). The craft checks read it.
 import type {CraftReport} from '../types.js'
 import {familyHues} from './accents/hues.js'
 import {describe} from './paint.js'
@@ -7,6 +8,7 @@ import {boxesIn, edgeTouching, touching} from './craft/boxes.js'
 import {mixedLines} from './craft/lines.js'
 import {repeatedHeadings} from './craft/tables.js'
 import {looseStatuses} from './craft/bands.js'
+import {codeFonts} from './craft/fonts.js'
 import {shown} from './craft/shared.js'
 
 const unitSelector = '[data-projections-unit], [data-entity-id]'
@@ -24,8 +26,8 @@ function textLength(unit: Element): number {
 }
 
 /**
- * Each top-level unit's craft measurements, outermost units only, the document's tables that repeat their headings, and
- * its card status that no kit band, status cell or chip holds.
+ * Each top-level unit's craft measurements, outermost units only, the document's tables that repeat their headings, its
+ * card status that no kit band, status cell or chip holds, and its text in the wrong font.
  */
 export function craft(root: Element = document.body): CraftReport {
   const units = [...root.querySelectorAll(unitSelector)].filter(unit => !unit.parentElement?.closest(unitSelector) && shown(unit))
@@ -48,5 +50,6 @@ export function craft(root: Element = document.body): CraftReport {
     }),
     tables: repeatedHeadings(root),
     bands: looseStatuses(root),
+    fonts: codeFonts(root),
   }
 }

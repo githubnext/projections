@@ -212,12 +212,11 @@ test('a shared package keeps the edge that pulls it in and counts its other depe
   // debug is pulled in by express first, and also used by body-parser, send and finalhandler: one edge, and a count.
   await renderer.setOptions({transitive: true})
   const debug = frame.locator('[data-entity-id="package:debug"]')
-  // The count describes the view around the card (the SDK's `contextAttribute`): beside its kind, or on a line of its own.
-  await expect(debug.locator('[data-projections-context]').first()).toContainText(/\+\d+ dependents?/u)
+  await expect(debug.locator('.node-kind')).toContainText(/\+\d+ dependents?/u)
   const primary = await edgesInto('package:debug')
   // Every dependency draws them all again.
   await renderer.setOptions({transitive: true, paths: true})
-  await expect(debug.locator('[data-projections-context]')).toHaveCount(0)
+  await expect(debug.locator('.node-kind')).not.toContainText('dependent')
   await expect.poll(() => edgesInto('package:debug')).toBeGreaterThan(primary)
   await renderer.setOptions({transitive: true, paths: false})
   await expect.poll(() => edgesInto('package:debug')).toBe(primary)

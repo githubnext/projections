@@ -1,6 +1,9 @@
 //! Extraction and comparison jobs: queued, run one at a time, and cancelled.
 
-use std::sync::{Arc, Mutex, atomic::Ordering};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, atomic::Ordering},
+};
 
 use anyhow::Result;
 use axum::{extract::Request, http::StatusCode, response::Response};
@@ -12,7 +15,7 @@ use super::{
     http::{HttpError, diagnostic, error_diagnostics, json_response, request_body, utf16_len},
     state::{ServiceState, WORKING_TREE},
 };
-use crate::runtime::{DefinitionSource, Runner};
+use crate::runtime::{DefinitionSource, RulesSource, Runner, Verify, verify};
 
 /// The most jobs running or waiting at once.
 pub(super) const MAX_QUEUED_JOBS: usize = 16;
@@ -23,11 +26,25 @@ pub(super) struct Job {
     pub(super) finished: Notify,
 }
 
-/// What a job collected: its document (`extraction` or `comparison`) and its notices.
+/// What a job collected: its document (`extraction` or `comparison`), an
+/// extraction's verification (or why its rules couldn't be enforced) and its
+/// notices.
 pub(super) struct Collected {
     pub(super) kind: &'static str,
     pub(super) document: Value,
+    pub(super) verification: Verification,
     pub(super) notices: Vec<String>,
+}
+
+/// An extraction's structural verification.
+#[derive(Default)]
+pub(super) enum Verification {
+    /// A comparison, an extraction whose projection has no rules file, or a cancelled job.
+    #[default]
+    None,
+    Enforced(Value),
+    /// The rules couldn't be enforced: the diagnostics say why.
+    Failed(Vec<Value>),
 }
 
 /// Where a job is. Waiting for its turn and running are both `running` on the wire: clients poll while it is.
@@ -75,6 +92,11 @@ impl Job {
         });
         if let Some(collected) = collected {
             value[collected.kind] = collected.document.clone();
+            match &collected.verification {
+                Verification::None => {}
+                Verification::Enforced(verification) => value["verification"] = verification.clone(),
+                Verification::Failed(diagnostics) => value["verificationDiagnostics"] = json!(diagnostics),
+            }
         }
         value
     }
@@ -106,30 +128,48 @@ pub(super) struct RunRequest {
     pub(super) after: Option<String>,
     pub(super) definition: DefinitionSource,
     pub(super) definition_revision: Option<String>,
+    /// The projection whose rules judge an extraction: another projection's
+    /// when its extractor made the extraction for this one.
+    pub(super) rules_id: Option<String>,
 }
 
 pub(super) fn run_request(value: Value) -> Result<RunRequest, HttpError> {
     let invalid = || {
         HttpError::new(
             StatusCode::BAD_REQUEST,
-            "Run request requires projectionId, before, and optional after, definition (base|head, comparisons) or definitionRevision (the revision whose definition applies to every side); trust cannot be supplied by HTTP",
+            "Run request requires projectionId, before, and optional after, definition (base|head, comparisons) or definitionRevision (the revision whose definition applies to every side), and rulesProjectionId (the projection whose structural rules judge an extraction); trust cannot be supplied by HTTP",
         )
     };
     let fields = value.as_object().ok_or_else(invalid)?;
-    if fields
-        .keys()
-        .any(|key| !["projectionId", "before", "after", "definition", "definitionRevision"].contains(&key.as_str()))
-    {
+    if fields.keys().any(|key| {
+        ![
+            "projectionId",
+            "before",
+            "after",
+            "definition",
+            "definitionRevision",
+            "rulesProjectionId",
+        ]
+        .contains(&key.as_str())
+    }) {
         return Err(invalid());
     }
-    let id = fields.get("projectionId").and_then(Value::as_str).ok_or_else(invalid)?;
-    if id.is_empty()
-        || id.len() > 100
-        || !id.as_bytes()[0].is_ascii_alphanumeric()
-        || !id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-    {
-        return Err(invalid());
-    }
+    let projection = |value: Option<&Value>| -> Result<String, HttpError> {
+        let id = value.and_then(Value::as_str).ok_or_else(invalid)?;
+        if id.is_empty()
+            || id.len() > 100
+            || !id.as_bytes()[0].is_ascii_alphanumeric()
+            || !id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+        {
+            return Err(invalid());
+        }
+        Ok(id.to_owned())
+    };
+    let id = projection(fields.get("projectionId"))?;
+    let rules_id = match fields.get("rulesProjectionId") {
+        Some(_) if fields.contains_key("after") => return Err(invalid()),
+        value => value.map(|value| projection(Some(value))).transpose()?,
+    };
     let revision = |value: Option<&Value>| -> Result<String, HttpError> {
         let text = value.and_then(Value::as_str).ok_or_else(invalid)?;
         if text.is_empty() || utf16_len(text) > 1024 {
@@ -149,11 +189,12 @@ pub(super) fn run_request(value: Value) -> Result<RunRequest, HttpError> {
         value => value.map(|value| revision(Some(value))).transpose()?,
     };
     Ok(RunRequest {
-        id: id.to_owned(),
+        id,
         before: revision(fields.get("before"))?,
         after,
         definition,
         definition_revision,
+        rules_id,
     })
 }
 
@@ -206,51 +247,23 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
         let runner = job.runner.clone();
         let kind = if input.after.is_some() { "comparison" } else { "extraction" };
         let collected = tokio::task::spawn_blocking(move || {
-            let run = || match (&input.after, &input.definition_revision) {
-                (Some(after), Some(definition)) => runner
-                    .compare_using(&input.id, &input.before, after, definition)
-                    .map(|compared| (compared.document, compared.notices)),
-                (Some(after), None) => runner
-                    .compare_with(&input.id, &input.before, after, input.definition)
-                    .map(|compared| (compared.document, compared.notices)),
-                (None, _) => runner
-                    .show(&input.id, &input.before, input.definition_revision.as_deref())
-                    .map(|document| (document, Vec::new())),
+            let (document, notices, rules) = collect(&runner, &root, &input)?;
+            let verification = match rules {
+                Some(rules) if !runner.cancel.load(Ordering::SeqCst) => verified(&input, rules, &document),
+                _ => Verification::None,
             };
-            let live = [
-                Some(input.before.as_str()),
-                input.after.as_deref(),
-                input.definition_revision.as_deref(),
-            ]
-            .contains(&Some(WORKING_TREE));
-            if !live {
-                return run();
-            }
-            // A working-tree run reads the projection's program once it has
-            // settled. Failing while it was being written (a half-written
-            // definition that doesn't parse), it is transient: read again once
-            // the files are quiet.
-            let read = crate::workspace::settled_inputs(&root, &input.id);
-            match run() {
-                Err(error) if !runner.cancel.load(Ordering::SeqCst) => {
-                    if crate::workspace::settled_inputs(&root, &input.id) == read {
-                        return Err(error);
-                    }
-                    run().map(|(document, mut notices)| {
-                        notices.push(format!(
-                            "The projection's files changed while they were read ({error:#}); extracted again once they settled."
-                        ));
-                        (document, notices)
-                    })
-                }
-                result => result,
-            }
+            Ok::<_, anyhow::Error>((document, verification, notices))
         })
         .await;
         let cancelled = job.runner.cancel.load(Ordering::SeqCst);
         job.set(match collected {
-            Ok(Ok((document, notices))) => {
-                let collected = Collected { kind, document, notices };
+            Ok(Ok((document, verification, notices))) => {
+                let collected = Collected {
+                    kind,
+                    document,
+                    verification,
+                    notices,
+                };
                 if cancelled {
                     JobState::Cancelled(Some(collected))
                 } else {
@@ -268,4 +281,68 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
         job.finished.notify_waiters();
     });
     Ok(json_response(StatusCode::ACCEPTED, created))
+}
+
+/// The rules an extraction job read, from the revision whose definition extracted it.
+type Rules = Result<Option<RulesSource>>;
+
+/// Runs a job's extraction or comparison: its document and notices, and for
+/// an extraction, its projection's rules.
+fn collect(runner: &Runner, root: &Path, input: &RunRequest) -> Result<(Value, Vec<String>, Option<Rules>)> {
+    let run = || match (&input.after, &input.definition_revision) {
+        (Some(after), Some(definition)) => runner
+            .compare_using(&input.id, &input.before, after, definition)
+            .map(|compared| (compared.document, compared.notices, None)),
+        (Some(after), None) => runner
+            .compare_with(&input.id, &input.before, after, input.definition)
+            .map(|compared| (compared.document, compared.notices, None)),
+        (None, definition) => runner
+            .show_with_rules(
+                &input.id,
+                &input.before,
+                definition.as_deref(),
+                input.rules_id.as_deref().unwrap_or(&input.id),
+            )
+            .map(|(document, rules)| (document, Vec::new(), Some(rules))),
+    };
+    let live = [
+        Some(input.before.as_str()),
+        input.after.as_deref(),
+        input.definition_revision.as_deref(),
+    ]
+    .contains(&Some(WORKING_TREE));
+    if !live {
+        return run();
+    }
+    // A working-tree run reads the projection's program once it has
+    // settled. Failing while it was being written (a half-written
+    // definition that doesn't parse), it is transient: read again once
+    // the files are quiet.
+    let read = crate::workspace::settled_inputs(root, &input.id);
+    match run() {
+        Err(error) if !runner.cancel.load(Ordering::SeqCst) => {
+            if crate::workspace::settled_inputs(root, &input.id) == read {
+                return Err(error);
+            }
+            run().map(|(document, mut notices, rules)| {
+                notices.push(format!(
+                    "The projection's files changed while they were read ({error:#}); extracted again once they settled."
+                ));
+                (document, notices, rules)
+            })
+        }
+        result => result,
+    }
+}
+
+/// An extraction's verification: the rules read from the revision whose
+/// definition extracted it judge it. Failing to enforce them never fails the
+/// job: its diagnostics say why, and the extraction is shown alone.
+fn verified(input: &RunRequest, rules: Rules, document: &Value) -> Verification {
+    let id = input.rules_id.as_deref().unwrap_or(&input.id);
+    match rules.and_then(|source| source.map(|source| verify(id, &source, document, Verify::default())).transpose()) {
+        Ok(Some(verification)) => Verification::Enforced(verification),
+        Ok(None) => Verification::None,
+        Err(error) => Verification::Failed(vec![crate::runtime::diagnostic(&error)]),
+    }
 }

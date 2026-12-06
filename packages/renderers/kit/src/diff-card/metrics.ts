@@ -58,8 +58,6 @@ export interface DiffCardSpan {
   text: string
   /** `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). */
   tone?: 'was' | 'now' | 'arrow' | 'note'
-  /** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
-  context?: boolean
 }
 
 /** What `diffCardText` lays out: an entity row's two versions and the renderer's card text for it. */
@@ -69,7 +67,7 @@ export interface DiffCardInput {
   /** The entity in the After revision; its kind is drawn, else Before's, and a changed label shows both. */
   after?: Entity | undefined
   /** The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. */
-  kind?: {text: string; identifier?: boolean; note?: string; context?: boolean} | undefined
+  kind?: {text: string; identifier?: boolean; note?: string} | undefined
   /** Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. */
   icon?: boolean | undefined
   /** A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). */

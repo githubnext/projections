@@ -7,6 +7,7 @@ import {
   preparedLoader,
   renderDetails,
   sampleAnnotations,
+  sampleVerification,
   scenarioArgTypes,
   scenarioFixture,
   type Loaded,
@@ -26,6 +27,8 @@ interface ViewArgs extends ScenarioArgs {
   utilityArea?: boolean
   /** A host's own caption in the stage's utility area (`utility`). */
   caption?: boolean
+  /** What enforcing structural rules found in the extraction shown (`verification`). */
+  verification?: boolean
 }
 
 /** A host's caption, as a page might name what the stage shows. */
@@ -53,6 +56,7 @@ const meta = {
     holds: {control: 'inline-radio', options: ['timeline', 'pause']},
     utilityArea: {control: 'boolean'},
     caption: {control: 'boolean'},
+    verification: {control: 'boolean'},
   },
   render: function Render(args, {globals, loaded}) {
     const {runtime, prepared} = loaded as Required<Loaded>
@@ -90,6 +94,7 @@ const meta = {
         {...(args.initialMode ? {initialMode: args.initialMode} : {})}
         {...(args.initialView ? {initialView: args.initialView} : {})}
         {...(args.annotations ? {annotations: sampleAnnotations(item)} : {})}
+        {...(args.verification ? {verification: sampleVerification(item)} : {})}
         {...(args.details ? {renderDetails} : {})}
         {...(args.utilityArea ? {utilityArea: true} : {})}
         {...(args.caption ? {utility: caption} : {})}
@@ -142,6 +147,10 @@ export const NoticesAndDiagnostics: Story = {name: 'Notices and diagnostics', ar
 export const Annotated: Story = {
   name: 'Annotations and the detail card slot',
   args: {annotations: true, details: true, initialView: 'text'},
+}
+export const StructuralRules: Story = {
+  name: 'Structural rules',
+  args: {scenario: 'graph/architecture-snapshot', verification: true, initialView: 'table'},
 }
 export const Looping: Story = {name: 'Playback loops', args: {loop: true}}
 export const NotLooping: Story = {name: 'Playback stops at the end', args: {loop: false}}

@@ -1,13 +1,13 @@
 // Quiet text for a card's facts: a key-value list with human labels (`Facts`, `Fact`), and a list of values whose items
 // arrive, leave or change, marked inline in their change's hue rather than each drawn as a pill (`ValueList`).
-import type {ReactNode} from 'react'
-import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {use, type ReactNode} from 'react'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
-import {BreakableText} from './breakable.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
+import type {TextFont} from './type.js'
+import {codeValue, ValueFontContext} from './value-font.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
@@ -22,24 +22,28 @@ const emphasisStyle = (emphasis: number | undefined) =>
 /**
  * A key-value list: each row a label in the UI font, muted, and its value, the labels in one column so every value
  * starts at the same place. Use it for an item's facts and settings, rather than pills; `labelFont="code"` is for
- * labels that are data keys (`Fields` is that).
+ * labels that are data keys (`Fields` is that). `valueFont="code"` sets every value as code (paths, versions,
+ * expressions), and a row's own `font` sets one.
  */
 export function Facts({
   children,
   labelFont = 'text',
+  valueFont = 'text',
   label,
   className,
 }: {
   children: ReactNode
   /** `text` (the default) for human labels ("Runs on"); `code` for data keys (`timeoutMinutes`), in monospace. */
-  labelFont?: 'text' | 'code'
+  labelFont?: TextFont
+  /** `text` (the default) for values in words; `code` for values that are code (`ubuntu-latest`, `>= 18`), in monospace. */
+  valueFont?: TextFont
   /** The list's accessible name, when its context doesn't give one. */
   label?: string
   className?: string
 }) {
   return (
     <dl className={className ? `pk-facts ${className}` : 'pk-facts'} data-label-font={labelFont} aria-label={label}>
-      {children}
+      <ValueFontContext value={valueFont}>{children}</ValueFontContext>
     </dl>
   )
 }
@@ -48,22 +52,28 @@ export function Facts({
  * One row of `Facts`: its label, its value and, optionally, a muted note after the value (`meta`: "and 8 run steps"),
  * so a count or a note sits beside a label rather than alone on a line. A row that arrives or leaves as a whole takes
  * `change`: its label is marked in the change's hue, struck through when it leaves, and said in words. In a held pane
- * it is marked only on its side (`paneShows`), and never struck through.
+ * it is marked only on its side (`paneShows`), and never struck through. `font` sets the value's font (by default the
+ * list's `valueFont`); the note stays in the UI font.
  */
 export function Fact({
   label,
   children,
   meta,
+  font,
   change = 'unchanged',
   emphasis,
 }: {
   label: ReactNode
   children?: ReactNode
   meta?: ReactNode
+  /** `code` for a value that is code (a path, a version, an expression), in monospace; left out, the list's `valueFont`. */
+  font?: TextFont
   change?: ChangeClassification
   /** How strongly `change` shows, 0 to 1; left out, the row follows the `--emphasis` of the item around it. */
   emphasis?: number
 }) {
+  const listFont = use(ValueFontContext)
+  const value = (font ?? listFont) === 'code' && hasContent(children) ? codeValue(children) : children
   const pane = useHeldPane()
   const shown = paneChange(change, pane)
   const changed = shown !== 'unchanged'
@@ -84,10 +94,10 @@ export function Fact({
       <dd>
         {changed ? (
           <Label className="pk-value-mark" data-change={shown}>
-            {children}
+            {value}
           </Label>
         ) : (
-          children
+          value
         )}
         {meta !== undefined && meta !== null && meta !== false && (
           <span className="pk-fact-meta" data-alone={hasContent(children) ? undefined : ''}>
@@ -121,14 +131,15 @@ export interface ValueItem {
  * its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
  * (`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
  * items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
- * (`ChangePills`), keeping each item's change, sign, previous value and code font.
+ * (`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code.
  */
 export function ValueList({
   items,
   label,
   layout = 'inline',
   separator = 'comma',
-  code = false,
+  font,
+  code: codeProp = false,
   sign = true,
   display = 'text',
   emphasis,
@@ -143,7 +154,9 @@ export function ValueList({
   layout?: 'inline' | 'stack'
   /** Between inline items: `comma` (the default), `dot` (a middle dot, for short tokens) or `none`. */
   separator?: 'comma' | 'dot' | 'none'
-  /** Sets every item as code (an identifier, a version, a path), in the monospace font. */
+  /** `text` (the default) for items in words; `code` for items that are code (identifiers, versions, paths), in monospace. */
+  font?: TextFont
+  /** The older spelling of `font="code"`, kept for renderers written before `font`. */
   code?: boolean
   /** Puts each changed item's sign (`+`, `−`, `~`) before it, as a diff does (the default). */
   sign?: boolean
@@ -158,6 +171,7 @@ export function ValueList({
   selectedId?: string | null | undefined
   className?: string
 }) {
+  const code = (font ?? (codeProp ? 'code' : 'text')) === 'code'
   // Where nothing can be selected, the items are text, not buttons (a chip sees to its own).
   const selectable = useSelectable()
   const pane = useHeldPane()
@@ -178,7 +192,7 @@ export function ValueList({
               key={item.key}
               label={
                 change === 'modified' && item.was !== undefined && !pane ? (
-                  <ValueChange layout="inline" code={code} before={item.was} after={item.label} />
+                  <ValueChange layout="inline" font={code ? 'code' : 'text'} before={item.was} after={item.label} />
                 ) : (
                   own(item)
                 )
@@ -194,9 +208,7 @@ export function ValueList({
       </Chips>
     )
   }
-  // Code wraps only between its words and separators (`BreakableText`), never inside a word.
-  const text = (content: ReactNode) =>
-    code ? <span {...identifierAttributes}>{typeof content === 'string' ? <BreakableText text={content} /> : content}</span> : content
+  const text = (content: ReactNode) => (code ? codeValue(content) : content)
   return (
     <ul
       className={className ? `pk-value-list ${className}` : 'pk-value-list'}

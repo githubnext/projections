@@ -1,0 +1,36 @@
+// Raw data as a key-value list (`Fields`, `Field`): `Facts` whose keys, and by default values, are code.
+import {use, type ReactNode} from 'react'
+import {Identifier} from './components.js'
+import type {TextFont} from './type.js'
+import {codeValue, ValueFontContext} from './value-font.js'
+
+const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
+
+/**
+ * Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels and, by
+ * default, code values, since a raw value is what a person would search for. For human labels ("Runs on"), use `Facts`
+ * and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on one `Field`.
+ */
+export function Fields({children, valueFont = 'code'}: {children: ReactNode; valueFont?: TextFont}) {
+  return (
+    <dl className="pk-fields pk-facts" data-label-font="code">
+      <ValueFontContext value={valueFont}>{children}</ValueFontContext>
+    </dl>
+  )
+}
+
+/**
+ * One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
+ * list's `valueFont` (code in `Fields`).
+ */
+export function Field({name, font, children}: {name: string; font?: TextFont; children: ReactNode}) {
+  const listFont = use(ValueFontContext)
+  return (
+    <div className="pk-field pk-fact">
+      <dt className="pk-type-label">
+        <Identifier>{name}</Identifier>
+      </dt>
+      <dd>{(font ?? listFont) === 'code' && hasContent(children) ? codeValue(children) : children}</dd>
+    </div>
+  )
+}

@@ -119,10 +119,16 @@ pub(super) fn pure(definition: &Prepared) -> bool {
 /// What a pure projection's kept results are kept by: its definition's digest, which leaves `presentation` out, and the
 /// version attributes there that decide which of its cells are `versionOnly` ([`super::versions`]).
 pub(super) fn digest(definition: &Prepared) -> String {
-    let attributes = super::versions::attributes(&definition.definition);
+    keyed(&definition.digest, &definition.definition)
+}
+
+/// A definition's `digest` keyed by its version attributes, written as a JSON array so that no list of names reads
+/// as another (`["version,resolved"]` is not `["version", "resolved"]`).
+pub(super) fn keyed(digest: &str, definition: &serde_json::Value) -> String {
+    let attributes = super::versions::attributes(definition);
     if attributes.is_empty() {
-        definition.digest.clone()
+        digest.to_owned()
     } else {
-        format!("{} versionAttributes:{}", definition.digest, attributes.join(","))
+        format!("{digest} versionAttributes:{}", serde_json::Value::from(attributes))
     }
 }

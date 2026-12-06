@@ -1,9 +1,14 @@
 // Runs the Projections CLI for this workflow's pull_request or push event and
 // writes the artifact directory: one document per projection and the manifest.
+//
+// By default it projects only the commit the job checked out (GITHUB_SHA: on a
+// pull request, GitHub's merge commit), in place, and runs no Git command of
+// its own. With `compare: true`, a pull request instead compares its merge base
+// with its head, which needs Git to find the merge base.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {artifactManifest, cliArguments, eventSubject, splitBatch} from './lib.mjs'
+import {artifactManifest, cliArguments, eventSubject, isComparison, splitBatch} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -35,21 +40,22 @@ const subject = eventSubject(
   test ? environment.PROJECTIONS_TEST_EVENT_NAME : environment.GITHUB_EVENT_NAME,
   event,
   test ? environment.PROJECTIONS_TEST_REF : environment.GITHUB_REF,
+  {sha: test ? environment.PROJECTIONS_TEST_SHA : environment.GITHUB_SHA, compare: environment.INPUT_COMPARE === 'true'},
 )
-if (subject.kind === 'pull-request') {
+if (isComparison(subject)) {
   requireCommit(subject.base)
   requireCommit(subject.head)
   const mergeBase = git(['merge-base', subject.base, subject.head])
   if (mergeBase.status !== 0) throw new Error('The pull request base and head have no merge base')
   subject.mergeBase = mergeBase.stdout.trim()
-} else requireCommit(subject.revision)
+}
 
 const trust = environment.INPUT_TRUST === 'true'
 const work = path.join(temporary, 'projections-run')
 rmSync(work, {recursive: true, force: true})
 mkdirSync(work, {recursive: true})
 const batchPath = path.join(work, 'batch.json')
-// The merge base's own artifact, which the base step downloaded, if there is one.
+// The merge base's own artifact, which the base step downloaded for a comparison, if there is one.
 const base = environment.PROJECTIONS_BASE_ARTIFACT
 const artifacts = base && existsSync(path.join(base, artifactManifest)) ? [base] : []
 const args = ['-C', repo, ...cliArguments(subject, {trust, output: batchPath, artifacts})]

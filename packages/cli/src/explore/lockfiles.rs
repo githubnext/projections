@@ -1,0 +1,170 @@
+//! Proposals for the extractors that read one project's lockfile: `bundler-dependencies` (`Gemfile.lock`) and
+//! `mix-dependencies` (`mix.lock`). A lockfile at the root gets the extractor's one proposal, which reads it. Otherwise
+//! each top-most directory holding one is proposed on its own, with the extractor's input naming it, at most [`MOST`]
+//! of them by path: a project's nested lockfiles (an engine's or a dependency's own) are its business.
+
+use serde_json::{Value, json};
+
+use super::{candidate, slug};
+
+/// Nested projects proposed at most, per extractor.
+const MOST: usize = 8;
+
+/// An extractor that reads one lockfile, the lockfile names it reads, and the input that names a nested one: the
+/// lockfile itself (`true`) or its directory (`false`).
+const EXTRACTORS: [(&str, &[&str], &str, bool); 2] = [
+    ("bundler-dependencies", &["Gemfile.lock", "gems.locked"], "lockfile", true),
+    ("mix-dependencies", &["mix.lock"], "root", false),
+];
+
+/// The proposals from the detected files `matched` (pattern, file); `None` for another extractor, or when the root
+/// has the lockfile, which the extractor's own proposal reads.
+pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], authored: &[&Value]) -> Option<Vec<Value>> {
+    let (extractor, names, input, file_input) = EXTRACTORS.iter().find(|(id, ..)| descriptor["id"] == *id)?;
+    if matched.iter().any(|(_, file)| names.contains(&file.as_str())) {
+        return None;
+    }
+    let mut found: Vec<(&str, &str, &String)> = matched
+        .iter()
+        .filter_map(|(pattern, file)| {
+            let (directory, name) = file.rsplit_once('/')?;
+            names.contains(&name).then_some((directory, *pattern, *file))
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(b.0).then(a.2.cmp(b.2)));
+    found.dedup_by(|later, earlier| later.0 == earlier.0);
+    let top: Vec<(&str, &str, &String)> = found
+        .iter()
+        .filter(|(directory, ..)| {
+            !found
+                .iter()
+                .any(|(other, ..)| other != directory && directory.starts_with(&format!("{other}/")))
+        })
+        .copied()
+        .collect();
+    let mut seen = std::collections::BTreeSet::new();
+    Some(
+        top.iter()
+            .take(MOST)
+            .map(|(directory, pattern, file)| {
+                let id = [slug(directory)]
+                    .into_iter()
+                    .chain((2..).map(|number| format!("{}-{number}", slug(directory))))
+                    .map(|suffix| format!("{extractor}-{suffix}"))
+                    .find(|id| seen.insert(id.clone()))
+                    .unwrap_or_default();
+                let value = if *file_input { file.as_str() } else { directory };
+                let mut definition = descriptor["template"].clone();
+                definition["id"] = json!(id);
+                definition["title"] = json!(format!("{}: {directory}", descriptor["title"].as_str().unwrap_or(extractor)));
+                definition["inputs"] = json!({*input: value});
+                let adopted = authored
+                    .iter()
+                    .find(|item| {
+                        item["id"] == id.as_str()
+                            || (item["extractor"] == *extractor && target(extractor, &item["inputs"]).as_deref() == Some(value))
+                    })
+                    .and_then(|item| item["id"].as_str());
+                let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": directory});
+                candidate(descriptor, &id, basis, adopted, definition)
+            })
+            .collect(),
+    )
+}
+
+/// What a definition of `extractor` with `inputs` reads, spelled as the extractor resolves it: the lockfile for
+/// `bundler-dependencies`, the project directory for `mix-dependencies` (`.` when unset); `None` for another
+/// extractor. Unset and any of the root lockfile names are one target, the root's lockfile: the extractor reads
+/// whichever the root has. An invalid path stays as written, matching only itself.
+pub(super) fn target(extractor: &str, inputs: &Value) -> Option<String> {
+    let (_, names, input, file_input) = EXTRACTORS.iter().find(|(id, ..)| *id == extractor)?;
+    let resolved = match inputs.get(*input).and_then(Value::as_str) {
+        None => String::new(),
+        Some(value) => match projections_extractor_sdk::repository_path(value) {
+            Ok(path) => path,
+            Err(_) => return Some(value.into()),
+        },
+    };
+    Some(match resolved.as_str() {
+        "" if *file_input => names[0].into(),
+        "" => ".".into(),
+        root if *file_input && names.contains(&root) => names[0].into(),
+        _ => resolved,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn descriptor(id: &str) -> Value {
+        crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == id)
+            .unwrap()
+            .clone()
+    }
+
+    fn matched<'a>(files: &'a [String], pattern: &'a str) -> Vec<(&'a str, &'a String)> {
+        files.iter().map(|file| (pattern, file)).collect()
+    }
+
+    #[test]
+    fn each_top_most_gemfile_lock_is_proposed_with_its_path() {
+        // Two applications and an engine inside one of them, with its own lockfile for its own development.
+        let files: Vec<String> = [
+            "apps/api/Gemfile.lock",
+            "apps/web/Gemfile.lock",
+            "apps/web/engines/admin/Gemfile.lock",
+        ]
+        .map(str::to_owned)
+        .into();
+        let found = candidates(&descriptor("bundler-dependencies"), &matched(&files, "**/Gemfile.lock"), &[]).unwrap();
+        let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["bundler-dependencies-apps-api", "bundler-dependencies-apps-web"]);
+        assert_eq!(found[0]["definition"]["inputs"], json!({"lockfile": "apps/api/Gemfile.lock"}));
+        assert_eq!(found[0]["definition"]["title"], "Bundler dependencies: apps/api");
+        assert_eq!(found[0]["basis"]["project"], "apps/api");
+        assert_eq!(found[0]["requiresTrust"], false);
+        // A definition reading the same lockfile, however it spells it, adopts it.
+        let mine = json!({"id": "mine", "extractor": "bundler-dependencies", "inputs": {"lockfile": "./apps/web//Gemfile.lock"}});
+        let found = candidates(&descriptor("bundler-dependencies"), &matched(&files, "**/Gemfile.lock"), &[&mine]).unwrap();
+        assert_eq!(found[1]["adopted"], "mine");
+        assert!(found[0]["adopted"].is_null());
+    }
+
+    #[test]
+    fn a_root_lockfile_keeps_the_extractors_own_proposal() {
+        let files: Vec<String> = ["Gemfile.lock", "engines/billing/Gemfile.lock"].map(str::to_owned).into();
+        let matched: Vec<(&str, &String)> = vec![("Gemfile.lock", &files[0]), ("**/Gemfile.lock", &files[1])];
+        assert!(candidates(&descriptor("bundler-dependencies"), &matched, &[]).is_none());
+        let files: Vec<String> = ["mix.lock"].map(str::to_owned).into();
+        assert!(candidates(&descriptor("mix-dependencies"), &matched_root(&files), &[]).is_none());
+        assert!(candidates(&json!({"id": "cargo-dependencies"}), &matched, &[]).is_none());
+    }
+
+    fn matched_root(files: &[String]) -> Vec<(&str, &String)> {
+        files.iter().map(|file| ("mix.lock", file)).collect()
+    }
+
+    #[test]
+    fn a_nested_mix_project_is_proposed_with_its_directory() {
+        let files: Vec<String> = ["services/notifier/mix.lock"].map(str::to_owned).into();
+        let found = candidates(&descriptor("mix-dependencies"), &matched(&files, "**/mix.lock"), &[]).unwrap();
+        assert_eq!(found[0]["id"], "mix-dependencies-services-notifier");
+        assert_eq!(found[0]["definition"]["inputs"], json!({"root": "services/notifier"}));
+        assert_eq!(target("mix-dependencies", &json!({})).as_deref(), Some("."));
+        assert_eq!(target("bundler-dependencies", &json!({})).as_deref(), Some("Gemfile.lock"));
+        // Unset reads gems.locked where the root has only it, so a definition naming it reads the same.
+        assert_eq!(
+            target("bundler-dependencies", &json!({"lockfile": "./gems.locked"})),
+            target("bundler-dependencies", &json!({}))
+        );
+        assert_ne!(
+            target("bundler-dependencies", &json!({"lockfile": "apps/web/gems.locked"})),
+            target("bundler-dependencies", &json!({}))
+        );
+    }
+}

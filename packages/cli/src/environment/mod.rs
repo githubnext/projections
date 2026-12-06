@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 
 mod run;
 
-pub use run::{Options, PrepareTrustRequired, Records, blobs, checkout_keys, files, keys, prepare, status};
+pub use run::{Options, PrepareTrustRequired, Records, StepFailure, blobs, checkout_keys, error_first, files, keys, prepare, status};
 
 /// The environment file's name in a definition directory.
 pub const FILE: &str = "environment.json";

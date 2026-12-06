@@ -107,6 +107,15 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
     }
 }
 
+/// A sweep row's signal: its tally's when it ran, `failed` when it failed before any change was swept (its definition
+/// is invalid, say), and none when it was skipped (it needs --trust) or timed out.
+pub fn of_row(row: &Value, tally: Option<&Tally>) -> Option<Signal> {
+    match tally {
+        Some(tally) => Some(tally.signal),
+        None => (row["status"] == "failed").then_some(Signal::Failed),
+    }
+}
+
 /// What a tally means, in words, when it means something: why a noisy
 /// projection is likely noise, that a quiet one showed nothing, and that one
 /// that failed isn't judged.
@@ -214,6 +223,14 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
     let failed = failed(Signal::Failed);
     if !failed.is_empty() {
         lines.push(format!("Failed on every change: {}.", failed.join(", ")));
+    }
+    let unswept: Vec<&str> = ranked
+        .iter()
+        .filter(|(row, tally)| tally.is_none() && of_row(row, None) == Some(Signal::Failed))
+        .filter_map(|(row, _)| row["projection"].as_str())
+        .collect();
+    if !unswept.is_empty() {
+        lines.push(format!("Failed before sweeping any change: {}.", unswept.join(", ")));
     }
     if worth.is_empty() && !(noisy.is_empty() && quiet.is_empty() && bumped.is_empty()) {
         lines.push(

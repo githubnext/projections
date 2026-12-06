@@ -13,7 +13,7 @@
 //! run at once.
 
 use crate::runtime::Runner;
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -22,6 +22,7 @@ use std::{
 };
 
 mod lines;
+mod range;
 mod reason;
 pub mod results;
 mod reuse;
@@ -35,13 +36,14 @@ pub use lines::{Lines, signalled};
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
+pub use range::{Range, adopt_changes, record, recorded};
 use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
 pub use run::run;
 pub use timeouts::{keep_row, warn_timed_out};
-pub use window::{shallow_window_note, since, spread, window_note};
+pub use window::{Window, shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
 pub const DEFAULT_LAST: usize = 20;
@@ -109,11 +111,11 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
 
 /// The last `last` changes into `HEAD`: its last first-parent commits, each
 /// one change whether it is a merge or a squash (or a rebased or pushed
-/// commit), compared with its first parent. With `since` (a Git date, see
-/// [`since`]), they are `last` changes spaced evenly across every first-parent
-/// commit since then, so a busy repository's sweep covers weeks rather than its
-/// last few hours.
-pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&str>) -> Result<Vec<Change>> {
+/// commit), compared with its first parent. With `since` (a resolved window),
+/// they are `last` changes spaced evenly across every first-parent commit since
+/// it starts, so a busy repository's sweep covers weeks rather than its last
+/// few hours.
+pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&Window>) -> Result<Vec<Change>> {
     let last = last.clamp(1, MAX_LAST);
     if let Some(since) = since {
         return window::changes(runner, root, last, since);
@@ -143,41 +145,6 @@ pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> 
             )
         }
     })
-}
-
-/// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
-fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
-    let name = crate::extraction_cache::repository_name(&runner.common_directory().ok()?);
-    Some(crate::cache::base().ok()?.join("sweeps").join(format!("{name}.json")))
-}
-
-/// Remembers how many changes this repository's latest sweep covered, so
-/// `adopt` looks for bookmarks across the same range (and `--since` window). A
-/// sweep goes on without it, but should say why: `adopt` would otherwise use an
-/// older range.
-pub fn record(runner: &Runner, last: usize, since: Option<&str>) -> anyhow::Result<()> {
-    recorded_path(runner).map_or(Ok(()), |path| record_at(&path, last, since))
-}
-
-/// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
-fn record_at(path: &std::path::Path, last: usize, since: Option<&str>) -> anyhow::Result<()> {
-    (|| {
-        crate::cache::private_directory(path.parent().unwrap_or(path))?;
-        std::fs::write(path, json!({"last": last, "since": since}).to_string())?;
-        anyhow::Ok(())
-    })()
-    .context("Cannot record this sweep's range for `adopt`, which will look for bookmarks across an older one")
-}
-
-/// How many changes this repository's latest sweep covered, and the `--since` window it spread them across (as given),
-/// if one was recorded.
-pub fn recorded(runner: &Runner) -> Option<(usize, Option<String>)> {
-    let text = std::fs::read_to_string(recorded_path(runner)?).ok()?;
-    let value = serde_json::from_str::<Value>(&text).ok()?;
-    let last = usize::try_from(value["last"].as_u64()?)
-        .ok()
-        .filter(|last| (1..=MAX_LAST).contains(last))?;
-    Some((last, value["since"].as_str().map(str::to_owned)))
 }
 
 /// The projections a sweep tries by default: in a repository that defines its

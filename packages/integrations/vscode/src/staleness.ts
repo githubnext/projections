@@ -42,6 +42,8 @@ export interface SideResult {
     ci?: {repository?: string; run?: number | string; workflow?: string; authentication?: 'download' | 'attestation'}
     /** The repository paths the extractor depended on (local execution M5). */
     scope?: string[]
+    /** The declared build outputs it read from disk. */
+    buildOutputs?: BuildOutput[]
   }
   /**
    * The result's scope identity: `scopedTree` (`scope.ts`) of its `execution.tree` over its `execution.scope`, which
@@ -82,7 +84,8 @@ export interface ChangeRecord {
  * The working tree's identity for a projection (`GET /api/identity?projection=`): its tree and definition digest
  * (local execution M2) and, for a projection with a scope (declared, or implied by a built-in's inputs; M5), the
  * scope, its `scopedTree` (`sha256:` of the scope paths' Git objects) and whether the scope is verified (enforced by
- * the SDK for a built-in, or checked by `projections check`).
+ * the SDK for a built-in, or checked by `projections check`), and for one declaring `execution.buildOutputs`, the files
+ * they match on disk now.
  */
 export interface WorkingIdentity {
   tree: string
@@ -90,6 +93,13 @@ export interface WorkingIdentity {
   scope?: string[]
   scopedTree?: string
   scopeVerified?: boolean
+  buildOutputs?: BuildOutput[]
+}
+
+/** A build output file and its content digest (`provenance.execution.buildOutputs[]`). */
+export interface BuildOutput {
+  path: string
+  sha256: string
 }
 
 /** Why a result is out of date: its extraction (extract again) or only its comparison (compare again). */

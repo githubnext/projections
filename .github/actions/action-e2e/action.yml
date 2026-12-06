@@ -24,6 +24,7 @@ runs:
         build-from-source: 'true'
         trust: 'true'
         working-directory: ${{ steps.fixture.outputs.repository }}
+        compare: 'true'
         reuse-base-artifact: 'false'
         artifact-name: projections-e2e-${{ runner.os }}
         retention-days: '1'

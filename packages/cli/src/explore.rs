@@ -20,6 +20,7 @@ mod efcore;
 mod evidence;
 mod go;
 mod ids;
+mod lockfiles;
 mod named;
 mod needs;
 mod nestjs;
@@ -199,6 +200,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
             .or_else(|| rust::candidates(root, descriptor, &files, &authored))
             .or_else(|| go::candidates(descriptor, &matched, &authored))
+            .or_else(|| lockfiles::candidates(descriptor, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| python::candidates(descriptor, &matched, &authored))
         {

@@ -137,6 +137,10 @@ each package.
   [`cargo-dependencies`](cargo-dependencies.md) and
   [`python-dependencies`](python-dependencies.md) provide the same dependency
   graph for Node, Rust and Python.
+- [`bundler-dependencies`](bundler-dependencies.md),
+  [`go-dependencies`](go-dependencies.md) and
+  [`mix-dependencies`](mix-dependencies.md) draw the same graph for Ruby, Go and
+  Elixir lockfiles.
 - [`dotnet-public-api`](dotnet-public-api.md) and [`dotnet-di`](dotnet-di.md)
   inspect what .NET projects export and wire up.
 - [The default comparator](../comparators/default.md) can order review steps by

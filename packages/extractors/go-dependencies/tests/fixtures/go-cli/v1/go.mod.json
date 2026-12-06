@@ -1,0 +1,180 @@
+{
+	"Module": {
+		"Path": "github.com/example/ledger"
+	},
+	"Go": "1.22",
+	"Toolchain": "go1.22.5",
+	"Require": [
+		{
+			"Path": "github.com/charmbracelet/lipgloss",
+			"Version": "v0.12.1"
+		},
+		{
+			"Path": "github.com/google/go-github/v62",
+			"Version": "v62.0.0"
+		},
+		{
+			"Path": "github.com/spf13/cobra",
+			"Version": "v1.8.1"
+		},
+		{
+			"Path": "github.com/spf13/viper",
+			"Version": "v1.19.0"
+		},
+		{
+			"Path": "golang.org/x/oauth2",
+			"Version": "v0.21.0"
+		},
+		{
+			"Path": "github.com/aymanbagabas/go-osc52/v2",
+			"Version": "v2.0.1",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/charmbracelet/x/ansi",
+			"Version": "v0.1.4",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/fsnotify/fsnotify",
+			"Version": "v1.7.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/google/go-querystring",
+			"Version": "v1.1.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/hashicorp/hcl",
+			"Version": "v1.0.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/inconshreveable/mousetrap",
+			"Version": "v1.1.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/lucasb-eyer/go-colorful",
+			"Version": "v1.2.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/magiconair/properties",
+			"Version": "v1.8.7",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/mattn/go-isatty",
+			"Version": "v0.0.20",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/mattn/go-runewidth",
+			"Version": "v0.0.15",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/mitchellh/mapstructure",
+			"Version": "v1.5.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/muesli/termenv",
+			"Version": "v0.15.2",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/pelletier/go-toml/v2",
+			"Version": "v2.2.2",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/rivo/uniseg",
+			"Version": "v0.4.7",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/sagikazarmark/locafero",
+			"Version": "v0.4.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/sagikazarmark/slog-shim",
+			"Version": "v0.1.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/sourcegraph/conc",
+			"Version": "v0.3.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/spf13/afero",
+			"Version": "v1.11.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/spf13/cast",
+			"Version": "v1.6.0",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/spf13/pflag",
+			"Version": "v1.0.5",
+			"Indirect": true
+		},
+		{
+			"Path": "github.com/subosito/gotenv",
+			"Version": "v1.6.0",
+			"Indirect": true
+		},
+		{
+			"Path": "go.uber.org/atomic",
+			"Version": "v1.9.0",
+			"Indirect": true
+		},
+		{
+			"Path": "go.uber.org/multierr",
+			"Version": "v1.9.0",
+			"Indirect": true
+		},
+		{
+			"Path": "golang.org/x/exp",
+			"Version": "v0.0.0-20230905200255-921286631fa9",
+			"Indirect": true
+		},
+		{
+			"Path": "golang.org/x/sys",
+			"Version": "v0.20.0",
+			"Indirect": true
+		},
+		{
+			"Path": "golang.org/x/text",
+			"Version": "v0.15.0",
+			"Indirect": true
+		},
+		{
+			"Path": "gopkg.in/ini.v1",
+			"Version": "v1.67.0",
+			"Indirect": true
+		},
+		{
+			"Path": "gopkg.in/yaml.v3",
+			"Version": "v3.0.1",
+			"Indirect": true
+		}
+	],
+	"Replace": [
+		{
+			"Old": {
+				"Path": "github.com/spf13/cobra"
+			},
+			"New": {
+				"Path": "github.com/example/cobra",
+				"Version": "v1.8.1-ledger.1"
+			}
+		}
+	]
+}

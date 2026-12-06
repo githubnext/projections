@@ -75,6 +75,15 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("nuget-dependencies"), &root.join("nuget"));
     copy(&fixtures("python-dependencies").join("uv-workspace"), &root.join("python"));
     copy(
+        &fixtures("bundler-dependencies").join("rails-app/v2/Gemfile.lock.fixture"),
+        &root.join("bundler/Gemfile.lock"),
+    );
+    copy(
+        &fixtures("go-dependencies").join("go-cli/v2/go.mod.fixture"),
+        &root.join("go/go.mod"),
+    );
+    copy(&fixtures("mix-dependencies").join("phoenix-app/v2"), &root.join("mix"));
+    copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
     );
@@ -137,6 +146,9 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})),
         ("nuget-dependencies", json!({"assetsPaths": ["nuget/nuget/project.assets.json"]})),
         ("python-dependencies", json!({"root": "python"})),
+        ("bundler-dependencies", json!({"lockfile": "bundler/Gemfile.lock"})),
+        ("go-dependencies", json!({"module": "go"})),
+        ("mix-dependencies", json!({"root": "mix"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
         ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (

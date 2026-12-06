@@ -60,7 +60,7 @@ A finished candidate and its tally (`cli/sweep#/$defs/projection`).
 | `status` | [`projectionStatus`](cli-sweep.md#projectionstatus) | Yes |  |
 | `requiresTrust` | boolean |  |  |
 | `error` | string |  | Why it was skipped or failed. |
-| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. |
+| `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |
 | `versionOnly` | integer |  | Changes where only version strings moved. At least 0. At most 9007199254740991. |
 | `failed` | integer |  | Changes it failed on. At least 0. At most 9007199254740991. |

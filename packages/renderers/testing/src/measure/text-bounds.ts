@@ -166,7 +166,7 @@ export function cutText(root: Element = document.body): string[] {
         `${describe(cut.clipper)} cuts ${rounded(cut.amount)}px off the ${cut.side} of the glyphs of "${text.text}": a box trimmed to its capitals and baseline (text-box) that hides its overflow cuts its descenders, so pad it back to its line height (the kit's \`pk-label\`) or clip only the inline direction`,
       )
     }
-    noteEdges(text, found)
+    noteEdges(text, found, (fragment, left, right) => inkOf(text.font, shown(text, fragment, left, right)))
     const out = spill(text)
     if (out && !found.has(describe(text.block))) {
       found.set(

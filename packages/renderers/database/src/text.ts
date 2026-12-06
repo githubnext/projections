@@ -3,8 +3,8 @@
  * measured in the font it is drawn with, cards are sized to fit their text on
  * one line where the frame has room, and where it doesn't, text wraps at its
  * natural break points (after `_`, `.`, `/`, `-`, `,` or a space, and at case
- * and digit boundaries, before arbitrary characters) and its row or header
- * grows. The layout and the view share these break points: the layout counts
+ * and digit boundaries) and its row or header grows. A word wider than a whole
+ * line is cut with an ellipsis, never broken, and shown whole in its tooltip. The layout and the view share these break points: the layout counts
  * lines with `wrapText`, and the view renders `segments` joined by `<wbr>`, so
  * the browser breaks the same lines.
  */
@@ -111,12 +111,15 @@ export function subsegments(piece: string): string[] {
 /**
  * Greedy lines of `text` within `room`: pieces (`segments`) fill a line while
  * they fit; a piece wider than a line breaks at its case and digit changes
- * (`subsegments`), and a part still wider between characters.
+ * (`subsegments`). A part still wider than a whole line is never broken inside
+ * a word: it starts a line, cut short with an ellipsis, and the text ends there
+ * (`wrapCut`), its whole in a tooltip.
  */
 export function wrapText(text: string, room: number, width: (text: string) => number): string[] {
   if (!text) return ['']
   const lines: string[] = []
   let line = ''
+  let offset = 0
   const push = (piece: string) => {
     if (!line || width(line + piece) <= room) {
       line += piece
@@ -126,26 +129,28 @@ export function wrapText(text: string, room: number, width: (text: string) => nu
     line = piece
   }
   for (const piece of segments(text)) {
-    if (width(piece) <= room) {
-      push(piece)
-      continue
-    }
-    for (const part of subsegments(piece)) {
-      if (width(part) <= room) {
-        push(part)
-        continue
+    const parts = width(piece) <= room ? [piece] : subsegments(piece)
+    for (const part of parts) {
+      if (width(part) > room) {
+        if (line) lines.push(line)
+        // The longest start of the rest that fits with its ellipsis, a character at least.
+        const rest = text.slice(offset)
+        let end = rest.length
+        while (end > 1 && width(`${rest.slice(0, end)}…`) > room) end--
+        lines.push(`${rest.slice(0, end)}…`)
+        return lines
       }
-      for (const character of part) {
-        if (line && width(line + character) > room) {
-          lines.push(line)
-          line = ''
-        }
-        line += character
-      }
+      push(part)
+      offset += part.length
     }
   }
   if (line) lines.push(line)
   return lines
+}
+
+/** Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back. */
+export function wrapCut(text: string, lines: readonly string[]): boolean {
+  return lines.join('') !== text
 }
 
 /** What a card row draws, in each version it has. */

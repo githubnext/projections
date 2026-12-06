@@ -113,7 +113,13 @@ pub(crate) fn text(tokens: &[Token]) -> String {
     for token in tokens {
         if let Some(previous) = previous {
             let word = |t: &Token| !matches!(t.kind, Kind::Punct);
-            if (word(previous) && word(token)) || previous.is(",") || token.is("=>") || previous.is("=>") || token.is("=") || previous.is("=") || previous.is(":") && token.kind != Kind::Punct
+            if (word(previous) && word(token))
+                || previous.is(",")
+                || token.is("=>")
+                || previous.is("=>")
+                || token.is("=")
+                || previous.is("=")
+                || previous.is(":") && token.kind != Kind::Punct
             {
                 out.push(' ');
             }
@@ -369,7 +375,28 @@ pub(crate) struct Parameter {
 }
 
 const NOT_METHODS: [&str; 22] = [
-    "if", "else", "while", "for", "foreach", "switch", "using", "lock", "catch", "return", "new", "await", "var", "fixed", "checked", "unchecked", "when", "throw", "nameof", "typeof", "sizeof", "default",
+    "if",
+    "else",
+    "while",
+    "for",
+    "foreach",
+    "switch",
+    "using",
+    "lock",
+    "catch",
+    "return",
+    "new",
+    "await",
+    "var",
+    "fixed",
+    "checked",
+    "unchecked",
+    "when",
+    "throw",
+    "nameof",
+    "typeof",
+    "sizeof",
+    "default",
 ];
 
 /// The method a block's head or an expression-bodied statement declares, if it declares one.
@@ -403,7 +430,9 @@ pub(crate) fn method<'a>(head: &[Token], body: Option<&'a [Item]>) -> Option<Met
     // A declaration's name follows its return type (or a modifier), never a `.` or an operator.
     let before = &head[..name_at];
     let last = before.last()?;
-    if !(last.kind == Kind::Ident || last.is(">") || last.is("]") || last.is("?")) || before.iter().any(|t| t.is("=") || t.is("=>") || t.is("(")) {
+    if !(last.kind == Kind::Ident || last.is(">") || last.is("]") || last.is("?"))
+        || before.iter().any(|t| t.is("=") || t.is("=>") || t.is("("))
+    {
         return None;
     }
     let close = closing(head, open)?;

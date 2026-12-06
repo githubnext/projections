@@ -83,7 +83,11 @@ pub(crate) fn graph(apps: &[AppHost]) -> Value {
         let mut found = app.unresolved.clone();
         found.sort();
         found.dedup();
-        unresolved.extend(found.into_iter().map(|item| format!("{}:{}: {}", item.file, item.line, item.message)));
+        unresolved.extend(
+            found
+                .into_iter()
+                .map(|item| format!("{}:{}: {}", item.file, item.line, item.message)),
+        );
     }
     let metadata = json!({
         "source": "Aspire AppHost C# source, read statically by Projections",

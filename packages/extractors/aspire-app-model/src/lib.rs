@@ -170,7 +170,13 @@ fn add_project(app: &mut AppHost, reference: &str) {
     let stem = file.strip_suffix(".csproj").unwrap_or(file);
     let mut class: String = stem
         .chars()
-        .map(|character| if character.is_alphanumeric() || character == '_' { character } else { '_' })
+        .map(|character| {
+            if character.is_alphanumeric() || character == '_' {
+                character
+            } else {
+                '_'
+            }
+        })
         .collect();
     if class.starts_with(|character: char| character.is_ascii_digit()) {
         class.insert(0, '_');

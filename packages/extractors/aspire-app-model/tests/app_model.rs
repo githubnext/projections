@@ -65,7 +65,15 @@ fn status(comparison: &Value, collection: &str, matches: impl Fn(&Value) -> bool
         .as_array()
         .unwrap()
         .iter()
-        .find(|c| c["collection"] == collection && c["after"].as_array().unwrap().iter().chain(c["before"].as_array().unwrap()).any(&matches))
+        .find(|c| {
+            c["collection"] == collection
+                && c["after"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .chain(c["before"].as_array().unwrap())
+                    .any(&matches)
+        })
         .map_or_else(|| "unchanged".to_owned(), |c| c["status"].as_str().unwrap().to_owned())
 }
 
@@ -103,7 +111,10 @@ fn an_app_host_is_its_resources_references_and_waits() {
         .collect();
     assert_eq!(resources.len(), 13, "{resources:?}");
     for resource in &resources {
-        assert!(relationship(&head, "contains", &format!("app-host:{APP}"), &id(resource)).is_some(), "{resource}");
+        assert!(
+            relationship(&head, "contains", &format!("app-host:{APP}"), &id(resource)).is_some(),
+            "{resource}"
+        );
     }
 
     for (name, kind) in [
@@ -125,7 +136,10 @@ fn an_app_host_is_its_resources_references_and_waits() {
     assert_eq!(catalog["data"]["replicas"], 2);
     assert_eq!(catalog["evidence"][0]["source"], "src/Shop.AppHost/AppHost.cs");
     assert_eq!(catalog["evidence"][0]["location"]["line"], 20);
-    assert_eq!(entity(&head, &id("catalog-migrations"))["data"]["image"], "shop/catalog-migrations:1.4");
+    assert_eq!(
+        entity(&head, &id("catalog-migrations"))["data"]["image"],
+        "shop/catalog-migrations:1.4"
+    );
     let storefront = &entity(&head, &id("storefront"))["data"];
     assert_eq!(storefront["external"], true);
     assert_eq!(storefront["endpoints"], json!({"http": {"scheme": "http"}}));
@@ -139,9 +153,19 @@ fn an_app_host_is_its_resources_references_and_waits() {
 
     // Relationships: references, waits and parents, including those helper extension methods make.
     assert!(relationship(&head, "parent", &id("orderingdb"), &id("postgres")).is_some());
-    for (from, to) in [("ordering-api", "orderingdb"), ("ordering-api", "messaging"), ("ordering-worker", "messaging")] {
-        assert!(relationship(&head, "references", &id(from), &id(to)).is_some(), "{from} references {to}");
-        assert!(relationship(&head, "waits-for", &id(from), &id(to)).is_some(), "{from} waits for {to}");
+    for (from, to) in [
+        ("ordering-api", "orderingdb"),
+        ("ordering-api", "messaging"),
+        ("ordering-worker", "messaging"),
+    ] {
+        assert!(
+            relationship(&head, "references", &id(from), &id(to)).is_some(),
+            "{from} references {to}"
+        );
+        assert!(
+            relationship(&head, "waits-for", &id(from), &id(to)).is_some(),
+            "{from} waits for {to}"
+        );
     }
     let password = relationship(&head, "references", &id("postgres"), &id("postgres-password")).unwrap();
     assert_eq!(password["data"]["via"], json!(["AddPostgres(password)"]));
@@ -151,7 +175,14 @@ fn an_app_host_is_its_resources_references_and_waits() {
     // The comparison: ordering arrives, the catalog waits for its migrations, the basket for the cache.
     let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
     let entity_status = |name: &str| status(&comparison, "entities", |item| item == &json!(id(name)));
-    for name in ["ordering-api", "ordering-worker", "orderingdb", "messaging", "catalog-migrations", "aca"] {
+    for name in [
+        "ordering-api",
+        "ordering-worker",
+        "orderingdb",
+        "messaging",
+        "catalog-migrations",
+        "aca",
+    ] {
         assert_eq!(entity_status(name), "added", "{name}");
     }
     for name in ["catalog-api", "postgres", "cache"] {
@@ -159,7 +190,10 @@ fn an_app_host_is_its_resources_references_and_waits() {
     }
     assert_eq!(entity_status("basket-api"), "unchanged");
     let edge = |kind: &str, from: &str, to: &str| {
-        let id = relationship(&head, kind, &id(from), &id(to)).or_else(|| relationship(&base, kind, &id(from), &id(to))).unwrap()["id"].clone();
+        let id = relationship(&head, kind, &id(from), &id(to))
+            .or_else(|| relationship(&base, kind, &id(from), &id(to)))
+            .unwrap()["id"]
+            .clone();
         status(&comparison, "relationships", |item| item == &id)
     };
     assert_eq!(edge("waits-for", "basket-api", "cache"), "added");

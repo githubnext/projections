@@ -125,7 +125,10 @@ pub(crate) fn lex(source: &str) -> Vec<Token> {
             });
             continue;
         }
-        if character.is_alphabetic() || character == '_' || (character == '@' && chars.get(index + 1).is_some_and(|c| c.is_alphabetic() || *c == '_')) {
+        if character.is_alphabetic()
+            || character == '_'
+            || (character == '@' && chars.get(index + 1).is_some_and(|c| c.is_alphabetic() || *c == '_'))
+        {
             if character == '@' {
                 index += 1;
             }
@@ -141,7 +144,11 @@ pub(crate) fn lex(source: &str) -> Vec<Token> {
             continue;
         }
         if character.is_ascii_digit() {
-            while index < chars.len() && (chars[index].is_alphanumeric() || chars[index] == '_' || (chars[index] == '.' && chars.get(index + 1).is_some_and(char::is_ascii_digit))) {
+            while index < chars.len()
+                && (chars[index].is_alphanumeric()
+                    || chars[index] == '_'
+                    || (chars[index] == '.' && chars.get(index + 1).is_some_and(char::is_ascii_digit)))
+            {
                 index += 1;
             }
             tokens.push(Token {

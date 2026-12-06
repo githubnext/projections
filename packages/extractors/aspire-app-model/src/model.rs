@@ -89,7 +89,9 @@ pub(crate) fn declares_app_host(source: &str) -> bool {
         return false;
     }
     let tokens = crate::lexer::lex(source);
-    tokens.windows(3).any(|window| window[0].keyword("DistributedApplication") && window[1].is(".") && window[2].keyword("CreateBuilder"))
+    tokens
+        .windows(3)
+        .any(|window| window[0].keyword("DistributedApplication") && window[1].is(".") && window[2].keyword("CreateBuilder"))
 }
 
 fn collect_methods<'a>(items: &'a [Item], methods: &mut Vec<Method<'a>>) {
@@ -166,17 +168,35 @@ impl Evaluator<'_, '_> {
         let mut tokens = tokens;
         let mut conditional = false;
         loop {
-            let Some(first) = tokens.first() else {
-                return None;
-            };
-            if ["if", "while", "for", "foreach", "using", "lock", "fixed"].iter().any(|word| first.keyword(word)) && tokens.get(1).is_some_and(|t| t.is("(")) {
+            let first = tokens.first()?;
+            if ["if", "while", "for", "foreach", "using", "lock", "fixed"]
+                .iter()
+                .any(|word| first.keyword(word))
+                && tokens.get(1).is_some_and(|t| t.is("("))
+            {
                 let close = parse::closing(tokens, 1)?;
                 conditional |= !first.keyword("using") && !first.keyword("lock") && !first.keyword("fixed");
                 tokens = &tokens[close + 1..];
             } else if first.keyword("else") {
                 conditional = true;
                 tokens = &tokens[1..];
-            } else if ["using", "do", "try", "finally", "unsafe", "const", "static", "readonly", "private", "public", "internal", "protected"].iter().any(|word| first.keyword(word)) {
+            } else if [
+                "using",
+                "do",
+                "try",
+                "finally",
+                "unsafe",
+                "const",
+                "static",
+                "readonly",
+                "private",
+                "public",
+                "internal",
+                "protected",
+            ]
+            .iter()
+            .any(|word| first.keyword(word))
+            {
                 tokens = &tokens[1..];
             } else {
                 break;
@@ -193,7 +213,10 @@ impl Evaluator<'_, '_> {
         if first.keyword("return") {
             return Some(self.eval(&parse::expression(&tokens[1..])));
         }
-        if ["yield", "throw", "break", "continue", "goto", "case", "default"].iter().any(|word| first.keyword(word)) {
+        if ["yield", "throw", "break", "continue", "goto", "case", "default"]
+            .iter()
+            .any(|word| first.keyword(word))
+        {
             return None;
         }
         match parse::find(tokens, "=") {
@@ -257,7 +280,11 @@ impl Evaluator<'_, '_> {
                 let values: Vec<Value> = options.iter().map(|option| self.eval(option)).collect();
                 self.conditional -= 1;
                 let first = values.first().cloned().unwrap_or(Value::Unknown);
-                if values.iter().all(|value| *value == first) { first } else { Value::Unknown }
+                if values.iter().all(|value| *value == first) {
+                    first
+                } else {
+                    Value::Unknown
+                }
             }
             Expr::Call {
                 target,
@@ -374,7 +401,10 @@ impl Evaluator<'_, '_> {
         let name = match &values[at] {
             Value::Str(name) => name.clone(),
             _ => {
-                self.unresolved(line, format!("{method}: the resource's name `{}` isn't a constant string", args[at].text));
+                self.unresolved(
+                    line,
+                    format!("{method}: the resource's name `{}` isn't a constant string", args[at].text),
+                );
                 return Value::Unknown;
             }
         };
@@ -418,7 +448,16 @@ impl Evaluator<'_, '_> {
 
     /// What an `Add*` call's arguments say about the resource it adds.
     #[allow(clippy::too_many_arguments)]
-    fn describe(&self, data: &mut Map<String, Json>, kind: &str, method: &str, generics: &[String], args: &[Arg], values: &[Value], name_at: usize) {
+    fn describe(
+        &self,
+        data: &mut Map<String, Json>,
+        kind: &str,
+        method: &str,
+        generics: &[String],
+        args: &[Arg],
+        values: &[Value],
+        name_at: usize,
+    ) {
         let constant = |name: &str, position: usize| -> Option<String> {
             argument(args, name, position).and_then(|at| match &values[at] {
                 Value::Str(text) => Some(text.clone()),
@@ -440,10 +479,13 @@ impl Evaluator<'_, '_> {
             (_, "AddContainer") => {
                 if let Some(image) = constant("image", 1) {
                     let tag = constant("tag", 2);
-                    data.insert("image".into(), json!(match tag {
-                        Some(tag) => format!("{image}:{tag}"),
-                        None => image,
-                    }));
+                    data.insert(
+                        "image".into(),
+                        json!(match tag {
+                            Some(tag) => format!("{image}:{tag}"),
+                            None => image,
+                        }),
+                    );
                 }
             }
             (_, "AddDockerfile") => {
@@ -497,8 +539,8 @@ impl Evaluator<'_, '_> {
     fn on_resource(&mut self, resource: &str, name: &str, generics: &[String], args: &[Arg], values: &[Value], line: usize) -> Value {
         let same = Value::Resource(resource.to_owned());
         if let Some(kind) = relationship(name) {
-            let at = argument(args, if kind == "references" { "source" } else { "dependency" }, 0)
-                .or_else(|| argument(args, "resource", 0));
+            let at =
+                argument(args, if kind == "references" { "source" } else { "dependency" }, 0).or_else(|| argument(args, "resource", 0));
             match at.and_then(|at| target(&values[at])) {
                 Some((target, endpoint)) => {
                     let mut via = name.to_owned();
@@ -545,7 +587,10 @@ impl Evaluator<'_, '_> {
             "WithImageTag" => {
                 if let Some(tag) = argument(args, "tag", 0).and_then(|at| string(&values[at])) {
                     let data = self.data(resource);
-                    let image = data.get("image").and_then(Json::as_str).map(|image| image.split(':').next().unwrap_or(image).to_owned());
+                    let image = data
+                        .get("image")
+                        .and_then(Json::as_str)
+                        .map(|image| image.split(':').next().unwrap_or(image).to_owned());
                     match image {
                         Some(image) => data.insert("image".into(), json!(format!("{image}:{tag}"))),
                         None => data.insert("imageTag".into(), json!(tag)),
@@ -571,7 +616,10 @@ impl Evaluator<'_, '_> {
                 self.call_made(resource, name);
                 for (arg, value) in args.iter().zip(values) {
                     if let Some((target, _)) = target(value) {
-                        let label = arg.name.as_ref().map_or_else(|| name.to_owned(), |label| format!("{name}({label})"));
+                        let label = arg
+                            .name
+                            .as_ref()
+                            .map_or_else(|| name.to_owned(), |label| format!("{name}({label})"));
                         self.edge("references", resource, &target, label);
                     }
                 }
@@ -593,7 +641,9 @@ impl Evaluator<'_, '_> {
             _ => argument(args, "scheme", 2).and_then(|at| string(&values[at])),
         };
         let name_at = if method == "WithEndpoint" { 3 } else { 2 };
-        let name = argument(args, "name", name_at).and_then(|at| string(&values[at])).or_else(|| scheme.clone());
+        let name = argument(args, "name", name_at)
+            .and_then(|at| string(&values[at]))
+            .or_else(|| scheme.clone());
         let Some(name) = name else {
             self.call_made(resource, method);
             return;
@@ -617,7 +667,12 @@ impl Evaluator<'_, '_> {
     }
 
     fn data(&mut self, resource: &str) -> &mut Map<String, Json> {
-        &mut self.app.resources.get_mut(resource).expect("a resource value names a declared resource").data
+        &mut self
+            .app
+            .resources
+            .get_mut(resource)
+            .expect("a resource value names a declared resource")
+            .data
     }
 
     fn call_made(&mut self, resource: &str, method: &str) {
@@ -697,25 +752,31 @@ fn argument(args: &[Arg], name: &str, position: usize) -> Option<usize> {
     if let Some(at) = args.iter().position(|arg| arg.name.as_deref() == Some(name)) {
         return Some(at);
     }
-    let positional: Vec<usize> = args.iter().enumerate().filter(|(_, arg)| arg.name.is_none()).map(|(at, _)| at).collect();
+    let positional: Vec<usize> = args
+        .iter()
+        .enumerate()
+        .filter(|(_, arg)| arg.name.is_none())
+        .map(|(at, _)| at)
+        .collect();
     positional.get(position).copied()
 }
 
-/// `path` (with `/` or `\`) relative to the repository directory `directory`, normalized.
+/// `path`, as a project file or AppHost names it, relative to the repository directory `directory`, normalized.
+/// MSBuild separates a path's segments with `\` or `/` on every operating system.
 pub(crate) fn join(directory: &str, path: &str) -> String {
-    let path = path.replace('\\', "/");
-    let mut parts: Vec<&str> = if path.starts_with('/') || directory == "." {
+    let rooted = path.starts_with(['/', '\\']);
+    let mut parts: Vec<&str> = if rooted || directory == "." {
         Vec::new()
     } else {
         directory.split('/').collect()
     };
-    for part in path.split('/') {
+    for part in path.split(['/', '\\']) {
         match part {
             "" | "." => {}
             ".." => {
                 if parts.pop().is_none() {
                     // Outside the repository: as written.
-                    return path;
+                    return path.to_owned();
                 }
             }
             other => parts.push(other),

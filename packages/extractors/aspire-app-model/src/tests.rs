@@ -53,7 +53,15 @@ fn resources_variables_and_chained_relationships() {
     let kind = |name: &str| app.resources[name].kind;
     assert_eq!(
         ["api", "cache", "catalogdb", "migrate", "pg-password", "postgres", "web"].map(kind),
-        ["project", "cache", "database", "container", "parameter", "database-server", "executable"]
+        [
+            "project",
+            "cache",
+            "database",
+            "container",
+            "parameter",
+            "database-server",
+            "executable"
+        ]
     );
     assert_eq!(app.resources["api"].data["project"], "src/Shop.Api/Shop.Api.csproj");
     assert_eq!(app.resources["migrate"].data["image"], "shop/migrate:1.2");
@@ -61,16 +69,29 @@ fn resources_variables_and_chained_relationships() {
     assert_eq!(app.resources["web"].data["arguments"], json!(["../web", "dev"]));
     assert_eq!(app.resources["web"].data["external"], true);
     assert_eq!(app.resources["api"].data["replicas"], 2);
-    assert_eq!(json!(app.resources["api"].endpoints), json!({"public": {"scheme": "https", "port": 7443}}));
+    assert_eq!(
+        json!(app.resources["api"].endpoints),
+        json!({"public": {"scheme": "https", "port": 7443}})
+    );
     assert_eq!(app.resources["postgres"].calls, ["WithDataVolume", "WithPgAdmin"]);
     assert_eq!(edges(&app, "parent"), [pair("catalogdb", "postgres")]);
     assert_eq!(
         edges(&app, "references"),
-        [pair("api", "cache"), pair("api", "catalogdb"), pair("postgres", "pg-password"), pair("web", "api"), pair("web", "pg-password")]
+        [
+            pair("api", "cache"),
+            pair("api", "catalogdb"),
+            pair("postgres", "pg-password"),
+            pair("web", "api"),
+            pair("web", "pg-password")
+        ]
     );
     assert_eq!(edges(&app, "waits-for"), [pair("api", "catalogdb"), pair("web", "migrate")]);
     let via = |kind: &str, from: &str, to: &str| -> Vec<String> {
-        app.edges[&(kind.to_owned(), from.to_owned(), to.to_owned())].via.iter().cloned().collect()
+        app.edges[&(kind.to_owned(), from.to_owned(), to.to_owned())]
+            .via
+            .iter()
+            .cloned()
+            .collect()
     };
     assert_eq!(via("references", "api", "cache"), ["WithReference(connectionName redis)"]);
     assert_eq!(via("references", "web", "api"), ["WithReference(endpoint https)"]);
@@ -120,7 +141,11 @@ fn helpers_in_the_same_file_are_followed() {
     assert!(app.edges[&("waits-for".to_owned(), "api".to_owned(), "bus".to_owned())].conditional);
     // The interpolated name is computed: listed, not guessed.
     assert_eq!(app.unresolved.len(), 1, "{:?}", app.unresolved);
-    assert!(app.unresolved[0].message.contains("isn't a constant string"), "{:?}", app.unresolved);
+    assert!(
+        app.unresolved[0].message.contains("isn't a constant string"),
+        "{:?}",
+        app.unresolved
+    );
 }
 
 #[test]
@@ -196,7 +221,9 @@ fn project_references_name_project_resources() {
   </ItemGroup>
 </Project>"#;
     assert_eq!(project_references(project), ["..\\Shop.Api\\Shop.Api.csproj"]);
-    assert_eq!(join("src/Shop.AppHost", "..\\Shop.Api\\Shop.Api.csproj"), "src/Shop.Api/Shop.Api.csproj");
+    assert_eq!(
+        join("src/Shop.AppHost", "..\\Shop.Api\\Shop.Api.csproj"),
+        "src/Shop.Api/Shop.Api.csproj"
+    );
     assert_eq!(join(".", "../outside"), "../outside");
 }
-

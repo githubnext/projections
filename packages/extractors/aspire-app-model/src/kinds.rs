@@ -94,12 +94,20 @@ pub(crate) fn kind(method: &str) -> &'static str {
 
 /// Whether `method` adds a resource: `Add` and a capital.
 pub(crate) fn adds(method: &str) -> bool {
-    method.strip_prefix("Add").and_then(|rest| rest.chars().next()).is_some_and(char::is_uppercase)
+    method
+        .strip_prefix("Add")
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(char::is_uppercase)
 }
 
 /// Whether `method`, called on a resource, configures it and returns the same resource's builder.
 pub(crate) fn configures(method: &str) -> bool {
     ["With", "Wait", "Run", "Publish", "As", "Exclude", "Disable", "On"]
         .iter()
-        .any(|prefix| method.strip_prefix(prefix).and_then(|rest| rest.chars().next()).is_some_and(char::is_uppercase))
+        .any(|prefix| {
+            method
+                .strip_prefix(prefix)
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(char::is_uppercase)
+        })
 }

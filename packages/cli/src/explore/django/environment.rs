@@ -10,6 +10,7 @@
 
 use crate::environment::Step;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 /// The interpreter of the virtual environment `venv` (from the project's root), as this platform lays it out.
@@ -79,7 +80,12 @@ fn installs(run: &[String]) -> bool {
         .iter()
         .any(|installer| line.contains(installer));
     };
-    commands.iter().any(|command| {
+    commands.iter().any(|command| installer(command))
+}
+
+/// Whether a command runs an installer with its install subcommand.
+fn installer(command: &[String]) -> bool {
+    {
         let Some((program, arguments)) = program(command) else {
             return false;
         };
@@ -102,7 +108,7 @@ fn installs(run: &[String]) -> bool {
                 }),
             _ => false,
         }
-    })
+    }
 }
 
 /// Whether `program` is pip: `pip`, `pip3` or a versioned `pip3.12`.
@@ -134,35 +140,50 @@ fn venv(step: &Step) -> Option<String> {
         return None;
     }
     let words = || commands.iter().flatten().map(String::as_str);
-    let created = commands.iter().find_map(|command| {
-        let at = command.windows(2).position(|pair| pair[0] == "-m" && pair[1] == "venv")?;
-        // The destination is the first argument that is neither an option nor `--prompt`'s value.
-        let mut arguments = command[at + 2..].iter();
-        while let Some(word) = arguments.next() {
-            if word == "--prompt" {
-                arguments.next();
-            } else if !word.starts_with('-') {
-                return Some(word.clone());
-            }
-        }
-        None
-    });
-    // A virtual environment's `pip`, run as a command: `<venv>/bin/pip`, or `<venv>\Scripts\pip.exe` on Windows.
-    let used = commands
+    let created: BTreeSet<String> = commands
         .iter()
+        .filter_map(|command| {
+            let at = command.windows(2).position(|pair| pair[0] == "-m" && pair[1] == "venv")?;
+            // The destination is the first argument that is neither an option nor `--prompt`'s value.
+            let mut arguments = command[at + 2..].iter();
+            while let Some(word) = arguments.next() {
+                if word == "--prompt" {
+                    arguments.next();
+                } else if !word.starts_with('-') {
+                    return Some(word.clone());
+                }
+            }
+            None
+        })
+        .collect();
+    // A virtual environment's `pip` that installs, run as a command: `<venv>/bin/pip`, or `<venv>\Scripts\pip.exe`.
+    let used: BTreeSet<String> = commands
+        .iter()
+        .filter(|command| installer(command))
         .filter_map(|command| command.iter().find(|word| !word.contains('=')))
-        .find_map(|word| {
+        .filter_map(|word| {
             let parts: Vec<&str> = word.split(['/', '\\']).collect();
             let at = parts
                 .windows(2)
-                .position(|pair| matches!(pair[0], "bin" | "Scripts") && pair[1].starts_with("pip"))?;
+                .position(|pair| matches!(pair[0], "bin" | "Scripts") && is_pip(pair[1].to_ascii_lowercase().trim_end_matches(".exe")))?;
             (at > 0).then(|| parts[..at].join("/"))
-        });
+        })
+        .collect();
     let in_project = words().any(|word| matches!(word, "POETRY_VIRTUALENVS_IN_PROJECT=true" | "PIPENV_VENV_IN_PROJECT=1"))
-        || commands
-            .iter()
-            .any(|command| command.len() > 1 && command[0] == "uv" && command[1] == "sync");
-    let name = created.or(used).or_else(|| in_project.then(|| ".venv".to_owned()))?;
+        || commands.iter().any(|command| {
+            program(command).is_some_and(|(program, arguments)| program == "uv" && arguments.first().is_some_and(|word| word == "sync"))
+        });
+    // The environment the packages are installed into: the one whose `pip` installs them, else the only one created;
+    // none when several could be.
+    let only = |names: BTreeSet<String>| (names.len() == 1).then(|| names.into_iter().next()).flatten();
+    let name = if used.is_empty() {
+        if created.len() > 1 {
+            return None;
+        }
+        only(created).or_else(|| in_project.then(|| ".venv".to_owned()))?
+    } else {
+        only(used)?
+    };
     // One outside the step's directory (absolute, or above it) isn't found from the project's root.
     let parts: Vec<&str> = name.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").collect();
     if name.starts_with(['/', '\\']) || name.contains(':') || parts.contains(&"..") || parts.is_empty() {
@@ -249,10 +270,13 @@ fn proposed(files: &[String]) -> Option<Value> {
             vec!["uv.lock".into(), "pyproject.toml".into()],
         )
     } else if has("poetry.lock") {
+        // A src-layout package isn't importable from the project's root, so Poetry installs it; a flat project is
+        // (and may be no package at all, which Poetry refuses to install).
+        let root = if packaged(files) { "" } else { " --no-root" };
         (
             shell(
-                "POETRY_VIRTUALENVS_IN_PROJECT=true poetry install --no-root --no-interaction",
-                "set POETRY_VIRTUALENVS_IN_PROJECT=true&& poetry install --no-root --no-interaction",
+                &format!("POETRY_VIRTUALENVS_IN_PROJECT=true poetry install{root} --no-interaction"),
+                &format!("set POETRY_VIRTUALENVS_IN_PROJECT=true&& poetry install{root} --no-interaction"),
             ),
             vec!["poetry.lock".into(), "pyproject.toml".into()],
         )
@@ -298,6 +322,15 @@ fn proposed(files: &[String]) -> Option<Value> {
         step["directory"] = json!(prefix);
     }
     Some(step)
+}
+
+/// Whether the project lays its package out under `src/`: a `src/<package>/__init__.py` among `files`.
+fn packaged(files: &[String]) -> bool {
+    files.iter().any(|file| {
+        file.strip_prefix("src/")
+            .and_then(|rest| rest.strip_suffix("/__init__.py"))
+            .is_some_and(|package| !package.is_empty() && !package.contains('/'))
+    })
 }
 
 /// The requirements file that installs the project: `requirements.txt`, else a base or production one, else the first.
@@ -380,6 +413,20 @@ mod tests {
         ];
         assert_eq!(venv(&step(&quoted, "")).as_deref(), Some(".venv"));
         assert_eq!(venv(&step(&["cmd", "/c", "python -m venv %VENV%"], "")), None);
+        // The environment pip installs into, not another created beside it; several and none installing are ambiguous.
+        let tooling = [
+            "sh",
+            "-c",
+            "python3 -m venv tooling && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt",
+        ];
+        assert_eq!(venv(&step(&tooling, "")).as_deref(), Some(".venv"));
+        let ambiguous = [
+            "sh",
+            "-c",
+            "python3 -m venv tooling && python3 -m venv .venv && uv pip install -r requirements.txt",
+        ];
+        assert_eq!(venv(&step(&ambiguous, "")), None);
+        assert_eq!(venv(&step(&["uv.exe", "sync"], "")).as_deref(), Some(".venv"));
         let expected = if cfg!(windows) {
             "./tools/.venv/Scripts/python.exe"
         } else {
@@ -421,5 +468,9 @@ mod tests {
         assert_eq!(step["key"], json!(["requirements*.txt", "requirements/**", "constraints*.txt"]));
         assert!(step["run"][2].as_str().unwrap().ends_with("install -r requirements.txt"));
         assert_eq!(proposed(&files(&["web/requirements.txt", "web/manage.py"])), None);
+        // Poetry installs a src-layout library itself, and only the dependencies of a flat project.
+        let poetry = |names: &[&str]| proposed(&files(names)).unwrap()["run"][2].as_str().unwrap().to_owned();
+        assert!(poetry(&["poetry.lock", "pyproject.toml", "mysite/settings.py"]).contains("--no-root"));
+        assert!(!poetry(&["poetry.lock", "pyproject.toml", "src/mylib/__init__.py"]).contains("--no-root"));
     }
 }

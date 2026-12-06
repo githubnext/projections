@@ -10,8 +10,11 @@ import '../react.css'
 export interface GridMode {
   diff: boolean
   emphasis: number
-  /** `removed`: 14 jobs dropped, 2 kept; `unchanged`: 14 kept, then 1 added. */
-  rows: 'removed' | 'unchanged'
+  /**
+   * `removed`: 14 jobs dropped, 2 kept; `unchanged`: 14 kept, then 1 added; `after`: its After as an unchanged
+   * comparison, the 15 kept.
+   */
+  rows: 'removed' | 'unchanged' | 'after'
   /** Under the Changes scope (`data-scope="changes"` on the kit's root). */
   scoped?: boolean
   /** The first removed job has already gone (presence 0) while the others are halfway (0.5). */
@@ -37,6 +40,7 @@ const kept = (id: string) => ({id, before: job(id), after: job(id), status: 'unc
 const sets = {
   removed: [...['build', 'test'].map(kept), ...numbered('legacy').map(id => ({id, before: job(id), status: 'removed' as const}))],
   unchanged: [...numbered('step').map(kept), {id: 'deploy', after: job('deploy'), status: 'added' as const}],
+  after: [...numbered('step'), 'deploy'].map(kept),
 }
 
 const container = document.getElementById('root')

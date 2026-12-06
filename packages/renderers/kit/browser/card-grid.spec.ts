@@ -150,3 +150,16 @@ test('a card holding a change never folds, and a band of fewer cards is no band 
     expect(differ, holding).toEqual([])
   }
 })
+
+test('a band beside an added card is no band of the After unchanged comparison', async ({page: target}) => {
+  await target.setContent(await gridPage())
+  // The After side alone folds the added job in with the steps: a band of fifteen.
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'after'} satisfies GridMode)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/15 unchanged jobs/u)
+  const unchanged = await drawnTexts(target)
+  // At the After endpoint the added job stands beside a band of fourteen, which reads as no item of the fifteen's.
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'unchanged'} satisfies GridMode)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/14 unchanged jobs/u)
+  const shown = await drawnTexts(target)
+  expect(Object.keys(shown).filter(id => id in unchanged && shown[id] !== unchanged[id])).toEqual([])
+})

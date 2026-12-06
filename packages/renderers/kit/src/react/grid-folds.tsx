@@ -43,7 +43,7 @@ type GridEntry = GridCard | null
 export interface GridFold {
   /**
    * Its own `data-entity-id`: for a fold of removed or added cards, `massFoldPrefix`, the status, the kind and its
-   * first card's ID; for a band of unchanged ones, `foldPrefix`, `grid:` and its first and last cards' IDs.
+   * first card's ID; for a band of unchanged ones, `foldPrefix`, `grid:` and its first and last cards' IDs as a JSON pair, which IDs holding `:` can't confuse.
    */
   id: string
   /** `mass`: cards removed (or added) together, in their style; `unchanged`: a run of unchanged cards, as a band. */
@@ -168,7 +168,13 @@ function gridFolds(
       const kinds = new Set(run.map(card => card.kind))
       // Named by the run it folds, its first and last cards: a band of other cards is another item, which an unchanged
       // comparison (where nothing holds a change, so its band runs longer) doesn't draw.
-      fold(`${foldPrefix}grid:${first.id}:${last.id}`, 'unchanged', 'unchanged', run, kinds.size === 1 ? noun(first.kind).plural : 'items')
+      fold(
+        `${foldPrefix}grid:${JSON.stringify([first.id, last.id])}`,
+        'unchanged',
+        'unchanged',
+        run,
+        kinds.size === 1 ? noun(first.kind).plural : 'items',
+      )
     }
     run = []
   }

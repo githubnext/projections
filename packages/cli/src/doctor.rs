@@ -12,6 +12,7 @@ pub(crate) mod dotnet;
 mod lookup;
 mod needs;
 mod paths;
+mod prepare;
 pub(crate) mod programs;
 pub(crate) mod toolchains;
 
@@ -23,7 +24,7 @@ fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
 
 /// The checks for one definition, whose paths are relative to its project in
 /// the checkout at `root`.
-fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Value]) -> Value {
+fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Value], steps: &[crate::environment::Step]) -> Value {
     let id = definition["id"].as_str().unwrap_or_default();
     let project = crate::project::directory(root);
     let mut items = Vec::new();
@@ -34,6 +35,7 @@ fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Va
         items.push(command_extractor(&project, command));
     }
     items.push(timeout(definition));
+    items.extend(prepare::item(definition, steps));
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     items.extend(toolchains::environment(definition, variable));
     items.extend(toolchains::rustup_toolchain(
@@ -263,11 +265,17 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                     .is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"]))
             });
             valid.clone_from(&definitions);
+            let steps = runner
+                .working_environment()
+                .ok()
+                .flatten()
+                .map(|environment| environment.prepare)
+                .unwrap_or_default();
             for definition in definitions
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, definition, &catalog, &candidates));
+                projections.push(projection(&root, definition, &catalog, &candidates, &steps));
             }
         }
     }

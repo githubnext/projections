@@ -33,6 +33,7 @@ mod python;
 mod rust;
 mod scip;
 mod spring;
+mod steps;
 mod templates;
 mod terraform;
 mod tetragon;
@@ -269,7 +270,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     needs::toolchains(root, &mut specific);
-    needs::prepare_trust(root, &mut specific);
+    steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }

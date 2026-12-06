@@ -55,7 +55,7 @@ impl Runner {
         // Nor are build outputs, which the examined tree doesn't hold.
         let built = !super::build_outputs::declared(definition).is_empty();
         // Nor is a run that skips its prepare steps, for want of --trust.
-        let skips = self.skips_preparation(program, files_only)?;
+        let skips = self.skips_preparation(program, definition, files_only)?;
         let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;

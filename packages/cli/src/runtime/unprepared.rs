@@ -1,16 +1,34 @@
 //! The environment's prepare steps an untrusted run doesn't run: they run repository code, so only with `--trust`.
 
-use crate::environment::Environment;
+use crate::environment::{Environment, Step};
 
 use super::{Runner, placement::Placement, revision::Revision};
 
-/// The declared prepare steps that don't run, since this run isn't trusted, named: `the prepare step build in …`.
-/// None when it is trusted or the environment declares none.
-pub(super) fn steps(environment: Option<&Environment>, trust: bool) -> Option<String> {
-    let environment = environment.filter(|environment| !trust && !environment.prepare.is_empty())?;
-    let ids: Vec<&str> = environment.prepare.iter().map(|step| step.id.as_str()).collect();
+/// The prepare steps the definition runs (`selected`, of `environment`) that don't, since this run isn't trusted,
+/// named: `the prepare step build in …`. None when it is trusted or runs none.
+pub(super) fn steps(selected: &[&Step], environment: Option<&Environment>, trust: bool) -> Option<String> {
+    let environment = environment.filter(|_| !trust && !selected.is_empty())?;
+    let ids: Vec<&str> = selected.iter().map(|step| step.id.as_str()).collect();
     let plural = if ids.len() == 1 { "" } else { "s" };
     Some(format!("the prepare step{plural} {} in {}", ids.join(", "), environment.path))
+}
+
+/// The prepare steps of the definition's `environment` it runs: none without one.
+pub(super) fn selected<'a>(definition: &serde_json::Value, environment: Option<&'a Environment>) -> Vec<&'a Step> {
+    environment.map_or_else(Vec::new, |environment| {
+        crate::environment::selected(definition, &environment.prepare)
+    })
+}
+
+/// The options that run a definition's `selected` steps of `environment`: none named when they are all of them. Steps
+/// after one that runs are marked due for every definition all the same.
+pub(super) fn options(selected: &[&Step], environment: &Environment) -> crate::environment::Options {
+    let steps = if selected.len() == environment.prepare.len() {
+        Vec::new()
+    } else {
+        selected.iter().map(|step| step.id.clone()).collect()
+    };
+    crate::environment::Options { force: false, steps }
 }
 
 /// What a run without its prepare steps says about them: what they prepare is missing, so it is approximate.
@@ -33,15 +51,15 @@ pub(super) fn explain(unprepared: Option<&str>, error: anyhow::Error) -> anyhow:
 
 impl Runner {
     /// Whether this run reads past its environment's prepare steps: an untrusted toolchain extraction whose
-    /// definition's environment (`program`'s) declares any. Its result is never read from the cache, which may hold
-    /// one made with them, or before they were declared.
-    pub(super) fn skips_preparation(&self, program: &Revision, files_only: bool) -> anyhow::Result<bool> {
+    /// definition's environment (`program`'s) declares steps it runs. Its result is never read from the cache, which
+    /// may hold one made with them, or before they were declared.
+    pub(super) fn skips_preparation(&self, program: &Revision, definition: &serde_json::Value, files_only: bool) -> anyhow::Result<bool> {
         if self.trust || files_only {
             return Ok(false);
         }
         Ok(self
             .environment_of(program)?
-            .is_some_and(|environment| !environment.prepare.is_empty()))
+            .is_some_and(|environment| !crate::environment::selected(definition, &environment.prepare).is_empty()))
     }
 }
 

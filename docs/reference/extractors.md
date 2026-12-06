@@ -1001,8 +1001,10 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `apps` | The app labels whose tables to keep; default every installed app. |
 | `database` | Database alias whose backend gives column types; default default. |
-| `python` | Python interpreter; default python3. |
+| `python` | Python interpreter with the project's dependencies, such as ./.venv/bin/python; default python3. |
+| `root` | The directory the Django project's packages are imported from, relative to the project (the one holding manage.py, for a project in a subdirectory); default the project's root. |
 | `settings` | Django settings module. |
 | `snapshot` | Pre-exported effective schema. |
 

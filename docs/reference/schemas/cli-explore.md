@@ -21,8 +21,10 @@ No other properties are allowed.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `kind` | `"configuration"` or `"install"` | Yes |  |
+| `kind` | `"configuration"` or `"install"` or `"build"` or `"environment"` | Yes | What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file). |
 | `message` | string | Yes |  |
+| `blocking` | boolean |  | Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate. |
+| `prepare` | [`step`](environment.md#step) |  |  |
 
 No other properties are allowed.
 

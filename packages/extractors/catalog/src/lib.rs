@@ -61,6 +61,7 @@ registry!(
     projections_extractor_terraform_infrastructure => 300_000,
     projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
     projections_extractor_azure_what_if => 180_000,
+    projections_extractor_aspire_app_model => STATIC_TIMEOUT_MS,
     projections_extractor_github_actions_jobs => STATIC_TIMEOUT_MS,
     projections_extractor_github_agentic_workflows => STATIC_TIMEOUT_MS,
     projections_extractor_tetragon_policies => 180_000,
@@ -236,6 +237,12 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 /// where none does.
 pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
+}
+
+/// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
+/// `aspire-app-model` reads it: explore proposes that extractor only for a repository with one.
+pub fn declares_aspire_app_host(source: &str) -> bool {
+    projections_extractor_aspire_app_model::declares_app_host(source)
 }
 
 /// Of `candidates`, the directory a committed SCIP index's document paths are relative to, read as

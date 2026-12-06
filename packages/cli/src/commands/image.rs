@@ -102,7 +102,7 @@ pub struct Png {
     /// Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off
     #[arg(long, requires = "image")]
     pub width: Option<u32>,
-    /// Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card whose content is taller grows to fit it, up to 4096 CSS and 8192 device pixels
+    /// Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card grows to fit content that is taller, or that its renderer cuts off at its top or bottom, up to 4096 CSS and 8192 device pixels; with it, a warning says when that is cut off
     #[arg(long, requires = "image")]
     pub height: Option<u32>,
     /// Device pixels per CSS pixel; 2 for high-density displays

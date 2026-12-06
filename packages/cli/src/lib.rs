@@ -46,8 +46,13 @@ pub mod sweep;
 #[cfg(test)]
 mod test_support;
 pub mod tools;
+pub mod version;
 pub mod view;
 pub mod workspace;
+
+/// The version this executable reports: the release when built from its commit, else `<next>-dev.<commit>` (see
+/// [`version`]).
+pub const VERSION: &str = env!("PROJECTIONS_VERSION");
 pub mod workspaces;
 
 use anyhow::{Result, bail};

@@ -213,6 +213,13 @@ test(
       stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package')}),
       /is projections 1\.2\.4; this extension \(1\.2\.3\)/u,
     )
+    // A development build ships its own version, which a CLI built from the same commit reports.
+    await writeFile(binary, '#!/bin/sh\necho "projections 1.2.4-dev.abc1234"\n')
+    await stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '1.2.4-dev.abc1234.dirty.20261206000000'})
+    await assert.rejects(
+      stage({root, target: 'darwin-arm64', binary, out: path.join(root, '.package'), version: '1.2.4-dev.def5678'}),
+      /is projections 1\.2\.4-dev\.abc1234; this extension \(1\.2\.4-dev\.def5678\)/u,
+    )
     await assert.rejects(stage({root, target: 'beos-x64', binary, out: path.join(root, '.package')}), /Unknown target/u)
     assert.equal(targets['alpine-x64'], 'linux-x64')
     assert.deepEqual(packageManifest({name: 'x', scripts: {}, devDependencies: {}, dependencies: {}}), {name: 'x'})

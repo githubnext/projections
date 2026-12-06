@@ -279,7 +279,7 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     fs::write(root.join(path), manifest.to_string()).unwrap();
     let expected = format!(
         ".github/projections/flags/renderer uses @githubnext/projections-sdk 9.9.9, but this projections is {}",
-        env!("CARGO_PKG_VERSION")
+        projections_cli::VERSION
     );
 
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();

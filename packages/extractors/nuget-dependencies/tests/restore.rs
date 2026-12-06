@@ -190,22 +190,23 @@ fn a_project_that_needs_a_missing_workload_is_skipped_with_a_limitation() {
     assert!(error.contains("maui-android"), "{error}");
 }
 
+/// As `dotnet restore` reports a Windows-only project off Windows, with the SDK's and the checkout's paths around it.
+const NETSDK1100: &str = "/usr/share/dotnet/sdk/8.0.100/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.Sdk.FrameworkReferenceResolution.targets(90,5): error NETSDK1100: To build a project targeting Windows on this operating system, set the EnableWindowsTargeting property to true.";
+
 /// A trusted context whose `dotnet restore` refuses `Wpf.csproj` with NETSDK1100, as on Linux and macOS, unless
-/// `-p:EnableWindowsTargeting=true` is passed and `honored`; every project it restores is named after its file.
-fn windows_targeting(root: &Path, honored: bool, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
+/// `-p:EnableWindowsTargeting=true` is passed; then it fails with `retried`, if any. Every project it restores is
+/// named after its file.
+fn windows_targeting(root: &Path, retried: Option<&'static str>, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
     testing::trusted(root, definition(json!({}))).with_tools(move |call| {
         runs.lock().unwrap().push(call.argv.to_vec());
+        let windows = call.argv.iter().any(|arg| arg == "-p:EnableWindowsTargeting=true");
         let stdout = match call.argv[1].as_str() {
             "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
-            "restore"
-                if call.argv[2].ends_with("Wpf.csproj")
-                    && !(honored && call.argv.iter().any(|arg| arg == "-p:EnableWindowsTargeting=true")) =>
-            {
-                // As `dotnet restore` reports it, with the SDK's and the checkout's paths around it.
-                anyhow::bail!(
-                    "dotnet exited with exit status: 1: /usr/share/dotnet/sdk/8.0.100/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.Sdk.FrameworkReferenceResolution.targets(90,5): error NETSDK1100: To build a project targeting Windows on this operating system, set the EnableWindowsTargeting property to true. [{}]",
-                    call.argv[2]
-                )
+            "restore" if call.argv[2].ends_with("Wpf.csproj") && !windows => {
+                anyhow::bail!("dotnet exited with exit status: 1: {NETSDK1100} [{}]", call.argv[2])
+            }
+            "restore" if call.argv[2].ends_with("Wpf.csproj") && retried.is_some() => {
+                anyhow::bail!("dotnet exited with exit status: 1: {} [{}]", retried.unwrap(), call.argv[2])
             }
             "restore" => {
                 let output = call
@@ -251,37 +252,51 @@ fn windows_solution(name: &str) -> Fixture {
 fn a_windows_only_project_is_restored_on_any_operating_system() {
     let fixture = windows_solution("windows");
     let runs = Arc::default();
-    let extraction = collect(&windows_targeting(&fixture.0, true, Arc::clone(&runs))).unwrap();
+    let extraction = collect(&windows_targeting(&fixture.0, None, Arc::clone(&runs))).unwrap();
     let labels = labels(&extraction);
     assert!(labels.contains(&"Lib") && labels.contains(&"Wpf"), "{extraction}");
     // Nothing was skipped: only the two limitations every restored extraction has.
     assert_eq!(extraction["metadata"]["limitations"].as_array().unwrap().len(), 2, "{extraction}");
+    // Only the project the SDK refused is restored again with EnableWindowsTargeting, which would make every
+    // project download the Windows targeting packs.
     let runs = runs.lock().unwrap();
-    let restores: Vec<_> = runs.iter().filter(|argv| argv[1] == "restore").collect();
-    assert_eq!(restores.len(), 2);
-    assert!(
-        restores
-            .iter()
-            .all(|argv| argv.contains(&"-p:EnableWindowsTargeting=true".to_owned())),
-        "{restores:?}"
-    );
+    let restores: Vec<(&str, bool)> = runs
+        .iter()
+        .filter(|argv| argv[1] == "restore")
+        .map(|argv| {
+            let project = Path::new(&argv[2]).file_name().unwrap().to_str().unwrap();
+            (project, argv.contains(&"-p:EnableWindowsTargeting=true".to_owned()))
+        })
+        .collect();
+    assert_eq!(restores, [("Lib.csproj", false), ("Wpf.csproj", false), ("Wpf.csproj", true)]);
 }
 
 #[test]
 fn a_windows_only_project_that_still_cannot_be_restored_is_skipped_with_a_limitation() {
     // A project that overrides EnableWindowsTargeting (TreatAsLocalProperty) still refuses this operating system.
     let fixture = windows_solution("windows-refused");
-    let extraction = collect(&windows_targeting(&fixture.0, false, Arc::default())).unwrap();
+    let extraction = collect(&windows_targeting(&fixture.0, Some(NETSDK1100), Arc::default())).unwrap();
     let labels = labels(&extraction);
     assert!(labels.contains(&"Lib") && !labels.contains(&"Wpf"), "{extraction}");
     assert_eq!(
         extraction["metadata"]["limitations"][2],
         "Skipped src/Wpf/Wpf.csproj (NETSDK1100): it targets Windows, which this operating system can't restore it for even with EnableWindowsTargeting."
     );
+    // Restoring it with EnableWindowsTargeting needs the Windows targeting packs, which the feeds may not have.
+    let missing =
+        "error NU1101: Unable to find package Microsoft.WindowsDesktop.App.Ref. No packages exist with this id in source(s): offline";
+    let extraction = collect(&windows_targeting(&fixture.0, Some(missing), Arc::default())).unwrap();
+    assert_eq!(
+        extraction["metadata"]["limitations"][2],
+        "Skipped src/Wpf/Wpf.csproj (NU1101: Unable to find package Microsoft.WindowsDesktop.App.Ref. No packages exist with this id in source(s): offline): it targets Windows, and restoring it on this operating system with EnableWindowsTargeting failed."
+    );
     // With nothing left to restore, the extraction fails rather than showing an empty graph.
     let windows = Fixture::new("windows-only");
     windows.put("src/Wpf/Wpf.csproj", "<Project />");
-    let error = format!("{:#}", collect(&windows_targeting(&windows.0, false, Arc::default())).unwrap_err());
+    let error = format!(
+        "{:#}",
+        collect(&windows_targeting(&windows.0, Some(NETSDK1100), Arc::default())).unwrap_err()
+    );
     assert!(error.contains("No project could be restored"), "{error}");
     assert!(error.contains("Skipped src/Wpf/Wpf.csproj (NETSDK1100)"), "{error}");
 }

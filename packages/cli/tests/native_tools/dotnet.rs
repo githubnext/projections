@@ -647,22 +647,23 @@ fn native_nuget_restores_a_windows_only_project_on_any_operating_system() {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();
     }
-    let state = collect(root, &ecosystem("nuget-dependencies", json!({})), true).unwrap();
+    let dotnet = tool("PROJECTIONS_DOTNET_EXECUTABLE", "dotnet");
+    let state = collect(root, &ecosystem("nuget-dependencies", json!({"dotnet": dotnet})), true).unwrap();
     let has = |kind: &str, label: &str, target: Option<&str>| {
         items(&state, "entities")
             .iter()
             .any(|node| node["kind"] == kind && node["label"] == label && target.is_none_or(|target| node["data"]["target"] == target))
     };
     assert!(has("project", "Lib", None) && has("project", "Wpf", None), "{state}");
-    assert!(has("target-framework", "net8.0-windows", None), "{state}");
+    // Assets v4 name the target by its alias, v3 by its normalized framework.
+    let windows = ["net8.0-windows", "net8.0-windows7.0"]
+        .into_iter()
+        .find(|target| has("target-framework", target, None))
+        .unwrap_or_else(|| panic!("Missing the Windows target: {state}"));
     // The Windows-only project's own references were read, not only the ordinary project's.
-    assert!(has("project-reference", "Lib", Some("net8.0-windows")), "{state}");
+    assert!(has("project-reference", "Lib", Some(windows)), "{state}");
     assert!(
-        has(
-            "package",
-            "Microsoft.Extensions.DependencyInjection.Abstractions",
-            Some("net8.0-windows")
-        ),
+        has("package", "Microsoft.Extensions.DependencyInjection.Abstractions", Some(windows)),
         "{state}"
     );
     let limitations = state["metadata"]["limitations"].as_array().unwrap();

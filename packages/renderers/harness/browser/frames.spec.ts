@@ -236,9 +236,17 @@ test("the frames probe finds a row that breaks the edge its frame's rows draw, u
     const fixture = document.createElement('div')
     fixture.innerHTML = `
       <div class="fixture-rows" style="width:200px;border-radius:6px;overflow:hidden">${rows}</div>
-      <div class="fixture-framed" style="width:200px;border-radius:6px;overflow:hidden;${edge}">${rows}</div>`
+      <div class="fixture-framed" style="width:200px;border-radius:6px;overflow:hidden;${edge}">${rows}</div>
+      <div class="fixture-hidden-cell" style="width:200px;border-radius:6px;overflow:hidden">${row(true)}<div style="height:20px"><div style="height:20px;visibility:hidden;${edge}"></div></div>${row(true)}</div>
+      <div class="fixture-bordered" style="position:relative;width:200px;height:40px;border:1px solid #444;margin-bottom:60px">
+        <div style="position:absolute;top:50px;left:0;width:100px;height:20px;border:1px solid #444"></div>
+      </div>`
     root.prepend(fixture)
   })
   const found = (await stage.measure<CoveredFrame[]>('frames')).filter(frame => frame.element.includes('fixture-'))
-  expect(found).toEqual([{element: 'div.fixture-rows', fill: 'div', side: 'left', gap: true}])
+  // A hidden cell draws no edge; a bordered box below its frame meets none of its sides.
+  expect(found).toEqual([
+    {element: 'div.fixture-rows', fill: 'div', side: 'left', gap: true},
+    {element: 'div.fixture-hidden-cell', fill: 'div', side: 'left', gap: true},
+  ])
 })

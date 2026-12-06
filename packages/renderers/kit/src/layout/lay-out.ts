@@ -2,7 +2,7 @@
 import type {ElkNode} from 'elkjs/lib/elk-api.js'
 import type {Point} from '../edge-arrows.js'
 import type {LayoutEdge, GraphLayout, GraphLayoutOptions, LayoutNode} from './model.js'
-import {median, rootPadding} from './placement.js'
+import {edgeNodeSpacing, median, rootPadding} from './placement.js'
 import {routeEdges, type Redone} from './routing.js'
 import {elkInput} from './elk-input.js'
 import {elkRun} from './elk-run.js'
@@ -10,6 +10,8 @@ import {placeCards, type Plan} from './elk-placement.js'
 import {placeUnlinked, type Box} from './unlinked.js'
 import {arrangeBlocks, placeBlocks, routeBlocks} from './block-layout.js'
 import {columnGrid, snapToGrid} from './grid.js'
+import {routeCycles} from './cycle-routes.js'
+import {loopRooms} from './self-loops.js'
 
 /**
  * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `redone`, it gives up on
@@ -54,6 +56,13 @@ export async function layOut(
     }
   }
   visit(result)
+  // Cards laid out broader for their self-loops take their own breadth back, in the middle of the room.
+  for (const [id, room] of loopRooms(input)) {
+    const box = boxes.get(elkId.get(id) ?? '')
+    if (!box) continue
+    if (direction === 'DOWN') Object.assign(box, {x: box.x + room, width: box.width - 2 * room})
+    else Object.assign(box, {y: box.y + room, height: box.height - 2 * room})
+  }
   for (const [id, elk] of elkId) {
     const box = boxes.get(elk)
     if (!box || ![box.x, box.y, box.width, box.height].every(Number.isFinite)) {
@@ -147,6 +156,31 @@ export async function layOut(
   if (!('routes' in routed)) return {layout: undefined, crowding: routed.crowding, plan, alignment}
   const {routes, ports, crowding} = routed
   routeBlocks(input, points, routes, ports)
+  // Back edges and self-loops go round what the rest leaves, and the drawing grows to hold them.
+  const cycles = routeCycles({
+    direction,
+    back: input.back,
+    loops: input.loops,
+    boxes: new Map([
+      ...[...points].flatMap(([id, point]) => {
+        const size = sizes.get(id)
+        return size ? [[id, {...point, ...size}] as const] : []
+      }),
+      ...[...laidBlocks].map(([id, block]) => [id, block] as const),
+    ]),
+    groups: new Set(groups.keys()),
+    placed,
+    routes,
+    ports,
+  })
+  const cycleMargin = rootPadding - edgeNodeSpacing
+  if (direction === 'DOWN') {
+    width = Math.max(width, cycles.across + cycleMargin)
+    height = Math.max(height, cycles.along + cycleMargin)
+  } else {
+    width = Math.max(width, cycles.along + cycleMargin)
+    height = Math.max(height, cycles.across + cycleMargin)
+  }
   const junctions = stages.map((_, index) => {
     const box = boxes.get(`j${index}`)!
     return {x: box.x + box.width / 2, y: box.y + box.height / 2}

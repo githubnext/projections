@@ -6,6 +6,7 @@ import {cardWidth, cardHeight} from './model.js'
 import type {Alignment} from './alignment.js'
 import {elkOptions, hintedPlaces, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
+import {loopRooms} from './self-loops.js'
 
 let engine: ReturnType<typeof createLayoutEngine> | undefined
 
@@ -30,6 +31,7 @@ export type ElkRun = (
 /** ELK runs over `input` with layers `gap` apart. */
 export function elkRun(input: ElkInput, gap: number): ElkRun {
   const {nodes, direction, layering, groups, member, laid, elkId, byElk, elkEdges, stages} = input
+  const loopRoom = loopRooms(input)
   return async (order, ports, alignment = 'BALANCED', ordering = false) => {
     const settings = {
       ...elkOptions(direction, order.size > 0 && !groups.size, gap, alignment),
@@ -61,8 +63,10 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
             },
           ]
         }
-        const width = node.width ?? cardWidth,
-          height = node.height ?? cardHeight(node.kind)
+        // A card with self-loops is laid out broader by the room they take (see `loopRooms`); `layOut` gives it back.
+        const room = 2 * (loopRoom.get(node.id) ?? 0)
+        const width = (node.width ?? cardWidth) + (direction === 'DOWN' ? room : 0),
+          height = (node.height ?? cardHeight(node.kind)) + (direction === 'DOWN' ? 0 : room)
         return [
           node.id,
           {

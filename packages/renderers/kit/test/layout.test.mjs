@@ -76,7 +76,10 @@ const box = (layout, id) => {
   }
 }
 
-/** Problems with one layout: relationships through cards, and ends off the faces that face along the layers. */
+/**
+ * Problems with one layout: relationships through cards, and ends off the faces that face along the layers (a
+ * self-loop's, off its card's far side across them).
+ */
 function layoutIssues(layout, edges, orientation) {
   const issues = []
   // A block's tray stands for its cards (see `GraphLayout.blocks`): its relationships leave and enter it.
@@ -92,14 +95,19 @@ function layoutIssues(layout, edges, orientation) {
       [finish, end(edge.to), 'enters'],
     ]) {
       const card = box(layout, id)
+      // A self-loop leaves and enters its card's far side across the layers (see `routeCycles`).
       const onFace =
-        orientation === 'horizontal'
-          ? (Math.abs(point.x - card.left) < 0.5 || Math.abs(point.x - card.right) < 0.5) &&
-            point.y >= card.top - 0.5 &&
-            point.y <= card.bottom + 0.5
-          : (Math.abs(point.y - card.top) < 0.5 || Math.abs(point.y - card.bottom) < 0.5) &&
-            point.x >= card.left - 0.5 &&
-            point.x <= card.right + 0.5
+        edge.from === edge.to
+          ? orientation === 'horizontal'
+            ? Math.abs(point.y - card.bottom) < 0.5 && point.x > card.left && point.x < card.right
+            : Math.abs(point.x - card.right) < 0.5 && point.y > card.top && point.y < card.bottom
+          : orientation === 'horizontal'
+            ? (Math.abs(point.x - card.left) < 0.5 || Math.abs(point.x - card.right) < 0.5) &&
+              point.y >= card.top - 0.5 &&
+              point.y <= card.bottom + 0.5
+            : (Math.abs(point.y - card.top) < 0.5 || Math.abs(point.y - card.bottom) < 0.5) &&
+              point.x >= card.left - 0.5 &&
+              point.x <= card.right + 0.5
       if (!onFace) issues.push(`${edge.id} ${name} ${id} off its ${orientation === 'horizontal' ? 'left/right' : 'top/bottom'} faces`)
     }
     for (const id of cards) {
@@ -1412,4 +1420,55 @@ test('by depth, every card takes the layer of its longest chain from a source, w
   }
   const grid = await layoutGraph(loose, [], {orientation: 'horizontal'})
   assert.ok(new Set(loose.map(card => Math.round(grid.points.get(card.id).x))).size > 1, 'by default they form a grid')
+})
+
+test('a back edge goes round the layers into its target from after it, and a self-loop arcs on its card side, in either direction', async () => {
+  const nodes = ['a', 'b', 'c', 'd', 'e'].map(id => ({id, kind: 'service'}))
+  const edges = [
+    ['a', 'b'],
+    ['b', 'c'],
+    ['c', 'd'],
+    ['b', 'e'],
+    ['d', 'a'],
+    ['c', 'b'],
+    ['e', 'e'],
+  ].map(([from, to]) => ({id: `${from}>${to}`, from, to, kind: 'calls'}))
+  for (const orientation of ['vertical', 'horizontal']) {
+    const layout = await layoutGraph(nodes, edges, {orientation})
+    assert.equal(layout.routes.size, edges.length, `${orientation}: every relationship has a route`)
+    const along = orientation === 'vertical' ? 'y' : 'x',
+      across = orientation === 'vertical' ? 'x' : 'y'
+    const length = orientation === 'vertical' ? 'height' : 'width'
+    // The cycle a > b > c > d breaks at the relationship returning to a card on its path: d > a, then c > b.
+    for (const [from, to] of [
+      ['d', 'a'],
+      ['c', 'b'],
+    ]) {
+      assert.ok(layout.points.get(to)[along] < layout.points.get(from)[along], `${orientation}: ${to} is laid out before ${from}`)
+      const route = layout.routes.get(`${from}>${to}`)
+      const target = layout.points.get(to),
+        source = layout.points.get(from)
+      // Leaves its source's out face and enters its target's out face, its arrowhead pointing against the layers.
+      assert.ok(
+        Math.abs(route[0][along] - (source[along] + layout.sizes.get(from)[length] / 2)) < 0.5,
+        `${orientation}: ${from}>${to} leaves`,
+      )
+      assert.ok(
+        Math.abs(route.at(-1)[along] - (target[along] + layout.sizes.get(to)[length] / 2)) < 0.5,
+        `${orientation}: ${from}>${to} enters`,
+      )
+      assert.ok(route.at(-4)[along] > route.at(-1)[along] + arrowHeadLength, `${orientation}: ${from}>${to} has a straight lead-in`)
+      assert.equal(route.at(-4)[across], route.at(-1)[across])
+    }
+    assert.deepEqual(layoutIssues(layout, edges, orientation), [], orientation)
+    // Everything drawn lies inside the drawing.
+    for (const [id, route] of layout.routes) {
+      for (const point of sampleSpline(route, 2)) {
+        assert.ok(
+          point.x > 0 && point.x < layout.width && point.y > 0 && point.y < layout.height,
+          `${orientation}: ${id} inside the drawing`,
+        )
+      }
+    }
+  }
 })

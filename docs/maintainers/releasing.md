@@ -292,7 +292,11 @@ version instead.
    ```
 
    Schemas on GitHub Pages builds from every published release on the default
-   branch, so it takes no tag. Each is safe to run again.
+   branch, so it takes no tag. Each is safe to run again. Schemas on GitHub
+   Pages and the major version tag never go backwards. But if a newer stable
+   release is already published, skip Publish schemas and Publish npm package:
+   they'd replace that release's current schemas with this tag's, and move npm's
+   `latest` tag back to this version.
 
 ## Trying a release locally
 

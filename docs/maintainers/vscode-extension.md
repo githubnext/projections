@@ -34,12 +34,14 @@ is wired together, and how to build, run, and test it locally.
   validates that the path starts with `/api/` (`parseTransportMessage`) and
   forwards it as a JSON-RPC `request` (canceling on abort). Replies keep the
   transport shape `{status, body}` — or `{type, base64}` for binary payloads
-  like recent-changes thumbnails — and reject responses larger than 64 MiB.
-  Server-relative URLs resolve against a sentinel origin `http://stdio.invalid`
-  that is never actually fetched. Rather than long-polling for working-tree
-  changes, the transport subscribes via `next` and the bridge replies from the
-  backend's `changes` notifications. Remote workspaces work identically because
-  the backend runs alongside the extension host.
+  like recent-changes thumbnails — and reject responses larger than 336 MiB, as
+  much as `serve --stdio` answers: a comparison of two extractions at the 128
+  MiB `execution.maxOutputBytes` allows. Server-relative URLs resolve against a
+  sentinel origin `http://stdio.invalid` that is never actually fetched. Rather
+  than long-polling for working-tree changes, the transport subscribes via
+  `next` and the bridge replies from the backend's `changes` notifications.
+  Remote workspaces work identically because the backend runs alongside the
+  extension host.
 - **Explore.** In-page links switch the mounted view directly
   (`viewLinksInPlace`), and clicking a recent-changes cell's projection, before,
   or after opens the Inspector directly on that state (`initial`). In a

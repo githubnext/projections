@@ -45,6 +45,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if !requires_trust(inputs) {
         return Vec::new();
     }
+    // A relative swiftPath is from the root package, for it and each local package it dumps.
     vec![
         projections_extractor_sdk::Program::named(inputs, "swiftPath", "swift", "install Swift (https://www.swift.org/install/)")
             .from(inputs["root"].as_str()),

@@ -46,6 +46,8 @@ fn search(root: &Path, program: &str, accept: fn(&Path) -> bool) -> Option<PathB
         vec![String::new()]
     };
     std::env::split_paths(&path).find_map(|directory| {
+        // A relative entry, an empty one included, is from where the program starts.
+        let directory = if directory.is_relative() { root.join(directory) } else { directory };
         extensions.iter().find_map(|extension| {
             let candidate = directory.join(format!("{program}{extension}"));
             accept(&candidate).then_some(candidate)

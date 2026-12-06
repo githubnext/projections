@@ -312,7 +312,8 @@ fn integers_past_javascripts_safe_range_are_read_exactly() {
 #[test]
 fn an_integer_past_64_bits_stays_a_number() {
     let json = r#"{"openapi": "3.0.3", "info": {"title": "Big", "version": "1"}, "paths": {}, "components": {"schemas": {
-        "Limit": {"enum": [18446744073709551616, "18446744073709551616"], "x-max": 18446744073709551616, "x-text": "18446744073709551616"}
+        "Limit": {"enum": [18446744073709551616, "18446744073709551616"], "x-max": 18446744073709551616, "x-text": "18446744073709551616"},
+        "Range": {"enum": [{"to": [18446744073709551616]}], "x-range": {"to": 18446744073709551616}}
     }}}"#;
     let root = crate::parse("openapi.json", json).unwrap();
     let (extraction, _) = crate::extract(&root, "openapi.json", &["x-*".to_owned()]).unwrap();
@@ -328,6 +329,9 @@ fn an_integer_past_64_bits_stays_a_number() {
             r#""schema:Limit" "Limit" {"attributes":[{"name":"x-max","value":"18446744073709551616"},{"name":"x-text","value":"\"18446744073709551616\""}],"signature":"enum"}"#,
             r#""schema:Limit 18446744073709551616" "18446744073709551616" {"signature":"18446744073709551616"}"#,
             r#""schema:Limit \"18446744073709551616\"" "18446744073709551616" {"signature":"\"18446744073709551616\""}"#,
+            // Inside an object or array too.
+            r#""schema:Range" "Range" {"attributes":[{"name":"x-range","value":"{\"to\":18446744073709551616}"}],"signature":"enum"}"#,
+            r#""schema:Range {\"to\":[18446744073709551616]}" "{\"to\":[18446744073709551616]}" {"signature":"{\"to\":[18446744073709551616]}"}"#,
         ]
     );
 }

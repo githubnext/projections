@@ -15,6 +15,23 @@ pub fn big_integer(value: &Value) -> Option<&str> {
     value.as_str()?.strip_prefix(INTEGER)
 }
 
+/// `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is, at any depth.
+pub fn text(value: &Value) -> String {
+    if let Some(digits) = big_integer(value) {
+        return digits.to_owned();
+    }
+    match value {
+        Value::Array(items) => format!("[{}]", items.iter().map(text).collect::<Vec<_>>().join(",")),
+        Value::Object(fields) => {
+            let fields = fields
+                .iter()
+                .map(|(key, value)| format!("{}:{}", Value::from(key.as_str()), text(value)));
+            format!("{{{}}}", fields.collect::<Vec<_>>().join(","))
+        }
+        other => other.to_string(),
+    }
+}
+
 /// `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`).
 pub fn parse(source: &str) -> serde_json::Result<Value> {
     serde_json::from_str(&quoted_big_integers(source))

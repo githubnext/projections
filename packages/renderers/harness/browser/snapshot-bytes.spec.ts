@@ -1,16 +1,19 @@
 import {spawnSync} from 'node:child_process'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {expect, test} from '@playwright/test'
-import {cli} from '../scripts/inspector.mjs'
+import {cli, inspectorArguments} from '../scripts/inspector.mjs'
 
 /**
  * Same comparison, same PNG, byte for byte: each built-in renderer's first comparison scenario that needs no custom
  * comparator, rendered twice by the CLI (`compare --png`, its default mode and options), each run in its own browser.
  * The CLI draws with Chrome, Chromium or Edge whatever the project, so it runs in one project per platform: desktop
  * Chromium, and on macOS, where CI runs only WebKit, desktop WebKit. On a difference both PNGs are attached.
+ *
+ * The CLI draws with the Inspector's assets as this workspace last built them, each renderer's bundle included, rather
+ * than the copies built into it: a renderer rebuilt alone is the one checked.
  */
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -43,6 +46,39 @@ const git = (cwd: string, ...args: string[]) => {
   expect(result.status, String(result.stderr)).toBe(0)
 }
 
+const inspectorClient = fileURLToPath(new URL('../../../host/inspector/dist/client/', import.meta.url))
+
+/** The Inspector's built assets, copied into `directory` with each built renderer bundle and its manifest in place. */
+function currentAssets(directory: string): string {
+  const assets = join(directory, 'assets')
+  if (!existsSync(join(inspectorClient, 'renderers/index.json'))) {
+    throw new Error(`Build the Inspector first (npm run tools -- build packages/host/inspector): ${inspectorClient}`)
+  }
+  cpSync(inspectorClient, assets, {recursive: true})
+  const indexFile = join(assets, 'renderers/index.json')
+  const index: unknown = JSON.parse(readFileSync(indexFile, 'utf8'))
+  if (!isRecord(index) || !Array.isArray(index.renderers)) throw new Error(`Unreadable renderer index: ${indexFile}`)
+  let entries: unknown[] = index.renderers
+  for (const bundle of inspectorArguments().bundles) {
+    const manifest: unknown = JSON.parse(readFileSync(join(bundle, 'renderer.json'), 'utf8'))
+    if (!isRecord(manifest) || typeof manifest.name !== 'string') continue
+    const name = manifest.name
+    const target = join(assets, 'renderers', name)
+    rmSync(target, {recursive: true, force: true})
+    cpSync(bundle, target, {recursive: true})
+    entries = entries.map(entry => (isRecord(entry) && entry.name === name ? manifest : entry))
+  }
+  writeFileSync(indexFile, JSON.stringify({...index, renderers: entries}))
+  return assets
+}
+
+/** This worker's copy of the assets, made by its first snapshot: projects that skip every snapshot make none. */
+let workspace: string | undefined, assets: string | undefined
+const workerAssets = () => (assets ??= currentAssets((workspace = mkdtempSync(join(tmpdir(), 'projections-harness-assets-')))))
+test.afterAll(() => {
+  if (workspace) rmSync(workspace, {recursive: true, force: true})
+})
+
 test('every built-in renderer has a comparison scenario to snapshot', () => {
   expect(cases.map(item => item.directory)).toContain('api')
 })
@@ -55,6 +91,7 @@ for (const {key, directory, renderer, scenario} of cases) {
       'The CLI draws in Chrome whatever the project: once per platform.',
     )
     test.slow()
+    const assetsDirectory = workerAssets()
     const repository = mkdtempSync(join(tmpdir(), 'projections-harness-snapshot-'))
     try {
       git(repository, 'init', '--quiet', '--template=')
@@ -81,6 +118,7 @@ for (const {key, directory, renderer, scenario} of cases) {
           ['compare', '-p', 'snapshot', '--before-extraction', before, '--after-extraction', after, '--png', png],
           {
             cwd: repository,
+            env: {...process.env, PROJECTIONS_INSPECTOR_ASSETS: assetsDirectory},
             timeout: 120_000,
           },
         )

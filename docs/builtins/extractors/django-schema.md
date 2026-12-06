@@ -147,11 +147,11 @@ instead.
 - Callable defaults are recorded by name, never called. Functions, including
   methods of built-in classes such as `datetime.date.today`, are recorded by
   import path (`{"callable": "datetime.date.today"}`); lambdas and local
-  functions by their qualified name (`{"callable": "app.models.Event.<lambda>"}`);
-  and objects with `__call__` by their class
-  (`{"callableInstance": "app.defaults.NextNumber"}`). The same code records the
-  same name in every run, but moving a lambda or class to another module
-  changes it.
+  functions by their qualified name
+  (`{"callable": "app.models.Event.<lambda>"}`); and objects with `__call__` by
+  their class (`{"callableInstance": "app.defaults.NextNumber"}`). The same code
+  records the same name in every run, but moving a lambda or class to another
+  module changes it.
 - Lazy translation strings (`gettext_lazy`), such as a constraint's
   `violation_error_message`, are recorded as their untranslated text.
 - A value with no stable representation (an arbitrary object, for example) is

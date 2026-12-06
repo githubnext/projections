@@ -85,8 +85,8 @@ expressions, decimals, UUIDs, dates, durations, bytes, collections, and JSON
 values have stable serialization. A value with no stable serialization, such as
 an opaque object, never fails the extraction: it is recorded as `null`, and
 `metadata.limitations` names the model and field, index or constraint
-(`app.Ticket.opaque default was recorded as null: …`). Generated expressions
-and persistence are recorded when exposed by Django.
+(`app.Ticket.opaque default was recorded as null: …`). Generated expressions and
+persistence are recorded when exposed by Django.
 
 ### Django boundaries and safety
 

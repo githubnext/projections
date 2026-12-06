@@ -194,6 +194,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
         Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
         Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
+        Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
         _ => return Vec::new(),
     };
     programs(inputs)

@@ -61,15 +61,29 @@ pub fn requires_trust(inputs: &Value) -> bool {
 
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
-    let tool = |name: &str, path: &'static str, install: &'static str| {
+    // Already rendered manifests are read instead, whatever would render them.
+    if inputs.get("renderedManifestsPath").is_some_and(|value| !value.is_null()) {
+        return Vec::new();
+    }
+    let tool = |name: &str, path: &str, input: &'static str, install: &'static str| {
         let settings = inputs.get(name).filter(|value| !value.is_null())?;
-        Some(projections_extractor_sdk::Program::named(settings, path, name, install))
+        let program = settings.get(path).and_then(Value::as_str).unwrap_or(name);
+        Some(projections_extractor_sdk::Program {
+            input: Some(input),
+            ..projections_extractor_sdk::Program::fixed(program, install)
+        })
     };
     [
-        tool("helm", "helmPath", "install Helm (https://helm.sh/docs/intro/install/)"),
+        tool(
+            "helm",
+            "helmPath",
+            "helm.helmPath",
+            "install Helm (https://helm.sh/docs/intro/install/)",
+        ),
         tool(
             "kustomize",
             "kustomizePath",
+            "kustomize.kustomizePath",
             "install kustomize (https://kubectl.docs.kubernetes.io/installation/kustomize/)",
         ),
     ]

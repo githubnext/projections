@@ -45,12 +45,10 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if !requires_trust(inputs) {
         return Vec::new();
     }
-    vec![projections_extractor_sdk::Program::named(
-        inputs,
-        "swiftPath",
-        "swift",
-        "install Swift (https://www.swift.org/install/)",
-    )]
+    vec![
+        projections_extractor_sdk::Program::named(inputs, "swiftPath", "swift", "install Swift (https://www.swift.org/install/)")
+            .from(inputs["root"].as_str()),
+    ]
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

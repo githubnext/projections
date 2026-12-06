@@ -111,6 +111,9 @@ pub struct Program {
     /// A variable naming a directory whose `bin` holds the program, which the extractor runs
     /// instead of the one on `PATH` when its definition grants the variable (`JAVA_HOME`).
     pub home: Option<&'static str>,
+    /// Where the extractor runs it, from the project, when not the project's root: a relative
+    /// `program` (`./bin/indexer`) is found from there.
+    pub directory: Option<String>,
 }
 
 impl Program {
@@ -122,6 +125,7 @@ impl Program {
             install,
             input: Some(input),
             home: None,
+            directory: None,
         }
     }
 
@@ -132,6 +136,17 @@ impl Program {
             install,
             input: None,
             home: None,
+            directory: None,
+        }
+    }
+
+    /// This program, run from `directory` (from the project) when one is given.
+    #[must_use]
+    pub fn from(self, directory: Option<&str>) -> Self {
+        let directory = directory.filter(|directory| !directory.is_empty() && *directory != ".");
+        Self {
+            directory: directory.map(str::to_owned),
+            ..self
         }
     }
 }

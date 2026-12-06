@@ -58,12 +58,10 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if inputs.get("symbolGraphPath").is_some() {
         return Vec::new();
     }
-    vec![projections_extractor_sdk::Program::named(
-        inputs,
-        "swiftPath",
-        "swift",
-        "install Swift (https://www.swift.org/install/)",
-    )]
+    vec![
+        projections_extractor_sdk::Program::named(inputs, "swiftPath", "swift", "install Swift (https://www.swift.org/install/)")
+            .from(inputs["packagePath"].as_str()),
+    ]
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

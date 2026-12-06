@@ -62,6 +62,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
                 indexer,
                 "install the SCIP indexer inputs.indexer names, as the project's own tooling does",
             )
+            .from(inputs["root"].as_str())
         })
         .into_iter()
         .collect()

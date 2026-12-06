@@ -1,5 +1,6 @@
 //! Whether the programs a built-in extractor runs (`terraform`, `helm`, the project's `node`) are installed: an
-//! extraction that can't start one fails, and Projections never installs them.
+//! extraction that can't start one fails, and Projections never installs them. A program is looked for as the
+//! extractor starts it: by its exact name on `PATH`, or as a path from where it runs, and only an executable counts.
 
 use crate::extractors::Program;
 use serde_json::Value;
@@ -30,15 +31,29 @@ fn unmet(project: &Path, extractor: &str, program: &Program, variable: impl Fn(&
         let path = Path::new(&directory)
             .join("bin")
             .join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
-        return (!path.is_file()).then(|| format!("{extractor} runs {name} from {home}, but {} doesn't exist: {fix}", path.display()));
+        return (!super::lookup::executable(&path)).then(|| {
+            format!(
+                "{extractor} runs {name} from {home}, but {} isn't an executable there: {fix}",
+                path.display()
+            )
+        });
     }
-    let found = if crate::python::launches_python(name) {
-        crate::python::find(name).is_some()
-    } else {
-        super::find_program(project, name).is_some()
-    };
-    (!found).then(|| {
-        let place = if name.contains(['/', '\\']) { "in the project" } else { "on PATH" };
+    // The extractor starts exactly this name (a bare `python3` isn't swapped for `python`), from where it runs.
+    let directory = program
+        .directory
+        .as_deref()
+        .map_or_else(|| project.to_owned(), |directory| project.join(directory));
+    super::lookup::find_executable(&directory, name).is_none().then(|| {
+        let place = if name.contains(['/', '\\']) {
+            let shown = directory
+                .strip_prefix(project)
+                .ok()
+                .filter(|relative| !relative.as_os_str().is_empty())
+                .map_or_else(|| "the project".to_owned(), |relative| relative.display().to_string());
+            format!("an executable in {shown}")
+        } else {
+            "on PATH".to_owned()
+        };
         format!("{name} isn't {place}, and {extractor} runs it: {fix}")
     })
 }
@@ -66,12 +81,25 @@ mod tests {
         let exported = json!({"extractor": "terraform-infrastructure", "inputs": {"planJsonPath": "plan.json"}});
         assert!(super::missing(project.path(), &exported, none).is_empty());
         assert!(super::missing(project.path(), &json!({"extractor": "repository-map"}), none).is_empty());
-        // One in the project is found there.
-        std::fs::write(project.path().join("tf"), "").unwrap();
+        // One in the project is found there, once it may run.
         let local = json!({"extractor": "terraform-infrastructure", "inputs": {"terraformPath": "./tf"}});
+        std::fs::write(project.path().join("tf"), "").unwrap();
+        #[cfg(unix)]
+        assert!(super::missing(project.path(), &local, none)[0].starts_with("./tf isn't an executable in the project"));
+        executable(&project.path().join("tf"));
         assert!(super::missing(project.path(), &local, none).is_empty());
 
-        // Each tool a definition renders its policies with, once each.
+        // A relative program is found from where the extractor runs it.
+        std::fs::create_dir_all(project.path().join("app")).unwrap();
+        let indexer =
+            |root: &str| json!({"extractor": "scip-file-references", "inputs": {"root": root, "indexer": ["./indexer", "index"]}});
+        std::fs::write(project.path().join("app/indexer"), "").unwrap();
+        executable(&project.path().join("app/indexer"));
+        assert!(super::missing(project.path(), &indexer("app"), none).is_empty());
+        let found = super::missing(project.path(), &indexer("."), none);
+        assert!(found[0].starts_with("./indexer isn't an executable in the project"), "{found:?}");
+
+        // Each tool a definition renders its policies with, once each, and its nested input; none for rendered manifests.
         let both = json!({"extractor": "tetragon-policies", "inputs": {
             "helm": {"chart": "c", "helmPath": "no-such-helm"},
             "kustomize": {"path": "k", "kustomizePath": "no-such-kustomize"}}});
@@ -81,6 +109,21 @@ mod tests {
             found[0].contains("install Helm") && found[1].contains("install kustomize"),
             "{found:?}"
         );
+        assert!(found[0].contains("or set inputs.helm.helmPath to the one to run"), "{found:?}");
+        let mut rendered = both.clone();
+        rendered["inputs"]["renderedManifestsPath"] = json!("out.yaml");
+        assert!(super::missing(project.path(), &rendered, none).is_empty());
+
+        // A prebuilt Go helper runs instead of go, and a command-output command its own program.
+        let helper = json!({"extractor": "go-public-api", "inputs": {"goHelperPath": "./no-such-helper"}});
+        let found = super::missing(project.path(), &helper, none);
+        assert!(
+            found[0].starts_with("./no-such-helper isn't an executable in the project, and go-public-api runs it"),
+            "{found:?}"
+        );
+        let commands =
+            json!({"extractor": "command-output", "inputs": {"commands": [{"id": "a", "label": "A", "command": ["no-such-tool", "x"]}]}});
+        assert!(super::missing(project.path(), &commands, none)[0].starts_with("no-such-tool isn't on PATH"));
 
         // A JDK the definition grants JAVA_HOME for is looked for there.
         let home = tempfile::tempdir().unwrap();
@@ -89,8 +132,22 @@ mod tests {
         let variable = |name: &str| (name == "JAVA_HOME").then(|| java_home.clone());
         let found = super::missing(project.path(), &spring, variable);
         assert!(found[0].starts_with("spring-di runs javac from JAVA_HOME, but "), "{found:?}");
+        assert!(found[0].contains("isn't an executable there"), "{found:?}");
         std::fs::create_dir_all(home.path().join("bin")).unwrap();
-        std::fs::write(home.path().join("bin").join(format!("javac{}", std::env::consts::EXE_SUFFIX)), "").unwrap();
+        let javac = home.path().join("bin").join(format!("javac{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&javac, "").unwrap();
+        executable(&javac);
         assert!(super::missing(project.path(), &spring, variable).is_empty());
+    }
+
+    /// Lets `path` run.
+    fn executable(path: &std::path::Path) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        #[cfg(not(unix))]
+        let _ = path;
     }
 }

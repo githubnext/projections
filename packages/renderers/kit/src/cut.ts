@@ -20,8 +20,8 @@ export function cutAtBreak(text: string, limit: number): string {
  * A changed value's two sides in at most `limit` characters each, cut as `cutAtBreak` cuts them. When what they share
  * at their start would push where they differ out of sight, both start at the word they first differ in, after an
  * ellipsis: `create-issue max 1, only bug, documentation` and the same with `, priority` read `…documentation` and
- * `…documentation, priority`. Where a word longer than the room still hides the difference, each is an excerpt around
- * it instead.
+ * `…documentation, priority`. Where that still hides the difference (a word longer than the room), each is an excerpt
+ * around it instead.
  */
 export function cutChange(before: string, after: string, limit: number): [string, string] {
   const room = Math.max(1, Math.floor(limit))
@@ -31,7 +31,13 @@ export function cutChange(before: string, after: string, limit: number): [string
   const start = same > room / 2 ? (textBreaks(before).findLast(index => index < same) ?? 0) : 0
   const from = (text: string) => (start > 0 ? `…${text.slice(start)}` : text)
   const cut = [cutAtBreak(from(before), room), cutAtBreak(from(after), room)] as const
-  if (cut[0] !== cut[1] || before === after) return [cut[0], cut[1]]
+  // Each side shows where they differ: past the text they share, or to its own end when that is where it stops.
+  const reaches = (shown: string, text: string) => {
+    const core = (start > 0 ? shown.slice(1) : shown).replace(/…$/u, '')
+    const end = start + core.length
+    return end > same || end === text.length
+  }
+  if (before === after || (reaches(cut[0], before) && reaches(cut[1], after))) return [cut[0], cut[1]]
   // A word longer than the room hides where they differ: an excerpt of each around it, inside the word.
   const excerpt = (text: string) => {
     const at = Math.max(0, Math.min(same - Math.floor((room - 2) / 2), text.length - (room - 2)))

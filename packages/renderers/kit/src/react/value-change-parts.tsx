@@ -31,6 +31,29 @@ export const scalarList = (value: unknown): value is readonly Scalar[] =>
   Array.isArray(value) &&
   value.every(item => item === null || typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean')
 
+/**
+ * Each member's text cut to `limit` as `cut` cuts it, except members whose cuts would read alike though they differ (a
+ * long name changed only at its end): those are cut together, each from where it first differs from the first of them
+ * (`cutChange`).
+ */
+function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
+  const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
+  if (limit === false) return cuts
+  const alike = new Map<string, string[]>()
+  for (const text of new Set(texts)) {
+    const key = cutAtBreak(text, limit)
+    alike.set(key, [...(alike.get(key) ?? []), text])
+  }
+  for (const group of alike.values()) {
+    const [first, ...others] = group
+    if (first === undefined || others.length === 0) continue
+    const whole = (text: string, shown: string): Cut => (shown === text ? {shown} : {shown, whole: text})
+    cuts.set(first, whole(first, cutChange(first, others[0] ?? first, limit)[0]))
+    for (const other of others) cuts.set(other, whole(other, cutChange(first, other, limit)[1]))
+  }
+  return cuts
+}
+
 /** A list's change as the members it gained and lost: each removed one struck through, then each added one. */
 export function MemberChange({
   members,
@@ -47,9 +70,10 @@ export function MemberChange({
 }) {
   const label = code ? identifierAttributes : {}
   const pill = variant === 'pills'
+  const cuts = memberCuts([...members.removed, ...members.added], limit)
   const member = (text: string, change: 'added' | 'removed', key: string) => {
     const Tag = change === 'removed' ? 'del' : 'ins'
-    const {shown, whole} = cut(text, limit)
+    const {shown, whole} = cuts.get(text) ?? cut(text, limit)
     return (
       <Tag key={key} className={pill ? 'pk-change-pill' : 'pk-value-mark'} data-change={change} {...changedValue} title={whole}>
         <span className="sr-only">{change === 'removed' ? 'removed ' : 'added '}</span>

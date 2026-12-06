@@ -31,6 +31,20 @@ function differences(a: unknown, b: unknown, path: string): string[] {
   )
 }
 
+/** An extraction's entities and relationships by ID, made once per extraction, so a check of every change reads each once. */
+const indexes = new WeakMap<Extraction, {entities: Map<string, Entity>; relationships: Map<string, Relationship>}>()
+function indexOf(extraction: Extraction): {entities: Map<string, Entity>; relationships: Map<string, Relationship>} {
+  let index = indexes.get(extraction)
+  if (!index) {
+    index = {
+      entities: new Map(extraction.entities.map(item => [item.id, item])),
+      relationships: new Map(extraction.relationships.map(item => [item.id, item])),
+    }
+    indexes.set(extraction, index)
+  }
+  return index
+}
+
 /** What a person reads of an item: its label, its kind and its data. */
 type Read = Pick<Entity, 'label' | 'kind' | 'data'> | Pick<Relationship, 'label' | 'kind' | 'data'>
 
@@ -42,9 +56,7 @@ type Read = Pick<Entity, 'label' | 'kind' | 'data'> | Pick<Relationship, 'label'
  */
 export function readChanges(change: Comparison['changes'][number], before: Extraction, after: Extraction): string[] {
   const find = (extraction: Extraction, id: string | undefined): Read | undefined =>
-    change.collection === 'entities'
-      ? extraction.entities.find(item => item.id === id)
-      : extraction.relationships.find(item => item.id === id)
+    id === undefined ? undefined : indexOf(extraction)[change.collection === 'entities' ? 'entities' : 'relationships'].get(id)
   const was = find(before, change.before[0]),
     now = find(after, change.after[0])
   if (!was || !now) return []
@@ -80,14 +92,23 @@ export const shownChecks: Pick<Checks, 'changes-shown'> = {
     await driver.measure('settle')
     const ids = [...new Set(modified.flatMap(({change}) => [change.id, ...change.before, ...change.after]))]
     const found = new Map(
-      (await driver.measure<{id: string; drawn: boolean; shown: boolean}[]>('changedValues', ids)).map(item => [item.id, item]),
+      (await driver.measure<{id: string; drawn: boolean; shown: boolean; through?: string[]}[]>('changedValues', ids)).map(item => [
+        item.id,
+        item,
+      ]),
     )
+    // An item drawn only in another item's card (a dependency folded into its dependent) isn't drawn as itself.
+    const isItem = (id: string) =>
+      [subject.before, subject.after].some(extraction => indexOf(extraction).entities.has(id) || indexOf(extraction).relationships.has(id))
+    const itself = (item: {drawn: boolean; through?: string[]} | undefined) =>
+      item?.drawn === true && !(item.through !== undefined && item.through.length > 0 && item.through.every(isItem))
     const failures: string[] = []
     let drawn = 0
     for (const {change, fields} of modified) {
       const own = [change.id, ...change.before, ...change.after].map(id => found.get(id))
-      // An item the diff doesn't draw is diff-changes' to report (or, for a relationship, one the renderer leaves out).
-      if (!own.some(item => item?.drawn)) continue
+      // An item the diff doesn't draw is diff-changes' to report (or, for a relationship, one the renderer leaves out), as
+      // is one it draws only in another item's card.
+      if (!own.some(itself)) continue
       drawn++
       if (own.some(item => item?.shown)) continue
       const noun = change.collection === 'entities' ? 'item' : 'relationship'

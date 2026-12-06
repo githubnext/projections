@@ -31,10 +31,11 @@ test('the changes-shown probe finds the old and new values an item shows, and on
       <div data-entity-id="fixture-card">card <span data-projections-changed-value='["fixture-edge"]'>~> 1.2 → ~> 1.4</span></div>
       <div data-entity-id="fixture-root" data-projections-changed-value="">30 → 60</div>
       <div data-entity-id="fixture-said">said <ins style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">60</ins></div>
-      <div data-entity-id="fixture-bare" style="width:20px;height:20px;border:1px solid"></div>`
+      <div data-entity-id="fixture-bare" style="width:20px;height:20px;border:1px solid"></div>
+      <div data-entity-id="fixture-host" data-entity-aliases='["fixture-guest"]'>host <ins>2.0</ins></div>`
     body.prepend(fixture)
   })
-  const ids = ['marked', 'values', 'hidden', 'outer', 'inner', 'member', 'remote', 'bare', 'card', 'edge', 'root', 'said'].map(
+  const ids = ['marked', 'values', 'hidden', 'outer', 'inner', 'member', 'remote', 'bare', 'card', 'edge', 'root', 'said', 'guest'].map(
     name => `fixture-${name}`,
   )
   const found = new Map((await stage.measure<Shown[]>('changedValues', ids)).map(item => [item.id.slice('fixture-'.length), item]))
@@ -53,4 +54,6 @@ test('the changes-shown probe finds the old and new values an item shows, and on
   expect(found.get('said')).toMatchObject({drawn: true, shown: false})
   // A bare mark has no room for values: it isn't drawn as far as the check is concerned.
   expect(found.get('bare')).toMatchObject({drawn: false, shown: false})
+  // An item drawn only in a card presenting it alone names the card, which the check asks whether is another item.
+  expect(found.get('guest')).toMatchObject({drawn: true, through: ['fixture-host']})
 })

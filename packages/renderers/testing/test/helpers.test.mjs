@@ -1084,6 +1084,9 @@ test('changes-shown fails a modified item drawn without what changed, and passes
         entity('lint', {line: 4}),
         entity('pinned', {version: '1.2'}),
         entity('timed', {metrics: {duration: 10, count: 1}}),
+        entity('steady', {metrics: {duration: 10, count: 1}}),
+        entity('folded', {version: '1.0'}),
+        entity('banded', {version: '1.0'}),
       ],
       relationships: [],
     },
@@ -1095,6 +1098,9 @@ test('changes-shown fails a modified item drawn without what changed, and passes
         entity('lint', {line: 9}),
         entity('pinned', {version: '1.3'}),
         entity('timed', {metrics: {duration: 11, count: 2}}),
+        entity('steady', {metrics: {duration: 12, count: 3}}),
+        entity('folded', {version: '2.0'}),
+        entity('banded', {version: '2.0'}),
       ],
       relationships: [],
     },
@@ -1109,8 +1115,11 @@ test('changes-shown fails a modified item drawn without what changed, and passes
         {...modified('timed'), varied: [{path: '/data/metrics/duration', within: true}]},
         // A judgment on the whole object covers its leaves.
         {...modified('steady'), varied: [{path: '/data/metrics', within: true}]},
+        // Drawn only in another item's card (a dependency folded into its dependent), or in a fold of its own.
+        modified('folded'),
+        modified('banded'),
       ],
-      steps: [{changes: ['test', 'lint', 'pinned', 'timed', 'steady']}],
+      steps: [{changes: ['test', 'lint', 'pinned', 'timed', 'steady', 'folded', 'banded']}],
     },
   }
   const asked = []
@@ -1121,19 +1130,22 @@ test('changes-shown fails a modified item drawn without what changed, and passes
     async measure(call, ids) {
       if (call !== 'changedValues') return undefined
       asked.push(ids)
-      return ids.map(id => ({id, drawn: id !== 'pinned', shown: shown.includes(id)}))
+      const through = {folded: ['test'], banded: ['pk-fold:banded']}
+      return ids.map(id => ({id, drawn: id !== 'pinned', shown: shown.includes(id), ...(through[id] ? {through: through[id]} : {})}))
     },
     sleep: () => Promise.resolve(),
   })
   const [failing] = await runChecks(shownDriver([]), changes, {checks: ['changes-shown']})
   assert.equal(failing.status, 'fail')
-  assert.deepEqual(asked[0], ['test', 'pinned', 'timed'], 'only what a person reads changed')
+  assert.deepEqual(asked[0], ['test', 'pinned', 'timed', 'folded', 'banded'], 'only what a person reads changed')
   // The undrawn item is diff-changes' to report.
   assert.deepEqual(failing.details, [
     'The modified item "test" doesn\'t show what changed (timeout): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
     'The modified item "timed" doesn\'t show what changed (metrics): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
+    // A fold standing for it alone is it, drawn: its change is the fold's to show.
+    'The modified item "banded" doesn\'t show what changed (version): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
   ])
-  const [passing] = await runChecks(shownDriver(['test', 'timed']), changes, {checks: ['changes-shown']})
+  const [passing] = await runChecks(shownDriver(['test', 'timed', 'banded']), changes, {checks: ['changes-shown']})
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
   assert.equal(skipped.status, 'skip')

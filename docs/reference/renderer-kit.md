@@ -1011,8 +1011,8 @@ cutChange(before: string, after: string, limit: number): [string, string]
 A changed value's two sides in at most `limit` characters each, cut as `cutAtBreak` cuts them. When what they share
 at their start would push where they differ out of sight, both start at the word they first differ in, after an
 ellipsis: `create-issue max 1, only bug, documentation` and the same with `, priority` read `…documentation` and
-`…documentation, priority`. Where a word longer than the room still hides the difference, each is an excerpt around
-it instead.
+`…documentation, priority`. Where that still hides the difference (a word longer than the room), each is an excerpt
+around it instead.
 
 ### `cutText`
 
@@ -2930,8 +2930,8 @@ relationshipFieldLines(model: Pick<ComparisonModel<Extraction>, "entities" | "en
 
 Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
 (`relationshipLines`, or `pick`'s lines), its key led by the card it comes from (`← checkout version`) and marked as
-the relationship's (`FieldLine.of`). A relationship whose ends changed is drawn as its old and new routes instead,
-and one into a card the model doesn't draw has none.
+the relationship's (`FieldLine.of`). A relationship whose ends moved to other rows is drawn as its old and new routes
+instead (an end renamed within its row hasn't moved), and one into a card the model doesn't draw has none.
 
 ### `relationshipLines`
 

@@ -87,6 +87,19 @@ test("a modified relationship's changes show on the card it points to, a label r
   const lines = relationshipFieldLines(model)
   assert.deepEqual([...lines.keys()], ['ledger'], 'a relationship whose ends changed is drawn as its routes instead')
   assert.deepEqual(lines.get('ledger'), [{key: '← checkout version', before: '2.3.1', after: '2.4.0', of: ['checkout->ledger']}])
+  // An end renamed within its row (a declared rename) hasn't moved: the change is still a line.
+  const renamed = {...row, id: 'renamed', before: {...row.before, to: 'ledger-old'}}
+  const renaming = {
+    ...model,
+    relationships: [renamed],
+    entityRow: {...model.entityRow, before: new Map([...model.entityRow.before, ['ledger-old', 'ledger']])},
+  }
+  assert.deepEqual(
+    relationshipFieldLines(renaming)
+      .get('ledger')
+      ?.map(line => line.of),
+    [['renamed']],
+  )
 })
 
 test("a relationship's change that the card's detail already shows marks the detail rather than repeating it", () => {
@@ -120,4 +133,16 @@ test('lists that read alike show as JSON, and a relationship data field named li
   const relationship = data => ({id: 'r', kind: 'calls', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({kind: 'sync'}), after: relationship({kind: 'async'})}
   assert.deepEqual(relationshipLines(row), [{key: 'data.kind', before: 'sync', after: 'async'}])
+})
+
+test('a cut keeps where two values differ in sight, and list members cut alike are cut apart', () => {
+  const long = 'a'.repeat(48)
+  const [was, now] = cutChange(long, `${long}b`, 48)
+  assert.ok(now.includes('b'), `${was} / ${now}`)
+  const [, appended] = cutChange('include, ', `include, ${'x'.repeat(60)}`, 48)
+  assert.match(appended, /x/u)
+  const name = 'a'.repeat(60)
+  const markup = plain(html(createElement(ValueChange, {before: [`${name}1`], after: [`${name}2`], variant: 'text'})))
+  assert.match(markup, /1/u)
+  assert.match(markup, /2/u)
 })

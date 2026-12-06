@@ -53,21 +53,29 @@ function aliasesOf(element: Element): string[] {
  * what changed: a visible part of its own (not of an item drawn inside it, unless that item is itself marked, as a
  * member its list gained or lost), or the element itself, marked `data-projections-changed-value` with no IDs, or a
  * `<del>` or `<ins>`, with visible text; or a visible part anywhere whose mark names it (`changedValueOf`), which shows
- * only the items it names.
+ * only the items it names. An item drawn only in a card presenting it alone, not with its own ID, lists the cards'
+ * IDs (`through`): a card that is another item (a dependency folded into its dependent) isn't the item drawn.
  */
-export function changedValues(ids: readonly string[]): {id: string; drawn: boolean; shown: boolean}[] {
+export function changedValues(ids: readonly string[]): {id: string; drawn: boolean; shown: boolean; through?: string[]}[] {
   const wanted = new Set(ids)
   const drawn = new Set<string>(),
-    shown = new Set<string>()
+    shown = new Set<string>(),
+    itself = new Set<string>(),
+    through = new Map<string, string[]>()
   for (const unit of document.querySelectorAll('[data-entity-id]')) {
     // A bare mark, with no text of its own (a dot, a circle whose name is drawn apart), has no room for values.
     if (!visible(unit) || unit.textContent.trim() === '') continue
     const aliases = aliasesOf(unit)
     const presents = [unit.getAttribute('data-entity-id') ?? '', ...(aliases.length === 1 ? aliases : [])].filter(id => wanted.has(id))
     if (!presents.length) continue
-    for (const id of presents) drawn.add(id)
+    const own = unit.getAttribute('data-entity-id') ?? ''
+    for (const id of presents) {
+      drawn.add(id)
+      if (id === own) itself.add(id)
+      else through.set(id, [...(through.get(id) ?? []), own])
+    }
     // Its own parts, itself included, that show its change: a mark naming other items shows theirs instead.
-    const own = [unit, ...unit.querySelectorAll(changedParts)].some(
+    const showsOwn = [unit, ...unit.querySelectorAll(changedParts)].some(
       part =>
         part.matches(changedParts) &&
         names(part, unit) &&
@@ -76,12 +84,17 @@ export function changedValues(ids: readonly string[]): {id: string; drawn: boole
         !hiddenWithin(part, unit) &&
         shows(part),
     )
-    if (own) for (const id of presents) shown.add(id)
+    if (showsOwn) for (const id of presents) shown.add(id)
   }
   // Parts that name the items whose change they show, wherever they are drawn.
   for (const part of document.querySelectorAll(`[${changedValueAttribute}]:not([${changedValueAttribute}=""])`)) {
     if (!visible(part) || hiddenWithin(part, document.body) || !shows(part)) continue
     for (const id of idsOf(part.getAttribute(changedValueAttribute))) shown.add(id)
   }
-  return ids.map(id => ({id, drawn: drawn.has(id), shown: shown.has(id)}))
+  return ids.map(id => ({
+    id,
+    drawn: drawn.has(id),
+    shown: shown.has(id),
+    ...(drawn.has(id) && !itself.has(id) ? {through: through.get(id) ?? []} : {}),
+  }))
 }

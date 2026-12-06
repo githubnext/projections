@@ -73,6 +73,85 @@ pub(super) fn factory_contexts(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// What the design-time factories in a C# file need to create their context, in order of preference: extraction
+/// creates the context through one and reads its model, but never provides it a connection string.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Connection {
+    /// SQLite, which needs no database server (an in-memory `Data Source=:memory:` database, or a file).
+    Local,
+    /// No connection string read from configuration, the environment or its arguments (one in the code, say).
+    Unread,
+    /// A connection string read from outside, which extraction doesn't provide: where from, when the code names it.
+    Read(Option<String>),
+    /// EF Core's in-memory or Cosmos DB provider, which has no relational model to read.
+    NonRelational,
+}
+
+impl Connection {
+    /// Its preference: the lower the better.
+    pub(super) fn rank(&self) -> u8 {
+        match self {
+            Self::Local => 0,
+            Self::Unread => 1,
+            Self::Read(_) => 2,
+            Self::NonRelational => 3,
+        }
+    }
+}
+
+/// What the design-time factories in C# `text` need to create their context: SQLite is local even when it reads a
+/// connection string first (and falls back to `Data Source=:memory:`, say); otherwise reading a connection string, an
+/// environment variable, configuration or the factory's arguments is reading one from outside.
+pub(super) fn factory_connection(text: &str) -> Connection {
+    static LOCAL: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"\bUseSqlite\s*[<(]").expect("valid pattern"));
+    static READS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"ConnectionString|\bGetEnvironmentVariable\b|\bIConfiguration\b|\bConfigurationBuilder\b|\bargs\s*\[")
+            .expect("valid pattern")
+    });
+    let source = code(text);
+    static NON_RELATIONAL: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:UseInMemoryDatabase|UseCosmos)\s*[<(]").expect("valid pattern"));
+    if LOCAL.is_match(&source) {
+        return Connection::Local;
+    }
+    if NON_RELATIONAL.is_match(&source) {
+        return Connection::NonRelational;
+    }
+    if !READS.is_match(&source) && !NAMED.is_match(text) {
+        return Connection::Unread;
+    }
+    Connection::Read(read_from(text, &source))
+}
+
+/// A connection string the code reads by name: `GetConnectionString("Orders")`,
+/// `GetEnvironmentVariable("ORDERS_DB")` or `configuration["ConnectionStrings:Orders"]`.
+static NAMED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r#"\b(GetConnectionString|GetEnvironmentVariable)\s*\(\s*"([^"]+)"\s*\)|\[\s*"(ConnectionStrings:[^"]+)"\s*\]"#)
+        .expect("valid pattern")
+});
+
+/// Where the code reads its connection string from, in words: a configuration key it names (`ConnectionStrings:Orders`,
+/// which `ConnectionStrings__Orders` sets from the environment), an environment variable, or the member it reads.
+fn read_from(text: &str, source: &str) -> Option<String> {
+    static MEMBER: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:\w+\??\.)+ConnectionString\b").expect("valid pattern"));
+    if let Some(captures) = NAMED.captures(text) {
+        return Some(
+            match (captures.get(1).map(|call| call.as_str()), captures.get(2), captures.get(3)) {
+                (Some("GetEnvironmentVariable"), Some(name), _) => format!("the environment variable {}", name.as_str()),
+                (_, Some(name), _) => {
+                    let key = format!("ConnectionStrings:{}", name.as_str());
+                    format!("the configuration key {key} ({})", key.replace(':', "__"))
+                }
+                (_, _, Some(key)) => format!("the configuration key {} ({})", key.as_str(), key.as_str().replace(':', "__")),
+                _ => return None,
+            },
+        );
+    }
+    MEMBER.find(source).map(|member| member.as_str().replace(char::is_whitespace, ""))
+}
+
 /// C# `text` with its comments and string and character literals (regular, verbatim, interpolated and raw) blanked,
 /// so only declarations are left to match.
 fn code(text: &str) -> String {
@@ -224,5 +303,28 @@ mod tests {
             factory_contexts("internal sealed class F : Base,\n    IDesignTimeDbContextFactory<global::A.ShopDb> {}"),
             ["ShopDb"]
         );
+    }
+
+    #[test]
+    fn a_factory_is_classified_by_the_connection_string_it_needs() {
+        use super::{Connection, factory_connection};
+        let read = |from: &str| Connection::Read(Some(from.to_owned()));
+        assert_eq!(
+            factory_connection("o.UseNpgsql(Environment.GetEnvironmentVariable(\"ORDERS_DB\"));"),
+            read("the environment variable ORDERS_DB")
+        );
+        assert_eq!(
+            factory_connection("o.UseSqlServer(configuration[\"ConnectionStrings:Orders\"]);"),
+            read("the configuration key ConnectionStrings:Orders (ConnectionStrings__Orders)")
+        );
+        assert_eq!(factory_connection("o.UseNpgsql(args[0]);"), Connection::Read(None));
+        // A provider mentioned only in a comment or a string isn't the one it uses.
+        assert_eq!(
+            factory_connection("// o.UseSqlite(\"Data Source=:memory:\");\no.UseNpgsql(args[0]);"),
+            Connection::Read(None)
+        );
+        assert_eq!(factory_connection("o.UseSqlite(\"Data Source=:memory:\");"), Connection::Local);
+        // EF Core's in-memory provider has no relational model to read.
+        assert_eq!(factory_connection("o.UseInMemoryDatabase(\"Orders\");"), Connection::NonRelational);
     }
 }

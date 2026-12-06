@@ -3,6 +3,7 @@
 //! `efcore-schema` once per project `dotnet ef` would start a `DbContext` from (see [`efcore_project`]). Each sets
 //! `inputs.project` to it, rather than proposing the template's placeholder project, which no repository has.
 
+use super::efcore::Connection;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
@@ -109,10 +110,12 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
     }
     // The contexts each chosen project extracts, and those it extracts only as their class library.
     let mut chosen: Vec<(&str, &String, Vec<String>, Vec<String>)> = Vec::new();
+    // For each chosen project, the factories it creates a context through that read a connection string.
+    let mut connections: Vec<Vec<String>> = Vec::new();
     // The class library holding each chosen project's first context, whose model a change to it moves.
     let mut libraries: Vec<&String> = Vec::new();
     for (pattern, library, name) in contexts {
-        let (project, fallback) = efcore_project(library, &name, &factories, &projects, files);
+        let (project, fallback, factory) = efcore_project(library, &name, &factories, &projects, files);
         let Some(project) = files.iter().find(|candidate| candidate.as_str() == project) else {
             continue;
         };
@@ -121,9 +124,25 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
             None => {
                 chosen.push((pattern, project, Vec::new(), Vec::new()));
                 libraries.push(library);
+                connections.push(Vec::new());
                 chosen.len() - 1
             }
         };
+        let message = match factory {
+            Some((file, Connection::Read(from))) => Some(format!(
+                "{file} creates {name} with a connection string it reads from {}, which extraction doesn't set: list the environment variable that sets it in execution.environment, or add an IDesignTimeDbContextFactory<{name}> that uses SQLite",
+                from.as_deref().unwrap_or("its configuration, the environment or its arguments")
+            )),
+            Some((file, Connection::NonRelational)) => Some(format!(
+                "{file} creates {name} with EF Core's in-memory or Cosmos DB provider, which has no relational model to read: add an IDesignTimeDbContextFactory<{name}> that uses a relational provider such as SQLite"
+            )),
+            _ => None,
+        };
+        if let Some(message) = message
+            && !connections[index].contains(&message)
+        {
+            connections[index].push(message);
+        }
         let (_, _, names, fallen) = &mut chosen[index];
         if fallback {
             fallen.push(name.clone());
@@ -132,7 +151,9 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
     }
     let projects: Vec<(&str, &String)> = chosen.iter().map(|(pattern, project, _, _)| (*pattern, *project)).collect();
     let mut found = super::per_file(descriptor, "project", &projects, authored);
-    for ((candidate, (_, project, names, fallen)), library) in found.iter_mut().zip(&chosen).zip(&libraries) {
+    for (((candidate, (_, project, names, fallen)), library), connections) in
+        found.iter_mut().zip(&chosen).zip(&libraries).zip(&connections)
+    {
         // A sweep's pre-signal counts the changes to the library, where the model is, not the startup project.
         candidate["basis"]["project"] = json!(library.rsplit_once('/').map_or("", |(directory, _)| directory));
         let mut needs = Vec::new();
@@ -148,6 +169,11 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
                 names.join(", ")
             )}));
         }
+        needs.extend(
+            connections
+                .iter()
+                .map(|message| json!({"kind": "configuration", "message": message})),
+        );
         if !needs.is_empty() {
             candidate["needs"] = json!(needs);
         }
@@ -160,37 +186,48 @@ fn efcore_candidates(root: &Path, descriptor: &Value, matched: &[(&str, &String)
 /// or one that references it (`dotnet ef` creates the context through it first, without starting anything); else the
 /// startup project, an executable that references `library`, directly or through other projects, nearest first
 /// (`library` itself when it is one); else `library`, which has neither the runtime dependencies nor the host a
-/// context's options come from.
+/// context's options come from. Of several factories, the one that needs no database server wins (SQLite), then one
+/// that reads no connection string, which extraction never provides, then one that does, and last one whose provider
+/// has no relational model (in-memory or Cosmos DB); then the nearest
+/// to `library`, and only then the first by path. The factory chosen comes with its file and what it needs.
 fn efcore_project<'a>(
     library: &'a str,
     name: &str,
-    factories: &[(String, &'a str)],
+    factories: &'a [(String, &'a str, Connection)],
     projects: &Projects<'a>,
     files: &'a [String],
-) -> (&'a str, bool) {
-    let dependents: BTreeSet<&'a str> = projects.levels(library).into_iter().flatten().collect();
+) -> (&'a str, bool, Option<(&'a str, &'a Connection)>) {
+    let levels = projects.levels(library);
     let factory = factories
         .iter()
-        .filter(|(created, _)| created == name)
-        .filter_map(|(_, file)| project_above(file, files).map(String::as_str))
-        .filter(|project| !harness(project) && dependents.contains(project))
-        .min();
-    match factory.or_else(|| projects.startup(library)) {
-        Some(project) => (project, false),
-        None => (library, true),
+        .filter(|(created, _, _)| created == name)
+        .filter_map(|(_, file, connection)| {
+            let project = project_above(file, files)?.as_str();
+            let distance = levels.iter().position(|level| level.contains(&project))?;
+            (!harness(project)).then_some((connection.rank(), distance, project, *file, connection))
+        })
+        .min_by(|a, b| (a.0, a.1, a.2, a.3).cmp(&(b.0, b.1, b.2, b.3)));
+    if let Some((_, _, project, file, connection)) = factory {
+        return (project, false, Some((file, connection)));
+    }
+    match projects.startup(library) {
+        Some(project) => (project, false, None),
+        None => (library, true, None),
     }
 }
 
-/// Each design-time factory among the C# `files` of the project at `project_root`: the context it creates, and its file.
-fn factories<'a>(project_root: &Path, files: &'a [String]) -> Vec<(String, &'a str)> {
+/// Each design-time factory among the C# `files` of the project at `project_root`: the context it creates, its file,
+/// and what it needs to create it.
+fn factories<'a>(project_root: &Path, files: &'a [String]) -> Vec<(String, &'a str, Connection)> {
     files
         .iter()
         .filter(|file| file.ends_with(".cs"))
         .filter_map(|file| Some((read(&project_root.join(file.as_str()))?, file)))
         .flat_map(|(text, file)| {
+            let connection = super::efcore::factory_connection(&text);
             super::efcore::factory_contexts(&text)
                 .into_iter()
-                .map(move |name| (name, file.as_str()))
+                .map(move |name| (name, file.as_str(), connection.clone()))
         })
         .collect()
 }
@@ -596,5 +633,132 @@ mod tests {
             projects(&propose(&[library, context, audit, api, services, migrations, factory])),
             ["src/Migrations/Migrations.csproj", "src/Api/Api.csproj"]
         );
+    }
+
+    #[test]
+    fn efcore_schema_prefers_the_design_time_factory_that_needs_no_database_server() {
+        let library = ("src/Data/Data.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        let context = (
+            "src/Data/ShopDb.cs",
+            "public class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options) {}",
+        );
+        // One migrations project per provider, each referencing the library and holding a factory for its context.
+        let migrations = |provider: &'static str| {
+            (
+                Box::leak(format!("util/{provider}Migrations/{provider}Migrations.csproj").into_boxed_str()) as &str,
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"../../src/Data/Data.csproj\" /></ItemGroup></Project>",
+            )
+        };
+        let factory = |provider: &'static str, body: &'static str| {
+            (
+                Box::leak(format!("util/{provider}Migrations/Factories.cs").into_boxed_str()) as &str,
+                Box::leak(
+                    format!("public class ShopDbFactory : IDesignTimeDbContextFactory<ShopDb>\n{{\n    public ShopDb CreateDbContext(string[] args)\n    {{\n{body}\n    }}\n}}\n")
+                        .into_boxed_str(),
+                ) as &str,
+            )
+        };
+        // Throws without a connection string, which extraction never provides.
+        let mysql = factory(
+            "MySql",
+            "        var connection = settings.MySql.ConnectionString ?? throw new Exception(\"No MySql connection string found.\");\n        return new(new DbContextOptionsBuilder<ShopDb>().UseMySql(connection).Options);",
+        );
+        let postgres = factory(
+            "Postgres",
+            "        var configuration = new ConfigurationBuilder().AddEnvironmentVariables().Build();\n        return new(new DbContextOptionsBuilder<ShopDb>().UseNpgsql(configuration.GetConnectionString(\"Postgres\")).Options);",
+        );
+        // Reads one too, but falls back to an in-memory database.
+        let sqlite = factory(
+            "Sqlite",
+            "        var connection = settings.Sqlite?.ConnectionString ?? \"Data Source=:memory:\";\n        return new(new DbContextOptionsBuilder<ShopDb>().UseSqlite(connection).Options);",
+        );
+        // Names its server in the code: reading the model never connects to it.
+        let sqlserver = factory(
+            "SqlServer",
+            "        return new(new DbContextOptionsBuilder<ShopDb>().UseSqlServer(\"Server=(localdb)\\\\mssqllocaldb\").Options);",
+        );
+        let propose = |entries: &[(&str, &str)]| {
+            let (root, files) = repository(entries);
+            let contexts: Vec<_> = files
+                .iter()
+                .filter(|file| file.ends_with("Db.cs"))
+                .map(|file| ("**/*.cs", file))
+                .collect();
+            let found = candidates(root.path(), &descriptor("efcore-schema"), &contexts, &files, &[]).unwrap();
+            assert_eq!(found.len(), 1, "{found:?}");
+            found[0].clone()
+        };
+        let all = [
+            library,
+            context,
+            migrations("MySql"),
+            mysql,
+            migrations("Postgres"),
+            postgres,
+            migrations("Sqlite"),
+            sqlite,
+            migrations("SqlServer"),
+            sqlserver,
+        ];
+        // SQLite, though it comes last of the four by path.
+        let found = propose(&all);
+        assert_eq!(
+            found["definition"]["inputs"]["project"],
+            "util/SqliteMigrations/SqliteMigrations.csproj"
+        );
+        assert!(found.get("needs").is_none(), "{found}");
+        // Without it, the factory that reads no connection string.
+        let found = propose(&[all[0], all[1], all[2], all[3], all[4], all[5], all[8], all[9]]);
+        assert_eq!(
+            found["definition"]["inputs"]["project"],
+            "util/SqlServerMigrations/SqlServerMigrations.csproj"
+        );
+        assert!(found.get("needs").is_none(), "{found}");
+        // Without either, it is proposed with a need naming the connection string its factory reads.
+        let found = propose(&[all[0], all[1], all[4], all[5]]);
+        assert_eq!(
+            found["definition"]["inputs"]["project"],
+            "util/PostgresMigrations/PostgresMigrations.csproj"
+        );
+        assert_eq!(
+            found["needs"],
+            json!([{"kind": "configuration", "message": "util/PostgresMigrations/Factories.cs creates ShopDb with a connection string it reads from the configuration key ConnectionStrings:Postgres (ConnectionStrings__Postgres), which extraction doesn't set: list the environment variable that sets it in execution.environment, or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite"}])
+        );
+        let found = propose(&[all[0], all[1], all[2], all[3]]);
+        let message = found["needs"][0]["message"].as_str().unwrap();
+        assert!(message.contains("reads from settings.MySql.ConnectionString"), "{message}");
+        // EF Core's in-memory provider has no relational model, so even a factory reading a connection string wins.
+        let in_memory = factory(
+            "InMemory",
+            "        return new(new DbContextOptionsBuilder<ShopDb>().UseInMemoryDatabase(\"Shop\").Options);",
+        );
+        let found = propose(&[all[0], all[1], all[2], all[3], migrations("InMemory"), in_memory]);
+        assert_eq!(
+            found["definition"]["inputs"]["project"],
+            "util/MySqlMigrations/MySqlMigrations.csproj"
+        );
+        let found = propose(&[all[0], all[1], migrations("InMemory"), in_memory]);
+        let message = found["needs"][0]["message"].as_str().unwrap();
+        assert!(message.contains("no relational model"), "{message}");
+        // Among factories that need the same, the one nearest the library: one referencing it directly wins over one
+        // referencing it through another project, whatever their paths.
+        let indirect = (
+            "a/Indirect/Indirect.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"../../util/MySqlMigrations/MySqlMigrations.csproj\" /></ItemGroup></Project>",
+        );
+        let indirect_factory = (
+            "a/Indirect/Factories.cs",
+            "public class ShopDbFactory : IDesignTimeDbContextFactory<ShopDb> { public ShopDb CreateDbContext(string[] args) => new(Options()); }",
+        );
+        let direct = (
+            "b/Direct/Direct.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"../../src/Data/Data.csproj\" /></ItemGroup></Project>",
+        );
+        let direct_factory = (
+            "b/Direct/Factories.cs",
+            "public class ShopDbFactory : IDesignTimeDbContextFactory<ShopDb> { public ShopDb CreateDbContext(string[] args) => new(Options()); }",
+        );
+        let found = propose(&[all[0], all[1], all[2], all[3], indirect, indirect_factory, direct, direct_factory]);
+        assert_eq!(found["definition"]["inputs"]["project"], "b/Direct/Direct.csproj");
     }
 }

@@ -1,5 +1,0 @@
----
-section: fixes
----
-
-- **`doctor` and `explore` say when a program a built-in extractor runs isn't installed** (#PR). A `terraform-infrastructure` definition that plans `inputs.directory` with no `terraform` on `PATH` passed `projections doctor` ("Nothing required is missing"), `explore` listed no need for it, and every trusted extraction then failed with "Could not start terraform". Each built-in extractor that runs a program now declares it, for the inputs it is given: Terraform (or `inputs.terraformPath`), the Azure CLI, Cargo, Go, Swift, Python for Django, a SCIP indexer, Helm and kustomize, Node.js for the TypeScript compiler extractors, and the JDK's `javac` (under a granted `JAVA_HOME`, else on `PATH`). `doctor` fails a projection whose extractor's program is missing, saying once which program and how to install it, and `explore` lists it among a proposal's install needs. A definition that reads a pre-exported file, such as `planJsonPath`, runs nothing and needs nothing. The .NET extractors' `dotnet` and SDK were already checked.

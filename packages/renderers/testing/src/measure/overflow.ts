@@ -30,7 +30,8 @@ export function horizontalOverflow(): OverflowMeasurement {
  * more content than fits on it, for example a row collapsed to a
  * zero-height track or text pushed past a fixed box. Scroll containers, text
  * truncated with an ellipsis or a line clamp, and visually hidden content
- * (`sr-only`) are deliberate and don't count. Text cut or spilling out of its
+ * (`sr-only`) are deliberate and don't count, but text in a box less than half
+ * its height (an ellipsis box with no line height) is hidden, not truncated. Text cut or spilling out of its
  * box (`cutText`) is reported too.
  */
 export function clippedContent(root: Element = document.body): string[] {
@@ -43,6 +44,17 @@ export function clippedContent(root: Element = document.body): string[] {
     const inset = style.clipPath.startsWith('inset(')
     const cuts = (overflow: string) => inset || overflow === 'hidden' || overflow === 'clip'
     const truncated = style.textOverflow === 'ellipsis' || (style.getPropertyValue('-webkit-line-clamp') || 'none') !== 'none'
+    // An ellipsis cuts a line short; a box less than half as tall as its text (its font size, in its own coordinates, so
+    // a rotated heading reads as drawn) hides the text instead.
+    const size = Number.parseFloat(style.fontSize)
+    if (truncated && cuts(style.overflowY) && element.textContent.trim() !== '' && element.clientHeight * 2 < size) {
+      // Whatever else was said of its glyphs, they are hidden whole.
+      const said = found.findIndex(text => text.startsWith(describe(element)))
+      const words = `${describe(element)} hides its text "${element.textContent.trim().slice(0, 40)}": it shows ${element.clientWidth}×${element.clientHeight}px for text ${Math.round(size)}px tall`
+      if (said >= 0) found[said] = words
+      else found.push(words)
+      continue
+    }
     const vertical = cuts(style.overflowY) && !truncated && element.scrollHeight > element.clientHeight + 1
     const horizontal = cuts(style.overflowX) && !truncated && element.scrollWidth > element.clientWidth + 1
     if (!vertical && !horizontal) continue

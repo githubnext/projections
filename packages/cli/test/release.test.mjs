@@ -196,6 +196,20 @@ test("only a stable release that is its major version's newest moves the major v
   for (const step of job.steps) if (step.uses) assertLocked('move-major-tag.yml', step.uses)
 })
 
+test('no release step takes the whole plan through its environment', async () => {
+  // The plan carries the release notes twice; long notes put one variable over Linux's 128 KiB limit, and bash
+  // can't start (v0.3.4). Steps read the fields they need through expressions instead.
+  for (const file of ['release-proof.yml', 'publish-npm.yml', 'move-major-tag.yml']) {
+    for (const [name, job] of Object.entries((await workflow(file)).jobs)) {
+      for (const step of job.steps ?? []) {
+        for (const value of Object.values(step.env ?? {})) {
+          assert.doesNotMatch(String(value), /^\$\{\{\s*inputs\.plan\s*\}\}$/u, `${file} ${name}: pass fields of the plan, not the plan`)
+        }
+      }
+    }
+  }
+})
+
 test('every release attaches the package tarball, proved with the release CLI in a scaffolded renderer and without React', async () => {
   const {steps, permissions} = (await workflow('release-proof.yml')).jobs.package
   assert.deepEqual(permissions, {contents: 'read'})
@@ -204,7 +218,9 @@ test('every release attaches the package tarball, proved with the release CLI in
     steps.some(step => step.with?.name === 'artifacts-build-local-x86_64-unknown-linux-musl'),
     'the release Linux executable',
   )
-  assert.match(run('Check the version'), /announcement_tag/u)
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
   assert.match(run('Build and pack the package'), /node packages\/sdk\/scripts\/release-asset\.mjs release\n/u)
   const proof = 'Prove the tarball in a scaffolded renderer and a renderer without React'
   const prove = run(proof)

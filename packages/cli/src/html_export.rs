@@ -68,13 +68,27 @@ fn text_asset(name: &str) -> Result<String> {
     String::from_utf8(asset(name)?).with_context(|| format!("The Inspector's {name} isn't UTF-8"))
 }
 
-/// The custom renderer's document the page draws with, and why it doesn't when it is withheld.
-fn custom_renderer(request: &Request) -> Result<(Option<String>, Option<String>)> {
+/// A custom renderer the page draws with: its document, and the license notices its build wrote beside it.
+struct Custom {
+    html: String,
+    notices: Option<Vec<u8>>,
+}
+
+/// The custom renderer the page draws with, and why it doesn't when it is withheld.
+fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Option<String>)> {
     let Some(bundle) = document_renderer::bundle(&request.document) else {
         return Ok((None, None));
     };
-    let html = if let Some(directory) = &request.renderer_bundle {
-        std::fs::read(directory.join("index.html")).with_context(|| format!("Cannot read {}", directory.join("index.html").display()))?
+    let (html, notices) = if let Some(directory) = &request.renderer_bundle {
+        let notices = directory.join("THIRD_PARTY_NOTICES.txt");
+        let notices = std::fs::symlink_metadata(&notices)
+            .is_ok_and(|metadata| metadata.is_file())
+            .then(|| std::fs::read(&notices))
+            .transpose()
+            .with_context(|| format!("Cannot read {}", notices.display()))?;
+        let html = std::fs::read(directory.join("index.html"))
+            .with_context(|| format!("Cannot read {}", directory.join("index.html").display()))?;
+        (html, notices)
     } else {
         let revision = request
             .definition_revision
@@ -89,14 +103,38 @@ fn custom_renderer(request: &Request) -> Result<(Option<String>, Option<String>)
                 Some(format!("{withheld}; the page uses the built-in renderer for its schema instead")),
             ));
         }
-        Runner::new(request.repo.clone(), request.trust).renderer_file(
-            document_renderer::projection(&request.document),
-            &found.revision,
-            "index.html",
-        )?
+        let runner = Runner::new(request.repo.clone(), request.trust);
+        let id = document_renderer::projection(&request.document);
+        (
+            runner.renderer_file(id, &found.revision, "index.html")?,
+            runner.renderer_notices(id, &found.revision)?,
+        )
     };
     let html = String::from_utf8(html).with_context(|| format!("The custom renderer {bundle} isn't UTF-8"))?;
-    Ok((Some(html), None))
+    Ok((Some(Custom { html, notices }), None))
+}
+
+/// The licenses of everything the page bundles: Projections' own (MIT), the Inspector build's third-party notices
+/// (the page script, the Engine, the fonts and the built-in renderers), and a custom renderer's, when its build wrote
+/// them.
+fn notices(custom: Option<&[u8]>) -> Result<String> {
+    let mut text = format!("{LICENSE}\n{}", text_asset("THIRD_PARTY_NOTICES.txt")?);
+    if let Some(custom) = custom {
+        text.push_str("\n\n===== The custom renderer's own notices =====\n\n");
+        text.push_str(&String::from_utf8_lossy(custom));
+    }
+    Ok(text)
+}
+
+const LICENSE: &str = include_str!("../../../LICENSE");
+
+/// The comment that opens the page: what it bundles under which licenses, and where their notices are.
+fn license_comment() -> String {
+    format!(
+        "<!--\nMade with Projections {}. This page bundles Projections, under the MIT license below, and third-party code\nunder its own licenses. The element #projections-notices holds every license and notice, gzipped in base64\n(`base64 -d | gunzip` reads it).\n\n{}-->",
+        crate::VERSION,
+        LICENSE.replace("--", "- -")
+    )
 }
 
 /// The built-in renderers the page offers: the Inspector build's catalog, narrowed to the renderers that can draw the
@@ -259,6 +297,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     );
     let (custom, withheld) = custom_renderer(request)?;
     let (catalog, documents) = builtin_renderers(&request.document, custom.is_some())?;
+    let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
@@ -271,7 +310,7 @@ pub fn export(request: &Request) -> Result<Exported> {
         "renderers": {"catalog": catalog, "documents": documents},
     });
     if let Some(custom) = custom {
-        data["custom"] = json!(packed(custom.as_bytes())?);
+        data["custom"] = json!(packed(custom.html.as_bytes())?);
     }
     let data = script_json(&data)?;
     let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
@@ -280,6 +319,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     let nonce = hex(&Sha256::new().chain_update(&data).chain_update(&script).finalize()[..16]);
     let html = format!(
         r#"<!doctype html>
+{comment}
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -294,10 +334,12 @@ html, body {{ margin: 0; min-height: 100%; }}
 <body>
 <div id="root"></div>
 <script type="application/json" id="projections-export">{data}</script>
+<script type="application/gzip" id="projections-notices">{notices}</script>
 <script type="module" nonce="{nonce}">{script}</script>
 </body>
 </html>
 "#,
+        comment = license_comment(),
         policy = policy(&nonce),
         version = html_text(crate::VERSION),
         title = html_text(&title(&request.document)),

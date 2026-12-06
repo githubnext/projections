@@ -46,6 +46,12 @@ renderer draws about 8 MB, and a large document adds a fraction of its JSON.
 Past 32 MB the CLI still writes the file, with a warning that a browser may be
 slow to open it.
 
+The file also carries the licenses of everything it bundles: a comment at its
+top says what it bundles and holds Projections' MIT license, and the
+`#projections-notices` element holds every license and third-party notice (those
+`projections licenses` prints for the page's parts, and a custom renderer's own
+`THIRD_PARTY_NOTICES.txt`), gzipped in base64.
+
 **Isolation.** The page carries a content security policy that admits only its
 own scripts and allows no connections: nothing is fetched, from the network or
 from disk. Each renderer runs in a `sandbox="allow-scripts"` frame with an

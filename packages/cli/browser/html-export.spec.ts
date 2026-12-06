@@ -4,6 +4,7 @@ import {test, expect, type Request} from '@playwright/test'
 import {execFileSync, spawnSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
+import {gunzipSync} from 'node:zlib'
 import {join, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
@@ -62,6 +63,10 @@ test('an exported comparison opens from disk with no network, and hovers, select
   expect(stderr).toContain(`Wrote ${page} (`)
   const html = readFileSync(page, 'utf8')
   expect(html).toContain('<title>Dependencies · Comparison</title>')
+  // It carries the licenses of everything it bundles: Projections' own in the open, the rest gzipped beside it.
+  expect(html).toMatch(/^<!doctype html>\n<!--\nMade with Projections [^\n]*\n[\s\S]*MIT License[\s\S]*?-->/u)
+  const notices = /<script type="application\/gzip" id="projections-notices">([^<]+)<\/script>/u.exec(html)?.[1]
+  expect(gunzipSync(Buffer.from(notices ?? '', 'base64')).toString('utf8')).toContain('===== react ')
   // Every request that isn't the file itself fails, so the page works only if it needs nothing else.
   const fetched: string[] = []
   const record = (request: Request) => {

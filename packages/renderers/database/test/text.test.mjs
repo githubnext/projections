@@ -8,6 +8,7 @@ import {
   segments,
   subsegments,
   textMetrics,
+  wrapCut,
   wrapText,
 } from '../node_modules/.cache/test/text.js'
 import {cardHeight, rowGeometry} from '../node_modules/.cache/test/geometry.js'
@@ -27,18 +28,27 @@ test('names break after separators first, then at case and digit changes, and re
   }
 })
 
-test('wrapping fills lines greedily at break points, and breaks a piece longer than a line between characters', () => {
+test('wrapping fills lines greedily at break points, and cuts a word longer than a line with an ellipsis', () => {
   assert.deepEqual(wrapText('OrderStatus', 200, mono), ['OrderStatus'])
   assert.deepEqual(wrapText('loan_member_due', 64, mono), ['loan_', 'member_', 'due'])
   assert.deepEqual(wrapText('loan_member_due', 100, mono), ['loan_member_', 'due'])
-  assert.deepEqual(wrapText('Supercalifragilistic', 64, mono), ['Supercal', 'ifragili', 'stic'])
+  assert.deepEqual(wrapText('Supercalifragilistic', 64, mono), ['Superca…'])
+  // Never inside a word: a word wider than a line starts its own, cut, and the text ends there.
+  const name = 'display_name_representation_id'
+  assert.deepEqual(wrapText(name, 112, mono), ['display_name_', 'representatio…'])
+  assert.ok(wrapCut(name, wrapText(name, 112, mono)))
+  assert.ok(!wrapCut(name, wrapText(name, 128, mono)))
+  assert.deepEqual(wrapText(name, 128, mono), ['display_name_', 'representation_', 'id'])
   // A separator wins over a case change: `orderId, productId` breaks after the comma, not inside `productId`.
   assert.deepEqual(wrapText('orderId, productId', 128, mono), ['orderId, ', 'productId'])
   assert.deepEqual(wrapText('shippingAddressId', 96, mono), ['shipping', 'AddressId'])
   for (const room of [24, 40, 64, 100, 300]) {
-    const lines = wrapText('ExternalSettlementReferenceIdentifier_FromUpstream', room, mono)
-    assert.equal(lines.join(''), 'ExternalSettlementReferenceIdentifier_FromUpstream')
-    for (const line of lines) assert.ok(mono(line) <= room || line.length === 1, `${line} fits ${room}`)
+    const text = 'ExternalSettlementReferenceIdentifier_FromUpstream'
+    const lines = wrapText(text, room, mono)
+    // Whole, or its start up to a cut word.
+    if (wrapCut(text, lines)) assert.ok(text.startsWith(lines.join('').slice(0, -1)) && lines.at(-1).endsWith('…'), `${lines} at ${room}`)
+    else assert.equal(lines.join(''), text)
+    for (const line of lines) assert.ok(mono(line) <= room || line.length <= 2, `${line} fits ${room}`)
   }
 })
 

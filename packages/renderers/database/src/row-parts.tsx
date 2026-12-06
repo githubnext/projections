@@ -51,7 +51,8 @@ export function ChangeLines({
   return lines.map((line, index) => {
     const shown = line.after !== undefined && shows(line.after)
     const fits = oneLine(slots[index] ?? 0)
-    const value = (text: string | undefined) => (text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} />)
+    const value = (text: string | undefined) =>
+      text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} text={text} />
     return (
       <span key={line.key} className={`database-slot database-change-line${fits ? '' : ' wrapped'}`}>
         <span className="database-change-word">{line.word}</span>

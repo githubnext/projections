@@ -53,11 +53,12 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
 }
 
 /// The heap Node may grow the helper's to, in MiB, for a machine (or container) with `total` MiB of memory: three
-/// fifths of it, at most 8 GiB, so a large program (a monorepo's packages read together) has room, while the rest is
-/// left to the system and other extractions. None where that is no more than Node's own default (about 2 GiB on a
-/// 64-bit machine with enough memory), or the memory isn't known.
+/// tenths of it, at most 8 GiB, so a large program (a monorepo's packages read together) has room. A sweep runs two
+/// extractions at once by default, which together may then take three fifths, leaving the rest to the system. None
+/// where that is no more than Node's own default (about 2 GiB on a 64-bit machine with enough memory), or the memory
+/// isn't known.
 fn heap_mib(total: Option<u64>) -> Option<u64> {
-    let heap = (total? * 3 / 5).min(8 * 1024);
+    let heap = (total? * 3 / 10).min(8 * 1024);
     (heap > 2 * 1024).then_some(heap)
 }
 
@@ -235,8 +236,9 @@ mod tests {
         // No more than Node's own default: left to Node.
         assert_eq!(super::heap_mib(Some(2 * 1024)), None);
         assert_eq!(super::heap_mib(Some(3 * 1024)), None);
-        // A 7 GiB runner gives a program the 4 GiB a monorepo's packages read together needed.
-        assert_eq!(super::heap_mib(Some(7 * 1024)), Some(4300));
+        assert_eq!(super::heap_mib(Some(6 * 1024)), None);
+        // A 16 GiB machine gives each of a sweep's two extractions the 4 GiB a monorepo's packages read together needed.
+        assert_eq!(super::heap_mib(Some(16 * 1024)), Some(4915));
         assert_eq!(super::heap_mib(Some(64 * 1024)), Some(8 * 1024));
         assert!(super::total_memory_mib().is_none_or(|total| total > 0));
     }

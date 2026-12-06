@@ -1312,6 +1312,7 @@ test('a namespace that declares types alone is its exports, its imports through 
           'export interface Api { value: string }',
           'export namespace Shapes { export interface Left { a: string } export interface Right { a: string } }',
           'export function pick(shape: Shapes.Left): void {}',
+          'export { Shapes as Forms }',
           'export namespace Api { export type Options = number }',
         ].join('\n'),
       },
@@ -1328,7 +1329,8 @@ test('a namespace that declares types alone is its exports, its imports through 
   // Its members are a contract fact, so changing one is a contract change.
   assert.deepEqual(jsx.data?.contract, {declaration: 'module', term: 'namespace', visibility: 'public', native: {members}})
   // A namespace's exported member is the API's, named by its namespace, so naming another of the same shape is a change.
-  assert.ok(stringData(byLabel.get('pick'), 'signature').includes('Shapes.Left'), stringData(byLabel.get('pick'), 'signature'))
+  // Exported under two names, it is named by the first in name order, whichever the entry point gives first.
+  assert.ok(stringData(byLabel.get('pick'), 'signature').includes('Forms.Left'), stringData(byLabel.get('pick'), 'signature'))
   // A namespace with values is its value, as before.
   assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { "answer": 42 }')
   // A namespace merged with an interface is the interface, with its members.

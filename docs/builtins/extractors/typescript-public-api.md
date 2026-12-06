@@ -66,13 +66,14 @@ workspace with `--trust`, or map the package to its sources with
 `compilerOptions.paths`. The need stays listed while the types aren't committed,
 since explore can't tell which packages a prepare step builds.
 
-Node's heap may grow to three fifths of the machine's memory (on Linux, its
+Node's heap may grow to three tenths of the machine's memory (on Linux, its
 control group's limit), at most 8 GiB, where that is more than Node's own
 default, so a large program, such as a monorepo's packages read together, has
-room. If Node still runs out of memory checking the program, the error says so.
-Narrow the tsconfig to the package, set `inputs.entrypoints`, or give Node more
-memory: set `NODE_OPTIONS` to `--max-old-space-size=<MiB>` and list
-`NODE_OPTIONS` in `execution.environment`, which then decides the heap.
+room while a sweep's two extractions run at once. If Node still runs out of
+memory checking the program, the error says so. Narrow the tsconfig to the
+package, set `inputs.entrypoints`, or give Node more memory: set `NODE_OPTIONS`
+to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
+`execution.environment`, which then decides the heap.
 
 ## What it reads
 

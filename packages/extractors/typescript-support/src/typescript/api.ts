@@ -38,10 +38,14 @@ function exportedSymbols(project: Project, entries: Entry[]): {exported: Set<ts.
       if (typesOnlyNamespace(resolved)) namespaces.push([checker, resolved, symbol.name])
     }
   }
-  // After the entry points' own exports, which keep their own names.
+  // After the entry points' own exports, which keep their own names. A namespace exported under several names is
+  // named by the first in name order, and so are its members, whatever order the entry points export them in.
+  const byName = <T>(items: T[], name: (item: T) => string): T[] =>
+    items.toSorted((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0))
+  namespaces.splice(0, namespaces.length, ...byName(namespaces, ([, , name]) => name))
   for (let next = namespaces.shift(); next; next = namespaces.shift()) {
     const [checker, namespace, name] = next
-    for (const member of checker.getExportsOfModule(namespace)) {
+    for (const member of byName(checker.getExportsOfModule(namespace), item => item.name)) {
       const resolved = resolve(checker, member)
       if (!resolved || exported.has(resolved)) continue
       exported.add(resolved)

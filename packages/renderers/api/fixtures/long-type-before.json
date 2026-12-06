@@ -1,0 +1,31 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "entities": [
+    {
+      "id": "deploy",
+      "kind": "function",
+      "label": "deploy",
+      "data": {
+        "signature": "deploy(config: DeploymentConfig, options?: { dryRun?: boolean }): Promise<Deployment>"
+      }
+    },
+    {
+      "id": "Deployment",
+      "kind": "interface",
+      "label": "Deployment",
+      "data": {
+        "signature": "interface Deployment"
+      }
+    },
+    {
+      "id": "DeploymentConfig",
+      "kind": "type",
+      "label": "DeploymentConfig",
+      "data": {
+        "signature": "type DeploymentConfig = { name: string; region: \"us-east\" | \"us-west\" | \"eu-central\" | \"ap-southeast\"; replicas: number; image: { repository: string; tag: string; digest?: string; pullPolicy: \"Always\" | \"IfNotPresent\" | \"Never\" }; resources: { cpu: { request: string; limit?: string }; memory: { request: string; limit?: string }; gpu?: { count: number; kind: \"a100\" | \"h100\" | \"l4\" } }; environment: Record<string, string>; secrets: readonly { name: string; key: string; mountPath?: string }[]; ports: readonly { name: string; containerPort: number; protocol: \"TCP\" | \"UDP\"; public?: boolean }[]; healthCheck: { path: string; intervalSeconds: number; timeoutSeconds: number; failureThreshold: number; successThreshold?: number }; readinessCheck: { path: string; intervalSeconds: number; initialDelaySeconds?: number }; rollout: { strategy: \"rolling\" | \"blue-green\" | \"canary\"; maxSurge?: number | string; maxUnavailable?: number | string; canarySteps?: readonly { weight: number; pauseSeconds: number }[] }; autoscaling: { enabled: boolean; minReplicas: number; maxReplicas: number; targetCpuPercent?: number; targetMemoryPercent?: number; cooldownSeconds?: number }; logging: { level: \"debug\" | \"info\" | \"warn\" | \"error\"; format: \"json\" | \"text\"; sampleRate?: number; destinations: readonly (\"stdout\" | \"file\" | \"collector\")[] }; tracing: { enabled: boolean; endpoint?: string; sampleRatio: number; propagation: readonly (\"w3c\" | \"b3\" | \"jaeger\")[] }; metrics: { enabled: boolean; path: string; port: number; labels?: Record<string, string> }; network: { ingress?: { host: string; tls: boolean; annotations?: Record<string, string> }; egress?: { allow: readonly string[]; deny?: readonly string[] } }; volumes: readonly { name: string; size: string; storageClass?: string; accessMode: \"ReadWriteOnce\" | \"ReadOnlyMany\" | \"ReadWriteMany\" }[]; schedule: { nodeSelector?: Record<string, string>; tolerations?: readonly { key: string; operator: \"Equal\" | \"Exists\"; value?: string; effect?: string }[]; affinity?: \"spread\" | \"pack\" }; hooks: { preDeploy?: readonly string[]; postDeploy?: readonly string[]; onFailure?: \"rollback\" | \"pause\" | \"continue\" }; timeoutSeconds: number; retries: number; labels: Record<string, string>; annotations: Record<string, string>; owner: string; contacts?: readonly { name: string; email: string; role: \"primary\" | \"secondary\" | \"escalation\"; pager?: string }[]; costCenter?: string; tier: \"critical\" | \"standard\" | \"batch\"; notifications?: { channels: readonly (\"email\" | \"slack\" | \"webhook\")[]; onSuccess: boolean; onFailure: boolean; recipients?: readonly string[] }; backup?: { schedule: string; retentionDays: number; destination: { bucket: string; prefix?: string; encryption: \"none\" | \"sse\" | \"kms\" } }; featureFlags?: Record<string, boolean | { rollout: number; audiences?: readonly string[] }> }"
+      }
+    }
+  ],
+  "relationships": []
+}

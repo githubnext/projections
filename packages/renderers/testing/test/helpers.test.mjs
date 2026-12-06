@@ -766,6 +766,17 @@ test('centred-pixels fails a box centred off whole pixels, once per kind, naming
   ])
 })
 
+test('text-breaks allows a break before an opening bracket, never inside one or a name', async () => {
+  const {breaksWord} = await import('../dist/src/measure/text-breaks.js')
+  // categorize|(transactions): before the bracket that opens the arguments.
+  assert.equal(breaksWord('e', '(', 't', 'z'), false)
+  // categorize(|transactions) and categorize(transactions|): inside the brackets.
+  assert.equal(breaksWord('(', 't', 'r', 'e'), true)
+  assert.equal(breaksWord('s', ')', '', 'n'), true)
+  // categ|orize: inside the name.
+  assert.equal(breaksWord('g', 'o', 'r', 'e'), true)
+})
+
 test('text-breaks and kind-lines read every view, counting like findings once', async () => {
   const loads = []
   const textDriver = (breaks, cuts) => ({

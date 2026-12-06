@@ -68,6 +68,13 @@ followed by its name, constraints, defaults, and conditions—such as
 or `api/v1/orders#index as api_v1_orders defaults format: :json`. Each `mount`
 becomes a `mount` entity at its path (`mount Sidekiq::Web as sidekiq_web`).
 
+A `scope`, `namespace`, `controller`, or `constraints` block that constrains its
+routes (`constraints subdomain: "api" do`) becomes one `scope` entity at its
+path, whose signature lists the constraints it adds; a nested one names the
+scope it's in. Its routes name it in `data.scope` and list only the constraints
+they or their resource declare, so changing the block's constraint modifies the
+scope rather than every route inside it.
+
 The generated names, paths, controllers, and actions match Rails' own router;
 our test suite checks them in order against the route tables ActionPack builds
 from the same files.
@@ -117,6 +124,8 @@ a resource stay grouped together.
   controller or action, have a new name (`as:`), or gain a constraint or
   condition. Changed portions of the signature are struck through and underlined
   in place.
+- **Modified scopes**, where a block's constraints change: the scope alone is
+  modified, not the routes inside it.
 - **Added or removed unresolved declarations**, so a new `devise_for` call is
   still visible even though its routes aren't expanded.
 
@@ -151,8 +160,9 @@ purchase webhooks, and a claim action for the licenses API are added
 - Routes are ordered by path rather than Rails' matching order, so a change that
   only reorders two overlapping routes won't show up as a diff.
 - Requirements, constraints, and defaults are captured verbatim rather than
-  evaluated. Changing a constraint marks the route as modified, but doesn't
-  analyze what the new constraint matches.
+  evaluated. Changing a constraint marks the route (or, for a block's
+  constraint, its scope) as modified, but doesn't analyze what the new
+  constraint matches.
 - Generated route names follow ActiveSupport's default inflections plus literal
   `irregular`, `uncountable`, `plural`, and `singular` rules from your
   initializer; inflections defined dynamically are reported and skipped.

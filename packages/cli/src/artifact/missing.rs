@@ -191,7 +191,7 @@ pub fn missing_input_notice(document: &Value) -> Option<String> {
         format!(
             "Projection {} has nothing to show at {revision}: {} there.",
             crate::runtime::code(document["projection"]["id"].as_str().unwrap_or_default()),
-            groups.iter().map(Missing::clause).collect::<Vec<_>>().join(" and ")
+            clauses(&groups)
         )
     } else {
         groups
@@ -200,6 +200,17 @@ pub fn missing_input_notice(document: &Value) -> Option<String> {
             .collect::<Vec<_>>()
             .join(" ")
     })
+}
+
+/// Every kind of missing input in one clause: `` `a` doesn't exist and `src/*.ts` matches no files ``.
+fn clauses(groups: &[Missing]) -> String {
+    groups.iter().map(Missing::clause).collect::<Vec<_>>().join(" and ")
+}
+
+/// The declared inputs an extraction lacks at its revision in one clause, as a notice that what it describes is absent
+/// names them: `` `a` doesn't exist and `src/*.ts` matches no files ``.
+pub fn missing_input_clauses(document: &Value) -> String {
+    clauses(&missing(&missing_inputs(document)))
 }
 
 /// The declared inputs an extraction lacks at its revision, as a check names them: `` Declared input `a` doesn't exist

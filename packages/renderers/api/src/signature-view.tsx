@@ -27,35 +27,33 @@ function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?
   )
 }
 
+/** The text of the run after `index`, or nothing after the last (see `BreakableText`'s `next`). */
+const nextText = (runs: readonly {text: string}[], index: number) => runs.at(index + 1)?.text ?? ''
+
 /** A revision's runs, marking the ones the other revision lacks. */
 function Marked({tokens}: {tokens: Token[]}) {
-  return keyed(tokens, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token]) =>
-    token.changed ? (
-      <mark key={key}>
-        <BreakableText text={token.text} />
-      </mark>
-    ) : (
-      <span key={key}>
-        <BreakableText text={token.text} />
-      </span>
-    ),
-  )
+  // Each run knows the one after it, so a line breaks between runs only where the whole signature may (see `BreakableText`).
+  return keyed(tokens, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token], index) => {
+    const Tag = token.changed ? 'mark' : 'span'
+    return (
+      <Tag key={key}>
+        <BreakableText text={token.text} next={nextText(tokens, index)} />
+      </Tag>
+    )
+  })
 }
 
-const segmentElement = (segment: Segment, index: number) =>
-  segment.kind === 'removed' ? (
-    <del key={index} data-change-hue="removed">
-      <BreakableText text={segment.text} />
-    </del>
-  ) : segment.kind === 'added' ? (
-    <ins key={index} data-change-hue="added">
-      <BreakableText text={segment.text} />
-    </ins>
-  ) : (
-    <span key={index}>
-      <BreakableText text={segment.text} />
-    </span>
+/** Each kind of run of a changed signature's inline diff, as its element: struck where removed, marked where added. */
+const segmentTags = {removed: 'del', added: 'ins', same: 'span'} as const
+
+const segmentElement = (segment: Segment, index: number, segments: readonly Segment[]) => {
+  const Tag = segmentTags[segment.kind]
+  return (
+    <Tag key={index} {...(Tag === 'span' ? {} : {'data-change-hue': segment.kind})}>
+      <BreakableText text={segment.text} next={nextText(segments, index)} />
+    </Tag>
   )
+}
 
 /**
  * A declaration's signature in the diff: a whole added or removed line, the

@@ -1,4 +1,4 @@
-import {comparisonLead, describeChange, figuresSentence, type Row} from '@githubnext/projections-host'
+import {comparisonLead, describeChange, figuresSentence, viewPresence, type Row} from '@githubnext/projections-host'
 import {Prose} from '../prose.js'
 import {VscBadge} from '../elements.js'
 import type {VscodeBuiltInViewProps} from './props.js'
@@ -16,13 +16,13 @@ export function VscodeTextView({
   onAnnotationActivate,
   summary,
 }: VscodeBuiltInViewProps) {
-  // The summary bar's sentence, word for word, so the text says what the bar says.
-  const summarized =
-    summary?.length !== undefined && summary.length > 0 ? (
-      <p className="phv-lead" data-summary-sentence="">
-        Summary: {figuresSentence(summary, subject.mode === 'comparison')}.
-      </p>
-    ) : null
+  // The summary bar's sentence, word for word, so the text says what the bar says: its presence lead too, with no figures.
+  const sentence = summary ? figuresSentence(summary, subject.mode === 'comparison', undefined, viewPresence(subject)) : ''
+  const summarized = sentence ? (
+    <p className="phv-lead" data-summary-sentence="">
+      Summary: {sentence}.
+    </p>
+  ) : null
   if (subject.mode === 'extraction') {
     const {extraction} = subject
     const relationships = new Map<string, Row[]>()

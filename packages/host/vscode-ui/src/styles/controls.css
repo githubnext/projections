@@ -376,6 +376,18 @@
 .phv-summary-delta[data-summary-delta='modified']:not([aria-pressed='true']) {
   color: var(--phv-modified);
 }
+/* Whether the comparison adds or removes what the projection describes, before the figures. */
+.phv-summary-presence {
+  align-items: center;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+.phv-summary-presence[data-summary-presence='added'] {
+  color: var(--phv-added);
+}
+.phv-summary-presence[data-summary-presence='removed'] {
+  color: var(--phv-removed);
+}
 /* A fact's changes: text in the change colors, not a filter. */
 .phv-summary-fact-delta {
   display: inline-flex;

@@ -164,8 +164,16 @@ fifteen minutes. The package manager must be on `PATH`.
 If an install fails (the package manager is missing, the registry is
 unreachable, the lockfile is out of date), the extraction still runs: it borrows
 your working tree's installation, is marked `approximate`, and its limitation
-names the failure and the install's log. Such an extraction isn't cached, so the
-next run tries the install again.
+names the failure, the first error line the install wrote, and the install's
+log. A comparison or sweep also says it once, error first: the first error line
+and the lines after it, then the log, for the commits that failed the same way.
+The log holds the install's standard output and error (or why it couldn't
+start); a fresh copy's logs are kept in the per-user cache under `logs/` for a
+week, after the copy itself is gone. When the package manager isn't on `PATH`,
+nothing runs: the comparison or sweep says once which tool is missing and how to
+get it (for Yarn or pnpm, `corepack enable`, which provides the version
+`package.json`'s `packageManager` names), and `projections doctor` warns about
+it. Such an extraction isn't cached, so the next run tries the install again.
 
 Installing runs the package manager on the commit's lockfile and fetches what it
 names, so it happens only with `--trust`. Without it, an extraction whose

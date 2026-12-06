@@ -28,19 +28,26 @@ const notesHeading = '## Release Notes'
 
 const fenceMarker = line => /^\s{0,3}(\x60{3,}|~{3,})/u.exec(line)?.[1]
 
+/** A version's heading in CHANGELOG.md, which always starts a section: no fence runs across one. */
+const versionHeading = /^## v\d/u
+
 /**
- * Which `lines` are in fenced code, fences included. A fence that never closes is taken as text, so a stray one can't
- * hide every heading after it (dist's own sections among them).
+ * Which `lines` are in fenced code, fences included. A fence closes only before the next line `boundary` matches, and
+ * one that doesn't is taken as text, so a stray fence can't pair with a later one and hide the headings between.
  */
-export function fencedLines(lines) {
+function fencedLines(lines, boundary) {
   const fenced = lines.map(() => false)
   for (let index = 0; index < lines.length; index += 1) {
     const open = fenceMarker(lines[index])
     if (!open) continue
-    const close = lines.findIndex((line, at) => {
-      const marker = fenceMarker(line)
-      return at > index && marker?.startsWith(open.charAt(0)) && marker.length >= open.length && line.trim() === marker
-    })
+    let close = -1
+    for (let at = index + 1; at < lines.length && !boundary?.test(lines[at]); at += 1) {
+      const marker = fenceMarker(lines[at])
+      if (marker?.startsWith(open.charAt(0)) && marker.length >= open.length && lines[at].trim() === marker) {
+        close = at
+        break
+      }
+    }
     if (close < 0) continue
     fenced.fill(true, index, close + 1)
     index = close
@@ -49,10 +56,10 @@ export function fencedLines(lines) {
 }
 
 /** Each Markdown heading outside fenced code: its level, text and the offset its line starts at. */
-function headings(markdown) {
+function headings(markdown, boundary) {
   const found = []
   const lines = markdown.split('\n')
-  const fenced = fencedLines(lines)
+  const fenced = fencedLines(lines, boundary)
   let offset = 0
   for (const [index, line] of lines.entries()) {
     const heading = fenced[index] ? undefined : /^(#{1,6})[ \t](.*)$/u.exec(line)
@@ -79,7 +86,7 @@ const slug = text =>
  * version's) and of that section's Fixes heading, each '' when there is none.
  */
 export function changelogAnchors(changelog, tag) {
-  const all = headings(changelog)
+  const all = headings(changelog, versionHeading)
   const seen = new Map()
   const anchors = all.map(heading => {
     const base = slug(heading.text)
@@ -100,25 +107,43 @@ export function changelogAnchors(changelog, tag) {
   return {section: '', fixes: ''}
 }
 
-/** Where in `body` its `## Release Notes` and their `### Fixes` run, as `[start, end)` offsets. */
-function regions(body) {
-  const all = headings(body)
-  const notes = all.findIndex(heading => heading.level === 2 && heading.text === 'Release Notes')
-  if (notes < 0) return {}
-  const notesEnd = all.slice(notes + 1).find(heading => heading.level <= 2)?.offset ?? body.length
-  const fixes = all.findIndex(
-    (heading, index) => index > notes && heading.offset < notesEnd && heading.level === 3 && heading.text === 'Fixes',
-  )
-  const fixesEnd = fixes < 0 ? undefined : (all.slice(fixes + 1).find(heading => heading.level <= 3)?.offset ?? body.length)
-  return {
-    notes: [all[notes].offset, notesEnd],
-    ...(fixes < 0 ? {} : {fixes: [all[fixes].offset, Math.min(fixesEnd, notesEnd)]}),
+/** The headings dist writes after the notes, the first of which ends them. */
+const distHeadings = [/^## Install /u, /^## Download /u, /^## Verifying GitHub Artifact Attestations$/u]
+
+/**
+ * Where in `body` its `## Release Notes` and their `### Fixes` run, as `[start, end)` offsets. dist writes the body as
+ * `## Release Notes`, `changelog` (its announcement_changelog) and its own sections, so the notes end where `changelog`
+ * does; without it, at the last of dist's first heading, as the notes come before them. Fences are read in the notes
+ * alone, so one there can't pair with a fence in dist's sections.
+ */
+function regions(body, changelog) {
+  const prefix = `${notesHeading}\n\n`
+  if (!body.startsWith(prefix)) return {}
+  let notesEnd
+  if (changelog !== undefined && body.startsWith(changelog, prefix.length)) {
+    notesEnd = prefix.length + changelog.length
+    while (body.charAt(notesEnd) === '\n') notesEnd += 1
+  } else {
+    const lines = body.split('\n')
+    const offsets = []
+    let offset = 0
+    for (const line of lines) {
+      offsets.push(offset)
+      offset += line.length + 1
+    }
+    const first = distHeadings.find(heading => lines.some(line => heading.test(line)))
+    const index = first ? lines.findLastIndex(line => first.test(line)) : -1
+    notesEnd = index < 0 ? body.length : offsets[index]
   }
+  const all = headings(body.slice(0, notesEnd))
+  const fixes = all.findIndex(heading => heading.level === 3 && heading.text === 'Fixes')
+  const fixesEnd = fixes < 0 ? undefined : (all.slice(fixes + 1).find(heading => heading.level <= 3)?.offset ?? notesEnd)
+  return {notes: [0, notesEnd], ...(fixes < 0 ? {} : {fixes: [all[fixes].offset, fixesEnd]})}
 }
 
 /** The Fixes section's length in `body`, or 0 without one. */
-export function fixesLength(body) {
-  const {fixes} = regions(body)
+export function fixesLength(body, changelog) {
+  const {fixes} = regions(body, changelog)
   return fixes ? bodyLength(body.slice(fixes[0], fixes[1])) : 0
 }
 
@@ -128,10 +153,10 @@ const splice = (text, [start, end], replacement) => `${text.slice(0, start)}${re
  * `body` fitted to `limit`: as it is, else with its Fixes section a link to `fixesUrl`, else with its release notes a link to `notesUrl`
  * that link. `shortened` says which; it throws only if dist's own sections are over the limit.
  */
-export function fitReleaseBody(body, {fixesUrl, notesUrl = fixesUrl, limit = releaseBodyLimit}) {
+export function fitReleaseBody(body, {changelog, fixesUrl, notesUrl = fixesUrl, limit = releaseBodyLimit}) {
   if (bodyLength(body) <= limit) return {body, shortened: undefined}
   const allows = `the ${limit.toLocaleString('en-US')} characters GitHub allows a release`
-  const {notes, fixes} = regions(body)
+  const {notes, fixes} = regions(body, changelog)
   if (fixes) {
     const linked = splice(
       body,
@@ -158,13 +183,14 @@ export function checkReleaseBody(manifest, limit = releaseBodyLimit) {
   if (length <= limit) return undefined
   const tag = manifest.announcement_tag ?? 'This release'
   const over = length - limit
-  const fixes = fixesLength(body)
+  const changelog = manifest.announcement_changelog
+  const fixes = fixesLength(body, changelog)
   const format = number => number.toLocaleString('en-US')
   // Whether the link that replaces Fixes leaves the body within the limit, as the release would write it.
   const fixesUrl = `https://github.com/${process.env.GITHUB_REPOSITORY || 'githubnext/projections'}/blob/${tag}/CHANGELOG.md#fixes`
   let linked = false
   try {
-    linked = fixes > 0 && fitReleaseBody(body, {fixesUrl, limit}).shortened === 'fixes'
+    linked = fixes > 0 && fitReleaseBody(body, {changelog, fixesUrl, limit}).shortened === 'fixes'
   } catch {
     // dist's own sections are over the limit: no link is enough.
   }
@@ -238,7 +264,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const fixesUrl = url(anchors.fixes || anchors.section)
     const notesUrl = url(anchors.section)
     const body = manifest.announcement_github_body ?? ''
-    const fitted = fitReleaseBody(body, {fixesUrl, notesUrl})
+    const fitted = fitReleaseBody(body, {changelog: manifest.announcement_changelog, fixesUrl, notesUrl})
     mkdirSync(out, {recursive: true})
     writeFileSync(join(out, 'title'), manifest.announcement_title ?? tag)
     writeFileSync(join(out, 'notes.md'), fitted.body)

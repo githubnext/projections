@@ -233,7 +233,7 @@ test("a heading in fenced code neither ends a version's notes nor its Fixes, and
     '',
     '- **Fix** (#1).',
     '```md',
-    '## v0.3.1',
+    '## Example',
     '### Other',
     '```',
     '- **More** (#2).',
@@ -269,4 +269,8 @@ test("a code fence that never closes doesn't carry a version's notes into older 
   const text = ['## v0.3.2', '', '- **Fix** (#1).', '  ```sh', '', '## v0.3.1', '', '- Old.'].join('\n')
   assert.equal(versionNotes(text, '0.3.2')?.notes, '- **Fix** (#1).\n  ```sh')
   assert.equal(versionNotes(text, '0.3.1')?.notes, '- Old.')
+  // Nor pair with a fence in an older release and hide its heading.
+  const paired = ['## v0.3.2', '- x', '```', '## v0.3.1', '- Old.', '```sh', 'y', '```'].join('\n')
+  assert.equal(versionNotes(paired, '0.3.2')?.notes, '- x\n```')
+  assert.equal(versionNotes(paired, '0.3.1')?.notes, '- Old.\n```sh\ny\n```')
 })

@@ -17,9 +17,13 @@ export const distAllowance = 5_000
 /** About how long the link that replaces a Fixes section is (tools/scripts/release-notes.mjs writes it). */
 const fixesLinkLength = 300
 
+/** A version's heading in CHANGELOG.md, which always starts a section: no fence runs across one. */
+const versionHeading = /^## v\d/u
+
 /**
  * Each line of `markdown`, and whether it is in fenced code (its fences included), where `#` isn't a heading. A fence
- * that never closes is taken as text, so a stray one can't hide every heading after it (older releases' among them).
+ * closes only before the next version heading, and one that doesn't is taken as text, so a stray fence can't pair with
+ * a later one and hide the headings between.
  */
 function fencedLines(markdown: string): {line: string; fenced: boolean}[] {
   const lines = markdown.split('\n')
@@ -28,10 +32,15 @@ function fencedLines(markdown: string): {line: string; fenced: boolean}[] {
   for (let index = 0; index < lines.length; index += 1) {
     const open = marker(lines[index] ?? '')
     if (open === undefined) continue
-    const close = lines.findIndex((line, at) => {
+    let close = -1
+    for (let at = index + 1; at < lines.length && !versionHeading.test(lines[at] ?? ''); at += 1) {
+      const line = lines[at] ?? ''
       const found = marker(line)
-      return at > index && found !== undefined && found.startsWith(open.charAt(0)) && found.length >= open.length && line.trim() === found
-    })
+      if (found !== undefined && found.startsWith(open.charAt(0)) && found.length >= open.length && line.trim() === found) {
+        close = at
+        break
+      }
+    }
     if (close < 0) continue
     fenced.fill(true, index, close + 1)
     index = close

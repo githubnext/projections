@@ -282,12 +282,23 @@ test('notes too long for a GitHub release link their Fixes to CHANGELOG.md, then
   assert.throws(() => fitReleaseBody(body('x', 'i'.repeat(400)), {fixesUrl: url, limit: 10}), /without its notes/u)
 })
 
-test("a code fence in the notes that never closes hides no heading, so dist's sections always stay", () => {
-  const tail = '## Install x 1.0.0\n\nThe installers.\n'
-  const body = `## Release Notes\n\n- **A fix** (#1).\n  \x60\x60\x60sh\n${'i'.repeat(400)}\n\n${tail}`
-  const fitted = fitReleaseBody(body, {fixesUrl: 'f', notesUrl: 'n', limit: 200})
-  assert.equal(fitted.shortened, 'notes')
-  assert.ok(fitted.body.endsWith(tail), fitted.body)
+test("a code fence in the notes that never closes can't pair with one in dist's sections and take them", () => {
+  // dist's installer section is fenced: a stray fence in the notes must not close against it.
+  const changelog = `- **A fix** (#1).\n  \x60\x60\x60sh\n${'i'.repeat(400)}\n\n### Fixes\n\n${'f'.repeat(400)}`
+  const tail = '## Install x 1.0.0\n\n### Install prebuilt binaries via shell script\n\n\x60\x60\x60sh\ncurl … | sh\n\x60\x60\x60\n'
+  const body = `## Release Notes\n\n${changelog}\n\n${tail}`
+  for (const known of [changelog, undefined]) {
+    const fixes = fitReleaseBody(body, {changelog: known, fixesUrl: 'f', notesUrl: 'n', limit: 700})
+    assert.equal(fixes.shortened, 'fixes', String(known === undefined))
+    assert.ok(
+      fixes.body.endsWith(
+        `[CHANGELOG.md](f): with them, these notes are longer than the 700 characters GitHub allows a release.\n\n${tail}`,
+      ),
+    )
+    const notes = fitReleaseBody(body, {changelog: known, fixesUrl: 'f', notesUrl: 'n', limit: 300})
+    assert.equal(notes.shortened, 'notes')
+    assert.ok(notes.body.endsWith(`\n\n${tail}`), notes.body)
+  }
 })
 
 test("a release's Fixes link points at its own section of CHANGELOG.md, a prerelease's at its base version's", () => {
@@ -309,6 +320,9 @@ test("a release's Fixes link points at its own section of CHANGELOG.md, a prerel
   assert.deepEqual(changelogAnchors(changelog, 'v0.3.0'), {section: 'v030', fixes: 'fixes-1'}, 'code blocks define no anchor')
   assert.deepEqual(changelogAnchors(changelog, 'v0.2.0'), {section: 'v020', fixes: ''})
   assert.deepEqual(changelogAnchors(changelog, 'v0.1.0'), {section: '', fixes: ''})
+  // A stray fence in one release can't pair with a fence in another and hide the headings between.
+  const stray = ['## v0.5.0', '- x', '```', '## v0.4.0', '### Fixes', '```sh', 'y', '```'].join('\n')
+  assert.deepEqual(changelogAnchors(stray, 'v0.4.0'), {section: 'v040', fixes: 'fixes'})
 })
 
 test('the release pull request fails when its notes would be too long for a GitHub release, saying what to shorten', () => {

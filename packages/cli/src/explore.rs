@@ -251,7 +251,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     needs::toolchains(root, &mut specific);
-    timeouts::annotate(&mut specific);
+    timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }
 

@@ -129,6 +129,7 @@
  * there, which strikes nothing: its removals are in their hue, as Before has them.
  */
 .pk .pk-chip[data-chip-change='removed']:not([data-pane]) .pk-chip-label {
+  --pk-text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
   color: color-mix(in srgb, var(--muted) calc(var(--emphasis, 1) * 100%), var(--text));
   text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
 }

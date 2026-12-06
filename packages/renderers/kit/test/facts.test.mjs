@@ -263,7 +263,10 @@ test("a fold of added or removed cards marks itself as its cards do: a region wh
 test('code breaks only at its break opportunities, and a long word is cut without its spaces and line breaks', () => {
   const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
   // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines.
-  assert.match(markup, /<span class="pk-unbreakable" title="[^"]*">abcdefghijkl<\/span>\n<span class="pk-wbr"><\/span>/u)
+  assert.match(
+    markup,
+    /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\n<span class="pk-wbr"><\/span>/u,
+  )
   assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
   // A short word is still in its element, which turns off breaking anywhere.
   assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')

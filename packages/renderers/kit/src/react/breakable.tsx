@@ -14,7 +14,8 @@ function Break() {
 }
 
 /**
- * A segment too long for a narrow line, set whole and cut there with an ellipsis (`pk-unbreakable`). Its spaces and
+ * A segment too long for a narrow line, set whole and cut there with an ellipsis (`pk-unbreakable`, on the text's
+ * baseline: its text in a box that clips, in an inline flex box that takes the text's baseline). Its spaces and
  * line breaks stay outside it, so text that keeps them (`white-space: pre-wrap`) still breaks its lines there.
  */
 function Unbreakable({segment, title}: {segment: string; title: string}) {
@@ -24,7 +25,7 @@ function Unbreakable({segment, title}: {segment: string; title: string}) {
     <>
       {segment.slice(0, start)}
       <span className="pk-unbreakable" title={title}>
-        {word}
+        <span className="pk-unbreakable-text">{word}</span>
       </span>
       {segment.slice(start + word.length)}
     </>

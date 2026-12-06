@@ -61,5 +61,7 @@ for (const width of [720, 390, 300]) {
     // A list's separators stay with the values before them.
     await expect(target.locator('.pk-value-separator').first()).toBeAttached()
     expect(await target.evaluate(() => globalThis.loneSeparators())).toEqual([])
+    // A segment set whole stays on the text's baseline and takes the strike through it.
+    expect(await target.evaluate(() => globalThis.offSegments())).toEqual([])
   })
 }

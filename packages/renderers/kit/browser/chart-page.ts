@@ -17,6 +17,7 @@ declare global {
   var ring: (id: string | null, state: 'hover' | 'selected') => Promise<string[]>
   var textBreaks: () => ReturnType<typeof wordBreaks>
   var loneSeparators: () => string[]
+  var offSegments: () => string[]
 }
 
 const resources = [
@@ -24,7 +25,13 @@ const resources = [
   {id: 'resource:monitor', label: 'ServiceMonitor', before: '.Values.serviceMonitor.enabled', after: '.Values.serviceMonitor.targets'},
 ]
 
-const jsonFields = ['closedByPullRequestsReferences', 'closedByPullRequestsReferencesTimelineItems', 'comments', 'createdAt']
+const jsonFields = [
+  'closedByPullRequestsReferences',
+  'closedByPullRequestsReferencesTimelineItems',
+  'comments',
+  'createdAt',
+  'captain_pending_conversation?',
+]
 const labels = ['pneumonoultramicroscopicsilicovolcanoconiosis', 'triage']
 
 const container = document.getElementById('root')
@@ -73,7 +80,25 @@ globalThis.showChart = width => {
               titleFont: 'code',
               level: 3,
               onSelect: select,
-              children: h(CardGrid, {label: 'Resources', children: resources.map(card)}),
+              children: h(CardGrid, {
+                label: 'Resources',
+                children: [
+                  ...resources.map(card),
+                  // A removed card, its code title struck through.
+                  h(EntityCard, {
+                    key: 'resource:loader',
+                    id: 'resource:loader',
+                    kind: 'Resource',
+                    label: 'Conversations::MessageSummaryLoader',
+                    titleFont: 'code',
+                    selected: false,
+                    onSelect: select,
+                    change: {status: 'removed'},
+                    emphasis: 1,
+                    mark: 'removed',
+                  }),
+                ],
+              }),
             }),
           }),
         }),
@@ -98,6 +123,37 @@ globalThis.ring = async (id, state) => {
 }
 
 globalThis.textBreaks = () => wordBreaks()
+
+// Each segment set whole (`pk-unbreakable`) whose text sits off the baseline of the text before it, or that misses the
+// strike or underline drawn through the text around it.
+globalThis.offSegments = () =>
+  [...document.querySelectorAll('.pk-unbreakable')].flatMap(segment => {
+    const range = document.createRange()
+    const inside = document.createTreeWalker(segment, NodeFilter.SHOW_TEXT).nextNode()
+    if (!(inside instanceof Text)) return []
+    range.setStart(inside, 0)
+    range.setEnd(inside, 1)
+    const own = range.getBoundingClientRect()
+    const walker = document.createTreeWalker(segment.closest('li, .pk-entity-card-label') ?? document.body, NodeFilter.SHOW_TEXT)
+    let before: Text | undefined
+    for (let node = walker.nextNode(); node && node !== inside; node = walker.nextNode()) {
+      if (node instanceof Text && node.data.trim() !== '' && !node.parentElement?.closest('.sr-only')) before = node
+    }
+    const issues: string[] = []
+    if (before) {
+      range.setStart(before, before.data.length - 1)
+      range.setEnd(before, before.data.length)
+      const previous = range.getBoundingClientRect()
+      if (Math.abs(previous.top - own.top) < previous.height / 2 && Math.abs(previous.bottom - own.bottom) > 0.5) {
+        issues.push(`${segment.textContent} sits ${(previous.bottom - own.bottom).toFixed(1)}px off the baseline`)
+      }
+    }
+    const struck = (element: Element | null) => element !== null && getComputedStyle(element).textDecorationLine.includes('line-through')
+    let around = false
+    for (let node = segment.parentElement; node && !around; node = node.parentElement) around = struck(node)
+    if (around && !struck(inside.parentElement)) issues.push(`${segment.textContent} isn't struck through with the text around it`)
+    return issues
+  })
 
 // Each list separator drawn on a line of its own, apart from the last line of the value before it.
 globalThis.loneSeparators = () =>

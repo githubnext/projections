@@ -86,6 +86,7 @@
   text-decoration: none;
 }
 .pk del.pk-value-mark {
+  --pk-text-decoration: line-through color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
 }
@@ -119,6 +120,7 @@
   background-image: linear-gradient(var(--pk-part-tint), var(--pk-part-tint));
 }
 .pk .pk-value-select:hover {
+  --pk-text-decoration: underline var(--subtle);
   text-decoration: underline;
   text-decoration-color: var(--subtle);
   text-underline-offset: 0.2em;

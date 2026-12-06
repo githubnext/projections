@@ -104,6 +104,8 @@ test('formerPackage: a project still on the former SDK name gets the rename and 
     ),
     scaffolded?.hint,
   )
+  const windows = formerPackage({dependencies: {'@githubnext/projections': spec}}, 'C:\\work\\my renderer', 'win32')
+  assert.ok(windows?.hint.includes(`--prefix "C:\\work\\my renderer",`), windows?.hint)
 })
 
 test("withoutNpmConfig: the project's npm doesn't inherit this workspace's npm run configuration", () => {

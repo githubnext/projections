@@ -3,18 +3,21 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {fieldLines, type FieldLine} from '@githubnext/projections-renderer-kit'
 import {isRootEntity} from './kinds.js'
 
-/** A root's fields that say where it is or what it is, not something about it that changes. */
-const placement = ['path', 'workspaceMember']
+/**
+ * A root's fields its card already says or that aren't about it: where it is, that it is a workspace member, and its
+ * own `version`, the card's detail line (`shownVersionOf`).
+ */
+const said = ['path', 'workspaceMember', 'version']
 
 /**
  * What changed about a workspace member or project itself, as the diff's value-change lines on its card: the
  * toolchain its manifest or lockfile pins (Bundler's `ruby` and `bundler`, Go's `go` and `toolchain`, a package's
  * `engines`, Elixir's `elixir`), its platforms, tools and the like, each the old value struck through before the new
- * one. A package's own version change is its status; its card says nothing more.
+ * one. Its own version, like a package's, is the card's detail and status, not a line.
  */
 export function rootChanges(row: EntityChange<Entity>): FieldLine[] | undefined {
   const entity = row.after ?? row.before
   if (!entity || !isRootEntity(entity)) return undefined
-  const lines = fieldLines(row, {exclude: placement})
+  const lines = fieldLines(row, {exclude: said})
   return lines.length ? lines : undefined
 }

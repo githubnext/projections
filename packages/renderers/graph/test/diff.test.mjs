@@ -31,8 +31,10 @@ test("a project's own changes are lines on its card: the toolchain its lockfile 
     rootChanges(row(module({go: '1.22', tools: ['a']}), module({go: '1.24', tools: ['a', 'b']}))).map(line => line.key),
     ['go', 'tools'],
   )
-  // Where it is isn't a change about it, and a package's version is its status, not a line.
+  // Where it is isn't a change about it, and its own version (a workspace member's, a Mix app's) is its detail line.
   assert.equal(rootChanges(row(module({path: '.'}), module({path: 'cmd'}))), undefined)
+  const member = version => ({id: 'workspace:api', kind: 'package', label: '@shop/api', data: {workspaceMember: true, version}})
+  assert.equal(rootChanges(row(member('1.4.0'), member('1.5.0'))), undefined)
   const gem = version => ({id: 'package:rack', kind: 'package', label: 'rack', data: {version}})
   assert.equal(rootChanges(row(gem('3.1.13'), gem('3.1.14'))), undefined)
 })

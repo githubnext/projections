@@ -130,10 +130,11 @@ fn program(command: &[String]) -> Option<(String, &[String])> {
     Some((name, &command[at + 1..]))
 }
 
-/// The virtual environment a prepare step installs into, from the project's root: `.venv` for `uv sync` and an
-/// in-project Poetry or Pipenv, or the directory `-m venv` creates or whose `pip` installs, in the step's directory.
-/// None when this can't tell: a script it can't read, or one that changes directory, an installer that picks its own
-/// location, or a step outside the project.
+/// The virtual environment a prepare step installs into, from the project's root: the directory whose `pip` installs,
+/// else the one `-m venv` creates, else `uv sync`'s (`.venv` or the step's `UV_PROJECT_ENVIRONMENT`), else `.venv` for
+/// an in-project Poetry or Pipenv, in the step's directory. None when this can't tell: a script it can't read, or one
+/// that changes directory, several environments it could be, an installer that picks its own location, or a step
+/// outside the project.
 fn venv(step: &Step) -> Option<String> {
     let commands = commands(&step.run)?;
     if commands.iter().any(|command| matches!(command[0].as_str(), "cd" | "pushd")) {
@@ -169,10 +170,22 @@ fn venv(step: &Step) -> Option<String> {
             (at > 0).then(|| parts[..at].join("/"))
         })
         .collect();
-    let in_project = words().any(|word| matches!(word, "POETRY_VIRTUALENVS_IN_PROJECT=true" | "PIPENV_VENV_IN_PROJECT=1"))
-        || commands.iter().any(|command| {
-            program(command).is_some_and(|(program, arguments)| program == "uv" && arguments.first().is_some_and(|word| word == "sync"))
-        });
+    let syncs = commands.iter().find_map(|command| {
+        program(command)
+            .and_then(|(program, arguments)| (program == "uv" && arguments.first().is_some_and(|word| word == "sync")).then_some(arguments))
+    });
+    // `uv sync` installs into `.venv`, or where `UV_PROJECT_ENVIRONMENT` says: set in the step, it is that; passed in
+    // from outside, or `--active`'s, explore can't tell.
+    let synced = match syncs {
+        Some(arguments) if arguments.iter().any(|word| word == "--active") => return None,
+        Some(_) => match words().find_map(|word| word.strip_prefix("UV_PROJECT_ENVIRONMENT=")) {
+            Some(directory) => Some(directory.to_owned()),
+            None if step.environment.iter().any(|name| name == "UV_PROJECT_ENVIRONMENT") => return None,
+            None => Some(".venv".to_owned()),
+        },
+        None => None,
+    };
+    let in_project = words().any(|word| matches!(word, "POETRY_VIRTUALENVS_IN_PROJECT=true" | "PIPENV_VENV_IN_PROJECT=1"));
     // The environment the packages are installed into: the one whose `pip` installs them, else the only one created;
     // none when several could be.
     let only = |names: BTreeSet<String>| (names.len() == 1).then(|| names.into_iter().next()).flatten();
@@ -180,7 +193,7 @@ fn venv(step: &Step) -> Option<String> {
         if created.len() > 1 {
             return None;
         }
-        only(created).or_else(|| in_project.then(|| ".venv".to_owned()))?
+        only(created).or(synced).or_else(|| in_project.then(|| ".venv".to_owned()))?
     } else {
         only(used)?
     };
@@ -427,6 +440,13 @@ mod tests {
         ];
         assert_eq!(venv(&step(&ambiguous, "")), None);
         assert_eq!(venv(&step(&["uv.exe", "sync"], "")).as_deref(), Some(".venv"));
+        // uv's environment override, set in the step, is where it installs; passed in from outside, it can't be told.
+        let overridden = ["sh", "-c", "UV_PROJECT_ENVIRONMENT=env uv sync --frozen"];
+        assert_eq!(venv(&step(&overridden, "")).as_deref(), Some("env"));
+        let mut passed = step(&["uv", "sync"], "");
+        passed.environment = vec!["UV_PROJECT_ENVIRONMENT".into()];
+        assert_eq!(venv(&passed), None);
+        assert_eq!(venv(&step(&["uv", "sync", "--active"], "")), None);
         let expected = if cfg!(windows) {
             "./tools/.venv/Scripts/python.exe"
         } else {

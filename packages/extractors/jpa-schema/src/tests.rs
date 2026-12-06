@@ -293,7 +293,7 @@ fn an_explicit_import_decides_a_name_the_sources_dont_declare() {
 
 #[test]
 fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
-    let names = "package shop\nconst val TABLE = \"orders\"\nconst val NEGATIVE = -0x1F\nconst val UPPER = 0X1E\ntypealias Id = Long\nconst val WIDE: Id = 2147483647\n";
+    let names = "package shop\nconst val TABLE = \"orders\"\nconst val NEGATIVE = -0x1F\nconst val UPPER = 0X1E\ntypealias WideId = Long\nconst val WIDE: WideId = 2147483647\n";
     let order = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = TABLE) class Order(@Id val id: Long = 0)\n";
     // An inferred hexadecimal `Int`, whatever its sign or prefix's case, is an integer.
     let line = "package shop\nimport jakarta.persistence.*\n@Entity @Table(name = \"l\" + NEGATIVE + \"_\" + UPPER) class Line(@Id val id: Long = 0)\n";

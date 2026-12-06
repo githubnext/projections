@@ -248,8 +248,8 @@ mod tests {
         let long = Constant::Int(4_294_967_295, Width::Long);
         assert_eq!(long.clone().declared(Some("Int")), Some(long));
         assert_eq!(int(1).declared(Some("double")), None);
-        // A type it doesn't know, such as a `typealias Id = Long`, might be a `Long`.
-        assert_eq!(int(1).declared(Some("Id")), Some(Constant::Int(1, Width::Long)));
+        // A type it doesn't know, such as a `typealias WideId = Long`, might be a `Long`.
+        assert_eq!(int(1).declared(Some("WideId")), Some(Constant::Int(1, Width::Long)));
         assert_eq!(int(1).declared(Some("Short")), Some(int(1)));
         let text = Constant::Str("a".into());
         assert_eq!(text.clone().declared(Some("String")), Some(text));

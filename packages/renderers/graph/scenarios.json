@@ -1890,6 +1890,30 @@
       "after": "fixtures/python-workspace-2026.json"
     },
     {
+      "id": "bundler-rails-update",
+      "title": "Rails 7.1.4 in a Gemfile.lock",
+      "description": "A Rails application's Gemfile.lock, read by bundler-dependencies: Rails and its frameworks move up a patch release, each one modified package; Devise, from Git, moves to a new commit at the same version; bootsnap leaves with msgpack, solid_queue arrives with fugit and its gems, and the application is locked for aarch64-linux too.",
+      "renderer": "dependencies",
+      "before": "fixtures/bundler-rails-7.1.3.json",
+      "after": "fixtures/bundler-rails-7.1.4.json"
+    },
+    {
+      "id": "go-module-update",
+      "title": "Go module: a year of go.mod",
+      "description": "A command-line tool's go.mod a year apart, read by go-dependencies: lipgloss crosses a major version in one module path (one modified package), go-github's /v62 gives way to /v72 (another module), cobra's fork is dropped, an in-repository module arrives by a directory replacement, and the indirect requirements fold into the module's summary, which carries their upgrades.",
+      "renderer": "dependencies",
+      "before": "fixtures/go-cli-2024.json",
+      "after": "fixtures/go-cli-2025.json"
+    },
+    {
+      "id": "mix-phoenix-update",
+      "title": "Phoenix 1.7.18 and LiveView 1.0 in a mix.lock",
+      "description": "A Phoenix application's mix.exs and mix.lock, read by mix-dependencies: Phoenix and Bandit move up, LiveView reaches 1.0 (one modified package, its requirement updated), the heroicons Git dependency moves to a new tag, dns_cluster leaves and Oban arrives.",
+      "renderer": "dependencies",
+      "before": "fixtures/mix-phoenix-1.7.14.json",
+      "after": "fixtures/mix-phoenix-1.7.18.json"
+    },
+    {
       "id": "module-graph-layered",
       "title": "A layered module graph",
       "description": "36 modules in five layers: apps over features over kits over core and third-party packages, the size of a mid-sized app. A feature module arrives with its imports and another leaves.",

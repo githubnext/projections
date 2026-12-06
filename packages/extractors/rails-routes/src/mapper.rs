@@ -15,6 +15,7 @@ use anyhow::Result;
 use options::{entries, literal_arguments, pair_text};
 use projections_extractor_ruby_support::{Call, Expr, Kind, Stmt, inflect::Inflections};
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Route {
@@ -29,10 +30,29 @@ pub struct Route {
     /// A non-controller endpoint as written: `redirect("/new")`, a Rack app, a mounted engine.
     pub endpoint: Option<String>,
     pub name: Option<String>,
+    /// Every constraint in effect: its scopes' (`scope`), its resource's and its own.
     pub constraints: Vec<String>,
+    /// The constraints it or its resource declares, which no scope gives it.
+    pub own_constraints: Vec<String>,
     pub defaults: Vec<String>,
     pub conditions: Vec<String>,
     pub mount: bool,
+    pub source: String,
+    pub line: usize,
+    /// The innermost `scope`, `namespace`, `controller` or `constraints` block that gives its routes constraints.
+    pub scope: Option<Rc<Scope>>,
+}
+
+/// A `scope`, `namespace`, `controller` or `constraints` block that gives every route inside it constraints, recorded
+/// once rather than as a change of each route.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scope {
+    /// Its place among the application's constrained scopes, in the order they're declared.
+    pub index: usize,
+    pub path: String,
+    /// The constraints it adds to those of the scope it is in (`parent`).
+    pub constraints: Vec<String>,
+    pub parent: Option<Rc<Scope>>,
     pub source: String,
     pub line: usize,
 }
@@ -64,6 +84,8 @@ pub struct Mapper<'a> {
     merged: Vec<Options>,
     /// `with_options` block parameters, whose calls are the mapper's own.
     aliases: Vec<String>,
+    /// The constrained scopes, in the order they're declared.
+    pub scopes: Vec<Rc<Scope>>,
 }
 
 const VERBS: [&str; 6] = ["get", "post", "put", "patch", "delete", "options"];
@@ -106,7 +128,32 @@ impl<'a> Mapper<'a> {
             drawing: vec![],
             merged: vec![],
             aliases: vec![],
+            scopes: vec![],
         }
+    }
+
+    /// `frame`, a block's scope declared at `line`, as a constrained scope when it adds constraints: they are the
+    /// scope's, not the routes' own.
+    fn constrained(&mut self, mut frame: Frame, line: usize) -> Frame {
+        let parent = self.top();
+        if frame.constraints.len() > parent.constraints.len() {
+            frame.own.truncate(parent.own.len());
+            let scope = Rc::new(Scope {
+                index: self.scopes.len(),
+                // Directly in a resource's block, its routes' paths start with the resource's.
+                path: match frame.resource.as_ref().filter(|_| frame.resource_scope()) {
+                    Some(resource) => join_path(&frame.path, &resource.collection_scope()),
+                    None => crate::scope::normalize_path(&frame.path),
+                },
+                constraints: frame.constraints[parent.constraints.len()..].to_vec(),
+                parent: parent.scope.clone(),
+                source: self.source.clone(),
+                line,
+            });
+            self.scopes.push(scope.clone());
+            frame.scope = Some(scope);
+        }
+        frame
     }
 
     fn top(&self) -> &Frame {
@@ -213,6 +260,7 @@ impl<'a> Mapper<'a> {
                     return Ok(());
                 };
                 let frame = self.scope(&options, (!path.is_empty()).then(|| path.join("/")));
+                let frame = self.constrained(frame, expr.line);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "controller" => {
@@ -221,6 +269,7 @@ impl<'a> Mapper<'a> {
                     options.0.push(("controller".into(), controller.clone()));
                 }
                 let frame = self.scope(&options, None);
+                let frame = self.constrained(frame, expr.line);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "defaults" | "constraints" => {
@@ -239,6 +288,7 @@ impl<'a> Mapper<'a> {
                 } else {
                     frame.constraints.extend(added);
                 }
+                let frame = self.constrained(frame, expr.line);
                 self.within(frame, |m| m.run(Self::block(call)))
             }
             "shallow" => {
@@ -331,6 +381,7 @@ impl<'a> Mapper<'a> {
         ]);
         self.within(frame, |m| {
             let frame = m.scope(&scoped, None);
+            let frame = m.constrained(frame, expr.line);
             m.within(frame, |m| m.run(Self::block(call)))
         })
     }
@@ -369,6 +420,7 @@ impl<'a> Mapper<'a> {
         }
         if let Some(constraints) = options.get("constraints") {
             frame.constraints.extend(entries(constraints));
+            frame.own.extend(entries(constraints));
         }
         if let Some(defaults) = options.get("defaults") {
             frame.defaults.extend(entries(defaults));
@@ -388,7 +440,10 @@ impl<'a> Mapper<'a> {
         }
         for (key, value) in &options.without(SCOPE_OPTIONS).0 {
             match value.kind {
-                Kind::Regex(_) => frame.constraints.push(pair_text(key, value)),
+                Kind::Regex(_) => {
+                    frame.constraints.push(pair_text(key, value));
+                    frame.own.push(pair_text(key, value));
+                }
                 _ => frame.defaults.push(pair_text(key, value)),
             }
         }

@@ -25,6 +25,9 @@ it was removed) isn't an error: the extractor describes that revision without it
 | [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
 | [`nuget-dependencies`](#nuget-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`python-dependencies`](#python-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
+| [`bundler-dependencies`](#bundler-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
+| [`go-dependencies`](#go-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
+| [`mix-dependencies`](#mix-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -369,6 +372,75 @@ A definition to start from:
   "id": "python-dependencies",
   "renderer": "dependencies",
   "title": "Python dependencies"
+}
+```
+
+## `bundler-dependencies`
+
+**Bundler dependencies.** The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares. See [its page](../builtins/extractors/bundler-dependencies.md).
+
+- Schema: `graph/v0`
+- Default renderer: `dependencies`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "bundler-dependencies",
+  "id": "bundler-dependencies",
+  "renderer": "dependencies",
+  "title": "Bundler dependencies"
+}
+```
+
+## `go-dependencies`
+
+**Go dependencies.** The modules a go.mod requires, direct or indirect, with their versions, replacements and exclusions. See [its page](../builtins/extractors/go-dependencies.md).
+
+- Schema: `graph/v0`
+- Default renderer: `dependencies`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `module` | Repository-relative directory of the go.mod; default ".". |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "go-dependencies",
+  "id": "go-dependencies",
+  "renderer": "dependencies",
+  "title": "Go dependencies"
+}
+```
+
+## `mix-dependencies`
+
+**Mix dependencies.** The Hex and Git packages a mix.lock locks, what each depends on and which each mix.exs declares. See [its page](../builtins/extractors/mix-dependencies.md).
+
+- Schema: `graph/v0`
+- Default renderer: `dependencies`
+- Needs `--trust`: No (`none`)
+
+| Input | Meaning |
+|---|---|
+| `root` | Repository-relative project or umbrella directory holding mix.exs and mix.lock; default ".". |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "mix-dependencies",
+  "id": "mix-dependencies",
+  "renderer": "dependencies",
+  "title": "Mix dependencies"
 }
 ```
 

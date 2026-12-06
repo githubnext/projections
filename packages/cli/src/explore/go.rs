@@ -1,8 +1,8 @@
-//! `go-public-api` proposals. A root `go.mod` gets the extractor's one proposal, which loads the root module. Otherwise
-//! `go list` at the root finds no module, so each module below it is proposed on its own, with `inputs.module` set to
-//! its directory.
+//! `go-public-api` and `go-dependencies` proposals. A root `go.mod` gets the extractor's one proposal, which reads the
+//! root module. Otherwise there is no module at the root, so each module below it is proposed on its own, with
+//! `inputs.module` set to its directory.
 //!
-//! A root module that is a server or a CLI often keeps the API people import in a module below it (`api/`, `sdk/`), so
+//! For `go-public-api`, a root module that is a server or a CLI often keeps the API people import in a module below it (`api/`, `sdk/`), so
 //! beside the root, the modules below it that look published are proposed too: those the root `go.mod` requires or
 //! replaces, or that have their own version tags (`<directory>/vX.Y.Z`). Tools' modules that nothing requires and that
 //! have no tags aren't. When the root module is a program (a `main` package at the root, or no packages but `main`
@@ -20,10 +20,13 @@ mod source;
 
 pub(super) const EXTRACTOR: &str = "go-public-api";
 
+/// The extractors that read one Go module, named by `inputs.module`.
+pub(super) const EXTRACTORS: [&str; 2] = [EXTRACTOR, "go-dependencies"];
+
 /// The proposals for the detected `go.mod` files `matched` (pattern, file) of the project at `root`, whose `files`
 /// hold its Go sources; `tags` lists the repository's tags, read only when the root has a `go.mod`.
-/// `None` for another extractor, or when the root has a `go.mod` and no module below it looks published, which
-/// leaves the extractor's own proposal.
+/// `None` for another extractor, or when the root has a `go.mod` (for `go-public-api`, and no module below it looks
+/// published), which leaves the extractor's own proposal.
 pub(super) fn candidates(
     root: &Path,
     descriptor: &Value,
@@ -32,9 +35,7 @@ pub(super) fn candidates(
     authored: &[&Value],
     tags: impl Tags,
 ) -> Option<Vec<Value>> {
-    if descriptor["id"] != EXTRACTOR {
-        return None;
-    }
+    let extractor = *EXTRACTORS.iter().find(|id| descriptor["id"] == **id)?;
     let nested: Vec<(&str, &String, &str)> = matched
         .iter()
         .filter_map(|(pattern, file)| Some((*pattern, *file, file.strip_suffix("/go.mod")?)))
@@ -42,6 +43,9 @@ pub(super) fn candidates(
     let rooted = matched.iter().any(|(_, file)| file.as_str() == "go.mod");
     let project = crate::project::directory(root);
     let proposed: Vec<(&str, &String, &str)> = if rooted {
+        if extractor != EXTRACTOR {
+            return None;
+        }
         let required = Requirements::read(&std::fs::read_to_string(project.join("go.mod")).ok()?);
         let tags = tags.list(root);
         let published: Vec<_> = nested
@@ -68,16 +72,16 @@ pub(super) fn candidates(
             let id = [slug(name), slug(module)]
                 .into_iter()
                 .chain((2..).map(|number| format!("{}-{number}", slug(module))))
-                .map(|suffix| format!("{EXTRACTOR}-{suffix}"))
+                .map(|suffix| format!("{extractor}-{suffix}"))
                 .find(|id| seen.insert(id.clone()))
                 .unwrap_or_default();
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);
-            definition["title"] = json!(format!("{}: {module}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
+            definition["title"] = json!(format!("{}: {module}", descriptor["title"].as_str().unwrap_or(extractor)));
             definition["inputs"]["module"] = json!(module);
             let adopted = authored
                 .iter()
-                .find(|item| item["id"] == id.as_str() || (item["extractor"] == EXTRACTOR && self::module(&item["inputs"]) == *module))
+                .find(|item| item["id"] == id.as_str() || (item["extractor"] == extractor && self::module(&item["inputs"]) == *module))
                 .and_then(|item| item["id"].as_str());
             let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": module});
             candidate(descriptor, &id, basis, adopted, definition)
@@ -253,6 +257,9 @@ mod tests {
         let mine = json!({"id": "mine", "extractor": EXTRACTOR, "inputs": {"module": "./"}});
         let found = candidates(root.path(), &descriptor(), &matched, &files, &[&mine], Vec::new()).unwrap();
         assert_eq!(found.last().unwrap()["adopted"], "mine");
+        // `go-dependencies` reads the root module's whole build, nested modules required by it included.
+        let dependencies = json!({"id": "go-dependencies"});
+        assert!(candidates(root.path(), &dependencies, &matched, &files, &[], Vec::new()).is_none());
     }
 
     #[test]

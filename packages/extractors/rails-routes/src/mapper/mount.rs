@@ -62,8 +62,10 @@ impl Mapper<'_> {
             self.names.insert(name.clone());
         }
         let mut constraints = frame.constraints.clone();
+        let mut own_constraints = frame.own.clone();
         if let Some(value) = options.get("constraints") {
             constraints.extend(entries(value));
+            own_constraints.extend(entries(value));
         }
         self.routes.push(Route {
             verbs: vec!["ANY".into()],
@@ -74,11 +76,13 @@ impl Mapper<'_> {
             endpoint: Some(app.text.clone()),
             name,
             constraints,
+            own_constraints,
             defaults: frame.defaults.clone(),
             conditions: frame.conditions.clone(),
             mount: true,
             source: self.source.clone(),
             line: expr.line,
+            scope: frame.scope.clone(),
         });
         Ok(())
     }

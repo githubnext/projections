@@ -895,6 +895,12 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
   const view = {scale: 2 / 3, width: 180, height: 120}
   assert.deepEqual(corner(view), contentStart(columns, bounds, 16)(view))
   assert.equal(corner(view).top, (20 - 12) * (2 / 3) + 16)
+  // The height is what shows below a host's cover (see useStageZoom): under an 80 px cover, the 240 px view that held
+  // the first column's top card from the drawing's top holds 160 px, which doesn't, so it opens on the top row.
+  assert.deepEqual(
+    corner({scale: 2 / 3, width: 180, height: 160}),
+    contentStart(columns, bounds, 16)({scale: 2 / 3, width: 180, height: 160}),
+  )
   // Flush with a host's stage inset, the first column opens that inset from the view's left edge.
   assert.equal(contentStart(columns, bounds, {x: 8, y: 16}, 12, 'top-left', 8)({scale: 0.5, width: 300}).left, 0)
 })

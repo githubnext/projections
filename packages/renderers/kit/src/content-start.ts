@@ -57,28 +57,29 @@ export function contentStart(
   const pad = typeof inset === 'number' ? {x: inset, y: inset} : inset
   const above = typeof inset === 'number' ? inset : (inset.top ?? inset.y)
   const top = Math.min(...boxes.map(box => box.y))
-  const fromRow = rowStart(boxes, bounds, pad, above, margin, align === 'centre' ? 'centre' : 'left', clear)
-  if (align === 'top-left') {
-    const leftmost = Math.min(...boxes.map(box => box.x))
-    return view => {
-      const {scale, width = 0, height = Infinity} = view
-      if (!scale) return {left: 0, top: 0}
-      const x = Math.max(bounds.x - Math.min(pad.x, clear) / scale, leftmost - margin - clear / scale)
-      const span = width ? width / scale : Infinity
-      const reached = boxes.filter(box => box.x < x + span && box.x + box.width > x)
-      const first = (reached.length ? reached : boxes).reduce((upper, box) => (box.y < upper.y ? box : upper))
-      let y = Math.max(bounds.y, first.y - margin)
-      if (top < y - 0.5) {
-        // The top row is above the view. The drawing's top, where the first column's top box is still whole in view;
-        // else the top row, from its leftmost box, as `'left'` opens it.
-        const highest = Math.max(bounds.y, top - margin)
-        if (first.y + first.height + margin > highest + height / scale) return fromRow(view)
-        y = highest
-      }
-      return {left: (x - bounds.x) * scale + pad.x, top: (y - bounds.y) * scale + above}
+  if (align !== 'top-left') return rowStart(boxes, bounds, pad, above, margin, align, clear)
+  // Only an opening whose first column is far down falls back to the top row's, so it is made once one does.
+  let row: ReturnType<typeof rowStart> | undefined
+  const fromRow = (view: {scale: number; width?: number; height?: number}) =>
+    (row ??= rowStart(boxes, bounds, pad, above, margin, 'left', clear))(view)
+  const leftmost = Math.min(...boxes.map(box => box.x))
+  return view => {
+    const {scale, width = 0, height = Infinity} = view
+    if (!scale) return {left: 0, top: 0}
+    const x = Math.max(bounds.x - Math.min(pad.x, clear) / scale, leftmost - margin - clear / scale)
+    const span = width ? width / scale : Infinity
+    const reached = boxes.filter(box => box.x < x + span && box.x + box.width > x)
+    const first = (reached.length ? reached : boxes).reduce((upper, box) => (box.y < upper.y ? box : upper))
+    let y = Math.max(bounds.y, first.y - margin)
+    if (top < y - 0.5) {
+      // The top row is above the view. The drawing's top, where the first column's top box is still whole in view;
+      // else the top row, from its leftmost box, as `'left'` opens it.
+      const highest = Math.max(bounds.y, top - margin)
+      if (first.y + first.height + margin > highest + height / scale) return fromRow(view)
+      y = highest
     }
+    return {left: (x - bounds.x) * scale + pad.x, top: (y - bounds.y) * scale + above}
   }
-  return fromRow
 }
 
 /** `contentStart`'s `'left'` and `'centre'` openings, on the top row of `boxes`. */

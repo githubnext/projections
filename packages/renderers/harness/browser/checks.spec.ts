@@ -2,7 +2,7 @@ import {devices, expect, test} from '@playwright/test'
 import {allChecks} from '@githubnext/projections-renderer-testing'
 import {checkScenario, type CheckId} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
-import {scenarios} from './scenarios.js'
+import {everyScenario} from './scenarios.js'
 
 /**
  * Known failures of the built-in checks, each with its cause. A listed check
@@ -23,7 +23,7 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
  * The Inspector's built-in checks (neutral endpoints, still holds, per-step
  * highlighting scope, affordances, a host-drawn legend, no overflow at phone width,
  * the selection round trip, and colors, type and spacing from the theme) for every
- * built-in renderer scenario. They size their own frames, so each scenario's run
+ * built-in renderer scenario, the `stress` ones included. They size their own frames, so each scenario's run
  * is once, in desktop Chromium. They are the suite's longest tests, so each
  * scenario's checks are split into parts, and the parts are spread over the
  * first three projects, which CI shards separately, so that no one project's
@@ -39,7 +39,7 @@ const parts = 4
 /** Every `parts`th check of the catalog, from `part`, so the slowest checks fall in different parts. */
 const checksOf = (part: number) => allChecks.filter((_, index) => index % parts === part)
 
-for (const [index, {key}] of scenarios.entries()) {
+for (const [index, {key}] of everyScenario.entries()) {
   for (let part = 0; part < parts; part++) {
     test(`${key}: built-in renderer checks pass (part ${part + 1} of ${parts})`, async ({page}, info) => {
       test.skip(info.project.name !== projects[(index * parts + part) % projects.length], 'Each check runs once, in desktop Chromium.')

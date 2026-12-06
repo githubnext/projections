@@ -245,7 +245,22 @@ test("a kind line's note marks as context only the renderer's note about the vie
   const own = diffCardText({after: {...inferred, confidence: undefined}, kind: long}).lines.findLast(line => line.className === 'node-kind')
   assert.deepEqual(own.spans, [{text: '+3 dependents', tone: 'note', context: true}])
   assert.deepEqual(notes(diffCardText({after: inferred, kind: long})).at(-1), [
-    ['+3 dependents', true],
-    [' · Inferred', false],
+    ['+3 dependents · ', true],
+    ['Inferred', false],
   ])
+  // What isn't context reads as the same card's note without the count, in either layout.
+  const kept = card =>
+    notes(card).map(line =>
+      line
+        .filter(([, context]) => !context)
+        .map(([text]) => text)
+        .join(''),
+    )
+  // A kind that fills its line puts the note on a line of its own with or without the count.
+  const full = {...kind, text: 'P'.repeat(17)}
+  assert.deepEqual(kept(diffCardText({after: inferred, kind: full})), kept(diffCardText({after: inferred, kind: {text: full.text}})))
+  assert.deepEqual(
+    kept(diffCardText({after: inferred, kind, width: 400})),
+    kept(diffCardText({after: inferred, kind: {text: kind.text}, width: 400})),
+  )
 })

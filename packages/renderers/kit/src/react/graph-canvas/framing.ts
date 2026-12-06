@@ -246,7 +246,8 @@ function focusOpening({
       top: (corner.y - content.y) * viewport.scale + drawn.top - bands.top,
     }
   }
-  return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn, bands), centred: fits}
+  // Either start already keeps clear of the host's bands, so the view isn't moved clear of its cover again.
+  return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn, bands), centred: true}
 }
 
 /** Room left between a view's edge and a card it no longer cuts, content units. */

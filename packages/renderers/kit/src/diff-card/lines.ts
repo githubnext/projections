@@ -82,9 +82,16 @@ export interface KindLine {
   indent: number
 }
 
-/** A kind line's note as spans: the part describing the view around the card marked as context (see `noteParts`). */
+/**
+ * A kind line's note as spans: its first `context` characters and a separator (the one before them beside the kind,
+ * the one after them on a line of their own), describing the view around the card, marked as context (see `noteParts`).
+ */
 function noteSpans(shown: string, context: number): DiffCardSpan[] {
-  return noteParts(shown, context).map(part => ({text: part.text, tone: 'note', ...(part.context ? {context: true} : {})}))
+  return noteParts(shown, context && context + ' · '.length).map(part => ({
+    text: part.text,
+    tone: 'note',
+    ...(part.context ? {context: true} : {}),
+  }))
 }
 
 /** Lays out a card's kind line: a note and an unchanged detail stay on the kind's last line when they fit there. */
@@ -103,7 +110,7 @@ export function writeKindLine(card: CardLines, kind: KindLine): void {
   kindLines.forEach((part, index) => {
     const final = index === kindLines.length - 1
     const spans: DiffCardSpan[] = [{text: part}]
-    if (final && kind.noteText && noteBeside) spans.push(...noteSpans(kind.noteText, kind.context && kind.context + 3))
+    if (final && kind.noteText && noteBeside) spans.push(...noteSpans(kind.noteText, kind.context))
     card.lines.push({
       x: left,
       y: nextLine(card),
@@ -113,8 +120,16 @@ export function writeKindLine(card: CardLines, kind: KindLine): void {
       ...wrapKey('kind', kindLines.length),
     })
   })
+  // On a line of its own the note has no separator before it: the context takes the one after it, so what is left reads
+  // as the note without the context does.
   if (kind.noteText && !noteBeside) {
-    card.lines.push({x: left, y: nextLine(card), className: 'node-kind', identifier: false, spans: noteSpans(kind.note, kind.context)})
+    card.lines.push({
+      x: left,
+      y: nextLine(card),
+      className: 'node-kind',
+      identifier: false,
+      spans: noteSpans(kind.note, kind.context),
+    })
   }
   if (kind.detail !== undefined) writeDetail(card, kind, detailBeside)
 }

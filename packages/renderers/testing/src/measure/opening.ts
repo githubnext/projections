@@ -99,7 +99,7 @@ function contentStart(drawn: Element[], area: OpeningCanvas['area'], relationshi
           : across(leftmost)
             ? 'drawing-top-left'
             : false
-      : !across(first.rect.left) && across(leftmost) && down(reachedTop)
+      : across(leftmost) && down(reachedTop)
         ? 'reached-top-left'
         : false,
   }

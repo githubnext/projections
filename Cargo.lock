@@ -1455,6 +1455,7 @@ dependencies = [
  "subtle",
  "tempfile",
  "tokio",
+ "toml",
  "tower",
  "uuid",
  "wat",

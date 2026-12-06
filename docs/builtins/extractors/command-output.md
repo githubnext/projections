@@ -13,6 +13,7 @@ produce.
 - Drawn by default with: [`text-diff`](../renderers/text-diff.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Never suggested by `projections explore`: add it yourself
 
 <!-- end generated: facts -->
@@ -59,7 +60,8 @@ Each command runs in a minimal environment containing `PATH`, a UTF-8 locale,
 `execution.environment`. Every command must exit with status 0. Standard error
 is kept for diagnostics and is never compared. Whatever tools and dependencies
 your commands need must be available for both revisions, and
-`execution.timeoutMs` (30 seconds by default) applies to all commands combined:
+`execution.timeoutMs` (three minutes by default) applies to all commands
+combined; set it lower to stop a hung command sooner:
 
 ```json
 "execution": {"timeoutMs": 60000, "environment": ["HOME"]}

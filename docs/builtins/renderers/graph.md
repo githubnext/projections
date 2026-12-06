@@ -334,8 +334,12 @@ Animated, and Swipe. Set `presentation.mode` to open in another mode.
   place. A module emptied by removals stays visible as a boundary.
 - **Diff** merges both revisions into one static graph. Added cards and arrows
   use the added color, removed ones stay in place dashed and struck through, and
-  modified cards appear in amber with old labels or versions struck through
-  before new ones. Rewired arrows appear twice—removed on the old route and
+  modified cards show old labels or versions struck through before new ones.
+  Change colours never nest, so a modified card whose changes are drawn in
+  colour stays neutral: the old and new values carry the colour, and its status
+  (`Modified`, `Renamed`) keeps its change's colour. A card whose only change is
+  a summary note (a bulky object's, say) has no coloured part and keeps its
+  amber fill and edge. Rewired arrows appear twice—removed on the old route and
   added on the new one. Diff cards wrap text instead of truncating, and modified
   cards list up to three changed `data` fields inline (old value struck through,
   then new value, using `null` when absent) before counting the rest. In

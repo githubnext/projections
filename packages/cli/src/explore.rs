@@ -24,6 +24,7 @@ mod lockfiles;
 mod named;
 mod needs;
 mod nestjs;
+mod nuget;
 mod openapi;
 mod python;
 mod rust;
@@ -32,6 +33,7 @@ mod spring;
 mod templates;
 mod terraform;
 mod tetragon;
+mod timeouts;
 mod typescript;
 mod vendored;
 
@@ -207,6 +209,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             specific.extend(found);
             continue;
         }
+        let matched = go::root_only(id, &matched);
         let mut basis = json!({
             "pattern": pattern,
             "count": matched.len(),
@@ -223,6 +226,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
             django::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
+            nuget::prepare(&definition, id, root, &files),
         ]
         .concat();
         if !configuration.is_empty() {
@@ -253,6 +257,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     needs::toolchains(root, &mut specific);
+    timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }
 
@@ -377,6 +382,7 @@ pub fn text(candidates: &[Value]) -> String {
         if candidate["requiresTrust"] == true {
             notes.push("runs repository code: --trust".to_owned());
         }
+        notes.extend(timeouts::note(candidate));
         for need in candidate["needs"].as_array().into_iter().flatten() {
             notes.push(format!(
                 "needs {}: {}",

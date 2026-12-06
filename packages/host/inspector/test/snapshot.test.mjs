@@ -20,6 +20,8 @@ test('snapshot settings come from the query string, with light theme, the card f
   assert.deepEqual(snapshotSettings('?entity=service%3Aapi').focus, {id: 'service:api'})
   assert.equal(snapshotSettings('?frame=none').frame, 'none')
   assert.equal(snapshotSettings('?frame=card&matte=%230d1117').matte, '#0d1117')
+  // --png gives a hugging card's stage the content's own height when its renderer asks for less.
+  assert.equal(snapshotSettings('?frame=card&hug=1&tall=1284').tall, 1284)
   assert.equal(snapshotSettings('?direction=backward').direction, -1)
   assert.equal(snapshotSettings('?direction=forward').direction, 1)
   assert.equal(snapshotSettings('?turn=80').turnFrameMs, 80)
@@ -35,6 +37,8 @@ test('snapshot settings reject anything the CLI never sends', () => {
   assert.throws(() => snapshotSettings('?frame=polaroid'), /frame/u)
   for (const matte of ['white', '#12345', '0d1117']) assert.throws(() => snapshotSettings(`?matte=${encodeURIComponent(matte)}`), /matte/u)
   assert.throws(() => snapshotSettings('?frame=none&matte=%23fff'), /matte/u)
+  for (const tall of ['0', '-5', '1.5', '', 'tall']) assert.throws(() => snapshotSettings(`?hug=1&tall=${tall}`), /stage height/u)
+  assert.throws(() => snapshotSettings('?tall=900'), /stage height/u)
   assert.throws(() => snapshotSettings('?direction=sideways'), /direction/u)
   for (const turn of ['0', '', 'NaN', '1001']) assert.throws(() => snapshotSettings(`?turn=${turn}`), /turn/u)
 })

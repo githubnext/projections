@@ -13,6 +13,7 @@ removed.
 - Drawn by default with: [`graph`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `*.scip`, `**/*.scip`
 
 <!-- end generated: facts -->
@@ -60,11 +61,11 @@ inputs:
   revision in a temporary copy, the extractor borrows your checkout's
   `node_modules` folders during indexing so external types resolve normally;
   indexers for other ecosystems locate their caches through variables you allow
-  in `execution.environment`. Because indexing often exceeds the default
-  30-second limit, raise the timeout:
+  in `execution.environment`. Indexing gets three minutes by default; a larger
+  project may need up to five:
 
   ```json
-  "execution": {"timeoutMs": 120000}
+  "execution": {"timeoutMs": 300000}
   ```
 
 - **`index`** — a repository-relative `.scip` file in the revision. Nothing

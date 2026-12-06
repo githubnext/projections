@@ -2,7 +2,7 @@ import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useS
 import type {Entity} from '@githubnext/projections-schemas'
 import {type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {EmptyDomain, Fold, Group, useFolds, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {EmptyDomain, Fold, StatusNotice, Group, useFolds, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {lineLimit, readOutput, validateModel, type TextDiffLayout, type TextPresentation} from './model.js'
 import {digits, segments, type Segment} from './folding.js'
@@ -77,9 +77,9 @@ function LineText({kind, text, ending, words}: {kind: LineKind; text: string; en
 function LineNotice({shown, total}: {shown: number; total: number}) {
   if (total <= shown) return null
   return (
-    <p className="graph-notice td-notice" role="status">
+    <StatusNotice className="td-notice">
       Showing the first {shown.toLocaleString()} of {total.toLocaleString()} lines.
-    </p>
+    </StatusNotice>
   )
 }
 
@@ -274,9 +274,7 @@ function OutputSection({
     body = (
       <>
         {!diff.minimal && (
-          <p className="graph-notice td-notice" role="status">
-            This output is too large to compare line by line, so it is shown as replaced.
-          </p>
+          <StatusNotice className="td-notice">This output is too large to compare line by line, so it is shown as replaced.</StatusNotice>
         )}
         {layout === 'unified' ? <UnifiedDiff {...shared} /> : <SplitDiff {...shared} />}
       </>

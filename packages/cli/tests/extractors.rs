@@ -120,15 +120,15 @@ fn native_manifest_workspace_graph_preserves_ids_and_authoritative_evidence() {
         .iter()
         .find(|n| n["label"] == "@example/api")
         .unwrap();
-    assert_eq!(api["id"], "workspace:@example/api");
+    assert_eq!(api["id"], "workspace:./packages/api");
     assert_eq!(api["evidence"][0]["source"], "packages/api/package.json");
     let dependency = state["relationships"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["to"] == "package:external" && e["from"] == "workspace:@example/api")
+        .find(|e| e["to"] == "package:external" && e["from"] == "workspace:./packages/api")
         .unwrap();
-    assert_eq!(dependency["id"], "dependency:[\"@example/api\",\"dependencies\",\"external\"]");
+    assert_eq!(dependency["id"], "dependency:[\"./packages/api\",\"dependencies\",\"external\"]");
     assert_eq!(dependency["data"], json!({"type":"dependencies","version":"^1.2.3"}));
     assert_eq!(dependency["confidence"], "authoritative");
     fixture.json("packages/shared/package.json", json!({"name":"@example/api"}));

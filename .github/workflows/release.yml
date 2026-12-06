@@ -370,6 +370,21 @@ jobs:
 
           gh release create "${{ needs.plan.outputs.tag }}" --target "$RELEASE_COMMIT" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
 
+  custom-schemas-pages:
+    needs:
+      - plan
+      - announce
+    uses: $/.github/workflows/schemas-pages.yml
+    with:
+      plan: ${{ needs.plan.outputs.val }}
+    secrets: inherit
+    permissions:
+      "actions": "write"
+      "contents": "read"
+      "deployments": "read"
+      "id-token": "write"
+      "pages": "write"
+
   custom-publish-schemas:
     needs:
       - plan

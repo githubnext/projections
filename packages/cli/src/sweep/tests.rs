@@ -661,6 +661,52 @@ fn a_change_that_only_moves_versions_is_told_apart() {
     let mut renamed = document("v5", "1.2.3");
     renamed["extraction"]["entities"][0]["label"] = json!("compile");
     assert!(!super::run::version_only(&modified(&["job:build"]), &before, &renamed));
+    // Ruby's patchlevel and Go's toolchain are versions too; a name next to a version is not.
+    let root = |data: serde_json::Value| json!({"extraction": {"entities": [{"id": "root", "kind": "project", "data": data}]}});
+    let project = modified(&["root"]);
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"ruby": "3.4.4p34"})),
+        &root(json!({"ruby": "3.4.13p195"}))
+    ));
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"toolchain": "go1.24.2"})),
+        &root(json!({"toolchain": "go1.25.0"}))
+    ));
+    assert!(super::run::version_only(
+        &project,
+        &root(json!({"toolchain": "go1.24rc1"})),
+        &root(json!({"toolchain": "go1.24beta2"}))
+    ));
+    // PEP 440's pre-, post- and development releases, epochs and local versions; SemVer's pre-releases and builds.
+    for (before, after) in [
+        ("0.65b0", "0.66b1"),
+        ("1.0a1", "1.0rc2"),
+        ("2.0.post1", "2.0.post3"),
+        ("3.1.dev2", "3.1.0.dev5"),
+        ("1!2.0", "1!2.1"),
+        ("2.3.1+cu121", "2.4.0+cpu"),
+        ("1.0.0-beta.1", "1.0.0+build.5"),
+        ("1.0.0-beta1.1", "1.0.0-beta1.2"),
+        ("2.0-post1", "2.0-dev3"),
+    ] {
+        assert!(
+            super::run::version_only(&project, &root(json!({"version": before})), &root(json!({"version": after}))),
+            "{before} -> {after}"
+        );
+    }
+    // A word that only starts like a pre-release is no version.
+    assert!(!super::run::version_only(
+        &project,
+        &root(json!({"name": "3.4cache"})),
+        &root(json!({"name": "3.4clean"}))
+    ));
+    assert!(!super::run::version_only(
+        &project,
+        &root(json!({"name": "argo1.2"})),
+        &root(json!({"name": "algo1.2"}))
+    ));
     let added =
         json!({"comparison": {"changes": [{"collection": "entities", "id": "job:test", "status": "added", "after": ["job:test"]}]}});
     assert!(!super::run::version_only(&added, &before, &before));
@@ -1018,4 +1064,53 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
             .len(),
         1
     );
+}
+
+#[test]
+fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let _git = repository(root);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let resolve = |given: &str| super::Window::resolve(&runner, root, given).ok().map(|window| window.start);
+    let range = |given: &str| super::Range {
+        last: 3,
+        since: Some(super::Window::resolve(&runner, root, given).unwrap()),
+        head: Some("a".repeat(40)),
+        commits: vec!["b".repeat(40)],
+    };
+    let head = "a".repeat(40);
+    let asks =
+        |range: &super::Range, last: Option<u16>, since: &str| super::range::asks_for(range, last, Some(since), Some(&head), resolve);
+    // A date, however it is written: by when it starts.
+    let dated = range("2026-11-01T00:00:00Z");
+    assert!(asks(&dated, None, "2026-11-01T00:00:00+00:00"));
+    assert!(asks(&dated, Some(3), "2026-11-01T00:00:00Z"));
+    assert!(!asks(&dated, None, "2026-11-02"));
+    assert!(!asks(&dated, Some(20), "2026-11-01T00:00:00Z"));
+    // A duration as written, however long ago the sweep resolved it.
+    let relative = range("30d");
+    assert!(asks(&relative, None, "30 days"));
+    assert!(!asks(&relative, None, "29d"));
+    // Not once HEAD has moved.
+    assert!(!super::range::asks_for(
+        &relative,
+        None,
+        Some("30d"),
+        Some(&"c".repeat(40)),
+        resolve
+    ));
+}
+
+#[test]
+fn a_candidate_no_definition_stands_for_is_still_tried_so_its_row_says_why() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let _git = repository(root);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let candidates = [json!({"id": "ghost", "adopted": null}), json!({"id": "kept", "adopted": "renamed"})];
+    let projections = super::projections(&runner, &candidates).unwrap();
+    assert!(projections.contains(&"ghost".to_owned()), "{projections:?}");
+    // One adopted under another ID that no definition has either is tried by its own.
+    assert!(projections.contains(&"kept".to_owned()), "{projections:?}");
 }

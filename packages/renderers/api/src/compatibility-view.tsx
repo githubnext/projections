@@ -10,7 +10,7 @@ function Level({classified}: {classified: Classified}) {
   return (
     <>
       <Icon name={icon} />
-      {label}
+      <span className="pk-label">{label}</span>
     </>
   )
 }
@@ -34,20 +34,16 @@ export function CompatibilityFooter({
   classified: Classified | undefined
   diff: boolean
 }) {
-  const parts = emphasis > 0.01 ? statusParts(row) : []
-  if (!parts.length) return <ChangeFooter className="api-declaration-footer" change={row} emphasis={emphasis} />
   const hidden = emphasis < 0.05
+  const stated = emphasis > 0.01 && statusParts(row).length > 0
+  // While it states a status, the status takes a cell of one width, so compatibility lines up in a column.
   return (
-    <div className="pk-change-footer api-declaration-footer" data-change-footer="">
-      <span className="pk-status-text api-change-status" style={{opacity: Math.min(1, emphasis)}} aria-hidden={hidden}>
-        {parts.map(part => (
-          <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
-            <Icon name={part.icon} />
-            {part.label}
-          </span>
-        ))}
-      </span>
-      {classified && (
+    <ChangeFooter
+      className={stated ? 'api-declaration-footer api-classified-footer' : 'api-declaration-footer'}
+      change={row}
+      emphasis={emphasis}
+    >
+      {stated && classified && (
         <span
           className={`api-compatibility ${classified.level}`}
           data-compatibility={classified.level}
@@ -59,7 +55,7 @@ export function CompatibilityFooter({
           {!diff && <span className="sr-only">: {plainProse(reasonText(classified))}</span>}
         </span>
       )}
-    </div>
+    </ChangeFooter>
   )
 }
 

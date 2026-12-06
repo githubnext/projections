@@ -189,8 +189,11 @@ pub(super) fn unbuilt(
             }
         }
     }
+    let steps = super::prepare::steps(project);
     needed
         .into_iter()
+        // A declared prepare step that builds the package builds it in each revision's workspace.
+        .filter(|(name, _)| !steps.iter().any(|step| super::prepare::builds(step, name, &dependencies[name].directory)))
         .map(|(name, (target, local))| {
             let package = dependencies[name];
             let built = if local { ", built only in this working tree" } else { "" };

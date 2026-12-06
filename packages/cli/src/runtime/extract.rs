@@ -400,17 +400,27 @@ fn start_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
 /// The longest `execution.timeoutMs` a definition may set.
 pub(super) const MAX_TIMEOUT_MS: u64 = 300_000;
 
-/// How long an extractor may run when neither its definition nor its built-in
-/// extractor says otherwise.
+/// How long a custom extractor may run when its definition doesn't say.
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 
 /// How long a definition's extractor may run: its `execution.timeoutMs`, else
-/// its built-in extractor's own default, else [`DEFAULT_TIMEOUT_MS`].
-fn timeout_ms(definition: &Value) -> u64 {
+/// its built-in extractor's own default (see the extractor catalog), else
+/// [`DEFAULT_TIMEOUT_MS`].
+pub fn timeout_ms(definition: &Value) -> u64 {
     definition["execution"]["timeoutMs"]
         .as_u64()
         .or_else(|| definition["extractor"].as_str().and_then(extractors::default_timeout_ms))
         .unwrap_or(DEFAULT_TIMEOUT_MS)
+}
+
+/// A timeout in words: `30 s`, `3 min`, `2 min 30 s`.
+pub fn timeout_text(milliseconds: u64) -> String {
+    let seconds = milliseconds.div_ceil(1000);
+    match (seconds / 60, seconds % 60) {
+        (0, seconds) => format!("{seconds} s"),
+        (minutes, 0) => format!("{minutes} min"),
+        (minutes, seconds) => format!("{minutes} min {seconds} s"),
+    }
 }
 
 /// The determinism class that applies to a definition: a custom extractor's
@@ -497,7 +507,13 @@ mod tests {
         let mut shorter = spring.clone();
         shorter["execution"] = json!({"timeoutMs": 45_000});
         assert_eq!(timeout_ms(&shorter), 45_000);
-        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 30_000);
+        // Each built-in declares its own: a toolchain gets minutes, an extractor that reads files keeps 30 s.
+        assert_eq!(timeout_ms(&json!({"id":"api","extractor":"dotnet-public-api"})), 300_000);
+        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
+        assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
         assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+        assert_eq!(timeout_text(30_000), "30 s");
+        assert_eq!(timeout_text(180_000), "3 min");
+        assert_eq!(timeout_text(150_000), "2 min 30 s");
     }
 }

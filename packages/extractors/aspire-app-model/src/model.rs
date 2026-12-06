@@ -12,9 +12,10 @@ mod resources;
 mod statements;
 mod values;
 
-use crate::parse::{self, Item, Method};
+use crate::constants::{self, Constants};
+use crate::parse::{self, Body, Expr, Item, Method};
 use serde_json::{Map, Value as Json};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 pub(crate) use values::join;
 
@@ -28,9 +29,23 @@ pub(crate) struct AppHost {
     pub files: Vec<String>,
     /// The projects its `Projects.*` types name: the class name to the project file's path.
     pub projects: BTreeMap<String, String>,
+    /// The directories of the other projects it references, such as a shared project of constants.
+    pub references: Vec<String>,
+    /// The repository's directories that hold one project file, to it: a project named by its directory is that file.
+    pub project_files: BTreeMap<String, String>,
+    /// The `const` fields its source and the projects it references declare.
+    pub constants: Constants,
     pub resources: BTreeMap<String, Resource>,
     pub edges: BTreeMap<(String, String, String), Edge>,
     pub unresolved: Vec<Unresolved>,
+}
+
+impl AppHost {
+    /// The project file a project's repository path names: a directory with one project file is that file, so
+    /// `AddProject("api", "../Api")` and `Projects.Api` name the same project.
+    pub fn project_file(&self, path: &str) -> String {
+        self.project_files.get(path).cloned().unwrap_or_else(|| path.to_owned())
+    }
 }
 
 #[derive(Debug)]
@@ -118,11 +133,55 @@ pub(crate) fn evaluate(app: &mut AppHost, file: &str, source: &str) {
         app,
         file,
         methods: &methods,
+        imports: constants::imports(&tokens),
         globals: HashMap::new(),
         frames: Vec::new(),
         conditional: 0,
+        followed: HashSet::new(),
     };
     evaluator.items(&items);
+    // A method that creates a builder no other code calls, such as a class's instance method, runs as an entry point.
+    for (index, method) in methods.iter().enumerate() {
+        if !method.local && method.name != "Main" && !evaluator.followed.contains(&index) && creates_builder(&method.body) {
+            evaluator.inline(index, None, &[], Vec::new(), 0);
+        }
+    }
+}
+
+/// Whether a method's body calls `DistributedApplication.CreateBuilder`.
+fn creates_builder(body: &Body) -> bool {
+    match body {
+        Body::Block(items) => items.iter().any(item_creates_builder),
+        Body::Expression(expr) => expr_creates_builder(expr),
+    }
+}
+
+fn item_creates_builder(item: &Item) -> bool {
+    let calls = |tokens: &[crate::lexer::Token]| {
+        tokens
+            .windows(3)
+            .any(|window| window[0].keyword("DistributedApplication") && window[1].is(".") && window[2].keyword("CreateBuilder"))
+    };
+    match item {
+        Item::Statement(tokens) => calls(tokens),
+        Item::Block { head, body } => calls(head) || body.iter().any(item_creates_builder),
+    }
+}
+
+fn expr_creates_builder(expr: &Expr) -> bool {
+    match expr {
+        Expr::Call { target, name, args, .. } => {
+            (name == "CreateBuilder"
+                && target
+                    .as_deref()
+                    .is_some_and(|target| constants::dotted(target).is_some_and(|path| path.ends_with("DistributedApplication"))))
+                || target.as_deref().is_some_and(expr_creates_builder)
+                || args.iter().any(|arg| expr_creates_builder(&arg.value))
+        }
+        Expr::Member { target, .. } => expr_creates_builder(target),
+        Expr::Concat(parts) | Expr::Either(parts) => parts.iter().any(expr_creates_builder),
+        _ => false,
+    }
 }
 
 /// Whether a source file declares an AppHost: it calls `DistributedApplication.CreateBuilder`.
@@ -160,11 +219,15 @@ struct Evaluator<'a, 'm> {
     app: &'a mut AppHost,
     file: &'a str,
     methods: &'a [Method<'m>],
+    /// The classes the file imports with `using static`, whose constants it names unqualified.
+    imports: Vec<String>,
     globals: HashMap<String, Value>,
     /// The helpers being followed, innermost last.
     frames: Vec<Frame>,
     /// How many conditions or loops enclose what is being read.
     conditional: usize,
+    /// The methods a call has run.
+    followed: HashSet<usize>,
 }
 
 const CONDITIONS: [&str; 7] = ["if", "else", "while", "for", "foreach", "switch", "catch"];

@@ -1,5 +1,6 @@
+use crate::constants::Constants;
 use crate::model::{AppHost, evaluate, join};
-use crate::{declares_app_host, project_references};
+use crate::{declares_app_host, msbuild, project_references};
 use serde_json::json;
 
 fn app(source: &str) -> AppHost {
@@ -320,4 +321,115 @@ fn what_a_condition_chooses_between_is_every_alternative() {
     }
     assert!(!app.edges[&("references".to_owned(), "worker".to_owned(), "db".to_owned())].conditional);
     assert!(app.unresolved.is_empty(), "{:?}", app.unresolved);
+}
+
+#[test]
+fn a_method_that_creates_a_builder_runs_unless_another_calls_it() {
+    let app = app(r#"
+        public class Fixture
+        {
+            private IResourceBuilder<RedisResource> _cache;
+
+            public async Task InitializeAsync()
+            {
+                var builder = DistributedApplication.CreateBuilder(new DistributedApplicationOptions());
+                _cache = builder.AddRedis("cache");
+                builder.AddProject<Projects.Shop_Api>("api").WithReference(_cache);
+                if (Publish())
+                {
+                    Optional();
+                }
+            }
+
+            private void Optional()
+            {
+                var builder = DistributedApplication.CreateBuilder();
+                builder.AddContainer("optional", "shop/optional");
+            }
+        }
+    "#);
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["api", "cache", "optional"]);
+    assert_eq!(edges(&app, "references"), [pair("api", "cache")]);
+    // Called under a condition, it isn't run again as an entry point, which would make what it adds unconditional.
+    assert!(app.resources["optional"].conditional);
+    assert!(!app.resources["cache"].conditional);
+}
+
+#[test]
+fn const_fields_name_resources() {
+    let shared = r#"
+        namespace Shop.Shared
+        {
+            public static class Services
+            {
+                private const string Prefix = "shop";
+                public const string Api = Prefix + "-api", Database = Prefix + "db";
+                public const string Cache = Names.Cache;
+                public static class Queues { public const string Orders = "orders"; }
+            }
+            internal static class Names { internal const string Cache = "cache"; }
+            internal static class Other { internal const string Api = "other-api"; }
+        }
+    "#;
+    let mut app = AppHost {
+        directory: "src/Shop.AppHost".into(),
+        constants: Constants::read([("src/Shop.Shared/Services.cs", shared)]),
+        ..AppHost::default()
+    };
+    evaluate(
+        &mut app,
+        "src/Shop.AppHost/AppHost.cs",
+        r#"
+        using static Shop.Shared.Services;
+        var builder = DistributedApplication.CreateBuilder(args);
+        var db = builder.AddPostgres("pg").AddDatabase(Database);
+        builder.AddRedis(Shop.Shared.Services.Cache);
+        builder.AddRabbitMQ(Services.Queues.Orders);
+        builder.AddProject<Projects.Shop_Api>(Services.Api).WithReference(db);
+        // `using static` imports the class's own constants, not a nested class's.
+        builder.AddContainer(Orders, "image");
+        "#,
+    );
+    let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
+    assert_eq!(names, ["cache", "orders", "pg", "shop-api", "shopdb"]);
+    assert_eq!(edges(&app, "references"), [pair("shop-api", "shopdb")]);
+    assert_eq!(app.unresolved.len(), 1, "{:?}", app.unresolved);
+    assert!(app.unresolved[0].message.contains("`Orders`"), "{:?}", app.unresolved);
+}
+
+#[test]
+fn test_projects_are_recognized_by_their_project_files_and_directories() {
+    for project in [
+        "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><IsTestProject> true </IsTestProject></PropertyGroup></Project>",
+        "<Project Sdk=\"MSTest.Sdk/3.6.0\"></Project>",
+        "<Project><Sdk Name=\"MSTest.Sdk\" Version=\"3.6.0\" /></Project>",
+        "<Project><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" Version=\"17.0.0\" /></ItemGroup></Project>",
+        "<Project><ItemGroup><PackageReference Version=\"2.9.0\" Include=\"xunit\" /></ItemGroup></Project>",
+        "<Project><ItemGroup><PackageReference Include=\"NUnit\" /></ItemGroup></Project>",
+    ] {
+        assert!(msbuild::test_project(project), "{project}");
+    }
+    for project in [
+        "<Project Sdk=\"Aspire.AppHost.Sdk/13.0.0\"><PropertyGroup><IsTestProject>false</IsTestProject></PropertyGroup></Project>",
+        "<Project><ItemGroup><PackageReference Include=\"xunit.analyzers.helpers\" /><ProjectReference Include=\"..\\Tests\\Tests.csproj\" /></ItemGroup></Project>",
+    ] {
+        assert!(!msbuild::test_project(project), "{project}");
+    }
+    for file in [
+        "tests/Fixture.cs",
+        "src/test/AppHost.cs",
+        "src/Shop.AppHost.UnitTests/Fixture.cs",
+        "Shop.Tests/X.cs",
+    ] {
+        assert!(msbuild::in_test_directory(file), "{file}");
+    }
+    for file in [
+        "src/Shop.AppHost/AppHost.cs",
+        "tests.cs",
+        "src/Contests/AppHost.cs",
+        "src/LatestTests/AppHost.cs",
+    ] {
+        assert!(!msbuild::in_test_directory(file), "{file}");
+    }
 }

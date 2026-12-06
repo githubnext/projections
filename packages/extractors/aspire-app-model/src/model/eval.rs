@@ -10,10 +10,14 @@ impl Evaluator<'_, '_> {
         match expr {
             Expr::Str(Some(text)) => Value::Str(text.clone()),
             Expr::Str(None) | Expr::Lambda | Expr::Other(_) => Value::Unknown,
-            Expr::Name(name) => self.lookup(name),
+            Expr::Name(name) => match self.find(name) {
+                Some(value) => value,
+                None => self.constant(expr),
+            },
             Expr::Member { target, name } => match self.eval(target) {
                 Value::Resource(resource) if name == "Resource" => Value::Resource(resource),
                 Value::Resource(resource) | Value::Part(resource, _) => Value::Part(resource, None),
+                Value::Unknown => self.constant(expr),
                 _ => Value::Unknown,
             },
             Expr::Concat(parts) => {
@@ -105,6 +109,17 @@ impl Evaluator<'_, '_> {
         }
     }
 
+    /// The `const` field a name not bound here names (`WebApi`, `Services.WebApi`): one the file's classes declare or
+    /// import with `using static`, or one any class of the AppHost's or its referenced projects' source declares.
+    fn constant(&self, expr: &Expr) -> Value {
+        let constants = &self.app.constants;
+        let found = match expr {
+            Expr::Name(name) => constants.simple(name, self.file, &self.imports),
+            _ => crate::constants::dotted(expr).and_then(|path| constants.qualified(&path)),
+        };
+        found.map_or(Value::Unknown, Value::Str)
+    }
+
     pub(super) fn values(&mut self, args: &[Arg]) -> Vec<Value> {
         args.iter().map(|arg| self.eval(&arg.value)).collect()
     }
@@ -126,6 +141,7 @@ impl Evaluator<'_, '_> {
             self.unresolved(line, format!("{}: helper calls nest more than {MAX_DEPTH} deep", method.name));
             return Value::Unknown;
         }
+        self.followed.insert(index);
         let mut frame = Frame {
             closure: method.local,
             entry: self.conditional,

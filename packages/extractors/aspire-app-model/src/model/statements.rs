@@ -146,16 +146,17 @@ impl Evaluator<'_, '_> {
         locals.insert(name.to_owned(), value);
     }
 
-    /// A name's value: a helper's local (or, in a local function, its declaring method's), else the file's.
-    pub(super) fn lookup(&self, name: &str) -> Value {
+    /// A name's value: a helper's local (or, in a local function, its declaring method's), else the file's; `None`
+    /// when no statement read binds it.
+    pub(super) fn find(&self, name: &str) -> Option<Value> {
         for frame in self.frames.iter().rev() {
             if let Some(value) = frame.locals.get(name) {
-                return value.clone();
+                return Some(value.clone());
             }
             if !frame.closure {
                 break;
             }
         }
-        self.globals.get(name).cloned().unwrap_or(Value::Unknown)
+        self.globals.get(name).cloned()
     }
 }

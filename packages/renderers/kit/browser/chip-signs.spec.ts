@@ -111,7 +111,9 @@ async function open(target: Page) {
   // so before anything is laid out it resolves at once, and the first frame measured is laid out in a fallback face.
   await target.evaluate(async () => {
     const faces: FontFace[] = []
-    document.fonts.forEach(face => faces.push(face))
+    document.fonts.forEach(face => {
+      faces.push(face)
+    })
     await Promise.all(faces.map(face => face.load()))
   })
 }

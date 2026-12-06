@@ -38,7 +38,8 @@ fn untall(url: &str) -> String {
 /// frame's inside `[x0, x1, y0, y1]` and the columns `[bx0, bx1]` clear of its rounded corners, 1 when it does, else 0.
 /// It does where the topmost or bottommost row holding a run of content `EDGE_RUN` long (differing by more than `FAINT`
 /// from the colour most of the frame's four edges have: a renderer cut off at its left can fill most of that edge with
-/// the cards it cuts) and some background goes on in the same colour a couple of rows further in. That is a fill cut off
+/// the cards it cuts) and some background the stage doesn't cover goes on in the same colour a couple of rows further in,
+/// inside the frame. That is a fill cut off
 /// there, at the frame's edge or at the renderer's view, which can end above it, rather than a card's border; a band
 /// right across the frame (a renderer's toolbar) is no card.
 pub(super) fn ends() -> String {
@@ -64,16 +65,15 @@ pub(super) fn ends() -> String {
            const spans = (y, z = y) => {{ \
              let longest = 0, open = 0; \
              for (let x = bx0, length = 0; x <= bx1; x++) {{ \
-               open += !pale(x, y); \
+               open += !covered(x, y) && !pale(x, y); \
                length = pale(x, y) && same(x, y, z) ? length + 1 : 0; \
                longest = Math.max(longest, length); \
              }} \
              return longest >= reach && open > 0; \
            }}; \
-           const within = y => Math.min(y1, Math.max(y0, y)); \
            let upper = y0; while (upper <= y1 && !spans(upper)) upper++; \
            let lower = y1; while (lower > upper && !spans(lower)) lower--; \
-           return upper <= y1 && (spans(upper, within(upper + step)) || spans(lower, within(lower - step))) ? 1 : 0; \
+           return upper + step <= y1 && spans(upper, upper + step) || lower - step >= y0 && spans(lower, lower - step) ? 1 : 0; \
          }})"
     )
 }
@@ -168,8 +168,12 @@ fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Resu
     };
     let needed = whole(&drawn, tallest);
     if needed <= first + 1.0 {
+        // No taller there, unless the renderer's view cuts it off even so: then the card is checked again as it was.
         options.url = url;
-        return Ok(again);
+        return Ok(Lengthened {
+            recheck: drawn.ends.contains(&true),
+            ..again
+        });
     }
     if drawn.ends.contains(&true) || needed > tallest {
         // Cut off even there: the card shows as much of it as it can.
@@ -238,7 +242,14 @@ pub(super) fn capture(
     let (png, settled, notice) = capture_hugging(browser, session, options)?;
     let deadline = Instant::now() + options.timeout;
     let warning = match lengthened.warning {
-        None if lengthened.recheck && cut(browser, session, options, deadline)? => Some(still_cut(options)),
+        None if lengthened.recheck => match cut(browser, session, options, deadline) {
+            Ok(cut) => cut.then(|| still_cut(options)),
+            Err(error) if options.cancel.load(Ordering::SeqCst) => return Err(error),
+            // As above: the image is captured, so a failure to measure it again doesn't fail it.
+            Err(error) => Some(format!(
+                "Could not tell whether the image cuts its content off at its height: {error:#}"
+            )),
+        },
         warning => warning,
     };
     Ok((png, settled, notice, warning))

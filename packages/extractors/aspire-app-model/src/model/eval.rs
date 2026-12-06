@@ -114,7 +114,7 @@ impl Evaluator<'_, '_> {
     fn constant(&self, expr: &Expr) -> Value {
         let constants = &self.app.constants;
         let found = match expr {
-            Expr::Name(name) => constants.simple(name, self.file, &self.imports),
+            Expr::Name(name) => constants.simple(name, self.file, self.imports.get(self.file).map_or(&[], Vec::as_slice)),
             _ => crate::constants::dotted(expr).and_then(|path| constants.qualified(&path)),
         };
         found.map_or(Value::Unknown, Value::Str)
@@ -124,14 +124,21 @@ impl Evaluator<'_, '_> {
         args.iter().map(|arg| self.eval(&arg.value)).collect()
     }
 
-    /// The helper this file declares that a call to `name` runs: an extension method when the call has a receiver.
+    /// The helper a call to `name` runs: an extension method when the call has a receiver. One the file being read
+    /// declares, else one another file of the AppHost's project does.
     pub(super) fn helper(&self, name: &str, extension: bool, args: &[Arg]) -> Option<usize> {
-        self.methods.iter().position(|method| {
+        let matches = |method: &&crate::parse::Method| {
             let receiver = method.parameters.first().is_some_and(|p| p.receiver);
             let rest: Vec<&Parameter> = method.parameters.iter().filter(|p| !p.receiver).collect();
             let required = rest.iter().filter(|p| p.default.is_none()).count();
             method.name == name && receiver == extension && args.len() <= rest.len() && args.len() >= required
-        })
+        };
+        let found = |own: bool| {
+            self.methods
+                .iter()
+                .position(|method| (method.file == self.file) == own && matches(&method) && (own || !method.local))
+        };
+        found(true).or_else(|| found(false))
     }
 
     pub(super) fn inline(&mut self, index: usize, receiver: Option<Value>, args: &[Arg], values: Vec<Value>, line: usize) -> Value {
@@ -170,10 +177,13 @@ impl Evaluator<'_, '_> {
             }
         }
         self.frames.push(frame);
+        // What a helper in another file adds is read there.
+        let caller = std::mem::replace(&mut self.file, method.file);
         let result = match &method.body {
             Body::Block(items) => self.items(items),
             Body::Expression(expr) => Some(self.eval(expr)),
         };
+        self.file = caller;
         let frame = self.frames.pop().unwrap_or_default();
         self.conditional -= frame.diverged;
         let mut returns = frame.returns;

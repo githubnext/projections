@@ -21,4 +21,8 @@ builder.AddJavaScriptApp(WebFrontend, "../Web/ClientApp")
 // No project declares Names: the name stays unresolved.
 builder.AddRedis(Names.Cache);
 
+// Helpers that other files of this project declare.
+var messaging = builder.AddMessaging();
+builder.ConfigureWorkers(api, messaging);
+
 builder.Build().Run();

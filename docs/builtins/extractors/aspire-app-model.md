@@ -34,10 +34,10 @@ handful of resources. `projections explore` proposes it when an `AppHost.cs`,
 
 It shows the app model as the source declares it, not the one a running AppHost
 builds. Resources an integration adds by itself (such as a pgAdmin container
-beside a Postgres server) and resources added from other files or packages
-aren't drawn. For what a service registers in its own dependency injection
-container, use [`dotnet-di`](dotnet-di.md); for the packages each project
-depends on, use [`nuget-dependencies`](nuget-dependencies.md).
+beside a Postgres server) and resources added by helpers in packages or other
+projects aren't drawn. For what a service registers in its own dependency
+injection container, use [`dotnet-di`](dotnet-di.md); for the packages each
+project depends on, use [`nuget-dependencies`](nuget-dependencies.md).
 
 ## What it reads
 
@@ -112,21 +112,24 @@ An AppHost's top-level statements and `Main` method are read, and so is any
 other method that calls `DistributedApplication.CreateBuilder` without being
 called itself, such as a class's instance method. Variables are followed:
 `var db = postgres.AddDatabase("db")` and later `.WithReference(db)` connect the
-two. So are helper methods the same file declares, such as an extension method
-that adds a resource or a local function that wires up references (with the
-locals of the method it is declared in). Arguments bind to parameters as C#
-binds them, by name or position. Resources added inside an `if`, `else`,
-`switch` or loop, or after a helper's conditional `return`, are marked
-`data.conditional`, as are relationships only made there. A variable assigned
-under a condition, a conditional expression (`a ? b : c`) or a helper that
-returns different resources on different paths may be any of them: a reference
-to it is a conditional relationship to each.
+two. So are helper methods the AppHost's project declares, in the same file or
+another of its `.cs` files, such as an extension method (including a C# 14
+`extension(IDistributedApplicationBuilder builder)` block's) that adds a
+resource, or a local function that wires up references (with the locals of the
+method it is declared in). A helper in the same file is preferred to one of the
+same name elsewhere, and helpers nest at most 16 calls deep. Arguments bind to
+parameters as C# binds them, by name or position. Resources added inside an
+`if`, `else`, `switch` or loop, or after a helper's conditional `return`, are
+marked `data.conditional`, as are relationships only made there. A variable
+assigned under a condition, a conditional expression (`a ? b : c`) or a helper
+that returns different resources on different paths may be any of them: a
+reference to it is a conditional relationship to each.
 
 Anything the source can't resolve without running it is listed in
 `metadata.unresolved` with its file and line, rather than guessed: a resource
 whose name is computed (`$"{prefix}-db"`), a reference to a resource a helper in
-another file returns, or a `WaitFor` on a value that isn't a resource the file
-declares.
+a package or another project returns, or a `WaitFor` on a value that isn't a
+resource the AppHost declares.
 
 ## Options
 
@@ -175,9 +178,9 @@ collapses unchanged parts of it.
 - It reads source, not the running app model: integrations' default images,
   ports and companion containers (`WithPgAdmin`, `WithRedisInsight`) aren't
   modeled, and their calls are listed in `data.calls`.
-- Helper methods are followed only within the same file. A resource added by a
-  helper in another file, or in a package, isn't drawn, and references to it are
-  listed as unresolved.
+- Helper methods are followed only within the AppHost's project. A resource
+  added by a helper in a package or another project isn't drawn, and references
+  to it are listed as unresolved.
 - Conditions and loops aren't evaluated: what they add is drawn and marked
   conditional, and resources whose names a loop computes are unresolved.
 - Kinds come from method names. An integration that isn't in the table above is

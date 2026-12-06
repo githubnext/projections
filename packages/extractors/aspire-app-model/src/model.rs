@@ -2,9 +2,9 @@
 //! the builder `DistributedApplication.CreateBuilder` returns, the resources
 //! each `Add*` call on it (or on another resource) adds, the variables that
 //! hold them, and what each chained call says about a resource. Helper
-//! methods declared in the same file are followed with their arguments bound.
+//! methods declared in the AppHost's project are followed with their arguments bound.
 //! Whatever needs the program to run (a name computed at run time, a
-//! resource a helper in another file returns) is recorded as unresolved.
+//! resource a helper in a package returns) is recorded as unresolved.
 
 mod configure;
 mod eval;
@@ -13,7 +13,7 @@ mod statements;
 mod values;
 
 use crate::constants::{self, Constants};
-use crate::parse::{self, Body, Expr, Item, Method};
+use crate::parse::{self, Body, Expr, Item, Method, Parameter};
 use serde_json::{Map, Value as Json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -124,32 +124,53 @@ struct Frame {
 const MAX_DEPTH: usize = 16;
 
 /// Reads one source file of `app`.
+#[cfg(test)]
 pub(crate) fn evaluate(app: &mut AppHost, file: &str, source: &str) {
+    evaluate_with(app, file, source, &[]);
+}
+
+/// Reads one source file of `app`, following calls into the helpers it and `others` (file, source), the AppHost
+/// project's other files, declare.
+pub(crate) fn evaluate_with(app: &mut AppHost, file: &str, source: &str, others: &[(String, String)]) {
     let tokens = crate::lexer::lex(source);
     let items = parse::items(&tokens);
+    let other_tokens: Vec<(&str, Vec<crate::lexer::Token>)> = others
+        .iter()
+        .map(|(other, source)| (other.as_str(), crate::lexer::lex(source)))
+        .collect();
+    let other_items: Vec<(&str, Vec<Item>)> = other_tokens.iter().map(|(other, tokens)| (*other, parse::items(tokens))).collect();
     let mut methods = Vec::new();
-    collect_methods(&items, &mut methods, false);
+    collect_methods(&items, &mut methods, false, None, file);
+    for (other, items) in &other_items {
+        collect_methods(items, &mut methods, false, None, other);
+    }
+    let mut imports: HashMap<&str, Vec<String>> = HashMap::new();
+    imports.insert(file, constants::imports(&tokens));
+    for (other, tokens) in &other_tokens {
+        imports.insert(other, constants::imports(tokens));
+    }
     let mut evaluator = Evaluator {
         app,
         file,
         methods: &methods,
-        imports: constants::imports(&tokens),
+        imports,
         globals: HashMap::new(),
         frames: Vec::new(),
         conditional: 0,
     };
     evaluator.items(&items);
-    // A method that creates a builder and that nothing in the file calls, such as a class's instance method, runs as an
-    // entry point. One that is called runs where it is, under the conditions it is called under.
+    // A method of this file that creates a builder and that nothing in the file calls, such as a class's instance
+    // method, runs as an entry point. One that is called runs where it is, under the conditions it is called under.
+    let own = |method: &&Method| method.file == file;
     let uncalled = |name: &str| {
         let written = tokens
             .windows(2)
             .filter(|pair| pair[0].keyword(name) && (pair[1].is("(") || pair[1].is("<")))
             .count();
-        written <= methods.iter().filter(|method| method.name == name).count()
+        written <= methods.iter().filter(own).filter(|method| method.name == name).count()
     };
     for (index, method) in methods.iter().enumerate() {
-        if !method.local && method.name != "Main" && creates_builder(&method.body) && uncalled(&method.name) {
+        if own(&method) && !method.local && method.name != "Main" && creates_builder(&method.body) && uncalled(&method.name) {
             evaluator.inline(index, None, &[], Vec::new(), 0);
         }
     }
@@ -202,21 +223,37 @@ pub(crate) fn declares_app_host(source: &str) -> bool {
         .any(|window| window[0].keyword("DistributedApplication") && window[1].is(".") && window[2].keyword("CreateBuilder"))
 }
 
-/// The methods `items` declare; `local` when they are inside a method's body (local functions).
-fn collect_methods<'a>(items: &'a [Item], methods: &mut Vec<Method<'a>>, local: bool) {
+/// The methods `items` in `file` declare; `local` when they are inside a method's body (local functions), with the
+/// receiver of the extension block they are in, if they are.
+fn collect_methods<'a>(items: &'a [Item], methods: &mut Vec<Method<'a>>, local: bool, receiver: Option<&Parameter>, file: &'a str) {
+    let add = |method: Method<'a>, static_member: bool| {
+        let mut method = Method { local, file, ..method };
+        // An extension block's instance members extend its receiver; its static members don't.
+        if let Some(receiver) = receiver
+            && !static_member
+            && !method.parameters.first().is_some_and(|p| p.receiver)
+        {
+            method.parameters.insert(0, receiver.clone());
+        }
+        method
+    };
+    let is_static = |head: &[crate::lexer::Token]| head.iter().take_while(|t| !t.is("(")).any(|t| t.keyword("static"));
     for item in items {
         match item {
             Item::Statement(tokens) => {
                 if let Some(method) = parse::method(tokens, None) {
-                    methods.push(Method { local, ..method });
+                    methods.push(add(method, is_static(tokens)));
                 }
             }
             Item::Block { head, body } => match parse::method(head, Some(body)) {
                 Some(method) => {
-                    methods.push(Method { local, ..method });
-                    collect_methods(body, methods, true);
+                    methods.push(add(method, is_static(head)));
+                    collect_methods(body, methods, true, None, file);
                 }
-                None => collect_methods(body, methods, local),
+                None => {
+                    let extension = parse::extension_receiver(head);
+                    collect_methods(body, methods, local, extension.as_ref().or(receiver), file);
+                }
             },
         }
     }
@@ -224,10 +261,11 @@ fn collect_methods<'a>(items: &'a [Item], methods: &mut Vec<Method<'a>>, local: 
 
 struct Evaluator<'a, 'm> {
     app: &'a mut AppHost,
-    file: &'a str,
+    /// The file being read: the AppHost's, or a helper's being followed.
+    file: &'m str,
     methods: &'a [Method<'m>],
-    /// The classes the file imports with `using static`, whose constants it names unqualified.
-    imports: Vec<String>,
+    /// The classes each file imports with `using static`, whose constants it names unqualified.
+    imports: HashMap<&'m str, Vec<String>>,
     globals: HashMap<String, Value>,
     /// The helpers being followed, innermost last.
     frames: Vec<Frame>,

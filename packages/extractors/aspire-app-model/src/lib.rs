@@ -128,8 +128,9 @@ pub fn collect(cx: &Context) -> Result<Value> {
                 .iter()
                 .filter_map(|file| Some((*file, constant_sources.get(file)?.as_deref()?))),
         );
+        let helpers = helper_sources(cx, files, &projects, &app, &read, &excluded);
         for (file, source) in &read {
-            model::evaluate(&mut app, file, source);
+            model::evaluate_with(&mut app, file, source, &helpers);
         }
         hosts.push(app);
     }
@@ -147,6 +148,37 @@ pub fn collect(cx: &Context) -> Result<Value> {
         extraction["presence"] = json!("present");
     }
     Ok(extraction)
+}
+
+/// The other C# files of an AppHost's project (none for a file-based AppHost, which is one file), whose helper methods
+/// its calls are followed into: those that name a builder or resource builder type, as a helper's parameters do.
+fn helper_sources(
+    cx: &Context,
+    files: &[String],
+    projects: &BTreeMap<String, Vec<String>>,
+    app: &AppHost,
+    read: &[(String, String)],
+    excluded: &dyn Fn(&str) -> bool,
+) -> Vec<(String, String)> {
+    if app.project.is_none() {
+        return Vec::new();
+    }
+    let prefix = if app.directory == "." {
+        String::new()
+    } else {
+        format!("{}/", app.directory)
+    };
+    files
+        .iter()
+        .filter(|file| file.ends_with(".cs") && file.starts_with(&prefix) && !excluded(file))
+        .filter(|file| !read.iter().any(|(read, _)| read == *file))
+        // Not a project nested in the AppHost's directory.
+        .filter(|file| msbuild::project_directory(projects, file) == app.directory)
+        .filter_map(|file| {
+            let source = cx.read_source(file).ok()?;
+            (source.contains("IDistributedApplicationBuilder") || source.contains("IResourceBuilder")).then(|| (file.clone(), source))
+        })
+        .collect()
 }
 
 /// The project files of `files`: each directory's (`.csproj` files, by directory).

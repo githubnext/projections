@@ -222,7 +222,8 @@ fn a_revision_without_an_app_host_is_absent() {
 }
 
 /// `shared-names` names its resources with `const` fields of a shared project the AppHost references, names one
-/// project by its directory, and has two test fixtures that build throwaway AppHosts in instance methods.
+/// project by its directory, adds some through helpers in another file of its project, and has two test fixtures that
+/// build throwaway AppHosts in instance methods.
 #[test]
 fn names_from_referenced_constants_and_test_fixtures() {
     let extraction = extract("shared-names");
@@ -235,7 +236,28 @@ fn names_from_referenced_constants_and_test_fixtures() {
         .filter(|e| e["kind"] != "app-host")
         .map(|e| e["label"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["shop-postgres", "shop-worker", "shopdb", "webapi", "webfrontend"]);
+    assert_eq!(
+        names,
+        [
+            "billing-worker",
+            "shop-bus",
+            "shop-postgres",
+            "shop-worker",
+            "shopdb",
+            "webapi",
+            "webfrontend"
+        ]
+    );
+    // Added by helpers another file of the AppHost's project declares (one in a C# 14 extension block), and read there.
+    let worker = entity(&extraction, &id("billing-worker"));
+    assert_eq!(worker["evidence"][0]["source"], "src/AppHost/Resources/Messaging.cs");
+    assert!(relationship(&extraction, "references", &id("billing-worker"), &id("shop-bus")).is_some());
+    assert!(relationship(&extraction, "references", &id("billing-worker"), &id("webapi")).is_some());
+    assert!(relationship(&extraction, "waits-for", &id("billing-worker"), &id("shop-bus")).is_some());
+    assert_eq!(
+        entity(&extraction, &id("shop-bus"))["data"]["calls"],
+        json!(["WithManagementPlugin"])
+    );
     assert!(relationship(&extraction, "references", &id("webapi"), &id("shopdb")).is_some());
     assert!(relationship(&extraction, "waits-for", &id("webfrontend"), &id("webapi")).is_some());
     assert!(relationship(&extraction, "references", &id("shop-worker"), &id("webapi")).is_some());

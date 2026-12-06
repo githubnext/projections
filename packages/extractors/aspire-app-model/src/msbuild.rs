@@ -33,6 +33,20 @@ pub(crate) fn in_test_directory(file: &str) -> bool {
     })
 }
 
+/// The directory of the nearest project file at or above `file`'s, among `projects` by directory; `.` when none is.
+pub(crate) fn project_directory<'a>(projects: &'a BTreeMap<String, Vec<String>>, file: &str) -> &'a str {
+    let mut directory = parent(file);
+    loop {
+        if let Some((found, _)) = projects.get_key_value(directory) {
+            return found;
+        }
+        if directory == "." || directory.is_empty() {
+            return ".";
+        }
+        directory = parent(directory);
+    }
+}
+
 /// Whether the project `file` belongs to (the nearest project file at or above its directory, among `projects` by
 /// directory) is a test project: it sets `IsTestProject`, or references a test SDK or framework. `known` remembers
 /// each project file's answer.
@@ -42,20 +56,14 @@ pub(crate) fn in_test_project(
     file: &str,
     known: &mut BTreeMap<String, bool>,
 ) -> bool {
-    let mut directory = parent(file);
-    loop {
-        if let Some(found) = projects.get(directory) {
-            return found.iter().any(|project| {
-                *known
-                    .entry(project.clone())
-                    .or_insert_with(|| cx.read_source(project).is_ok_and(|text| test_project(&text)))
-            });
-        }
-        if directory == "." || directory.is_empty() {
-            return false;
-        }
-        directory = parent(directory);
-    }
+    let Some(found) = projects.get(project_directory(projects, file)) else {
+        return false;
+    };
+    found.iter().any(|project| {
+        *known
+            .entry(project.clone())
+            .or_insert_with(|| cx.read_source(project).is_ok_and(|text| test_project(&text)))
+    })
 }
 
 /// Whether a project file's text is a test project's.

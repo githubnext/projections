@@ -161,6 +161,15 @@ test('a version a lockfile drops, then pins again, reads as a change on the diff
   await expect(detail(pinned).locator('.pk-svg-was')).toHaveCount(0)
 })
 
+test('a package holding a folded change is drawn neutral and says how many changes it holds', async ({page}) => {
+  const stage = await openStage(page, harnessInspector(), {scenario: 'graph/mix-transitive-bump', comparisonMode: 'diff'})
+  const card = stage.frame.locator('[data-entity-aliases*="package:plug"]')
+  await expect(card).toHaveClass(/pk-holds-changes/u)
+  await expect(card.locator('.pk-status-part')).toHaveText(['1 change below'])
+  // Said the same way: the card itself is unchanged, and holds one change.
+  await expect(card).toHaveAttribute('aria-label', /, Unchanged, 1 change below$/u)
+})
+
 test("a project's own change, such as its Ruby version, is a line on its diff card", async ({page}) => {
   const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/bundler-ruby-update', comparisonMode: 'diff'})
   const card = renderer.frame.locator('[data-entity-id="project-root"]')

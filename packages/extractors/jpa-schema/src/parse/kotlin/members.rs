@@ -4,13 +4,16 @@ use super::super::Parser;
 use crate::syntax::{Annotation, Expr, Field, Kind, TypeDecl, TypeRef};
 use anyhow::{Result, bail};
 
-/// A number literal's type: `0L` is a `Long`, `1.5f` a `Float`.
+/// A number literal's type, `-` included: `0L` is a `Long`, `1.5f` a `Float`,
+/// and `-0x1F` an `Int` (Kotlin has no hexadecimal floating-point literals).
 fn number_type(text: &str) -> &'static str {
+    let text = text.strip_prefix('-').unwrap_or(text);
+    let hex = text.starts_with("0x") || text.starts_with("0X");
     if text.ends_with(['L', 'l']) {
         "Long"
-    } else if !text.starts_with("0x") && text.ends_with(['f', 'F']) {
+    } else if !hex && text.ends_with(['f', 'F']) {
         "Float"
-    } else if text.contains('.') || (text.contains(['e', 'E']) && !text.starts_with("0x")) {
+    } else if !hex && (text.contains('.') || text.contains(['e', 'E'])) {
         "Double"
     } else {
         "Int"

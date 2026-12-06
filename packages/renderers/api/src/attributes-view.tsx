@@ -1,4 +1,4 @@
-import {useMemo, type ReactNode} from 'react'
+import {Fragment, useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {attributeChanges, type AttributeChange} from './model.js'
@@ -12,6 +12,34 @@ function AttributeItem({change, children}: {change: AttributeChange; children: R
       <span className="api-attribute-name">{change.name}</span> <code className="api-attribute-value">{children}</code>
     </span>
   )
+}
+
+/** One attribute as a row shows it: its own revision's value, or in the diff, its change. */
+function Attribute({change, own, marked}: {change: AttributeChange; own: Side | undefined; marked: boolean}) {
+  if (own) {
+    const value = change[own] ?? ''
+    return <AttributeItem change={change}>{marked && change.status !== 'unchanged' ? <mark>{value}</mark> : value}</AttributeItem>
+  }
+  if (change.status === 'added' || change.status === 'removed') {
+    const Mark = change.status === 'added' ? 'ins' : 'del'
+    return (
+      <Mark className="api-attribute-change" data-change-hue={change.status}>
+        <span className="sr-only">{change.status === 'added' ? 'Added: ' : 'Removed: '}</span>
+        <AttributeItem change={change}>{change.after ?? change.before}</AttributeItem>
+      </Mark>
+    )
+  }
+  if (change.status === 'modified') {
+    return (
+      <AttributeItem change={change}>
+        <span className="sr-only">
+          changed from “{change.before}” to “{change.after}”
+        </span>
+        <span aria-hidden="true">{signatureSegments(change.before ?? '', change.after ?? '').map(segmentElement)}</span>
+      </AttributeItem>
+    )
+  }
+  return <AttributeItem change={change}>{change.after ?? change.before}</AttributeItem>
 }
 
 /**
@@ -32,41 +60,13 @@ export function Attributes({row, side, emphasized}: {row: EntityChange<Entity>; 
   if (!shown.length) return null
   return (
     <span className="api-attributes" {...identifier}>
-      {shown.map(change => {
-        const key = change.name
-        if (own) {
-          const value = change[own] ?? ''
-          return (
-            <AttributeItem key={key} change={change}>
-              {marked && change.status !== 'unchanged' ? <mark>{value}</mark> : value}
-            </AttributeItem>
-          )
-        }
-        if (change.status === 'added' || change.status === 'removed') {
-          const Mark = change.status === 'added' ? 'ins' : 'del'
-          return (
-            <Mark key={key} className="api-attribute-change" data-change-hue={change.status}>
-              <span className="sr-only">{change.status === 'added' ? 'Added: ' : 'Removed: '}</span>
-              <AttributeItem change={change}>{change.after ?? change.before}</AttributeItem>
-            </Mark>
-          )
-        }
-        if (change.status === 'modified') {
-          return (
-            <AttributeItem key={key} change={change}>
-              <span className="sr-only">
-                changed from “{change.before}” to “{change.after}”
-              </span>
-              <span aria-hidden="true">{signatureSegments(change.before ?? '', change.after ?? '').map(segmentElement)}</span>
-            </AttributeItem>
-          )
-        }
-        return (
-          <AttributeItem key={key} change={change}>
-            {change.after ?? change.before}
-          </AttributeItem>
-        )
-      })}
+      {shown.map((change, index) => (
+        // A space between attributes, which the flex layout doesn't draw: a line breaks between them as between words.
+        <Fragment key={change.name}>
+          {index > 0 && ' '}
+          <Attribute change={change} own={own} marked={marked} />
+        </Fragment>
+      ))}
     </span>
   )
 }

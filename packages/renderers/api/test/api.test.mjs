@@ -748,7 +748,8 @@ test('attributes follow the signature; a changed one marks its change in place, 
   assert.doesNotMatch(pane, /x-acme-permission/u)
   // An extraction lists them plain.
   const alone = render(props(extractionModel(api([a])), {comparing: false, highlighting: 0}))
-  assert.match(plain(alone), /security oauth\(items:read\)/u)
+  // Each attribute is a word apart from the next, so a line breaks between them as between words.
+  assert.match(plain(alone), /security oauth\(items:read\) x-acme-permission items\.read itemId pattern/u)
   assert.doesNotMatch(alone, /<(ins|del|mark)/u)
 })
 

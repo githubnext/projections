@@ -872,6 +872,64 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
+fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |file: &str, text: &str| {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), text).unwrap();
+    };
+    write("src/main/java/shop/Service.java", "package shop;\nclass Service {}\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let ids = |root: &Path| -> Vec<String> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Java sources alone aren't a mapping.
+    assert!(!ids(root).contains(&"jpa-schema".to_owned()));
+
+    write(
+        "src/main/java/shop/Order.java",
+        "package shop;\nimport jakarta.persistence.*;\n@Entity @Table(name = \"orders\") class Order { @Id Long id; String customerName; }\n",
+    );
+    write("build.gradle", "plugins { id 'org.springframework.boot' version '3.4.0' }\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Map orders"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let jpa = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "jpa-schema")
+        .unwrap()
+        .clone();
+    assert_eq!(jpa["basis"]["count"], 1, "{jpa}");
+    assert_eq!(jpa["basis"]["examples"], json!(["src/main/java/shop/Order.java"]));
+    assert_eq!(jpa["requiresTrust"], false);
+    assert_eq!(jpa["definition"]["inputs"], json!({"naming": "spring-boot"}));
+    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_trials(vec![jpa["definition"].clone()])
+        .unwrap();
+    let shown = runner.show("jpa-schema", "HEAD", None).unwrap();
+    let mut labels: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "column")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect();
+    labels.sort();
+    assert_eq!(labels, ["customer_name", "id"]);
+}
+
+#[test]
 fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql() {
     let repo = repository(None);
     let root = repo.path();
@@ -1011,6 +1069,108 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
     assert_eq!(go(root), ["go-public-api"]);
     git(root, &["tag", "sdk/v0.4.0"]);
     assert_eq!(go(root), ["go-public-api-sdk", "go-public-api"]);
+}
+
+/// Whether Node and the built TypeScript helper are here, which `typescript-public-api` runs.
+fn typescript_helper() -> bool {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../extractors/typescript-support/dist/extractor.mjs")
+        .is_file()
+        && Command::new("node")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+}
+
+/// A package whose public API imports gitignored generated code (a Prisma client) keeps its own proposal with what it
+/// needs generated, so the grouped proposal of the others extracts at a commit, where the generated code isn't.
+#[test]
+fn a_grouped_typescript_proposal_leaves_out_a_package_that_imports_generated_code() {
+    if !typescript_helper() {
+        eprintln!("skipped: typescript-public-api needs Node.js and the built TypeScript helper (npm run build)");
+        return;
+    }
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write("package.json", r#"{"private": true, "workspaces": ["packages/*"]}"#);
+    write(".gitignore", "node_modules/\npackages/db/generated/\n");
+    for (name, source) in [
+        (
+            "auth",
+            "export function signIn(user: string): boolean {\n  return user.length > 0;\n}\n",
+        ),
+        ("ui", "export function button(label: string): string {\n  return label;\n}\n"),
+    ] {
+        write(
+            &format!("packages/{name}/package.json"),
+            &format!(r#"{{"name": "@acme/{name}", "exports": {{".": "./src/index.ts"}}}}"#),
+        );
+        write(&format!("packages/{name}/tsconfig.json"), "{}");
+        write(&format!("packages/{name}/src/index.ts"), source);
+    }
+    write(
+        "packages/db/package.json",
+        r#"{"name": "@acme/db", "exports": {".": "./index.ts"}, "scripts": {"generate": "prisma generate"}}"#,
+    );
+    write("packages/db/tsconfig.json", "{}");
+    write("packages/db/index.ts", "export type { User } from './generated/types';\n");
+    // Generated in the working tree, as `prisma generate` writes it, and ignored.
+    write("packages/db/generated/types.ts", "export type User = { id: string };\n");
+    // The repository's own TypeScript, installed.
+    fs::create_dir_all(root.join("node_modules")).unwrap();
+    let typescript = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/typescript");
+    let copied = Command::new("cp")
+        .arg("-R")
+        .arg(&typescript)
+        .arg(root.join("node_modules/typescript"))
+        .status();
+    assert!(copied.is_ok_and(|status| status.success()));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Packages"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap_or_else(|| panic!("{listed}"));
+    let group = candidates
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(
+        group["definition"]["inputs"],
+        json!({"tsconfigs": ["packages/auth/tsconfig.json", "packages/ui/tsconfig.json"]})
+    );
+    assert_eq!(group["needs"], json!([]));
+    let db = candidates
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api-db")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let message = db["needs"][0]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("which Git doesn't list, generated only in this working tree") && message.contains("its generate script"),
+        "{db}"
+    );
+
+    // The two packages extract at the commit, where the generated code isn't.
+    succeed(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0"]));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Adopt the packages' API"]);
+    let shown: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["show", "HEAD", "-p", "typescript-public-api", "--trust", "--json"],
+    )))
+    .unwrap();
+    let labels: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .or_else(|| shown["entities"].as_array())
+        .unwrap_or_else(|| panic!("{shown}"))
+        .iter()
+        .filter_map(|entity| entity["label"].as_str())
+        .collect();
+    assert!(labels.contains(&"signIn") && labels.contains(&"button"), "{labels:?}");
 }
 
 #[test]
@@ -2563,6 +2723,80 @@ fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
     fs::write(&file, definition.to_string()).unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "terraform-infrastructure"]).stdout).unwrap();
     assert!(!doctor.to_string().contains(need), "{doctor}");
+}
+
+/// An install the working tree alone has (TypeScript 6's compiler API beside TypeScript 7, added but not committed) is
+/// still needed: every revision a comparison reads installs its own packages from what its commit's lockfile locks.
+#[test]
+fn explore_and_doctor_keep_an_install_only_the_working_tree_has() {
+    let repo = repository(None);
+    let root = repo.path();
+    let manifest = |dependencies: &str| format!(r#"{{"name": "app", "types": "./index.ts", "devDependencies": {{{dependencies}}}}}"#);
+    let lockfile = |entries: &[(&str, &str)]| {
+        let mut text = "lockfileVersion: '9.0'\nimporters:\n  .:\n    devDependencies:\n".to_owned();
+        for (package, version) in entries {
+            text.push_str(&format!(
+                "      '{package}':\n        specifier: ^{version}\n        version: {version}\n"
+            ));
+        }
+        text
+    };
+    fs::write(root.join("package.json"), manifest(r#""typescript": "^7.0.1""#)).unwrap();
+    fs::write(root.join("pnpm-lock.yaml"), lockfile(&[("typescript", "7.0.1")])).unwrap();
+    fs::write(root.join("tsconfig.json"), "{}").unwrap();
+    fs::write(root.join("index.ts"), "export const app = 1;\n").unwrap();
+    fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "TypeScript 7"]);
+    // Then, in the working tree only, the TypeScript 6 API is added beside it and installed.
+    fs::write(
+        root.join("package.json"),
+        manifest(r#""typescript": "^7.0.1", "@typescript/typescript6": "^6.0.2""#),
+    )
+    .unwrap();
+    fs::write(
+        root.join("pnpm-lock.yaml"),
+        lockfile(&[("typescript", "7.0.1"), ("@typescript/typescript6", "6.0.2")]),
+    )
+    .unwrap();
+    for (package, version) in [("typescript", "7.0.1"), ("@typescript/typescript6", "6.0.2")] {
+        let directory = root.join("node_modules").join(package);
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(
+            directory.join("package.json"),
+            format!(r#"{{"name": "{package}", "version": "{version}"}}"#),
+        )
+        .unwrap();
+    }
+    let note =
+        "installed only in this working tree: every revision a sweep or comparison reads installs its own Node packages from its lockfile";
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    assert!(listed.to_string().contains(note), "explore says it: {listed}");
+
+    succeed(cli(root, &["adopt", "typescript-public-api-app", "--bookmarks", "0"]));
+    let needs = || -> Vec<Value> {
+        let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "typescript-public-api-app"]).stdout).unwrap();
+        doctor["projections"][0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["title"] == "Needs an install")
+            .cloned()
+            .collect()
+    };
+    let found = needs();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["status"], "fail");
+    assert!(found[0]["message"].as_str().unwrap().contains(note), "{found:?}");
+
+    // The manifest committed without its lockfile installs nothing new: a revision's frozen install reads the lockfile.
+    git(root, &["add", "package.json"]);
+    git(root, &["commit", "--quiet", "-m", "TypeScript 6 API, without its lockfile"]);
+    assert_eq!(needs().len(), 1);
+    // Committed with its lockfile, the revisions from then on install it, and nothing reads as missing from it.
+    git(root, &["add", "pnpm-lock.yaml"]);
+    git(root, &["commit", "--quiet", "-m", "Lock the TypeScript 6 API"]);
+    assert_eq!(needs(), Vec::<Value>::new());
 }
 
 #[test]

@@ -196,7 +196,7 @@
   },
   "packages/extractors/typescript-support/src/typescript/api.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/contracts.ts": {
@@ -2081,11 +2081,6 @@
       "count": 2
     }
   },
-  "packages/renderers/graph/src/facts.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "packages/renderers/graph/src/facts/controls.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -2094,6 +2089,11 @@
   "packages/renderers/graph/src/facts/fields.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    }
+  },
+  "packages/renderers/graph/src/facts/palette.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "packages/renderers/graph/src/infrastructure/dependents.ts": {

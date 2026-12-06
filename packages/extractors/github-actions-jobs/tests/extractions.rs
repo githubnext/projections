@@ -218,3 +218,15 @@ fn a_changed_step_list_keeps_its_actions_apart() {
     assert_eq!(entity(&after, "job:test")["data"]["runsOn"], json!(["ubuntu-24.04"]));
     assert_eq!(entity(&after, "job:lint"), entity(&before, "job:lint"));
 }
+
+/// A workflow whose triggers fan out to a dozen jobs, one of which collects three of the others' coverage: the
+/// renderer's `fanout` scenario, where two jobs leave.
+#[test]
+fn a_workflow_fanning_out_to_a_dozen_jobs_drops_two() {
+    let before = case("fanout", "before");
+    let after = case("fanout", "after");
+    assert_eq!(edges(&before, "triggers").len(), 13);
+    assert_eq!(edges(&after, "triggers").len(), 11);
+    let needs: Vec<_> = edges(&after, "precedes").into_iter().map(|(from, _)| from).collect();
+    assert_eq!(needs.len(), 3, "{needs:?}");
+}

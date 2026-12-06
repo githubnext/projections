@@ -2,7 +2,7 @@ import {useEffect, useMemo, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, statusParts} from '@githubnext/projections-renderer-kit'
+import {changeMark, listCap, statusParts} from '@githubnext/projections-renderer-kit'
 import {
   BreakableText,
   ChangeFooter,
@@ -15,19 +15,11 @@ import {
   type RendererProps,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
-import {
-  changesFirst,
-  comparisonNames,
-  comparisonRows,
-  declarationLimit,
-  declarationNoun,
-  limitEntries,
-  limitScope,
-  revisionRows,
-} from './model.js'
+import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
+import {Attributes} from './attributes-view.js'
 import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
 
@@ -79,6 +71,8 @@ function Declaration({
   compatibility,
   diff,
   names,
+  compact,
+  side,
   children,
 }: {
   row: EntityChange<Entity>
@@ -92,13 +86,20 @@ function Declaration({
   diff: boolean
   /** Qualified names of each revision's declarations, by ID. */
   names: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
+  /** In a compact list a nested declaration is named by its qualified name alone, on one line. */
+  compact: boolean
+  /** The revision a pane shows, whose names it uses; none in the diff. */
+  side?: Side | undefined
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
-  const nameOf = (item: Entity) => names.after.get(item.id) ?? names.before.get(item.id) ?? item.id
+  const nameOf = (item: Entity) => (side ? names[side].get(item.id) : (names.after.get(item.id) ?? names.before.get(item.id))) ?? item.id
+  const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
+  // Its qualified name in place of its label, when it names the declaration in both revisions alike.
+  const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
   return (
     <section className={`api-declaration${selected ? ' selected' : ''}`} data-entity-id={row.id} {...(diff ? changeMark(row) : {})}>
       <div className="api-declaration-name">
@@ -116,17 +117,14 @@ function Declaration({
             type="button"
             className="entity-link pk-truncate"
             {...identifier}
-            title={entity.label}
+            title={qualified ?? entity.label}
             {...selectControl(selected)}
             onClick={() => onSelect(row.id)}
           >
-            {entity.label}
+            {qualified ?? entity.label}
           </button>
         </span>
-        <Identity
-          ids={previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]}
-          labels={shown.map(item => item.label)}
-        />
+        {!qualified && <Identity ids={ids} labels={shown.map(item => item.label)} />}
       </div>
       <div className="api-declaration-signature">
         {children}
@@ -153,12 +151,11 @@ function Declaration({
 
 /**
  * Exported declarations, one row each. In `diff` mode every declaration of
- * both revisions is listed once, in ID order (changes first when they don't
- * all fit), with its signature diff and its change status in the row's
- * footer; otherwise (an extraction, or a
+ * both revisions is listed once, in ID order (past the limit, drawing its
+ * changes first), with its signature diff and its change status; otherwise (an extraction, or a
  * side-by-side pane at progress 0 or 1) one revision's declarations are
  * listed, and with highlighting each pane marks its side of the changes. In a
- * comparison every row reserves its footer, so status never moves a row.
+ * comparison every row reserves its status, so status never moves a row.
  */
 export function ApiView(props: RendererProps<typeof accepts>) {
   const {
@@ -180,21 +177,29 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   useEffect(() => declareControls(compatibility ? apiControls : []), [compatibility, declareControls])
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
   const all = useMemo(() => {
+    // Every row stays in order: under the Changes scope, which folds what it doesn't show, and past the limit.
     const ordered = diff ? breakingFirst(comparisonRows(model), compatibility) : revisionRows(model, side)
-    // Every row stays in order under the Changes scope, which folds what it doesn't show; otherwise a diff too long to
-    // list puts its changes first, so the limit cuts unchanged declarations.
-    const listed = diff && !scope ? changesFirst(ordered, declarationLimit) : ordered
-    return breakingOnly ? listed.filter(row => compatibility?.changes.get(row.id)?.level === 'breaking') : listed
-  }, [model, diff, side, compatibility, breakingOnly, scope])
+    return breakingOnly ? ordered.filter(row => compatibility?.changes.get(row.id)?.level === 'breaking') : ordered
+  }, [model, diff, side, compatibility, breakingOnly])
+  // What the view presents (the Changes scope's, or every row) and, past the limit, what it draws of it: every change,
+  // each with the declarations containing it, however many, then the rest up to the limit (kit `listCap`), so the
+  // limit only ever leaves out declarations that didn't change.
+  const presented = useMemo(() => (scope ? all.filter(row => scope.shown.has(row.id)) : all), [scope, all])
+  const cap = useMemo(() => listCap(model, presented, declarationLimit, scope?.changes), [model, presented, scope])
+  const drawnIds = cap.include
   // The Changes scope folds each run of declarations it doesn't show (both panes alike, from the union's IDs), and the
-  // limit counts only the declarations it draws: changes first, then their context.
-  const shownScope = useMemo(() => scope && limitScope(scope, all, declarationLimit), [scope, all])
-  const rows = shownScope ? all.filter(row => shownScope.shown.has(row.id)) : all.slice(0, declarationLimit)
-  const scopeTotal = scope ? all.filter(row => scope.shown.has(row.id)).length : all.length
+  // limit counts only the declarations it draws.
+  const shownScope = useMemo(() => {
+    if (!scope) return undefined
+    const within = (ids: ReadonlySet<string>) => new Set([...ids].filter(id => drawnIds.has(id)))
+    return {changes: within(scope.changes), context: within(scope.context), shown: drawnIds}
+  }, [scope, drawnIds])
+  const rows = presented.filter(row => drawnIds.has(row.id))
+  const scopeTotal = presented.length
   const folded = useFolds(shownScope ? all : rows, row => row.id, shownScope)
   const {expand, collapse} = folded
   // The limit counts what is drawn: declarations outside a fold, and an opened fold's run.
-  const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit), [folded.entries])
+  const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit, row => cap.kept.has(row.id)), [folded.entries, cap])
   // In scope but past the limit, or opened beyond it: what the notice counts as not drawn.
   const total = shownScope ? folded.entries.filter(entry => entry.type === 'item').length + (scopeTotal - rows.length) : all.length
   const names = useMemo(() => comparisonNames(model), [model])
@@ -208,7 +213,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     )
   // One status cell width for every row, from the longest change status this comparison can show.
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
-  const style = compatibility ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
+  const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
+  const compact = entries.filter(entry => entry.type === 'item').length > compactRows
   return (
     <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style}>
       <div className="api-panel pk-frame" data-projections-content="">
@@ -224,7 +230,12 @@ export function ApiView(props: RendererProps<typeof accepts>) {
             </EmptyDomain>
           )
         ) : (
-          <div className="api-declarations">
+          // Without a classification, a comparison's status is a column beside the signature, not a line under it.
+          <div
+            className="api-declarations"
+            {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
+            {...(compact ? {'data-density': 'compact'} : {})}
+          >
             {entries.map(entry => {
               if (entry.type === 'fold') {
                 return (
@@ -238,7 +249,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                 )
               }
               const row = entry.item
-              const common = {row, comparing, selected: selectedId === row.id, onSelect, compatibility, diff, names}
+              const common = {row, comparing, selected: selectedId === row.id, onSelect, compatibility, diff, names, compact}
               if (diff) {
                 return (
                   <Declaration
@@ -248,7 +259,10 @@ export function ApiView(props: RendererProps<typeof accepts>) {
                     previous={row.after && row.before}
                     emphasis={emphasisOf(row)}
                   >
-                    <DiffSignature row={row} />
+                    <div className="api-signature-line">
+                      <DiffSignature row={row} />
+                      <Attributes row={row} emphasized={emphasisOf(row) > 0} />
+                    </div>
                     <DataChanges row={row} emphasis={emphasisOf(row)} />
                   </Declaration>
                 )
@@ -256,8 +270,11 @@ export function ApiView(props: RendererProps<typeof accepts>) {
               // A held pane's emphasis is the host's highlighting of its own changes (`props.emphasis` knows the pane).
               const emphasis = emphasisOf(row)
               return (
-                <Declaration key={row.id} {...common} entity={row[side]!} emphasis={emphasis}>
-                  <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />
+                <Declaration key={row.id} {...common} entity={row[side]!} emphasis={emphasis} side={side}>
+                  <div className="api-signature-line">
+                    <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />
+                    <Attributes row={row} side={side} emphasized={emphasis > 0} />
+                  </div>
                 </Declaration>
               )
             })}

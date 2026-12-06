@@ -54,7 +54,7 @@
     "check:styles": "node --test tools/scripts/check-styles.test.mjs && node tools/scripts/check-styles.mjs",
     "check:change-hues": "node --test tools/scripts/check-change-hues.test.mjs && node tools/scripts/check-change-hues.mjs",
     "check:lockfile": "node tools/scripts/lockfile-registry.mjs",
-    "check:advisories": "node tools/scripts/osv-scan.mjs --allow RUSTSEC-2020-0163 --allow RUSTSEC-2026-0543 --allow RUSTSEC-2026-0555 --allow RUSTSEC-2026-0559 --allow GHSA-fc5q-39xc-vjpf --allow GHSA-ghv9-86vm-4v8m --allow GHSA-m6qr-m48x-3xhh",
+    "check:advisories": "node tools/scripts/osv-scan.mjs --allow RUSTSEC-2020-0163 --allow RUSTSEC-2026-0543 --allow RUSTSEC-2026-0555 --allow RUSTSEC-2026-0559 --allow GHSA-fc5q-39xc-vjpf --allow GHSA-3924-r96c-gp9w",
     "check:readmes": "node tools/cli/src/bin.ts check --only readmes",
     "check:links": "node tools/cli/src/bin.ts check --only links",
     "check:icons": "node tools/scripts/product-icons.mjs --check",

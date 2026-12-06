@@ -1,0 +1,908 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "events": [
+          {
+            "event": "pull_request",
+            "filters": [
+              {
+                "key": "branches",
+                "values": [
+                  "*"
+                ]
+              },
+              {
+                "key": "paths-ignore",
+                "values": [
+                  "integrations/**",
+                  "documentation/**",
+                  ".devcontainer/**",
+                  "CHANGELOG.md",
+                  ".editorconfig",
+                  "NOTICE"
+                ]
+              }
+            ]
+          },
+          {
+            "event": "push",
+            "filters": [
+              {
+                "key": "branches",
+                "values": [
+                  "main",
+                  "canary"
+                ]
+              },
+              {
+                "key": "paths-ignore",
+                "values": [
+                  "integrations/**"
+                ]
+              }
+            ]
+          }
+        ],
+        "workflow": "build"
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "trigger:on",
+      "kind": "trigger",
+      "label": "pull_request, push"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "if": "github.event_name == 'pull_request'",
+        "name": "Request benchmark on pull request",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            }
+          ],
+          "run": 3,
+          "total": 7
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:bench-on-pr",
+      "kind": "job",
+      "label": "Request benchmark on pull request"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Bun",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            },
+            {
+              "action": "actions/upload-artifact",
+              "count": 1,
+              "ref": "ea165f8d65b6e75b540449e92b4886f43607fa02"
+            }
+          ],
+          "run": 1,
+          "total": 6
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:bun",
+      "kind": "job",
+      "label": "Bun"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Bun on Windows",
+        "runsOn": [
+          "windows-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            }
+          ],
+          "run": 1,
+          "total": 5
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:bun-windows",
+      "kind": "job",
+      "label": "Bun on Windows"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Cloud runtime",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            }
+          ],
+          "run": 1,
+          "total": 5
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:cloud-runtime",
+      "kind": "job",
+      "label": "Cloud runtime"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Coverage",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "actions/download-artifact",
+              "count": 1,
+              "ref": "d3f86a106a0bac45b974a628896c90dbdf5c8093"
+            },
+            {
+              "action": "codecov/codecov-action",
+              "count": 1,
+              "ref": "18283e04ce6e62d37312384ff67231eb8fd56d24"
+            }
+          ],
+          "run": 0,
+          "total": 3
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:coverage",
+      "kind": "job",
+      "label": "Coverage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Deno",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "denoland/setup-deno",
+              "count": 1,
+              "ref": "e95548e56dfa95d4e1a28d6f422fafe75c4c26fb"
+            },
+            {
+              "action": "actions/upload-artifact",
+              "count": 1,
+              "ref": "ea165f8d65b6e75b540449e92b4886f43607fa02"
+            }
+          ],
+          "run": 5,
+          "total": 8
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:deno",
+      "kind": "job",
+      "label": "Deno"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Edge compute",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            }
+          ],
+          "run": 2,
+          "total": 6
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:edge-compute",
+      "kind": "job",
+      "label": "Edge compute"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Edge functions",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            }
+          ],
+          "run": 2,
+          "total": 6
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:edge-functions",
+      "kind": "job",
+      "label": "Edge functions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Isolates",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            }
+          ],
+          "run": 2,
+          "total": 6
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:isolates",
+      "kind": "job",
+      "label": "Isolates"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "matrix": {
+          "dimensions": [
+            {
+              "key": "node",
+              "values": [
+                "20.x",
+                "22.x",
+                "24.x"
+              ]
+            }
+          ],
+          "named": [],
+          "runs": [
+            {
+              "name": "node",
+              "values": {
+                "node": "20.x"
+              }
+            },
+            {
+              "name": "node",
+              "values": {
+                "node": "22.x"
+              }
+            },
+            {
+              "name": "node",
+              "values": {
+                "node": "24.x"
+              }
+            }
+          ]
+        },
+        "name": "node",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            }
+          ],
+          "run": 2,
+          "total": 6
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:node",
+      "kind": "job",
+      "label": "node"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Primary",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/upload-artifact",
+              "count": 1,
+              "ref": "ea165f8d65b6e75b540449e92b4886f43607fa02"
+            }
+          ],
+          "run": 4,
+          "total": 9
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:primary",
+      "kind": "job",
+      "label": "Primary"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Registry dry run",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            },
+            {
+              "action": "denoland/setup-deno",
+              "count": 1,
+              "ref": "e95548e56dfa95d4e1a28d6f422fafe75c4c26fb"
+            },
+            {
+              "action": "oven-sh/setup-bun",
+              "count": 1,
+              "ref": "735343b667d3e6f658f44d0eca948eb6282f2b76"
+            },
+            {
+              "action": "pnpm/action-setup",
+              "count": 1,
+              "ref": "a7487c7e89a18df4991f7f222e4898a00d66ddda"
+            },
+            {
+              "action": "actions/setup-node",
+              "count": 1,
+              "ref": "2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
+            }
+          ],
+          "run": 1,
+          "total": 6
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:registry-dry-run",
+      "kind": "job",
+      "label": "Registry dry run"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "if": "github.ref == 'refs/heads/main'",
+        "name": "Bundle size on main",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            }
+          ],
+          "run": 1,
+          "total": 2
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:size-on-main",
+      "kind": "job",
+      "label": "Bundle size on main"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "if": "github.event_name == 'pull_request'",
+        "name": "Bundle size on pull request",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "1f9a0c22da41e6ebfa534300ef656657ea2c6707"
+            }
+          ],
+          "run": 1,
+          "total": 2
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:size-on-pr",
+      "kind": "job",
+      "label": "Bundle size on pull request"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": ".github/workflows/ci.yml"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Abench-on-pr",
+      "kind": "triggers",
+      "to": "job:bench-on-pr"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Abun",
+      "kind": "triggers",
+      "to": "job:bun"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Abun-windows",
+      "kind": "triggers",
+      "to": "job:bun-windows"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Acloud-runtime",
+      "kind": "triggers",
+      "to": "job:cloud-runtime"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "job:primary",
+      "id": "precedes:job%3Aprimary:job%3Acoverage",
+      "kind": "precedes",
+      "to": "job:coverage"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "job:deno",
+      "id": "precedes:job%3Adeno:job%3Acoverage",
+      "kind": "precedes",
+      "to": "job:coverage"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "job:bun",
+      "id": "precedes:job%3Abun:job%3Acoverage",
+      "kind": "precedes",
+      "to": "job:coverage"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Adeno",
+      "kind": "triggers",
+      "to": "job:deno"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Aedge-compute",
+      "kind": "triggers",
+      "to": "job:edge-compute"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Aedge-functions",
+      "kind": "triggers",
+      "to": "job:edge-functions"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Aisolates",
+      "kind": "triggers",
+      "to": "job:isolates"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Anode",
+      "kind": "triggers",
+      "to": "job:node"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Aprimary",
+      "kind": "triggers",
+      "to": "job:primary"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Aregistry-dry-run",
+      "kind": "triggers",
+      "to": "job:registry-dry-run"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Asize-on-main",
+      "kind": "triggers",
+      "to": "job:size-on-main"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Asize-on-pr",
+      "kind": "triggers",
+      "to": "job:size-on-pr"
+    }
+  ],
+  "schema": "dag/v0"
+}

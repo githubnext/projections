@@ -2,6 +2,8 @@ import path from 'node:path'
 import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {declarationName, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
+import {implicitDeclaration} from './implicit.js'
+import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
 export type Trail = ReadonlySet<ts.Type | ts.Symbol>
@@ -16,14 +18,16 @@ export const EXPANSION_BUDGET = 320
  * comes from a declaration file, or is a type alias, interface, class or enum another package declares. One its own
  * package declares without exporting has no public name, so it is expanded, unless that would take more than
  * {@link EXPANSION_BUDGET} characters or it recurs inside its own expansion. Anonymous object types are expanded.
- * `local` says whether a source file belongs to the package whose API this is, and `qualified` names the exported
- * members of namespaces by their namespace (`API.Left`).
+ * `local` says whether a source file belongs to the package whose API this is, `qualified` names the exported
+ * members of namespaces by their namespace (`API.Left`), and `untyped` says whether a module specifier resolved to
+ * JavaScript the compiler types as an implicit `any`.
  */
 export function typeText(
   checker: ts.TypeChecker,
   exported: Set<ts.Symbol>,
   local: (file: string) => boolean = () => true,
   qualified: ReadonlyMap<ts.Symbol, string> = new Map(),
+  untyped?: UntypedModule,
 ) {
   /** Unresolved types met, by name and place. */
   const unresolved = new Map<string, Unresolved>()
@@ -39,22 +43,35 @@ export function typeText(
       frames.pop()
     }
   }
-  /** Records an unresolved type by what the innermost declaration around it that names one writes, else by that declaration. */
+  /** An unresolved type no name explains, by the declaration whose type it is. */
+  const whole = (node: ts.Node | undefined): Unresolved => {
+    const source = node?.getSourceFile()
+    return {
+      name: node ? `the type of ${declarationName(node)}` : 'a type',
+      file: source?.fileName ?? '',
+      line: node && source ? source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 : 0,
+    }
+  }
+  /**
+   * Records an unresolved type by what the innermost declaration around it that names one writes, else by that
+   * declaration. One whose names all come from untyped modules is an implicit `any`, as the compiler types it, where
+   * nothing else can give its type (`implicitDeclaration`); otherwise it is recorded by the declaration.
+   */
   const unresolvedHere = (): void => {
     for (const frame of frames.toReversed()) {
-      const names = scanned.get(frame) ?? unresolvedIn(checker, frame)
+      const names = scanned.get(frame) ?? unresolvedIn(checker, frame, untyped)
       scanned.set(frame, names)
       if (!names.length) continue
-      for (const item of names) unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+      const genuine = names.filter(item => !item.implicit)
+      // Only the innermost declaration's own names explain it: one around a declaration that names nothing doesn't.
+      const innermost = frames.at(-1)
+      if (!genuine.length && frame === innermost && untyped && implicitDeclaration(checker, frame, untyped)) return
+      for (const {implicit: _, ...item} of genuine.length ? genuine : [whole(innermost)]) {
+        unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+      }
       return
     }
-    const innermost = frames.at(-1)
-    const source = innermost?.getSourceFile()
-    const item: Unresolved = {
-      name: innermost ? `the type of ${declarationName(innermost)}` : 'a type',
-      file: source?.fileName ?? '',
-      line: innermost && source ? source.getLineAndCharacterOfPosition(innermost.getStart(source)).line + 1 : 0,
-    }
+    const item = whole(frames.at(-1))
     unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
   }
   const namedFiles = new Set<string>()

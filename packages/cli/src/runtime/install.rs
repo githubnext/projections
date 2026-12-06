@@ -17,7 +17,7 @@ use crate::environment::{Environment, Step};
 
 /// JavaScript lockfiles, in the order one is chosen when a directory holds
 /// several. npm reads `npm-shrinkwrap.json` in preference to `package-lock.json`.
-pub(super) const LOCKFILES: [&str; 6] = [
+pub(crate) const LOCKFILES: [&str; 6] = [
     "bun.lock",
     "bun.lockb",
     "pnpm-lock.yaml",

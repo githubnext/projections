@@ -36,6 +36,7 @@ timeout that applies.
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No (`none`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
 | [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -48,6 +49,7 @@ timeout that applies.
 | [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
+| [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
@@ -554,6 +556,31 @@ A definition to start from:
 }
 ```
 
+## `aspire-app-model`
+
+**Aspire app model.** The resources an Aspire AppHost declares (projects, containers, executables, databases, caches, brokers and parameters) with their references and waits, read from its C# source. See [its page](../builtins/extractors/aspire-app-model.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `architecture`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip, in addition to bin and obj directories. |
+| `include` | Array of globs selecting the C# files to read; default every .cs file. A file that calls DistributedApplication.CreateBuilder is an AppHost. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "aspire-app-model",
+  "id": "aspire-app-model",
+  "renderer": "architecture",
+  "title": "Aspire app model"
+}
+```
+
 ## `github-actions-jobs`
 
 **GitHub Actions jobs.** Triggers, jobs, needs and matrices declared by a GitHub Actions workflow. See [its page](../builtins/extractors/github-actions-jobs.md).
@@ -947,6 +974,33 @@ A definition to start from:
 }
 ```
 
+## `jpa-schema`
+
+**JPA schema.** JPA and Hibernate entities in Java and Kotlin sources: tables, columns, keys, indexes, foreign keys and join tables. See [its page](../builtins/extractors/jpa-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Globs of sources to leave out. |
+| `naming` | Physical names: jpa (default) keeps JPA's names; spring-boot converts them to snake_case as Spring Boot does. |
+| `snapshot` | Pre-exported effective schema. |
+| `sources` | Java or Kotlin files, folders or globs to scan; otherwise every .java and .kt file outside test sources. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "jpa-schema",
+  "id": "jpa-schema",
+  "renderer": "database",
+  "title": "JPA schema"
+}
+```
+
 ## `rails-schema`
 
 **Rails schema.** Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums. See [its page](../builtins/extractors/rails-schema.md).
@@ -1001,7 +1055,7 @@ A definition to start from:
 
 ## `openapi-spec`
 
-**OpenAPI.** The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
+**OpenAPI.** The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
 
 - Schema: `api/v0`
 - Default renderer: `api`
@@ -1011,6 +1065,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+| `extensions` | Array of x- extension names to keep as attributes, each exact or a prefix ending in * (x-acme-*); default none. |
 
 A definition to start from:
 

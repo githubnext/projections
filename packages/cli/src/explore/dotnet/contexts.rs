@@ -649,7 +649,8 @@ mod tests {
         ]);
         let message = found["needs"][0]["message"].as_str().unwrap();
         assert!(
-            message.contains("only its command-line arguments set, and extraction passes it none: add an IDesignTimeDbContextFactory<ShopDb>")
+            message
+                .contains("only its command-line arguments set, and extraction passes it none: add an IDesignTimeDbContextFactory<ShopDb>")
                 && !message.contains("execution.environment"),
             "{message}"
         );

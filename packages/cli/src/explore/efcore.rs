@@ -159,7 +159,10 @@ struct Code<'a> {
 
 impl<'a> Code<'a> {
     fn slice(self, range: std::ops::Range<usize>) -> Code<'a> {
-        Code { text: &self.text[range.clone()], source: &self.source[range] }
+        Code {
+            text: &self.text[range.clone()],
+            source: &self.source[range],
+        }
     }
 
     /// The matches of `pattern` in `text` that start in code, not in a comment or a string: their literals, which
@@ -254,7 +257,10 @@ fn read(class: Code, file: Code) -> Option<Read> {
         return None;
     };
     let arguments = ARGUMENTS.is_match(class.source);
-    Some(Read { from, source: source(class, file, key, arguments) })
+    Some(Read {
+        from,
+        source: source(class, file, key, arguments),
+    })
 }
 
 /// The configuration section the factory `class` (in its `file`) binds its settings from, when it binds one:
@@ -288,8 +294,7 @@ fn source(class: Code, file: Code, key: Option<String>, arguments: bool) -> Sour
         .expect("valid pattern")
     });
     static SECRETS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r#"\bAddUserSecrets\s*(?:<[^>]*>)?\s*\(\s*(?:userSecretsId\s*:\s*)?(?:@?"([^"]+)")?"#)
-            .expect("valid pattern")
+        regex::Regex::new(r#"\bAddUserSecrets\s*(?:<[^>]*>)?\s*\(\s*(?:userSecretsId\s*:\s*)?(?:@?"([^"]+)")?"#).expect("valid pattern")
     });
     static COMMAND_LINE: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"\bAddCommandLine\s*\(").expect("valid pattern"));
@@ -302,7 +307,10 @@ fn source(class: Code, file: Code, key: Option<String>, arguments: bool) -> Sour
         return Source::Environment(key.map(|key| format!("{prefix}{}", key.replace(':', "__"))));
     }
     if let Some(secrets) = scope.calls(&SECRETS).next() {
-        return Source::UserSecrets { id: secrets.get(1).map(|id| id.as_str().to_owned()), key };
+        return Source::UserSecrets {
+            id: secrets.get(1).map(|id| id.as_str().to_owned()),
+            key,
+        };
     }
     if arguments || scope.calls(&COMMAND_LINE).next().is_some() {
         return Source::Arguments;
@@ -500,7 +508,12 @@ mod tests {
                 source: Source::Environment(Some(variable.to_owned())),
             })
         };
-        let read = |from: &str| Connection::Read(Read { from: Some(from.to_owned()), source: Source::Unknown });
+        let read = |from: &str| {
+            Connection::Read(Read {
+                from: Some(from.to_owned()),
+                source: Source::Unknown,
+            })
+        };
         assert_eq!(
             classify("o.UseNpgsql(Environment.GetEnvironmentVariable(\"ORDERS_DB\") ?? throw new Exception());"),
             environment("ORDERS_DB")
@@ -515,7 +528,10 @@ mod tests {
         );
         assert_eq!(
             classify("o.UseNpgsql(args[0]);"),
-            Connection::Read(Read { from: None, source: Source::Arguments })
+            Connection::Read(Read {
+                from: None,
+                source: Source::Arguments
+            })
         );
         // A lookup in a comment or a string isn't one it makes.
         assert_eq!(
@@ -576,11 +592,17 @@ mod tests {
         // User secrets and its arguments, not the environment: the secrets' id and key, never an environment variable.
         assert_eq!(
             source(".AddUserSecrets(\"shop-api\").AddCommandLine(args)"),
-            Source::UserSecrets { id: Some("shop-api".to_owned()), key: key.clone() }
+            Source::UserSecrets {
+                id: Some("shop-api".to_owned()),
+                key: key.clone()
+            }
         );
         assert_eq!(
             source(".AddUserSecrets<SettingsFactory>()"),
-            Source::UserSecrets { id: None, key: key.clone() }
+            Source::UserSecrets {
+                id: None,
+                key: key.clone()
+            }
         );
         assert_eq!(source(".AddCommandLine(args)"), Source::Arguments);
         // The environment, with its prefix, wins: the variable that sets the key.
@@ -614,9 +636,7 @@ mod tests {
                 .clone()
         };
         assert_eq!(
-            classify(
-                "var c = Environment.GetEnvironmentVariable(\"SHOP_DB\"); o.UseMySql(c, ServerVersion.AutoDetect(c));"
-            ),
+            classify("var c = Environment.GetEnvironmentVariable(\"SHOP_DB\"); o.UseMySql(c, ServerVersion.AutoDetect(c));"),
             Connection::Server(Some(Read {
                 from: Some("the environment variable SHOP_DB".to_owned()),
                 source: Source::Environment(Some("SHOP_DB".to_owned())),
@@ -632,7 +652,14 @@ mod tests {
             classify("o.UseMySql(\"Server=localhost\", new MySqlServerVersion(new Version(8, 0))); // not ServerVersion.AutoDetect(c)"),
             Connection::Unread
         );
-        assert!(Connection::Server(None).rank() > Connection::Read(Read { from: None, source: Source::Unknown }).rank());
+        assert!(
+            Connection::Server(None).rank()
+                > Connection::Read(Read {
+                    from: None,
+                    source: Source::Unknown
+                })
+                .rank()
+        );
         assert!(Connection::Server(None).rank() < Connection::NonRelational.rank());
     }
 }

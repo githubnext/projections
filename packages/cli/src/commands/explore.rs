@@ -1,15 +1,16 @@
 //! `explore` and `adopt`: finding the projections that apply, and keeping them.
 
 use std::{
-    io::{self, IsTerminal, Write},
+    io::{self, Write},
     path::Path,
+    sync::atomic::Ordering,
 };
 
 use anyhow::{Result, bail};
 use clap::Args;
 use serde_json::{Value, json};
 
-use super::{install_cancellation, output, reported};
+use super::{install_cancellation, output, reported, sweep_progress::SweepProgress};
 use crate::{help_text, runtime::Runner};
 
 #[derive(Args)]
@@ -145,13 +146,23 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 },
                 &|row| rows.lock().unwrap().push(row),
                 &|cell| {
+                    // A cell finished by stopping its extractor says nothing about the change.
+                    if trial.cancel.load(Ordering::SeqCst) {
+                        return;
+                    }
                     let mut cells = cells.lock().unwrap();
                     progress.report(&rows.lock().unwrap(), &cell);
                     cells.push(cell.value);
                 },
-            )?;
-            let cells = cells.into_inner().unwrap();
+            );
             progress.finish();
+            // Stopped partway, it concludes nothing and writes nothing: no definitions, bookmarks or kept results.
+            if crate::signals::received_code().is_some() {
+                let rows = rows.lock().unwrap();
+                return Err(progress.interrupted(&rows, "so nothing was adopted or bookmarked").into());
+            }
+            let swept = swept?;
+            let cells = cells.into_inner().unwrap();
             // What adopt swept itself is kept beside the sweep's results, so running it again (after --dry-run,
             // say) reuses it.
             let kept = sweep::Results::new(&swept.digests, &cells);
@@ -196,6 +207,9 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 skipped.extend(found.skipped);
             }
         }
+    }
+    if crate::signals::received_code().is_some() {
+        return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
     let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
     result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
@@ -307,18 +321,33 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
             stop_on_timeouts: true,
         },
         &|row| {
-            lines.row(&row);
+            // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
+            if crate::signals::received_code().is_none() {
+                lines.row(&row);
+            }
             sweep::keep_row(&rows, row);
         },
         &|cell| {
+            // A cell finished by stopping its extractor says nothing about the change.
+            if runner.cancel.load(Ordering::SeqCst) {
+                return;
+            }
             let mut cells = cells.lock().unwrap();
             progress.report(&rows.lock().unwrap(), &cell);
             cells.push(cell.value);
             lines.cell(&rows.lock().unwrap(), &cells);
         },
-    )?;
-    let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
+    );
     progress.finish();
+    // Stopped partway by a shutdown request (not a reader that went away, which the lines report), it concludes
+    // nothing: no signals, advice or kept results, only the lines already written.
+    if crate::signals::received_code().is_some() {
+        // A reader that went away first is told so, as the summary would have.
+        lines.written()?;
+        return Err(progress.interrupted(&rows.lock().unwrap(), "so the sweep concludes nothing").into());
+    }
+    let swept = swept?;
+    let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     sweep::warn_timed_out(&rows);
     for note in &swept.notes {
         eprintln!("projections: note: {note}");
@@ -352,75 +381,4 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
     reported(!sweep::every_cell_failed(&cells), || {
         sweep::failures(&cells).filter(|_| json_output).unwrap_or_default()
     })
-}
-
-/// A sweep's progress on stderr, as its cells come in: a terminal sees a counter; anything else (an agent reading
-/// --json) a line per change swept. Only cells actually swept count: those reused from the latest sweep's results
-/// (all reported before any is swept) are left out, and so are the changes they cover whole, which the reuse notes
-/// count once instead.
-struct SweepProgress {
-    terminal: bool,
-    changes: usize,
-    state: std::sync::Mutex<Progress>,
-}
-
-/// What a sweep's progress has seen so far.
-#[derive(Default)]
-struct Progress {
-    /// Cells reused, and swept.
-    reused: usize,
-    swept: usize,
-    /// Each change's cells so far, by its commit: reused, and swept.
-    cells: std::collections::HashMap<String, (usize, usize)>,
-    /// Changes every ready projection has a cell on, at least one of them swept.
-    finished: usize,
-    /// Whether the terminal's counter line was shown.
-    shown: bool,
-}
-
-impl SweepProgress {
-    fn new(changes: usize) -> Self {
-        Self {
-            terminal: io::stderr().is_terminal(),
-            changes,
-            state: std::sync::Mutex::default(),
-        }
-    }
-
-    /// Reports `cell`, given the sweep's projection rows so far.
-    fn report(&self, rows: &[Value], cell: &crate::sweep::Cell) {
-        let ready = rows.iter().filter(|row| row["status"] == "ready").count();
-        let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
-        let after = cell.value["after"].as_str().unwrap_or_default().to_owned();
-        let counted = state.cells.entry(after).or_default();
-        if cell.reused {
-            counted.0 += 1;
-            state.reused += 1;
-            return;
-        }
-        counted.1 += 1;
-        let finished = counted.0 + counted.1 == ready;
-        state.swept += 1;
-        state.finished += usize::from(finished);
-        // Changes some projection still needs swept: those whose reused cells don't cover every ready projection.
-        let reused_whole = state.cells.values().filter(|(reused, _)| *reused >= ready).count();
-        let changes = self.changes - reused_whole;
-        if self.terminal {
-            eprint!("\rSwept {} of {}", state.swept, (ready * self.changes).saturating_sub(state.reused));
-            state.shown = true;
-        } else if finished {
-            eprintln!(
-                "Swept {} of {changes} {}",
-                state.finished,
-                if changes == 1 { "change" } else { "changes" }
-            );
-        }
-    }
-
-    /// Ends the terminal's counter line, once it has shown one.
-    fn finish(&self) {
-        if self.terminal && self.state.lock().unwrap_or_else(|error| error.into_inner()).shown {
-            eprintln!();
-        }
-    }
 }

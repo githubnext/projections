@@ -566,8 +566,9 @@ mod tests {
     #[test]
     fn content_cut_off_needs_more_than_it_has() {
         assert_eq!(needs(2087.4, 1280), "needs about 2087 px of width, more than the 1280 px");
-        for whole in [1353.0, 1352.6, 1200.0] {
-            assert_eq!(needs(whole, 1353), "needs more than the 1353 px of width");
+        // Widths measured as the image's own, as GitHub Actions and workspace dependency graphs were.
+        for (whole, width) in [(1353.0, 1353), (1352.6, 1353), (1200.0, 1353), (1709.0, 1709), (2552.4, 2552)] {
+            assert_eq!(needs(whole, width), format!("needs more than the {width} px of width"));
         }
     }
 

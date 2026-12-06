@@ -60,21 +60,68 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
     vec![need]
 }
 
-/// Whether a prepare step's command installs Python packages.
+/// Whether a prepare step's command installs Python packages: one of its commands runs an installer (uv, pip, Poetry,
+/// Pipenv or PDM) with its install subcommand. A script this can't read installs them when its text names one, so its
+/// need says to set `inputs.python` rather than add a step.
 fn installs(run: &[String]) -> bool {
-    let line = run.join(" ");
-    [
-        "uv sync",
-        "uv pip install",
-        "pip install",
-        "poetry install",
-        "pipenv install",
-        "pipenv sync",
-        "pdm install",
-        "pdm sync",
-    ]
-    .iter()
-    .any(|installer| line.contains(installer))
+    let Some(commands) = commands(run) else {
+        let line = run.join(" ");
+        return [
+            "uv sync",
+            "pip install",
+            "pip3 install",
+            "poetry install",
+            "pipenv install",
+            "pipenv sync",
+            "pdm install",
+            "pdm sync",
+        ]
+        .iter()
+        .any(|installer| line.contains(installer));
+    };
+    commands.iter().any(|command| {
+        let Some((program, arguments)) = program(command) else {
+            return false;
+        };
+        let subcommands: Vec<&str> = arguments.iter().map(String::as_str).filter(|word| !word.starts_with('-')).collect();
+        let pip = |subcommands: &[&str]| subcommands.first() == Some(&"install");
+        match program.as_str() {
+            "uv" => matches!(subcommands.as_slice(), ["sync", ..] | ["pip", "install", ..]),
+            "poetry" => subcommands.first() == Some(&"install"),
+            "pipenv" | "pdm" => matches!(subcommands.first(), Some(&("install" | "sync"))),
+            program if is_pip(program) => pip(&subcommands),
+            program if program == "py" || program.starts_with("python") => arguments
+                .windows(2)
+                .position(|pair| pair[0] == "-m" && is_pip(&pair[1]))
+                .is_some_and(|at| {
+                    pip(&arguments[at + 2..]
+                        .iter()
+                        .map(String::as_str)
+                        .filter(|word| !word.starts_with('-'))
+                        .collect::<Vec<_>>())
+                }),
+            _ => false,
+        }
+    })
+}
+
+/// Whether `program` is pip: `pip`, `pip3` or a versioned `pip3.12`.
+fn is_pip(program: &str) -> bool {
+    program
+        .strip_prefix("pip")
+        .is_some_and(|version| version.chars().all(|character| character.is_ascii_digit() || character == '.'))
+}
+
+/// A command's program, its file name without a `.exe` extension, lowercase, and its arguments: the words after any
+/// leading `NAME=value` assignments.
+fn program(command: &[String]) -> Option<(String, &[String])> {
+    let at = command.iter().position(|word| !word.contains('='))?;
+    let name = command[at].rsplit(['/', '\\']).next().unwrap_or(&command[at]).to_ascii_lowercase();
+    let name = match name.strip_suffix(".exe") {
+        Some(stem) => stem.to_owned(),
+        None => name,
+    };
+    Some((name, &command[at + 1..]))
 }
 
 /// The virtual environment a prepare step installs into, from the project's root: `.venv` for `uv sync` and an
@@ -89,16 +136,28 @@ fn venv(step: &Step) -> Option<String> {
     let words = || commands.iter().flatten().map(String::as_str);
     let created = commands.iter().find_map(|command| {
         let at = command.windows(2).position(|pair| pair[0] == "-m" && pair[1] == "venv")?;
-        command[at + 2..].iter().find(|word| !word.starts_with('-')).cloned()
+        // The destination is the first argument that is neither an option nor `--prompt`'s value.
+        let mut arguments = command[at + 2..].iter();
+        while let Some(word) = arguments.next() {
+            if word == "--prompt" {
+                arguments.next();
+            } else if !word.starts_with('-') {
+                return Some(word.clone());
+            }
+        }
+        None
     });
-    // A virtual environment's `pip`: `<venv>/bin/pip`, or `<venv>\Scripts\pip.exe` on Windows.
-    let used = words().find_map(|word| {
-        let parts: Vec<&str> = word.split(['/', '\\']).collect();
-        let at = parts
-            .windows(2)
-            .position(|pair| matches!(pair[0], "bin" | "Scripts") && pair[1].starts_with("pip"))?;
-        (at > 0).then(|| parts[..at].join("/"))
-    });
+    // A virtual environment's `pip`, run as a command: `<venv>/bin/pip`, or `<venv>\Scripts\pip.exe` on Windows.
+    let used = commands
+        .iter()
+        .filter_map(|command| command.iter().find(|word| !word.contains('=')))
+        .find_map(|word| {
+            let parts: Vec<&str> = word.split(['/', '\\']).collect();
+            let at = parts
+                .windows(2)
+                .position(|pair| matches!(pair[0], "bin" | "Scripts") && pair[1].starts_with("pip"))?;
+            (at > 0).then(|| parts[..at].join("/"))
+        });
     let in_project = words().any(|word| matches!(word, "POETRY_VIRTUALENVS_IN_PROJECT=true" | "PIPENV_VENV_IN_PROJECT=1"))
         || commands
             .iter()
@@ -124,19 +183,51 @@ fn venv(step: &Step) -> Option<String> {
     )
 }
 
-/// A step's commands, each its words: a `cmd /c` script's split at its operators (`&&`, `||`, `&`, `|`), keeping its
-/// backslashes, or as the shared reader reads a `sh -c` script and any other command.
+/// A step's commands, each its words: a `cmd /c` script's as [`cmd_commands`] reads it, or as the shared reader reads
+/// a `sh -c` script and any other command. None for a script this can't read.
 fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
     match run {
-        [program, flag, script] if program.eq_ignore_ascii_case("cmd") && flag.eq_ignore_ascii_case("/c") => Some(
-            script
-                .split(['&', '|'])
-                .map(|command| command.split_whitespace().map(str::to_owned).collect::<Vec<_>>())
-                .filter(|command| !command.is_empty())
-                .collect(),
-        ),
+        [program, flag, script] if program.eq_ignore_ascii_case("cmd") && flag.eq_ignore_ascii_case("/c") => cmd_commands(script),
         _ => super::super::typescript::prepare::shell::commands(run),
     }
+}
+
+/// A `cmd /c` script's commands, split at its operators (`&&`, `||`, `&`, `|`) outside double quotes, each its words
+/// with their quotes removed and backslashes kept. None when it escapes, expands or redirects (`^`, `%`, `!`, `<`, `>`,
+/// parentheses), or leaves a quote open.
+fn cmd_commands(script: &str) -> Option<Vec<Vec<String>>> {
+    let mut commands = vec![Vec::new()];
+    let mut word: Option<String> = None;
+    let mut quoted = false;
+    for character in script.chars() {
+        match character {
+            '"' => {
+                quoted = !quoted;
+                word.get_or_insert_with(String::new);
+            }
+            '^' | '%' | '!' | '<' | '>' | '(' | ')' => return None,
+            '&' | '|' if !quoted => {
+                if let Some(done) = word.take() {
+                    commands.last_mut()?.push(done);
+                }
+                commands.push(Vec::new());
+            }
+            character if character.is_whitespace() && !quoted => {
+                if let Some(done) = word.take() {
+                    commands.last_mut()?.push(done);
+                }
+            }
+            character => word.get_or_insert_with(String::new).push(character),
+        }
+    }
+    if quoted {
+        return None;
+    }
+    if let Some(done) = word {
+        commands.last_mut()?.push(done);
+    }
+    commands.retain(|command| !command.is_empty());
+    Some(commands)
 }
 
 /// A command run in a shell, on this platform.
@@ -275,12 +366,52 @@ mod tests {
         // A script that changes directory, or an installer that picks its own location, can't be located.
         assert_eq!(venv(&step(&["sh", "-c", "cd web && uv sync"], "")), None);
         assert_eq!(venv(&step(&["poetry", "install"], "")), None);
+        // An option's value isn't the destination, and quotes aren't part of the name.
+        let prompt = [
+            "sh",
+            "-c",
+            "python3 -m venv --prompt django .venv && .venv/bin/pip install -r requirements.txt",
+        ];
+        assert_eq!(venv(&step(&prompt, "")).as_deref(), Some(".venv"));
+        let quoted = [
+            "cmd",
+            "/c",
+            "python -m venv \".venv\" && \".venv\\Scripts\\pip.exe\" install -r requirements.txt",
+        ];
+        assert_eq!(venv(&step(&quoted, "")).as_deref(), Some(".venv"));
+        assert_eq!(venv(&step(&["cmd", "/c", "python -m venv %VENV%"], "")), None);
         let expected = if cfg!(windows) {
             "./tools/.venv/Scripts/python.exe"
         } else {
             "./tools/.venv/bin/python"
         };
         assert_eq!(interpreter("tools/.venv"), expected);
+    }
+
+    #[test]
+    fn a_step_installs_packages_when_a_command_runs_an_installer() {
+        let run = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<_>>();
+        for installing in [
+            run(&["uv", "sync", "--frozen"]),
+            run(&["sh", "-c", "python3 -m venv .venv && .venv/bin/pip3 install -r requirements.txt"]),
+            run(&[
+                "cmd",
+                "/c",
+                "python -m venv .venv && .venv\\Scripts\\pip.exe install -r requirements.txt",
+            ]),
+            run(&["sh", "-c", "python -m pip install --upgrade pip && uv pip install -e ."]),
+            run(&["sh", "-c", "PIPENV_VENV_IN_PROJECT=1 pipenv sync"]),
+            run(&["cmd", "/c", "set POETRY_VIRTUALENVS_IN_PROJECT=true&& poetry install --no-root"]),
+        ] {
+            assert!(installs(&installing), "{installing:?}");
+        }
+        // Installer text in another command's arguments installs nothing.
+        assert!(!installs(&run(&[
+            "sh",
+            "-c",
+            "python3 -m venv .venv && echo 'pip install -r requirements.txt'"
+        ])));
+        assert!(!installs(&run(&["pip", "list"])));
     }
 
     #[test]

@@ -39,15 +39,16 @@ pub struct Enforce {
 }
 
 /// The overall enforcement of several: `fail`, then `warn`, else `pass`.
-fn overall(levels: impl IntoIterator<Item = String>) -> &'static str {
-    let levels: Vec<String> = levels.into_iter().collect();
-    if levels.iter().any(|level| level == "fail") {
-        "fail"
-    } else if levels.iter().any(|level| level == "warn") {
-        "warn"
-    } else {
-        "pass"
+fn overall<'a>(levels: impl IntoIterator<Item = &'a str>) -> &'static str {
+    let mut overall = "pass";
+    for level in levels {
+        match level {
+            "fail" => return "fail",
+            "warn" => overall = "warn",
+            _ => {}
+        }
     }
+    overall
 }
 
 fn selected(runner: &runtime::Runner, reference: &str, ids: Vec<String>) -> Result<Vec<(String, runtime::RulesSource)>> {
@@ -110,11 +111,7 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
             }
         });
     }
-    let enforcement = overall(
-        documents
-            .iter()
-            .map(|document| document["enforcement"].as_str().unwrap_or("fail").to_owned()),
-    );
+    let enforcement = overall(documents.iter().map(|document| document["enforcement"].as_str().unwrap_or("fail")));
     let report = json!({"format": "projections.enforce", "version": 0, "enforcement": enforcement, "projections": documents});
     let text = || {
         let mut text = verification::enforce(&report);

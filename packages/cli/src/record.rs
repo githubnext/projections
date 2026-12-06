@@ -369,7 +369,8 @@ fn append(writer: &mut Writer, rule: &str, entries: usize, removing_all: bool, v
 
 fn apply(lines: &[&str], mut edits: Vec<Edit>) -> String {
     let mut lines: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
-    // Bottom up, and right to left within a line, so earlier positions stay valid; inserts after deletes at one line.
+    // Bottom up, and right to left within a line, so earlier positions stay valid. An insert after a line goes in
+    // before an edit of that line: it lands below the line, so a delete of the line still removes only the line.
     edits.sort_by(|a, b| {
         b.line().cmp(&a.line()).then_with(|| match (a, b) {
             (Edit::Replace { column: x, .. }, Edit::Replace { column: y, .. }) => y.cmp(x),

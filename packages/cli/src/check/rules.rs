@@ -26,12 +26,14 @@ fn tests(source: &runtime::RulesSource) -> Value {
         Ok(Some(report)) => report,
         Ok(None) => {
             let path = source.path.replace(".rules.", ".rules.test.");
-            return step(
+            let mut value = step(
                 TESTS.0,
                 TESTS.1,
                 "warn",
                 format!("No rule tests: write {path}, with a case for each rule that fires and one that conforms"),
             );
+            value["file"] = json!(path);
+            return value;
         }
         Err(error) => return failed(TESTS.0, TESTS.1, &error),
     };

@@ -1,3 +1,4 @@
+import {ValueChange} from '@githubnext/projections-renderer-kit/react'
 import {signed} from './timeline.js'
 
 /** A count's signed change in diff mode, in the added or removed hue as far as the host's highlighting goes. */
@@ -56,12 +57,28 @@ export function DiffValue({
   )
 }
 
-/** A row's note (`RowPresentation.note`), in muted text; nothing without one. Screen readers hear it in the row's label. */
-export function StatNote({text}: {text: string | undefined}) {
+/**
+ * A row's note (`RowPresentation.note`), in muted text; nothing without one. Screen readers hear it in the row's label.
+ * In the diff, a note about what else changed shows each old and new value (`RowPresentation.noteChanges`).
+ */
+export function StatNote({
+  text,
+  changes,
+}: {
+  text: string | undefined
+  changes?: readonly {noun: string; before: string; after: string}[] | undefined
+}) {
   if (!text) return null
   return (
     <span className="stat-note" aria-hidden="true">
-      {text}
+      {changes !== undefined && changes.length > 0
+        ? changes.map((change, index) => (
+            <span key={change.noun}>
+              {index > 0 && ', '}
+              {change.noun} <ValueChange variant="text" before={change.before} after={change.after} />
+            </span>
+          ))
+        : text}
     </span>
   )
 }

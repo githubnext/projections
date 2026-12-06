@@ -74,10 +74,10 @@ test('each fact filters to the rows it names and carries its icon', async () => 
 
 test('column changes are stated only where the data supports them', async () => {
   assert.deepEqual(columnChanges(change(column({type: 'Int', nullable: true}), column({type: 'Int', nullable: false}))), [
-    {key: 'nullable', word: 'Made required'},
+    {key: 'nullable', word: 'Made required', before: 'Int?', after: 'Int'},
   ])
   assert.deepEqual(columnChanges(change(column({type: 'Int'}), column({type: 'Int', nullable: true}))), [
-    {key: 'nullable', word: 'Made optional'},
+    {key: 'nullable', word: 'Made optional', before: 'Int', after: 'Int?'},
   ])
   assert.deepEqual(columnChanges(change(column({type: 'Int'}, 'a'), column({type: 'BigInt'}, 'b'))), [
     {key: 'label', word: 'Renamed', before: 'a', after: 'b'},
@@ -91,12 +91,14 @@ test('column changes are stated only where the data supports them', async () => 
     [{key: 'type', word: 'Type changed', before: 'CharField', after: 'SlugField'}],
   )
   assert.deepEqual(columnChanges(change(column({type: 'Int', check: null}), column({type: 'Int', check: 'x > 0'}))), [
-    {key: 'fields', word: 'check changed'},
+    {key: 'field-check', word: 'Check changed', before: 'null', after: 'x > 0'},
   ])
   assert.deepEqual(columnChanges({id: 'c', status: 'added', after: column({type: 'Int'})}), [])
 
   const cleanup = await modelOf('cleanup')
-  assert.deepEqual(columnChanges(row(cleanup, 'column:Customers.BillingEmail')), [{key: 'nullable', word: 'Made required'}])
+  assert.deepEqual(columnChanges(row(cleanup, 'column:Customers.BillingEmail')), [
+    {key: 'nullable', word: 'Made required', before: 'character varying(320)?', after: 'character varying(320)'},
+  ])
   assert.deepEqual(columnChanges(row(cleanup, 'column:Invoices.Number')), [
     {key: 'type', word: 'Type changed', before: 'character varying(64)', after: 'character varying(128)'},
   ])
@@ -159,7 +161,9 @@ test('the diff keeps removed things where they were and marks links by revision'
     [['table:Users', 'removed']],
   )
   const billing = cleanup.tables.flatMap(table => table.columns).find(item => item.change.id === 'column:Customers.BillingEmail')
-  assert.deepEqual(billing.lines, [{key: 'nullable', word: 'Made required'}])
+  assert.deepEqual(billing.lines, [
+    {key: 'nullable', word: 'Made required', before: 'character varying(320)?', after: 'character varying(320)'},
+  ])
 
   const prisma = createDatabaseDiff(await modelOf('prisma-shop'), {available: 1300}).frame
   const status = prisma.tables.find(table => table.change.id === 'enum:OrderStatus')

@@ -1,11 +1,17 @@
 import type {ReactNode} from 'react'
-import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js'
+import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
+import {cutChange} from '../cut.js'
+import {cutBoth, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
 
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false
+
+/** Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis. */
+export const valueChangeLimit = 48
 
 /**
  * A value change as a held pane shows it: only its side's value, in its change's hue (modified when both sides have
@@ -27,6 +33,13 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  * arrow, then the new one in the added hue (always on one line); use it in
  * key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
  * change's hue (modified when both sides have one), struck through nowhere.
+ *
+ * It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
+ * identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
+ * share would hide it (`cutChange`), whole in its tooltip and in the host's details. Two lists of
+ * strings, numbers or booleans show the members the list gained and lost (`listMembers`), each by name, rather than
+ * the two lists whole; a list whose members only moved shows whole. In diff mode it marks what it draws as a changed
+ * value (`data-projections-changed-value`), which the `changes-shown` check looks for.
  */
 export function ValueChange({
   before,
@@ -34,25 +47,43 @@ export function ValueChange({
   layout = 'stacked',
   code = false,
   variant = 'pills',
+  limit = valueChangeLimit,
+  members: given,
   className,
 }: {
-  before?: ReactNode
-  after?: ReactNode
+  /** The old value: text or any node, or a list of strings, numbers or booleans. */
+  before?: ReactNode | readonly Scalar[]
+  /** The new value: text or any node, or a list of strings, numbers or booleans. */
+  after?: ReactNode | readonly Scalar[]
   layout?: 'stacked' | 'inline'
   code?: boolean
   /** `pills` (the default): each side in its own pill; `text`: plain text in the change hues. */
   variant?: 'pills' | 'text'
+  /** Most characters a string value shows (48 by default); `false` shows it whole. */
+  limit?: number | false
+  /**
+   * A list's change as the members it gained and lost, worked out already (a `FieldLine`'s `members`): drawn instead of
+   * `before` and `after` outside a held pane, which shows its side's value.
+   */
+  members?: ListMembers | undefined
   className?: string
 }) {
+  const pane = useHeldPane()
+  const lists = scalarList(before) && scalarList(after)
+  const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
+  if (members) return <MemberChange members={members} variant={variant} code={code} limit={limit} className={className} />
+  // A list shown whole, as it reads: its members, comma-separated.
+  const asRead = (value: ReactNode | readonly Scalar[]): ReactNode =>
+    scalarList(value) ? value.map(item => formatValue(item)).join(', ') : value
+  const [was, now] = cutBoth(asRead(before), asRead(after), limit)
   const has = present
   const label = code ? identifierAttributes : {}
-  const pane = useHeldPane()
   if (pane && variant === 'pills') {
-    const shown = paneValue(before, after, pane)
+    const shown = paneValue(was.shown, now.shown, pane)
     if (!shown) return null
     return (
       <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
-        <span className="pk-change-pill" data-change={shown.change}>
+        <span className="pk-change-pill" data-change={shown.change} title={pane === 'before' ? was.whole : now.whole}>
           <span className="sr-only">{statusLabels[shown.change]}: </span>
           <span className="pk-label" {...label}>
             {shown.value}
@@ -62,30 +93,37 @@ export function ValueChange({
     )
   }
   if (variant === 'text') {
-    const text = (value: ReactNode) => (has(value) ? <span {...label}>{value}</span> : undefined)
-    return <ValueText before={text(before)} after={text(after)} {...(className !== undefined ? {className} : {})} />
+    const text = (value: ReactNode, whole: string | undefined) =>
+      has(value) ? (
+        <span {...label} title={whole}>
+          {value}
+        </span>
+      ) : undefined
+    return (
+      <ValueText before={text(was.shown, was.whole)} after={text(now.shown, now.whole)} {...(className !== undefined ? {className} : {})} />
+    )
   }
   return (
-    <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
-      {has(before) && (
-        <del className="pk-change-pill" data-change="removed">
+    <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout} {...changedValue}>
+      {has(was.shown) && (
+        <del className="pk-change-pill" data-change="removed" title={was.whole}>
           <span className="sr-only">was </span>
           <span className="pk-label" {...label}>
-            {before}
+            {was.shown}
           </span>
         </del>
       )}
-      {has(before) && has(after) && layout === 'inline' && (
+      {has(was.shown) && has(now.shown) && layout === 'inline' && (
         // Trimmed to its capitals as the pills' values are, so on a row's surface it centres as they do.
         <span className="pk-value-arrow pk-label" aria-hidden="true">
           →
         </span>
       )}
-      {has(after) && (
-        <ins className="pk-change-pill" data-change="added">
-          <span className="sr-only">{has(before) ? ', now ' : 'now '}</span>
+      {has(now.shown) && (
+        <ins className="pk-change-pill" data-change="added" title={now.whole}>
+          <span className="sr-only">{has(was.shown) ? ', now ' : 'now '}</span>
           <span className="pk-label" {...label}>
-            {after}
+            {now.shown}
           </span>
         </ins>
       )}
@@ -148,11 +186,12 @@ export function ChangePills({
  * side's value, in the modified hue.
  */
 export function SvgValueChange({
-  before,
-  after,
+  before: wholeBefore,
+  after: wholeAfter,
   x,
   y,
   anchor = 'start',
+  limit = valueChangeLimit,
   className,
   ...rest
 }: {
@@ -161,9 +200,14 @@ export function SvgValueChange({
   x: number
   y: number
   anchor?: 'start' | 'middle' | 'end'
+  /** Most characters each value shows (48 by default), cut as `ValueChange` cuts them; `false` shows them whole. */
+  limit?: number | false
   className?: string
 } & Record<`data-${string}`, string>) {
   const pane = useHeldPane()
+  const [before, after] = limit === false ? [wholeBefore, wholeAfter] : cutChange(wholeBefore, wholeAfter, limit)
+  // What was cut, whole, for the line's tooltip.
+  const whole = before !== wholeBefore || after !== wholeAfter ? `${wholeBefore} → ${wholeAfter}` : undefined
   if (pane) {
     return (
       <text x={x} y={y} textAnchor={anchor} className={`pk-svg-value-change${className ? ` ${className}` : ''}`} {...rest}>
@@ -174,7 +218,8 @@ export function SvgValueChange({
     )
   }
   return (
-    <text x={x} y={y} textAnchor={anchor} className={`pk-svg-value-change${className ? ` ${className}` : ''}`} {...rest}>
+    <text x={x} y={y} textAnchor={anchor} className={`pk-svg-value-change${className ? ` ${className}` : ''}`} {...changedValue} {...rest}>
+      {whole && <title>{whole}</title>}
       <tspan className="pk-svg-was">{before}</tspan>
       <tspan className="pk-svg-arrow"> → </tspan>
       <tspan className="pk-svg-now">{after}</tspan>
@@ -203,7 +248,7 @@ export function ValueText({before, after, className}: {before?: ReactNode; after
     )
   }
   return (
-    <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
+    <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text" {...changedValue}>
       {has(before) && (
         <del className="pk-value-mark" data-change="removed">
           <span className="sr-only">was </span>

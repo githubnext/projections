@@ -1,12 +1,13 @@
 import {useEffect, useMemo, useState} from 'react'
-import {countText, entityKindLine, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {countText, entityKindLine, fieldLines, stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {GraphCanvas, graphCanvasControls, useSummaryNouns, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
 import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
-import {shownVersionOf, versionStatus} from './versions.js'
+import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
@@ -146,6 +147,7 @@ export function DependencyGraph(props: RendererProps) {
       detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
       focus={focus}
+      changedFields={packageFields}
       describeStatus={diff ? bumpStatus : versionStatus}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
@@ -154,6 +156,23 @@ export function DependencyGraph(props: RendererProps) {
       source={model}
     />
   )
+}
+
+/** A Git commit as Git abbreviates it, its first 12 hex digits: a whole object name is wider than a card. */
+const shortCommit = (value: string) => (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value) ? value.slice(0, 12) : value)
+
+/**
+ * Diff mode: what changed in a package whose card shows no new version, such as a Git dependency's revision (abbreviated
+ * as Git abbreviates it) or a project's toolchain, on its card. A version change is its card's detail (`1.8.1 → 1.9.1`), and the fields that follow
+ * it (a resolved URL, an integrity hash) would only repeat it.
+ */
+function packageFields(row: EntityChange<Entity>) {
+  if (shownVersionOf(row.before) !== shownVersionOf(row.after)) return undefined
+  return fieldLines(row, {exclude: ['version', declaredRangeKey]}).map(line => ({
+    ...line,
+    before: shortCommit(line.before),
+    after: shortCommit(line.after),
+  }))
 }
 
 function shows(view: DependencyView, id: string) {

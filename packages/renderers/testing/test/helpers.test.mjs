@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 39)
+  assert.equal(allChecks.length, 40)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -999,4 +999,57 @@ test('runChecks names the checks when asked for one that does not exist', async 
     runChecks({}, {mode: 'extraction'}, {checks: ['opens-fitted', 'no-such-check']}),
     /No renderer check is named no-such-check; the checks are neutral-endpoints, /u,
   )
+})
+
+test('changes-shown fails a modified item drawn without what changed, and passes by what no one reads', async () => {
+  const entity = (id, data, label = id) => ({id, kind: 'job', label, data})
+  const modified = id => ({id, collection: 'entities', before: [id], after: [id], status: 'modified', correspondence: 'exact'})
+  const changes = {
+    mode: 'comparison',
+    before: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [entity('test', {timeout: 30}), entity('lint', {line: 4}), entity('pinned', {version: '1.2'})],
+      relationships: [],
+    },
+    after: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [entity('test', {timeout: 60}), entity('lint', {line: 9}), entity('pinned', {version: '1.3'})],
+      relationships: [],
+    },
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        modified('test'),
+        // A difference within its tolerance isn't a change a person reads.
+        {...modified('lint'), varied: [{path: '/data/line', within: true}]},
+        modified('pinned'),
+      ],
+      steps: [{changes: ['test', 'lint', 'pinned']}],
+    },
+  }
+  const asked = []
+  const shownDriver = shown => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call, ids) {
+      if (call !== 'changedValues') return undefined
+      asked.push(ids)
+      return ids.map(id => ({id, drawn: id !== 'pinned', shown: shown.includes(id)}))
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [failing] = await runChecks(shownDriver([]), changes, {checks: ['changes-shown']})
+  assert.equal(failing.status, 'fail')
+  assert.deepEqual(asked[0], ['test', 'pinned'], 'only what a person reads changed')
+  // The undrawn item is diff-changes' to report.
+  assert.deepEqual(failing.details, [
+    'The modified item "test" doesn\'t show what changed (timeout): mark it with its old and new values (the kit\'s ValueChange, or <del> and <ins>) or the members its list gained and lost (data-projections-changed-value).',
+  ])
+  const [passing] = await runChecks(shownDriver(['test']), changes, {checks: ['changes-shown']})
+  assert.equal(passing.status, 'pass', passing.details.join('\n'))
+  const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
+  assert.equal(skipped.status, 'skip')
 })

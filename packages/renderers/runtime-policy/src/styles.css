@@ -431,3 +431,12 @@
     grid-column: main;
   }
 }
+
+/* In the diff, a warning the change brought or resolved: its text plain, never underlined, a resolved one struck. */
+.rp-warning-text {
+  text-decoration: none;
+}
+del.rp-warning-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}

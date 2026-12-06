@@ -44,6 +44,8 @@ export interface DiffCardLine {
   identifier: boolean
   /** The line's text in runs, each in its own tone. */
   spans: DiffCardSpan[]
+  /** The items whose change the line shows, when they aren't its card (see `FieldLine.of`). */
+  of?: readonly string[]
   /**
    * Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see
    * the SDK's `wrapAttribute`).

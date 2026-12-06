@@ -26,6 +26,13 @@
       "after": "../../extractors/github-actions-jobs/tests/fixtures/delivery/after.expected.json"
     },
     {
+      "id": "steps",
+      "title": "Cache dependencies instead of uploading coverage",
+      "description": "Only the test job changes: it moves from ubuntu-22.04 to ubuntu-24.04, and its steps swap upload-artifact for cache. Each fact shows what changed in it: the old and new runner, and the steps the list gained and lost.",
+      "before": "../../extractors/github-actions-jobs/tests/fixtures/steps/before.expected.json",
+      "after": "../../extractors/github-actions-jobs/tests/fixtures/steps/after.expected.json"
+    },
+    {
       "id": "added",
       "title": "Add a delivery workflow",
       "description": "A change that adds the delivery workflow: the Before revision doesn't have it, so its pane says the workflow isn't added yet, rather than that it declares no jobs, and everything in it shows as added.",

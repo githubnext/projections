@@ -1,8 +1,16 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {balancedWrap, changeMark, classifyChange, describeChange, easeWithin, isChanged} from '@githubnext/projections-renderer-kit'
-import {StatusTab, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {
+  balancedWrap,
+  changeMark,
+  classifyChange,
+  describeChange,
+  easeWithin,
+  fieldLines,
+  isChanged,
+} from '@githubnext/projections-renderer-kit'
+import {StatusTab, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 
@@ -21,6 +29,30 @@ interface TagSlot {
 
 /** A pill wider than this never grows its line: the frame scrolls rather than squeezing it. */
 const resizeHysteresis = 16
+
+/** Most characters each value of a tag's change shows in the diff; the details have it whole. */
+const tagValueLimit = 24
+
+/**
+ * What changed in a modified tag, under its name in the diff: each changed field by name, its old value struck
+ * through and its new one (an extension's `version 1.6 → 1.7`).
+ */
+function TagChange({change}: {change: EntityChange<Entity> | undefined}) {
+  const lines = change && isChanged(change) ? fieldLines(change) : []
+  if (!lines.length) return null
+  return (
+    <span className="database-tag-change">
+      {lines.map(line => (
+        <span key={line.key} className="database-tag-field">
+          <span className="database-tag-key" {...identifier}>
+            {line.key}
+          </span>{' '}
+          <ValueChange variant="text" code limit={tagValueLimit} before={line.before} after={line.after} members={line.members} />
+        </span>
+      ))}
+    </span>
+  )
+}
 
 /** Every tag of either revision, in the order a single revision lists them, with every name it has. */
 function allTags(transition: Pick<DatabaseTransition, 'tagStages'>, changes: ReadonlyMap<string, EntityChange<Entity>>) {
@@ -52,7 +84,12 @@ interface Sizes {
 }
 
 /** Measures every slot once, in content units, again as fonts load. */
-function useSlotSizes(tags: readonly Tag[], room: RefObject<HTMLDivElement | null>, measures: RefObject<HTMLDivElement | null>) {
+function useSlotSizes(
+  tags: readonly Tag[],
+  room: RefObject<HTMLDivElement | null>,
+  measures: RefObject<HTMLDivElement | null>,
+  diff: boolean,
+) {
   const [sizes, setSizes] = useState<Sizes>()
   useLayoutEffect(() => {
     const measure = () => {
@@ -83,7 +120,7 @@ function useSlotSizes(tags: readonly Tag[], room: RefObject<HTMLDivElement | nul
     const fonts = document.fonts as FontFaceSet | undefined
     fonts?.addEventListener('loadingdone', measure)
     return () => fonts?.removeEventListener('loadingdone', measure)
-  }, [tags, room, measures])
+  }, [tags, room, measures, diff])
   return sizes
 }
 
@@ -91,10 +128,10 @@ function useSlotSizes(tags: readonly Tag[], room: RefObject<HTMLDivElement | nul
  * Where each tag this frame shows sits: slots measured once, wrapped with the kit's `balancedWrap`, and recomputed
  * only when the room changes by more than `resizeHysteresis` pixels or no longer fits.
  */
-function useTagLayout(tags: readonly Tag[], frame: SchemaFrame) {
+function useTagLayout(tags: readonly Tag[], frame: SchemaFrame, diff: boolean) {
   const room = useRef<HTMLDivElement>(null)
   const measures = useRef<HTMLDivElement>(null)
-  const sizes = useSlotSizes(tags, room, measures)
+  const sizes = useSlotSizes(tags, room, measures, diff)
   const [available, setAvailable] = useState<number>()
   const placed = useRef<{lines: number[]; available: number}>(undefined)
   useLayoutEffect(() => {
@@ -140,7 +177,7 @@ function useTagLayout(tags: readonly Tag[], frame: SchemaFrame) {
 }
 
 /** The hidden pills slots are measured from: each with every name it has and its status tab's room. */
-function TagMeasures({tags, changes}: {tags: readonly Tag[]; changes: ReadonlyMap<string, EntityChange<Entity>>}) {
+function TagMeasures({tags, changes, diff}: {tags: readonly Tag[]; changes: ReadonlyMap<string, EntityChange<Entity>>; diff: boolean}) {
   return tags.map(tag => {
     const change = changes.get(tag.id) ?? unchanged
     return (
@@ -153,6 +190,7 @@ function TagMeasures({tags, changes}: {tags: readonly Tag[]; changes: ReadonlyMa
               ))}
             </span>
           </span>
+          {diff && <TagChange change={changes.get(tag.id)} />}
           <StatusTab change={change} emphasis={0} measure />
         </span>
       </span>
@@ -205,6 +243,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
             shown
           )}
         </span>
+        {diff && <TagChange change={tag.change} />}
         <StatusTab change={tag.change} emphasis={emphasis} />
       </button>
     </div>
@@ -235,12 +274,12 @@ export function DatabaseTags({
   const diff = props.diff && props.comparing
   const changes = useMemo(() => new Map(transition.tags.map(change => [change.id, change])), [transition])
   const tags = useMemo(() => allTags(transition, changes), [transition, changes])
-  const {room, measures, layout} = useTagLayout(tags, frame)
+  const {room, measures, layout} = useTagLayout(tags, frame, diff)
   if (!tags.length) return null
   return (
     <div ref={room} className="database-tags" role="list" aria-label="Keys and indexes" style={{height: layout?.height, minWidth}}>
       <div ref={measures} className="database-tags-measure" aria-hidden="true" inert>
-        <TagMeasures tags={tags} changes={changes} />
+        <TagMeasures tags={tags} changes={changes} diff={diff} />
       </div>
       {frame.tags.map(tag => (
         <TagPill key={tag.change.id} tag={tag} slot={layout?.slots.get(tag.change.id)} props={props} diff={diff} />

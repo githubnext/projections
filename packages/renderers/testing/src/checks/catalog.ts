@@ -100,6 +100,7 @@ export const checkTitles: Record<CheckId, string> = {
   'pane-marks': "Each pane marks its own side's changes",
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
+  'changes-shown': 'Every modification shows what changed',
 }
 
 /** Each built-in check's contract: what a renderer must do to pass it, in a sentence or two. */
@@ -181,6 +182,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
   'mixed-treatments':
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
+  'changes-shown':
+    "In diff mode, every modified item the renderer draws, entity or relationship, shows what changed in it, not only that it changed: a visible part of its own (not of an item drawn inside it) shows an old and a new value, or a list member gained, lost or changed. The kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`, `ChangePills`, a graph card's field lines and a relationship's change label mark theirs (`data-projections-changed-value`, the SDK's `changedValue`); `<del>` and `<ins>` count too. Only changes to what a person reads count: the label, the kind and each data field changed beyond its tolerance. Items the diff doesn't draw are passed by.",
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */

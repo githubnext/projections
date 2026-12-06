@@ -4,6 +4,7 @@ import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {ValueChange, ValueText} from './diff-components.js'
+import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {BreakableText} from './breakable.js'
@@ -73,7 +74,7 @@ export function Fact({
     <div className="pk-fact" style={emphasisStyle(emphasis)}>
       <dt className="pk-type-label">
         {changed ? (
-          <Label className="pk-value-mark" data-change={shown}>
+          <Label className="pk-value-mark" data-change={shown} {...memberMark(shown, pane)}>
             <span className="sr-only">{statusLabels[shown]}: </span>
             {label}
           </Label>
@@ -273,7 +274,7 @@ export function ValueMark({
   // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
   const Tag = markTags[pane ? 'unchanged' : shown] ?? 'span'
   return (
-    <Tag className="pk-value-mark" data-change={shown} style={emphasisStyle(emphasis)}>
+    <Tag className="pk-value-mark" data-change={shown} style={emphasisStyle(emphasis)} {...memberMark(shown, pane)}>
       <span className="sr-only">{statusLabels[shown]}: </span>
       {sign && !pane && signs[shown] && (
         <span className="pk-value-sign" aria-hidden="true">

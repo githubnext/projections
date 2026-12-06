@@ -20,7 +20,7 @@ async function unchangedDiff(driver: CheckDriver, extraction: Extraction): Promi
   })
 }
 
-function requireDiff(
+export function requireDiff(
   subject: StageSubject,
   modes: readonly ComparisonMode[],
 ): asserts subject is Extract<StageSubject, {mode: 'comparison'}> {

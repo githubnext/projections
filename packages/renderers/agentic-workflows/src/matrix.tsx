@@ -7,12 +7,17 @@ import {
   SlantedHeading,
   useSlantedHeadings,
   useSelectControl,
+  ValueChange,
+  ValueList,
+  type ValueItem,
 } from '@githubnext/projections-renderer-kit/react'
-import {changeMark, isChanged} from '@githubnext/projections-renderer-kit'
+import {changeMark, classifyChange, isChanged, plainProse} from '@githubnext/projections-renderer-kit'
+import {changedValue, changedValueOf} from '@githubnext/projections-renderer-sdk/presentation'
 import {dataOf, sectionSpecs} from './sections.js'
 import type {AgenticModel, Column, GroupView, MatrixCategory, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
 import {useWorkflowFolds} from './folds.js'
+import {facts, lockText} from './facts.js'
 
 type Cell = 'present' | 'added' | 'removed' | 'absent'
 
@@ -38,15 +43,42 @@ function cell(item: WorkflowItem, category: MatrixCategory, column: Column, fram
 const glyphs: Record<Cell, string> = {present: '●', added: '+', removed: '−', absent: ''}
 const words: Record<Cell, string> = {present: 'yes', added: 'added', removed: 'removed', absent: 'no'}
 
-function Row({item, view, frame}: {item: WorkflowItem; view: AgenticModel; frame: Frame}) {
+/**
+ * Diff mode: what changed in a modified workflow whose capability cells show none of it, beside its status: its lock
+ * file's state, then each section's entries that arrived, left or changed in place (an allowed label added), as text.
+ */
+function RowChanges({item}: {item: WorkflowItem}) {
+  const [was, now] = [facts(item.before).lock, facts(item.after).lock]
+  const entries = item.sections.flatMap(section => section.entries.filter(entry => entry.mark !== 'unchanged'))
+  if (!entries.length && was === now) return null
+  const listed: ValueItem[] = entries.map(entry =>
+    entry.mark === 'modified' && entry.was !== undefined
+      ? {key: entry.key, label: <ValueChange variant="text" before={plainProse(entry.was)} after={plainProse(entry.text)} />}
+      : {key: entry.key, label: plainProse(entry.text), change: entry.mark},
+  )
+  const lock: ValueItem[] =
+    was !== now && was !== undefined && now !== undefined
+      ? [{key: 'lock', label: <ValueChange variant="text" before={lockText(was)} after={lockText(now)} />}]
+      : []
+  return <ValueList className="aw-matrix-changes" items={[...lock, ...listed]} label="What changed" layout="stack" />
+}
+
+function Row({item, view, frame, group}: {item: WorkflowItem; view: AgenticModel; frame: Frame; group?: string | undefined}) {
   const selectControl = useSelectControl()
   const strength = frame.strength(item.row)
   const selected = frame.props.selectedId === item.row.id
+  // In the diff, a workflow that arrives or leaves is what changed in its group, whose heading is a row of its own.
+  const member = frame.side === 'diff' && group !== undefined && ['added', 'removed'].includes(classifyChange(item.row))
+  // Whether its cells show what changed: a capability it gained or lost.
+  const cellChanges = view.categories.some(category =>
+    category.columns.some(column => ['added', 'removed'].includes(cell(item, category, column, frame))),
+  )
   return (
     <tr
       className={`aw-matrix-workflow${selected ? ' selected' : ''}`}
       data-entity-id={item.row.id}
       {...(frame.side === 'diff' && isChanged(item.row) ? changeMark(item.row) : {})}
+      {...(member ? changedValueOf([group]) : {})}
       style={{'--emphasis': strength} as CSSProperties}
     >
       <th scope="row" className="aw-matrix-row">
@@ -62,7 +94,7 @@ function Row({item, view, frame}: {item: WorkflowItem; view: AgenticModel; frame
               key={`${category.section}:${column.key}`}
               className="aw-matrix-cell"
               data-cell={value}
-              {...(value === 'added' || value === 'removed' ? {'data-change-hue': value} : {})}
+              {...(value === 'added' || value === 'removed' ? {'data-change-hue': value, ...changedValue} : {})}
             >
               <span className="aw-matrix-glyph" aria-hidden="true">
                 <span className="pk-label">{glyphs[value]}</span>
@@ -75,6 +107,7 @@ function Row({item, view, frame}: {item: WorkflowItem; view: AgenticModel; frame
       {frame.comparing && (
         <td className="aw-matrix-status">
           <ChangeStatus change={item.row} emphasis={strength} />
+          {frame.side === 'diff' && item.row.status === 'modified' && !cellChanges && <RowChanges item={item} />}
         </td>
       )}
     </tr>
@@ -125,7 +158,7 @@ function GroupRows({group, view, frame, span}: {group: GroupView; view: AgenticM
             onToggle={() => toggle(entry.key)}
           />
         ) : (
-          <Row key={entry.item.row.id} item={entry.item} view={view} frame={frame} />
+          <Row key={entry.item.row.id} item={entry.item} view={view} frame={frame} group={group.row?.id} />
         ),
       )}
     </tbody>

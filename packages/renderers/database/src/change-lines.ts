@@ -2,7 +2,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldChanges, formatValue} from '@githubnext/projections-renderer-kit'
 import {keyColumnNames, keyType} from './vocabulary.js'
-import {baseType} from './types.js'
+import {baseType, columnType} from './types.js'
 
 /** One thing that changed about a row, in words, with the old and new values when there are any. */
 export interface ChangeLine {
@@ -16,19 +16,41 @@ export interface ChangeLine {
 const text = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : undefined)
 export const both = (row: EntityChange<Entity>) => row.before !== undefined && row.after !== undefined
 
-/** Changed `data` fields other than those already said, by name, as one line. */
+/** A field's value as the schema writes it: a function default as its call (`cuid(1)`, `now()`), else as extracted. */
+function fieldValue(value: unknown): string {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const {name, args} = value as {name?: unknown; args?: unknown}
+    if (typeof name === 'string') return `${name}(${Array.isArray(args) ? args.map(arg => formatValue(arg)).join(', ') : ''})`
+  }
+  return formatValue(value)
+}
+
+/** A data field's name in words: `primaryKey` is `Primary key`. */
+function fieldWords(key: string): string {
+  const words = key
+    .replaceAll(/([a-z0-9])([A-Z])/gu, '$1 $2')
+    .replaceAll(/[_-]+/gu, ' ')
+    .toLowerCase()
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+}
+
+/** Changed `data` fields other than those already said, each a line by name with its old and new values (`Default changed`). */
 function otherFields(before: Entity, after: Entity, said: readonly string[]): ChangeLine[] {
-  const keys = fieldChanges(before, after)
-    .map(change => change.key)
-    .filter(key => !['label', 'kind', 'confidence', ...said].includes(key))
-  return keys.length ? [{key: 'fields', word: `${keys.join(', ')} changed`}] : []
+  return fieldChanges(before, after)
+    .filter(change => !['label', 'kind', 'confidence', ...said].includes(change.key))
+    .map(change => ({
+      key: `field-${change.key}`,
+      word: `${fieldWords(change.key)} changed`,
+      before: fieldValue(change.before),
+      after: fieldValue(change.after),
+    }))
 }
 
 /**
  * What changed about a column, from its two versions only: its name
  * (`Renamed`), its shown type (`Type changed`, the native type when the
  * extractor knows it, else the declared one), its nullability (`Made
- * required`, `Made optional`), else the names of its other changed fields.
+ * required`, `Made optional`), else each other field that changed, with its old and new value.
  */
 export function columnChanges(row: EntityChange<Entity>): ChangeLine[] {
   const {before, after} = row
@@ -49,9 +71,13 @@ export function columnChanges(row: EntityChange<Entity>): ChangeLine[] {
   }
   const was = before.data?.nullable === true,
     now = after.data?.nullable === true
-  if (was && !now) lines.push({key: 'nullable', word: 'Made required'})
-  if (!was && now) lines.push({key: 'nullable', word: 'Made optional'})
-  return lines.length ? lines : otherFields(before, after, [])
+  // Its shown type, which ends in `?` while it is nullable: `varchar(320)?` → `varchar(320)`.
+  if (was !== now) {
+    lines.push({key: 'nullable', word: was ? 'Made required' : 'Made optional', before: columnType(before), after: columnType(after)})
+  }
+  // Its other fields when nothing above changed: a type change takes its arguments with it (`maxLength`), and whether
+  // a default is declared follows the default itself, which says it.
+  return lines.length ? lines : otherFields(before, after, ['hasDefault'])
 }
 
 /**

@@ -22,6 +22,11 @@ export interface FieldLine {
    * rather than the two lists whole, where one changed item hides among the rest.
    */
   members?: ListMembers
+  /**
+   * The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see
+   * `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`).
+   */
+  of?: readonly string[]
 }
 
 /** The members a list gained and lost (see `listMembers`), each as written (`formatValue`), in list order. */

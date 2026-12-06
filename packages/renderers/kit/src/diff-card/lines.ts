@@ -1,6 +1,7 @@
 import type {FieldLine} from '../diff/lines.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
+import {markOf} from './of.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */
 export interface CardLines {
@@ -142,6 +143,7 @@ export function writeDetail(card: CardLines, kind: KindLine, beside: boolean): v
 export function writeFields(card: CardLines, fields: readonly FieldLine[]): void {
   const m = diffCardMetrics
   fields.slice(0, m.fieldLineLimit).forEach((field, index) => {
+    const start = card.lines.length
     if (field.summary) {
       card.lines.push({
         x: card.left,
@@ -164,6 +166,7 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
       })
     })
     writeFieldValue(card, field, index)
+    markOf(card.lines.slice(start), field.of)
   })
   if (fields.length > m.fieldLineLimit) {
     const more = fields.length - m.fieldLineLimit

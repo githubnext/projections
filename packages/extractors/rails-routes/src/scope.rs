@@ -2,6 +2,7 @@
 //! block contributes to the routes inside it, as ActionDispatch's
 //! `Mapper::Scope` merges it.
 
+use crate::mapper::Scope;
 use crate::resource::Resource;
 use regex::Regex;
 use std::rc::Rc;
@@ -41,6 +42,8 @@ pub struct Frame {
     pub action: Option<String>,
     /// Requirements as written: `subdomain: "api"`, `id: /\d+/`, a constraint object.
     pub constraints: Vec<String>,
+    /// Those a resource adds, which its routes list as their own; a block's are its constrained scope's (`scope`).
+    pub own: Vec<String>,
     pub defaults: Vec<String>,
     /// Ruby conditions the routes are declared under: `if Rails.env.development?`.
     pub conditions: Vec<String>,
@@ -53,6 +56,8 @@ pub struct Frame {
     pub except: Option<Vec<String>>,
     pub via: Option<Vec<String>>,
     pub format: Option<Format>,
+    /// The innermost block that gives its routes constraints (see `Mapper::constrained`).
+    pub scope: Option<Rc<Scope>>,
 }
 
 static SQUEEZE: LazyLock<Regex> = LazyLock::new(|| Regex::new("/+").unwrap());

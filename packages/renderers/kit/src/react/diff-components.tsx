@@ -1,7 +1,8 @@
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js'
-import {Chip, Chips} from './chip.js'
+import {Chip} from './chip.js'
+import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
 
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false

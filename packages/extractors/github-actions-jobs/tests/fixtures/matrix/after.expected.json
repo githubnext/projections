@@ -235,6 +235,7 @@
     "source": "GitHub Actions workflow declaration",
     "workflow": ".github/workflows/build.yml"
   },
+  "presence": "present",
   "protocolVersion": 0,
   "relationships": [
     {

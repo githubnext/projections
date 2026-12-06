@@ -148,9 +148,12 @@ how it is explained. Pass `--definition head` to use the head revision's
 definition instead. If the chosen definition revision doesn't define the
 projection, the CLI returns an explicit error suggesting an option that works:
 `--definition` for the other revision if it defines the projection, or
-`--definition-revision` pointing to the working tree (or `HEAD`). For
-`bookmark run`, if neither revision defines the projection, it falls back to the
-working tree's definition automatically with a notice.
+`--definition-revision` pointing to the working tree (or `HEAD`). Without
+`--definition` or `--definition-revision`, `compare` and `bookmark run` fall
+back to the working tree's definition when neither revision defines the
+projection (as right after `adopt`, before the definition is committed), with a
+notice saying so. A definition either revision has is always read from that
+revision, so a committed definition explains comparisons in CI as before.
 
 Because the extractor program always comes from the definition revision,
 relative `extractor.command` paths and the process working directory resolve in
@@ -358,3 +361,51 @@ in `provenance.execution.scope`, and `GET /api/identity` exposes `scope`,
 `scopedTree`, and `scopeVerified`. Toolchain extractors running in place or in a
 full workspace are not yet confined at the OS process level—enforcing that with
 a macOS sandbox profile or Linux Landlock remains future work.
+
+## Build outputs
+
+An extractor reads the files a revision tracks. Some projections need files an
+earlier build step produces instead: data tables an OpenRewrite run exported, a
+SCIP index, a test or coverage report. Git usually ignores those, and committing
+them means they churn on every run and go stale. Declare them in
+`execution.buildOutputs` instead, as globs relative to the project:
+
+```json
+"execution": {"buildOutputs": ["target/rewrite/datatables/**/*.csv"]}
+```
+
+Where the runner reads them depends on where the revision is:
+
+- **In place** (the working tree, or a commit that is the clean checkout's
+  `HEAD`, as in a CI job), it reads them from disk even when Git ignores them. A
+  built-in that only reads files would read a commit from Git objects; with
+  build outputs declared, it reads the checkout in place instead whenever it
+  can. Build output Git doesn't ignore counts as an untracked file, which keeps
+  a commit out of place unless you pass `--in-place` (the GitHub Action does).
+- **In a workspace or temporary copy**, it reads them only when the
+  environment's [prepare steps](environments.md) ran there, since those are the
+  only way they could belong to that revision.
+- **From Git objects**, they don't exist.
+
+Each glob must match at least one file. When one doesn't, or the revision isn't
+on disk where they could be, the extractor doesn't run and the extraction fails
+with `BUILD_OUTPUTS_UNAVAILABLE`, naming the globs. An extraction without its
+inputs would describe a revision that never existed, so it's reported as
+unavailable rather than as an empty projection. Locally, `--ci` reuses the
+extraction a commit's CI run made in place.
+
+The files a run reads go to the extractor in `repository.buildOutputs`, and the
+SDKs list them with the revision's other files. They're recorded, with their
+SHA-256 digests, in `provenance.execution.buildOutputs`, so the extraction says
+what it read beyond the examined tree. If they change while the extractor runs
+(the globs match other files, or the same files hold other bytes), or while an
+`extractor.upstream` extraction runs before it, the extraction is labelled
+`stale`. Because the tree doesn't identify them, extractions that read build
+outputs aren't kept in the local extraction cache, and the Inspector and VS Code
+watch the files they match: rebuilding, adding or removing one makes a result
+that read them in place out of date.
+
+Build outputs are untrusted data, like the repository's tracked files: reading
+one runs nothing, so declaring them doesn't change what needs `--trust`. They
+stay inside the project (no `..` segments), symbolic links are neither matched
+nor followed, and with an `execution.scope` they must be inside it too.

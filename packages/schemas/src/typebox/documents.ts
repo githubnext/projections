@@ -61,6 +61,13 @@ export const ExecutionSchema = define(
         ),
       ),
       scope: Type.Optional(Type.Array(ScopePath(), {description: 'The enforced scope, when one applied.'})),
+      buildOutputs: Type.Optional(
+        Type.Array(Closed({path: ScopePath(), sha256: annotated(Sha256, {description: 'Lowercase SHA-256 of its bytes.'})}), {
+          maxItems: 10_000,
+          description:
+            "The files the definition's `execution.buildOutputs` matched and the extractor was given, repository-relative, with their digests when the run began. They aren't in the examined tree: an earlier build step (or a prepare step) produced them.",
+        }),
+      ),
       determinism: Type.Optional(DeterminismClass),
       environment: Type.Optional(
         Type.String({
@@ -219,6 +226,28 @@ export const ExtractorRequestSchema = define(
               "The enforced scope, repository-relative (the definition's own, resolved from its project): files outside it are not listed and reads fail.",
           }),
         ),
+        buildOutputs: Type.Optional(
+          Type.Array(ScopePath(), {
+            maxItems: 10_000,
+            description:
+              "Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none.",
+          }),
+        ),
+        files: Type.Optional(
+          Closed(
+            {
+              file: Type.String({
+                minLength: 1,
+                description: 'A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order.',
+              }),
+            },
+            {
+              description:
+                "The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. " +
+                "The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list.",
+            },
+          ),
+        ),
       }),
       capabilities: Closed({trusted: Type.Boolean(), network: Type.Boolean()}),
       upstream: Type.Optional(
@@ -271,8 +300,9 @@ export const DiagnosticSchema = define(
 )
 
 /**
- * The JSON Schema of an `ArtifactSubject`: a pull request (its number, base, head and merge-base commits, and which
- * side's definitions were used) or a push (its `refs/heads/` or `refs/tags/` ref and commit).
+ * The JSON Schema of an `ArtifactSubject`: a pull request's comparison (its number, base, head and merge-base commits,
+ * and which side's definitions were used), a pull request's projected commit (its number, base and head, and the
+ * `revision` the job checked out, GitHub's merge commit), or a push (its `refs/heads/` or `refs/tags/` ref and commit).
  */
 export const ArtifactSubjectSchema = Type.Union([
   Closed({
@@ -282,6 +312,13 @@ export const ArtifactSubjectSchema = Type.Union([
     head: ArtifactCommit,
     mergeBase: ArtifactCommit,
     definition: Type.Enum(['base', 'head']),
+  }),
+  Closed({
+    kind: Type.Literal('pull-request'),
+    number: PositiveId,
+    base: ArtifactCommit,
+    head: ArtifactCommit,
+    revision: ArtifactCommit,
   }),
   Closed({
     kind: Type.Literal('push'),

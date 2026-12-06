@@ -23,7 +23,7 @@ fn fixture(side: &str) -> PathBuf {
 fn extract_at(root: &Path, inputs: Value) -> anyhow::Result<Value> {
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": inputs});
-    collect(&testing::context(root, definition).with_files(files))
+    testing::extract(&testing::context(root, definition).with_files(files), collect)
 }
 
 fn extract(side: &str, inputs: Value) -> Value {
@@ -216,5 +216,33 @@ fn a_revision_without_the_tables_is_empty_and_a_wrong_table_fails_naming_it() {
     let error = format!("{:#}", extract_at(&root, json!({"tables": "tables"})).unwrap_err());
     assert!(error.contains("tables/org.openrewrite.java.table.TypeUses.csv"), "{error}");
     assert!(error.contains("no `concreteType` (or `Concrete type`) column"), "{error}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn found_tables_come_from_the_newest_of_several_runs() {
+    let root = scratch("runs");
+    let runs = root.join("target/rewrite/datatables");
+    let table = |run: &str, concrete: &str| {
+        fs::create_dir_all(runs.join(run)).unwrap();
+        fs::write(
+            runs.join(run).join("org.openrewrite.java.table.TypeUses.csv"),
+            format!("sourceFile,code,concreteType\na/src/main/java/A.java,X,{concrete}\n"),
+        )
+        .unwrap();
+    };
+    table("2026-12-04_09-59-59-999", "org.junit.Assert");
+    table("2026-12-04_10-00-00-001", "org.junit.jupiter.api.Assertions");
+    table("2026-12-04_10-00-00", "org.junit.Before");
+    let extraction = extract_at(&root, json!({})).unwrap();
+    assert_eq!(
+        extraction["metadata"]["tables"][0]["path"],
+        "target/rewrite/datatables/2026-12-04_10-00-00-001/org.openrewrite.java.table.TypeUses.csv"
+    );
+    assert_eq!(ids(&extraction["entities"], "package"), ["package:org.junit.jupiter.api"]);
+    // Directories that aren't sibling runs are still ambiguous.
+    table("../../../tables", "org.junit.Test");
+    let error = extract_at(&root, json!({})).unwrap_err().to_string();
+    assert!(error.contains("more than one directory"), "{error}");
     fs::remove_dir_all(root).unwrap();
 }

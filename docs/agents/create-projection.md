@@ -197,23 +197,36 @@ adopt.
    lists the projections whose built-in extractors apply here, each with its
    `basis` (the files that suggested it, such as `prisma/schema.prisma`).
    Nothing runs.
-2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json`,
+2. **Sweep.** The `sweep` tool, or `projections explore --sweep --json-lines`,
    runs each candidate, and every projection already defined, on the last 20
    changes into this branch (its first-parent commits, each merge or squash
    one change; `--last N`), with the working
-   tree's definitions. The tool summarizes it per projection; the command's
-   result lists the `changes` (pull request `number`, `title`, `before`,
-   `after`), each projection's row (`status` `ready`, or `trust` when it runs
-   repository code and needs `--trust`: ask before passing it), and a cell
-   per projection and change (`status` `changed`, `unchanged` or `failed`,
-   with `changes`, `steps` and `counts` by kind). Ready rows come best first,
-   each with its `signal`: `rare` (changed on a quarter of the changes or
+   tree's definitions. The tool summarizes it per projection. The command
+   writes a JSON line as each part finishes, so read its output as it comes:
+   a large repository's sweep can take many minutes, and if it's stopped, the
+   lines already written still hold what it finished (ignore a last line
+   that doesn't end in a newline: it was cut off). Each line has a `type`:
+   `start` lists the `changes` (pull request `number`, `title`, `before`,
+   `after`); `cell` is one projection on one change (`status` `changed`,
+   `unchanged` or `failed`, with `changes`, `steps` and `counts` by kind; a
+   failed cell marked `skipped` was never extracted); `projection` is a
+   candidate once it has finished (`status` `ready`; `trust` when it runs
+   repository code and needs `--trust`: ask before passing it; or `timedOut`
+   when its extraction timed out on 3 consecutive revisions, so the sweep
+   skipped the rest and says how many in `skipped`); and the last, `summary`,
+   is the whole result, as `--json` prints it, with ready rows best first. A
+   timed-out projection isn't quiet: it showed nothing because it never
+   finished, so raise its `execution.timeoutMs` or leave it out. Each ready
+   row has its `signal`: `rare` (changed on a quarter of the changes or
    fewer, likely the structural ones), `steady`, `noisy` (on four in five or
    more), `quiet` (never), `unknown` (fewer than four changes swept),
    `partial` (failed on some changes, so not judged) or `failed` (failed on
    every change); any failure is counted (`failed 13/20`). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. On a busy repository, the last 20 changes may span only hours, leaving every
+   action bump) and doesn't count as a change. A cell with `presence`
+   (`added`, `removed` or `absent`) is a change that added or removed what the
+   projection describes, or lacked it on both sides: it isn't judged either,
+   and the row's `presence` counts them. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
@@ -261,8 +274,10 @@ adopt.
    `.github/workflows/`; the default is a step in the job that already
    installs the dependencies and builds (a single build, test and lint
    workflow's job, say), after those steps, so nothing installs twice, with
-   that job's checkout changed to `fetch-depth: 0` and
-   `persist-credentials: false`. A workflow of its own is the fallback.
+   that job's checkout changed to `persist-credentials: false`. A workflow
+   of its own is the fallback. The step projects only the commit the job
+   checked out; comparing pull requests (`compare: true`, with
+   `fetch-depth: 0`) is opt-in.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.
@@ -421,11 +436,13 @@ Read the examined revision under `repository.root`, the project's files in its
 `repository.project` directory (empty for the root). **Be correct in place:**
 the working tree is extracted in the user's own checkout (`"mode": "in-place"`),
 so `root` also holds ignored files (`node_modules`, build output). Other
-commits run in a workspace or in a copy (`"mode": "materialized"`) that holds
-only the revision's files and has no `.git`, where `git ls-files` fails. List
-the revision's files with the helpers' `request.files()` (below), or, in
-another language, walk `root` in a copy and run `git ls-files --cached --others
---exclude-standard` there otherwise, never walking a checkout. Write only
+commits run in a workspace or in a copy (`"mode": "materialized"`) that has no
+`.git`, where `git ls-files` fails, and where prepare steps may have installed
+dependencies or generated files. List the revision's own files with the
+helpers' `request.files()` (below), the same list in every mode, or, in another
+language, read the JSON array of paths that `repository.files.file` names;
+never walk `root`. Prepare output stays on disk to read by path; a generated
+file that is input must be declared in `execution.buildOutputs`. Write only
 ignored scratch files in `root`. Read
 installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own

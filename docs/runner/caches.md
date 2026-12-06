@@ -109,8 +109,13 @@ adds, and they happen only when `--ci` is passed. A CI extraction is reused only
 when its file's SHA-256 matches the manifest, its own digest verifies, it
 describes that exact clean commit, and its definition digest matches the active
 definition. Reused extractions record `source: ci` and the run in their
-provenance. Because both sides of a pull request artifact's comparisons are
-stored, a merge base that CI already compared can be reused too.
+provenance. When a pull request run compares (the Action's `compare: true`),
+both sides of its comparisons are stored, so its head and a merge base that CI
+already compared can be reused too. By default, a pull request run projects
+GitHub's merge commit instead, and `--ci` doesn't find that extraction: it looks
+runs up by the commit they ran for (the pull request's head), and the merge
+commit isn't one. Download that run's artifact and pass it with `--artifact DIR`
+to reuse it.
 
 Only authenticated extractions are marked `official: true`. With `--ci`, the CLI
 downloads only from runs that GitHub's API reports as succeeded in this

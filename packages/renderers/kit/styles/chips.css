@@ -5,10 +5,11 @@
  * its tab and keeps one width while the tab fades in and out.
  */
 .pk-chips {
+  --pk-chips-column-gap: var(--projections-space-1);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--projections-space-1);
+  gap: var(--projections-space-1) var(--pk-chips-column-gap);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -19,12 +20,53 @@
  * (18px); `space-5` (24px) is the next step up on the space scale, so it fits the tab and passes the spacing check.
  */
 .pk-chips[data-tabs] {
+  --pk-chips-column-gap: var(--projections-space-2);
   row-gap: var(--projections-space-5);
-  column-gap: var(--projections-space-2);
   padding-bottom: var(--projections-space-5);
 }
 .pk-chip-item {
   display: contents;
+}
+/*
+ * A list whose signs grow (`Chips`): after the last chip of each line as it wraps with every sign whole, the room that
+ * line's signs haven't taken yet (`--pk-chips-room`, set by `Chips`), taking back the gap before it, so every line is
+ * as wide as it is then and breaks in the same place (its `min-width` keeps that room where the list is sized to its
+ * content). It is a growing mark itself, at 0: a check that draws every mark
+ * at its widest (1) scales its room away. While the list is measured (`data-pk-widest`), every sign is whole and the
+ * ends are gone.
+ */
+.pk-chips-end {
+  --projections-grow: 0;
+  flex: none;
+  width: calc((1 - var(--projections-grow)) * var(--pk-chips-room, 0px));
+  min-width: calc((1 - var(--projections-grow)) * var(--pk-chips-room, 0px));
+  height: 0;
+  margin-inline-start: calc(-1 * var(--pk-chips-column-gap));
+  font-size: var(--projections-font-size-xs);
+  list-style: none;
+}
+/*
+ * The end of a line but the last also takes the rest of the line (`--pk-chips-line` is the line's width with every sign
+ * whole), less half a pixel, so nothing from the next line fits beside it, however narrow its signs are now.
+ */
+.pk-chips-end[data-pk-break] {
+  width: calc(100% - var(--pk-chips-line) - 0.5px + (1 - var(--projections-grow)) * var(--pk-chips-room, 0px));
+}
+.pk-chips[data-pk-widest] [data-projections-grows] {
+  --projections-grow: 1 !important;
+}
+.pk-chips[data-pk-widest] > .pk-chips-end {
+  display: none;
+}
+.pk {
+  /*
+   * A whole sign's box and the gap after it, in a chip's font size, each a whole pixel: what a growing sign adds to its
+   * chip's width. With growth in 64ths (as `Chip` sets it), every width a sign takes is a whole layout unit, so the
+   * room a line keeps for its signs adds up to exactly what they take.
+   */
+  --pk-chip-sign-width: round(0.6em, 1px);
+  --pk-chip-sign-gap: round(0.35em, 1px);
+  --pk-chip-sign-room: calc(var(--pk-chip-sign-width) + var(--pk-chip-sign-gap));
 }
 .pk .pk-chip {
   --pk-chip-radius: var(--projections-radius-sm);
@@ -90,8 +132,20 @@
   color: color-mix(in srgb, var(--muted) calc(var(--emphasis, 1) * 100%), var(--text));
   text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
 }
+/*
+ * The sign: a monospace glyph in a box about 0.6em wide and a gap after it. A growing sign
+ * (`--projections-grow`, 0 to 1) scales from its inline start and widens its box and gap with it, so at 0 the chip
+ * is exactly an unsigned one.
+ */
 .pk-chip-sign {
   flex: none;
+  width: calc(var(--projections-grow, 1) * var(--pk-chip-sign-width));
+  /* With the body's gap after it, the sign's gap: whole when the sign is, none when it is. */
+  margin-inline-end: calc(var(--projections-grow, 1) * var(--pk-chip-sign-gap) - 0.35em);
+  opacity: var(--projections-grow, 1);
+  scale: var(--projections-grow, 1);
+  transform-origin: left center;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-weight: var(--projections-font-weight-semibold);
   color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
@@ -99,6 +153,13 @@
 /* No nested change colors: an unpainted chip, inside an item marked around it, says its change by its glyph alone. */
 .pk .pk-chip:not([data-change]) .pk-chip-sign {
   color: var(--muted);
+}
+/*
+ * A growing chip outside a chip list keeps the room it has yet to take after it (no more than its slack, which a status
+ * tab can make less than a sign), so nothing beside or around it moves.
+ */
+.pk .pk-chip[data-chip-alone] {
+  margin-inline-end: min(var(--pk-chip-slack, var(--pk-chip-sign-room)), (1 - var(--projections-grow)) * var(--pk-chip-sign-room));
 }
 .pk-chip-dot {
   flex: none;

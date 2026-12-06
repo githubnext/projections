@@ -19,7 +19,7 @@ import {
   type ViewSubject,
   type WithheldRenderer,
 } from '@githubnext/projections-host'
-import {revisionLabel} from '../app/revisions.js'
+import {sideLabel} from '../app/revisions.js'
 import type {ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
@@ -177,8 +177,9 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     settings.withheld,
   ])
 
+  // Each pane's chip says which side it is itself (`PaneHeading`), as the Inspector's do.
   const labels = comparing
-    ? {before: `Before · ${revisionLabel(snapshot.before)}`, after: `After · ${revisionLabel(snapshot.after)}`}
+    ? {before: sideLabel(snapshot.before, settings.subjects?.before), after: sideLabel(snapshot.after, settings.subjects?.after)}
     : undefined
   return <SnapshotFrame projection={projection} settings={settings} comparing={comparing} failure={failure} labels={labels} />
 }

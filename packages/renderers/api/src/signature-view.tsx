@@ -2,7 +2,7 @@ import {Fragment, useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, type ChangeClassification} from '@githubnext/projections-renderer-kit'
-import {Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
+import {BreakableText, Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
 import {attributeChanges, dataChanges, type AttributeChange} from './model.js'
 import {
   signatureLayout,
@@ -19,7 +19,10 @@ import {
 type Tone = Exclude<ChangeClassification, 'unchanged'>
 const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
 
-/** One signature line; a diff's added or removed line carries a `+` or `−` marker in its gutter. */
+/**
+ * One signature line; a diff's added or removed line carries a `+` or `−` marker in its gutter. It wraps only between
+ * words and separators (the kit's `BreakableText`), never inside a name.
+ */
 function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?: boolean; children: ReactNode}) {
   const mark = signed && tone ? toneMarks[tone] : undefined
   return (
@@ -29,28 +32,30 @@ function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?
           {mark}
         </span>
       )}
-      {children}
+      {typeof children === 'string' ? <BreakableText text={children} /> : children}
     </pre>
   )
 }
 
-const segmentElement = (segment: Segment, index: number) =>
-  segment.kind === 'removed' ? (
-    <del key={index} data-change-hue="removed">
-      {segment.text}
-    </del>
-  ) : segment.kind === 'added' ? (
-    <ins key={index} data-change-hue="added">
-      {segment.text}
-    </ins>
-  ) : (
-    <span key={index}>{segment.text}</span>
+/** The text of the run after `index`, or nothing after the last (see `BreakableText`'s `next`). */
+const nextText = (runs: readonly {text: string}[], index: number) => runs.at(index + 1)?.text ?? ''
+
+/** Each kind of run of a changed signature's inline diff, as its element: struck where removed, marked where added. */
+const segmentTags = {removed: 'del', added: 'ins', same: 'span'} as const
+
+const segmentElement = (segment: Segment, index: number, segments: readonly Segment[]) => {
+  const Tag = segmentTags[segment.kind]
+  return (
+    <Tag key={index} {...(Tag === 'span' ? {} : {'data-change-hue': segment.kind})}>
+      <BreakableText text={segment.text} next={nextText(segments, index)} />
+    </Tag>
   )
+}
 
 /**
- * Runs that wrap only between parameters (`parameterBreaks`): each part between break points is one unit, which moves
- * to the next line whole (and wraps inside only when it alone is too long). Runs with no break point are drawn as they
- * are.
+ * Runs that wrap first between parameters (`parameterBreaks`): each part between break points is one unit, which moves
+ * to the next line whole, and wraps inside only when it alone is too long, where the kit's `BreakableText` breaks it.
+ * Runs with no break point are drawn as they are.
  */
 function Parts<T extends {text: string}>({runs, draw}: {runs: readonly T[]; draw: (runs: readonly T[]) => ReactNode}) {
   const breaks = parameterBreaks(runs.map(run => run.text).join(''))
@@ -65,7 +70,7 @@ function Parts<T extends {text: string}>({runs, draw}: {runs: readonly T[]; draw
 
 /** A plain signature, wrapping between its parameters. */
 function Plain({text}: {text: string}) {
-  return <Parts runs={[{text}]} draw={runs => runs.map(run => run.text).join('')} />
+  return <Parts runs={[{text}]} draw={runs => <BreakableText text={runs.map(run => run.text).join('')} />} />
 }
 
 /** A revision's runs, marking the ones the other revision lacks. */
@@ -74,9 +79,15 @@ function Marked({tokens}: {tokens: Token[]}) {
     <Parts
       runs={tokens}
       draw={part =>
-        keyed(part, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token]) =>
-          token.changed ? <mark key={key}>{token.text}</mark> : <span key={key}>{token.text}</span>,
-        )
+        // Each run knows the one after it, so a line breaks between runs only where the whole part may (`BreakableText`).
+        keyed(part, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token], index) => {
+          const Tag = token.changed ? 'mark' : 'span'
+          return (
+            <Tag key={key}>
+              <BreakableText text={token.text} next={nextText(part, index)} />
+            </Tag>
+          )
+        })
       }
     />
   )
@@ -265,7 +276,7 @@ function FieldChange({before, after, code}: {before: string | undefined; after: 
       {before !== undefined && (
         <del className="pk-value-mark" data-change-hue="removed">
           <span className="sr-only">was </span>
-          <span {...label}>{before}</span>
+          <span {...label}>{code ? <BreakableText text={before} /> : before}</span>
         </del>
       )}
       {before !== undefined && after !== undefined && (
@@ -276,7 +287,7 @@ function FieldChange({before, after, code}: {before: string | undefined; after: 
       {after !== undefined && (
         <ins className="pk-value-mark" data-change-hue="added">
           <span className="sr-only">{before !== undefined ? ', now ' : 'now '}</span>
-          <span {...label}>{after}</span>
+          <span {...label}>{code ? <BreakableText text={after} /> : after}</span>
         </ins>
       )}
     </span>

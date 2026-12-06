@@ -97,11 +97,12 @@ test("a whole added or removed signature's box is as wide as its text, aligned w
         const pre = view.querySelector<HTMLElement>(`[data-entity-id="${id}"] pre`)
         const column = pre?.parentElement
         if (!pre || !column) throw new Error(`${id} has no signature`)
-        const text = [...pre.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
+        // The signature's text, beside its marker: in the kit's `BreakableText`, or bare.
+        const text = pre.querySelector(':scope > .pk-breakable') ?? [...pre.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
         const range = document.createRange()
         if (text) range.selectNodeContents(text)
         const box = pre.getBoundingClientRect()
-        const lines = text ? [...range.getClientRects()] : []
+        const lines = text ? [...range.getClientRects()].filter(line => line.width > 0) : []
         return {
           box: {left: box.left, right: box.right},
           column: column.getBoundingClientRect().right,

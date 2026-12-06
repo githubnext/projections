@@ -41,6 +41,16 @@ for each project (assets format versions 3 and 4), from one of two sources:
   defaulting to `dotnet` on `PATH`) and your repository's NuGet feeds and
   configuration. Each restore targets a single project and writes to an isolated
   folder rather than `obj/`, leaving your working tree's build output untouched.
+  Windows-only projects (a `-windows` target framework, `UseWPF` or
+  `UseWindowsForms`), which the .NET SDK refuses to restore off Windows, are
+  restored again with `EnableWindowsTargeting` set, so their packages are read
+  on Linux and macOS too; other projects are restored without it, so they never
+  need the Windows targeting packs. A project that can't be restored where the
+  extraction runs—one needing a .NET workload that isn't installed, a
+  Windows-only project that fails even with `EnableWindowsTargeting`, or one
+  whose package feed is unreachable or refuses access—is skipped, and the
+  extraction's limitations name it and why. The extraction fails only when no
+  project could be restored.
 - **Imported from the revision**: reads the paths listed in `assetsPaths`
   without requiring `--trust`. Only tracked files in each revision are
   read—never Git-ignored files. Since `obj/` is usually ignored, this mode is
@@ -133,9 +143,14 @@ each package.
 
 - [`graph`](../renderers/graph.md) renders this extractor with its
   `dependencies` presentation.
-- [`workspace-dependencies`](workspace-dependencies.md) and
-  [`cargo-dependencies`](cargo-dependencies.md) provide the same dependency
-  graph for Node and Rust.
+- [`workspace-dependencies`](workspace-dependencies.md),
+  [`cargo-dependencies`](cargo-dependencies.md) and
+  [`python-dependencies`](python-dependencies.md) provide the same dependency
+  graph for Node, Rust and Python.
+- [`bundler-dependencies`](bundler-dependencies.md),
+  [`go-dependencies`](go-dependencies.md) and
+  [`mix-dependencies`](mix-dependencies.md) draw the same graph for Ruby, Go and
+  Elixir lockfiles.
 - [`dotnet-public-api`](dotnet-public-api.md) and [`dotnet-di`](dotnet-di.md)
   inspect what .NET projects export and wire up.
 - [The default comparator](../comparators/default.md) can order review steps by

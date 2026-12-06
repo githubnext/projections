@@ -13,7 +13,7 @@
 //! run at once.
 
 use crate::runtime::Runner;
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -21,23 +21,30 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+mod lines;
+pub mod presence;
+mod range;
 mod reason;
 pub mod results;
 mod reuse;
 mod run;
 pub mod signal;
+mod timeouts;
 mod titles;
 mod window;
 
+pub use lines::{Lines, signalled};
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
+pub use range::{Range, adopt_changes, record, recorded};
 use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
 pub use run::run;
-pub use window::{shallow_window_note, since, spread, window_note};
+pub use timeouts::{keep_row, warn_timed_out};
+pub use window::{Window, shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
 pub const DEFAULT_LAST: usize = 20;
@@ -47,6 +54,9 @@ pub const MAX_LAST: usize = 100;
 pub const DEFAULT_CONCURRENCY: usize = 2;
 /// Cached extractions kept at most; the oldest are dropped first.
 const MAX_CACHED: usize = 2000;
+/// Consecutive revisions a projection's extraction may time out on before a
+/// sweep that stops on timeouts skips its remaining revisions.
+pub const CONSECUTIVE_TIMEOUTS: usize = 3;
 
 /// One change to sweep: a revision compared with the one before it.
 #[derive(Clone, Debug)]
@@ -102,11 +112,11 @@ pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change>
 
 /// The last `last` changes into `HEAD`: its last first-parent commits, each
 /// one change whether it is a merge or a squash (or a rebased or pushed
-/// commit), compared with its first parent. With `since` (a Git date, see
-/// [`since`]), they are `last` changes spaced evenly across every first-parent
-/// commit since then, so a busy repository's sweep covers weeks rather than its
-/// last few hours.
-pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&str>) -> Result<Vec<Change>> {
+/// commit), compared with its first parent. With `since` (a resolved window),
+/// they are `last` changes spaced evenly across every first-parent commit since
+/// it starts, so a busy repository's sweep covers weeks rather than its last
+/// few hours.
+pub fn changes(runner: &Runner, root: &Path, last: usize, since: Option<&Window>) -> Result<Vec<Change>> {
     let last = last.clamp(1, MAX_LAST);
     if let Some(since) = since {
         return window::changes(runner, root, last, since);
@@ -136,41 +146,6 @@ pub fn shallow_note(runner: &Runner, root: &Path, found: usize, last: usize) -> 
             )
         }
     })
-}
-
-/// Where the latest sweep's range is kept for this repository: the per-user cache, by Git common directory.
-fn recorded_path(runner: &Runner) -> Option<std::path::PathBuf> {
-    let name = crate::extraction_cache::repository_name(&runner.common_directory().ok()?);
-    Some(crate::cache::base().ok()?.join("sweeps").join(format!("{name}.json")))
-}
-
-/// Remembers how many changes this repository's latest sweep covered, so
-/// `adopt` looks for bookmarks across the same range (and `--since` window). A
-/// sweep goes on without it, but should say why: `adopt` would otherwise use an
-/// older range.
-pub fn record(runner: &Runner, last: usize, since: Option<&str>) -> anyhow::Result<()> {
-    recorded_path(runner).map_or(Ok(()), |path| record_at(&path, last, since))
-}
-
-/// Writes the record at `path`, creating its directories, the cache base among them, private whatever the umask.
-fn record_at(path: &std::path::Path, last: usize, since: Option<&str>) -> anyhow::Result<()> {
-    (|| {
-        crate::cache::private_directory(path.parent().unwrap_or(path))?;
-        std::fs::write(path, json!({"last": last, "since": since}).to_string())?;
-        anyhow::Ok(())
-    })()
-    .context("Cannot record this sweep's range for `adopt`, which will look for bookmarks across an older one")
-}
-
-/// How many changes this repository's latest sweep covered, and the `--since` window it spread them across (as given),
-/// if one was recorded.
-pub fn recorded(runner: &Runner) -> Option<(usize, Option<String>)> {
-    let text = std::fs::read_to_string(recorded_path(runner)?).ok()?;
-    let value = serde_json::from_str::<Value>(&text).ok()?;
-    let last = usize::try_from(value["last"].as_u64()?)
-        .ok()
-        .filter(|last| (1..=MAX_LAST).contains(last))?;
-    Some((last, value["since"].as_str().map(str::to_owned)))
 }
 
 /// The projections a sweep tries by default: in a repository that defines its
@@ -238,6 +213,10 @@ pub struct Request<'a> {
     pub changes: Vec<Change>,
     pub cache: &'a Cache,
     pub concurrency: usize,
+    /// Skip a projection's remaining revisions once its extraction has timed
+    /// out on [`CONSECUTIVE_TIMEOUTS`] consecutive ones, and report its row
+    /// again, as `timedOut`, when the sweep ends.
+    pub stop_on_timeouts: bool,
     /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
     pub reuse: Option<&'a Results>,
 }
@@ -262,7 +241,11 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
     for (row, tally) in &ranked {
         let id = row["projection"].as_str().unwrap_or_default();
         let Some(tally) = tally else {
-            let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
+            let outcome = match row["status"].as_str() {
+                Some("failed") => "failed",
+                Some("timedOut") => "timed out",
+                _ => "skipped",
+            };
             text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));
             continue;
         };
@@ -314,7 +297,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         .iter()
         .filter_map(|change| {
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
-            (cell["status"] == "changed" && cell["versionOnly"] != true).then(|| {
+            (cell["status"] == "changed" && cell["versionOnly"] != true && !presence::outside(cell)).then(|| {
                 format!(
                     "{} ({} change{}, {} step{})",
                     change.label(),
@@ -349,7 +332,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
         format!("  {id}: {failed}\n")
     } else {
         format!(
-            "  {id}: {failed}changed in {} of {ran}{}{}\n",
+            "  {id}: {failed}changed in {} of {ran}{}{}{}\n",
             changed.len(),
             if changed.is_empty() {
                 String::new()
@@ -361,6 +344,7 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             } else {
                 format!("; only versions on {}", bumped.join(", "))
             },
+            presence::text(&mine, changes),
         )
     });
     if let Some(note) = signal::note(tally) {

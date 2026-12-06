@@ -13,12 +13,13 @@ mod resource;
 mod scope;
 
 pub use build::signature;
-pub use mapper::{Route, Unresolved};
+pub use mapper::{Route, Scope, Unresolved};
 
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use projections_extractor_ruby_support::{Stmt, inflect::Inflections, parse};
 use projections_extractor_sdk::{Context, Descriptor, Trust, strings};
 use serde_json::{Value, json};
+use std::rc::Rc;
 
 pub const ID: &str = "rails-routes";
 
@@ -58,6 +59,9 @@ const LIMITATIONS: [&str; 5] = [
 const IGNORED: [&str; 8] = ["test", "tests", "spec", "fixtures", "examples", "vendor", "node_modules", "tmp"];
 
 /// The application root of a routes file: `web/` for `web/config/routes.rb`.
+/// The routes files discovered without `inputs.routes`, outside ignored folders.
+const DISCOVERED: &str = "**/config/routes.rb";
+
 fn application_root(path: &str) -> Option<&str> {
     let root = path.strip_suffix("config/routes.rb")?;
     (root.is_empty() || root.ends_with('/')).then_some(root)
@@ -121,6 +125,15 @@ pub struct Application<'a> {
 
 /// The routes and unresolved declarations of one application.
 pub fn evaluate(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved>)> {
+    let (routes, unresolved, _) = evaluate_scoped(application)?;
+    Ok((routes, unresolved))
+}
+
+/// One application's routes, unresolved declarations and constrained scopes.
+pub type Scoped = (Vec<Route>, Vec<Unresolved>, Vec<Rc<Scope>>);
+
+/// The routes, unresolved declarations and constrained scopes of one application.
+pub fn evaluate_scoped(application: &Application) -> Result<Scoped> {
     let statements = parse(application.source, application.path)?;
     let blocks = draw_blocks(&statements);
     if blocks.is_empty() {
@@ -145,14 +158,14 @@ pub fn evaluate(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved
     for block in blocks {
         mapper.run(block)?;
     }
-    Ok((mapper.routes, mapper.unresolved))
+    Ok((mapper.routes, mapper.unresolved, mapper.scopes))
 }
 
 /// The entities of one application's routes.
 pub fn entities(application: &Application) -> Result<(Vec<Value>, usize)> {
-    let (routes, unresolved) = evaluate(application)?;
+    let (routes, unresolved, scopes) = evaluate_scoped(application)?;
     let app = application.root.trim_end_matches('/');
-    Ok((build::entities(app, &routes, &unresolved), unresolved.len()))
+    Ok((build::entities(app, &routes, &unresolved, &scopes), unresolved.len()))
 }
 
 /// The routes files to read: those selected, or every application's.
@@ -161,17 +174,21 @@ fn routes_files(cx: &Context, files: &[String], definition: &Value) -> Result<Ve
         Some(Value::String(path)) => vec![path.clone()],
         Some(value) => strings(value, "inputs.routes")?,
         None => {
-            return Ok(files
+            let found: Vec<String> = files
                 .iter()
                 .filter(|f| !ignored(f) && application_root(f).is_some())
                 .cloned()
-                .collect());
+                .collect();
+            // A revision without any (before the application was added) has no routes.
+            cx.subject_matches(DISCOVERED, &found)?;
+            return Ok(found);
         }
     };
+    ensure!(!selected.is_empty(), "inputs.routes must name at least one routes file");
     let mut present = Vec::new();
     for path in selected {
         // A revision before the routes file existed has no routes.
-        if cx.input_exists(&path)? {
+        if cx.subject_exists(&path)? {
             present.push(path);
         }
     }

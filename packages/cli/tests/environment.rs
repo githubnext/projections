@@ -508,6 +508,134 @@ fn a_sparse_workspace_holds_only_the_scope() {
     assert!(!root.join("src.txt").exists());
 }
 
+/// An extractor, on the Python module, that saves what `request.files()`
+/// lists and what it reads by path of the prepared dependencies to `$PROBE`.
+const FILES_PROBE: &str = r#"
+import json, os
+from projections import request, result
+
+installed = os.path.join(request.root, "deps", "installed")
+with open(os.environ["PROBE"], "w") as probe:
+    json.dump({"mode": request.repository["mode"], "listed": "file" in (request.repository.get("files") or {}),
+        "files": request.files(), "installed": open(installed).read() if os.path.exists(installed) else None,
+        "generated": os.path.exists(os.path.join(request.root, "generated.txt"))}, probe)
+result(entities=[])
+"#;
+
+#[test]
+fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare() {
+    // The prepare step installs ignored dependencies and generates a file Git doesn't ignore.
+    let repository = Repository::new(&format!("{INSTALL} && echo generated > generated.txt"), true);
+    fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
+    fs::write(
+        repository.path().join(".projections/probe.json"),
+        serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
+            "execution":{"environment":["PROBE"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    let own = json!([
+        ".gitignore",
+        ".projections/environment.json",
+        ".projections/probe.json",
+        "deps.lock",
+        "extract.py",
+        "package-lock.json",
+        "src.txt"
+    ]);
+    // The clean HEAD, in place: nothing is prepared.
+    repository.runner(true).show("probe", "HEAD", None).unwrap();
+    let probe = repository.request();
+    assert_eq!((&probe["mode"], &probe["listed"]), (&json!("in-place"), &json!(true)), "{probe}");
+    assert_eq!(probe["files"], own);
+    assert_eq!(probe["installed"], Value::Null);
+    // Another commit, in a fresh copy and in a worktree: prepared there, and
+    // the prepared files are on disk to read by path, but files() is the same.
+    for (strategy, mode) in [(Strategy::Fresh, "materialized"), (Strategy::Worktree, "workspace")] {
+        let document = repository
+            .runner(true)
+            .with_workspace(Some(strategy))
+            .show("probe", &first, None)
+            .unwrap();
+        assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "install", "{mode}");
+        let probe = repository.request();
+        assert_eq!((&probe["mode"], &probe["listed"]), (&json!(mode), &json!(true)), "{probe}");
+        assert_eq!(probe["files"], own, "{mode}");
+        assert_eq!((&probe["installed"], &probe["generated"]), (&json!("one"), &json!(true)), "{mode}");
+    }
+}
+
+#[test]
+fn an_untracked_file_is_listed_in_place_in_the_working_tree_with_or_without_prepare() {
+    let repository = Repository::new(INSTALL, true);
+    fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
+    fs::write(
+        repository.path().join(".projections/probe.json"),
+        serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
+            "execution":{"environment":["PROBE"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(repository.path());
+    // A new file the user hasn't committed yet, which Git doesn't ignore.
+    fs::write(repository.path().join("new.txt"), "uncommitted").unwrap();
+    let own = json!([
+        ".gitignore",
+        ".projections/environment.json",
+        ".projections/probe.json",
+        "deps.lock",
+        "extract.py",
+        "new.txt",
+        "package-lock.json",
+        "src.txt"
+    ]);
+    let runner = repository.runner(true);
+    runner.show("probe", "working-tree", None).unwrap();
+    let probe = repository.request();
+    assert_eq!(
+        (&probe["mode"], &probe["files"], &probe["installed"]),
+        (&json!("in-place"), &own, &Value::Null),
+        "{probe}"
+    );
+    // Prepared in the working tree: the dependencies are there to read, the listing is unchanged.
+    runner.prepare_environment(None, &environment::Options::default()).unwrap();
+    runner.show("probe", "working-tree", None).unwrap();
+    let probe = repository.request();
+    assert_eq!(
+        (&probe["mode"], &probe["files"], &probe["installed"]),
+        (&json!("in-place"), &own, &json!("one")),
+        "{probe}"
+    );
+}
+
+#[test]
+fn a_sparse_working_trees_absent_files_are_not_listed() {
+    let repository = Repository::new(INSTALL, false);
+    fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
+    fs::write(
+        repository.path().join(".projections/probe.json"),
+        serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
+            "execution":{"environment":["PROBE"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(repository.path());
+    // Left out of the checkout as sparse checkout leaves files: Git doesn't report it deleted.
+    git(repository.path(), &["update-index", "--skip-worktree", "src.txt"]);
+    fs::remove_file(repository.path().join("src.txt")).unwrap();
+    repository.runner(true).show("probe", "working-tree", None).unwrap();
+    let probe = repository.request();
+    assert_eq!(probe["mode"], "in-place", "{probe}");
+    assert!(!probe["files"].as_array().unwrap().contains(&json!("src.txt")), "{probe}");
+    assert!(probe["files"].as_array().unwrap().contains(&json!("deps.lock")), "{probe}");
+}
+
 /// Whether npm runs here; the Node install tests need it.
 fn npm() -> bool {
     Command::new("npm")
@@ -636,4 +764,123 @@ fn a_failed_node_install_is_a_limitation_and_borrows_the_working_trees_packages(
         repository.request()["repository"]["checkout"],
         json!(projections_extractor_sdk::canonical(repository.path()).unwrap())
     );
+}
+
+/// A repository whose `probe` extractor runs `node` and whose Yarn 4 lockfile differs at each commit, so each commit
+/// but the last installs its own Node packages; and a directory of programs to put on `PATH`: a `node` that prints
+/// an extraction, `git`, and `yarn` when given its script.
+fn yarn_repository(yarn: Option<&str>) -> (tempfile::TempDir, tempfile::TempDir) {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path();
+    git(path, &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(path.join(".github/projections")).unwrap();
+    fs::write(
+        path.join(".github/projections/probe.json"),
+        r#"{"id":"probe","renderer":"graph","extractor":{"command":["node","probe.mjs"]}}"#,
+    )
+    .unwrap();
+    fs::write(path.join(".gitignore"), "node_modules/\n").unwrap();
+    fs::write(path.join("package.json"), r#"{"name":"probe","packageManager":"yarn@4.5.0"}"#).unwrap();
+    for version in ["one", "two", "three"] {
+        fs::write(path.join("yarn.lock"), format!("__metadata:\n  version: 8\n# {version}\n")).unwrap();
+        commit(path);
+    }
+    let bin = tempfile::tempdir().unwrap();
+    let program = |name: &str, script: &str| {
+        let file = bin.path().join(name);
+        fs::write(&file, format!("#!/bin/sh\n{script}")).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    program("node", &format!("cat > /dev/null\nprintf '%s' '{EXTRACTION}'\n"));
+    let found = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    std::os::unix::fs::symlink(found.trim(), bin.path().join("git")).unwrap();
+    if let Some(yarn) = yarn {
+        program("yarn", yarn);
+    }
+    (root, bin)
+}
+
+/// Runs the CLI in `root` with only `bin` on `PATH`: its stdout and stderr.
+fn run_with(root: &Path, bin: &Path, cache: &Path, args: &[&str]) -> (String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(args)
+        .current_dir(root)
+        .env("PATH", bin)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_CACHE_DIR", cache)
+        .output()
+        .unwrap();
+    (
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn a_failed_node_install_says_why_error_first_and_its_log_keeps_what_it_wrote() {
+    let (repository, bin) = yarn_repository(Some(concat!(
+        "echo '➤ YN0000: · Yarn 4.5.0'\n",
+        "echo '➤ YN0000: ┌ Resolution step'\n",
+        "echo '➤ YN0028: │ The lockfile would have been modified by this install, which is explicitly forbidden.' >&2\n",
+        "echo '➤ YN0000: · Failed with errors in 0s'\n",
+        "exit 1\n",
+    )));
+    let cache = tempfile::tempdir().unwrap();
+    let (stdout, stderr) = run_with(
+        repository.path(),
+        bin.path(),
+        cache.path(),
+        &["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--no-cache"],
+    );
+    // The comparison says once why both commits' installs failed: the first error, then the log.
+    let error = "➤ YN0028: │ The lockfile would have been modified by this install";
+    assert_eq!(stdout.matches(error).count(), 1, "{stdout}");
+    let note = stdout
+        .lines()
+        .position(|line| line.starts_with("Note: Installing the own Node packages of commits"))
+        .unwrap_or_else(|| panic!("{stdout}"));
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert!(lines[note + 1].trim_start().starts_with(error), "{stdout}");
+    assert!(
+        stderr.contains(&format!("failed: exited with exit status: 1\n  {error}")),
+        "{stderr}"
+    );
+    // Each log is still there after the run, with what the install wrote to stdout and stderr.
+    let logs = lines[note..]
+        .iter()
+        .find_map(|line| line.trim_start().strip_prefix("Their logs: "))
+        .unwrap_or_else(|| panic!("{stdout}"));
+    for log in logs.split(", ") {
+        let written = fs::read_to_string(log).unwrap_or_else(|error| panic!("{log}: {error}"));
+        assert!(written.contains("Yarn 4.5.0") && written.contains(error), "{written}");
+    }
+}
+
+#[test]
+fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
+    let (repository, bin) = yarn_repository(None);
+    let cache = tempfile::tempdir().unwrap();
+    let missing = "yarn isn't on PATH (package.json declares packageManager yarn@4.5.0): run `corepack enable`";
+    let run = |args: &[&str]| run_with(repository.path(), bin.path(), cache.path(), args);
+
+    let (stdout, stderr) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--no-cache"]);
+    assert_eq!(
+        stdout.matches(missing).count() + stderr.matches(missing).count(),
+        1,
+        "{stdout}{stderr}"
+    );
+    assert!(stdout.contains("couldn't install their own Node packages"), "{stdout}");
+    assert!(!stderr.contains("preparing node-install"), "{stderr}");
+
+    let (stdout, stderr) = run(&["explore", "--sweep", "-p", "probe", "--trust", "--last", "2"]);
+    assert_eq!(
+        stdout.matches(missing).count() + stderr.matches(missing).count(),
+        1,
+        "{stdout}{stderr}"
+    );
+
+    let (stdout, _) = run(&["doctor"]);
+    assert_eq!(stdout.matches(missing).count(), 1, "{stdout}");
+    assert!(!stdout.contains("Nothing is missing."), "{stdout}");
 }

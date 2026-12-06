@@ -46,6 +46,14 @@ duration, and log (up to the first 4 MiB). If a step fails, the extraction stops
 immediately with an error naming the step, its log path, and the tail of the
 log.
 
+What prepare steps install or generate stays on disk for the extractor to read
+by path, but it isn't part of the revision: the runner lists the revision's own
+files before any step runs and gives the extractor that list
+(`repository.files`), so `files()` in every SDK is the same in a workspace, in a
+temporary copy and in place. A generated file the extractor should treat as
+input belongs in the definition's
+[`execution.buildOutputs`](execution.md#build-outputs).
+
 Because prepare steps run repository code, they execute only with `--trust` and
 are allowed to access the network. On timeout or cancellation, the runner stops
 the entire process tree. Projections reads the environment file from the
@@ -164,8 +172,16 @@ fifteen minutes. The package manager must be on `PATH`.
 If an install fails (the package manager is missing, the registry is
 unreachable, the lockfile is out of date), the extraction still runs: it borrows
 your working tree's installation, is marked `approximate`, and its limitation
-names the failure and the install's log. Such an extraction isn't cached, so the
-next run tries the install again.
+names the failure, the first error line the install wrote, and the install's
+log. A comparison or sweep also says it once, error first: the first error line
+and the lines after it, then the log, for the commits that failed the same way.
+The log holds the install's standard output and error (or why it couldn't
+start); a fresh copy's logs are kept in the per-user cache under `logs/` for a
+week, after the copy itself is gone. When the package manager isn't on `PATH`,
+nothing runs: the comparison or sweep says once which tool is missing and how to
+get it (for Yarn or pnpm, `corepack enable`, which provides the version
+`package.json`'s `packageManager` names), and `projections doctor` warns about
+it. Such an extraction isn't cached, so the next run tries the install again.
 
 Installing runs the package manager on the commit's lockfile and fetches what it
 names, so it happens only with `--trust`. Without it, an extraction whose

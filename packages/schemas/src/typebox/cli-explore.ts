@@ -87,8 +87,11 @@ export const SweepChangeSchema = define(
   }),
 )
 
-/** Whether a projection could be swept: `ready`, skipped because it needs `--trust`, or failed to prepare. */
-export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed']))
+/**
+ * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, or `timedOut`:
+ * its extraction timed out on 3 consecutive revisions, so the sweep skipped the rest.
+ */
+export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed', 'timedOut']))
 
 /**
  * The JSON Schema of one swept projection, `cli/sweep#/$defs/projection`: its status and, once ready, its tally over
@@ -105,12 +108,32 @@ export const SweepProjectionSchema = define(
       error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
       signal: Type.Optional(
         Type.Enum(['rare', 'steady', 'unknown', 'noisy', 'quiet', 'partial', 'failed'], {
-          description: 'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them.',
+          description:
+            'How useful its changes look, for a ready projection: `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
         }),
       ),
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
       versionOnly: Type.Optional(annotated(Count, {description: 'Changes where only version strings moved.'})),
       failed: Type.Optional(annotated(Count, {description: 'Changes it failed on.'})),
+      presence: Type.Optional(
+        Closed(
+          {
+            added: annotated(Count, {description: 'Changes that added what it describes.'}),
+            removed: annotated(Count, {description: 'Changes that removed what it describes.'}),
+            absent: annotated(Count, {description: 'Changes at neither of whose revisions what it describes exists.'}),
+          },
+          {
+            description:
+              'For a ready projection, the changes that added or removed what it describes, or lacked it on both sides ' +
+              "(each such cell's `presence`): none of them is judged, counted in `changed` or ranked by its size. " +
+              'Omitted when every change had it on both sides.',
+          },
+        ),
+      ),
+      timeouts: Type.Optional(annotated(Count, {description: 'For a `timedOut` projection, the revisions it timed out on.'})),
+      skipped: Type.Optional(
+        annotated(Count, {description: 'For a `timedOut` projection, the revisions the sweep skipped once it stopped.'}),
+      ),
       touched: Type.Optional(
         annotated(Count, {
           description:
@@ -142,8 +165,28 @@ export const SweepCellSchema = define(
       versionOnly: Type.Optional(
         Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
       ),
+      presence: Type.Optional(
+        Type.Enum(['added', 'removed', 'absent'], {
+          description:
+            "What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, " +
+            "present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's " +
+            "`presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is " +
+            "unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`.",
+        }),
+      ),
       error: Type.Optional(Type.String()),
+      reason: Type.Optional(
+        Type.String({
+          description:
+            "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
+        }),
+      ),
       stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
+      skipped: Type.Optional(
+        Type.Literal(true, {
+          description: 'Failed because a revision it compares was skipped once its projection timed out 3 times in a row.',
+        }),
+      ),
     },
     {description: 'One projection on one change: its comparison counts, or why it failed.'},
   ),
@@ -184,6 +227,70 @@ export const CliSweepSchema = define(
     },
     {description: 'Each candidate and adopted projection tried on recent changes (`projections explore --sweep --json`).'},
   ),
+)
+
+// Sweep lines ----------------------------------------------------------------------------------------------------
+
+/** The `start` line of `projections explore --sweep --json-lines`, `cli/sweep-line#/$defs/start`: what it sweeps. */
+export const SweepStartLineSchema = define(
+  'cli/sweep-line',
+  'start',
+  Closed(
+    {
+      type: Type.Literal('start'),
+      format: Type.Literal('projections.sweep'),
+      version: Type.Literal(0),
+      changes: Type.Array(SweepChangeSchema),
+      notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
+      notes: Type.Array(SweepNoteSchema),
+    },
+    {description: 'The first line: the changes the sweep tries, the candidates it leaves out and its notes.'},
+  ),
+)
+
+/** A `cell` line, `cli/sweep-line#/$defs/cell`: one projection on one change, as soon as it's finished. */
+export const SweepCellLineSchema = define(
+  'cli/sweep-line',
+  'cell',
+  Closed(
+    {type: Type.Literal('cell'), ...SweepCellSchema.properties},
+    {description: 'One projection on one change (`cli/sweep#/$defs/cell`).'},
+  ),
+)
+
+/**
+ * A `projection` line, `cli/sweep-line#/$defs/projection`: a candidate once it's finished, at once when it can't run,
+ * else after its last cell, with its tally.
+ */
+export const SweepProjectionLineSchema = define(
+  'cli/sweep-line',
+  'projection',
+  Closed(
+    {type: Type.Literal('projection'), ...SweepProjectionSchema.properties},
+    {description: 'A finished candidate and its tally (`cli/sweep#/$defs/projection`).'},
+  ),
+)
+
+/** The `summary` line, `cli/sweep-line#/$defs/summary`: the last, the `projections.sweep` document with its `type`. */
+export const SweepSummaryLineSchema = define(
+  'cli/sweep-line',
+  'summary',
+  Closed(
+    {type: Type.Literal('summary'), ...CliSweepSchema.properties},
+    {description: 'The whole sweep, as `projections explore --sweep --json` prints it (`cli/sweep`).'},
+  ),
+)
+
+/**
+ * The JSON Schema of one line `projections explore --sweep --json-lines` prints, told apart by its `type`. Each line is
+ * complete once it ends in a newline; a sweep killed mid-write can leave a last line without one.
+ */
+export const CliSweepLineSchema = define(
+  'cli/sweep-line',
+  undefined,
+  Type.Union([SweepStartLineSchema, SweepCellLineSchema, SweepProjectionLineSchema, SweepSummaryLineSchema], {
+    description: 'One line of a streamed sweep (`projections explore --sweep --json-lines`).',
+  }),
 )
 
 // Adopt ----------------------------------------------------------------------------------------------------------

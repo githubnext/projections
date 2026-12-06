@@ -69,6 +69,7 @@ projections explore [OPTIONS]
 | `--since <DATE\|DURATION>` | Spread the --last changes evenly across every change since this date (2026-11-01) or duration (30d, 2w, 3m), not just the latest ones: for a busy repository, whose last 100 changes may span only hours. |
 | `--concurrency <N>` | Extractor processes to run at once. Default: `2`. |
 | `--json` | With --list or --sweep, print JSON. |
+| `--json-lines` | With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each flushed at once, then the --json document as the last line. |
 | `--trust` | With --sweep, let candidates and projections that run repository code run. |
 
 ## `projections adopt`
@@ -487,7 +488,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `<RANGE>` | <BASE>[..<HEAD>] or <BASE>...<HEAD>. |
 | `-p, --projection <ID>` | The projection. Default: the only one defined. |
 | `--all` | Compare every projection either revision defines, keeping each one's failure. |
-| `--definition <DEFINITION>` | Which revision's projection definition and component code to apply to both revisions. One of: `base` — The first (base) revision's definition; `head` — The second (head) revision's definition. Default: `base`. |
+| `--definition <DEFINITION>` | Which revision's projection definition and component code to apply to both revisions. Default: base, or the working tree's when neither revision defines the projection. One of: `base` — The first (base) revision's definition; `head` — The second (head) revision's definition. |
 | `--definition-revision <REVISION>` | Apply this revision's definition and component code to both instead, for example working-tree to try uncommitted projection code on real history. |
 | `--before-extraction <FILE>` | Compare two saved extractions instead of running extractors. With -p ID, either may also be extractor output (or a saved extraction edited by hand), made a document with the working tree's definition of ID. |
 | `--after-extraction <FILE>` | The saved extraction to compare with --before-extraction. |

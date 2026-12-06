@@ -141,11 +141,64 @@ fn a_checkout_in_place_is_what_git_lists_and_ignored_files_are_refused() {
 }
 
 #[test]
+fn build_outputs_join_a_checkout_even_when_git_ignores_them() {
+    let (root, tree) = repository();
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "in-place", "root": root.path(), "buildOutputs": ["ignored.log"]})),
+    )
+    .unwrap();
+    assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "ignored.log", "src/b.json"]);
+    assert_eq!(cx.read_source("ignored.log").unwrap(), "secret");
+    assert!(cx.input_exists("ignored.log").unwrap());
+    // Git objects hold nothing on disk to name.
+    let objects = json!({"mode": "git-objects", "git": {"directory": root.path().join(".git"), "tree": tree},
+        "buildOutputs": ["ignored.log"]});
+    assert!(Context::new("t", request(objects)).is_err());
+}
+
+#[test]
 fn a_materialization_is_every_file_under_its_root() {
     let (root, _) = repository();
     let cx = Context::new("t", request(json!({"mode": "materialized", "root": root.path().join("src")}))).unwrap();
     assert_eq!(cx.files().unwrap(), ["b.json"]);
     assert_eq!(cx.read_json("b.json").unwrap()["b"], 1);
+}
+
+#[test]
+fn the_runners_list_taken_before_prepare_is_the_revisions_files_in_every_mode() {
+    let (root, _) = repository();
+    // Prepare steps installed dependencies and generated a file Git doesn't ignore.
+    fs::create_dir_all(root.path().join("node_modules/x")).unwrap();
+    fs::write(root.path().join("node_modules/x/index.js"), "installed").unwrap();
+    fs::write(root.path().join("generated.txt"), "generated").unwrap();
+    let listing = tempfile::NamedTempFile::new().unwrap();
+    fs::write(listing.path(), r#"[".gitignore", "src/b.json", "a.txt"]"#).unwrap();
+    for mode in ["in-place", "workspace", "materialized"] {
+        let cx = Context::new(
+            "t",
+            request(json!({"mode": mode, "root": root.path(), "files": {"file": listing.path()}})),
+        )
+        .unwrap();
+        assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "src/b.json"], "{mode}");
+        // Prepare output stays on disk, to read by path.
+        assert_eq!(fs::read_to_string(cx.root().join("node_modules/x/index.js")).unwrap(), "installed");
+    }
+    // Generated files join it only as declared build outputs.
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "workspace", "root": root.path(), "files": {"file": listing.path()}, "buildOutputs": ["generated.txt"]})),
+    )
+    .unwrap();
+    assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "generated.txt", "src/b.json"]);
+    assert_eq!(cx.read_source("generated.txt").unwrap(), "generated");
+    fs::write(listing.path(), r#"["../outside"]"#).unwrap();
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "in-place", "root": root.path(), "files": {"file": listing.path()}})),
+    )
+    .unwrap();
+    assert!(cx.files().is_err());
 }
 
 #[test]
@@ -212,6 +265,22 @@ fn a_subject_none_of_whose_anchors_exists_is_absent() {
         error,
         "t found none of its subject (.github/workflows/ci.yml, deploy/*.yaml) but returned items; return none when its subject is absent"
     );
+}
+
+#[test]
+fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_it_uses_none() {
+    let (root, _) = repository();
+    let cx = checkout(root.path());
+    let files = cx.files().unwrap().to_vec();
+    assert!(cx.subject_matches_any(&["./src/*.json", "**/*.yaml"], &files).unwrap());
+    let present = cx.finish(empty()).unwrap();
+    assert_eq!(present["presence"], "present");
+    assert!(present.get("missingInputs").is_none());
+    let cx = checkout(root.path());
+    assert!(!cx.subject_matches_any(&["**/*.prisma", "**/*.yaml"], &files).unwrap());
+    let absent = cx.finish(empty()).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert_eq!(absent["missingInputs"], json!(["**/*.prisma", "**/*.yaml"]));
 }
 
 #[test]

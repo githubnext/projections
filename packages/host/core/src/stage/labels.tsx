@@ -1,63 +1,30 @@
 import {useRef, type CSSProperties, type ReactNode} from 'react'
 import type {Side} from '../modes.js'
 import {paneGeometry} from './arrangement.js'
-import {ChipText} from './chip-text.js'
+import {PaneHeading, paneRevisionLabel, srOnly} from './pane-heading.js'
 import {useWholePixels} from './whole-pixels.js'
-import {parseRevisionLabel} from '../revision-label.js'
 
-const srOnly: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  margin: -1,
-  padding: 0,
-  overflow: 'hidden',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-  border: 0,
-}
-/** Labels that name a side in words rather than a revision: they stay in the text face. */
-const genericLabels = new Set(['Before', 'After', 'A', 'B'])
-
-/**
- * A revision label (`name · detail · when`, see the Inspector's `revisions.ts`): its name is an identifier (a branch,
- * tag, commit or `HEAD~1`), so it is set in the monospace face; the detail and time stay in the text face.
- */
-function RevisionText({label}: {label: ReactNode}) {
-  if (typeof label !== 'string' || genericLabels.has(label.trim())) return <>{label}</>
-  const {name, detail, when} = parseRevisionLabel(label)
-  const rest = [detail, when].filter(Boolean)
-  return (
-    <>
-      <span style={{fontFamily: 'var(--projections-font-family-mono, "Projector Mono", ui-monospace, SFMono-Regular, Menlo, monospace)'}}>
-        {name}
-      </span>
-      {rest.length > 0 && ` · ${rest.join(' · ')}`}
-    </>
-  )
-}
-
-function RevisionHeading({side, label}: {side: Side; label: ReactNode}) {
-  return (
-    <>
-      <span style={srOnly}>{side === 'before' ? 'Before revision: ' : 'After revision: '}</span>
-      <RevisionText label={label} />
-    </>
-  )
-}
+/** `PaneLabel`'s edge, which its heading's rule repeats. */
+const labelBorder = '1px solid var(--projections-color-border, #d1d9e0)'
+/** `PaneLabel`'s inline padding, and so the gap between its heading's parts. */
+const labelPadding = 7
 
 const labelStyle: CSSProperties = {
+  boxSizing: 'border-box',
+  display: 'flex',
+  alignItems: 'center',
+  gap: labelPadding,
   width: 'fit-content',
   maxWidth: 'calc(50% - 16px)',
+  height: 22,
   margin: 0,
-  padding: '1px 7px',
+  padding: `0 ${labelPadding}px`,
   fontSize: '0.8em',
-  fontWeight: 600,
-  lineHeight: 1.5,
+  fontWeight: 400,
+  lineHeight: 1,
   overflow: 'hidden',
-  textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  border: '1px solid var(--projections-color-border, #d1d9e0)',
+  border: labelBorder,
   borderRadius: 'var(--projections-radius-sm, 6px)',
   background: 'var(--projections-color-bg, #ffffff)',
   color: 'var(--projections-color-fg, #1f2328)',
@@ -66,8 +33,9 @@ const labelStyle: CSSProperties = {
 
 /**
  * A revision's label as a small chip overlaid on its pane (top-left by
- * default), so labels take no height from the renderer. It ignores the
- * pointer, so the renderer underneath stays clickable.
+ * default), so labels take no height from the renderer: the pane's heading
+ * (`PaneHeading`) in its own colour (`style.color` recolours it all), its side at the corner's edge. It ignores the pointer, so
+ * the renderer underneath stays clickable.
  */
 export function PaneLabel({
   side,
@@ -93,6 +61,7 @@ export function PaneLabel({
       data-side={side}
       style={{
         ...labelStyle,
+        flexDirection: corner === 'left' ? 'row' : 'row-reverse',
         position: 'absolute',
         top: 8,
         ...(corner === 'left' ? {left: 8} : {right: 8}),
@@ -100,9 +69,9 @@ export function PaneLabel({
         pointerEvents: 'none',
         ...style,
       }}
-      {...titleOf(children)}
+      {...titleOf(paneRevisionLabel(side, children))}
     >
-      <RevisionHeading side={side} label={children} />
+      <PaneHeading side={side} label={children} rule={labelBorder} />
     </Element>
   )
 }
@@ -115,6 +84,10 @@ function titleOf(label: ReactNode) {
 /** The chip's height and its gap below the frame's top edge, CSS px: as much as its inset at the side. */
 const chipHeight = 28
 const chipTop = 12
+/** The chip's inline padding, CSS px, and so the gap between its heading's parts. */
+const chipPadding = 10
+/** The chip's edge, which its heading's rule repeats. */
+const chipBorder = 'var(--ph-pane-chip-border, var(--ph-utility-border, 1px solid var(--projections-color-divider, #d1d9e0)))'
 
 /**
  * A revision's label as a chip overlaid on its pane's frame (`ProjectionStage`'s `paneLabels: 'chips'`): it sits on
@@ -126,9 +99,11 @@ const chipTop = 12
  * renderer's content is kept clear of it, and the stage around it still reaches the frame.
  *
  * A solid box in the stage's playback bar's own surface, edge and corners (`UtilityArea`'s `--ph-utility-bg`,
- * `--ph-utility-border` and `--ph-utility-radius`), 28px tall with 10px of padding, and its text: the revision's name
- * in mono at regular weight in the bar's muted text colour (`--ph-utility-muted`), then its commit subject in the text
- * face (`ChipText`). Its text is centred by cap height.
+ * `--ph-utility-border` and `--ph-utility-radius`), 28px tall with 10px of padding, holding the pane's heading
+ * (`PaneHeading`) 10px apart: its side in words at weight 600 in the text colour, at the chip's outer edge (the left for
+ * a chip at its pane's left, the right for one at its right), a rule in the chip's edge from its top edge to its bottom,
+ * then the revision's name in mono at regular weight in the bar's muted text colour (`--ph-utility-muted`) and its
+ * commit subject in the text face (`ChipText`). Its text is centred by cap height.
  * A host restyles the chip alone with `--ph-pane-chip-bg`, `--ph-pane-chip-border`, `--ph-pane-chip-radius`,
  * `--ph-pane-chip-fg` (the subject) and `--ph-pane-chip-name`.
  */
@@ -170,12 +145,13 @@ export function PaneChip({
         zIndex: 1,
         boxSizing: 'border-box',
         display: 'flex',
+        flexDirection: align === 'left' ? 'row' : 'row-reverse',
         alignItems: 'center',
-        gap: 8,
+        gap: chipPadding,
         maxWidth: maxWidth ?? `calc(100% - ${2 * inset}px)`,
         height: chipHeight,
         margin: 0,
-        padding: '0 10px',
+        padding: `0 ${chipPadding}px`,
         overflow: 'hidden',
         whiteSpace: 'nowrap',
         fontSize: 'var(--projections-font-size-xs, 12px)',
@@ -187,14 +163,13 @@ export function PaneChip({
         // The playback bar's look (`UtilityArea`'s `--ph-utility-*`), so the stage's chips and bar read as one family.
         background: 'var(--ph-pane-chip-bg, var(--ph-utility-bg, var(--projections-color-surface-header, #f6f8fa)))',
         color: 'var(--ph-pane-chip-fg, var(--projections-color-fg-subtle, #818b98))',
-        border: 'var(--ph-pane-chip-border, var(--ph-utility-border, 1px solid var(--projections-color-divider, #d1d9e0)))',
+        border: chipBorder,
         backdropFilter: 'var(--ph-utility-backdrop, none)',
         WebkitBackdropFilter: 'var(--ph-utility-backdrop, none)',
       }}
-      {...titleOf(children)}
+      {...titleOf(paneRevisionLabel(side, children))}
     >
-      <span style={srOnly}>{side === 'before' ? 'Before revision: ' : 'After revision: '}</span>
-      <ChipText label={children} words={typeof children === 'string' && genericLabels.has(children.trim())} hidden={srOnly} />
+      <PaneHeading side={side} label={children} rule={chipBorder} tone="chip" />
     </Element>
   )
 }
@@ -207,7 +182,9 @@ export const paneChipClearance = chipTop + chipHeight + chipTop
 
 /**
  * A revision's label as a slim header band above its pane (side by side and swipe), so the label never covers the
- * renderer's content: the band surface with a divider rule, in the token set's shared surface scale. Band and frame
+ * renderer's content: the band surface with a divider rule, in the token set's shared surface scale, holding the pane's
+ * heading (`PaneHeading`, as the chips do) in the band's own colour, its side at the band's outer edge and its rule in
+ * the band's. Band and frame
  * sit inside one pane card (`paneCard`), whose single edge is the outline of both. `hidden` keeps the band only for
  * assistive technology: it takes no space and still names its pane. A host restyles it with `--pj-pane-band-bg`,
  * `--pj-pane-band-fg` and `--pj-pane-band-rule`, as the default UI does to match its own bands, and lines its label up
@@ -233,10 +210,13 @@ export function PaneBand({
   if (hidden) {
     return (
       <Element id={id} className={className} data-side={side} data-pane-band="hidden" style={srOnly}>
-        <RevisionHeading side={side} label={children} />
+        {side === 'before' ? 'Before revision: ' : 'After revision: '}
+        {paneRevisionLabel(side, children)}
       </Element>
     )
   }
+  // The rule under the band, which its heading's rule repeats.
+  const rule = '1px solid var(--pj-pane-band-rule, var(--projections-color-divider, #818b98))'
   return (
     <Element
       id={id}
@@ -246,8 +226,10 @@ export function PaneBand({
       style={{
         display: 'flex',
         flex: 'none',
+        // The side at the band's outer edge: the right for a pane label at its pane's right.
+        flexDirection: align === 'left' ? 'row' : 'row-reverse',
         alignItems: 'center',
-        justifyContent: align === 'left' ? 'flex-start' : 'flex-end',
+        gap: 10,
         boxSizing: 'border-box',
         minWidth: 0,
         // The card's top edge is the band's other pixel.
@@ -257,24 +239,22 @@ export function PaneBand({
         // A host lines the label up with its own layout through these, without overriding the band's style.
         paddingInlineStart: 'var(--pj-pane-band-inset-start, var(--pj-pane-band-inset, 10px))',
         paddingInlineEnd: 'var(--pj-pane-band-inset-end, var(--pj-pane-band-inset, 10px))',
-        fontSize: '0.8em',
-        fontWeight: 600,
-        lineHeight: 1.5,
+        overflow: 'hidden',
+        whiteSpace: 'nowrap',
+        fontSize: 'var(--projections-font-size-xs, 12px)',
+        fontWeight: 400,
+        lineHeight: 1,
         // A host's chrome restyles the band to match its own bands (the default UI's header surface and divider, which an
         // app theme lays flat on the app's own color); without one, it takes the theme tokens.
         color: 'var(--pj-pane-band-fg, var(--projections-color-fg, #1f2328))',
         background: 'var(--pj-pane-band-bg, var(--projections-color-surface-header, #f6f8fa))',
         // The pane card around band and frame draws the outer edge; the band only rules itself off from the frame.
-        borderBottom: '1px solid var(--pj-pane-band-rule, var(--projections-color-divider, #818b98))',
+        borderBottom: rule,
       }}
+      // A long revision name is cut to fit; the whole name shows on hover.
+      {...titleOf(paneRevisionLabel(side, children))}
     >
-      <span
-        style={{minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}
-        // A long revision name is cut to fit; the whole name shows on hover.
-        {...(typeof children === 'string' ? {title: children} : {})}
-      >
-        <RevisionHeading side={side} label={children} />
-      </span>
+      <PaneHeading side={side} label={children} rule={rule} />
     </Element>
   )
 }

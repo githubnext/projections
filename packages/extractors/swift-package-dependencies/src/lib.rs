@@ -50,7 +50,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         _ => manifest,
     };
     // A revision without the package (before it was added) has no graph.
-    if !cx.input_exists(&declared)? {
+    if !cx.subject_exists(&declared)? {
         return Ok(extraction(
             "graph/v0",
             vec![],

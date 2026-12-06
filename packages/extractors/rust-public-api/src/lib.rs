@@ -48,6 +48,8 @@ pub fn descriptor() -> Descriptor {
             "features": "Features to enable",
             "allFeatures": "Enable every feature",
             "noDefaultFeatures": "Disable default features",
+            "rustflags": "rustc flags for every crate built, such as a --cfg",
+            "rustdocflags": "rustdoc flags, such as a --cfg",
             "cargoPath": "Cargo executable",
             "rustdocJson": "Pre-generated rustdoc JSON file; otherwise runs cargo rustdoc"
         }),
@@ -68,7 +70,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         None => input(definition, "manifestPath", Some("Cargo.toml"))?,
     };
     // A revision without the declared rustdoc JSON or manifest (before it was added) has no API.
-    if !cx.input_exists(declared)? {
+    if !cx.subject_exists(declared)? {
         return Ok(projections_extractor_sdk::extraction(
             "api/v0",
             vec![],
@@ -81,12 +83,10 @@ pub fn collect(cx: &Context) -> Result<Value> {
         && definition["inputs"].get("package").is_some()
         && !declares_package(cx, input(definition, "package", None)?)?
     {
-        return Ok(projections_extractor_sdk::extraction(
-            "api/v0",
-            vec![],
-            vec![],
-            Some(serde_json::json!({"ecosystem": "rust"})),
-        ));
+        cx.missing_input(input(definition, "package", None)?);
+        let mut absent = projections_extractor_sdk::extraction("api/v0", vec![], vec![], Some(serde_json::json!({"ecosystem": "rust"})));
+        absent["presence"] = "absent".into();
+        return Ok(absent);
     }
     let documentation = if definition["inputs"].get("rustdocJson").is_some() {
         Documentation {
@@ -182,6 +182,16 @@ fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
             "`inputs.toolchain` must name a rustup toolchain"
         );
         overrides.insert("RUSTUP_TOOLCHAIN".to_owned(), toolchain.to_owned());
+    }
+    // Each list in Cargo's encoded form, which keeps a flag with spaces whole; it takes the place of `RUSTFLAGS` (or
+    // `RUSTDOCFLAGS`) and `build.rustflags`, as docs.rs's `rustc-args` and `rustdoc-args` do.
+    for (name, variable) in [
+        ("rustflags", "CARGO_ENCODED_RUSTFLAGS"),
+        ("rustdocflags", "CARGO_ENCODED_RUSTDOCFLAGS"),
+    ] {
+        if let Some(flags) = d["inputs"].get(name) {
+            overrides.insert(variable.to_owned(), strings(flags, &format!("inputs.{name}"))?.join("\u{1f}"));
+        }
     }
     let cargo = Cargo {
         cx,
@@ -313,7 +323,8 @@ mod tests {
     fn runs_cargo_rustdoc_with_the_selected_toolchain_and_reads_its_json() {
         let root = scratch_root();
         let runs = Arc::default();
-        let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly-2026-09-17", "features": ["serde"], "noDefaultFeatures": true}});
+        let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly-2026-09-17", "features": ["serde"], "noDefaultFeatures": true,
+            "rustflags": ["--cfg", "acme_unstable"], "rustdocflags": ["--cfg", "docsrs", "--cfg", "acme_unstable"]}});
         let extraction = collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
         assert_eq!(extraction["metadata"]["ecosystem"], "rust");
         let runs = runs.lock().unwrap();
@@ -324,6 +335,16 @@ mod tests {
         assert_eq!(argv[argv.len() - 5..], ["--", "-Z", "unstable-options", "--output-format", "json"]);
         assert_eq!(environment["RUSTUP_TOOLCHAIN"], "nightly-2026-09-17");
         assert_eq!(environment["RUSTUP_AUTO_INSTALL"], "0");
+        // Flags reach rustc and rustdoc as Cargo's encoded lists, for every crate documented.
+        assert_eq!(environment["CARGO_ENCODED_RUSTFLAGS"], "--cfg\u{1f}acme_unstable");
+        assert_eq!(
+            environment["CARGO_ENCODED_RUSTDOCFLAGS"],
+            "--cfg\u{1f}docsrs\u{1f}--cfg\u{1f}acme_unstable"
+        );
+        assert!(
+            runs.iter()
+                .all(|(_, environment)| environment["CARGO_ENCODED_RUSTFLAGS"] == "--cfg\u{1f}acme_unstable")
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -364,9 +385,21 @@ mod tests {
         let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
         // A crate a change adds: the workspace is there, the package isn't yet.
         let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "acme-new"}});
-        let extraction = collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
+        let cx = context(&root, definition, false, Arc::clone(&runs));
+        let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
         assert_eq!(extraction["entities"], json!([]));
+        assert_eq!(extraction["presence"], "absent");
+        assert_eq!(extraction["missingInputs"], json!(["acme-new"]));
+        projections_extractor_sdk::normalize_extraction(&extraction).unwrap();
         assert!(runs.lock().unwrap().is_empty());
+        // Without the manifest, the whole crate is absent.
+        let definition = json!({"id": "api", "extractor": ID, "inputs": {"manifestPath": "missing/Cargo.toml"}});
+        let cx = context(&root, definition, false, Arc::clone(&runs));
+        let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
+        assert_eq!(
+            (extraction["presence"].as_str(), extraction["missingInputs"].clone()),
+            (Some("absent"), json!(["missing/Cargo.toml"]))
+        );
         // The package is declared, in either quotes: cargo runs for it.
         fs::create_dir_all(root.join("crates/new")).unwrap();
         fs::write(root.join("crates/new/Cargo.toml"), "[package]\nname = 'acme-new' # added\n").unwrap();

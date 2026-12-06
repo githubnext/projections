@@ -147,7 +147,15 @@ fn merges_and_squashes_are_each_one_change_with_or_without_a_window() {
     ];
     assert_eq!(swept(super::changes(&runner, root, 20, None).unwrap()), expected, "--last");
     assert_eq!(
-        swept(super::changes(&runner, root, 20, Some("2000-01-01")).unwrap()),
+        swept(
+            super::changes(
+                &runner,
+                root,
+                20,
+                Some(&super::Window::resolve(&runner, root, "2000-01-01").unwrap())
+            )
+            .unwrap()
+        ),
         expected,
         "--since"
     );
@@ -182,6 +190,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             changes: Vec::new(),
             cache: &Cache::default(),
             concurrency: 1,
+            stop_on_timeouts: false,
             reuse: None,
         },
         &|row| rows.lock().unwrap().push(row),
@@ -283,6 +292,91 @@ fn a_few_changes_are_too_few_to_judge() {
         .map(|index| json!({"projection": "map", "status": if index < 4 { "changed" } else { "unchanged" }}))
         .collect();
     assert_eq!(super::signal::tally("map", &cells).signal, super::signal::Signal::Noisy, "4 of 5");
+}
+
+#[test]
+fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
+    use super::signal::Signal;
+    let changes: Vec<super::Change> = (0..10)
+        .map(|index| super::Change {
+            before: format!("b{index}"),
+            after: format!("a{index}"),
+            title: String::new(),
+            number: Some(index + 1),
+            kind: "commit",
+            date: String::new(),
+        })
+        .collect();
+    // A workflow added by the newest change and absent before it: every item of that change shows as added.
+    let cells: Vec<_> = changes
+        .iter()
+        .enumerate()
+        .map(|(index, change)| match index {
+            0 => json!({"projection": "ci", "before": change.before, "after": change.after, "status": "changed",
+                "changes": 40, "steps": 1, "presence": "added"}),
+            _ => json!({"projection": "ci", "before": change.before, "after": change.after, "status": "unchanged",
+                "changes": 0, "steps": 0, "presence": "absent"}),
+        })
+        .collect();
+    let tally = super::signal::tally("ci", &cells);
+    assert_eq!(
+        (tally.changed, tally.judged, tally.added, tally.removed, tally.absent, tally.swept()),
+        (0, 0, 1, 0, 9, 10)
+    );
+    // Neither quiet (never changed) nor noisy (changed on nearly every change): there is nothing to judge.
+    assert_eq!(tally.signal, Signal::Unknown);
+    assert_eq!(
+        super::signal::note(&tally).as_deref(),
+        Some(
+            "what it describes isn't on both sides of most of these changes (added on 1, absent on 9), so it isn't judged: --last N sweeps more"
+        )
+    );
+    assert_eq!(super::presence::json(&tally), Some(json!({"added": 1, "removed": 0, "absent": 9})));
+    let rows = vec![json!({"projection": "ci", "status": "ready"})];
+    let text = super::text(&changes, &rows, &cells);
+    assert!(
+        text.contains("  ci: changed in 0 of 10; added on #1; absent at both revisions of 9 changes\n"),
+        "{text}"
+    );
+    // Removed once among changes that kept it: judged on the rest, which never changed it.
+    let cells: Vec<_> = (0..6)
+        .map(|index| match index {
+            0 => json!({"projection": "ci", "status": "changed", "changes": 40, "presence": "removed"}),
+            _ => json!({"projection": "ci", "status": "unchanged"}),
+        })
+        .collect();
+    let tally = super::signal::tally("ci", &cells);
+    assert_eq!((tally.changed, tally.judged, tally.removed, tally.signal), (0, 5, 1, Signal::Quiet));
+    // Failed on a change and absent on the rest: partly failed, not failed on every change it was swept on.
+    let cells = [
+        json!({"projection": "ci", "status": "failed"}),
+        json!({"projection": "ci", "status": "unchanged", "presence": "absent"}),
+    ];
+    let tally = super::signal::tally("ci", &cells);
+    assert_eq!((tally.signal, tally.failed_text()), (Signal::Partial, "failed 1/2".to_owned()));
+}
+
+#[test]
+fn a_cell_says_whether_its_change_added_or_removed_the_subject() {
+    let side = |presence: Option<&str>, entities: serde_json::Value| {
+        let mut extraction = json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": [],
+            "missingInputs": [".github/workflows/ci.yml"]});
+        if let Some(presence) = presence {
+            extraction["presence"] = json!(presence);
+        }
+        json!({"extraction": extraction})
+    };
+    let job = json!([{"id": "job:build", "kind": "job", "label": "build"}]);
+    let (absent, present) = (side(Some("absent"), json!([])), side(Some("present"), job.clone()));
+    assert_eq!(super::presence::of(&absent, &present), Some("added"));
+    assert_eq!(super::presence::of(&present, &absent), Some("removed"));
+    assert_eq!(super::presence::of(&absent, &absent), Some("absent"));
+    assert_eq!(super::presence::of(&present, &present), None);
+    // Reported presence wins: a present, empty extraction that lacks an auxiliary input isn't absent.
+    let empty = side(Some("present"), json!([]));
+    assert_eq!(super::presence::of(&empty, &present), None);
+    // Omitted, it is inferred as before: empty with missing inputs is absent.
+    assert_eq!(super::presence::of(&side(None, json!([])), &present), Some("added"));
 }
 
 #[test]
@@ -487,6 +581,42 @@ fn a_sweep_counts_its_failed_extractions() {
 }
 
 #[test]
+fn only_timeouts_on_consecutive_revisions_run_together() {
+    let run = |revisions: &[usize], index| super::timeouts::consecutive(&revisions.iter().copied().collect(), index);
+    assert_eq!(run(&[0, 1, 2], 2), 3);
+    // Revisions finishing out of order still make a run once the middle one does.
+    assert_eq!(run(&[0, 2, 1], 1), 3);
+    assert_eq!(run(&[0, 2, 4, 6], 4), 1);
+    assert_eq!(run(&[0, 1, 3, 4], 3), 2);
+    assert_eq!(run(&[1], 0), 0, "a revision that didn't time out runs nothing");
+}
+
+#[test]
+fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
+    let timeout = json!({"error": "sh timed out after 300 ms"});
+    let skipped = json!({"error": "Skipped", "skipped": true});
+    // Its before revision timed out while its after revision, finished later, was skipped.
+    let failure = super::timeouts::either(Some(timeout.clone()), Some(skipped.clone()));
+    assert_eq!(
+        (failure["error"].as_str(), failure["skipped"].as_bool()),
+        (Some("sh timed out after 300 ms"), Some(true))
+    );
+    assert_eq!(super::timeouts::either(None, Some(skipped))["skipped"], true);
+    assert!(super::timeouts::either(Some(timeout), None).get("skipped").is_none());
+}
+
+#[test]
+fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
+    let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
+    assert!(super::timeouts::extractor_timed_out(&timeout("/bin/sh")));
+    // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
+    assert!(!super::timeouts::extractor_timed_out(&timeout("git")));
+    assert!(!super::timeouts::extractor_timed_out(&anyhow::anyhow!(
+        "sh exited with exit status: 1"
+    )));
+}
+
+#[test]
 fn a_change_that_only_moves_versions_is_told_apart() {
     let document = |reference: &str, version: &str| {
         json!({"extraction": {"entities": [
@@ -597,13 +727,22 @@ fn a_window_is_swept_at_evenly_spaced_changes_newest_and_oldest_included() {
     assert_eq!(picked(101, 100).len(), 100);
 }
 
+/// The range of a sweep of the last `last` changes.
+#[cfg(unix)]
+fn range(last: usize) -> super::Range {
+    super::Range {
+        last,
+        ..Default::default()
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn recording_a_sweep_keeps_the_cache_private() {
     use std::os::unix::fs::PermissionsExt;
     let home = tempfile::tempdir().unwrap();
     let base = home.path().join("projections");
-    super::record_at(&base.join("sweeps").join("repository.json"), 20, None).unwrap();
+    super::range::record_at(&base.join("sweeps").join("repository.json"), &range(20)).unwrap();
     for directory in [&base, &base.join("sweeps")] {
         let mode = std::fs::metadata(directory).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o700, "{}", directory.display());
@@ -619,15 +758,16 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     let home = tempfile::tempdir().unwrap();
     let sweeps = home.path().join("projections").join("sweeps");
     let record = sweeps.join("repository.json");
-    super::record_at(&record, 20, None).unwrap();
+    super::range::record_at(&record, &range(20)).unwrap();
     // As a sweep under umask 002 left it before records were private.
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o775)).unwrap();
-    let error = format!("{:#}", super::record_at(&record, 50, None).unwrap_err());
+    let error = format!("{:#}", super::range::record_at(&record, &range(50)).unwrap_err());
     assert!(error.contains("Cannot record this sweep's range for `adopt`"), "{error}");
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
-    super::record_at(&record, 50, None).unwrap();
-    assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"last":50,"since":null}"#);
+    super::range::record_at(&record, &range(50)).unwrap();
+    let kept: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    assert_eq!(super::Range::from_json(&kept), Some(range(50)));
 }
 
 #[test]
@@ -693,6 +833,7 @@ fn counted_sweep(
             changes: changes.to_vec(),
             cache: &Cache::default(),
             concurrency: 2,
+            stop_on_timeouts: false,
             reuse: results,
         },
         &|_| {},
@@ -853,4 +994,28 @@ fn a_picture_draws_the_items_of_either_side_once() {
     });
     assert_eq!(super::run::drawn(&comparison), 4);
     assert_eq!(super::run::drawn(&json!({})), 0);
+}
+
+#[test]
+fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
+    let cells = |range: std::ops::Range<usize>, status: &str| -> Vec<serde_json::Value> {
+        range
+            .map(|index| json!({"projection": "a", "before": format!("{index}"), "after": format!("{}", index + 1), "status": status}))
+            .collect()
+    };
+    let digests = [("a".to_owned(), "d".to_owned())];
+    let swept = super::Results::new(&digests, &cells(0..super::MAX_LAST, "unchanged"));
+    let adopted = super::Results::new(&digests, &cells(super::MAX_LAST - 1..super::MAX_LAST + 9, "changed"));
+    let kept = &swept.with(adopted).projections["a"].cells;
+    assert_eq!(kept.len(), super::MAX_LAST);
+    // What adopt swept is all there, the newest; the sweep's fill the rest.
+    assert_eq!(kept.values().filter(|cell| cell["status"] == "changed").count(), 10);
+    // Another definition's results are replaced, not joined.
+    let other = super::Results::new(&[("a".to_owned(), "e".to_owned())], &cells(0..1, "changed"));
+    assert_eq!(
+        super::Results::new(&digests, &cells(0..5, "unchanged")).with(other).projections["a"]
+            .cells
+            .len(),
+        1
+    );
 }

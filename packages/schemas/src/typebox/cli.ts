@@ -12,6 +12,7 @@ import {
   type CandidateSchema,
   CliAdoptSchema,
   CliExploreSchema,
+  CliSweepLineSchema,
   CliSweepSchema,
   type SweepCellSchema,
   type SweepNotSweptSchema,
@@ -212,6 +213,7 @@ export const cliSchemaDocuments = [
   {name: 'cli/pull-request', title: 'CLI pull request review', schema: CliPullRequestSchema},
   {name: 'cli/screenshot', title: 'CLI viewer screenshot', schema: CliScreenshotSchema},
   {name: 'cli/sweep', title: 'CLI sweep', schema: CliSweepSchema},
+  {name: 'cli/sweep-line', title: 'CLI sweep line', schema: CliSweepLineSchema},
   {name: 'cli/validation', title: 'CLI validation', schema: CliValidationSchema},
   {name: 'cli/view', title: 'CLI viewer', schema: CliViewSchema},
   {name: 'cli/workspace-clean', title: 'CLI workspace clean', schema: CliWorkspaceCleanSchema},
@@ -242,6 +244,8 @@ export type SweepCell = Static<typeof SweepCellSchema>
 export type SweepNotSwept = Static<typeof SweepNotSweptSchema>
 /** The `projections.sweep` document `projections explore --sweep --json` prints. */
 export type CliSweep = Static<typeof CliSweepSchema>
+/** One line `projections explore --sweep --json-lines` prints: `start`, `cell`, `projection` or `summary`. */
+export type CliSweepLine = Static<typeof CliSweepLineSchema>
 /** The `projections.adopt` document `projections adopt --json` prints. */
 export type CliAdopt = Static<typeof CliAdoptSchema>
 /** One step of a projection's check: its status and message, and any error, details or renderer checks. */

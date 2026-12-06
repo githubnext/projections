@@ -24,7 +24,7 @@ fn extract(inputs: Value) -> anyhow::Result<Value> {
         .filter(|f| !f.ends_with(".expected.json"))
         .collect();
     let definition = json!({"id": "swift", "extractor": "swift-package-dependencies", "inputs": inputs});
-    collect(&testing::context(&root, definition).with_files(files))
+    testing::extract(&testing::context(&root, definition).with_files(files), collect)
 }
 
 fn dumped(name: &str) -> Value {

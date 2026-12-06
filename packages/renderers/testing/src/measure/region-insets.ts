@@ -1,0 +1,137 @@
+// Text of several lines set against the edge of the change region holding it (probe call `insets`).
+import type {FlushText} from '../types.js'
+import {colorAlpha, describe, px, visible, visuallyHidden} from './paint.js'
+
+/**
+ * The least room, in CSS px, between a region's edge and the line boxes of text of several lines inside it: above and
+ * below, and before its lines, where a block of text reads as set in from the tint (a card's own inset is more).
+ */
+export const regionInset = {block: 2, inline: 4}
+
+const transparent = (color: string) => colorAlpha(color) <= 0.01
+
+/** Whether a box paints a surface of its own: a background color or image. */
+const paints = (style: CSSStyleDeclaration) => !transparent(style.backgroundColor) || style.backgroundImage !== 'none'
+
+/** How wide a region's edge is on each side: its border, else a sharp inset shadow spread all round. */
+function edgeWidths(style: CSSStyleDeclaration): {top: number; bottom: number; left: number} | undefined {
+  const border = (side: string) =>
+    style.getPropertyValue(`border-${side}-style`) !== 'none' && !transparent(style.getPropertyValue(`border-${side}-color`))
+      ? px(style.getPropertyValue(`border-${side}-width`))
+      : 0
+  const spread = Math.max(
+    0,
+    ...(style.boxShadow === 'none' ? [] : style.boxShadow.split(/,(?![^(]*\))/u))
+      .filter(shadow => /\binset\b/u.test(shadow) && !/(?:^|\s)transparent(?:\s|$)/u.test(shadow))
+      .map(shadow => {
+        const [x = 0, y = 0, blur = 0, size = 0] = shadow
+          .replace(/(?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)/u, '')
+          .split(/\s+/u)
+          .filter(part => /^-?[\d.]+px$/u.test(part))
+          .map(px)
+        return x === 0 && y === 0 && blur === 0 ? size : 0
+      }),
+  )
+  const widths = {top: border('top') || spread, bottom: border('bottom') || spread, left: border('left') || spread}
+  return widths.top > 0 && widths.bottom > 0 && widths.left > 0 ? widths : undefined
+}
+
+/** Whether an element is a change region drawn as one: marked changed, filled with a tint and edged all round. */
+function regionOf(element: Element): {top: number; bottom: number; left: number} | undefined {
+  if (!element.hasAttribute('data-change') || element instanceof SVGElement) return undefined
+  const style = getComputedStyle(element)
+  // Inline-level boxes (a chip, a pill) are set in their line, as words are: a row or a cell is a block.
+  if (style.display.startsWith('inline') || !paints(style)) return undefined
+  return edgeWidths(style)
+}
+
+/**
+ * Whether an element is a label: its text box trimmed to its capitals (`text-box`, the kit's `pk-label`) around words
+ * alone, centred in its box by its own padding, which the label-centring check measures. A trimmed box holding blocks
+ * (a stack of lines) centres none of them.
+ */
+function label(element: Element): boolean {
+  const trim = getComputedStyle(element).getPropertyValue('text-box-trim')
+  return trim !== '' && trim !== 'none' && ![...element.children].some(child => !getComputedStyle(child).display.startsWith('inline'))
+}
+
+/**
+ * The text a region draws on its own tint: in no region inside it, on no surface of its own there (a status band, a
+ * pill) and in no label, shown, and not visually hidden.
+ */
+function ownText(region: Element): Text[] {
+  const texts: Text[] = []
+  const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement
+    if (!(node instanceof Text) || !node.data.trim() || !parent) continue
+    let inner: Element | null = parent
+    while (inner && inner !== region && !inner.hasAttribute('data-change') && !paints(getComputedStyle(inner)) && !label(inner)) {
+      inner = inner.parentElement
+    }
+    if (inner !== region) continue
+    const style = getComputedStyle(parent)
+    if (style.visibility === 'hidden' || visuallyHidden(parent, style) || !visible(parent)) continue
+    texts.push(node)
+  }
+  return texts
+}
+
+/**
+ * How many lines boxes stand on: one where they overlap down the page, as runs of different fonts on one line do, whose
+ * boxes start at different heights.
+ */
+function lineCount(boxes: readonly DOMRect[]): number {
+  let lines = 0
+  let bottom = Number.NEGATIVE_INFINITY
+  for (const box of boxes.toSorted((a, b) => a.top - b.top)) {
+    if (box.top >= bottom - 1) lines += 1
+    bottom = Math.max(bottom, box.bottom)
+  }
+  return lines
+}
+
+/** The line boxes a text node's words are drawn on. */
+function lineBoxes(node: Text): DOMRect[] {
+  const range = document.createRange()
+  range.setStart(node, node.data.search(/\S/u))
+  range.setEnd(node, node.data.trimEnd().length)
+  return [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0)
+}
+
+/**
+ * Change regions (an element marked `data-change`, filled and edged all round, as the kit's `pk-region`) whose text
+ * runs to several lines yet starts or ends within `regionInset` px of the region's edge, above, below or before it:
+ * a row padded for one line holding a stack of lines, its first pressed against the tint's edge. Text on one line, a
+ * row's label centred in its height, is not checked; nor is the end of a line, which an ellipsis may cut, nor an
+ * inline-level region (a chip or pill wrapping in its line).
+ */
+export function flushText(root: Element = document.body): FlushText[] {
+  const regions = new Map<Element, {top: number; bottom: number; left: number}>()
+  for (const element of root.querySelectorAll('[data-change]')) {
+    const edges = regionOf(element)
+    if (edges && visible(element)) regions.set(element, edges)
+  }
+  const found: FlushText[] = []
+  for (const [region, edges] of regions) {
+    const box = region.getBoundingClientRect()
+    // Lines inside its box: text drawn past it (a tab hanging off it, a label trimmed to its capitals) is another
+    // check's.
+    const lines = ownText(region)
+      .flatMap(lineBoxes)
+      .filter(line => line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5 && line.left >= box.left - 0.5)
+    if (lineCount(lines) < 2) continue
+    const gaps = {
+      top: Math.min(...lines.map(line => line.top)) - box.top - edges.top,
+      bottom: box.bottom - edges.bottom - Math.max(...lines.map(line => line.bottom)),
+      left: Math.min(...lines.map(line => line.left)) - box.left - edges.left,
+    }
+    const short: FlushText[] = []
+    if (gaps.top < regionInset.block - 0.25) short.push({element: describe(region), side: 'top', gap: gaps.top})
+    if (gaps.bottom < regionInset.block - 0.25) short.push({element: describe(region), side: 'bottom', gap: gaps.bottom})
+    if (gaps.left < regionInset.inline - 0.25) short.push({element: describe(region), side: 'left', gap: gaps.left})
+    const [least] = short.toSorted((a, b) => a.gap - b.gap)
+    if (least) found.push({...least, gap: Math.round(least.gap * 10) / 10})
+  }
+  return found
+}

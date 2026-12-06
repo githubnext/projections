@@ -164,6 +164,72 @@ fn prepare_runs_in_the_working_tree_on_demand_only_when_its_key_changes() {
 }
 
 #[test]
+fn a_step_after_one_that_runs_runs_again_whatever_its_own_key() {
+    // `install` writes `deps/` afresh from the lockfile; `amend` adds to what it installed, as a step adding a package
+    // explore asks for does. Its own key never changes.
+    let repository = Repository::new(INSTALL, true);
+    fs::write(
+        repository.path().join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock"]},
+            {"id":"amend","run":["/bin/sh","-c","echo ' amended' >> deps/installed"],"key":["package-lock.json"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(repository.path());
+    fs::write(repository.path().join("deps.lock"), "two").unwrap();
+    let second = commit(repository.path());
+    let statuses = |report: &Value| -> Vec<String> {
+        report["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|step| step["status"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Each revision in the same reused workspace: the second's lockfile reruns `install`, which undoes `amend`, so
+    // `amend` runs again too.
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let options = environment::Options::default();
+    let report = runner.prepare_environment(Some(&first), &options).unwrap();
+    let root = PathBuf::from(report["root"].as_str().unwrap());
+    assert_eq!(fs::read_to_string(root.join("deps/installed")).unwrap(), "one amended\n");
+    let report = runner.prepare_environment(Some(&second), &options).unwrap();
+    assert_eq!(statuses(&report), ["succeeded", "succeeded"]);
+    assert_eq!(PathBuf::from(report["root"].as_str().unwrap()), root);
+    assert_eq!(fs::read_to_string(root.join("deps/installed")).unwrap(), "two amended\n");
+    let report = runner.prepare_environment(Some(&second), &options).unwrap();
+    assert_eq!(statuses(&report), ["current", "current"]);
+    // The working tree, and the doctor's view of it: a step after one that is due is due too, saying why.
+    let runner = repository.runner(true);
+    runner.prepare_environment(None, &options).unwrap();
+    fs::write(repository.path().join("deps.lock"), "three").unwrap();
+    let doctor = runner.environment_report().unwrap();
+    assert_eq!(doctor["prepare"][0]["state"], "stale");
+    assert_eq!(doctor["prepare"][1]["state"], "stale");
+    assert_eq!(doctor["prepare"][1]["after"], "install");
+    // A preparation that stops after `install` (here, one that selects only it; cancelled, it would stop the same
+    // way) leaves `amend` due: the next one runs it, though nothing has changed since.
+    let only = environment::Options {
+        force: false,
+        steps: vec!["install".into()],
+    };
+    runner.prepare_environment(None, &only).unwrap();
+    assert_eq!(fs::read_to_string(repository.path().join("deps/installed")).unwrap(), "three");
+    let doctor = runner.environment_report().unwrap();
+    assert_eq!(doctor["prepare"][0]["state"], "current");
+    assert_eq!(doctor["prepare"][1]["state"], "stale");
+    assert_eq!(doctor["prepare"][1]["after"], "install");
+    let report = runner.prepare_environment(None, &options).unwrap();
+    assert_eq!(statuses(&report), ["current", "succeeded"]);
+    assert_eq!(
+        fs::read_to_string(repository.path().join("deps/installed")).unwrap(),
+        "three amended\n"
+    );
+    assert_eq!(runner.environment_report().unwrap()["prepare"][1]["state"], "current");
+}
+
+#[test]
 fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() {
     let repository = Repository::new("echo installing; echo broken >&2; exit 3", true);
     let runner = repository.runner(true);

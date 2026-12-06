@@ -67,15 +67,22 @@ for each project (assets format versions 3 and 4), from one of two sources:
 
 Assets files that contain restore errors are rejected.
 
-Each project becomes a `project` entity named by its restore project name, and
-each target framework (including its runtime identifier, if present) becomes a
+Each project becomes a `project` entity identified by its project file's path
+and labelled with its restore project name. Projects that share a name (the same
+`AssemblyName` or file name in different directories) are each labelled with the
+name and the fewest trailing directories that tell them apart, such as
+`Core (src/Core)` and `Core (test/Core)`. An imported assets file belongs to the
+project file its recorded `projectPath` ends with, wherever it was restored.
+Each target framework (including its runtime identifier, if present) becomes a
 `target-framework`. Each resolved package becomes a `package` entity with its
 `version`, and each project reference becomes a `project-reference`. A
-framework's direct references become `direct-dependency` relationships, and
-package-to-package edges become `depends-on` relationships—all reflecting
-resolved versions rather than declared version ranges. Entity IDs combine the
-project, framework, and lower-cased package name without the version, so an
-upgrade appears as one modified package.
+framework's direct references, packages and projects alike, become
+`direct-dependency` relationships, and package-to-package edges become
+`depends-on` relationships—all reflecting resolved versions rather than declared
+version ranges. A project reference is linked to the project at the path it
+names. Entity IDs combine the project's path, framework, and lower-cased package
+name without the version, so an upgrade appears as one modified package, and
+moving a project file shows its packages as removed and added.
 
 ## Options
 
@@ -125,6 +132,11 @@ each package.
   },
   "extractor": "nuget-dependencies",
   "id": "nuget-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version"
+    ]
+  },
   "renderer": "dependencies",
   "title": "NuGet dependencies"
 }
@@ -142,7 +154,6 @@ each package.
 - Imported assets that are stale, incomplete from a failed restore, or missing
   in a revision produce an inaccurate or failed graph, since they are not
   cross-checked against project files.
-- Project names must be unique across all assets files read together.
 - Because it inspects the resolved graph rather than the NuGet feed, it does not
   report vulnerabilities, deprecations, licenses, or package contents.
 

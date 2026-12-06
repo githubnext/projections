@@ -809,3 +809,52 @@ fn the_install_hint_names_the_repository_package_manager() {
     assert_eq!(install_command(project, "packages/sdk"), "npm ci");
     assert_eq!(install_command(project, ""), "bun install");
 }
+
+#[test]
+fn a_package_exporting_no_code_needs_its_entry_points_rather_than_an_empty_map() {
+    let (root, files) = repository(&[
+        (
+            "css/package.json",
+            r#"{"name": "css", "exports": {"./package.json": "./package.json", "./theme.css": "./dist/theme.css"}}"#,
+        ),
+        ("css/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("css/src/index.ts", "export const theme = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["definition"]["inputs"], json!({"tsconfig": "css/tsconfig.json"}));
+    assert_eq!(found[0]["needs"][0]["kind"], "configuration");
+    let message = &found[0]["needs"][0]["message"];
+    assert!(
+        message
+            .as_str()
+            .unwrap()
+            .starts_with("its package.json exports no code, only data or styles"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_sample_named_after_a_package_never_stands_for_it() {
+    let (root, files) = repository(&[
+        ("packages/core/package.json", r#"{"name": "@a/core", "types": "./dist/index.d.ts"}"#),
+        ("packages/core/src/index.ts", "export const core = 1;"),
+        (
+            "packages/sdk/package.json",
+            r#"{"name": "@a/sdk", "types": "./src/index.ts", "dependencies": {"@a/core": "workspace:*"}}"#,
+        ),
+        ("packages/sdk/tsconfig.json", "{}"),
+        ("packages/sdk/src/index.ts", "export {core} from '@a/core';\n"),
+        // Samples, examples and fixtures named after it.
+        ("sample/10-core/package.json", r#"{"name": "@a/core", "types": "./main.d.ts"}"#),
+        ("examples/core/package.json", r#"{"name": "@a/core", "types": "./ex.d.ts"}"#),
+        ("test/fixtures/core/package.json", r#"{"name": "@a/core", "types": "./fx.d.ts"}"#),
+    ]);
+    let found = proposals(root.path(), &files);
+    let sdk = found.iter().find(|p| p["id"] == "typescript-public-api-sdk").unwrap();
+    let message = sdk["needs"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("(packages/core/dist/index.d.ts is build output)") && message.contains("needs packages/core built first"),
+        "{message}"
+    );
+}

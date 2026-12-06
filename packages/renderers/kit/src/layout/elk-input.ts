@@ -7,6 +7,7 @@ import {sharedStages, type SharedStage} from './shared-stages.js'
 import {blockArrangement, siblingBlocks, type BlockArrangement} from './blocks.js'
 import {cardBreadth} from './grid.js'
 import {nodeSpacing} from './placement.js'
+import {breakCycles} from './cycles.js'
 
 /** A sibling block as ELK lays it out: one node, its cards' places in it relative to its top-left corner. */
 export interface LaidBlock {
@@ -45,6 +46,10 @@ export interface ElkInput {
   /** Each block's card: its block. */
   blockOf: Map<string, string>
   stages: SharedStage[]
+  /** Relationships that would close a cycle, left out of ELK's graph and routed around it (see `breakCycles`). */
+  back: LayoutEdge[]
+  /** Relationships from a card to itself, left out of ELK's graph and drawn beside their cards. */
+  loops: LayoutEdge[]
   /** Relationships through a junction, and its stage. */
   viaJunction: Map<string, number>
   /** Every node, in hinted order. */
@@ -68,18 +73,34 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   const across = direction === 'DOWN' ? 'x' : 'y'
   const byOrder = (a: string, b: string) => (given.get(a)?.[across] ?? Infinity) - (given.get(b)?.[across] ?? Infinity) || compareIds(a, b)
   const present = new Set(nodes.map(node => node.id))
-  const relationships = edges
-    .filter(edge => present.has(edge.from) && present.has(edge.to) && !(edge.kind === 'contains' && groups.has(edge.from)))
-    // Independent of edge IDs, which differ between a comparison and its mirror.
-    .toSorted((a, b) => byOrder(a.from, b.from) || byOrder(a.to, b.to) || compareIds(a.kind, b.kind) || compareIds(a.id, b.id))
+  // ELK lays out a graph with no cycle: back edges and self-loops are routed around its layers once it has placed them.
+  const {
+    forward: relationships,
+    back,
+    loops,
+  } = breakCycles(
+    edges
+      .filter(edge => present.has(edge.from) && present.has(edge.to) && !(edge.kind === 'contains' && groups.has(edge.from)))
+      // Independent of edge IDs, which differ between a comparison and its mirror.
+      .toSorted((a, b) => byOrder(a.from, b.from) || byOrder(a.to, b.to) || compareIds(a.kind, b.kind) || compareIds(a.id, b.id)),
+    given,
+    across === 'x' ? 'y' : 'x',
+    byOrder,
+  )
+  // A card in a cycle stands on its own, never in a block: a block's cards share every relationship's route.
+  const cyclic = new Set([...back, ...loops].flatMap(edge => [edge.from, edge.to]))
 
   // ELK IDs are positions, so geometry never depends on identifier text.
   const member = new Map<string, string>()
   for (const [group, children] of groups) for (const child of children) member.set(child, group)
   // Cards with no relationships take places on the rest's layers after ELK lays it out, or a grid of their own when
   // there is no rest (see `placeUnlinked`).
-  const linked = new Set(relationships.flatMap(edge => [edge.from, edge.to]))
-  const free = new Set(nodes.filter(node => !groups.has(node.id) && !member.has(node.id) && linked.has(node.id)).map(node => node.id))
+  // A card with a self-loop is laid out by ELK, which keeps room beside it for the loop (see `loopRooms`), and so is a
+  // card whose relationships all run back in its union's order: they still link it to the rest.
+  const linked = new Set([...relationships, ...back, ...loops].flatMap(edge => [edge.from, edge.to]))
+  const free = new Set(
+    nodes.filter(node => !groups.has(node.id) && !member.has(node.id) && linked.has(node.id) && !cyclic.has(node.id)).map(node => node.id),
+  )
   const blockMembers = siblingBlocks(free, relationships, byOrder, options.blocks)
   const blockOf = new Map<string, string>()
   for (const [id, members] of blockMembers) for (const card of members) blockOf.set(card, id)
@@ -185,6 +206,8 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
     blocked,
     blocks,
     blockOf,
+    back,
+    loops,
     stages,
     viaJunction,
     ordered,

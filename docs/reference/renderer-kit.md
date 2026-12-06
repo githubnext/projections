@@ -2307,6 +2307,31 @@ lineSpline(from: Point, to: Point): Spline
 
 A straight segment as one cubic, so every route is a uniform chain.
 
+### `listCap`
+
+```ts
+listCap(model: Pick<ComparisonModel<Extraction>, "entityRow" | "relationships">, rows: Array<EntityChange<{ "id": string; "kind": string }>>, limit: number, changes?: ReadonlySet<string> | undefined): ListCap
+```
+
+The rows a list draws when it presents more than `limit` (`rows`, in list order): every change, each with the rows
+that contain it (`contains`, in either revision), however many they are, then the other rows in list order up to the
+limit. So the limit leaves out only rows that didn't change, and never a change. `changes` names the changes (a
+Changes scope's); by default every row whose status isn't `unchanged`. Up to `limit`, every row is drawn.
+
+### `ListCap`
+
+```ts
+interface ListCap
+```
+
+What a list draws of the rows it presents, and what it leaves out (see `listCap`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `include` | `"include": ReadonlySet<string>` | The rows drawn. |
+| `kept` | `"kept": ReadonlySet<string>` | The changes and the rows that contain them, which are drawn however many they are. |
+| `leftOut` | `"leftOut": number` | How many presented rows are left out, none of them changes. |
+
 ### `listMembers`
 
 ```ts

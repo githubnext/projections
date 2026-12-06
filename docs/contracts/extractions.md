@@ -190,11 +190,11 @@ digests changed once when they started. A built-in that describes the whole
 repository (`code-statistics`, `repository-map`, `terraform-modules`,
 `renderer-scenarios`) or a command's output (`command-output`) is always
 `present`. One that discovers its files when its inputs don't name them
-(`prisma-schema`, `rails-routes`, `rails-schema`, `nuget-dependencies`,
-`xcode-modules`, `tetragon-policies`, `github-agentic-workflows`,
-`aspire-app-model`) is `absent` when it discovers none, and names the globs it
-looked for in `missingInputs`. In `extraction/v1`, `presence` will be required,
-and the inference will go away.
+(`prisma-schema`, `jpa-schema`, `rails-routes`, `rails-schema`,
+`nuget-dependencies`, `xcode-modules`, `tetragon-policies`,
+`github-agentic-workflows`, `aspire-app-model`) is `absent` when it discovers
+none, and names the globs it looked for in `missingInputs`. In `extraction/v1`,
+`presence` will be required, and the inference will go away.
 
 ## Volatile data
 

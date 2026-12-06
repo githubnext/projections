@@ -44,8 +44,8 @@ module is loaded. `projections explore` proposes the extractor once for a root
 (`go-public-api-<directory>`) with `module` set. Beside a root `go.mod`, it also
 proposes each module below the root that looks published (the root `go.mod`
 requires or replaces it, or it has `<directory>/vX.Y.Z` tags), listed before the
-root when the root module is a program (`package main` at the root, or only
-`cmd/` commands and `internal/` packages).
+root when the root module is a program (`package main` at the root, or no
+packages but `main` ones, such as `cmd/` commands, and `internal/` ones).
 
 ## Model
 

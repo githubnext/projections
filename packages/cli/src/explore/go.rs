@@ -5,13 +5,18 @@
 //! A root module that is a server or a CLI often keeps the API people import in a module below it (`api/`, `sdk/`), so
 //! beside the root, the modules below it that look published are proposed too: those the root `go.mod` requires or
 //! replaces, or that have their own version tags (`<directory>/vX.Y.Z`). Tools' modules that nothing requires and that
-//! have no tags aren't. When the root module is a program (a `main` package at the root, or only commands under `cmd/`
-//! and packages under `internal/`), those libraries come before it.
+//! have no tags aren't. When the root module is a program (a `main` package at the root, or no packages but `main`
+//! ones, such as `cmd/` commands, and internal ones), those libraries come before it.
 
 use serde_json::{Value, json};
 use std::path::Path;
 
 use super::{candidate, slug};
+use modfile::{Requirements, module_path, tagged};
+use source::program;
+
+mod modfile;
+mod source;
 
 pub(super) const EXTRACTOR: &str = "go-public-api";
 
@@ -44,7 +49,7 @@ pub(super) fn candidates(
             .copied()
             .filter(|(_, file, module)| {
                 let path = std::fs::read_to_string(project.join(file)).ok().and_then(|text| module_path(&text));
-                required.includes(path.as_deref(), module) || tagged(&tags, &crate::project::path(module))
+                required.includes(path.as_deref(), module) || tagged(&tags, &crate::project::path(module), path.as_deref())
             })
             .collect();
         if published.is_empty() {
@@ -115,125 +120,6 @@ impl Tags for Vec<String> {
     fn list(self, _: &Path) -> Vec<String> {
         self
     }
-}
-
-/// The module path a `go.mod` declares.
-fn module_path(text: &str) -> Option<String> {
-    text.lines()
-        .map(|line| line.split("//").next().unwrap_or_default().trim())
-        .find_map(|line| line.strip_prefix("module"))
-        .filter(|rest| rest.starts_with([' ', '\t']))
-        .map(unquoted)
-        .filter(|path| !path.is_empty())
-}
-
-fn unquoted(text: &str) -> String {
-    text.trim().trim_matches(['"', '`']).to_owned()
-}
-
-/// What the root `go.mod` requires and replaces.
-#[derive(Debug, Default)]
-struct Requirements {
-    /// Module paths it requires, and those its replacements replace.
-    paths: Vec<String>,
-    /// Local directories its replacements point to (`=> ./api`), relative to the root.
-    directories: Vec<String>,
-}
-
-impl Requirements {
-    fn read(text: &str) -> Self {
-        let mut requirements = Self::default();
-        let mut block: Option<&str> = None;
-        for line in text.lines() {
-            let line = line.split("//").next().unwrap_or_default().trim();
-            let (directive, entry) = if let Some(directive) = block {
-                if line == ")" {
-                    block = None;
-                    continue;
-                }
-                (directive, line)
-            } else {
-                let Some((directive, rest)) = line.split_once([' ', '\t']) else {
-                    continue;
-                };
-                if rest.trim() == "(" {
-                    block = Some(directive);
-                    continue;
-                }
-                (directive, rest.trim())
-            };
-            match (directive, entry) {
-                ("require", entry) => requirements.paths.extend(entry.split_whitespace().next().map(unquoted)),
-                ("replace", entry) => {
-                    let Some((old, new)) = entry.split_once("=>") else {
-                        continue;
-                    };
-                    requirements.paths.extend(old.split_whitespace().next().map(unquoted));
-                    let new = new.split_whitespace().next().map(unquoted).unwrap_or_default();
-                    // A local directory, not a module path.
-                    if new.starts_with('.')
-                        && let Ok(directory) = projections_extractor_sdk::repository_path(&new)
-                    {
-                        requirements.directories.push(directory);
-                    }
-                }
-                _ => {}
-            }
-        }
-        requirements
-    }
-
-    /// Whether the module at `directory` with module path `path` is required or replaced.
-    fn includes(&self, path: Option<&str>, directory: &str) -> bool {
-        path.is_some_and(|path| self.paths.iter().any(|required| required == path))
-            || self.directories.iter().any(|replacement| replacement == directory)
-    }
-}
-
-/// Whether `tags` hold a version of the module at the repository-relative `directory`: `<directory>/vX.Y.Z`.
-fn tagged(tags: &[String], directory: &str) -> bool {
-    let version = regex::Regex::new(r"^v[0-9]+\.[0-9]+\.[0-9]+").expect("a valid expression");
-    let prefix = format!("{directory}/");
-    tags.iter()
-        .filter_map(|tag| tag.strip_prefix(&prefix))
-        .any(|rest| version.is_match(rest))
-}
-
-/// Whether the root module of the project at `project` is a program rather than a library: its root package is
-/// `main`, or each of its packages is a command under `cmd/`, internal, or `main`. `files` are the project's files and
-/// `nested` the directories of the modules below the root, whose files aren't the root module's.
-fn program(project: &Path, files: &[String], nested: &[&str]) -> bool {
-    let sources: Vec<&String> = files
-        .iter()
-        .filter(|file| file.ends_with(".go") && !file.ends_with("_test.go"))
-        .filter(|file| !nested.iter().any(|module| file.starts_with(&format!("{module}/"))))
-        .collect();
-    let package = |file: &String| package(&std::fs::read_to_string(project.join(file)).ok()?);
-    if sources
-        .iter()
-        .filter(|file| !file.contains('/'))
-        .any(|file| package(file).as_deref() == Some("main"))
-    {
-        return true;
-    }
-    !sources
-        .iter()
-        .filter(|file| !file.starts_with("cmd/") && !file.split('/').any(|segment| segment == "internal"))
-        .any(|file| package(file).is_some_and(|name| name != "main"))
-}
-
-/// The package a Go source file declares; `None` for one the build ignores (`//go:build ignore`, as a generator's
-/// `package main` beside a library has).
-fn package(text: &str) -> Option<String> {
-    for line in text.lines().map(str::trim) {
-        if (line.starts_with("//go:build") || line.starts_with("// +build")) && line.split_whitespace().any(|word| word == "ignore") {
-            return None;
-        }
-        if let Some(name) = line.strip_prefix("package ") {
-            return name.split_whitespace().next().map(str::to_owned);
-        }
-    }
-    None
 }
 
 /// The module directory a definition with `inputs` reads, spelled as the extractor resolves it (`services/./api/` is
@@ -381,18 +267,5 @@ mod tests {
         let matched = detected(&files);
         let found = candidates(root.path(), &descriptor(), &matched, &files, &[], Vec::new()).unwrap();
         assert_eq!(ids(&found), ["go-public-api", "go-public-api-otel"]);
-    }
-
-    #[test]
-    fn a_root_package_main_is_a_program() {
-        let (root, files) = project(&[
-            ("main.go", "// Command server.\npackage main\n"),
-            ("pkg/util/util.go", "package util\n"),
-        ]);
-        assert!(program(root.path(), &files, &[]));
-        let (root, files) = project(&[("cmd/a/main.go", "package main\n"), ("pkg/util/util.go", "package util\n")]);
-        assert!(!program(root.path(), &files, &[]));
-        // A library's packages in a module below the root are that module's.
-        assert!(program(root.path(), &files, &["pkg"]));
     }
 }

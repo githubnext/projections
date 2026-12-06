@@ -152,7 +152,7 @@ impl Transitive<'_> {
             graph.external.insert(
                 from.clone(),
                 json!({"id":from,"kind":"external-package","label":package.name,
-                    "data":{"version":package.version},"confidence":"authoritative","evidence":evidence}),
+                    "data":{"name":package.name,"version":package.version},"confidence":"authoritative","evidence":evidence}),
             );
             for dependency in &package.dependencies {
                 // The target's version is its own data, so a transitive relationship

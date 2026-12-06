@@ -1,5 +1,5 @@
 //! The image options of `show` and `compare` (`--png`, `--frames` and how they draw), and drawing a document with
-//! its real renderer in a headless browser.
+//! its real renderer in a headless browser; and `--html`, the document as one self-contained interactive page.
 
 use std::{
     path::{Path, PathBuf},
@@ -12,7 +12,7 @@ use clap::{Args, ValueEnum};
 use serde_json::{Value, json};
 
 use crate::{
-    assets, browser,
+    assets, browser, html_export,
     runtime::{DefinitionSource, Runner},
     snapshot,
 };
@@ -66,6 +66,11 @@ impl Png {
         self.height.unwrap_or(800)
     }
 
+    /// Whether it writes anything with the document's renderer: an image, frames or a page.
+    pub fn draws(&self) -> bool {
+        self.png.is_some() || self.frames.is_some() || self.html.is_some()
+    }
+
     /// The focus `--focus`, `--entity` and `--fit` ask for.
     pub fn focus(&self) -> snapshot::Focus {
         snapshot::Focus {
@@ -85,6 +90,9 @@ pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
     #[arg(long, value_name = "FILE", conflicts_with = "frames")]
     pub png: Option<PathBuf>,
+    /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it
+    #[arg(long, value_name = "FILE")]
+    pub html: Option<PathBuf>,
     /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame
     #[arg(long, value_name = "DIR", conflicts_with_all = ["progress", "side"])]
     pub frames: Option<PathBuf>,
@@ -139,6 +147,19 @@ pub struct Png {
     pub timeout: Option<u64>,
 }
 
+/// The revision whose definition supplies the renderer an image or page draws with, when it isn't the document's own:
+/// the working tree's when the command fell back to its definition, else the one `--definition-revision` names (the
+/// document records only the revisions it extracted), as a commit, since the renderer is read from a commit or the
+/// working tree, not a symbolic ref.
+pub(super) fn renderer_revision(runner: &Runner, named: Option<&str>, working_tree: bool) -> Result<Option<String>> {
+    Ok(match named {
+        _ if working_tree => Some("working-tree".to_owned()),
+        Some("working-tree") => Some("working-tree".to_owned()),
+        Some(reference) => Some(runner.resolve(&runner.repository_root()?, reference)?),
+        None => None,
+    })
+}
+
 /// Draws `document` with its renderer into the new PNG `png.png`.
 pub(super) async fn draw(png: &Png, document: Value, runner: &Runner, source: DefinitionSource, cancel: Arc<AtomicBool>) -> Result<()> {
     draw_with(png, document, runner, source, None, None, cancel).await
@@ -155,6 +176,19 @@ pub(super) async fn draw_with(
     cancel: Arc<AtomicBool>,
 ) -> Result<()> {
     let override_revision = definition_revision;
+    if let Some(path) = &png.html {
+        export_html(
+            path,
+            html_export::Request {
+                document: document.clone(),
+                repo: runner.repo.clone(),
+                trust: runner.trust,
+                definition: source,
+                definition_revision: override_revision.clone(),
+                renderer_bundle: renderer_bundle.clone(),
+            },
+        )?;
+    }
     if png.png.is_none() && png.frames.is_none() {
         return Ok(());
     }
@@ -224,6 +258,23 @@ pub(super) async fn draw_with(
     Ok(())
 }
 
+/// Writes the HTML export of `request` to the new file `path`, saying how large it is.
+fn export_html(path: &Path, request: html_export::Request) -> Result<()> {
+    let (notices, bytes) = html_export::write(path, &request)?;
+    for notice in &notices {
+        eprintln!("projections: note: {notice}");
+    }
+    if bytes > html_export::LARGE_BYTES {
+        eprintln!(
+            "projections: warning: {} is {}, which a browser may be slow to open",
+            path.display(),
+            html_export::size(bytes)
+        );
+    }
+    eprintln!("Wrote {} ({})", path.display(), html_export::size(bytes));
+    Ok(())
+}
+
 /// Writes recorded frames into the new `directory`: `000.png`, `001.png` … and `frames.json`.
 fn write_frames(directory: &Path, frames: &[snapshot::PlaybackFrame]) -> Result<()> {
     std::fs::create_dir(directory).with_context(|| format!("Cannot create {}", directory.display()))?;
@@ -278,6 +329,17 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// Fails before any extraction when `--png` can't be written or drawn.
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
+    if let Some(path) = &png.html {
+        ensure!(
+            std::fs::symlink_metadata(path).is_err(),
+            "{} already exists; --html never overwrites files",
+            path.display()
+        );
+        ensure!(
+            png.png.as_ref() != Some(path) && png.frames.as_ref() != Some(path),
+            "--html and the image need different paths"
+        );
+    }
     if let Some(path) = png.png.as_ref().or(png.frames.as_ref()) {
         if let Some(comparison) = comparison {
             check_drawing(png, comparison)?;

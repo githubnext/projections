@@ -369,9 +369,8 @@ to parse remains an error.
 ## Images
 
 Pass `--png FILE` to `show` or `compare` to save a PNG of what the Inspector
-renders—useful for READMEs, pull request comments, or anywhere that displays
-images but cannot run a live renderer. Normal text (or JSON) output is still
-printed as usual:
+renders, for READMEs, pull request comments, or anywhere that shows images but
+can't run a renderer. Text (or JSON) output still prints as usual:
 
 ```sh
 projections show -p files --png files.png                          # the working tree
@@ -529,6 +528,9 @@ launches; different machines, browser versions, or system fonts can vary more.
 
 **Not SVG.** Image output is raster-only. Because renderers are untrusted code
 running inside sandboxed frames, an SVG they emit could contain scripts,
-external references, or markup that escapes its frame. Supporting safe vector
-export would require a sanitizer and a dedicated vector renderer contract, which
-remains future work.
+external references, or markup that escapes its frame. Safe vector export would
+need a sanitizer and a dedicated vector renderer contract, which is future work.
+
+## HTML pages
+
+For an interactive page, pass `--html FILE`: see [HTML pages](html-pages.md).

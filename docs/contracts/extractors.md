@@ -162,6 +162,7 @@ The runner gives the extractor process a minimal, explicit environment:
 | `PYTHONPATH` (custom extractors)     | See below                                                      |
 | `GIT_EXEC_PATH`, `GIT_TEMPLATE_DIR`  | The runner's own, only for a built-in that reads Git objects   |
 | `TMPDIR`, `TMP`, `TEMP`              | A private directory the runner removes when the extractor ends |
+| `GOCACHE`                            | Projections' own Go build cache, replacing a granted value     |
 
 Each extractor run gets a new temporary directory inside the one granted by
 `execution.environment`, or the system temp directory if none is granted. The
@@ -170,6 +171,14 @@ or cancellation), so interrupted build tools leave nothing behind. If the runner
 itself is killed, the next run removes the directory. Containerized runs keep
 the container's `/tmp`. The Rust extractor SDK passes `TMPDIR`, `TMP` and `TEMP`
 on to every tool an extractor runs, so a built-in's tools use the directory too.
+
+`GOCACHE` names the Go build cache Projections keeps in its per-user cache and
+trims to a size budget, so the Go toolchain an extractor runs never grows the
+user's own `~/.cache/go-build` (see
+[toolchain caches](../runner/caches.md#toolchain-caches)). It replaces a value
+the definition grants, every extractor gets it whether or not it runs Go, and
+the Rust extractor SDK passes it on to every tool. Containerized runs don't get
+it.
 
 Nothing else is inherited—no `HOME`, tokens, proxies, or loader hooks unless the
 definition explicitly lists them (aside from the runner's own preload for

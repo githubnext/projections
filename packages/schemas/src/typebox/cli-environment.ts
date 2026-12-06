@@ -184,6 +184,31 @@ export const CliWorkspaceCleanSchema = define(
   ),
 )
 
+/** The JSON Schema of `projections.cache-prune`, what `projections cache prune --json` prints. */
+export const CliCachePruneSchema = define(
+  'cli/cache-prune',
+  undefined,
+  Document(
+    'projections.cache-prune',
+    {
+      caches: Type.Array(
+        Closed({
+          id: Type.String({description: 'The cache: `go` for the Go build cache.'}),
+          title: Type.String(),
+          path: Type.String(),
+          budget: Count,
+          before: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Its size in bytes before trimming.'}),
+          after: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Its size in bytes after trimming.'}),
+          removed: Count,
+          busy: Type.Boolean({description: 'Whether another Projections process was extracting with it, so it was left alone.'}),
+        }),
+        {description: 'Each toolchain cache Projections keeps, trimmed oldest files first to three quarters of its budget when over it.'},
+      ),
+    },
+    {description: 'The toolchain caches `projections cache prune --json` trimmed to their budgets.'},
+  ),
+)
+
 /** A prepare step's last run in the working tree. */
 const LastRun = Closed({
   key: Type.String(),

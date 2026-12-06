@@ -6,9 +6,12 @@ import {readFileSync} from 'node:fs'
  * collection, optional and runtime links, add, remove, lifetime change);
  * `scoring` inserts a normalizer into a constructor chain while a cache
  * becomes shared; `nestjs-orders` and `spring-orders` are real `nestjs-di` and
- * `spring-di` output for their sample applications.
+ * `spring-di` output for their sample applications; `wide` has seventeen
+ * command handlers, injecting a shared context, a clock and a publisher, in one
+ * layer, which wraps into rows, as one handler arrives and another's lifetime
+ * changes.
  */
-export const scenarios = ['orders', 'scoring', 'nestjs-orders', 'spring-orders']
+export const scenarios = ['orders', 'scoring', 'nestjs-orders', 'spring-orders', 'wide']
 export const fixtureUrl = (scenario, side) => new URL(`./fixtures/${scenario}-${side}.json`, import.meta.url)
 export const loadPair = scenario => ({
   before: JSON.parse(readFileSync(fixtureUrl(scenario, 'before'), 'utf8')),

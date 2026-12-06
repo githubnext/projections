@@ -8,6 +8,25 @@ pub use projections_extractor_sdk::{Program, Trust};
 
 type Collect = fn(&Context) -> Result<Value>;
 
+/// Each built-in extractor's identity version, where it is not `1`: what an
+/// item's ID means. It changes, and is recorded as the extraction's
+/// `provenance.extractor.version`, whenever a release changes how the
+/// extractor writes IDs, so an ID recorded against one version (a structural
+/// rules exception, say) is never read as naming the same item under another.
+/// Raise an extractor's entry in the same change as its IDs.
+const IDENTITY_VERSIONS: &[(&str, &str)] = &[
+    // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
+    ("cargo-dependencies", "2"),
+];
+
+/// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
+pub fn identity_version(id: &str) -> &'static str {
+    IDENTITY_VERSIONS
+        .iter()
+        .find(|(extractor, _)| *extractor == id)
+        .map_or("1", |(_, version)| version)
+}
+
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
@@ -338,6 +357,16 @@ mod tests {
             }
         }
         assert_eq!(IDS.len(), EXTRACTORS.len());
+    }
+
+    #[test]
+    fn identity_versions_name_registered_extractors() {
+        for (id, version) in IDENTITY_VERSIONS {
+            assert!(IDS.contains(id), "{id} is no built-in extractor");
+            assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
+        }
+        assert_eq!(identity_version("cargo-dependencies"), "2");
+        assert_eq!(identity_version("workspace-dependencies"), "1");
     }
 
     #[test]

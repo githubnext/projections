@@ -36,8 +36,6 @@ export function columnGrid(input: ElkInput, boxes: ReadonlyMap<string, Box>, pit
   // Left to right, cards of different heights (their text, their changes) would leave rows half empty: they keep
   // ELK's placement.
   if (direction === 'RIGHT' && Math.max(...breadths) - Math.min(...breadths) > 0.5) return undefined
-  // Left to right, rows a card's breadth and ELK's spacing apart leave no room for a self-loop: ELK's placement keeps it.
-  if (direction === 'RIGHT' && input.loops.length) return undefined
   // Top to bottom, columns spread to a route channel apart; left to right, rows keep ELK's spacing.
   const gap = direction === 'DOWN' ? columnGap : nodeSpacing
   // A reference's pitch: its columns, and its cards' spans, whatever this layout's cards' breadths.

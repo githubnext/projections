@@ -48,6 +48,35 @@ function supertypes(checker: ts.TypeChecker, render: Renderer, declaration: Gene
     : []
 }
 
+/**
+ * A namespace that declares types alone (`export namespace JSX { export interface IntrinsicElements {} }`) has no value,
+ * so it is its exports: each described as an export of its own is, in name order, a class's or an interface's with its
+ * shape. Unexported members are expanded where an exported one uses them.
+ */
+function describeNamespace(checker: ts.TypeChecker, render: Renderer, symbol: ts.Symbol, name: string): ExportDescription {
+  const members = checker
+    .getExportsOfModule(symbol)
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map(member => {
+      const resolved = member.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member
+      const declaration = resolved.valueDeclaration ?? resolved.declarations?.[0]
+      if (!declaration) return member.name
+      const described = render.within(declaration, () => describeExport(checker, render, resolved, member.name, declaration))
+      return described.structured
+        ? `${described.signature} ${render.within(declaration, () => render.type(described.declared, new Set(), resolved))}`
+        : described.signature
+    })
+  const signature = `namespace ${name} { ${members.join('; ')} }`
+  return {
+    isType: true,
+    structured: false,
+    declared: checker.getDeclaredTypeOfSymbol(symbol),
+    signature,
+    contract: apiKind('namespace'),
+    surface: signature,
+  }
+}
+
 export function describeExport(
   checker: ts.TypeChecker,
   render: Renderer,
@@ -55,6 +84,9 @@ export function describeExport(
   name: string,
   declaration: ts.Declaration,
 ): ExportDescription {
+  if (symbol.flags & ts.SymbolFlags.NamespaceModule && !(symbol.flags & ts.SymbolFlags.Value)) {
+    return describeNamespace(checker, render, symbol, name)
+  }
   const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
   const isType = Boolean(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))
   const declared = isType || isClass ? checker.getDeclaredTypeOfSymbol(symbol) : checker.getTypeOfSymbolAtLocation(symbol, declaration)

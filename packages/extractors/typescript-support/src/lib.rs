@@ -39,14 +39,62 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
     let checkout = cx.checkout()?;
     let request = serde_json::to_string(request)?;
     ensure!(request.len() <= MAX_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
-    let argv = vec![
-        "node".into(),
-        helper.to_string_lossy().into_owned(),
-        id,
-        checkout.to_string_lossy().into_owned(),
-    ];
+    let mut argv = vec!["node".to_owned()];
+    // A definition that sets Node's heap itself (NODE_OPTIONS in execution.environment) keeps it.
+    let options = cx.environment(&cx.granted()?).get("NODE_OPTIONS").cloned().unwrap_or_default();
+    if !options.contains("--max-old-space-size")
+        && let Some(heap) = heap_mib(total_memory_mib())
+    {
+        argv.push(format!("--max-old-space-size={heap}"));
+    }
+    argv.extend([helper.to_string_lossy().into_owned(), id, checkout.to_string_lossy().into_owned()]);
     let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false).map_err(out_of_memory)?;
     parse_json(&output)
+}
+
+/// The heap Node may grow the helper's to, in MiB, for a machine (or container) with `total` MiB of memory: three
+/// fifths of it, at most 8 GiB, so a large program (a monorepo's packages read together) has room, while the rest is
+/// left to the system and other extractions. None where that is no more than Node's own default (about 2 GiB on a
+/// 64-bit machine with enough memory), or the memory isn't known.
+fn heap_mib(total: Option<u64>) -> Option<u64> {
+    let heap = (total? * 3 / 5).min(8 * 1024);
+    (heap > 2 * 1024).then_some(heap)
+}
+
+/// The memory this process may use, in MiB: the machine's, and on Linux at most its control group's limit.
+fn total_memory_mib() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        let machine = std::fs::read_to_string("/proc/meminfo").ok().and_then(|text| {
+            let line = text.lines().find(|line| line.starts_with("MemTotal:"))?;
+            line.split_whitespace().nth(1)?.parse::<u64>().ok().map(|kib| kib / 1024)
+        });
+        let limit = ["/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"]
+            .iter()
+            .find_map(|path| std::fs::read_to_string(path).ok()?.trim().parse::<u64>().ok())
+            .map(|bytes| bytes / (1024 * 1024));
+        match (machine, limit) {
+            (Some(machine), Some(limit)) => Some(machine.min(limit)),
+            (machine, limit) => machine.or(limit),
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let output = std::process::Command::new("/usr/sbin/sysctl")
+            .args(["-n", "hw.memsize"])
+            .output()
+            .ok()?;
+        String::from_utf8(output.stdout)
+            .ok()?
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .map(|bytes| bytes / (1024 * 1024))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        None
+    }
 }
 
 /// Node stops a helper that runs out of heap with an abort and a garbage collector trace, which reads like a crash: the
@@ -143,6 +191,18 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_heap_grows_with_the_machine_up_to_a_bound() {
+        assert_eq!(super::heap_mib(None), None);
+        // No more than Node's own default: left to Node.
+        assert_eq!(super::heap_mib(Some(2 * 1024)), None);
+        assert_eq!(super::heap_mib(Some(3 * 1024)), None);
+        // A 7 GiB runner gives a program the 4 GiB a monorepo's packages read together needed.
+        assert_eq!(super::heap_mib(Some(7 * 1024)), Some(4300));
+        assert_eq!(super::heap_mib(Some(64 * 1024)), Some(8 * 1024));
+        assert!(super::total_memory_mib().is_none_or(|total| total > 0));
+    }
 
     #[test]
     fn a_helper_out_of_heap_says_it_ran_out_of_memory() {

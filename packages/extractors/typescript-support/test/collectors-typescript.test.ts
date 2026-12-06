@@ -1288,6 +1288,44 @@ test('an unresolved type TypeScript reports no error for is named, with where it
     return true
   })
 })
+test('a namespace that declares types alone is its exports, its imports through an alias and its own types resolving', async t => {
+  // An interface extends another namespace's through an import alias (Hono's JSX), and an unexported member that an
+  // exported one uses is declared in the same file: neither is a type that didn't resolve.
+  const extraction = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': JSON.stringify({name: 'jsx', types: './src/index.ts'}),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {strict: true, types: [], module: 'ESNext', moduleResolution: 'Bundler'},
+          include: ['src'],
+        }),
+        'src/intrinsic.ts': 'export namespace JSX { export interface IntrinsicElements { div: { id?: string } } }',
+        'src/index.ts': [
+          "import type { JSX as BaseJSX } from './intrinsic';",
+          'export namespace JSX {',
+          '  export interface IntrinsicElements extends BaseJSX.IntrinsicElements { [tagName: string]: unknown }',
+          '  interface ContentPartImage { url: string }',
+          '  export type ContentPart = string | ContentPartImage',
+          '}',
+          'export namespace Values { export const answer = 42 }',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const byLabel = new Map(extraction.entities.map(entity => [entity.label, entity]))
+  const jsx = byLabel.get('JSX')
+  assert.equal(jsx?.kind, 'type')
+  assert.equal(
+    stringData(jsx, 'signature'),
+    // The other namespace's interface isn't the package's to name, so it is spelled out, as unexported types are.
+    'namespace JSX { type ContentPart = string | { "url": string }; interface IntrinsicElements extends { "div": { "id"?: string | undefined } } { "div": { "id"?: string | undefined }; [key: string]: unknown } }',
+  )
+  assert.deepEqual((jsx?.data?.contract as {term?: string}).term, 'namespace')
+  // A namespace with values is its value, as before.
+  assert.equal(stringData(byLabel.get('Values'), 'signature'), 'Values: { "answer": 42 }')
+})
 test('entry points without a tsconfig use the nearest one, with its `paths`', async t => {
   const context = await fixture(
     t,

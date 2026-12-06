@@ -5,7 +5,7 @@
 //! `DistributedApplication.CreateBuilder`. Each `builder.Add*("name")` is a
 //! resource (a project, container, executable, database, cache, broker,
 //! parameter …), each `.WithReference(x)` and `.WaitFor(x)` a relationship,
-//! and each AppHost a boundary around its resources. See `model.rs` for how
+//! and each AppHost a boundary around its resources. See `model` for how
 //! far the source is evaluated.
 
 mod graph;

@@ -30,17 +30,17 @@ No input needs `--trust`. A revision without an AppHost is `absent`.
 There is no C# parser in the repository, and Roslyn would need the .NET SDK, so
 the extractor reads the subset of C# AppHosts are written in, tolerantly:
 
-1. **`lexer.rs`** splits the source into identifiers, strings, numbers and
+1. **`lexer`** splits the source into identifiers, strings, numbers and
    punctuation. Comments, preprocessor lines and file-based apps' `#:`
    directives are skipped. A string keeps its value when it is constant:
    regular, verbatim, raw, or interpolated without holes.
-2. **`parse.rs`** groups tokens into statements and blocks (a block keeps its
-   head: `if (…)`, a method's signature, `class C`), recognizes method
-   declarations (block- and expression-bodied, extension or not), and reads
-   expressions as fluent call chains (`a.B<T>(args).C()`), constant
-   concatenations, `nameof`, conditionals and coalescing. Anything else is kept
-   as text and evaluates to nothing.
-3. **`model.rs`** evaluates the statements in order. The value of
+2. **`parse`** groups tokens into statements and blocks (a block keeps its head:
+   `if (…)`, a method's signature, `class C`), recognizes method declarations
+   (block- and expression-bodied, extension or not), and reads expressions as
+   fluent call chains (`a.B<T>(args).C()`), constant concatenations, `nameof`,
+   conditionals and coalescing. Anything else is kept as text and evaluates to
+   nothing.
+3. **`model`** evaluates the statements in order. The value of
    `DistributedApplication.CreateBuilder(…)` is the builder; an `Add*` call on
    the builder or on a resource whose name argument is a constant string is a
    resource (`kinds.rs` names its kind from the method); variables hold

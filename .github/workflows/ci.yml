@@ -504,7 +504,7 @@ jobs:
           artifact: mutants-diff-${{ matrix.shard }}
   # The merge queue's fast subset (the rules' queue in .github/ci-rules.json), on merge groups alone: five parallel
   # Linux jobs of about 10 minutes each (merge-queue's matrix). checks: the static checks (boundaries, file standards,
-  # format, icons, the versions gate), the build, types and lint, without the self-projection. node: the Node suites,
+  # format, icons, the versions gate), the build, types, lint and structural verification, without the self-projection. node: the Node suites,
   # the installed CLI proofs and the generated reference docs. rust-tests: the Rust suites over the workspace, without
   # the native tool suites. rust-checks: the rules coverage gate, rustfmt and Clippy. browser: the CLI's browser suite
   # in Chromium. The pull request ran what its change reaches before it was queued, and main runs everything after.

@@ -116,40 +116,29 @@ pub(super) fn venv(step: &Step) -> Option<String> {
             (at > 0).then(|| parts[..at].join("/"))
         })
         .collect();
-    let syncs = commands.iter().find_map(|command| {
-        program(command)
-            .and_then(|(program, arguments)| (program == "uv" && arguments.first().is_some_and(|word| word == "sync")).then_some(arguments))
-    });
-    // `uv sync` installs into `.venv`, or where `UV_PROJECT_ENVIRONMENT` says: set in the step, it is that; passed in
-    // from outside, or `--active`'s, explore can't tell.
-    let synced = match syncs {
-        Some(arguments) if arguments.iter().any(|word| word == "--active") => return None,
-        Some(_) => match words().find_map(|word| word.strip_prefix("UV_PROJECT_ENVIRONMENT=")) {
-            Some(directory) => Some(directory.to_owned()),
-            None if step.environment.iter().any(|name| name == "UV_PROJECT_ENVIRONMENT") => return None,
-            None => Some(".venv".to_owned()),
-        },
-        None => None,
-    };
+    let mut installed: BTreeSet<String> = used.iter().map(|name| tidy(name)).collect();
+    installed.extend(synced(step, &commands)?.map(|name| tidy(&name)));
+    // An in-project Poetry or Pipenv installs into `.venv`.
     let in_project = words().any(|word| matches!(word, "POETRY_VIRTUALENVS_IN_PROJECT=true" | "PIPENV_VENV_IN_PROJECT=1"));
-    // The environment the packages are installed into: the installer's own (the one whose `pip` installs them, uv's,
-    // or an in-project Poetry's or Pipenv's), else the only one created; none when several could be.
+    if in_project
+        && commands.iter().any(|command| {
+            installer(command) && program(command).is_some_and(|(program, _)| matches!(program.as_str(), "poetry" | "pipenv"))
+        })
+    {
+        installed.insert(".venv".to_owned());
+    }
+    // The environment the packages are installed into: the one every installer names (a `pip`'s, uv's, an in-project
+    // Poetry's or Pipenv's), else the only one created; none when they name several, or several were created.
     let only = |names: BTreeSet<String>| (names.len() == 1).then(|| names.into_iter().next()).flatten();
-    let name = if !used.is_empty() {
-        only(used)?
-    } else if let Some(synced) = synced {
-        synced
-    } else if in_project {
-        ".venv".to_owned()
+    let name = if installed.is_empty() {
+        only(created.iter().map(|name| tidy(name)).collect())?
     } else {
-        only(created)?
+        only(installed)?
     };
     // One outside the step's directory (absolute, or above it) isn't found from the project's root.
-    let parts: Vec<&str> = name.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").collect();
-    if name.starts_with(['/', '\\']) || name.contains(':') || parts.contains(&"..") || parts.is_empty() {
+    if name.starts_with('/') || name.contains(':') || name.split('/').any(|part| part == "..") || name.is_empty() {
         return None;
     }
-    let name = parts.join("/");
     // The step's directory is repository-relative; the interpreter is found from the project's root.
     let directory: Vec<&str> = step.directory.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
     let prefix: Vec<&str> = crate::project::prefix().split('/').filter(|part| !part.is_empty()).collect();
@@ -164,11 +153,46 @@ pub(super) fn venv(step: &Step) -> Option<String> {
     )
 }
 
-/// A step's commands, each its words: a `cmd /c` script's as [`super::cmd::commands`] reads it, or as the shared reader reads
-/// a `sh -c` script and any other command. None for a script this can't read.
+/// Where a step's `uv sync` installs: `.venv`, or the `UV_PROJECT_ENVIRONMENT` its own command sets. `Some(None)` when
+/// it runs none; None when explore can't tell: `--active`, or the variable set elsewhere in the step or passed in.
+fn synced(step: &Step, commands: &[Vec<String>]) -> Option<Option<String>> {
+    let Some(command) = commands.iter().find(|command| {
+        program(command).is_some_and(|(program, arguments)| program == "uv" && arguments.first().is_some_and(|word| word == "sync"))
+    }) else {
+        return Some(None);
+    };
+    let (_, arguments) = program(command)?;
+    let assignments = &command[..command.len() - arguments.len() - 1];
+    let own = assignments.iter().find_map(|word| word.strip_prefix("UV_PROJECT_ENVIRONMENT="));
+    let named = commands
+        .iter()
+        .flatten()
+        .filter(|word| word.contains("UV_PROJECT_ENVIRONMENT"))
+        .count();
+    let elsewhere = named > usize::from(own.is_some()) || step.environment.iter().any(|name| name == "UV_PROJECT_ENVIRONMENT");
+    if arguments.iter().any(|word| word == "--active") || elsewhere {
+        return None;
+    }
+    Some(Some(own.unwrap_or(".venv").to_owned()))
+}
+
+/// A directory's path with `/` separators and without `.` or empty parts, `/`-led when absolute.
+fn tidy(name: &str) -> String {
+    let parts: Vec<&str> = name.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").collect();
+    let lead = if name.starts_with(['/', '\\']) { "/" } else { "" };
+    format!("{lead}{}", parts.join("/"))
+}
+
+/// A step's commands, each its words: a `cmd /c` script's (`cmd`, `cmd.exe` or a path to it) as
+/// [`super::cmd::commands`] reads it, or as the shared reader reads a `sh -c` script and any other command. None for a
+/// script this can't read.
 fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
     match run {
-        [program, flag, script] if program.eq_ignore_ascii_case("cmd") && flag.eq_ignore_ascii_case("/c") => super::cmd::commands(script),
+        [shell, flag, script]
+            if program(std::slice::from_ref(shell)).is_some_and(|(name, _)| name == "cmd") && flag.eq_ignore_ascii_case("/c") =>
+        {
+            super::cmd::commands(script)
+        }
         _ => crate::explore::typescript::prepare::shell::commands(run),
     }
 }

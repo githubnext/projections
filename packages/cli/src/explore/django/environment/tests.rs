@@ -79,6 +79,26 @@ fn a_step_s_virtual_environment_is_where_it_installs_from_the_project_s_root() {
         venv(&step(&["env/bin/python", "-m", "pip", "install", "-r", "requirements.txt"], "")).as_deref(),
         Some("env")
     );
+    // Installers that name different environments are ambiguous, and an override only counts in its own command.
+    let two = [
+        "sh",
+        "-c",
+        "python3 -m venv tooling && tooling/bin/pip install uv && uv sync --frozen",
+    ];
+    assert_eq!(venv(&step(&two, "")), None);
+    let scoped = ["sh", "-c", "UV_PROJECT_ENVIRONMENT=tooling uv venv tooling && uv sync --frozen"];
+    assert_eq!(venv(&step(&scoped, "")), None);
+    // `cmd.exe` scripts and newline-separated sh scripts are read as commands too.
+    let exe = [
+        "C:\\Windows\\System32\\cmd.exe",
+        "/c",
+        "python -m venv .venv && .venv\\Scripts\\pip.exe install -r requirements.txt",
+    ];
+    assert!(installs(&exe.map(str::to_owned)));
+    assert_eq!(venv(&step(&exe, "")).as_deref(), Some(".venv"));
+    let lines = ["sh", "-c", "python3 -m venv .venv\n.venv/bin/pip install \\\n  -r requirements.txt"];
+    assert!(installs(&lines.map(str::to_owned)));
+    assert_eq!(venv(&step(&lines, "")).as_deref(), Some(".venv"));
     // uv's environment override, set in the step, is where it installs; passed in from outside, it can't be told.
     let overridden = ["sh", "-c", "UV_PROJECT_ENVIRONMENT=env uv sync --frozen"];
     assert_eq!(venv(&step(&overridden, "")).as_deref(), Some("env"));

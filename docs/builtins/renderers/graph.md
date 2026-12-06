@@ -335,17 +335,18 @@ Animated, and Swipe. Set `presentation.mode` to open in another mode.
 - **Diff** merges both revisions into one static graph. Added cards and arrows
   use the added color, removed ones stay in place dashed and struck through, and
   modified cards show old labels or versions struck through before new ones.
-  Change colours never nest, so a modified card that shows its changes stays
-  neutral: the old and new values carry the colour, and its status (`Modified`,
-  `Renamed`) keeps its change's colour. Rewired arrows appear twice—removed on
-  the old route and added on the new one. Diff cards wrap text instead of
-  truncating, and modified cards list up to three changed `data` fields inline
-  (old value struck through, then new value, using `null` when absent) before
-  counting the rest. In `infrastructure`, changed resource cards instead list
-  attribute-level diffs (down to paths like
-  `properties.hardwareProfile.vmSize`), putting changes that force replacement
-  first and apply-time values last. Added badges appear in the added color and
-  removed badges are struck through.
+  Change colours never nest, so a modified card whose changes are drawn in
+  colour stays neutral: the old and new values carry the colour, and its status
+  (`Modified`, `Renamed`) keeps its change's colour. A card whose only change is
+  a summary note (a bulky object's, say) has no coloured part and keeps its
+  amber fill and edge. Rewired arrows appear twice—removed on the old route and
+  added on the new one. Diff cards wrap text instead of truncating, and modified
+  cards list up to three changed `data` fields inline (old value struck through,
+  then new value, using `null` when absent) before counting the rest. In
+  `infrastructure`, changed resource cards instead list attribute-level diffs
+  (down to paths like `properties.hardwareProfile.vmSize`), putting changes that
+  force replacement first and apply-time values last. Added badges appear in the
+  added color and removed badges are struck through.
 
 Change marks follow the host's highlighting toggle, so Before, After, and
 unhighlighted views render plain.

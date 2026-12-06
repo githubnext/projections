@@ -23,7 +23,7 @@ impl Runner {
             "A parity check compares a commit with CI's artifact; name a commit, not the working tree"
         );
         let definition = self.definition(&revision, id)?;
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let digest = self.definition_digest(&definition, &revision)?;
         let commit = revision.repository["commit"].as_str().unwrap_or_default();
         let Some(ci) = self.artifacts.find(self, commit, id, &digest)? else {
@@ -212,7 +212,7 @@ impl Runner {
         let Some(scope) = effective_scope(&definition) else {
             return Ok(None);
         };
-        self.require_trust(&definition)?;
+        self.require_trust(&definition, super::TrustRequired::One)?;
         let runner = self.uncached();
         let full = runner.extract(&working, &definition, &working)?;
         // Only the scope, materialized; the definition's program from the working tree.

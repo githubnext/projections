@@ -6,13 +6,29 @@ use std::path::Path;
 use super::Runner;
 use super::extract::MAX_TIMEOUT_MS;
 
-/// Running an extractor that executes repository code requires explicit trust.
-#[derive(Debug)]
-pub struct TrustRequired;
+/// Running an extractor that executes repository code requires explicit trust,
+/// on the revisions the command extracts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustRequired {
+    /// One revision, as `show` extracts.
+    One,
+    /// Before and after, as `compare` extracts.
+    Both,
+    /// Each of the revisions a command reads with one definition, as a sweep does.
+    Each,
+}
 
 impl std::fmt::Display for TrustRequired {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Explicit --trust is required to run this projection's extractor on BOTH selected revisions")
+        let revisions = match self {
+            Self::One => "the selected revision",
+            Self::Both => "both selected revisions",
+            Self::Each => "each revision it reads",
+        };
+        write!(
+            formatter,
+            "Explicit --trust is required to run this projection's extractor on {revisions}"
+        )
     }
 }
 

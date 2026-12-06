@@ -284,7 +284,7 @@ fn native_argv_trust_preflight_is_for_both_revisions() {
             .compare("service", &before, &after)
             .unwrap_err()
             .to_string()
-            .contains("BOTH")
+            .contains("both selected revisions")
     );
     assert!(!marker.exists());
     assert_eq!(
@@ -875,8 +875,17 @@ fn v2_show_compare_definition_source_and_comparators() {
         &["compare", &range, "-p", "svc", "--definition", "head", "--json", "--trust"],
     );
     assert!(ok, "{stderr}");
+    // Without --trust, each says how many revisions it would have run the extractor on.
     let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "svc"]);
-    assert!(!ok && stderr.contains("--trust"), "{stderr}");
+    assert!(
+        !ok && stderr.contains("--trust is required to run this projection's extractor on both selected revisions"),
+        "{stderr}"
+    );
+    let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc"]);
+    assert!(
+        !ok && stderr.contains("--trust is required to run this projection's extractor on the selected revision"),
+        "{stderr}"
+    );
 
     let (ok, text, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust"]);
     assert!(ok, "{stderr}");

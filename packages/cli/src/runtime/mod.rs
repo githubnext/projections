@@ -410,9 +410,10 @@ impl Runner {
         Ok(())
     }
 
-    fn require_trust(&self, definition: &Value) -> Result<()> {
+    /// Fails without --trust when `definition`'s extractor runs repository code, on `revisions`.
+    fn require_trust(&self, definition: &Value, revisions: TrustRequired) -> Result<()> {
         if !self.trust && extractors::requires_trust(definition) {
-            return Err(TrustRequired.into());
+            return Err(revisions.into());
         }
         Ok(())
     }

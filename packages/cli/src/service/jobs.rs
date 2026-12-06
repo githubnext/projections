@@ -1,6 +1,9 @@
 //! Extraction and comparison jobs: queued, run one at a time, and cancelled.
 
-use std::sync::{Arc, Mutex, atomic::Ordering};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, atomic::Ordering},
+};
 
 use anyhow::Result;
 use axum::{extract::Request, http::StatusCode, response::Response};
@@ -12,7 +15,7 @@ use super::{
     http::{HttpError, diagnostic, error_diagnostics, json_response, request_body, utf16_len},
     state::{ServiceState, WORKING_TREE},
 };
-use crate::runtime::{DefinitionSource, Runner};
+use crate::runtime::{DefinitionSource, Runner, Verify, verify};
 
 /// The most jobs running or waiting at once.
 pub(super) const MAX_QUEUED_JOBS: usize = 16;
@@ -23,10 +26,12 @@ pub(super) struct Job {
     pub(super) finished: Notify,
 }
 
-/// What a job collected: its document (`extraction` or `comparison`) and its notices.
+/// What a job collected: its document (`extraction` or `comparison`), an
+/// extraction's verification and its notices.
 pub(super) struct Collected {
     pub(super) kind: &'static str,
     pub(super) document: Value,
+    pub(super) verification: Option<Value>,
     pub(super) notices: Vec<String>,
 }
 
@@ -75,6 +80,9 @@ impl Job {
         });
         if let Some(collected) = collected {
             value[collected.kind] = collected.document.clone();
+            if let Some(verification) = &collected.verification {
+                value["verification"] = verification.clone();
+            }
         }
         value
     }
@@ -206,51 +214,22 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
         let runner = job.runner.clone();
         let kind = if input.after.is_some() { "comparison" } else { "extraction" };
         let collected = tokio::task::spawn_blocking(move || {
-            let run = || match (&input.after, &input.definition_revision) {
-                (Some(after), Some(definition)) => runner
-                    .compare_using(&input.id, &input.before, after, definition)
-                    .map(|compared| (compared.document, compared.notices)),
-                (Some(after), None) => runner
-                    .compare_with(&input.id, &input.before, after, input.definition)
-                    .map(|compared| (compared.document, compared.notices)),
-                (None, _) => runner
-                    .show(&input.id, &input.before, input.definition_revision.as_deref())
-                    .map(|document| (document, Vec::new())),
-            };
-            let live = [
-                Some(input.before.as_str()),
-                input.after.as_deref(),
-                input.definition_revision.as_deref(),
-            ]
-            .contains(&Some(WORKING_TREE));
-            if !live {
-                return run();
-            }
-            // A working-tree run reads the projection's program once it has
-            // settled. Failing while it was being written (a half-written
-            // definition that doesn't parse), it is transient: read again once
-            // the files are quiet.
-            let read = crate::workspace::settled_inputs(&root, &input.id);
-            match run() {
-                Err(error) if !runner.cancel.load(Ordering::SeqCst) => {
-                    if crate::workspace::settled_inputs(&root, &input.id) == read {
-                        return Err(error);
-                    }
-                    run().map(|(document, mut notices)| {
-                        notices.push(format!(
-                            "The projection's files changed while they were read ({error:#}); extracted again once they settled."
-                        ));
-                        (document, notices)
-                    })
-                }
-                result => result,
-            }
+            let (document, mut notices) = collect(&runner, &root, &input)?;
+            let verification = (input.after.is_none() && !runner.cancel.load(Ordering::SeqCst))
+                .then(|| verified(&runner, &input, &document, &mut notices))
+                .flatten();
+            Ok::<_, anyhow::Error>((document, verification, notices))
         })
         .await;
         let cancelled = job.runner.cancel.load(Ordering::SeqCst);
         job.set(match collected {
-            Ok(Ok((document, notices))) => {
-                let collected = Collected { kind, document, notices };
+            Ok(Ok((document, verification, notices))) => {
+                let collected = Collected {
+                    kind,
+                    document,
+                    verification,
+                    notices,
+                };
                 if cancelled {
                     JobState::Cancelled(Some(collected))
                 } else {
@@ -268,4 +247,66 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
         job.finished.notify_waiters();
     });
     Ok(json_response(StatusCode::ACCEPTED, created))
+}
+
+/// Runs a job's extraction or comparison: its document and notices.
+fn collect(runner: &Runner, root: &Path, input: &RunRequest) -> Result<(Value, Vec<String>)> {
+    let run = || match (&input.after, &input.definition_revision) {
+        (Some(after), Some(definition)) => runner
+            .compare_using(&input.id, &input.before, after, definition)
+            .map(|compared| (compared.document, compared.notices)),
+        (Some(after), None) => runner
+            .compare_with(&input.id, &input.before, after, input.definition)
+            .map(|compared| (compared.document, compared.notices)),
+        (None, _) => runner
+            .show(&input.id, &input.before, input.definition_revision.as_deref())
+            .map(|document| (document, Vec::new())),
+    };
+    let live = [
+        Some(input.before.as_str()),
+        input.after.as_deref(),
+        input.definition_revision.as_deref(),
+    ]
+    .contains(&Some(WORKING_TREE));
+    if !live {
+        return run();
+    }
+    // A working-tree run reads the projection's program once it has
+    // settled. Failing while it was being written (a half-written
+    // definition that doesn't parse), it is transient: read again once
+    // the files are quiet.
+    let read = crate::workspace::settled_inputs(root, &input.id);
+    match run() {
+        Err(error) if !runner.cancel.load(Ordering::SeqCst) => {
+            if crate::workspace::settled_inputs(root, &input.id) == read {
+                return Err(error);
+            }
+            run().map(|(document, mut notices)| {
+                notices.push(format!(
+                    "The projection's files changed while they were read ({error:#}); extracted again once they settled."
+                ));
+                (document, notices)
+            })
+        }
+        result => result,
+    }
+}
+
+/// An extraction's verification: the projection's rules, read from the
+/// revision whose definition extracted it, judge it. Failing to enforce them
+/// never fails the job: a notice says why, and the extraction is shown alone.
+fn verified(runner: &Runner, input: &RunRequest, document: &Value, notices: &mut Vec<String>) -> Option<Value> {
+    let revision = input.definition_revision.as_deref().unwrap_or(&input.before);
+    let verification = runner.rules_source(revision, &input.id).and_then(|source| {
+        source
+            .map(|source| verify(&input.id, &source, document, Verify::default()))
+            .transpose()
+    });
+    match verification {
+        Ok(verification) => verification,
+        Err(error) => {
+            notices.push(format!("The projection's structural rules weren't enforced: {error:#}"));
+            None
+        }
+    }
 }

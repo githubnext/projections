@@ -1,4 +1,5 @@
-import type {ExtractionDocument} from '@githubnext/projections-schemas'
+import type {ExtractionDocument, Verification} from '@githubnext/projections-schemas'
+import type {ViewSubject} from '@githubnext/projections-host'
 import type {InspectorDefinitionList, InspectorJob} from '../types.js'
 import type {InspectorAppProps, InspectorOpenedOn} from './props.js'
 import {workingTree, type RowState} from './revisions.js'
@@ -64,7 +65,8 @@ export function jobOutcome(
             },
           }
         : update.extraction
-    return {status: 'done', document}
+    // A new extraction replaces the last one's verification, with its own or none.
+    return {status: 'done', document, verification: update.verification}
   }
   if (update.status === 'cancelled') return {status: 'cancelled'}
   const message =
@@ -72,4 +74,18 @@ export function jobOutcome(
       ? 'The extractor completed without an extraction.'
       : (update.diagnostics[0]?.message ?? 'Extraction failed.')
   return {status: 'failed', error: message}
+}
+
+/**
+ * The structural verification of the extraction shown live (the row of `after`), as `PresentedView`'s prop: a
+ * comparison's sides and a saved artifact aren't verified here.
+ */
+export function shownVerification(
+  showing: 'live' | 'artifact',
+  subject: ViewSubject | undefined,
+  rows: Record<string, RowState>,
+  after: string | undefined,
+): {verification?: Verification} {
+  const verification = showing === 'live' && subject?.mode === 'extraction' && after ? rows[after]?.verification : undefined
+  return verification ? {verification} : {}
 }

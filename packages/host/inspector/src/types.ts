@@ -5,6 +5,7 @@ import type {
   Extraction,
   ExtractionDocument,
   PresentationSettings,
+  Verification,
 } from '@githubnext/projections-schemas'
 import type {RendererManifest} from '@githubnext/projections-host'
 
@@ -140,8 +141,10 @@ export interface InspectorJob {
   diagnostics: Diagnostic[]
   extraction?: ExtractionDocument
   comparison?: ComparisonDocument
-  /** How the compared revisions define the projection differently (comparison jobs). */
+  /** How the compared revisions define the projection differently (comparison jobs), or why its rules weren't enforced. */
   notices?: string[]
+  /** What enforcing the projection's structural rules found in the extraction (extraction jobs with a rules file). */
+  verification?: Verification
 }
 /** The comparator a projection definition declares, as the local runner supplies it. */
 export type InspectorComparator = {kind: 'default'} | {kind: 'rules'; bytes: Uint8Array; digest: string}

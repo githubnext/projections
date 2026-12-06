@@ -412,3 +412,23 @@ test('choices are named for people: the ref, the commit subject and age, never a
   const withWorkingTree = [{ref: 'working-tree', kind: 'working-tree', commit, title: 'Working tree'}, ...revisions]
   assert.equal(choiceLabel('HEAD', document('commit'), withWorkingTree, now), 'HEAD · "Set up the workspaces" · 9 days ago')
 })
+
+test('a finished extraction job carries its verification to the row it presents, and a new one replaces it', async () => {
+  const {jobOutcome, shownVerification} = await import('../dist/ui/app/extraction-state.js')
+  const extraction = {format: 'projections.extraction', version: 0, projection: {id: 'p', title: 'P', renderer: 'graph'}, extraction: {}}
+  const verification = {format: 'projections.verification', version: 0, projection: 'p', results: []}
+  const responses = [
+    {id: 'job-1', status: 'completed', outputs: [], diagnostics: [], extraction, verification},
+    {id: 'job-2', status: 'completed', outputs: [], diagnostics: [], extraction, verification: {format: 'projections.rules'}},
+  ]
+  const client = createInspectorClient({transport: fetchTransport(async () => new Response(JSON.stringify(responses.shift())))})
+  const job = await client.job('job-1')
+  const row = {status: 'done', ...jobOutcome(job, {projection: 'p'}, undefined)}
+  assert.deepEqual(row.verification, verification)
+  assert.deepEqual(shownVerification('live', {mode: 'extraction'}, {working: row}, 'working'), {verification})
+  assert.deepEqual(shownVerification('live', {mode: 'comparison'}, {working: row}, 'working'), {})
+  assert.deepEqual(shownVerification('artifact', {mode: 'extraction'}, {working: row}, 'working'), {})
+  const next = {...row, ...jobOutcome({...job, verification: undefined}, {projection: 'p'}, undefined)}
+  assert.equal(next.verification, undefined)
+  await assert.rejects(client.job('job-2'), /response to GET \/api\/jobs\/:id is invalid at \/verification\/format/u)
+})

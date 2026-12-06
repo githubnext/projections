@@ -7,6 +7,7 @@ import {Explorer} from '../shell/explorer.js'
 import {useTheme} from '../shell/theme.js'
 import {projectionTrust} from './definitions.js'
 import {explorerSections} from './explorer-sections.js'
+import {shownVerification} from './extraction-state.js'
 import {InspectorBody} from './inspector-body.js'
 import {mentionsPath, shownCatalogFailure} from './page.js'
 import type {Marks} from './pairs.js'
@@ -454,6 +455,7 @@ export function InspectorApp({
         rendererNotice,
         onOpen,
         controllers,
+        ...shownVerification(showing, pair.subject, projectionRows, after),
         ...(api ? {running: running ?? null} : {}),
         ...(bare && toolbarStart !== undefined ? {toolbarStart} : {}),
         ...(bare && utilityArea ? {utilityArea} : {}),

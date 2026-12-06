@@ -1,4 +1,4 @@
-import type {Diagnostic, ExtractionDocument} from '@githubnext/projections-schemas'
+import type {Diagnostic, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
 import {formatRevisionLabel, revisionAge, type ExtractionChoice} from '@githubnext/projections-host'
 import type {InspectorResultIdentity} from '../control.js'
 import type {InspectorRevision} from '../types.js'
@@ -102,6 +102,8 @@ export interface RowState {
   ms?: number
   error?: string
   document?: ExtractionDocument
+  /** What enforcing the projection's structural rules found in `document`, when it has a rules file. */
+  verification?: Verification | undefined
   /** The definition revision it applied. */
   definition?: string
 }

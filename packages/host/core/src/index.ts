@@ -67,6 +67,19 @@ export {
   useSummaryFit,
 } from './summary.js'
 export {presenceFigures, presenceSentence, viewPresence} from './presence.js'
+export {
+  enforcementWords,
+  exceptedText,
+  resolveSummaryFilter,
+  rowViolations,
+  verificationAnnotations,
+  verificationSentence,
+  verificationStatus,
+  verificationView,
+  violationsFilter,
+  violationsText,
+} from './verification.js'
+export type {RuleViolation, UnjudgedRule, VerificationView} from './verification.js'
 export type {SummaryFigure, SummaryFilter, SummaryKind} from './summary.js'
 export {chooseFitPlan, fitWidth, toolbarHysteresis, useFitPlan} from './fit-plan.js'
 export type {FitChoice, FitHysteresis, FitPlanOptions} from './fit-plan.js'

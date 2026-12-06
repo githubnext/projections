@@ -43,3 +43,29 @@ export function placeAnnotations(
   })
   return {marks, byRow, unplaced}
 }
+
+type Mark = ReturnType<typeof placeAnnotations>['marks'][number]
+
+/**
+ * The embedder's markers with the host's own (a verification's), one per row: a row both mark keeps both counts and
+ * both labels, and the more urgent tone (`attention` over the others).
+ */
+export function mergeMarks(embedder: readonly Mark[], host: readonly Mark[]): Mark[] {
+  if (!host.length) return [...embedder]
+  const own = new Map(host.map(mark => [mark.id, mark]))
+  const merged = embedder.map((mark): Mark => {
+    const other = own.get(mark.id)
+    if (!other) return mark
+    own.delete(mark.id)
+    const count = mark.count === undefined && other.count === undefined ? undefined : (mark.count ?? 0) + (other.count ?? 0)
+    const labels = [mark.label, other.label].filter(label => label !== undefined)
+    const tone = mark.tone === 'attention' || other.tone === 'attention' ? 'attention' : (mark.tone ?? other.tone)
+    return {
+      id: mark.id,
+      ...(count === undefined ? {} : {count}),
+      ...(labels.length ? {label: labels.join(', ')} : {}),
+      ...(tone === undefined ? {} : {tone}),
+    }
+  })
+  return [...merged, ...own.values()]
+}

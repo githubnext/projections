@@ -279,27 +279,49 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
                 "\nThe renderer installs @githubnext/projections-sdk from this CLI's release, {}. If you can't download release assets, build it from a Git submodule instead; see projections help init.\n",
                 scaffold::release_tarball(env!("CARGO_PKG_VERSION"))
             )),
-            scaffold::PackageSource::Directory => (),
-            scaffold::PackageSource::Checkout { tarball, specifier } => {
+            scaffold::PackageSource::Directory { specifier, vendored } => {
+                if *vendored {
+                    text.push_str(&format!(
+                        "\nThe renderer installs @githubnext/projections-sdk from {specifier}, a copy of the tarball in {}, so it installs from any clone of this repository, such as in CI: commit it with the renderer.\n",
+                        scaffold::RENDERER_PACKAGES_VARIABLE
+                    ));
+                }
+            }
+            scaffold::PackageSource::Checkout {
+                tarball,
+                specifier,
+                vendored,
+            } => {
                 let checkout = tarball
                     .ancestors()
                     .nth(3)
                     .map_or_else(String::new, |path| path.display().to_string());
-                text.push_str(&format!(
-                    "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs @githubnext/projections-sdk from the tarball packed there ({specifier}), not from npm.\n"
-                ));
-                if !tarball.is_file() {
-                    text.push_str(&format!(
-                        "It isn't packed yet: run npm run tools -- install --only npm in {checkout} first.\n"
-                    ));
-                }
                 let package = report
                     .renderer
                     .as_ref()
                     .map_or_else(String::new, |package| root.join(package).display().to_string());
-                text.push_str(&format!(
-                    "To update it after a git pull there: npm run tools -- install --only npm --project {package}\n"
-                ));
+                if *vendored {
+                    let vendored = specifier.trim_start_matches("file:");
+                    text.push_str(&format!(
+                        "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs @githubnext/projections-sdk from a copy of the tarball packed there, {specifier}, not from npm. The copy installs from any clone of this repository, such as in CI: commit it with the renderer.\n"
+                    ));
+                    text.push_str(&format!(
+                        "To update it after a git pull there: run npm run tools -- install --only npm in {checkout}, copy {} over {vendored} in {package}, and run npm install ./{vendored} there\n",
+                        tarball.display()
+                    ));
+                } else {
+                    text.push_str(&format!(
+                        "\nThis projections executable is a development build from the source checkout {checkout}, so the renderer installs @githubnext/projections-sdk from the tarball packed there ({specifier}), not from npm.\n"
+                    ));
+                    if !tarball.is_file() {
+                        text.push_str(&format!(
+                            "It isn't packed yet: run npm run tools -- install --only npm in {checkout} first.\n"
+                        ));
+                    }
+                    text.push_str(&format!(
+                        "To update it after a git pull there: npm run tools -- install --only npm --project {package}\n"
+                    ));
+                }
             }
         }
     }

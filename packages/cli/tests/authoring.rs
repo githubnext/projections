@@ -264,6 +264,91 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
 }
 
 #[test]
+fn a_renderer_scaffolded_from_a_pack_directory_installs_from_any_clone() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let version = env!("CARGO_PKG_VERSION");
+    let file = format!("githubnext-projections-sdk-{version}.tgz");
+    let init = |id: &str, packages: &Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["init", id, "--extractor", "workspace-dependencies", "--renderer", "custom"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_RENDERER_PACKAGES", packages)
+            .output()
+            .unwrap();
+        succeed(output)
+    };
+    // A pack directory outside the repository, such as a cache: the renderer package holds a copy.
+    let packs = tempfile::tempdir().unwrap();
+    fs::write(packs.path().join(&file), b"packed").unwrap();
+    let report = init("flags", packs.path());
+    let specifier = format!("file:vendor/{file}");
+    assert!(
+        report.contains(&format!("installs @githubnext/projections-sdk from {specifier}")),
+        "{report}"
+    );
+    let manifest = read(root, ".github/projections/flags/renderer/package.json");
+    assert_eq!(manifest["dependencies"]["@githubnext/projections-sdk"], json!(specifier));
+    assert_eq!(manifest["overrides"]["@githubnext/projections-sdk"], json!(specifier));
+    let copy = format!(".github/projections/flags/renderer/vendor/{file}");
+    assert_eq!(fs::read(root.join(&copy)).unwrap(), b"packed");
+    // It's committed, even in a repository that ignores vendor/ or tarballs.
+    fs::write(root.join(".gitignore"), "vendor/\n*.tgz\n").unwrap();
+    let ignored = Command::new("git")
+        .args(["check-ignore", "-q", "--no-index", &copy])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .status()
+        .unwrap();
+    assert_eq!(ignored.code(), Some(1), "{copy} is ignored");
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    assert!(items.iter().all(|item| item["title"] != "Renderer package"), "{items:?}");
+
+    // One the repository holds is referred to where it is.
+    fs::create_dir_all(root.join("vendor/packs")).unwrap();
+    fs::write(root.join("vendor/packs").join(&file), b"packed").unwrap();
+    init("inner", &root.join("vendor/packs"));
+    let manifest = read(root, ".github/projections/inner/renderer/package.json");
+    assert_eq!(
+        manifest["dependencies"]["@githubnext/projections-sdk"],
+        json!(format!("file:../../../../vendor/packs/{file}"))
+    );
+    assert!(!root.join(".github/projections/inner/renderer/vendor").exists());
+
+    // doctor and check say a file: path only this machine has won't install elsewhere.
+    let path = ".github/projections/flags/renderer/package.json";
+    let mut manifest = read(root, path);
+    let absolute = format!("file:{}", packs.path().join(&file).display().to_string().replace('\\', "/"));
+    manifest["dependencies"]["@githubnext/projections-sdk"] = json!(absolute);
+    manifest["overrides"]["@githubnext/projections-sdk"] = json!(absolute);
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    let warning = items
+        .iter()
+        .find(|item| item["title"] == "Renderer package")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    assert_eq!(warning["status"], "warn");
+    assert!(
+        warning["message"].as_str().unwrap().contains("an absolute path on this machine"),
+        "{warning}"
+    );
+    let check: Value = serde_json::from_slice(&cli(root, &["check", "-p", "flags", "--no-render", "--json"]).stdout).unwrap();
+    let steps = check["projections"][0]["steps"].as_array().unwrap();
+    let warning = steps
+        .iter()
+        .find(|step| step["id"] == "renderer-package")
+        .unwrap_or_else(|| panic!("{steps:?}"));
+    assert!(
+        warning["message"].as_str().unwrap().contains("an absolute path on this machine"),
+        "{warning}"
+    );
+}
+
+#[test]
 fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     let repo = repository(Some("package.json"));
     let root = repo.path();

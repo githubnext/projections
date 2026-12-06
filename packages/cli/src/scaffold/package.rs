@@ -125,29 +125,58 @@ pub enum PackageSource {
     /// The tarball attached to this CLI's release.
     #[default]
     Release,
-    /// A tarball in the directory `PROJECTIONS_RENDERER_PACKAGES` names.
-    Directory,
+    /// A tarball in the directory `PROJECTIONS_RENDERER_PACKAGES` names;
+    /// `vendored` when it was outside the repository, so the renderer package
+    /// holds a copy.
+    Directory { specifier: String, vendored: bool },
     /// The tarball `npm run tools -- install` packs in this development build's
-    /// source checkout.
-    Checkout { tarball: PathBuf, specifier: String },
+    /// source checkout; `vendored` as for [`PackageSource::Directory`].
+    Checkout {
+        tarball: PathBuf,
+        specifier: String,
+        vendored: bool,
+    },
 }
+
+/// Where a renderer package keeps a copy of a local tarball that lies outside its repository, relative to it.
+pub const VENDOR_DIRECTORY: &str = "vendor";
 
 /// The custom renderer's `package.json`, installing `@githubnext/projections-sdk`
 /// from a local tarball when `PROJECTIONS_RENDERER_PACKAGES` names a directory
 /// holding it, else from a development build's source checkout (`package` is the
-/// renderer package's directory), else from this CLI's release (the template's
-/// dependency).
-pub(super) fn renderer_manifest(template: &str, checkout: Option<&Path>, package: &Path, report: &mut Report) -> Result<String> {
+/// renderer package's directory, in the repository `root`), else from this CLI's
+/// release (the template's dependency).
+///
+/// A local tarball is named by a path relative to the package, so the renderer
+/// installs from any clone of the repository. One outside the repository is
+/// copied into the package's `vendor/` first: the second value is the tarball
+/// to copy there.
+pub(super) fn renderer_manifest(
+    template: &str,
+    checkout: Option<&Path>,
+    root: &Path,
+    package: &Path,
+    report: &mut Report,
+) -> Result<(String, Option<PathBuf>)> {
     let Some(directory) = std::env::var_os(RENDERER_PACKAGES_VARIABLE) else {
         let Some(checkout) = checkout else {
-            return Ok(template.to_owned());
+            return Ok((template.to_owned(), None));
         };
         let tarball = checkout.join(CHECKOUT_TARBALL);
-        let specifier = file_specifier(package, &tarball);
+        // Not packed yet: nothing to copy, so it refers to the checkout until `npm run tools -- install` packs it.
+        let (specifier, vendor) = if tarball.is_file() {
+            local_tarball(root, package, &tarball)
+        } else {
+            (file_specifier(package, &tarball), None)
+        };
         let mut manifest: Value = serde_json::from_str(template)?;
         manifest["dependencies"][RENDERER_PACKAGE] = json!(specifier);
-        report.renderer_package = PackageSource::Checkout { tarball, specifier };
-        return crate::json_text::render(&manifest, Some(template), &[]);
+        report.renderer_package = PackageSource::Checkout {
+            tarball,
+            specifier,
+            vendored: vendor.is_some(),
+        };
+        return Ok((crate::json_text::render(&manifest, Some(template), &[])?, vendor));
     };
     let directory = projections_extractor_sdk::canonical(Path::new(&directory))
         .with_context(|| format!("{RENDERER_PACKAGES_VARIABLE} must name a directory holding an npm pack tarball"))?;
@@ -159,13 +188,87 @@ pub(super) fn renderer_manifest(template: &str, checkout: Option<&Path>, package
         "{} has no {file}; create it with npm pack --workspace packages/sdk",
         directory.display()
     );
-    let source = json!(format!("file:{}", tarball.to_string_lossy().replace('\\', "/")));
-    manifest["dependencies"][RENDERER_PACKAGE] = source.clone();
+    let (specifier, vendor) = local_tarball(root, package, &tarball);
+    manifest["dependencies"][RENDERER_PACKAGE] = json!(specifier);
     let mut overrides = Map::new();
-    overrides.insert(RENDERER_PACKAGE.to_owned(), source);
+    overrides.insert(RENDERER_PACKAGE.to_owned(), json!(specifier));
     manifest["overrides"] = Value::Object(overrides);
-    report.renderer_package = PackageSource::Directory;
-    crate::json_text::render(&manifest, Some(template), &["dependencies", "overrides"])
+    report.renderer_package = PackageSource::Directory {
+        specifier,
+        vendored: vendor.is_some(),
+    };
+    Ok((
+        crate::json_text::render(&manifest, Some(template), &["dependencies", "overrides"])?,
+        vendor,
+    ))
+}
+
+/// The `file:` specifier for a local `tarball` from the renderer `package` in the repository `root`: relative to it
+/// when the repository holds the tarball, else `vendor/<file>` with the tarball to copy there.
+fn local_tarball(root: &Path, package: &Path, tarball: &Path) -> (String, Option<PathBuf>) {
+    let inside = |path: &Path, directory: &Path| without_verbatim_prefix(path).starts_with(without_verbatim_prefix(directory));
+    let canonical = projections_extractor_sdk::canonical(tarball).unwrap_or_else(|_| tarball.to_path_buf());
+    if inside(&canonical, root) {
+        return (file_specifier(package, &canonical), None);
+    }
+    let file = tarball
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    (format!("file:{VENDOR_DIRECTORY}/{file}"), Some(canonical))
+}
+
+/// Why the renderer package in `package`, in the repository `root` (shown as
+/// `shown`), won't install `@githubnext/projections-sdk` on another machine: it
+/// depends on it by a `file:` path that is absolute or leads out of the
+/// repository, such as into a CLI checkout or cache. `None` otherwise.
+pub fn machine_specific_dependency(package: &Path, root: &Path, shown: &str) -> Option<String> {
+    let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    let specifier = ["dependencies", "devDependencies", "overrides"]
+        .iter()
+        .filter_map(|field| manifest[field][RENDERER_PACKAGE].as_str())
+        .find(|specifier| specifier.starts_with("file:"))?;
+    let path = specifier.trim_start_matches("file:");
+    let drive = path.as_bytes().get(1) == Some(&b':') && path.as_bytes()[0].is_ascii_alphabetic();
+    let place = if path.starts_with(['/', '\\']) || drive {
+        "an absolute path on this machine"
+    } else if !lexical(&package.join(path)).starts_with(lexical(root)) {
+        "a path outside the repository"
+    } else {
+        return None;
+    };
+    let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    Some(format!(
+        "{shown} depends on {RENDERER_PACKAGE} at {specifier}, {place}, so it won't install from another clone, such as in CI: copy the tarball into {shown}/{VENDOR_DIRECTORY}/ and run npm install ./{VENDOR_DIRECTORY}/{file} there, or depend on a release's tarball (projections help init)"
+    ))
+}
+
+/// What needs fixing in the renderer package in `package`, in the repository
+/// `root` (shown as `shown`): a machine-specific dependency
+/// ([`machine_specific_dependency`]) and a version that isn't this CLI's
+/// ([`version_mismatch`]), as one message. `None` when neither.
+pub fn renderer_package_problems(package: &Path, root: &Path, shown: &str) -> Option<String> {
+    let messages: Vec<String> = [machine_specific_dependency(package, root, shown), version_mismatch(package, shown)]
+        .into_iter()
+        .flatten()
+        .collect();
+    (!messages.is_empty()).then(|| messages.join(". "))
+}
+
+/// `path` with `.` and `..` resolved by name, without reading the filesystem: a `file:` path may name a tarball this
+/// machine doesn't have.
+fn lexical(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut resolved = PathBuf::new();
+    for part in without_verbatim_prefix(path).components() {
+        match part {
+            Component::CurDir => (),
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            other => resolved.push(other),
+        }
+    }
+    resolved
 }
 
 /// The `@githubnext/projections-sdk` version the renderer package in `package`

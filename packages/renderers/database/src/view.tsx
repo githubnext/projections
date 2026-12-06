@@ -18,7 +18,7 @@ import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
 import {DatabaseTags, tagLimit} from './tags.js'
-import {changesStart, tablesStart} from './diff-start.js'
+import {changesStart, focusStart, tablesStart} from './diff-start.js'
 import {Link, LinkHead} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
@@ -148,12 +148,15 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
       bounds: {x: 0, y: 0, width, height: natural ?? frame.height},
     }
   })
+  // The host's `--entity` (a folded item's on its fold, `useMassFolds`) opens on that item.
+  const focus = props.focusRequest?.id
   const start = useMemo(
     (): ScrollStart => place =>
+      (focus === undefined ? undefined : focusStart(view.current, content.current, focus, place)) ??
       (diff ? changesStart(view.current, content.current, place.scale) : undefined) ??
       tablesStart(view.current, opening.current.tables, opening.current.bounds)(place),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each comparison (tagSource) starts afresh
-    [diff, tagSource],
+    [diff, tagSource, focus],
   )
   const {zoom, scale} = useStageZoom(view, props.onAction, fit, {floor, start})
   // A content-sized host gets the schema's own height; zoomed in, the height it is drawn at, up to the room the host

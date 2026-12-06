@@ -41,11 +41,23 @@ test('14 tables removed together fold into one card that presents them to the ho
     await button.click()
     await expect(program).toHaveCount(0)
   }
-  // `--entity` on a folded table opens on its card.
+  // `--entity` on a folded table opens on its card, in the renderer's view. A fixed frame: a content-sized one is as tall
+  // as the schema, and scrolling the host's page to it is the host's.
+  await page.setViewportSize({width: 390, height: 320})
   const focused = await openStage(page, harnessInspector(), {
     scenario: 'database/prisma-partners',
     progress: 0,
+    width: 390,
+    height: 320,
     focus: {id: 'table:/Program'},
   })
-  await expect(focused.frame.locator(`.database-table[data-entity-id="${fold}"]`)).toBeInViewport()
+  await focused.measure('settle')
+  const shown = await focused.frame.locator('.database-view').evaluate((view, id) => {
+    const area = view.getBoundingClientRect()
+    const card = view.querySelector(`.database-table[data-entity-id="${CSS.escape(id)}"]`)?.getBoundingClientRect()
+    if (!card) return false
+    const [x, y] = [card.left + card.width / 2, card.top + card.height / 2]
+    return x >= area.left && x <= area.right && y >= area.top && y <= area.bottom
+  }, fold)
+  expect(shown, 'the fold is in the opening view').toBe(true)
 })

@@ -68,8 +68,8 @@ The schema, with its keys and indexes, opens fitted to the frame (scaled down to
 fit both dimensions) and centred, unless that draws its text below the kit's 8
 px opening floor: then it opens at the floor on its top row of tables (the kit's
 `contentStart`, so a stack's gutter of link lanes can't fill the view), a diff
-on its first change, and scrolls. Zoom in enlarges it and Fit to view returns to
-all of it.
+on its first change, an item the host focuses (`--entity`) centred, and scrolls.
+Zoom in enlarges it and Fit to view returns to all of it.
 
 ## Comparisons
 

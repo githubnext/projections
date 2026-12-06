@@ -101,8 +101,11 @@ In **Diff** mode:
   added pill when it is too long for one line. Card-level changes like engine,
   strict mode, and lock state follow the same pattern.
 - **Cards and groups** are filled and bordered in their change color and labeled
-  in words (`Modified`, `Added`). In the matrix view, added or removed
-  capabilities show their sign in color, and each row states its change.
+  in words (`Modified`, `Added`). Change colours never nest: a card or group
+  that shows changes inside it (added and removed pills, old and new values)
+  stays neutral, and only those changes and its status words are coloured. In
+  the matrix view, added or removed capabilities show their sign in color, and
+  each row states its change.
 - **Scope directions** appear when paired with the
   [`agentic-workflows` comparator](../../../packages/comparators/agentic-workflows/README.md).
   Any section that expands the agent's reach is marked **Widened** with a

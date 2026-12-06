@@ -112,10 +112,13 @@ same form the controls choose:
 - Bars: every language of either revision keeps one row, ordered as in the
   transition. Each shows the Before count struck through, the After count and
   the signed change in fixed columns, and its status in words. The row is marked
-  with the kit's `pk-region` in its change's hue: added green, removed red (with
-  its name struck through, in place), modified amber. Inside the bar, the lines
-  gained are hatched and edged in the added hue, and the lines lost are a dashed
-  ghost in the removed hue where the Before bar ended.
+  with the kit's `pk-region` in its change. When its bar holds a gained or lost
+  segment, by the kit's nesting rule it stays neutral (a removed language's name
+  struck through, in place) while its status word keeps its change's hue; a
+  modified row whose count didn't change holds no coloured segment and keeps its
+  change's fill and edge. Inside the bar, the lines gained are hatched and edged
+  in the added hue, and the lines lost are a dashed ghost in the removed hue
+  where the Before bar ended.
 - Share: paired rings, After outside and Before inside, so a removed language
   keeps its slice in the inner ring and an added one has only an outer slice
   (each edged in its change's hue). Every slice is at least a sliver wide, so a

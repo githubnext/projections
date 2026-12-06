@@ -37,7 +37,13 @@ function identifierPage() {
   return page
 }
 
-const names = ['--subscription', '--accept-cascading-deletion-of-private-forks', '--OrderFulfillmentCoordinatorService', 'implementation']
+const names = [
+  '--subscription',
+  '--accept-cascading-deletion-of-private-forks',
+  '--OrderFulfillmentCoordinatorService',
+  'implementation',
+  'Www-Authenticate',
+]
 
 for (const width of [140, 160, 240]) {
   test(`flag names in a ${width}px card show every segment, on lines that never overlap`, async ({page: target}) => {

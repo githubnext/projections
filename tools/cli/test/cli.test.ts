@@ -34,6 +34,18 @@ async function run(argv: string[]): Promise<{output: string; exit: number}> {
   return {output, exit}
 }
 
+/** Runs `work` with standard output reporting a terminal, as incur reads it to choose output for people. */
+async function asTerminal<T>(work: () => Promise<T>): Promise<T> {
+  const own = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY')
+  Object.defineProperty(process.stdout, 'isTTY', {value: true, configurable: true})
+  try {
+    return await work()
+  } finally {
+    if (own) Object.defineProperty(process.stdout, 'isTTY', own)
+    else Reflect.deleteProperty(process.stdout, 'isTTY')
+  }
+}
+
 // What a command prints with --json: its report, or the envelope of the error that stopped it.
 type Report<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>
 interface Failure {
@@ -114,9 +126,10 @@ test('install --project stops at a renderer still on the former SDK name, before
     // The one-line fix and the import rewrite reach the person, in JSON and in text.
     assert.match(json.hint ?? '', /npm pkg delete "?dependencies\.@githubnext\/projections"? --prefix /u)
     assert.match(json.hint ?? '', /replace @githubnext\/projections\/ with @githubnext\/projections-sdk\//u)
-    const text = await run(['install', '--only', 'npm', '--project', renderer])
+    // incur writes for people only to a terminal: without one (CI), it writes TOON.
+    const text = await asTerminal(() => run(['install', '--only', 'npm', '--project', renderer]))
     assert.equal(text.exit, exitCodes.usage)
-    assert.match(text.output, /npm pkg delete/u)
+    assert.match(text.output, /^Hint: Remove the former dependency with npm pkg delete .*--prefix /mu)
     assert.equal(readFileSync(join(renderer, 'package.json'), 'utf8'), manifest)
   } finally {
     rmSync(renderer, {recursive: true, force: true})

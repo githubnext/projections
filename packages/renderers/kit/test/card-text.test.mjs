@@ -244,10 +244,8 @@ test("a kind line's note marks as context only the renderer's note about the vie
   const long = {...kind, text: 'Package'.repeat(20)}
   const own = diffCardText({after: {...inferred, confidence: undefined}, kind: long}).lines.findLast(line => line.className === 'node-kind')
   assert.deepEqual(own.spans, [{text: '+3 dependents', tone: 'note', context: true}])
-  assert.deepEqual(notes(diffCardText({after: inferred, kind: long})).at(-1), [
-    ['+3 dependents · ', true],
-    ['Inferred', false],
-  ])
+  // With Inferred, which fits beside the kind as it would without the count, the count alone goes below.
+  assert.deepEqual(notes(diffCardText({after: inferred, kind: long})).slice(-2), [[[' · Inferred', false]], [['+3 dependents', true]]])
   // What isn't context reads as the same card's note without the count, in either layout.
   const kept = card =>
     notes(card).map(line =>
@@ -263,4 +261,29 @@ test("a kind line's note marks as context only the renderer's note about the vie
     kept(diffCardText({after: inferred, kind, width: 400})),
     kept(diffCardText({after: inferred, kind: {text: kind.text}, width: 400})),
   )
+})
+
+test("a kind line's count about the view moves nothing else on the card, at any width", () => {
+  // `Inferred` and the detail sit where they would without the count: the count follows them where it fits, else takes
+  // a line of its own, so a count that comes and goes between views changes nothing but itself.
+  const inferred = {id: 'p', kind: 'package', label: 'react', confidence: 'inferred', data: {version: '18.2.0'}}
+  const kept = card =>
+    card.lines
+      .filter(line => line.className === 'node-kind' || line.className === 'node-detail')
+      .map(line => ({
+        y: line.y,
+        text: line.spans
+          .filter(span => !span.context)
+          .map(span => span.text)
+          .join(''),
+      }))
+      .filter(line => line.text)
+  const detail = item => item.data?.version
+  for (const width of [160, 184, 200, 216, 232, 248, 280, 320, 400]) {
+    for (const extra of [{}, {detail}]) {
+      const counted = diffCardText({after: inferred, kind: {text: 'Package', note: '+3 dependents', context: true}, width, ...extra})
+      const plain = diffCardText({after: inferred, kind: {text: 'Package'}, width, ...extra})
+      assert.deepEqual(kept(counted), kept(plain), `width ${width}${extra.detail ? ', with a detail' : ''}`)
+    }
+  }
 })

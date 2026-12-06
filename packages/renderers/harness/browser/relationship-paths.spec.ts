@@ -119,13 +119,13 @@ const links = (relationships: readonly Relationship[]): Link[] => relationships.
  * relationship one route between each revision's cards.
  */
 function rowLinks(before: Extraction, after: Extraction, comparison: Comparison, sides: readonly ('before' | 'after')[]): Link[] {
-  const presented = presentComparison(before, after, comparison)
+  const rows = presentComparison(before, after, comparison)
   const entityRow = {before: new Map<string, string>(), after: new Map<string, string>()}
-  for (const row of presented.entities) {
+  for (const row of rows.entities) {
     if (row.before) entityRow.before.set(row.before.id, row.id)
     if (row.after) entityRow.after.set(row.after.id, row.id)
   }
-  return presented.relationships.flatMap(row =>
+  return rows.relationships.flatMap(row =>
     sides.flatMap(side => {
       const item = row[side]
       const from = item && entityRow[side].get(item.from),

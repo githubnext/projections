@@ -72,8 +72,10 @@ request body or response, with `$ref`, it reads as its name, so a change to it
 shows once, on its own row.
 
 After a row's signature come its attributes: an operation's `security` (the
-requirements it is under, alternatives joined with `|`), the `x-` extensions the
-`extensions` input keeps (each a name or a prefix ending in `*`, such as
+requirements it is under, alternatives joined with `|`), each header its
+responses declare (`500 header X-Correlation-Id` reading `required string`; a
+shared response lists its own headers), the `x-` extensions the `extensions`
+input keeps (each a name or a prefix ending in `*`, such as
 `["x-permission", "x-acme-*"]`), and, muted so they never outweigh the row, its
 types' `format` and `pattern`. A changed attribute marks its change in place, as
 a signature does.
@@ -97,9 +99,9 @@ their properties, then security schemes.
 - **Added or removed operations**, schemas, properties and security schemes.
 - **Modified operations**: a parameter added, removed, renamed or retyped, a
   constraint or default changed, a request body or response changed, an
-  operation deprecated or put under different security, a kept extension
-  changed. Changed parts of the signature and attributes are struck through and
-  underlined in place.
+  operation deprecated or put under different security, a response header added,
+  removed, retyped or made required, a kept extension changed. Changed parts of
+  the signature and attributes are struck through and underlined in place.
 - **Modified shared parameters, request bodies and responses**, once each,
   rather than on every operation that uses them.
 - **Modified schemas and properties**: a property retyped or made required, a
@@ -139,8 +141,8 @@ The summary bar shows the total count and changes (`25 declarations +4 −1 ~3`)
 - Summaries, descriptions, examples and `x-` extensions (other than those the
   `extensions` input names) aren't extracted, so documentation-only edits show
   no change.
-- Servers, callbacks, links, response headers and parameter serialization
-  (`style`, `explode`) aren't described.
+- Servers, callbacks, links and parameter serialization (`style`, `explode`)
+  aren't described, nor are response headers' descriptions, as documentation.
 - Changes aren't classified as breaking or compatible: the
   [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
   comparator has no rules for HTTP APIs.

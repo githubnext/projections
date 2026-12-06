@@ -75,12 +75,14 @@ defmodule StorefrontWeb.Router do
 
   get @health_path, StorefrontWeb.HealthController, :show
 
-  if Application.compile_env(:storefront, :dev_routes) do
-    scope "/dev" do
-      pipe_through :browser
+  scope "/dev" do
+    pipe_through :browser
 
+    forward "/mailbox", Plug.Swoosh.MailboxPreview
+
+    if Application.compile_env(:storefront, :dev_routes) do
       live_dashboard "/dashboard", metrics: StorefrontWeb.Telemetry
-      forward "/mailbox", Plug.Swoosh.MailboxPreview
+      get "/flags", StorefrontWeb.FlagController, :index
     end
   end
 end

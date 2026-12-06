@@ -108,6 +108,7 @@ fn expands_scopes_resources_and_nesting_as_phoenix_does() {
         "PUT /webhooks/inventory/:sku InventoryController :update",
         "PATCH /webhooks/shipments/:id StorefrontWeb.Webhooks.ShipmentController :update",
         "ANY /dev/mailbox Plug.Swoosh.MailboxPreview -",
+        "GET /dev/flags StorefrontWeb.FlagController :index",
     ];
     assert_eq!(table, expected);
 }
@@ -139,7 +140,11 @@ fn routes_record_their_pipelines_live_sessions_names_hosts_and_conditions() {
     );
     assert_eq!(
         signature("ANY", "/dev/mailbox"),
-        "forward Plug.Swoosh.MailboxPreview pipe_through [:browser] if Application.compile_env(:storefront, :dev_routes)"
+        "forward Plug.Swoosh.MailboxPreview pipe_through [:browser]"
+    );
+    assert_eq!(
+        signature("GET", "/dev/flags"),
+        "StorefrontWeb.FlagController :index pipe_through [:browser] if Application.compile_env(:storefront, :dev_routes)"
     );
     let gift_cards: Vec<&Route> = routes.iter().filter(|r| r.path == "/admin/gift_cards" && r.verb == "GET").collect();
     assert_eq!(gift_cards[0].conditions, ["within within_feature :gift_cards"]);

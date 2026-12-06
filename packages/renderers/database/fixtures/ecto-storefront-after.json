@@ -138,9 +138,12 @@
         "association": "address",
         "default": null,
         "hasDefault": false,
+        "options": {
+          "embeds": "Storefront.Accounts.Address"
+        },
         "primaryKey": false,
         "table": "table:/customers",
-        "type": "embeds_one Storefront.Accounts.Address"
+        "type": "embeds_one Address"
       },
       "evidence": [
         {
@@ -439,9 +442,12 @@
         "association": "adjustments",
         "default": null,
         "hasDefault": false,
+        "options": {
+          "embeds": "Storefront.Orders.Order.Adjustment"
+        },
         "primaryKey": false,
         "table": "table:/orders",
-        "type": "embeds_many Storefront.Orders.Order.Adjustment"
+        "type": "embeds_many Adjustment"
       },
       "evidence": [
         {
@@ -1323,7 +1329,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": null,
         "embedded": true,
         "module": "Storefront.Accounts.Address"
@@ -1344,7 +1349,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": null,
         "embedded": true,
         "module": "Storefront.Orders.Order.Adjustment"
@@ -1365,10 +1369,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [
-          "has_many :orders, Order",
-          "many_to_many :segments, Segment, join_through: \"customers_segments\", on_replace: :delete"
-        ],
         "database": null,
         "module": "Storefront.Accounts.Customer",
         "name": "customers"
@@ -1389,7 +1389,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": null,
         "module": "Storefront.Orders.LineItem",
         "name": "line_items"
@@ -1410,9 +1409,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [
-          "has_many :line_items, LineItem"
-        ],
         "database": null,
         "module": "Storefront.Orders.Order",
         "name": "orders"
@@ -1433,7 +1429,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": null,
         "module": "Storefront.Catalog.Product",
         "name": "products"
@@ -1454,9 +1449,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [
-          "many_to_many :customers, Storefront.Accounts.Customer, join_through: \"customers_segments\""
-        ],
         "database": null,
         "module": "Storefront.Marketing.Segment",
         "name": "segments"
@@ -1477,7 +1469,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": "analytics",
         "module": "Storefront.Analytics.Event",
         "name": "events"
@@ -1505,7 +1496,7 @@
       "belongs_to is drawn as a foreign key whether or not a migration enforces it; has_one and has_many add one on the related schema's column when that schema has no belongs_to for it.",
       "Indexes, unique indexes and check constraints come from the migrations' change and up functions, applied in order; those created with execute, conditionally or in loops, and those on tables no schema maps, are left out.",
       "@primary_key, @foreign_key_type, @timestamps_opts, @schema_prefix and aliases are read where the module sets them, or where a used module's __using__ (or a module it uses) sets them literally.",
-      "Embedded schemas are drawn as cards of their own, linked from the schemas that embed them."
+      "Embedded schemas are drawn as cards of their own; the columns that embed them name their module in their type."
     ],
     "migrations": 5,
     "skipped": [
@@ -1515,7 +1506,7 @@
         "source": "priv/repo/migrations/20250102090000_create_customers.exs"
       },
       {
-        "line": 24,
+        "line": 23,
         "reason": "unique customers_segments_customer_id_segment_id_index is on customers_segments, which no schema maps",
         "source": "priv/repo/migrations/20250210090000_order_status_and_segments.exs"
       }
@@ -2912,46 +2903,6 @@
       "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253A%252Fcustomers/table%3A%2Fcustomers/",
       "kind": "references",
       "to": "table:/customers"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "association": "address",
-        "embed": "embeds_one"
-      },
-      "evidence": [
-        {
-          "kind": "ecto-schema",
-          "location": {
-            "line": 17
-          },
-          "source": "lib/storefront/accounts/customer.ex"
-        }
-      ],
-      "from": "table:/customers",
-      "id": "relation:table%3A%2Fcustomers/embedded%3AStorefront.Accounts.Address/address",
-      "kind": "relation",
-      "to": "embedded:Storefront.Accounts.Address"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "association": "adjustments",
-        "embed": "embeds_many"
-      },
-      "evidence": [
-        {
-          "kind": "ecto-schema",
-          "location": {
-            "line": 16
-          },
-          "source": "lib/storefront/orders/order.ex"
-        }
-      ],
-      "from": "table:/orders",
-      "id": "relation:table%3A%2Forders/embedded%3AStorefront.Orders.Order.Adjustment/adjustments",
-      "kind": "relation",
-      "to": "embedded:Storefront.Orders.Order.Adjustment"
     }
   ],
   "schema": "database/v0"

@@ -153,16 +153,18 @@ impl Reader<'_> {
                             _ => target,
                         };
                         association.target = target.clone();
+                        let written = positional.get(1).map(|e| e.text.as_str());
                         let source = option(&pairs, "source").and_then(name_of);
                         schema.columns.push(Column {
                             field: source.as_ref().map(|_| name.to_owned()),
                             name: source.unwrap_or_else(|| name.to_owned()),
-                            r#type: format!("{macro_name} {}", target.unwrap_or_else(|| "?".into())),
+                            // The type as written (`embeds_one Address`); the module it resolves to is an option.
+                            r#type: format!("{macro_name} {}", written.unwrap_or("?")),
                             primary_key: false,
                             default: None,
                             values: None,
                             association: Some(name.to_owned()),
-                            options: vec![],
+                            options: target.map(|target| vec![("embeds".to_owned(), target)]).unwrap_or_default(),
                             conditions: conditions.to_vec(),
                             line: statement.line,
                         });

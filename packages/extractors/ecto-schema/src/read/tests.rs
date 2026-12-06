@@ -50,7 +50,7 @@ end
             ("id", ":id"),
             ("category_id", ":id"),
             ("owner_uuid", ":binary_id"),
-            ("price", "embeds_one Shop.Catalog.Product.Price"),
+            ("price", "embeds_one Price"),
             ("name", ":string"),
         ]
     );

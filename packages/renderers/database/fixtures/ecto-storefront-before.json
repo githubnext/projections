@@ -94,9 +94,12 @@
         "association": "address",
         "default": null,
         "hasDefault": false,
+        "options": {
+          "embeds": "Storefront.Accounts.Address"
+        },
         "primaryKey": false,
         "table": "table:/customers",
-        "type": "embeds_one Storefront.Accounts.Address"
+        "type": "embeds_one Address"
       },
       "evidence": [
         {
@@ -691,29 +694,6 @@
       "confidence": "authoritative",
       "data": {
         "columns": [
-          "phone"
-        ],
-        "databaseName": "customers_phone_index",
-        "table": "table:/customers",
-        "type": "index"
-      },
-      "evidence": [
-        {
-          "kind": "ecto-schema",
-          "location": {
-            "line": 16
-          },
-          "source": "priv/repo/migrations/20250102090000_create_customers.exs"
-        }
-      ],
-      "id": "constraint:table%3A%2Fcustomers/index/customers_phone_index",
-      "kind": "constraint",
-      "label": "customers_phone_index"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "columns": [
           "id"
         ],
         "table": "table:/customers",
@@ -1024,7 +1004,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": null,
         "embedded": true,
         "module": "Storefront.Accounts.Address"
@@ -1045,9 +1024,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [
-          "has_many :orders, Order"
-        ],
         "database": null,
         "module": "Storefront.Accounts.Customer",
         "name": "customers"
@@ -1068,7 +1044,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": null,
         "module": "Storefront.Orders.LineItem",
         "name": "line_items"
@@ -1089,9 +1064,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [
-          "has_many :line_items, LineItem"
-        ],
         "database": null,
         "module": "Storefront.Orders.Order",
         "name": "orders"
@@ -1112,7 +1084,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "associations": [],
         "database": null,
         "module": "Storefront.Catalog.Product",
         "name": "products"
@@ -1140,7 +1111,7 @@
       "belongs_to is drawn as a foreign key whether or not a migration enforces it; has_one and has_many add one on the related schema's column when that schema has no belongs_to for it.",
       "Indexes, unique indexes and check constraints come from the migrations' change and up functions, applied in order; those created with execute, conditionally or in loops, and those on tables no schema maps, are left out.",
       "@primary_key, @foreign_key_type, @timestamps_opts, @schema_prefix and aliases are read where the module sets them, or where a used module's __using__ (or a module it uses) sets them literally.",
-      "Embedded schemas are drawn as cards of their own, linked from the schemas that embed them."
+      "Embedded schemas are drawn as cards of their own; the columns that embed them name their module in their type."
     ],
     "migrations": 3,
     "skipped": [
@@ -1161,23 +1132,6 @@
   "presence": "present",
   "protocolVersion": 0,
   "relationships": [
-    {
-      "confidence": "authoritative",
-      "data": {},
-      "evidence": [
-        {
-          "kind": "ecto-schema",
-          "location": {
-            "line": 16
-          },
-          "source": "priv/repo/migrations/20250102090000_create_customers.exs"
-        }
-      ],
-      "from": "constraint:table%3A%2Fcustomers/index/customers_phone_index",
-      "id": "constrains:constraint%3Atable%253A%252Fcustomers%2Findex%2Fcustomers_phone_index/column%3Atable%253A%252Fcustomers%2Fphone/",
-      "kind": "constrains",
-      "to": "column:table%3A%2Fcustomers/phone"
-    },
     {
       "confidence": "authoritative",
       "data": {},
@@ -1619,23 +1573,6 @@
       "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fupdated_at/",
       "kind": "contains",
       "to": "column:table%3A%2Fcustomers/updated_at"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {},
-      "evidence": [
-        {
-          "kind": "ecto-schema",
-          "location": {
-            "line": 16
-          },
-          "source": "priv/repo/migrations/20250102090000_create_customers.exs"
-        }
-      ],
-      "from": "table:/customers",
-      "id": "contains:table%3A%2Fcustomers/constraint%3Atable%253A%252Fcustomers%2Findex%2Fcustomers_phone_index/",
-      "kind": "contains",
-      "to": "constraint:table%3A%2Fcustomers/index/customers_phone_index"
     },
     {
       "confidence": "authoritative",
@@ -2248,26 +2185,6 @@
       "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253A%252Fcustomers/table%3A%2Fcustomers/",
       "kind": "references",
       "to": "table:/customers"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "association": "address",
-        "embed": "embeds_one"
-      },
-      "evidence": [
-        {
-          "kind": "ecto-schema",
-          "location": {
-            "line": 17
-          },
-          "source": "lib/storefront/accounts/customer.ex"
-        }
-      ],
-      "from": "table:/customers",
-      "id": "relation:table%3A%2Fcustomers/embedded%3AStorefront.Accounts.Address/address",
-      "kind": "relation",
-      "to": "embedded:Storefront.Accounts.Address"
     }
   ],
   "schema": "database/v0"

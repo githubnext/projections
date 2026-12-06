@@ -4,9 +4,7 @@
       "confidence": "authoritative",
       "data": {
         "action": null,
-        "conditions": [
-          "if Application.compile_env(:storefront, :dev_routes)"
-        ],
+        "conditions": [],
         "hosts": [],
         "liveSession": null,
         "module": "Plug.Swoosh.MailboxPreview",
@@ -17,7 +15,7 @@
           "browser"
         ],
         "router": "StorefrontWeb.Router",
-        "signature": "forward Plug.Swoosh.MailboxPreview pipe_through [:browser] if Application.compile_env(:storefront, :dev_routes)",
+        "signature": "forward Plug.Swoosh.MailboxPreview pipe_through [:browser]",
         "target": "forward",
         "verbs": [
           "ANY"
@@ -27,7 +25,7 @@
         {
           "kind": "phoenix-routes",
           "location": {
-            "line": 83
+            "line": 81
           },
           "source": "lib/storefront_web/router.ex"
         }
@@ -1317,6 +1315,42 @@
       "confidence": "authoritative",
       "data": {
         "action": ":index",
+        "conditions": [
+          "if Application.compile_env(:storefront, :dev_routes)"
+        ],
+        "hosts": [],
+        "liveSession": null,
+        "module": "StorefrontWeb.FlagController",
+        "name": null,
+        "options": [],
+        "path": "/dev/flags",
+        "pipelines": [
+          "browser"
+        ],
+        "router": "StorefrontWeb.Router",
+        "signature": "StorefrontWeb.FlagController :index pipe_through [:browser] if Application.compile_env(:storefront, :dev_routes)",
+        "target": "controller",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "phoenix-routes",
+          "location": {
+            "line": 85
+          },
+          "source": "lib/storefront_web/router.ex"
+        }
+      ],
+      "id": "route:/dev/flags GET",
+      "kind": "route",
+      "label": "GET /dev/flags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": ":index",
         "conditions": [],
         "hosts": [],
         "liveSession": null,
@@ -1452,7 +1486,7 @@
         {
           "kind": "phoenix-routes",
           "location": {
-            "line": 82
+            "line": 84
           },
           "source": "lib/storefront_web/router.ex"
         }

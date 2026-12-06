@@ -9,7 +9,6 @@ defmodule Storefront.Repo.Migrations.OrderStatusAndSegments do
     end
 
     create index(:orders, [:status], where: "status <> 'cart'")
-    drop index(:customers, [:phone])
 
     create table(:segments, primary_key: false) do
       add :id, :binary_id, primary_key: true

@@ -46,9 +46,8 @@ database, and no trust.
   `belongs_to` (its key column, with `foreign_key:`, `type:`, `references:`,
   `source:`, `primary_key:` and `define_field: false`), and `embeds_one` and
   `embeds_many` (a column, and an inline schema when given a block).
-- `has_one`, `has_many` and `many_to_many` are listed in the table's
-  `data.associations`; a `has_one` or `has_many` adds a foreign key on the
-  related schema's column when that schema has no `belongs_to` for it, and a
+- `has_one` and `has_many` change no table of their own: one adds a foreign key
+  on the related schema's column when that schema has no `belongs_to` for it. A
   `many_to_many` is a `many-to-many` relationship between the two tables.
 - Association targets resolve through `alias` directives (`alias A.{B, C}` and
   `as:` included), those a used module's `__using__` adds (following the modules
@@ -72,8 +71,7 @@ table has, in the index's `prefix:`.
   `table:analytics/events`); when two modules map one table, the later one is
   `table:/customers/<Module>`, both labeled with their module. An embedded
   schema is `embedded:<Module>`, labeled `<Module> (embedded)`. Data: `module`,
-  `database` (the prefix), `name` or `embedded`, `associations`, and `unread`
-  when there is any.
+  `database` (the prefix), `name` or `embedded`, and `unread` when there is any.
 - `column`: `column:<table>/<column>`. Data: `table`, `type` (the Ecto type as
   written), `primaryKey`, `hasDefault`, `default`, and `field` (when the column
   is a field's `source:`), `values`, `association`, `conditions` and `options`
@@ -84,8 +82,9 @@ table has, in the index's `prefix:`.
   check's `expression`), contained by its table and constraining its columns.
 - Relationships: `contains`, `constrains`, `references` (a foreign key to its
   table), `foreign-key` (column to column), `many-to-many` (table to table, with
-  `association` and `joinThrough`) and `relation` (a table to the schema it
-  embeds).
+  `association` and `joinThrough`). An embed is its column, typed
+  `embeds_one Address` as written, with the module it resolves to in
+  `data.options.embeds` and no relationship.
 
 Metadata records the schema files read, the number of migrations, what was
 skipped (migration statements not read, indexes on tables no schema maps, files

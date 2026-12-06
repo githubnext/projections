@@ -13,6 +13,5 @@ defmodule Storefront.Repo.Migrations.CreateCustomers do
     end
 
     create unique_index(:customers, [:email])
-    create index(:customers, [:phone])
   end
 end

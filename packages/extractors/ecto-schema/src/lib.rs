@@ -53,7 +53,7 @@ const LIMITATIONS: [&str; 6] = [
     "belongs_to is drawn as a foreign key whether or not a migration enforces it; has_one and has_many add one on the related schema's column when that schema has no belongs_to for it.",
     "Indexes, unique indexes and check constraints come from the migrations' change and up functions, applied in order; those created with execute, conditionally or in loops, and those on tables no schema maps, are left out.",
     "@primary_key, @foreign_key_type, @timestamps_opts, @schema_prefix and aliases are read where the module sets them, or where a used module's __using__ (or a module it uses) sets them literally.",
-    "Embedded schemas are drawn as cards of their own, linked from the schemas that embed them.",
+    "Embedded schemas are drawn as cards of their own; the columns that embed them name their module in their type.",
 ];
 
 /// Directories whose sources describe other applications: tests, fixtures, dependencies and build output.

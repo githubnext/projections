@@ -259,18 +259,6 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
         } else {
             data.insert("name".into(), json!(schema.table));
         }
-        let associations: Vec<&str> = schema
-            .associations
-            .iter()
-            .filter(|a| {
-                !matches!(
-                    a.kind,
-                    AssociationKind::BelongsTo | AssociationKind::EmbedsOne | AssociationKind::EmbedsMany
-                )
-            })
-            .map(|a| a.text.as_str())
-            .collect();
-        data.insert("associations".into(), json!(associations));
         if !schema.unread.is_empty() {
             data.insert(
                 "unread".into(),
@@ -360,11 +348,8 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
                         builder.relationship("many-to-many", a, b, &through, data, source, association.line);
                     }
                 }
-                AssociationKind::EmbedsOne | AssociationKind::EmbedsMany => {
-                    let data = json!({"association": association.name, "embed": association.kind.name()});
-                    builder.relationship("relation", &table.id, &target.id, &association.name, data, source, association.line);
-                }
-                AssociationKind::BelongsTo => {}
+                // An embed is its column, whose type names the embedded schema: it is stored in the table, not linked.
+                AssociationKind::EmbedsOne | AssociationKind::EmbedsMany | AssociationKind::BelongsTo => {}
             }
         }
     }

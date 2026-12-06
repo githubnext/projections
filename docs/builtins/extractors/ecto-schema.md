@@ -6,7 +6,7 @@ primary keys, `belongs_to` foreign keys, many-to-many associations and embedded
 schemas, plus the indexes, unique indexes and check constraints its migrations
 create. Compared across a pull request, it shows what a change does to your data
 model: which tables, columns, keys and indexes are added or removed, and which
-types, defaults or associations changed.
+types, defaults or foreign keys changed.
 
 <!-- generated: facts -->
 
@@ -63,9 +63,8 @@ From each schema module, it reads what Ecto's macros define:
 - `has_one` and `has_many`, which add a foreign key from the related schema's
   column when that schema declares the column only as a field; `many_to_many`,
   drawn as a many-to-many link between the two tables, with its `join_through`;
-  and `embeds_one` and `embeds_many`, which add a column holding the embed and
-  link it to the embedded schema's card (an embed with a `do` block defines that
-  schema inline).
+  and `embeds_one` and `embeds_many`, which add a column holding the embed,
+  typed as written (an embed with a `do` block defines that schema inline).
 - `timestamps`, with `@timestamps_opts` and its own `type:`, `inserted_at:` and
   `updated_at:` options.
 - Fields inside `if` blocks or another macro's block (a feature flag's), each
@@ -90,12 +89,11 @@ to skip migrations, or name the directories to read.
 
 Each table becomes a `table` entity, each column a `column` entity whose
 `data.type` keeps the Ecto type as written (`:string`, `{:array, :string}`,
-`Ecto.Enum`, `embeds_one MyApp.Address`), and each key, index and check a
-`constraint` entity. An embedded schema's card is a `table` entity marked
-`data.embedded`, labeled with its module (`Address (embedded)`). A table's
-`data.associations` lists its `has_one`, `has_many` and `many_to_many`
-declarations as written. Statements in a schema block that aren't Ecto's (a
-library's macro) are listed in its `data.unread`.
+`Ecto.Enum`, `embeds_one Address`, with the embedded module in
+`data.options.embeds`), and each key, index and check a `constraint` entity. An
+embedded schema's card is a `table` entity marked `data.embedded`, labeled with
+its module (`Address (embedded)`). Statements in a schema block that aren't
+Ecto's (a library's macro) are listed in its `data.unread`.
 
 ## Options
 
@@ -113,8 +111,7 @@ library's macro) are listed in its `data.unread`.
 The [`database`](../renderers/database.md) renderer draws each table and
 embedded schema as a card showing its columns, keys and indexes, each foreign
 key as a link from the dependent column to the referenced one, each many-to-many
-as a link between the two tables, and each embed as a link to the embedded
-schema's card.
+as a link between the two tables; an embed is the column holding it.
 
 - **Tables and embedded schemas** that were added, removed, or modified, along
   with **columns** added or removed inside them.

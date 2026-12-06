@@ -205,8 +205,10 @@ test("a release's notes too long for a GitHub release fail before tagging, sayin
   assert.equal(before.status, 'fail')
   assert.ok(before.length !== undefined && before.length > budget)
   assert.match(before.problems[0]?.message ?? '', /v0\.3\.2's release notes are [\d,]+ characters/u)
-  assert.match(before.problems[0]?.message ?? '', /moving its Fixes section \([\d,]+ characters\) to a link to CHANGELOG\.md is enough/u)
-  assert.match(before.next[0] ?? '', /npm run tools -- changelog 0\.3\.2/u)
+  // The notes are still fragments, so that's what to shorten.
+  assert.equal(before.problems[0]?.file, 'changelog.d')
+  assert.match(before.problems[0].message, /trimming the fixes fragments in changelog\.d\/ .* is enough/u)
+  assert.match(before.next[0] ?? '', /notes in changelog\.d .*npm run tools -- changelog 0\.3\.2/u)
   // Without a version it only checks the fragments, so a released version's long notes never fail it.
   assert.equal(changelogReport(root, {}).status, 'pass')
 
@@ -214,6 +216,7 @@ test("a release's notes too long for a GitHub release fail before tagging, sayin
   releaseFragments(root, '0.3.2')
   const after = changelogReport(root, {version: '0.3.2'})
   assert.equal(after.problems[0]?.file, 'CHANGELOG.md')
+  assert.match(after.problems[0].message, /moving its Fixes section \([\d,]+ characters\) to a link to CHANGELOG\.md is enough/u)
   assert.equal(readFileSync(join(root, 'CHANGELOG.md'), 'utf8').split('\n')[(after.problems[0].line ?? 0) - 1], '## v0.3.2')
 
   // Notes within the budget pass.

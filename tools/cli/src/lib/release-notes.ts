@@ -3,7 +3,7 @@
 // install, download and attestation sections after it. `tools changelog <version>` and the release bump
 // (`tools version <version>`) estimate it here; the release pull request's CI measures dist's own body
 // (tools/scripts/release-notes.mjs check), and a release that is tagged anyway links its Fixes to CHANGELOG.md.
-import {changelogFile, readFragments} from './changelog.ts'
+import {changelogFile, fragmentDirectory, readFragments} from './changelog.ts'
 import {assembleChangelog, notesVersion} from './changelog-notes.ts'
 import type {Problem} from './problems.ts'
 import {readText} from './repo.ts'
@@ -56,8 +56,11 @@ function fixesLength(notes: string): number {
   return section.join('\n').length
 }
 
-/** A problem when `notes` would make `release`'s GitHub release body longer than GitHub allows. */
-export function notesLengthProblems(notes: string, release: string, line?: number): Problem[] {
+/**
+ * A problem when `notes` would make `release`'s GitHub release body longer than GitHub allows, at `line` of CHANGELOG.md,
+ * or in changelog.d/ when the fragments there are still to be assembled into them.
+ */
+export function notesLengthProblems(notes: string, release: string, at: {line?: number | undefined; fragments?: boolean} = {}): Problem[] {
   const budget = releaseBodyLimit - distAllowance
   const over = notes.length - budget
   if (over <= 0) return []
@@ -65,14 +68,16 @@ export function notesLengthProblems(notes: string, release: string, line?: numbe
   const fixes = fixesLength(notes)
   const advice =
     fixes - fixesLinkLength >= over
-      ? `moving its Fixes section (${format(fixes)} characters) to a link to CHANGELOG.md is enough`
+      ? at.fragments
+        ? `its Fixes section is ${format(fixes)} characters, so trimming the fixes fragments in changelog.d/ (or, after the bump, moving the section to a link to CHANGELOG.md) is enough`
+        : `moving its Fixes section (${format(fixes)} characters) to a link to CHANGELOG.md is enough`
       : fixes
         ? `its Fixes section is only ${format(fixes)} characters, so trim other sections too`
         : 'trim its sections'
   return [
     {
-      file: changelogFile,
-      line,
+      file: at.fragments ? fragmentDirectory : changelogFile,
+      line: at.fragments ? undefined : at.line,
       message:
         `v${release}'s release notes are ${format(notes.length)} characters: with dist's install and download sections, its GitHub release body would pass the ${format(releaseBodyLimit)} characters GitHub allows. ` +
         `Shorten them by at least ${format(over)} characters before tagging: ${advice}. Tagged as they are, the release still publishes, with its Fixes section (or all its notes) replaced by a link to CHANGELOG.md.`,
@@ -83,11 +88,12 @@ export function notesLengthProblems(notes: string, release: string, line?: numbe
 /** The notes `release` would have once the release bump assembles the fragments, and whether they fit. */
 export function releaseNotesReport(root: string, release: string): {length: number; problems: Problem[]} {
   const changelog = readText(root, changelogFile) ?? ''
-  const assembled = assembleChangelog(changelog, readFragments(root).fragments, release)
+  const {fragments} = readFragments(root)
+  const assembled = assembleChangelog(changelog, fragments, release)
   const version = notesVersion(release)
   const section = versionNotes(assembled, version)
   if (!section) return {length: 0, problems: []}
   // The heading's line in CHANGELOG.md as it is, when the section is already there.
   const line = versionNotes(changelog, version)?.line
-  return {length: section.notes.length, problems: notesLengthProblems(section.notes, release, line)}
+  return {length: section.notes.length, problems: notesLengthProblems(section.notes, release, {line, fragments: fragments.length > 0})}
 }

@@ -44,7 +44,9 @@ export function changelogReport(root: string, options: {version?: string | undef
     ...(release ? {length: release.length} : {}),
     next:
       release?.problems.length !== undefined && release.problems.length > 0
-        ? [`# Shorten CHANGELOG.md's notes as the problem says, then check again: npm run tools -- changelog ${options.version}`]
+        ? [
+            `# Shorten the notes in ${release.problems[0]?.file ?? 'CHANGELOG.md'} as the problem says, then check again: npm run tools -- changelog ${options.version}`,
+          ]
         : problems.length
           ? ['Fix each fragment as its problem says; changelog.d/README.md has the format']
           : [],

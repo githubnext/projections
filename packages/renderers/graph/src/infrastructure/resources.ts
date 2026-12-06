@@ -10,6 +10,18 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
  */
 export const boundaryKinds = ['module', 'resource-group', 'resource'] as const
 
+/**
+ * The subject icon of each infrastructure kind that has one, before its kind line or boundary heading: a module, a
+ * resource group (the scope a deployment's resources are isolated in) and a module's input variable (a setting).
+ * Resources, data sources, outputs and local values draw none: a resource's kind line is its type, an open set.
+ */
+export function infrastructureIcon(entity: Entity): 'module' | 'namespace' | 'setting' | undefined {
+  if (entity.kind === 'module') return 'module'
+  if (entity.kind === 'resource-group') return 'namespace'
+  if (entity.kind === 'variable') return 'setting'
+  return undefined
+}
+
 function field(entity: Entity | undefined, name: string): string | undefined {
   const value = entity?.data?.[name]
   return typeof value === 'string' ? value : undefined

@@ -43,7 +43,7 @@ const map = {
   bytecode: 'file-binary',
   namespace: 'layers',
   application: 'window',
-  route: 'link',
+  route: 'globe',
   command: 'debug-console',
   package: 'package',
   table: 'table',

@@ -398,8 +398,12 @@ test('views are cards of their columns, labeled as views', () => {
   assert.match(markup, /aria-label="View summary"/u)
   assert.match(markup, /class="database-kind pk-label">view</u)
   assert.match(markup, /aria-label="Table accounts"/u)
-  // Table, column and type names are identifiers (monospace); the "view" kind stays sans.
-  assert.match(markup, /data-projections-identifier=""><span class="database-name pk-label"><span class="database-line">summary<\/span>/u)
+  // Table, column and type names are identifiers (monospace); the "view" kind stays sans. A view's name leads with the
+  // table subject icon, decorative.
+  assert.match(
+    markup,
+    /data-projections-identifier=""><span class="pk-icon database-header-icon" data-icon="table" aria-hidden="true"><\/span><span class="database-name pk-label"><span class="database-line">summary<\/span>/u,
+  )
   assert.match(markup, /data-projections-identifier=""><span class="pk-label"><span class="database-line">id<\/span>/u)
   assert.match(markup, /<code class="pk-label" data-projections-identifier=""><span class="database-line">Int<\/span><\/code>/u)
   assert.doesNotMatch(markup, /class="database-kind"[^>]*data-projections-identifier/u)

@@ -13,10 +13,10 @@ renderer names `database` and `schema` (the prototype's name).
 <!-- prettier-ignore -->
 | Entity kind | Presented as | Data |
 |---|---|---|
-| `table` | A card | |
-| `view` | A card with a dashed border, labeled *view* | |
+| `table` | A card, its name led by the `table` icon | |
+| `view` | A card with a dashed border, labeled *view*, its name led by the `table` icon (a view is queried as one) | |
 | `column` | A row of the table that `contains` it (any relationship from a table to a column) | `type` (required), `databaseType`, `nullable` |
-| `enum` | A card, labeled *enum*, with a row per value; a column typed by it (any relationship from the column to the enum) links to it with a dotted line | `values` (strings or `{name}`) |
+| `enum` | A card, labeled *enum*, its name led by the `symbol` icon (an enum is a type), with a row per value; a column typed by it (any relationship from the column to the enum) links to it with a dotted line | `values` (strings or `{name}`) |
 | `primary-key`, `index`, EF Core's `unique-key` and `check-constraint`, or `constraint` with `data.type` (`primary-key`, `foreign-key`, `unique`, `index`, `check`) | Part of its table (below) | `columns` or Prisma's `fields` (column names), optional `table` |
 | anything else | A tag under the cards | |
 
@@ -52,9 +52,9 @@ the other. Columns order primary keys first, then foreign keys, then by name.
 Every name, type, key and value is data and shows whole; nothing in the renderer
 ellipsizes it. Text is measured in the fonts it is drawn with (a canvas reads
 the computed font of each kind of text), and cards are as wide as their widest
-header (name, kind label and the room for the status words that card can show;
-none when the comparison doesn't change it) and row on one line, up to 440px,
-where the frame has room. Where it doesn't, text wraps: first after
+header (subject icon, name, kind label and the room for the status words that
+card can show; none when the comparison doesn't change it) and row on one line,
+up to 440px, where the frame has room. Where it doesn't, text wraps: first after
 `_ . / - , :` or a space, then at case and digit changes, then between
 characters; a row's second part (a column's type, a key's name) goes under the
 first, a header's kind and status go under its name, and the row or header grows

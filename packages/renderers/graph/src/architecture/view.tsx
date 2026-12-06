@@ -2,7 +2,7 @@ import {useMemo, useState} from 'react'
 import {boundaryNouns, countText, entityKindLine, type SummaryNouns} from '@githubnext/projections-renderer-kit'
 import {useSummaryNouns, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {defineControls} from '@githubnext/projections-renderer-sdk/protocol'
+import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
 import {architectureBoundaryKinds, architectureView, isSynthetic} from './collapse.js'
@@ -16,6 +16,13 @@ const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
   contains: false,
   ...boundaryNouns(model, architectureBoundaryKinds),
 })
+
+/**
+ * The subject of each boundary kind the presentation draws (`architectureBoundaryKinds`): a module, a package, and an
+ * Aspire AppHost, which hosts the app's resources.
+ */
+const boundaryIcons: Readonly<Record<string, SubjectIconName>> = {module: 'module', package: 'package', 'app-host': 'host'}
+const boundaryIcon = (kind: string): SubjectIconName | undefined => (Object.hasOwn(boundaryIcons, kind) ? boundaryIcons[kind] : undefined)
 
 /** For an architecture large enough to collapse its unchanged boundaries, whether to show them all. */
 const componentsControls = defineControls([
@@ -93,6 +100,17 @@ export function ArchitectureRenderer(props: RendererProps) {
     },
     [view.cards, view.model, model, locale],
   )
+  // The boundaries the presentation knows lead with their subject (`kindIcon`), and so does a summary card that names one.
+  const kindIcon = useMemo(
+    () => (entity: Entity) => {
+      const card = view.cards.get(entity.id)
+      if (!card) return boundaryIcon(entity.kind)
+      if (card.rest && !card.open) return undefined
+      const boundary = view.model.entities.find(row => row.id === card.boundary) ?? model.entities.find(row => row.id === card.boundary)
+      return boundaryIcon((boundary?.after ?? boundary?.before)?.kind ?? 'module')
+    },
+    [view.cards, view.model, model],
+  )
   const syntheticAction = (entity: Entity) => {
     const card = view.cards.get(entity.id)
     if (!card) return undefined
@@ -117,6 +135,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         onSelect={select}
         compound={architectureBoundaryKinds}
         kindLine={kindLine}
+        kindIcon={kindIcon}
         prose={entity => (entity.kind === 'collapse' || entity.kind === 'unchanged') && isSynthetic(entity.id)}
         synthetic={isSynthetic}
         syntheticAction={syntheticAction}

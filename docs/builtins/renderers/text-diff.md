@@ -41,7 +41,8 @@ Built-in extractors that use it by default:
 ## What it draws
 
 Each captured output appears in its own titled panel—its label (such as the
-command) in the header, followed by numbered lines—in the order the extraction
+command) in the header, led by a terminal icon when every output is formatted
+and so is a command's, followed by numbered lines—in the order the extraction
 emitted them. The `data.presentation` field controls text formatting:
 `formatted` (the default) uses monospace without wrapping and scrolls
 horizontally, while `prose` uses the body font and wraps to fit.

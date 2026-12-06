@@ -15,6 +15,7 @@ import {
   actionPart,
   attributeChanges,
   boundaryKinds,
+  infrastructureIcon,
   infrastructureStatus,
   plannedAction,
   presentsPlan,
@@ -106,6 +107,7 @@ function InfrastructureRenderer(props: RendererProps) {
         {...props}
         compound={boundaryKinds}
         kindLine={kindLine}
+        icon={infrastructureIcon}
         describeStatus={comparing && planned ? infrastructureStatus : undefined}
         {...(props.controls.dependents === false ? {} : {focus})}
       />

@@ -138,7 +138,11 @@ export function tokenSteps(a: readonly string[], b: readonly string[]): TokenSte
       if (kind === 'same') {
         flush()
         for (const token of tokenize(member)) step(token, 'same')
-      } else (kind === 'removed' ? removed : added).push(...tokenize(member))
+      } else {
+        // One by one: a member's tokens can outnumber the arguments a call takes.
+        const run = kind === 'removed' ? removed : added
+        for (const token of tokenize(member)) run.push(token)
+      }
     },
   )
   flush()

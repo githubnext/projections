@@ -201,6 +201,12 @@ test('a long type compared past the token budget marks only the member that chan
       {text: '?', kind: 'added'},
     ],
   )
+  // A member of 200,000 tokens, changed at its end, keeps its common start.
+  const words = Array.from({length: 100_000}, (_, index) => `w${index}`).join(' ')
+  assert.deepEqual(
+    signatureSegments(`type Text = "${words}"`, `type Text = "${words} more"`).filter(segment => segment.kind !== 'same'),
+    [{text: ' more', kind: 'added'}],
+  )
   // A long union that loses one member.
   const union = Array.from({length: 400}, (_, index) => `"event-${index}"`)
   assert.deepEqual(

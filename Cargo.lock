@@ -1537,6 +1537,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-bundler-dependencies"
+version = "0.3.3"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-cargo-dependencies"
 version = "0.3.3"
 dependencies = [
@@ -1552,6 +1562,7 @@ version = "0.3.3"
 dependencies = [
  "anyhow",
  "projections-extractor-azure-what-if",
+ "projections-extractor-bundler-dependencies",
  "projections-extractor-cargo-dependencies",
  "projections-extractor-code-statistics",
  "projections-extractor-command-output",
@@ -1561,7 +1572,9 @@ dependencies = [
  "projections-extractor-efcore-schema",
  "projections-extractor-github-actions-jobs",
  "projections-extractor-github-agentic-workflows",
+ "projections-extractor-go-dependencies",
  "projections-extractor-go-public-api",
+ "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
  "projections-extractor-openapi-spec",
@@ -1681,6 +1694,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-go-dependencies"
+version = "0.3.3"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-go-public-api"
 version = "0.3.3"
 dependencies = [
@@ -1697,6 +1720,16 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-mix-dependencies"
+version = "0.3.3"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

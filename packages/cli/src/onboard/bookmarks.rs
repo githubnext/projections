@@ -212,6 +212,20 @@ pub fn ignored(runner: &crate::runtime::Runner, root: &Path) -> Option<String> {
     ignored_by(&matched, &path)
 }
 
+/// Warns once on stderr, whatever the output, when the bookmarks file adopt's `result` writes (or would) is ignored
+/// ([`ignored`]); and, for `--json` (`json`), the warning for its notes too.
+pub fn warn_if_ignored(runner: &crate::runtime::Runner, root: &Path, result: &Value, json: bool) -> Option<String> {
+    let path = crate::project::path(BOOKMARKS);
+    let writes = result["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|file| file["path"] == path.as_str());
+    let ignored = writes.then(|| ignored(runner, root)).flatten()?;
+    eprintln!("projections: warning: {ignored}");
+    json.then_some(ignored)
+}
+
 /// What [`ignored`] says, given what `git check-ignore -v` said about the bookmarks file at `path`.
 pub(super) fn ignored_by(matched: &str, path: &str) -> Option<String> {
     let (rule, _) = matched.split_once('\t')?;

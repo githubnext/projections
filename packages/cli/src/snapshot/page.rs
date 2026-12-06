@@ -73,22 +73,27 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
 /// Waits until the page says it shows the view settled (`data-projections-viewer`, see the Inspector's `viewerMark`):
 /// extracted, and painted by its renderer, which says when it can't.
 fn wait_ready(browser: &mut crate::browser::Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
+    // The page's last `[mark, renderer, error]`, which a capture that runs out of time names.
+    let mut last: [String; 3] = Default::default();
     loop {
-        let text = evaluate_string(
+        ensure!(Instant::now() < deadline, "{}", unready(&last[0], &last[1], options.timeout));
+        let text = match evaluate_string(
             browser,
             session,
             "(({projectionsViewer, projectionsViewerRenderer, projectionsViewerError}) => JSON.stringify([projectionsViewer ?? '', \
              projectionsViewerRenderer ?? '', projectionsViewerError ?? '']))(document.documentElement.dataset)",
             deadline,
-        )?;
-        let [mark, renderer, error]: [String; 3] =
-            serde_json::from_str(&text).context("The viewer's page reported its state unreadably")?;
-        match mark.as_str() {
+        ) {
+            Ok(text) => text,
+            Err(_) if Instant::now() >= deadline => bail!("{}", unready(&last[0], &last[1], options.timeout)),
+            Err(error) => return Err(error),
+        };
+        last = serde_json::from_str(&text).context("The viewer's page reported its state unreadably")?;
+        match last[0].as_str() {
             "ready" => return Ok(()),
-            "failed" => bail!("{error}; nothing was saved"),
-            _ => ensure!(Instant::now() < deadline, "{}", unready(&mark, &renderer, options.timeout)),
+            "failed" => bail!("{}; nothing was saved", last[2]),
+            _ => pause(&options.cancel, Duration::from_millis(100))?,
         }
-        pause(&options.cancel, Duration::from_millis(100))?;
     }
 }
 

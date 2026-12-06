@@ -142,6 +142,25 @@ fn label(directory: &str, apps_py: Option<(&str, &str)>) -> Result<String> {
         .map_or(name, |(label, _)| (*label).to_owned()))
 }
 
+/// The labels of the apps among `files` (sorted) that this extractor reads by
+/// default, outside test, fixture, example and vendored directories, each as
+/// its `apps.py` labels it; `read` gives an `apps.py`'s text.
+pub fn app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let Ok(exclude) = Globs::new(&DEFAULT_EXCLUDE.map(str::to_owned)) else {
+        return Vec::new();
+    };
+    let labels: std::collections::BTreeSet<String> = discover(files)
+        .into_keys()
+        .filter(|directory| !exclude.matches(directory))
+        .filter_map(|directory| {
+            let apps_py = format!("{directory}/apps.py");
+            let source = files.binary_search(&apps_py).ok().and_then(|_| read(&apps_py));
+            label(&directory, source.as_deref().map(|s| (apps_py.as_str(), s))).ok()
+        })
+        .collect();
+    labels.into_iter().collect()
+}
+
 /// What the inputs leave to a static reading: see [`build::Settings`].
 pub struct Options {
     pub backend: Backend,

@@ -24,9 +24,10 @@ def collect(request):
     if not isinstance(settings, str) or not settings.strip():
         raise ValueError("Provide inputs.settings or explicit DJANGO_SETTINGS_MODULE")
     os.environ["DJANGO_SETTINGS_MODULE"] = settings
-    # The definition's project, which holds the Django project, is the import root.
+    # The definition's project, or the directory in it that inputs.root names, is the import root.
     root = os.path.join(request["repository"]["root"], request["repository"].get("project") or "")
-    sys.path.insert(0, os.path.abspath(root))
+    sys.path.insert(0, os.path.abspath(os.path.join(root, import_root(inputs))))
+    kept = app_labels(inputs)
     import django
     from django.db.backends.base.base import BaseDatabaseWrapper
 
@@ -43,12 +44,23 @@ def collect(request):
     from django.db import connections
     alias = inputs.get("database", "default")
     connection = connections[alias]
-    models = [model for model in apps.get_models(include_auto_created=True) if not model._meta.proxy and not model._meta.swapped]
+    registry = [model for model in apps.get_models(include_auto_created=True) if not model._meta.proxy and not model._meta.swapped]
+    models = registry
+    limitations = []
+    if kept is not None:
+        installed = sorted(config.label for config in apps.get_app_configs())
+        unknown = sorted(set(kept) - set(installed))
+        if unknown:
+            raise ValueError("inputs.apps names " + ", ".join(unknown) + ", which no installed app is labelled (installed: "
+                             + ", ".join(installed) + ")")
+        models = [model for model in registry if model._meta.app_label in kept]
+        limitations.append("Only the apps inputs.apps names (" + ", ".join(sorted(set(kept)))
+                           + "); keys to other apps' tables name their table but link to none.")
     graph = Graph()
     for model in models:
         add_model(graph, model, connection)
     for model in models:
-        add_relations(graph, model, models)
+        add_relations(graph, model, models, registry)
     return {
         "protocolVersion": 0, "schema": "database/v0",
         "entities": sorted(graph.nodes, key=lambda item: item["id"]),
@@ -64,10 +76,29 @@ def collect(request):
                 "Database types are backend field metadata; routers, backend feature support, generated SQL names, and migration-only objects are not inferred.",
                 "onDelete describes Django ORM behavior, not a database ON DELETE action. Defaults are serialized, never evaluated.",
                 "Constraint expressions use Django deconstruction, retaining framework field references; values with no stable serialization are recorded as null, never as a memory-address repr.",
+                *limitations,
                 *sorted(graph.limitations),
             ],
         },
     }
+
+
+def import_root(inputs):
+    """The directory inputs.root names, relative to the project: where the Django project's packages are imported from."""
+    root = inputs.get("root", "")
+    if not isinstance(root, str) or os.path.isabs(root) or ".." in root.replace("\\", "/").split("/"):
+        raise ValueError("inputs.root must be a directory relative to the project")
+    return root
+
+
+def app_labels(inputs):
+    """The app labels inputs.apps keeps, or None for every app."""
+    kept = inputs.get("apps")
+    if kept is None:
+        return None
+    if not isinstance(kept, list) or not kept or not all(isinstance(label, str) and label.strip() for label in kept):
+        raise ValueError("inputs.apps must be a nonempty list of app labels")
+    return kept
 
 
 def main():

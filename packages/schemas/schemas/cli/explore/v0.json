@@ -16,7 +16,18 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "message"],
-      "properties": {"kind": {"enum": ["configuration", "install"]}, "message": {"type": "string"}}
+      "properties": {
+        "kind": {
+          "description": "What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).",
+          "enum": ["configuration", "install", "build", "environment"]
+        },
+        "message": {"type": "string"},
+        "blocking": {
+          "description": "Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate.",
+          "type": "boolean"
+        },
+        "prepare": {"$ref": "https://schemas.projections.githubnext.com/environment/v0.json#/$defs/step"}
+      }
     },
     "candidate": {
       "description": "A built-in projection that applies to the repository, as a trial definition.",

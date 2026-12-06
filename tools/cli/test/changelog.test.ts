@@ -253,3 +253,14 @@ test("a heading in fenced code neither ends a version's notes nor its Fixes, and
   const fenced = `${'i'.repeat(budget - 1000)}\n\n### Fixes\n\n\x60\x60\x60\n### Not a heading\n\x60\x60\x60\n${'f'.repeat(2000)}`
   assert.match(notesLengthProblems(fenced, '0.3.2')[0]?.message ?? '', /moving its Fixes section .* is enough/u)
 })
+
+test("a prerelease's notes are checked where dist reads them: its own section if CHANGELOG.md has one, else its base version's", t => {
+  const long = `- **Fix** (#1). ${'x'.repeat(releaseBodyLimit - distAllowance)}`
+  const own = repository({}, `# Changelog\n\n## v0.4.0-beta.1\n\n### Fixes\n\n${long}\n\n## v0.4.0\n\n- Short.\n`)
+  t.after(() => rmSync(own, {recursive: true, force: true}))
+  assert.equal(changelogReport(own, {version: '0.4.0-beta.1'}).status, 'fail')
+  assert.equal(changelogReport(own, {version: '0.4.0'}).status, 'pass')
+  const base = repository({}, `# Changelog\n\n## v0.4.0\n\n### Fixes\n\n${long}\n`)
+  t.after(() => rmSync(base, {recursive: true, force: true}))
+  assert.equal(changelogReport(base, {version: '0.4.0-beta.1'}).status, 'fail')
+})

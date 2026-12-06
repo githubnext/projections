@@ -90,7 +90,8 @@ export function releaseNotesReport(root: string, release: string): {length: numb
   const changelog = readText(root, changelogFile) ?? ''
   const {fragments} = readFragments(root)
   const assembled = assembleChangelog(changelog, fragments, release)
-  const version = notesVersion(release)
+  // dist's order: a prerelease's own section, if CHANGELOG.md has one, else its base version's (where the bump writes).
+  const version = versionNotes(assembled, release) ? release : notesVersion(release)
   const section = versionNotes(assembled, version)
   if (!section) return {length: 0, problems: []}
   // The heading's line in CHANGELOG.md as it is, when the section is already there.

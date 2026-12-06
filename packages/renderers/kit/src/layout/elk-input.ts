@@ -95,8 +95,9 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
   for (const [group, children] of groups) for (const child of children) member.set(child, group)
   // Cards with no relationships take places on the rest's layers after ELK lays it out, or a grid of their own when
   // there is no rest (see `placeUnlinked`).
-  // A card with a self-loop is laid out by ELK, which keeps room beside it for the loop (see `loopRooms`).
-  const linked = new Set([...relationships, ...loops].flatMap(edge => [edge.from, edge.to]))
+  // A card with a self-loop is laid out by ELK, which keeps room beside it for the loop (see `loopRooms`), and so is a
+  // card whose relationships all run back in its union's order: they still link it to the rest.
+  const linked = new Set([...relationships, ...back, ...loops].flatMap(edge => [edge.from, edge.to]))
   const free = new Set(
     nodes.filter(node => !groups.has(node.id) && !member.has(node.id) && linked.has(node.id) && !cyclic.has(node.id)).map(node => node.id),
   )

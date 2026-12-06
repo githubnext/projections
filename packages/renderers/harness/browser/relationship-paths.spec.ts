@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {expect, test} from '@playwright/test'
-import type {Relationship} from '@githubnext/projections-schemas'
+import type {Comparison, Extraction, Relationship} from '@githubnext/projections-schemas'
+import {presentComparison} from '@githubnext/projections-renderer-sdk/presentation'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {scenarios} from './scenarios.js'
@@ -95,9 +96,15 @@ function unpathed(body: HTMLElement, expected: readonly Link[]): string[] {
       failures.push(`${id}: its arrowhead is off ${to}`)
     }
   }
-  const drawn = new Set(links.map(link => link.getAttribute('data-entity-id')))
+  // A rewired relationship is drawn twice under one ID, once between each revision's cards: each counts on its own.
+  const key = (id: string, from: string, to: string) => `${id}\u0000${from}\u0000${to}`
+  const drawn = new Set(
+    links.map(link =>
+      key(link.getAttribute('data-entity-id') ?? '', link.getAttribute('data-from') ?? '', link.getAttribute('data-to') ?? ''),
+    ),
+  )
   for (const link of expected) {
-    if (cards.has(link.from) && cards.has(link.to) && !drawn.has(link.id)) {
+    if (cards.has(link.from) && cards.has(link.to) && !drawn.has(key(link.id, link.from, link.to))) {
       failures.push(`${link.id}: not drawn between ${link.from} and ${link.to}`)
     }
   }
@@ -105,6 +112,28 @@ function unpathed(body: HTMLElement, expected: readonly Link[]): string[] {
 }
 
 const links = (relationships: readonly Relationship[]): Link[] => relationships.map(({id, from, to}) => ({id, from, to}))
+
+/**
+ * The links a comparison draws on `sides`: each relationship row on each side it has, between the rows that side's
+ * cards are drawn as (the SDK's `presentComparison`), as the canvas draws them: a renamed card is one row, a rewired
+ * relationship one route between each revision's cards.
+ */
+function rowLinks(before: Extraction, after: Extraction, comparison: Comparison, sides: readonly ('before' | 'after')[]): Link[] {
+  const presented = presentComparison(before, after, comparison)
+  const entityRow = {before: new Map<string, string>(), after: new Map<string, string>()}
+  for (const row of presented.entities) {
+    if (row.before) entityRow.before.set(row.before.id, row.id)
+    if (row.after) entityRow.after.set(row.after.id, row.id)
+  }
+  return presented.relationships.flatMap(row =>
+    sides.flatMap(side => {
+      const item = row[side]
+      const from = item && entityRow[side].get(item.from),
+        to = item && entityRow[side].get(item.to)
+      return from && to ? [{id: row.id, from, to}] : []
+    }),
+  )
+}
 
 for (const {key} of graphs) {
   test(`${key}: every relationship between drawn cards is drawn, with a path of its own`, async ({page}, info) => {
@@ -120,14 +149,16 @@ for (const {key} of graphs) {
       await check(all(subject.extraction.relationships), 'the extraction')
       return
     }
-    await check([...all(subject.before.relationships), ...all(subject.after.relationships)], 'the diff')
-    for (const [progress, revision] of [
-      [0, subject.before],
-      [1, subject.after],
+    const rows = (sides: readonly ('before' | 'after')[]) =>
+      verbatim.has(key) ? rowLinks(subject.before, subject.after, subject.comparison, sides) : []
+    await check(rows(['before', 'after']), 'the diff')
+    for (const [progress, side] of [
+      [0, 'before'],
+      [1, 'after'],
     ] as const) {
       const ends = await openStage(page, harnessInspector(), {scenario: key, progress, comparisonMode: 'animated'})
       await ends.measure('settle')
-      expect(await ends.frame.locator('body').evaluate(unpathed, all(revision.relationships)), `at ${progress}`).toEqual([])
+      expect(await ends.frame.locator('body').evaluate(unpathed, rows([side])), `at ${progress}`).toEqual([])
     }
   })
 }
@@ -145,7 +176,7 @@ test('graph/cycles: frame by frame, forward and back, every relationship drawn k
   expect(failures).toEqual([])
 })
 
-test('the check finds a relationship with no path of its own, and one not drawn', async ({page}, info) => {
+test('the check finds a relationship with no path of its own, one not drawn, and a rewired one drawn only once', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'The check reads the drawing alike in every engine.')
   const stage = await openStage(page, harnessInspector(), {scenario: 'graph/cycles', progress: 1, comparisonMode: 'diff'})
   await stage.measure('settle')
@@ -158,10 +189,16 @@ test('the check finds a relationship with no path of its own, and one not drawn'
     line?.setAttribute('d', `M${x},${y} L${Number(x) - 20},${y}`)
     element.querySelector('.graph-link[data-entity-id="sessions->auth"]')?.removeAttribute('data-entity-id')
   })
-  const found = await body.evaluate(unpathed, [{id: 'sessions->auth', from: 'sessions', to: 'auth'}])
+  // A rewired relationship (one ID, a route between each revision's cards) with only one of its routes drawn.
+  const found = await body.evaluate(unpathed, [
+    {id: 'sessions->auth', from: 'sessions', to: 'auth'},
+    {id: 'gateway->auth', from: 'gateway', to: 'auth'},
+    {id: 'gateway->auth', from: 'gateway', to: 'store'},
+  ])
   expect(found).toEqual([
     expect.stringMatching(/^store->store: no path outside store and store/u),
     expect.stringMatching(/^store->store: its path runs \d+px through store$/u),
     'sessions->auth: not drawn between sessions and auth',
+    'gateway->auth: not drawn between gateway and store',
   ])
 })

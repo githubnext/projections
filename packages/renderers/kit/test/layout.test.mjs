@@ -1871,3 +1871,67 @@ test('a new bundle takes a port between the ports a face already has when there 
   const ports = freePorts([0], 3, 21)
   for (const [index, a] of [0, ...ports].entries()) for (const b of [0, ...ports].slice(index + 1)) assert.ok(Math.abs(a - b) >= 6)
 })
+
+test("a back edge's way down to its run jogs past a card after its source, beside a taller boundary", async () => {
+  // r > s > v in one boundary, s > r back, beside a taller boundary toward the lanes: the back edge's run passes
+  // beneath that boundary, past v, so its way down from s jogs aside rather than through v.
+  for (const tall of [3, 4, 5, 6]) {
+    const chain = Array.from({length: tall}, (_, index) => `t${index}`)
+    const edges = [
+      ...['r', 's', 'v'].map(id => ({id: `a-box>${id}`, from: 'a-box', to: id, kind: 'contains'})),
+      ...chain.map(id => ({id: `b-box>${id}`, from: 'b-box', to: id, kind: 'contains'})),
+      ...[['r', 's'], ['s', 'v'], ['s', 'r'], ...chain.slice(1).map((id, index) => [chain[index], id])].map(([from, to]) => ({
+        id: `${from}>${to}`,
+        from,
+        to,
+        kind: 'calls',
+      })),
+    ]
+    const nodes = ['a-box', 'b-box', 'r', 's', 'v', ...chain].map(id => ({id, kind: id.endsWith('box') ? 'module' : 'service'}))
+    const layout = await layoutGraph(nodes, edges, {compound: true})
+    assert.deepEqual(
+      layoutIssues(
+        layout,
+        edges.filter(edge => edge.kind !== 'contains'),
+        'vertical',
+      ),
+      [],
+      `${tall} cards beside`,
+    )
+  }
+})
+
+test('cards whose relationships all run back in their union are laid out in its layers, in a held pane too', async () => {
+  // A > B > C before, C > B > A after: the union breaks one revision's relationships as back edges, which still link
+  // its cards, so they keep the union's three layers rather than taking places as cards with no relationships.
+  const chain = pairs =>
+    extraction(
+      'graph/v0',
+      ['a', 'b', 'c'].map(id => entity(id)),
+      pairs.map(([from, to]) => relationship(`${from}->${to}`, from, to)),
+    )
+  const before = chain([
+    ['a', 'b'],
+    ['b', 'c'],
+  ])
+  const after = chain([
+    ['c', 'b'],
+    ['b', 'a'],
+  ])
+  const model = comparisonModel(before, after, await compare(before, after))
+  for (const held of [undefined, 'before', 'after']) {
+    const transition = await createGraphTransition(model, scheduleSteps(model), {
+      widths: await cardWidths(model.entities, true),
+      ...(held ? {held} : {}),
+    })
+    for (const layout of transition.layouts) {
+      const tops = ['a', 'b', 'c'].map(id => Math.round(box(layout, id).top))
+      assert.equal(new Set(tops).size, 3, `${held ?? 'transition'}: ${tops}`)
+      const edges = [...layout.routes.keys()].map(key => {
+        const [from, to] = key.split(':')[0].split('->')
+        return {id: key, from, to}
+      })
+      assert.deepEqual(layoutIssues(layout, edges, 'vertical'), [], held ?? 'transition')
+    }
+  }
+})

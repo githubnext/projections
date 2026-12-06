@@ -1,108 +1,13 @@
 // Back edges: from a source's out face round the layers between to its target's out face, beside every card on the way.
 import {arrowHeadReach} from '../arrowhead.js'
 import type {Point} from '../edge-arrows.js'
-import {routeRadius, routeTail} from '../routes/s-bend.js'
+import {routeRadius} from '../routes/s-bend.js'
 import {joinSplines, lineSpline, sampleSpline, type Spline} from '../splines.js'
 import {compareIds, type LayoutEdge} from './model.js'
 import {edgeNodeSpacing} from './placement.js'
-import {cyclePorts, type Centred, type CycleRouting, type Frame, type Span} from './cycle-frame.js'
+import {cyclePorts, type Centred, type CycleRouting, type Frame} from './cycle-frame.js'
 import {enterPorts, leavePorts} from './back-edge-ports.js'
-
-/** How far a back edge's run lies past the face it leaves: a forward route's tail stub and full turn. */
-const leaveDepth = routeTail + routeRadius
-/** How far a back edge's run lies past the face it enters: a full turn and its arrowhead's lead-in, as between layers. */
-const enterDepth = routeRadius + arrowHeadReach + 2
-/** Space between a back edge's runs or lanes and another route beside it. */
-const laneSpacing = 8
-/** Space a back edge's run keeps from a card it passes. */
-const runClearance = 10
-/** A boundary's heading band (see `boundaryPadding`), which back edges keep clear of. */
-const headingBand = 52
-
-/** What back edges keep clear of: cards and boundaries' headings, and every route's course. */
-interface Obstacles {
-  /** Cards, blocks and boundaries' heading bands, by ID. */
-  cards: [string, Span][]
-  /** Cards, blocks and whole boundaries, which lanes go beside. */
-  walls: Span[]
-  /** Every route's course, sampled, by route ID. */
-  courses: Map<string, Point[]>
-}
-
-function obstacles(input: CycleRouting, frame: Frame): Obstacles {
-  const cards: [string, Span][] = []
-  const walls: Span[] = []
-  for (const [id, box] of input.boxes) {
-    const extent = frame.span(box)
-    walls.push(extent)
-    if (!input.groups.has(id)) cards.push([id, extent])
-    // A boundary's heading is its top band, whichever way its layers run.
-    else if (input.direction === 'DOWN') cards.push([id, {...extent, a1: Math.min(extent.a1, extent.a0 + headingBand)}])
-    else cards.push([id, {...extent, c1: Math.min(extent.c1, extent.c0 + headingBand)}])
-  }
-  const courses = new Map<string, Point[]>()
-  for (const [id, route] of input.routes) courses.set(id, sampleSpline(route, 3))
-  return {cards, walls, courses}
-}
-
-/** The cards (but `own`) a run at `along`, across from `c0` to `c1`, would pass too close to. */
-function blocking(found: Obstacles, along: number, c0: number, c1: number, own: ReadonlySet<string>): Span[] {
-  const [low, high] = c0 < c1 ? [c0, c1] : [c1, c0]
-  return found.cards
-    .filter(
-      ([id, card]) =>
-        !own.has(id) &&
-        along > card.a0 - runClearance &&
-        along < card.a1 + runClearance &&
-        high > card.c0 - runClearance &&
-        low < card.c1 + runClearance,
-    )
-    .map(([, card]) => card)
-}
-
-/** Whether a run at `along`, across from `c0` to `c1`, runs along another route's course for more than a crossing. */
-function onCourse(found: Obstacles, frame: Frame, along: number, c0: number, c1: number): boolean {
-  const [low, high] = c0 < c1 ? [c0, c1] : [c1, c0]
-  for (const course of found.courses.values()) {
-    let beside = 0
-    for (const point of course) {
-      if (Math.abs(frame.along(point) - along) < laneSpacing / 2 && frame.across(point) > low && frame.across(point) < high) beside++
-    }
-    if (beside > 3) return true
-  }
-  return false
-}
-
-/**
- * The first run at or past `from` (further along, at most `limit`) clear of cards and off other routes' courses. A run a
- * card blocks moves past that card, `depth` beyond it as past the face it leaves, so a taller card toward the lanes is
- * passed beneath, never through; one on another route's course moves on a step at a time, but never past a card into
- * another gap or past `limit` for it: there it keeps the first place clear of cards, on that course.
- */
-function runPast(
-  found: Obstacles,
-  frame: Frame,
-  from: number,
-  depth: number,
-  c0: number,
-  c1: number,
-  own: ReadonlySet<string>,
-  limit = Infinity,
-): number {
-  let along = from
-  let clear: number | undefined
-  for (let tries = 0; tries < 64 && along <= limit; tries++) {
-    const blockers = blocking(found, along, c0, c1, own)
-    if (blockers.length) {
-      if (clear !== undefined) return clear
-      along = Math.max(...blockers.map(card => card.a1)) + depth
-    } else if (onCourse(found, frame, along, c0, c1)) {
-      clear ??= along
-      along += 2
-    } else return along
-  }
-  return clear ?? Math.min(along, limit)
-}
+import {jogPast, laneSpacing, leaveDepth, obstacles, onWay, returnRun, runPast, type Jog, type Obstacles} from './back-edge-runs.js'
 
 /** The lane between runs at `high` and `low`: past every card, boundary, route and lane alongside, with room to turn. */
 function laneBeside(found: Obstacles, frame: Frame, high: number, low: number, least: number, lanes: readonly Lane[]): number {
@@ -142,7 +47,7 @@ export function routeBackEdges(input: CycleRouting, frame: Frame): {across: numb
   const leaving = leavePorts(input, frame)
   const ordered = byReach(input.back, input, frame)
   const entering = enterPorts(ordered, leaving, frame)
-  const runs = new Map<string, number>()
+  const runs = new Map<string, {low: number; jog: Jog | undefined}>()
   const lanes: Lane[] = []
   let reachAcross = -Infinity,
     reachAlong = -Infinity
@@ -157,15 +62,34 @@ export function routeBackEdges(input: CycleRouting, frame: Frame): {across: numb
       end = {a: span(targetBox).a1, c: across(targetBox) + enter}
     // Back edges leaving one card drawn alike share their run, as one trunk, and part at their lanes.
     const trunk = `${edge.from}\u0000${edge.bundle ?? ''}`
-    const low = runs.get(trunk) ?? runPast(found, frame, start.a + leaveDepth, leaveDepth, start.c, far, own)
-    runs.set(trunk, low)
-    // The target's run lies before the source's, with room for the lane's two turns.
-    const high = runPast(found, frame, end.a + enterDepth, enterDepth, end.c, far, own, low - 2 * routeRadius)
-    const lane = laneBeside(found, frame, high, low, Math.max(start.c, end.c) + 2 * routeRadius, lanes)
+    const known = runs.get(trunk)
+    // The target's run lies before the source's, with room for the lane's two turns. Only its target is its own there:
+    // the run passes its source like any other card.
+    const back = returnRun(found, frame, end, far, new Set([edge.to]), known ? known.low - 2 * routeRadius : Infinity)
+    const high = back.along
+    const low = known?.low ?? runPast(found, frame, Math.max(start.a + leaveDepth, high + 2 * routeRadius), leaveDepth, start.c, far, own)
+    const jog = known ? known.jog : jogPast(found, start, start.a + leaveDepth, low, own)
+    runs.set(trunk, {low, jog})
+    // Both ways jogging, the way back to the target takes the outer column: the source's turns inside it, uncrossed.
+    if (jog && back.jog && back.jog.across < jog.across + laneSpacing) {
+      const column = jog.across + laneSpacing
+      if (!onWay(found, column, back.jog.along, high, new Set([edge.to])).length) back.jog = {...back.jog, across: column}
+    }
+    const least = Math.max(start.c, end.c, jog?.across ?? -Infinity, back.jog?.across ?? -Infinity) + 2 * routeRadius
+    const lane = laneBeside(found, frame, high, low, least, lanes)
     lanes.push({lane, a0: high, a1: low})
     const lead = at(end.a + arrowHeadReach, end.c)
     const route = joinSplines(
-      cornered([at(start.a, start.c), at(low, start.c), at(low, lane), at(high, lane), at(high, end.c), lead]),
+      cornered([
+        at(start.a, start.c),
+        ...(jog ? [at(jog.along, start.c), at(jog.along, jog.across)] : []),
+        at(low, jog?.across ?? start.c),
+        at(low, lane),
+        at(high, lane),
+        at(high, back.jog?.across ?? end.c),
+        ...(back.jog ? [at(back.jog.along, back.jog.across), at(back.jog.along, end.c)] : []),
+        lead,
+      ]),
       lineSpline(lead, at(end.a, end.c)),
     )
     routes.set(edge.id, route)

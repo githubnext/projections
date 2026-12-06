@@ -31,7 +31,9 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + 4 : 0)
-  const {fileNode, top, labelY, whole} = text
+  const {fileNode, top, labelY} = text
+  // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
+  const whole = card ? card.cut : text.whole
   const subtitle = props.subtitle?.(entity)
   // The subtitle goes under the card's last line of text: the label, or a diff card's last line.
   const textBottom = card ? top + Math.max(0, ...card.lines.map(line => line.y)) : text.labelBottom

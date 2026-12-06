@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 pub(crate) mod dotnet;
+mod needs;
 mod paths;
 pub(crate) mod toolchains;
 
@@ -44,7 +45,7 @@ fn find_program(root: &Path, program: &str) -> Option<PathBuf> {
 
 /// The checks for one definition, whose paths are relative to its project in
 /// the checkout at `root`.
-fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
+fn projection(root: &Path, definition: &Value, catalog: &Value, candidates: &[Value]) -> Value {
     let id = definition["id"].as_str().unwrap_or_default();
     let project = crate::project::directory(root);
     let mut items = Vec::new();
@@ -77,6 +78,7 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
             item("fail", "Comparator", format!("{rules} doesn't exist"))
         });
     }
+    items.extend(needs::items(definition, candidates, &items));
     let ok = items.iter().all(|item| item["status"] != "fail");
     json!({"id": id, "title": definition["title"].as_str().unwrap_or(id), "ok": ok, "items": items})
 }
@@ -229,6 +231,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
     items.push(item(status, "Agent skill", message));
     let environment = runner.environment_report();
     let mut toolchains = false;
+    let mut valid = Vec::new();
     let mut projections = Vec::new();
     match runner.discover_all("working-tree") {
         Err(error) => items.push(item("fail", "Definitions", format!("{error:#}"))),
@@ -246,16 +249,29 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                 ));
             }
             let catalog = extractors::catalog();
+            // What explore says each adopted proposal still needs; doctor says it too.
+            let candidates = match crate::explore::candidates(runner, &root) {
+                Ok(candidates) => candidates,
+                Err(error) => {
+                    items.push(item(
+                        "warn",
+                        "Definitions",
+                        format!("What explore proposes is unknown, so what each definition still needs isn't checked: {error:#}"),
+                    ));
+                    Vec::new()
+                }
+            };
             toolchains = definitions.iter().any(|definition| {
                 definition["extractor"]
                     .as_str()
                     .is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"]))
             });
+            valid.clone_from(&definitions);
             for definition in definitions
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, definition, &catalog));
+                projections.push(projection(&root, definition, &catalog, &candidates));
             }
         }
     }
@@ -263,6 +279,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         Err(error) => items.push(item("fail", "Environment", format!("{error:#}"))),
         Ok(report) => items.extend(environment_items(report, toolchains)),
     }
+    items.extend(needs::node_installs(&root, &valid, environment.as_ref().ok()));
     items.push(match browser::find(None) {
         Ok(path) => match browser::sandbox_caveat(browser::Sandbox::from_environment()) {
             Some(caveat) => item("warn", "Browser", format!("{} {caveat}", path.display())),
@@ -369,11 +386,7 @@ pub fn text(report: &Value) -> String {
             line(&mut text, "  ", item);
         }
     }
-    text.push_str(if report["ok"] == true {
-        "Nothing is missing.\n"
-    } else {
-        "Something this checkout needs is missing; each fail says what to do.\n"
-    });
+    text.push_str(&needs::summary(report));
     text
 }
 

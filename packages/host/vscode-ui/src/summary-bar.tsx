@@ -2,6 +2,7 @@ import {type CSSProperties, useId, useRef, useState} from 'react'
 import {
   figuresSentence,
   iconMaskStyle,
+  presenceLabel,
   summaryCountText,
   summaryDeltas,
   summaryDeltaText,
@@ -188,7 +189,9 @@ export function SummaryBar({
   const figures = p.summary
   const within = p.comparing ? (p.variation?.within ?? 0) : 0
   const regenerated = p.comparing ? (p.variation?.regenerated ?? 0) : 0
-  const sentence = figuresSentence(figures, p.comparing)
+  const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
+  // Whether the comparison adds or removes what the projection describes: said once, before the figures.
+  const lead = presenceLabel(p.presence)
   // What the Changes scope leaves out, at the bar's end beside Show all.
   const hiddenShort = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
   const shown = useSummaryFit(
@@ -215,6 +218,12 @@ export function SummaryBar({
           <li data-summary-more="" className="phv-summary-more" />
         </ul>
       </div>
+      {lead && (
+        <span data-summary-fixed="" data-summary-presence={p.presence.change} className="phv-summary-fixed phv-summary-presence">
+          {lead}
+          {figures.length > 0 && <Separator />}
+        </span>
+      )}
       <ul className="phv-summary-figures" aria-label={sentence}>
         {figures.slice(0, shown).map((figure, index) => (
           <Figure key={figure.key} projection={p} figure={figure} first={index === 0} />

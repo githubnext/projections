@@ -5,6 +5,22 @@ the premise, boundaries and phased plan for writing rules over extractions and
 having the projection step enforce them. It absorbs the shelved
 [assertions proposal](assertions-proposal.md).
 
+**Decided.** These names are settled, and the rest of this document uses them:
+
+- The rule bodies are `never`, `only`, `values`, `must`, `no-cycles` and
+  `same-value` (formerly `require`, `cycles` and `one-value` for the third,
+  fifth and sixth).
+- An exception names its violation with the keys of the rule's body: `from` and
+  `to` for relationship rules, `entity`, `field` and `value` for field rules,
+  and `members` for `no-cycles`. The schema checks that each entry uses its
+  body's keys (see [Exceptions](#exceptions)).
+- The relationships `only` judges are its `scope`, separate from what it
+  `allow`s.
+- A rule's result is its `outcome` (`pass`, `violation`, `inconclusive` or
+  `error`). What that means in CI, for each rule and for the whole document, is
+  its `enforcement` (`pass`, `warn` or `fail`).
+- The rule tests format is `projections.rule-tests`.
+
 An extraction is a deterministic, schema-typed model of a system at a single
 revision, so you can do more than look at it. You can write rules about it:
 
@@ -180,8 +196,8 @@ Observed counterexamples and coverage are kept apart:
 - A **witnessed** counterexample rests only on facts present in the extraction:
   a relationship that exists, a value a field holds, a row a table lacks. It is
   as reliable as the extractor's precision, so it is reported and enforced
-  whatever the coverage. Violations of `never`, `only`, `require`, `cycles` and
-  `one-value` are always witnessed.
+  whatever the coverage. Violations of `never`, `only`, `values`, `no-cycles`
+  and `same-value` are always witnessed.
 - A counterexample that rests on an absence is not witnessed. A `must`
   expression such as `item.data.?authenticated.orValue(false)` fails for a route
   whose field is missing, which shows a missing fact, not a missing
@@ -211,7 +227,7 @@ Exceptions are recorded against one of those input sets, the
 
 ### Outcomes
 
-Enforcing a rule has one of four outcomes:
+Evaluating a rule has one of four outcomes, its `outcome`:
 
 | Outcome        | Meaning                                                                                                                          |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -222,7 +238,9 @@ Enforcing a rule has one of four outcomes:
 
 A violation always comes with a concrete counterexample because it was actually
 observed. A pass on a negative rule is only as strong as the extractor's
-declared completeness.
+declared completeness. What an outcome does in CI, once the rule's enforcement
+level and exceptions apply, is the rule's `enforcement` (see
+[Enforcement in CI](#enforcement-in-ci)).
 
 ## Shape of the feature
 
@@ -249,7 +267,7 @@ two readers, and saving keystrokes is not a goal:
    diff alone, which constraint moved and which violation was accepted. Rules
    name the sets they constrain, keep shared data in tables a reviewer can scan,
    and state common constraints in a fixed vocabulary (`never`, `only`,
-   `require`) whose meaning does not depend on reading an expression. Where one
+   `values`) whose meaning does not depend on reading an expression. Where one
    line can move many items (a glob in a selector, a row in a table), the review
    surfaces list the items it moved (see [Change impact](#change-impact)).
 2. **An agent that must get the rule right.** The format gives an agent
@@ -296,8 +314,8 @@ or aliases, so named selectors and tables are the only shared definitions.
 A field path names a field of an item, written from the item: `id`, `kind`, or
 `data.` followed by the field's name, with one more `.name` step for each nested
 object, such as `data.capabilityModules.jsonValue`. Every construct that names a
-field (`field` in `require` and `one-value`, a table's `key`) takes a field path
-as a value; no construct takes one as a YAML key.
+field (`field` in `values`, `same-value` and their exceptions, a table's `key`)
+takes a field path as a value; no construct takes one as a YAML key.
 
 #### Selectors
 
@@ -332,7 +350,7 @@ The matching rules are deliberately small:
   match one value is decidable.
 - A list in a selector means any of its values. Comparing a selector field with
   a `data` field that holds a list or an object is a load error: list fields are
-  judged with `require` or `where`, which say whether they mean any or all.
+  judged with `values` or `where`, which say whether they mean any or all.
 - `in` composes selectors: `{in: workspaces, not: skins}` is every workspace
   that is not a skin, so an exclusion made once (the repository root) carries
   into every set built from it.
@@ -427,14 +445,14 @@ body and optional `exceptions`. A body holds all its parameters. It chooses what
 it judges with `select` (`only` with `scope`, described below), and takes an
 optional `message`, a CEL expression that replaces the generated message.
 
-| Body        | Selects                              | Says                                                          |
-| ----------- | ------------------------------------ | ------------------------------------------------------------- |
-| `never`     | a relationship selection             | No selected relationship exists, or no path of them.          |
-| `only`      | a relationship selection             | Every relationship in scope matches one of the allowed forms. |
-| `require`   | entities                             | A list field contains none of, or only, the listed values.    |
-| `must`      | entities or a relationship selection | A CEL expression holds for each selected item.                |
-| `cycles`    | a relationship selection             | The selected relationships form no cycle.                     |
-| `one-value` | entities                             | The selected entities agree on one value of a field.          |
+| Body         | Selects                              | Says                                                          |
+| ------------ | ------------------------------------ | ------------------------------------------------------------- |
+| `never`      | a relationship selection             | No selected relationship exists, or no path of them.          |
+| `only`       | a relationship selection             | Every relationship in scope matches one of the allowed forms. |
+| `values`     | entities                             | A list field contains none of, or only, the listed values.    |
+| `must`       | entities or a relationship selection | A CEL expression holds for each selected item.                |
+| `no-cycles`  | a relationship selection             | The selected relationships form no cycle.                     |
+| `same-value` | entities                             | The selected entities agree on one value of a field.          |
 
 **`never`** forbids the relationships its selection chooses. `reach` is
 required, so a reviewer sees which form a rule takes:
@@ -484,10 +502,11 @@ passes, which is right (a skin with no first-party dependencies breaks no
 layering) but proves nothing, so [rule tests](#rule-tests) require a judged item
 that conforms.
 
-**`require`** constrains a list field of the entities `select` chooses:
+**`values`** constrains the values of a list field of the entities `select`
+chooses:
 
 ```yaml
-require:
+values:
   select: renderers
   field: data.capabilities
   none-of: [fs, network, process]
@@ -514,36 +533,40 @@ must:
 fixed vocabulary to generate one from, and it may use the `prose` helpers
 comparator messages use, such as `prose.code`, which formats a value as code.
 
-**`cycles`** judges the graph of the relationships `select` chooses, and reports
-each strongly connected component of more than one entity, and each entity
-related to itself. Reporting components rather than elementary cycles keeps the
-result linear in the size of the graph and stable when one more edge closes
-another loop inside the same component.
+**`no-cycles`** judges the graph of the relationships `select` chooses, and
+reports each strongly connected component of more than one entity, and each
+entity related to itself. Reporting components rather than elementary cycles
+keeps the result linear in the size of the graph and stable when one more edge
+closes another loop inside the same component.
 
-**`one-value`** reports when the entities `select` chooses hold more than one
+**`same-value`** reports when the entities `select` chooses hold more than one
 distinct value of `field`, for example
-`one-value: {select: released-workspaces, field: data.version}` for packages
+`same-value: {select: released-workspaces, field: data.version}` for packages
 released in lockstep.
 
 #### Violations and their messages
 
-A violation is keyed by its rule and by IDs or values from the extraction:
+A violation is keyed by its rule and by IDs or values from the extraction. The
+keys are named for the role each plays in the rule's body, so a key reads the
+same in a violation, an exception and a rule test:
 
-| Violation                            | `item`                             | `detail`            |
-| ------------------------------------ | ---------------------------------- | ------------------- |
-| `never`, `only`, relationship `must` | the source entity                  | the target entity   |
-| a missing row (`missing: violation`) | the entity                         | none                |
-| `require`                            | the entity                         | the offending value |
-| entity `must`                        | the entity                         | none                |
-| `cycles`                             | the component's member IDs, sorted | none                |
-| `one-value`                          | the distinct values found, sorted  | none                |
+| Violation                            | Keys                       | Values                                                      |
+| ------------------------------------ | -------------------------- | ----------------------------------------------------------- |
+| `never`, `only`, relationship `must` | `from`, `to`               | the source entity and the target entity                     |
+| a missing row (`missing: violation`) | `from`                     | the entity with no row                                      |
+| `values`                             | `entity`, `field`, `value` | the entity, the rule's field path and the offending value   |
+| entity `must`                        | `entity`                   | the entity                                                  |
+| `no-cycles`                          | `members`                  | the component's member IDs, sorted                          |
+| `same-value`                         | `field`, `value`           | the rule's field path and the distinct values found, sorted |
 
 Relationships are keyed by their ends rather than by their own IDs because end
 IDs are what a reader recognizes, and because relationship IDs encode extractor
 details (one extractor writes `bundles:a->b`, another a JSON tuple). Several
 relationships between the same pair, such as a dependency and a bundle, are one
-violation with each relationship as evidence. The `detail` lets a rule report
-several violations on one item, each of which can be excepted on its own.
+violation with each relationship as evidence. The second key (`to`, `value`)
+lets a rule report several violations on one entity, each of which can be
+excepted on its own. `field` repeats the rule's field path, so a violation or an
+exception names what it is about without the rule beside it.
 
 Bodies other than `must` generate their message from the rule's vocabulary, the
 selectors' names and the items, for example:
@@ -617,19 +640,29 @@ rules:
   - id: engine-json-at-the-boundary
     # …
     exceptions:
-      - item: crate:projections-engine
-        detail: src/pairing
+      - entity: crate:projections-engine
+        field: data.capabilityModules.jsonValue
+        value: src/pairing
         reason: >-
           Pairing selects, from a definition read as untyped JSON, the part the
           definition digest covers.
 ```
 
-Each entry has:
+Each entry names its violation with the keys
+[the violation table](#violations-and-their-messages) gives the rule's body, and
+the schema checks them per body: an entry under a `never` rule that gives
+`entity`, or one under a `values` rule that gives `to`, is a load error.
 
-- `item`: the violation's item, an ID from the extraction (or, for a document
-  rule, the sorted list the table above gives). It is never a file or a line.
-- `detail`: the violation's detail, required when the rule's violations carry
-  one, so an exact entry names exactly one violation.
+- `from` and `to`, for `never`, `only` and relationship `must` rules: the IDs of
+  the violation's source and target entities. An entry for a missing row gives
+  `from` alone.
+- `entity`, for `values` and entity `must` rules: the ID of the violating
+  entity. A `values` entry also gives `field`, which must be the rule's field
+  path, and `value`, the offending value, so an exact entry names exactly one
+  violation.
+- `field` and `value`, for `same-value` rules: the rule's field path and the
+  sorted list of distinct values the rule found.
+- `members`, for `no-cycles` rules: the sorted IDs of the component's members.
 - `via`: for a relationship rule, a relationship selector every relationship of
   the violation must match. Because a violation is keyed by its ends, it
   collects every relationship between them; `via` keeps an exception granted for
@@ -638,14 +671,18 @@ Each entry has:
 - `reason`: why the violation is acceptable, in a sentence a reviewer can judge.
   It is required and may not be empty.
 
-A **budget** is the explicit alternative to an exact entry: `max` in place of
-`detail` accepts up to that many of the rule's violations on `item`, whatever
-their details. Which violations a budget covers can change with no change to the
-file: a package that drops one excepted library and adopts another still passes.
-A budget therefore suits only debt that is counted rather than named, such as a
-package's seventeen dependencies on a component kit it is migrating away from,
-and its reason should say so. For one rule and item, entries are either exact or
-a single budget; mixing them is a load error, so no violation is covered twice.
+Keys are IDs and values from the extraction, never files or lines.
+
+A **budget** is the explicit alternative to an exact entry. In a relationship or
+`values` rule, `max` in place of the last key (`to` or `value`) accepts up to
+that many of the rule's violations on the `from` or `entity` the entry names,
+whatever their targets or values. Which violations a budget covers can change
+with no change to the file: a package that drops one excepted library and adopts
+another still passes. A budget therefore suits only debt that is counted rather
+than named, such as a package's seventeen dependencies on a component kit it is
+migrating away from, and its reason should say so. For one rule and entity,
+entries are either exact or a single budget; mixing them is a load error, so no
+violation is covered twice.
 
 A rule with `reach: transitive` takes no exceptions. Its violation names two
 ends, and a path between them is evidence, not a boundary: an exception for the
@@ -656,9 +693,10 @@ is split into direct rules that can be excepted one relationship at a time.
 ### Matching
 
 An entry has a **match condition**, which says which violations it is about (its
-rule, `item` and, for an exact entry, `detail`), and **acceptance**, which says
-whether it accepts them (`via`, and a budget's `max`). After evaluation, each
-violation and entry is classified:
+rule and its keys: all of them for an exact entry, all but the one `max`
+replaces for a budget), and **acceptance**, which says whether it accepts them
+(`via`, and a budget's `max`). After evaluation, each violation and entry is
+classified:
 
 | State          | When                                                                        | Effect                                          |
 | -------------- | --------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -670,7 +708,7 @@ violation and entry is classified:
 - A violation that an entry matches but does not accept is reported with that
   entry and why: a relationship outside its `via`, or more violations than its
   budget. The entry is neither stale nor loose; it still describes real debt.
-- When an item has more violations than its budget, none of them is excepted.
+- When an entity has more violations than its budget, none of them is excepted.
   Deciding which one is new would need a second revision to compare with, which
   is exactly what a rule must not depend on.
 - Stale and loose entries fail at either enforcement level, because they are
@@ -754,22 +792,23 @@ The CI `project` step runs, for each projection:
    checked-out commit, and validates it against the schema and the extraction's
    schema family.
 3. **Evaluate.** The Engine evaluates every rule against the extraction and
-   produces, per rule, its observed violations, keyed by rule, item and detail,
-   with their messages and evidence, and its coverage.
+   produces, per rule, its `outcome`, its observed violations, keyed by rule and
+   by the keys of the rule's body, with their messages and evidence, and its
+   coverage.
 4. **Match.** The step matches violations against exceptions, as
    [Matching](#matching) describes: excepted violations are reported but don't
    fail; unexcepted ones fail for `required` rules and warn for `advisory` ones;
    stale and loose exceptions fail, when the evaluation is canonical and fully
-   covered.
+   covered. The result is each rule's `enforcement`.
 5. **Emit.** The step writes a verification document beside the extraction in
    the run's artifact. The CI log, the viewer and opt-in pull request comments
    all show that document.
 
 The verification document has its own schema, format `projections.verification`,
-version 0. Each rule has two results: its **evaluation**, what the rule found in
-the extraction, and its **enforcement**, what that means once the rule's level
-and exceptions apply. A rule whose only violations are excepted has an
-evaluation `outcome` of `violation` and an enforcement `outcome` of `pass`.
+version 0. Each rule has two results: its `outcome`, what the rule found in the
+extraction, and its `enforcement`, what that means in CI once the rule's level
+and exceptions apply. A rule whose only violations are excepted has an `outcome`
+of `violation` and an `enforcement` of `pass`.
 
 ```json
 {
@@ -780,48 +819,57 @@ evaluation `outcome` of `violation` and an enforcement `outcome` of `pass`.
   "extraction": {"digest": "sha256:…", "inputs": {}, "canonicalInputs": true},
   "rules": {"path": ".github/projections/self-topology.rules.yaml", "digest": "sha256:…"},
   "selectors": {"engine": {"matched": 5, "unmatchedGlobs": []}},
-  "outcome": "pass",
+  "enforcement": "pass",
   "results": [
     {
       "rule": "engine-json-at-the-boundary",
-      "evaluation": {
-        "outcome": "violation",
-        "coverage": "complete",
-        "selected": 1,
-        "violations": [
-          {
-            "item": "crate:projections-engine",
-            "detail": "src/pairing",
-            "message": "`crate:projections-engine` has `src/pairing` in `data.capabilityModules.jsonValue`, outside `src/main`, `src/parse`, `src/wasm` (engine-json-at-the-boundary).",
-            "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
-            "exception": "/rules/1/exceptions/0"
-          }
-        ]
-      },
-      "enforcement": {
-        "level": "required",
-        "outcome": "pass",
-        "excepted": 2,
-        "unexcepted": 0,
-        "staleExceptions": [],
-        "looseExceptions": []
-      }
+      "level": "required",
+      "outcome": "violation",
+      "coverage": "complete",
+      "selected": 1,
+      "violations": [
+        {
+          "entity": "crate:projections-engine",
+          "field": "data.capabilityModules.jsonValue",
+          "value": "src/pairing",
+          "message": "`crate:projections-engine` has `src/pairing` in `data.capabilityModules.jsonValue`, outside `src/main`, `src/parse`, `src/wasm` (engine-json-at-the-boundary).",
+          "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
+          "exception": "/rules/1/exceptions/0"
+        },
+        {
+          "entity": "crate:projections-engine",
+          "field": "data.capabilityModules.jsonValue",
+          "value": "src/review",
+          "message": "`crate:projections-engine` has `src/review` in `data.capabilityModules.jsonValue`, outside `src/main`, `src/parse`, `src/wasm` (engine-json-at-the-boundary).",
+          "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
+          "exception": "/rules/1/exceptions/1"
+        }
+      ],
+      "enforcement": "pass",
+      "excepted": 2,
+      "unexcepted": 0,
+      "staleExceptions": [],
+      "looseExceptions": []
     }
   ]
 }
 ```
 
-- `evaluation.outcome` is one of the four [outcomes](#outcomes); `coverage` is
-  `complete` or `partial`, and `selected` counts the items the rule judged.
+- `level` is the rule's enforcement level, `required` or `advisory`.
+- `outcome` is one of the four [outcomes](#outcomes); `coverage` is `complete`
+  or `partial`, and `selected` counts the items the rule judged.
+- Each violation carries the keys of the rule's body, as
+  [the violation table](#violations-and-their-messages) gives them.
 - `exception` is a JSON pointer to the matched entry in the rules file at the
   same revision, from which viewers show its reason and line. Stale and loose
   exceptions are listed by pointer too.
-- `enforcement.outcome` is `fail` for a `required` rule with an unexcepted
+- A rule's `enforcement` is `fail` for a `required` rule with an unexcepted
   violation or for any rule with a stale or loose exception, `warn` for an
   `advisory` rule with an unexcepted violation, and `pass` otherwise.
-- The document's `outcome` is `fail` when any rule's enforcement fails or any
-  rule's evaluation is `error`, and `pass` otherwise; whether `inconclusive`
-  fails is the strictness question below.
+- The document's `enforcement` is `fail` when any rule's `enforcement` is `fail`
+  or any rule's `outcome` is `error`, `warn` when any rule's `enforcement` is
+  `warn`, and `pass` otherwise; whether `inconclusive` fails is the strictness
+  question below.
 
 ### Why this still judges one revision
 
@@ -845,17 +893,18 @@ line-mapping heuristics.
 ## Rule tests
 
 Rules are tested the way comparators are. A sibling `<id>.rules.test.yaml`,
-format `projections.rules-tests` version 0, holds cases, and
+format `projections.rule-tests` version 0, holds cases, and
 `projections check -p <id>` runs them. Each case gives one extraction (rules
 judge one, so there is no before and after) and what each rule must find in it:
 
 - `rules` optionally limits a case to the rules it lists, so a case about one
   rule needn't account for every other.
-- `expect` gives each rule in the case its evaluation `outcome` and, for a
-  violation, every violation by `item` and, where the rule reports one,
-  `detail`. It may also give `selected`, the number of items the rule judged.
-  Every violation is listed, so a rule that fires too often fails as surely as
-  one that never fires.
+- `expect` gives each rule in the case its `outcome` and, for a violation, every
+  violation by the keys of the rule's body, as
+  [the violation table](#violations-and-their-messages) gives them. It may also
+  give `selected`, the number of items the rule judged. Every violation is
+  listed, so a rule that fires too often fails as surely as one that never
+  fires.
 - The extraction is complete for every kind and field unless the case declares
   `completeness` in the form extractions declare it; a case for an
   `inconclusive` outcome declares the field the rule reads `partial`.
@@ -870,9 +919,9 @@ violation, so a rule that can never fire is caught. And every rule must have a
 **conforming witness**, so a rule that passes only because it selects nothing is
 caught too: an empty selection passes, but it is not a witness.
 
-- For `only`, `require`, `must` and `one-value`, which judge items that can
+- For `only`, `values`, `must` and `same-value`, which judge items that can
   conform, the witness is an item the rule judges and does not report.
-- For `never` and `cycles`, every selected relationship or component is a
+- For `never` and `no-cycles`, every selected relationship or component is a
   violation, so no judged item can conform. Their witness is a passing case in
   which every entity selector the body names (`from` and `to`) matches at least
   one entity, and the relationships between them are ones the rule does not
@@ -1006,8 +1055,8 @@ rules:
   also enforces the tenth chosen rule, `every-workspace-has-a-layer`, which
   therefore has no entry of its own: a workspace without a row is reported once,
   under this rule, whether or not it has dependencies, rather than once per
-  dependency or not at all. The violation is keyed by the workspace alone, and
-  its message reads:
+  dependency or not at all. The violation is keyed by the workspace alone, as
+  `from`, and its message reads:
 
   > `workspace:@githubnext/projections-example` (`data.path` `packages/example`)
   > has no `layers` row (workspaces-depend-downward).
@@ -1033,20 +1082,20 @@ rules:
 ```yaml
 exceptions:
   # A budget: which components the core holds changes as they move.
-  - item: workspace:@githubnext/projections-host
+  - from: workspace:@githubnext/projections-host
     max: 17
     reason: >-
       The headless core still holds its shadcn/ui components and the Radix
       primitives under them until they move into a skin; the set changes
       component by component, so it is counted rather than named.
-  - item: workspace:@githubnext/projections-host-vscode
-    detail: package:@vscode-elements/elements
+  - from: workspace:@githubnext/projections-host-vscode
+    to: package:@vscode-elements/elements
     reason: The VS Code views still render with VS Code Elements until they move into a skin.
-  - item: workspace:@githubnext/projections-host-vscode
-    detail: package:@vscode/codicons
+  - from: workspace:@githubnext/projections-host-vscode
+    to: package:@vscode/codicons
     reason: The VS Code views still use Codicons until they move into a skin.
-  - item: workspace:@githubnext/projections-inspector
-    detail: package:lucide-react
+  - from: workspace:@githubnext/projections-inspector
+    to: package:lucide-react
     reason: The Inspector still depends on lucide-react directly until it moves onto the primitives.
 ```
 
@@ -1060,7 +1109,7 @@ without a layer row, and, for the skin rule, a forbidden first-party target, an
 ignored external target and an empty skin:
 
 ```yaml
-format: projections.rules-tests
+format: projections.rule-tests
 version: 0
 cases:
   - name: a workspace without a layer row is reported once, even with no dependencies
@@ -1090,7 +1139,7 @@ cases:
       workspaces-depend-downward:
         outcome: violation
         violations:
-          - item: workspace:@githubnext/projections-example
+          - from: workspace:@githubnext/projections-example
 
   - name: a skin may depend on the primitives, but not on the headless core
     rules: [skins-depend-only-on-primitives]
@@ -1124,8 +1173,8 @@ cases:
         outcome: violation
         selected: 2
         violations:
-          - item: workspace:@githubnext/projections-skin-example
-            detail: workspace:@githubnext/projections-host
+          - from: workspace:@githubnext/projections-skin-example
+            to: workspace:@githubnext/projections-host
 
   - name: a skin's dependency on its component library is outside the rule
     rules: [skins-depend-only-on-primitives]
@@ -1218,7 +1267,7 @@ rules:
       The Engine has no filesystem, process, network, clock, randomness,
       environment or DOM dependencies, directly or through the extractor SDK.
     enforcement: required
-    require:
+    values:
       select: engine
       field: data.capabilities
       none-of: [fs, sdkFs, process, sdkProcess, network, clock, random, environment, dom]
@@ -1227,18 +1276,20 @@ rules:
     description: >-
       Untyped JSON (serde_json::Value) stays in the Engine's boundary modules.
     enforcement: required
-    require:
+    values:
       select: {id: crate:projections-engine}
       field: data.capabilityModules.jsonValue
       subset-of: [src/main, src/parse, src/wasm]
     exceptions:
-      - item: crate:projections-engine
-        detail: src/pairing
+      - entity: crate:projections-engine
+        field: data.capabilityModules.jsonValue
+        value: src/pairing
         reason: >-
           Pairing selects, from a definition read as untyped JSON, the part the
           definition digest covers.
-      - item: crate:projections-engine
-        detail: src/review
+      - entity: crate:projections-engine
+        field: data.capabilityModules.jsonValue
+        value: src/review
         reason: >-
           Review classifies a comparison read as untyped JSON and returns the
           classification as JSON for the `review` operation.
@@ -1246,7 +1297,7 @@ rules:
   - id: renderers-stay-pure
     description: Renderers do no filesystem, process or network I/O.
     enforcement: required
-    require:
+    values:
       select: renderers
       field: data.capabilities
       none-of: [fs, network, process]
@@ -1263,8 +1314,8 @@ rules:
         via: reaches
       reach: direct
     exceptions:
-      - item: npm:@githubnext/projections-renderer-gallery
-        detail: npm:@githubnext/projections-cli
+      - from: npm:@githubnext/projections-renderer-gallery
+        to: npm:@githubnext/projections-cli
         via: {kind: bundles}
         reason: >-
           Build time only: the gallery's fixtures script runs the built CLI to
@@ -1273,7 +1324,7 @@ rules:
   - id: no-dependency-cycles
     description: No units depend on each other in a cycle.
     enforcement: required
-    cycles:
+    no-cycles:
       select:
         via: dependencies
 ```
@@ -1284,7 +1335,7 @@ rules:
   comes from its binary, `src/main`, and is allowed.
 - `engine-json-at-the-boundary` has two violations today, `src/pairing` and
   `src/review`, each recorded by module. A third module reading untyped JSON is
-  a new detail no entry matches, so it fails; typing either module makes its
+  a new value no entry matches, so it fails; typing either module makes its
   entry stale, so the step fails until the entry is removed.
 - `renderers-stay-pure` passes. Its selector replaces the comparator's
   `rendererExemptions` option, and each capability is its own violation, as the
@@ -1296,7 +1347,7 @@ rules:
   `loads`, `spawns` or `messages` relationship between the same pair would make
   the violation unexcepted, and the report would point at this entry.
 - `no-dependency-cycles` passes. Its violation, if one appeared, would be a
-  strongly connected component, keyed by its sorted member IDs.
+  strongly connected component, keyed by `members`, its sorted member IDs.
 
 The three capability rules are negative, so they are only as strong as
 self-topology's capability scan. Their counts above are what the scan reports.
@@ -1414,7 +1465,7 @@ The examples need four things from the evaluator beyond per-item CEL:
    missing-row behavior; and `tables.<name>.row(entity)` in CEL, all checked
    against the table's declared columns.
 3. **Document rules.** Reachability for transitive `never`, strongly connected
-   components for `cycles` and grouping for `one-value`, each bounded like
+   components for `no-cycles` and grouping for `same-value`, each bounded like
    comparator evaluation and each producing stable keys. Alongside the verdict,
    the evaluator reports each rule's coverage from the fields it read, and each
    named selector's matched count.
@@ -1473,26 +1524,32 @@ An inconclusive rule explains what completeness or data is missing.
 The extension already edits and tests comparators; rules files get the same
 support:
 
-- **Schemas.** `*.rules.yaml` and `*.rules.test.yaml` are registered under
-  `yamlValidation`, beside `*.comparator.yaml` and `*.comparator.test.yaml`.
+- **Schemas.** `*.rules.yaml` (format `projections.rules`) and
+  `*.rules.test.yaml` (format `projections.rule-tests`) are registered under
+  `yamlValidation`, beside `*.comparator.yaml` and `*.comparator.test.yaml`. The
+  rules schema gives each body its own exception keys, so the editor flags a
+  `to` under a `values` rule or an `entity` under a `never` rule as you type.
 - **Language service.** The CEL language service comparator files have today
   (`src/rules-language.ts`, which runs `rules-editor.wasm`, built from the rules
   interpreter's own reader and checker) extends to rules files: completion of
-  kinds, field paths, selector names and table columns from the projection's
-  schema and latest extraction; type errors in `where` and `must` expressions;
-  and hovers that show a selector's matched count and the rules that use a
-  selector or table.
+  kinds, field paths, selector names, table columns and each body's exception
+  keys from the projection's schema and latest extraction; type errors in
+  `where` and `must` expressions; and hovers that show a selector's matched
+  count and the rules that use a selector or table.
 - **Rule tests in Test Explorer.** Rules test files are listed and run through
   the wiring comparator tests use (`src/comparator-tests/`).
 - **Problems.** Each unexcepted violation is a problem anchored on its rule in
   the rules file, or on the entry that matched but did not accept it, with
-  related locations at its evidence's source files. Stale and loose exceptions
-  are warnings on their entries. A quick fix adds an exact exception with an
-  empty reason, the same rewrite the recording command makes, so the schema
-  keeps asking until someone writes one. Like the command, it is offered only
-  for a violation no entry matches, on a rule that takes exceptions.
+  related locations at its evidence's source files. Its severity follows the
+  rule's `enforcement`: an error for `fail`, a warning for `warn`. Stale and
+  loose exceptions are warnings on their entries. A quick fix adds an exact
+  exception with the violation's keys and an empty reason, the same rewrite the
+  recording command makes, so the schema keeps asking until someone writes one.
+  Like the command, it is offered only for a violation no entry matches, on a
+  rule that takes exceptions.
 - **Agents.** `current_view` and the language model tools include the violations
-  of the projection on screen, with their exception state.
+  of the projection on screen, with each rule's `outcome` and `enforcement` and
+  each violation's exception state.
 
 The extension already calls comparator CEL "rules": `rules-language.ts`,
 `rules-service.ts` and the `projections-rules` diagnostic collection all serve
@@ -1569,3 +1626,8 @@ only on the revision it projected.
 - **Where violations show.** Their own check run, the step summary, or
   annotations on the files the rules point at (an open question in the companion
   proposal too).
+- **Two meanings of enforcement.** A rule's `enforcement` key in the rules file
+  sets its level (`required` or `advisory`), and the verification document's
+  `enforcement` is the CI result (`pass`, `warn` or `fail`), which the document
+  pairs with `level`. Should the rules file's key become `level` too, so one
+  word names one thing?

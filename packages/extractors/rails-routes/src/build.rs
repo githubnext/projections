@@ -1,9 +1,11 @@
 //! The `api/v0` extraction of a route table: one entity per route, mount and
-//! unresolved declaration, listed by path.
+//! unresolved declaration, listed by path, and one per block that constrains
+//! the routes inside it, whose constraints are recorded there, not on each route.
 
-use crate::mapper::{Route, Unresolved};
+use crate::mapper::{Route, Scope, Unresolved};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 /// A route's ID: its application's directory, its path, then its verbs after a
 /// space, which sorts before any path character, so IDs order routes by path
@@ -30,8 +32,8 @@ pub fn signature(route: &Route) -> String {
     if let Some(name) = &route.name {
         signature.push_str(&format!(" as {name}"));
     }
-    if !route.constraints.is_empty() {
-        signature.push_str(&format!(" constraints {}", route.constraints.join(", ")));
+    if !route.own_constraints.is_empty() {
+        signature.push_str(&format!(" constraints {}", route.own_constraints.join(", ")));
     }
     if !route.defaults.is_empty() {
         signature.push_str(&format!(" defaults {}", route.defaults.join(", ")));
@@ -46,9 +48,9 @@ fn evidence(source: &str, line: usize) -> Value {
     json!([{"kind":"rails-routes","source":source,"location":{"line":line}}])
 }
 
-/// Entities for routes and unresolved declarations of the application at `app`
-/// (its root directory, `""` at the repository root).
-pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved]) -> Vec<Value> {
+/// Entities for the constrained scopes, routes and unresolved declarations of the application at `app` (its root
+/// directory, `""` at the repository root).
+pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved], scopes: &[Rc<Scope>]) -> Vec<Value> {
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     let mut unique = |identity: String| {
         let count = seen.entry(identity.clone()).or_default();
@@ -56,6 +58,21 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved]) -> Vec<V
         if *count == 1 { identity } else { format!("{identity} #{count}") }
     };
     let mut entities = Vec::new();
+    // Each scope's ID, by its index, numbered in the order they're declared, so a route added never renumbers them.
+    let mut ids: BTreeMap<usize, String> = BTreeMap::new();
+    for scope in scopes {
+        let identity = unique(id("scope", app, &scope.path, ""));
+        ids.insert(scope.index, identity.clone());
+        entities.push(json!({
+            "id": identity, "kind": "scope", "label": scope.path, "confidence": "authoritative",
+            "data": {
+                "signature": format!("constraints {}", scope.constraints.join(", ")),
+                "path": scope.path, "constraints": scope.constraints,
+                "scope": scope.parent.as_ref().map(|parent| &ids[&parent.index]),
+            },
+            "evidence": evidence(&scope.source, scope.line),
+        }));
+    }
     for route in routes {
         let verbs = route.verbs.join("|");
         let (kind, label) = if route.mount {
@@ -69,7 +86,8 @@ pub fn entities(app: &str, routes: &[Route], unresolved: &[Unresolved]) -> Vec<V
             "data": {
                 "signature": signature(route), "verbs": route.verbs, "path": route.path, "pattern": route.pattern,
                 "controller": route.controller, "action": route.action, "endpoint": route.endpoint, "name": route.name,
-                "constraints": route.constraints, "defaults": route.defaults, "conditions": route.conditions,
+                "constraints": route.own_constraints, "defaults": route.defaults, "conditions": route.conditions,
+                "scope": route.scope.as_ref().map(|scope| &ids[&scope.index]),
             },
             "evidence": evidence(&route.source, route.line),
         }));

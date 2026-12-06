@@ -1875,6 +1875,11 @@
       "count": 5
     }
   },
+  "packages/renderers/dependency-injection/src/diff-text.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
   "packages/renderers/dependency-injection/src/diff.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
@@ -1891,9 +1896,9 @@
       "count": 1
     }
   },
-  "packages/renderers/dependency-injection/src/geometry.ts": {
+  "packages/renderers/dependency-injection/src/flow.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
+      "count": 7
     }
   },
   "packages/renderers/dependency-injection/src/layout.ts": {
@@ -2658,7 +2663,7 @@
   },
   "packages/renderers/kit/src/wrap.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 8
     }
   },
   "packages/renderers/runtime-policy/browser/runtime-policy.spec.ts": {

@@ -47,6 +47,8 @@ pub(super) struct Placement {
     pub(super) check: Option<Check>,
     /// The environment's prepare steps that applied: `{id, key}`.
     pub(super) prepared: Vec<Value>,
+    /// The build outputs the extractor is given: `{path, sha256}`.
+    pub(super) build_outputs: Vec<Value>,
     /// Whether installing the commit's Node packages failed, so its
     /// dependencies were borrowed instead: not cached, so a later run installs again.
     pub(super) install_failed: bool,
@@ -63,7 +65,8 @@ impl Runner {
     ///
     /// - under container isolation, temporary materializations of both;
     /// - for a built-in that only reads files, the working tree in place or a
-    ///   commit's Git objects, with nothing on disk;
+    ///   commit's Git objects, with nothing on disk (but in place when the commit
+    ///   can be and the definition declares build outputs, which aren't in Git);
     /// - otherwise in place when the examined revision is the working tree, or a
     ///   commit that is the clean checkout's `HEAD` (or, with `--in-place`, one
     ///   whose tracked files are unmodified);
@@ -99,13 +102,16 @@ impl Runner {
                 limitations: [examined.materialized_limitation().to_owned()].into_iter().chain(notes).collect(),
                 check: None,
                 prepared: Vec::new(),
+                build_outputs: Vec::new(),
                 install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: [Some(copy), definition].into_iter().flatten().collect(),
             });
         }
-        if files_only && examined.is_commit() {
+        // Build outputs are on disk, so a commit that can be read in place is.
+        let outputs_in_place = !super::build_outputs::declared(definition).is_empty() && self.in_place(examined)?.is_some();
+        if files_only && examined.is_commit() && !outputs_in_place {
             let directory = self.git_text(&repository, &["rev-parse", "--git-common-dir"])?;
             let directory = repository.join(directory);
             return Ok(Placement {
@@ -124,6 +130,7 @@ impl Runner {
                 limitations: vec!["Read from immutable Git objects without checkout filters; nothing was materialized.".into()],
                 check: None,
                 prepared: Vec::new(),
+                build_outputs: Vec::new(),
                 install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -176,6 +183,7 @@ impl Runner {
                 limitations: [limitation.to_owned()].into_iter().chain(notes).collect(),
                 check: Some(check),
                 prepared: Vec::new(),
+                build_outputs: Vec::new(),
                 install_failed: false,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -209,7 +217,11 @@ impl Runner {
                 limitations.push(examined.materialized_limitation().to_owned());
                 // A fresh copy's prepare runs are recorded beside it, so they always run.
                 let scratch = tempfile::Builder::new().prefix("projections-records-").tempdir()?;
-                let records = crate::environment::Records::new(scratch.path().to_path_buf());
+                // Its logs outlive it, so a failure's log can still be read: in the per-user cache, when there is one.
+                let records = match self.fresh_logs(commit) {
+                    Ok(logs) => crate::environment::Records::with_logs(scratch.path().to_path_buf(), logs),
+                    Err(_) => crate::environment::Records::new(scratch.path().to_path_buf()),
+                };
                 scratches.push(scratch);
                 ("materialized", "local-materialized", "fresh", root, records, None)
             }
@@ -259,32 +271,46 @@ impl Runner {
                 let mut checkout = repository.clone();
                 let mut failure = None;
                 if let Some(install) = install.as_ref().filter(|_| self.trust) {
+                    let path = self.environment(&[])?.get("PATH").map(std::ffi::OsString::from);
                     let keys = self.prepare_keys(examined, &install.environment)?;
-                    match crate::environment::prepare(
-                        self,
-                        &root,
-                        &install.environment,
-                        &keys,
-                        &records,
-                        &crate::environment::Options::default(),
-                        &|event| self.progress(event),
-                    ) {
-                        Ok(outcomes) => {
-                            prepared = outcomes
-                                .iter()
-                                .map(|outcome| json!({"id": outcome["id"], "key": outcome["key"]}))
-                                .collect();
-                            limitations.push(format!(
-                                "The workspace installed this commit's own Node packages with scripts disabled ({}), because its lockfiles differ from the working tree's ({}).",
-                                install.commands(),
-                                named_paths(&install.differing)
-                            ));
-                            checkout = root.clone();
-                        }
-                        Err(error) => {
-                            self.check_cancelled()?;
-                            let error = format!("{error:#}");
-                            failure = Some(error.lines().next().unwrap_or_default().trim_end_matches(':').to_owned());
+                    if let Some(unavailable) = install.unavailable(path.as_deref(), &keys, &records) {
+                        // Nothing to run: say which tool is missing, once, rather than fail the same way each time.
+                        self.install_failed(super::InstallFailure {
+                            commit: commit.to_owned(),
+                            unavailable: Some(unavailable.clone()),
+                            failure: unavailable.clone(),
+                            said: Vec::new(),
+                            log: None,
+                        });
+                        failure = Some(unavailable);
+                    } else {
+                        match crate::environment::prepare(
+                            self,
+                            &root,
+                            &install.environment,
+                            &keys,
+                            &records,
+                            &crate::environment::Options::default(),
+                            &|event| self.progress(event),
+                        ) {
+                            Ok(outcomes) => {
+                                prepared = outcomes
+                                    .iter()
+                                    .map(|outcome| json!({"id": outcome["id"], "key": outcome["key"]}))
+                                    .collect();
+                                limitations.push(format!(
+                                    "The workspace installed this commit's own Node packages with scripts disabled ({}), because its lockfiles differ from the working tree's ({}).",
+                                    install.commands(),
+                                    named_paths(&install.differing)
+                                ));
+                                checkout = root.clone();
+                            }
+                            Err(error) => {
+                                self.check_cancelled()?;
+                                let (reported, reason) = super::InstallFailure::of(commit, &error);
+                                self.install_failed(reported);
+                                failure = Some(reason);
+                            }
                         }
                     }
                 }
@@ -333,6 +359,7 @@ impl Runner {
             limitations,
             check: None,
             prepared,
+            build_outputs: Vec::new(),
             install_failed,
             _lease: lease,
             _scratch: scratches,
@@ -473,4 +500,38 @@ fn scoped_paths(definition: &Value) -> Option<Vec<String>> {
     paths.sort();
     paths.dedup();
     Some(paths)
+}
+
+/// How long a fresh copy's prepare logs are kept.
+const FRESH_LOGS_KEPT: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 60 * 60);
+
+impl Runner {
+    /// A new directory for the prepare logs of a fresh copy of `commit`, under the per-user cache: the copy and its
+    /// records are removed after the run, but a failure names its log, which must still be there to read. Logs older
+    /// than a week are removed as new ones are made.
+    fn fresh_logs(&self, commit: &str) -> Result<PathBuf> {
+        let base = self
+            .cache_base()?
+            .join("logs")
+            .join(crate::extraction_cache::repository_name(&self.common_directory()?));
+        crate::cache::private_directory(&base)?;
+        if let Ok(entries) = std::fs::read_dir(&base) {
+            for entry in entries.flatten() {
+                let old = entry
+                    .metadata()
+                    .and_then(|metadata| metadata.modified())
+                    .ok()
+                    .and_then(|modified| modified.elapsed().ok())
+                    .is_some_and(|age| age > FRESH_LOGS_KEPT);
+                if old {
+                    let _ = std::fs::remove_dir_all(entry.path());
+                }
+            }
+        }
+        let directory = tempfile::Builder::new()
+            .prefix(&format!("{}-", short(commit)))
+            .tempdir_in(&base)?
+            .keep();
+        Ok(directory)
+    }
 }

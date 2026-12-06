@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 anyhow = "1"
 projections-extractor-azure-what-if = { path = "../azure-what-if" }
+projections-extractor-bundler-dependencies = { path = "../bundler-dependencies" }
 projections-extractor-cargo-dependencies = { path = "../cargo-dependencies" }
 projections-extractor-code-statistics = { path = "../code-statistics" }
 projections-extractor-django-schema = { path = "../django-schema" }
@@ -17,9 +18,11 @@ projections-extractor-dotnet-public-api = { path = "../dotnet-public-api" }
 projections-extractor-efcore-schema = { path = "../efcore-schema" }
 projections-extractor-github-actions-jobs = { path = "../github-actions-jobs" }
 projections-extractor-github-agentic-workflows = { path = "../github-agentic-workflows" }
+projections-extractor-go-dependencies = { path = "../go-dependencies" }
 projections-extractor-go-public-api = { path = "../go-public-api" }
 projections-extractor-scip-file-references = { path = "../scip-file-references" }
 projections-extractor-spring-di = { path = "../spring-di" }
+projections-extractor-mix-dependencies = { path = "../mix-dependencies" }
 projections-extractor-nestjs-di = { path = "../nestjs-di" }
 projections-extractor-nuget-dependencies = { path = "../nuget-dependencies" }
 projections-extractor-openrewrite-data-tables = { path = "../openrewrite-data-tables" }

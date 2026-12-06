@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react'
-import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {rightX, textX} from './card.js'
 import {pillGap, type DiDependencyPiece, type DiSpan, type DiTextLine} from './geometry.js'
 import type {DiDependencyChange} from './diff-model.js'
@@ -45,6 +45,7 @@ export function DiLine({line, top, lifetime}: {line: DiTextLine; top: number; li
       y={top + line.y}
       {...(line.anchor === 'end' ? {textAnchor: 'end'} : {})}
       {...(allCode ? identifier : {})}
+      {...(line.wrap ? {[wrapAttribute]: line.wrap} : {})}
     >
       {line.spans.length === 1 && !line.spans[0]!.tone ? line.spans[0]!.text : line.spans.map(span)}
     </text>
@@ -60,14 +61,17 @@ export function DependencyLine({
   pieces,
   y,
   emphasis,
+  wrap,
 }: {
   dependencies: readonly DiDependencyChange[]
   pieces: readonly DiDependencyPiece[]
   y: number
   emphasis: (id: string) => number
+  /** Whether the links take more than one line, which may continue a name from the line before. */
+  wrap: boolean
 }) {
   return (
-    <text className="di-dependencies" x={textX} y={y}>
+    <text className="di-dependencies" x={textX} y={y} {...(wrap ? {[wrapAttribute]: 'dependencies'} : {})}>
       <title>{dependencies.map(item => `${item.change === 'added' ? '+' : '−'} ${item.name}`).join(', ')}</title>
       {keyed(pieces, piece => dependencies[piece.index]?.key ?? piece.text).map(([key, piece], index) => {
         const dependency = dependencies[piece.index]!

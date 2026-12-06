@@ -837,6 +837,25 @@ Each item with a React key: its occurrence among the items with the same `keyOf`
 For lists whose items have no id of their own (text runs, lines, diagnostics): a key stays with its item when others
 are added or removed before it, as an index wouldn't, and no two items share one, whatever their text.
 
+### `kindAttribute`
+
+```ts
+kindAttribute: "data-projections-kind"
+```
+
+Marks a card's kind label (the small line above its name: `Service`, `aws_db_instance`) and the note after it
+(`kindNoteAttribute`, in the same parent element). The built-in `kind-lines` check fails a kind cut at its start
+(`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a
+kind is cut at its end.
+
+### `kindNoteAttribute`
+
+```ts
+kindNoteAttribute: "data-projections-kind-note"
+```
+
+Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
+
 ### `kindWords`
 
 ```ts
@@ -907,6 +926,16 @@ Visibility of an item at `local`, its progress through its own comparison
 step's motion (`stepProgress`, which waits out the step's reading lead): a
 removal fades out in the first phase and an addition fades in in the last
 (`stepPhases`).
+
+### `presenceLabel`
+
+```ts
+presenceLabel(presence: Pick<SubjectPresence, "before" | "change"> | undefined): string | undefined
+```
+
+A host's short words for where a view's subject is, naming no file, for a label or the lead of its summary bar:
+`Added in this change`, `Removed in this change`, `Not in either revision` (absent on both sides of a comparison) or
+`Not in this revision` (one extraction). Undefined while it is present throughout, or a side's presence is unknown.
 
 ### `Presentation`
 
@@ -1750,6 +1779,27 @@ One run of a word diff: text both passages share, or text only one has.
 |---|---|---|
 | `op` | `"op": "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
 | `text` | `"text": string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
+
+### `wrapAttribute`
+
+```ts
+wrapAttribute: "data-projections-wrap"
+```
+
+Marks each line of one value a renderer wraps itself (SVG text, which doesn't wrap on its own), its lines in document
+order sharing a key unique within their entity: `<text data-projections-wrap="label">`. The built-in `text-breaks`
+check reads each pair of lines and fails a break inside a word: a line may end only at a space, after one of
+`, . _ / - :`, before a capital inside a camelCase name or before a bracket opening arguments, an index or a
+generic (the kit's `textBreaks` and `wrapText`), or in an ellipsis where the text is cut. HTML text needs no mark:
+the check finds its line breaks.
+
+### `wrapped`
+
+```ts
+wrapped(key: string): { "data-projections-wrap": string }
+```
+
+Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
 
 ## Protocol (`@githubnext/projections-sdk/renderer`)
 

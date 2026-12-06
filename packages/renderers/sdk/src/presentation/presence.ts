@@ -47,3 +47,16 @@ export function subjectPresence({before, after}: {before?: PresenceSide | undefi
 export function sideAbsent(presence: SubjectPresence, side: 'before' | 'after' | undefined): boolean {
   return (side === 'before' ? presence.before : presence.after) === 'absent'
 }
+
+/**
+ * A host's short words for where a view's subject is, naming no file, for a label or the lead of its summary bar:
+ * `Added in this change`, `Removed in this change`, `Not in either revision` (absent on both sides of a comparison) or
+ * `Not in this revision` (one extraction). Undefined while it is present throughout, or a side's presence is unknown.
+ */
+export function presenceLabel(presence: Pick<SubjectPresence, 'change' | 'before'> | undefined): string | undefined {
+  const change = presence?.change
+  if (change === 'added') return 'Added in this change'
+  if (change === 'removed') return 'Removed in this change'
+  if (change === 'absent') return presence?.before ? 'Not in either revision' : 'Not in this revision'
+  return undefined
+}

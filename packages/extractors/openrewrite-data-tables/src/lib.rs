@@ -33,7 +33,7 @@ pub fn descriptor() -> Descriptor {
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "tables": "Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables",
+            "tables": "Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs",
             "detail": "Granularity: package (default, packages used per source file) or type (types drawn inside each package)",
             "packages": "Array of package prefixes to include; default every package in the tables",
             "projects": "Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory",
@@ -57,6 +57,38 @@ fn table_file(path: &str) -> bool {
     path.ends_with(".csv")
 }
 
+/// The directory holding `file`, `""` for the project's own.
+fn parent(file: &str) -> &str {
+    file.rsplit_once('/').map_or("", |(directory, _)| directory)
+}
+
+/// The latest of several OpenRewrite runs' table directories, when they're
+/// siblings named after when each run started (`yyyy-MM-dd_HH-mm-ss-SSS`, as
+/// Maven and Gradle name them), so the greatest name is the newest run's.
+fn newest_run<'a>(directories: &BTreeSet<&'a str>) -> Option<&'a str> {
+    let siblings = parent(directories.first()?);
+    directories
+        .iter()
+        .all(|directory| parent(directory) == siblings && run_timestamp(basename(directory)))
+        .then(|| directories.last().copied())
+        .flatten()
+}
+
+/// Whether `name` is a run's timestamp: `yyyy-MM-dd_HH-mm-ss`, with or
+/// without `-SSS` milliseconds.
+fn run_timestamp(name: &str) -> bool {
+    const SHAPE: &[u8] = b"0000-00-00_00-00-00";
+    let (time, millis) = name.as_bytes().split_at(SHAPE.len().min(name.len()));
+    let shaped = |bytes: &[u8], shape: &[u8]| {
+        bytes.len() == shape.len()
+            && bytes
+                .iter()
+                .zip(shape)
+                .all(|(byte, shape)| if *shape == b'0' { byte.is_ascii_digit() } else { byte == shape })
+    };
+    shaped(time, SHAPE) && (millis.is_empty() || shaped(millis, b"-000"))
+}
+
 /// The CSV files to read: those `inputs.tables` names (directories' CSV files,
 /// not their subdirectories'), or those named after a table this extractor
 /// reads in the one directory that holds them. `None` when none of the declared
@@ -66,24 +98,29 @@ fn table_paths(cx: &Context, inputs: &Value) -> Result<Option<Vec<String>>> {
     let Some(declared) = inputs.get("tables") else {
         // A table's file is named after its class or its simple name, as `tables::identify` accepts.
         let named: BTreeSet<&str> = Table::ALL.iter().flat_map(|table| [table.name(), table.simple_name()]).collect();
-        let found: Vec<&String> = files
+        let mut found: Vec<&String> = files
             .iter()
             .filter(|file| basename(file).strip_suffix(".csv").is_some_and(|name| named.contains(name)))
             .collect();
-        let directories: BTreeSet<&str> = found.iter().map(|file| file.rsplit_once('/').map_or("", |(dir, _)| dir)).collect();
+        let directories: BTreeSet<&str> = found.iter().copied().map(|file| parent(file)).collect();
         if directories.len() > 1 {
-            bail!(
-                "OpenRewrite data tables are in more than one directory ({}): set inputs.tables to the one to read",
-                directories
-                    .iter()
-                    .map(|dir| if dir.is_empty() { "." } else { dir })
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
+            // Each recipe run adds a timestamped directory, and they pile up
+            // until the build directory is cleaned: the newest is the latest run's.
+            let Some(newest) = newest_run(&directories) else {
+                bail!(
+                    "OpenRewrite data tables are in more than one directory ({}): set inputs.tables to the one to read",
+                    directories
+                        .iter()
+                        .map(|dir| if dir.is_empty() { "." } else { dir })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+            };
+            found.retain(|file| parent(file) == newest);
         }
         if found.is_empty() {
             bail!(
-                "No OpenRewrite data tables were found. Commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
+                "No OpenRewrite data tables were found. Declare where your build writes them in execution.buildOutputs (such as target/rewrite/datatables/**/*.csv), or commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
                 Table::ALL
                     .iter()
                     .map(|table| format!("{}.csv", table.name()))

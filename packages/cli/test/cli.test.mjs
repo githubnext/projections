@@ -167,6 +167,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'spring-di',
       'openrewrite-data-tables',
       'efcore-schema',
+      'django-migrations',
       'django-schema',
       'code-statistics',
       'prisma-schema',

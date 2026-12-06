@@ -173,6 +173,8 @@ instead.
 
 - [`database`](../renderers/database.md) is the renderer that draws these
   schemas.
+- [`django-migrations`](django-migrations.md) reads the same schema from the
+  project's committed migrations, without Python or `--trust`.
 - [`efcore-schema`](efcore-schema.md) and [`prisma-schema`](prisma-schema.md)
   provide the same model for EF Core and Prisma.
 - [The default comparator](../comparators/default.md) determines what changed

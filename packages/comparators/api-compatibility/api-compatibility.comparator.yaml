@@ -723,7 +723,7 @@ functions:
           "The declaration changed, and no ecosystem's rules apply to classify the change")],
         !hasContract(before) || !hasContract(after): [unknown('unclassified',
           'The declaration changed, and it has no contract facts to classify the change')],
-        size(changedFacts(facts(before), facts(after))) == 0: [presentation(ecosystem)],
+        size(changedFacts(facts(before), facts(after))) == 0: [presentation(ecosystem, before, after)],
       }, [unknown('unclassified', template("Its contract changed ({facts}) in a way the rules don't classify",
         {'facts': codes(changedFacts(facts(before), facts(after)))}))])
   findings:
@@ -757,10 +757,14 @@ functions:
       }, [])
   presentation:
     description: |-
-      The finding when the contract is unchanged but the signature isn't.
-    params: ['ecosystem']
+      The finding when the contract is unchanged: only its attributes (`data.attributes`, such as
+      the crate a Rust item is re-exported from) changed, or else the presentation of its signature.
+    params: ['ecosystem', 'before', 'after']
     body: |-
-      ecosystem == 'dotnet' ? compatible('annotations', 'Only nullable annotations or formatting changed')
+      before.item.data.?signature.orValue(null) == after.item.data.?signature.orValue(null)
+        && before.item.data.?attributes.orValue([]) != after.item.data.?attributes.orValue([])
+        ? compatible('attributes', 'Only its attributes changed')
+      : ecosystem == 'dotnet' ? compatible('annotations', 'Only nullable annotations or formatting changed')
       : compatible('presentation', 'Only the presentation of the signature changed')
   rulesName:
     params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}]

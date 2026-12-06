@@ -3,6 +3,7 @@
 use std::{
     io::{self, Write},
     path::Path,
+    sync::atomic::Ordering,
 };
 
 use anyhow::{Result, bail};
@@ -157,13 +158,23 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 },
                 &|row| rows.lock().unwrap().push(row),
                 &|cell| {
+                    // A cell finished by stopping its extractor says nothing about the change.
+                    if trial.cancel.load(Ordering::SeqCst) {
+                        return;
+                    }
                     let mut cells = cells.lock().unwrap();
                     progress.report(&rows.lock().unwrap(), &cell);
                     cells.push(cell.value);
                 },
-            )?;
-            let cells = cells.into_inner().unwrap();
+            );
             progress.finish();
+            // Stopped partway, it concludes nothing and writes nothing: no definitions, bookmarks or kept results.
+            if crate::signals::received_code().is_some() {
+                let rows = rows.lock().unwrap();
+                return Err(progress.interrupted(&rows, "so nothing was adopted or bookmarked").into());
+            }
+            let swept = swept?;
+            let cells = cells.into_inner().unwrap();
             // What adopt swept itself is kept beside the sweep's results, so running it again (after --dry-run,
             // say) reuses it.
             let kept = sweep::Results::new(&swept.digests, &cells);
@@ -212,6 +223,9 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 skipped.extend(found.skipped);
             }
         }
+    }
+    if crate::signals::received_code().is_some() {
+        return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
     let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
     notes.extend(onboard::bookmarks::warn_if_ignored(&runner, &root, &result, args.json));
@@ -328,18 +342,33 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         },
         &|row| {
             let row = sampling.annotate(row);
-            lines.row(&row);
+            // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
+            if crate::signals::received_code().is_none() {
+                lines.row(&row);
+            }
             sweep::keep_row(&rows, row);
         },
         &|cell| {
+            // A cell finished by stopping its extractor says nothing about the change.
+            if runner.cancel.load(Ordering::SeqCst) {
+                return;
+            }
             let mut cells = cells.lock().unwrap();
             progress.report(&rows.lock().unwrap(), &cell);
             cells.push(cell.value);
             lines.cell(&rows.lock().unwrap(), &cells);
         },
-    )?;
-    let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
+    );
     progress.finish();
+    // Stopped partway by a shutdown request (not a reader that went away, which the lines report), it concludes
+    // nothing: no signals, advice or kept results, only the lines already written.
+    if crate::signals::received_code().is_some() {
+        // A reader that went away first is told so, as the summary would have.
+        lines.written()?;
+        return Err(progress.interrupted(&rows.lock().unwrap(), "so the sweep concludes nothing").into());
+    }
+    let swept = swept?;
+    let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());
     sweep::warn_timed_out(&rows);
     for note in &swept.notes {
         eprintln!("projections: note: {note}");

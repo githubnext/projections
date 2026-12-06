@@ -16,7 +16,9 @@ This page specifies the three documents involved:
 | Rule tests   | `.github/projections/<id>.rules.test.yaml`      | `projections.rule-tests`   | [`rule-tests/v0.json`](../../packages/schemas/schemas/rule-tests/v0.json)     |
 | Verification | `<id>.verification.json`, beside the extraction | `projections.verification` | [`verification/v0.json`](../../packages/schemas/schemas/verification/v0.json) |
 
-The design and its reasoning are in the
+[Structural verification](../guides/structural-verification.md) is the guide:
+writing a first rule, running it locally and enforcing it in CI. The design and
+its reasoning are in the
 [structural verification proposal](../design/proposals/verification-proposal.md).
 
 ## Rules files
@@ -328,6 +330,28 @@ entities that agree, for `same-value`); for `never` and `no-cycles`, a passing
 case in which every entity selector the body names matches an entity (and, for
 `no-cycles`, relationships are selected). An empty selection passes, but
 witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
+
+## Commands and exit status
+
+- `projections enforce [REVISION]` extracts each projection that has a rules
+  file and enforces its rules; `--json` prints a `projections.enforce` document
+  (`cli/enforce/v0.json`) holding a verification document per projection. It
+  exits 0 when every projection passes or only warns, and 1 when any fails;
+  `--strict` makes an inconclusive rule fail.
+- `projections enforce --record` rewrites the working tree's rules files from a
+  canonical, fully covered evaluation, keeping comments and order: it removes
+  stale entries, moves renamed ones, lowers loose budgets and writes
+  `recorded-with`. `--add` appends an exact entry, with an empty reason, for
+  each violation no entry matches; it adds none for a rule with
+  `reach: transitive`, or for a violation an entry matches but doesn't accept,
+  which it lists for a person to decide.
+- `projections check` runs the rule tests ("Rule tests") and enforces the rules
+  on the working tree ("Structural rules"), each a step that passes, warns or
+  fails like the projection's enforcement.
+- `projections show --all`, which the GitHub Action runs, carries each
+  projection's verification document in its batch, and the Action writes it to
+  `projections/<id>.verification.json` in the artifact, records it in the
+  manifest, and fails the job when one fails (its `enforce` input).
 
 ## The verification document
 

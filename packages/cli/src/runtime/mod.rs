@@ -26,6 +26,7 @@ mod revision;
 mod temporary;
 mod unprepared;
 mod upstream;
+mod verify;
 
 pub use batch::{DefinitionChoice, batch_document};
 pub use build_outputs::matching as build_output_files;
@@ -39,6 +40,7 @@ pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use process::{ProcessFailure, which, which_in};
 pub use revision::read_regular;
+pub use verify::{RulesSource, Verify, canonical_inputs, test as test_rules, verify};
 
 use std::{
     collections::BTreeMap,

@@ -45,7 +45,7 @@ function pathSpline(d) {
  * means removing its entry.
  */
 const knownIssues = {
-  wide: "Runs a track apart: arrows leaving a wrapped layer's upper rows run down the gaps between the cards of the rows below, and the router separates runs on tracks only in the bands between rows, so arrows to different services share a run there.",
+  wide: "Runs a track apart: arrows leaving a wrapped layer's upper rows run down the gaps between the cards of the rows below, where nothing spreads them onto lanes, and turn in gaps too short for their tracks, so arrows to different services share a run.",
 }
 
 test("diff mode, as drafted: every arrow is axis-aligned lines and quarter circles at the standard radius, runs a track apart, no crossings among a card's own arrows drawn alike", async () => {
@@ -67,21 +67,17 @@ test("diff mode, as drafted: every arrow is axis-aligned lines and quarter circl
     }))
     const issues = []
     for (const arrow of arrows) for (const issue of draftingIssues(arrow.points, routeRadius)) issues.push(`${arrow.key}: ${issue}`)
-    // Runs a track apart: strictly for arrows leaving unwrapped layers; arrows leaving a wrapped layer may share a run
-    // (`knownIssues`), which must still happen, so routing them on tracks means removing the entry.
+    // Runs a track apart, for every pair but two arrows that both leave a wrapped layer, which may share a run
+    // (`knownIssues`); that must still happen, so routing them on tracks means removing the entry.
     const wrapped = new Set(diff.units.filter(unit => unit.wrapped).map(unit => unit.id))
-    issues.push(
-      ...crowdedRuns(
-        arrows.filter(arrow => !wrapped.has(arrow.fromId)),
-        trackSpacing,
-      ),
-    )
-    const sharing =
-      crowdedRuns(arrows, trackSpacing).length >
-      crowdedRuns(
-        arrows.filter(arrow => !wrapped.has(arrow.fromId)),
-        trackSpacing,
-      ).length
+    const fromOf = new Map(arrows.map(arrow => [arrow.key, arrow.fromId]))
+    const bothWrapped = issue => {
+      const [, a, b] = /^(\S+) and (\S+): runs /u.exec(issue)
+      return wrapped.has(fromOf.get(a)) && wrapped.has(fromOf.get(b))
+    }
+    const crowded = crowdedRuns(arrows, trackSpacing)
+    issues.push(...crowded.filter(issue => !bothWrapped(issue)))
+    const sharing = crowded.some(bothWrapped)
     assert.equal(sharing, name in knownIssues, `${name}: ${sharing ? 'arrows leaving a wrapped layer share runs' : 'no shared runs'}`)
     for (let i = 0; i < arrows.length; i++) {
       for (let j = i + 1; j < arrows.length; j++) {

@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {expect, test, type FrameLocator} from '@playwright/test'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {paneStatusSuite} from '../../kit/browser/status.js'
 
@@ -158,6 +159,13 @@ test('a version a lockfile drops, then pins again, reads as a change on the diff
   const pinned = await openRenderer(page, {renderer: 'dependencies', before: lockfile(), after: lockfile('2.1.2'), comparisonMode: 'diff'})
   await expect(detail(pinned).locator('.pk-svg-now')).toHaveText('2.1.2')
   await expect(detail(pinned).locator('.pk-svg-was')).toHaveCount(0)
+})
+
+test('a package holding a folded change is drawn neutral and says how many changes it holds', async ({page}) => {
+  const stage = await openStage(page, harnessInspector(), {scenario: 'graph/mix-transitive-bump', comparisonMode: 'diff'})
+  const card = stage.frame.locator('[data-entity-aliases*="package:plug"]')
+  await expect(card).toHaveClass(/pk-holds-changes/u)
+  await expect(card.locator('.pk-status-part')).toHaveText(['1 change below'])
 })
 
 test("a Cargo workspace's summary counts its crates as packages while the Changes scope shows only workspace crates", async ({page}) => {

@@ -65,8 +65,9 @@ package.
   modified project.
 
 Indirect requirements fold into the module's summary card ("27 more packages"),
-which carries their upgrades; one added or removed shows on its own. Toggle
-**All packages** to expand them.
+which carries their upgrades, and the module's card holds them ("1 change
+below"); one added or removed shows on its own. Toggle **All packages** to
+expand them.
 
 ## Start from this definition
 

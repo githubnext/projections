@@ -518,10 +518,24 @@ test("a Go module's indirect-only bump changes its requirement: the Changes scop
   const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
   assert.ok(scope.changes.has(edge))
   assert.ok(scope.shown.has('project-root'))
-  // And its card carries the change: the package folds into it, and it reads modified.
+  // And its card holds the change: the package folds into it, and the module holds it rather than changing itself.
   const view = dependencyView(model, scheduleSteps(model), new Set())
   assert.equal(view.folded.get(moved), 'project-root')
-  assert.equal(viewRow(view, 'project-root').status, 'modified')
+  assert.equal(view.held.get('project-root'), 1)
+})
+
+test('an unchanged package whose folded transitive package moved holds that change rather than being modified', async () => {
+  const scenario = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8')).scenarios.find(
+    item => item.id === 'mix-transitive-bump',
+  )
+  const model = await compare(scenario.before, scenario.after)
+  const view = dependencyView(model, scheduleSteps(model), new Set())
+  // plug folds into the first card that pulls it in, which holds its bump; nothing else holds a change.
+  const card = view.folded.get('package:plug')
+  assert.ok(['package:bandit', 'package:phoenix'].includes(card), card)
+  assert.deepEqual([...view.held], [[card, 1]])
+  // The card is itself unchanged in the comparison.
+  assert.equal(model.entities.find(row => row.id === card).status, 'unchanged')
 })
 
 test('version changes read as upgrades and downgrades in icon and word', () => {

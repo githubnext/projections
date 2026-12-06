@@ -173,6 +173,8 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
         definition["extractor"]["command"][1], ".github/projections/flags/extract.py",
         "the extractor is kept"
     );
+    // The starter only reads the revision's files, so the environment's prepare steps never run for it.
+    assert_eq!(definition["extractor"]["access"], "files");
     assert_eq!(definition["renderer"]["bundle"], ".github/projections/flags/renderer/dist");
     assert_eq!(definition["comparator"], ".github/projections/flags/flags.comparator.yaml");
     assert!(

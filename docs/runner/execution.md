@@ -84,6 +84,7 @@ toolchain needs a revision that isn't currently checked out:
 | The working tree | Any | In place, in the checkout | `local-in-place` |
 | A commit that is the checkout's `HEAD`, with no changes (with `--in-place`, with only untracked ones) | A toolchain or custom extractor | In place | `local-in-place` |
 | Any commit | A built-in that only reads files (`access: files`, shown by `projections extractor view`) | Git objects, with nothing on disk | `local-git-objects` |
+| Another commit | A custom extractor that only reads files (`extractor.access: files`) | A temporary copy, with nothing prepared | `local-materialized` |
 | Another commit | A toolchain or custom extractor | A temporary copy | `local-materialized` |
 | Any, with container isolation | Repository-owned commands | A temporary copy, mounted read-only | `local-materialized` |
 

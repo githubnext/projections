@@ -59,13 +59,13 @@ input belongs in the definition's
 
 Because prepare steps run repository code, they execute only with `--trust` and
 are allowed to access the network. Without `--trust`, a toolchain extractor in a
-workspace runs without them: the extraction is approximate and not cached, a
-limitation names the steps that didn't run, and if it fails, the error says they
-didn't run before the extractor's own words. `projections explore` marks such a
-proposal `requiresTrust`, naming the steps in `prepares`. On timeout or
-cancellation, the runner stops the entire process tree. Projections reads the
-environment file from the definition's revision. By default that is the commit
-being examined, just as CI uses each commit's own workflow. When
+workspace runs without the steps it needs: the extraction is approximate and not
+cached, a limitation names the steps that didn't run, and if it fails, the error
+says they didn't run before the extractor's own words. `projections explore`
+marks such a proposal `requiresTrust`, naming the steps in `prepares`. On
+timeout or cancellation, the runner stops the entire process tree. Projections
+reads the environment file from the definition's revision. By default that is
+the commit being examined, just as CI uses each commit's own workflow. When
 `--definition-revision` is set, Projections reads it from that revision instead
 (for example `working-tree`, to try an uncommitted environment on past commits).
 The runner records the steps and keys that ran in
@@ -137,6 +137,30 @@ Only one run holds a slot's lock at a time, so no other run uses Git in that
 workspace. If Git stops mid-switch because of a timeout or cancellation,
 Projections clears any `index.lock` left behind. If a later run still finds a
 stale lock, it deletes it and adds a note to the comparison's limitations.
+
+### Which projections run prepare steps
+
+A projection runs the environment's prepare steps only when it reads another
+revision in a workspace, which only an extractor that reads a checkout does:
+
+- A built-in that only reads files (`access: files`, shown by
+  `projections extractor view`) reads Git objects, so it runs none.
+- A custom extractor whose definition declares `extractor.access: "files"` reads
+  a temporary copy of the commit and runs none. `projections init`'s starters
+  declare it.
+- Any other extractor runs every step, unless its definition's
+  `execution.prepare` names the ones it needs (`["install", "build"]`), in the
+  environment's order, or none (`[]`). A named step that a revision's
+  environment doesn't declare is passed over.
+
+`projections explore` writes `execution.prepare` for a built-in proposal when it
+can tell which steps are its own ecosystem's, by the program each step runs
+(`npm` and `pnpm` are Node's, `uv` is Python's): a Go proposal in a repository
+whose steps only install Node packages runs none. A step whose program it
+doesn't know, such as a shell script, may prepare anything, so the proposal then
+runs every step. `projections doctor` lists the steps each projection runs, and
+suggests `access: files` or `execution.prepare` for a custom extractor that runs
+them all.
 
 ### Node packages a commit installs itself
 

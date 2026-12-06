@@ -37,6 +37,25 @@ pub struct Step {
     pub timeout_ms: u64,
 }
 
+/// The prepare steps of an environment's `steps` a `definition` runs, in their order: all of them, unless its
+/// `execution.prepare` names some (those it names, that this environment declares) or none, and none when its custom
+/// extractor declares `access: files`, since it only reads the revision's files.
+pub fn selected<'a>(definition: &Value, steps: &'a [Step]) -> Vec<&'a Step> {
+    if reads_files(definition) {
+        return Vec::new();
+    }
+    match definition["execution"]["prepare"].as_array() {
+        None => steps.iter().collect(),
+        Some(ids) => steps.iter().filter(|step| ids.iter().any(|id| id == step.id.as_str())).collect(),
+    }
+}
+
+/// Whether a definition's custom extractor declares that it only reads the revision's files (`access: files`): it
+/// needs nothing the environment prepares.
+pub fn reads_files(definition: &Value) -> bool {
+    definition["extractor"]["access"] == "files"
+}
+
 /// A validated environment file.
 #[derive(Clone, Debug)]
 pub struct Environment {

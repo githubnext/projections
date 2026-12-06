@@ -122,20 +122,17 @@ impl Runner {
     /// working tree's lockfiles it borrows. The steps come from the environment
     /// file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
-        if files_only || !examined.is_commit() {
+        if files_only || !examined.is_commit() || crate::environment::reads_files(definition) {
             return Ok(Value::Null);
         }
         if let Some(environment) = self.environment_of(program)?
-            && !environment.prepare.is_empty()
+            && let selected = crate::environment::selected(definition, &environment.prepare)
+            && !selected.is_empty()
             && self.trust
         {
             // In the order the steps run: a later step can overwrite what an earlier one wrote.
             let keys = self.prepare_keys(examined, &environment)?;
-            let prepared: Vec<Value> = environment
-                .prepare
-                .iter()
-                .map(|step| json!([step.id, keys.get(&step.id)]))
-                .collect();
+            let prepared: Vec<Value> = selected.iter().map(|step| json!([step.id, keys.get(&step.id)])).collect();
             return Ok(json!({"prepared": prepared}));
         }
         if self.trust

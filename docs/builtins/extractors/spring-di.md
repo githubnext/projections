@@ -15,6 +15,7 @@ removed, or rewired, and whether any scope or `@Primary` selection changed.
   [`dependency-injection`](../renderers/dependency-injection.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*Application.java`,
   `**/*Application.kt`
 

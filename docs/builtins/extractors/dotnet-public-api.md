@@ -13,6 +13,7 @@ and whether those changes break downstream callers.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.csproj`
 
 <!-- end generated: facts -->
@@ -46,7 +47,11 @@ multi-targeted project and a `configuration` (default `Release`):
 - **The project's own build.** It runs `dotnet build` into a scratch directory
   to capture the exact compiler arguments—sources, references, preprocessor
   defines, language version, nullable context, `.editorconfig` severities, and
-  source generators.
+  source generators. A Windows-only project (a `-windows` target framework,
+  `UseWPF` or `UseWindowsForms`), which the .NET SDK refuses to build off
+  Windows, is built again with `EnableWindowsTargeting` set, so its API is read
+  on Linux and macOS too. If even that build fails, the extraction is empty and
+  its limitations name the project and the error.
 - **The project's own compiler.** A small prebuilt helper shipped with
   Projections (first-party code only) replays those compiler arguments using the
   Roslyn instance from the SDK that ran the build (selected by `global.json`).
@@ -76,7 +81,9 @@ and renaming a type appears as a removal plus an addition. Every declaration
 records its full contract—visibility, `virtual` and `sealed` modifiers, the
 complete base-type chain, parameter names and `ref` kinds, accessors, generic
 constraints, constant values, and attributes—providing the facts ApiCompat's
-rules inspect. Any build, generator, or compilation error fails the extraction.
+rules inspect. Apart from a Windows-only project that can't be built where the
+extraction runs, any build, generator, or compilation error fails the
+extraction.
 
 ## Options
 

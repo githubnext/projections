@@ -104,9 +104,10 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
 Only the innermost changed elements should carry a change color or accent. Any
 container showing changes inside it—a modified card holding added and removed
 pills, a table containing changed columns, or a boundary wrapping changed
-cards—stays neutral: no tinted fill or change-colored border, just a neutral
-edge and muted status text so it remains easy to spot while color stays focused
-on what actually changed.
+cards—stays neutral: no tinted fill or change-colored border and a neutral
+status band, just a neutral edge, so color stays focused on what actually
+changed. Its status words (`Added`, `Modified`) keep their change's hue, so it
+remains easy to spot.
 
 The kit's stylesheets handle most cases automatically. Any element with
 `data-change` (or a progress-mode card with `data-status`) that contains
@@ -117,8 +118,9 @@ changes are drawn over a container rather than nested inside it (such as a
 folder around changed files in file packing), add `pk-holds-changes`. When
 changes are not marked with `data-change` (like a gallery card wrapping a nested
 comparison renderer), pass `holdsChanges` to `EntityCard` or `Group`. Status
-text (`.pk-status-part`) follows its nearest enclosing changed element, and the
-`nested-accents` check fails any change or accent color painted inside another.
+text (`.pk-status-part`) is always in its own change's hue, a container's
+included, and the `nested-accents` check fails any change or accent color
+painted inside another.
 
 ## One line per boundary
 

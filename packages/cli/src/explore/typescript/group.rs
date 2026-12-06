@@ -68,7 +68,9 @@ pub(super) fn group(descriptor: &Value, proposed: Vec<Proposed>) -> Vec<Value> {
             .collect();
         definition["inputs"]["entrypoints"] = json!(entrypoints);
     }
-    definition["execution"]["timeoutMs"] = json!(timeout(members.iter().map(|item| item.sources).sum()));
+    if let Some(timeout) = timeout(members.iter().map(|item| item.sources).sum()) {
+        definition["execution"]["timeoutMs"] = json!(timeout);
+    }
     let manifests: Vec<&Value> = members.iter().map(|item| &item.proposal["basis"]["file"]).collect();
     let basis = json!({
         "pattern": "**/package.json",

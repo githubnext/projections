@@ -22,7 +22,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/cli/browser/viewer.spec.ts": {
@@ -1659,9 +1659,6 @@
     }
   },
   "packages/renderers/database/browser/diff-start.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }

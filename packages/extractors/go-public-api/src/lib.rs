@@ -32,7 +32,7 @@ pub fn descriptor() -> Descriptor {
         // Go finds the user's module cache through HOME, or on Windows these. Type-checking a mid-size module with a
         // cold build cache takes longer than the default 30 s.
         template_execution: Some(
-            json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"], "timeoutMs": 120000}),
+            json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]}),
         ),
         detects: &["go.mod", "**/go.mod"],
     }
@@ -40,6 +40,26 @@ pub fn descriptor() -> Descriptor {
 
 pub fn requires_trust(_inputs: &Value) -> bool {
     true
+}
+
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    // A prebuilt helper runs instead of `go run` of the shipped one.
+    if let Some(helper) = inputs.get("goHelperPath").and_then(Value::as_str) {
+        return vec![projections_extractor_sdk::Program {
+            input: Some("goHelperPath"),
+            ..projections_extractor_sdk::Program::fixed(
+                helper,
+                "build the Go helper inputs.goHelperPath names, or remove inputs.goHelperPath to run the shipped helper with go",
+            )
+        }];
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "goPath",
+        "go",
+        "install Go (https://go.dev/doc/install)",
+    )]
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {

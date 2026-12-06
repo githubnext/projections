@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.3/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.4/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -436,11 +436,13 @@ Read the examined revision under `repository.root`, the project's files in its
 `repository.project` directory (empty for the root). **Be correct in place:**
 the working tree is extracted in the user's own checkout (`"mode": "in-place"`),
 so `root` also holds ignored files (`node_modules`, build output). Other
-commits run in a workspace or in a copy (`"mode": "materialized"`) that holds
-only the revision's files and has no `.git`, where `git ls-files` fails. List
-the revision's files with the helpers' `request.files()` (below), or, in
-another language, walk `root` in a copy and run `git ls-files --cached --others
---exclude-standard` there otherwise, never walking a checkout. Write only
+commits run in a workspace or in a copy (`"mode": "materialized"`) that has no
+`.git`, where `git ls-files` fails, and where prepare steps may have installed
+dependencies or generated files. List the revision's own files with the
+helpers' `request.files()` (below), the same list in every mode, or, in another
+language, read the JSON array of paths that `repository.files.file` names;
+never walk `root`. Prepare output stays on disk to read by path; a generated
+file that is input must be declared in `execution.buildOutputs`. Write only
 ignored scratch files in `root`. Read
 installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
@@ -681,7 +683,10 @@ release, by URL, at `projections --version`; keep the two at one version
 (`projections doctor` warns when they differ). If `npm install` can't download
 it, the person can build it from a Git submodule
 ([Install @githubnext/projections-sdk](https://github.com/githubnext/projections/blob/main/docs/guides/develop-a-renderer.md#install-githubnextprojections-sdk));
-never replace it with a `file:` link to a package directory.
+never replace it with a `file:` link to a package directory. A local tarball
+lives in the repository (`init` copies one from outside into the package's
+`vendor/`); a `file:` path out of it installs only on this machine, never in
+CI (`projections doctor` warns).
 
 **Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:
 'src/view.tsx', name, title, comparisonModes, capabilities})` is the only
@@ -886,8 +891,8 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 - Never nest change colors: only the innermost changed elements are colored. A
   modified card, row, table or boundary that shows changes inside it (added and
   removed pills, an old and a new value, changed cards) stays neutral, with at
-  most a neutral edge and its status words muted; never an amber fill or edge
-  around green and red. The kit's components do this when changed parts carry
+  most a neutral edge and band; never an amber fill or edge around green and
+  red. Its status words (`Added`, `Modified`) keep their change's hue. The kit's components do this when changed parts carry
   `data-change`; mark anything drawn over an item instead of inside it with
   `pk-holds-changes`. The `nested-accents` check fails any change or accent
   color drawn inside another.

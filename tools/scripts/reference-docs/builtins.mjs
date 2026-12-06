@@ -7,7 +7,21 @@
 //   <!-- end generated: NAME -->
 import {readFile, readdir} from 'node:fs/promises'
 import {join, posix} from 'node:path'
-import {builtRenderers, code, fail, formatMarkdown, json, outDir, projections, root, run, sentence, table, trustText} from './shared.mjs'
+import {
+  builtRenderers,
+  code,
+  fail,
+  formatMarkdown,
+  json,
+  outDir,
+  projections,
+  root,
+  run,
+  sentence,
+  table,
+  timeoutText,
+  trustText,
+} from './shared.mjs'
 
 const builtinsDir = 'docs/builtins'
 /** Built-ins without a page, reported after the other pages are written. */
@@ -70,6 +84,7 @@ export async function builtins() {
         `- Extraction schema: ${schemaLink(entry.schema, file)}`,
         `- Drawn by default with: ${rendererLink(entry.renderer, file)}`,
         `- Needs \`--trust\`: ${trustText[entry.trust] ?? code(entry.trust)}`,
+        `- Default timeout: ${timeoutText(entry.timeoutMs)}`,
         entry.detects?.length
           ? `- Suggested when the repository has: ${entry.detects.map(code).join(', ')}`
           : '- Never suggested by `projections explore`: add it yourself',

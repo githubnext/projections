@@ -19,6 +19,7 @@ import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {databaseFacts} from '../node_modules/.cache/test/facts.js'
 import {analyse, mergeValues} from '../node_modules/.cache/test/diff-states.js'
 import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
+import {keyColumnsShown} from '../node_modules/.cache/test/vocabulary.js'
 import {tablesStart} from '../node_modules/.cache/test/diff-start.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
 import {databaseContext} from '../node_modules/.cache/test/scope.js'
@@ -224,6 +225,21 @@ test('the diff marks changes in place, in words, and leaves the summary to the h
   // Not in diff mode: no summary or change lines.
   const animated = render(model, false)
   for (const mark of ['database-spanning', 'database-change-line', 'data-diff']) assert.ok(!animated.includes(mark), mark)
+})
+
+test("an index's sort order is drawn with its columns, and a change to it said", async () => {
+  const model = await modelOf('index-order')
+  assert.deepEqual(keyChanges(row(model, 'index:index_events_on_created_at')), [
+    {key: 'order', word: 'Sort order changed', before: 'created_at', after: 'created_at desc'},
+  ])
+  const html = render(model, true)
+  assert.match(html, /account_id, created_at desc/u)
+  assert.match(html, /Sort order changed/u)
+  // As each extractor declares it: Rails' one order for every column, Prisma's sortOrder per field, Django's orders.
+  const index = data => ({id: 'i', kind: 'index', label: 'i', data})
+  assert.deepEqual(keyColumnsShown(index({columns: ['a', 'b'], order: 'desc'})), ['a desc', 'b desc'])
+  assert.deepEqual(keyColumnsShown(index({fields: [{name: 'a', sortOrder: 'Desc'}, {name: 'b'}]})), ['a desc', 'b'])
+  assert.deepEqual(keyColumnsShown(index({columns: ['a', 'b'], orders: ['asc', 'desc']})), ['a', 'b desc'])
 })
 
 test("a foreign key's referential actions read with their values, as each extractor writes them", () => {

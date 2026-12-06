@@ -148,9 +148,9 @@ projections validate /tmp/services.extraction.json
   `@githubnext/projections-sdk` isn't published to npm yet, custom renderers
   depend on the tarball attached to this CLI's GitHub release by URL; setting
   `PROJECTIONS_RENDERER_PACKAGES=DIR` installs it from an `npm pack` tarball in
-  `DIR` (for instance, one built from a Git submodule), while a development
-  build from a clone (`npm run tools -- install`) uses a `file:` reference to
-  `dist/dogfood/githubnext-projections-sdk.tgz`.
+  `DIR` (for instance, one built from a Git submodule) and a development build
+  from a clone from its `dist/dogfood/`, by a relative `file:` path (a tarball
+  outside the repository is copied into the package's `vendor/` first).
 - `check [-p ID]...` verifies projections end to end (all projections defined in
   the working tree by default). It confirms that the definition is valid, the
   working tree extracts cleanly, and a rerun produces the same extraction up to
@@ -221,15 +221,15 @@ projections validate /tmp/services.extraction.json
 - `compare <BASE>[..<HEAD>]` extracts both revisions using one definition, runs
   the comparator, and prints the comparison. Passing a single revision compares
   it with the working tree; `<BASE>...<HEAD>` starts at their merge base; an
-  empty side defaults to `HEAD`, just like Git. Use `-p ID` for one projection
-  or `--all` for every projection defined in either revision. Choose which
-  revision's definition and component code apply to both sides with
-  `--definition base|head`, or pick another revision with
-  `--definition-revision REV` (such as `working-tree` to test uncommitted
-  projection code against real history). To compare saved extractions without
-  running extractors, pass
-  `--before-extraction FILE --after-extraction FILE [--comparator FILE]`. Add
-  `--png FILE` to render an image too.
+  empty side defaults to `HEAD`, as in Git. Use `-p ID` for one projection or
+  `--all` for every one either revision defines. `--definition base|head`
+  chooses which revision's definition and component code apply to both sides,
+  and `--definition-revision REV` picks another revision (`working-tree` tests
+  uncommitted projection code on real history). When neither revision defines
+  the projection (as right after `adopt`), the working tree's definition
+  applies, with a note. To compare saved extractions without extracting, pass
+  `--before-extraction FILE --after-extraction FILE [--comparator FILE]`.
+  `--png FILE` also renders an image.
 - `list` prints the validated definitions at `--revision` (working tree by
   default) along with `requiresTrust` and `rendererRequiresTrust`, without
   running any code. `defaults` indicates when the working tree has no authored

@@ -41,8 +41,9 @@ project's own toolchain:
 
 1. The repository's own `typescript` reads the bootstrap file to find the root
    module, and transpiles application sources as they load (CommonJS, with the
-   legacy decorators and decorator metadata Nest requires; `paths` aliases and
-   `./file.js` specifiers resolve to sources).
+   legacy decorators and decorator metadata Nest requires; tsconfig `paths` and
+   `baseUrl` aliases and `.js` specifiers resolve to sources, in the bootstrap
+   file's import of the root module too).
 2. The root module is loaded and composed with
    `NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`.
    **Preview mode** scans every module and resolves every dependency, exactly as
@@ -85,8 +86,11 @@ modules and `framework` otherwise.
 - Node.js 20 or newer, the repository's own `typescript` (5.x or 6.x) and
   `@nestjs/core` 9.3 or newer (preview mode and the serialized graph), installed
   in the repository checkout. Projections bundles neither.
-- CommonJS output: an application that only runs as native ECMAScript modules is
-  not supported.
+- CommonJS output: an application that only runs as native ECMAScript modules (a
+  `package.json` with `"type": "module"`, or an `.mts` root module) is not
+  supported. Explore proposes an application whose package sets
+  `"type": "module"` with a `configuration` need naming the limitation, and when
+  ES-module-only code fails to load, extraction says so.
 
 ## Limitations
 

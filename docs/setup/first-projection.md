@@ -142,12 +142,13 @@ release, and `npm install` fetches it from there. If your environment can't
 download release assets, you can build it from a Git submodule instead—see
 [Install @githubnext/projections-sdk](../guides/develop-a-renderer.md#install-githubnextprojections-sdk).
 When you're running a development build from a clone
-([Early access (from source)](early-access.md)), `init` points to the tarball
-packed by `npm run tools -- install` at
-`dist/dogfood/githubnext-projections-sdk.tgz` via a `file:` reference instead;
-after pulling updates to the clone, run
-`npm run tools -- install --only npm --project <the renderer's folder>` to
-refresh the package.
+([Early access (from source)](early-access.md)), `init` uses the tarball packed
+by `npm run tools -- install` at `dist/dogfood/githubnext-projections-sdk.tgz`
+instead: when your repository is outside the clone, it copies the tarball into
+the renderer's `vendor/` folder and references it with a relative `file:` path,
+so the renderer installs from any clone of your repository, including in CI.
+Commit that copy, and after pulling updates to the clone, repack it and copy it
+over (`init` prints the commands).
 
 A custom renderer is a standard front-end package inside your repository built
 with TypeScript, React, and Vite, with a single Projections dependency:

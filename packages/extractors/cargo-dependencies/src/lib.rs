@@ -33,6 +33,19 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("metadataPath").is_none()
 }
 
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if inputs.get("metadataPath").is_some() {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::named(
+        inputs,
+        "cargoPath",
+        "cargo",
+        "install Rust with rustup (https://rustup.rs)",
+    )]
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let (root, definition) = (cx.root(), cx.definition());
     cargo(root, definition, cx)

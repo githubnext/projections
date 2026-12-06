@@ -58,7 +58,11 @@ test('the union holds every entity of both revisions, each with its change and w
   ])
   assert.equal(byId.old.entity, byId.old.before, 'a removed entity is drawn as it was')
   assert.equal(byId.b.entity, byId.b.after, 'a survivor is drawn as it is now')
-  assert.deepEqual(byId.b.fields, [{key: 'port', before: 80, after: 8080}], 'only fields that differ, structurally compared')
+  assert.deepEqual(
+    byId.b.fields,
+    [{key: 'port', before: 80, after: 8080, source: 'data'}],
+    'only fields that differ, structurally compared',
+  )
   assert.deepEqual(diff.counts.entities, {added: 1, removed: 1, modified: 1, renamed: 0, unchanged: 2})
   assert.equal(diff.entity('b'), byId.b)
 })
@@ -153,7 +157,7 @@ test('field changes compare values structurally and show them verbatim', () => {
     fieldChanges(before, after).map(change => change.key),
     ['label', 'action', 'values'],
   )
-  assert.deepEqual(fieldChanges(before, after, {fields: ['action']}), [{key: 'action', before: 'update', after: 'replace'}])
+  assert.deepEqual(fieldChanges(before, after, {fields: ['action']}), [{key: 'action', source: 'data', before: 'update', after: 'replace'}])
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}, {object: 'values'}), [
     {key: 'extra', before: 'null', after: 'true'},
     {key: 'name', before: 'x', after: 'y'},
@@ -165,6 +169,33 @@ test('field changes compare values structurally and show them verbatim', () => {
   assert.deepEqual(fieldLines({id: 'r', status: 'added', after}), [], 'an added entity has no field changes')
   assert.equal(formatValue('(known after apply)'), '(known after apply)')
   assert.equal(formatValue(undefined), 'null')
+})
+
+test("a data field named like the entity's own is kept apart from it", () => {
+  // A card whose title stays while its `data.label` changes, and one whose title changes while `data.label` stays.
+  const card = (label, data) => ({id: 'e', kind: 'item', label, data})
+  const field = {id: 'e', status: 'modified', before: card('Save', {label: 'Save file'}), after: card('Save', {label: 'Save as'})}
+  assert.deepEqual(fieldChanges(field.before, field.after), [{key: 'label', source: 'data', before: 'Save file', after: 'Save as'}])
+  assert.deepEqual(fieldLines(field), [{key: 'label', before: 'Save file', after: 'Save as'}])
+  const renamed = {id: 'e', status: 'modified', before: card('Save', {label: 'Save'}), after: card('Store', {label: 'Save'})}
+  assert.deepEqual(fieldChanges(renamed.before, renamed.after), [{key: 'label', source: 'entity', before: 'Save', after: 'Store'}])
+  assert.deepEqual(fieldLines(renamed), [], 'the entity was renamed; its data.label is the same')
+  // The diff model says which is which.
+  const model = comparisonModel(
+    {protocolVersion: 0, schema: 'graph/v0', entities: [field.before], relationships: []},
+    {protocolVersion: 0, schema: 'graph/v0', entities: [field.after], relationships: []},
+    {
+      protocolVersion: 0,
+      changes: [{id: 'e', collection: 'entities', before: ['e'], after: ['e'], status: 'modified', correspondence: 'exact'}],
+      steps: [{changes: ['e']}],
+    },
+  )
+  assert.deepEqual(
+    diffModel(model)
+      .entity('e')
+      .fields.map(change => `${change.source}.${change.key}`),
+    ['data.label'],
+  )
 })
 
 test('a change mark is data-change with the change, and nothing for an unchanged item', () => {

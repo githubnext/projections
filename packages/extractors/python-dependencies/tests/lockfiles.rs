@@ -438,6 +438,33 @@ fn dropping_a_resolution_fork_leaves_the_kept_copy_s_id_alone() {
     );
     assert!(before.contains(&("package:widget@1".to_owned(), "1.0.0".to_owned())), "{before:?}");
     assert!(after.contains(&("package:widget@1".to_owned(), "1.0.0".to_owned())), "{after:?}");
+
+    // Nor is a copy renamed when a lower one of its line is dropped.
+    let markers = [
+        "python_full_version < '3.10'",
+        "python_full_version == '3.10.*'",
+        "python_full_version == '3.11.*'",
+        "python_full_version >= '3.12'",
+    ];
+    let before = extracted(
+        "fork-siblings",
+        &[
+            ("1.0.0", markers[0]),
+            ("1.1.0", markers[1]),
+            ("2.0.0", markers[2]),
+            ("2.1.0", markers[3]),
+        ],
+    );
+    let after = extracted(
+        "fork-siblings-after",
+        &[("1.1.0", markers[1]), ("2.0.0", markers[2]), ("2.1.0", markers[3])],
+    );
+    assert!(
+        before.contains(&("package:widget@1.0.0".to_owned(), "1.0.0".to_owned())),
+        "{before:?}"
+    );
+    let kept: Vec<_> = before.iter().filter(|(_, version)| version != "1.0.0").cloned().collect();
+    assert_eq!(kept, after);
 }
 
 #[test]
@@ -525,6 +552,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "lib", version = "1.0.0", source = { registry = "https://a.example/simple" }, marker = "sys_platform == 'linux'" },
     { name = "lib", version = "1.0.0", source = { registry = "https://b.example/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "lib", version = "2.0.0", source = { registry = "https://a.example/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "numpy", version = "1.26.4", source = { registry = "https://a.example/simple" }, marker = "python_full_version < '3.10'" },
     { name = "numpy", version = "2.1.0", source = { registry = "https://a.example/simple" }, marker = "python_full_version >= '3.10'" },
 ]
@@ -546,6 +574,11 @@ dependencies = [{ name = "only-a" }]
 name = "lib"
 version = "1.0.0"
 source = { registry = "https://b.example/simple" }
+
+[[package]]
+name = "lib"
+version = "2.0.0"
+source = { registry = "https://a.example/simple" }
 
 [[package]]
 name = "only-a"
@@ -571,14 +604,16 @@ source = { registry = "https://a.example/simple" }
     );
     let extraction = extract(&root, json!({})).unwrap();
     let edges = edges(&extraction, "project:app", "dependencies");
-    // Each platform's declaration points at the one copy from its source.
-    let lib: Vec<(&str, &str)> = edges
+    // Each platform's declaration points at the one copy from its source, a newer copy beside them or not.
+    let mut lib: Vec<(&str, &str)> = edges
         .iter()
         .filter(|(_, to, _)| to.starts_with("package:lib"))
         .map(|(_, to, data)| (*to, data["marker"].as_str().unwrap()))
         .collect();
-    assert_eq!(lib.len(), 2, "{lib:?}");
-    assert_ne!(lib[0].0, lib[1].0);
+    assert_eq!(lib.len(), 3, "{lib:?}");
+    lib.sort();
+    lib.dedup_by_key(|(to, _)| *to);
+    assert_eq!(lib.len(), 3, "{lib:?}");
     // Each numpy copy keeps the specifier declared under its marker.
     let numpy = |version: &str| {
         edges

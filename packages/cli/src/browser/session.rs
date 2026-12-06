@@ -201,6 +201,7 @@ impl Browser {
         };
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = Some(writer);
         if let Err(error) = self.call("Browser.getVersion", json!({}), None, deadline) {
+            let timed_out = Instant::now() >= deadline;
             // The connection closes as the browser exits, a moment before its exit status can be read.
             let wait = if self.cancel.load(Ordering::SeqCst) {
                 Duration::ZERO
@@ -214,7 +215,7 @@ impl Browser {
                     self.diagnostics()
                 );
             }
-            if Instant::now() < deadline {
+            if !timed_out {
                 return Err(error);
             }
             return Err(error.context(format!(

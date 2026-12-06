@@ -123,11 +123,18 @@ or unsupported lockfile is an error.
 | Project | `project:<normalized name>` | `project` | `path`, `version` from its manifest |
 | Project without a name (the root) | `project-root` | `project` | as above; labelled `(project root)` |
 | Workspace member without a name | `project:./<path>` | `project` | as above; labelled with its path |
-| Package | `package:<normalized name>`; of several versions locked at once (uv's forks), the highest keeps it, so dropping an older Python's fork leaves it alone; each other copy is `package:<name>@<line>` (major, or `0.<minor>`), or its full version if another copy shares its line | `package` | `version`, and `source` (the registry URL, `git+<url>` with the locked commit, or a local path) |
+| Package | `package:<normalized name>`, with a suffix for a copy beside a higher version of the name (below) | `package` | `version`, and `source` (the registry URL, `git+<url>` with the locked commit, or a local path) |
 
 Names are normalized as installers compare them (PEP 503: lowercase, runs of
 `-`, `_` and `.` as one `-`), so `Typing_Extensions` and `typing-extensions` are
 one package; labels keep the name as written.
+
+When a name is locked at several versions at once (uv forks the resolution by
+Python version or platform), the highest version keeps `package:<name>`. Of each
+other compatible line (the major version, or `0.<minor>`), the highest copy is
+`package:<name>@<line>`, and the rest are `package:<name>@<version>`, with
+`@<source>` added where one version is locked from several sources. Dropping a
+fork for an older Python or a lower version therefore renames no other copy.
 
 Each declaration is a relationship of its kind from the project, with ID
 `dependency:["<owner>","<kind>",("<extra, group or file>",)"<name>"]` (the owner

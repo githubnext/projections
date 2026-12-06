@@ -45,12 +45,12 @@ func (b *apiBuilder) typeName(object *types.TypeName, id, parent string, qualify
 	default:
 		text := types.TypeString(underlying, qualify)
 		native["underlying"] = kindOf(underlying)
-		facts["underlying"] = text
+		facts["underlying"] = canonical(text)
 		if basic, ok := underlying.(*types.Basic); ok && basic.Info()&types.IsNumeric != 0 {
 			native["numeric"] = map[string]any{"family": family(basic), "size32": b.sizes32.Sizeof(basic), "size64": b.sizes64.Sizeof(basic)}
 		}
 		if channel, ok := underlying.(*types.Chan); ok {
-			native["channel"] = map[string]any{"dir": direction(channel.Dir()), "elem": types.TypeString(channel.Elem(), qualify)}
+			native["channel"] = map[string]any{"dir": direction(channel.Dir()), "elem": canonical(types.TypeString(channel.Elem(), qualify))}
 		}
 		signature = fmt.Sprintf("type %s%s %s", name, params, text)
 	}

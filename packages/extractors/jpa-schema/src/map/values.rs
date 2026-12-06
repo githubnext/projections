@@ -34,7 +34,7 @@ impl<'a> Mapper<'a> {
 
     pub(super) fn integer(&mut self, at: &At<'a>, annotation: Option<&Annotation>, name: &str) -> Option<i64> {
         match self.evaluate(at, annotation, name)? {
-            Constant::Int(value) => Some(value),
+            Constant::Int(value, _) => Some(value),
             _ => None,
         }
     }

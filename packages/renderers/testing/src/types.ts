@@ -296,16 +296,10 @@ export interface OpeningCanvas {
   /**
    * Where its content starts: the leftmost entity of its top row, described, with its top-left corner in CSS px, and
    * whether the visible area shows the row's top left (that corner), its top centre (the row's top and the middle of
-   * its extent, as a centred layout opens), the drawing's top left (the row's top and the leftmost entity's left side),
-   * the top left of what the view reaches across (a layout left to right whose top row lies beyond the view's width:
-   * the leftmost entity's left side and the top of the entities the view overlaps) or none of them; null when it draws
-   * none.
+   * its extent, as a centred layout opens), the drawing's top left (the row's top and the leftmost entity's left side)
+   * or none of them; null when it draws none.
    */
-  start: {
-    element: string
-    corner: [number, number]
-    inView: 'top-left' | 'top-centre' | 'drawing-top-left' | 'reached-top-left' | false
-  } | null
+  start: {element: string; corner: [number, number]; inView: 'top-left' | 'top-centre' | 'drawing-top-left' | false} | null
   /** Cards (entities that hold no other) its visible area's left or top edge cuts through, described with their boxes (at most a few). */
   cut: string[]
   /**
@@ -552,6 +546,16 @@ export interface CraftReport {
   tables: {table: string; repeated: number; cells: number; example: string}[]
   /** Status words in a unit that no kit band, status cell or chip holds (`data-projections-surface`), by unit and status element. */
   bands: {card: string; status: string}[]
+  /**
+   * Text in the wrong font: code (a path, a handler, a flag, an identifier, an expression or a version) in the UI font,
+   * or several plain words in the monospace font, by unit.
+   */
+  fonts: {
+    kind: 'code' | 'prose'
+    unit: string
+    text: string
+    shape?: 'path' | 'handler' | 'flag' | 'identifier' | 'expression' | 'version'
+  }[]
 }
 
 /** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
@@ -594,6 +598,7 @@ export type CheckId =
   | 'unchecked-surfaces'
   | 'chip-density'
   | 'mixed-treatments'
+  | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
 

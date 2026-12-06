@@ -452,13 +452,16 @@ steps:
   summary: <per step, with `step`, `members` and `lead`: string or null>
 ```
 
-Starting from the baseline steps, the engine strips removed changes, moves
-selected changes into newly added steps, drops empty steps, sorts members by
-UTF-16 ID, stably orders steps by their best-ranked change (unranked steps
-last), and passes each step's `lead` (best-ranked change) to `summary`. A raw
-`value` expression remains available as an escape hatch, though no comparator
-here needs it. The priority-order comparator reduces to a single `rank`
-expression:
+The steps start from the baseline's. Pairs the file's own `identity` passes make
+replace additions and removals the baseline's steps hold, so they leave those
+steps and form one `restructure` step before the first `add` step (or last),
+entities first, each by UTF-16 ID; with no `steps` section, those are the
+comparison's steps. From there the engine moves selected changes into newly
+added steps, drops empty steps, sorts members by UTF-16 ID, stably orders steps
+by their best-ranked change (unranked steps last), and passes each step's `lead`
+(best-ranked change) to `summary`. A raw `value` expression remains available as
+an escape hatch, though no comparator here needs it. The priority-order
+comparator reduces to a single `rank` expression:
 
 ```yaml
 steps:

@@ -222,8 +222,8 @@ del.api-attribute-change .api-attribute-value,
  * continuation.
  */
 .api-signature {
-  padding-left: calc(var(--projections-space-5) + 2ch);
-  text-indent: -2ch;
+  padding-left: calc(var(--projections-space-5) + var(--projections-space-4));
+  text-indent: calc(-1 * var(--projections-space-4));
 }
 .api-part {
   display: inline-block;

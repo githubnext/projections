@@ -969,7 +969,7 @@ A definition to start from:
 
 ## `openapi-spec`
 
-**OpenAPI.** The operations, schemas and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
+**OpenAPI.** The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
 
 - Schema: `api/v0`
 - Default renderer: `api`
@@ -978,6 +978,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `document` | Path of the OpenAPI 3.x or Swagger 2.0 document, JSON or YAML. |
+| `extensions` | Array of x- extension names to keep as attributes, each exact or a prefix ending in * (x-acme-*); default none. |
 
 A definition to start from:
 

@@ -256,18 +256,20 @@ const edgeMargin = 8
 /**
  * The top left corner, content units, of a window of `size` that holds the most of the area's changed cards whole
  * (`area.changed`), then the most of its cards (`area.cards`, the cards at the ends of changed relationships too): each
- * card's corner (less a margin) is a candidate on each axis. A window of only unchanged cards at the ends of changed
- * relationships, their arrowheads at its edge, shows no change; one with a changed card in it does. Of equally full
- * ones, the first along the layers, then across them.
+ * card's corner (less a margin, as much of it as the window has room for beside the card) is a candidate on each axis.
+ * A window of only unchanged cards at the ends of changed relationships, their arrowheads at its edge, shows no change;
+ * one with a changed card in it does. Of equally full ones, the first along the layers, then across them.
  */
-function busiestWindow(
+export function busiestWindow(
   area: Pick<FocusArea, 'cards' | 'changed'>,
   size: {width: number; height: number},
   orientation: 'vertical' | 'horizontal',
 ): {x: number; y: number} {
   const {cards, changed} = area
-  const xs = [...new Set(cards.map(card => card.x - edgeMargin))],
-    ys = [...new Set(cards.map(card => card.y - edgeMargin))]
+  // A card about as wide as the window still fits it whole from its own corner.
+  const corner = (start: number, extent: number, room: number) => start - Math.min(edgeMargin, Math.max(0, room - extent))
+  const xs = [...new Set(cards.map(card => corner(card.x, card.width, size.width)))],
+    ys = [...new Set(cards.map(card => corner(card.y, card.height, size.height)))]
   let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, own: -1, count: -1}
   const earlier = (x: number, y: number) =>
     orientation === 'vertical' ? y < best.y || (y === best.y && x < best.x) : x < best.x || (x === best.x && y < best.y)

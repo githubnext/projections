@@ -151,8 +151,8 @@ function read(
     const {paint, text} = sink
     // A nested entity is read as its own. What describes the view around the item rather than the item (the SDK's
     // `contextAttribute`) differs between views of one revision as what they show differs: it is read within one
-    // revision, as it holds or changes there, but not across revisions.
-    if (!root && skipped.some(name => node.hasAttribute(name))) return
+    // revision, as it holds or changes there, but not across revisions, even when it is the element read.
+    if (skipped.some(name => node.hasAttribute(name) && !(root && name === 'data-entity-id'))) return
     // Tooltips, metadata and SVG definitions aren't painted themselves.
     if (
       [

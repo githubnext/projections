@@ -122,7 +122,7 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
             ids.insert((*package_id).to_owned(), id.clone()).is_none(),
             "Duplicate Cargo package ID"
         );
-        nodes.push(json!({"id":id,"kind":"package","label":name,"data":{"version":version,"source":source},"confidence":"authoritative"}));
+        nodes.push(json!({"id":id,"kind":"package","label":name,"data":{"name":name,"version":version,"source":source},"confidence":"authoritative"}));
     }
     object(&model["resolve"], "Cargo resolve (a resolved metadata graph is required)")?;
     let mut edges = vec![];

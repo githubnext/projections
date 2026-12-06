@@ -148,9 +148,12 @@ how it is explained. Pass `--definition head` to use the head revision's
 definition instead. If the chosen definition revision doesn't define the
 projection, the CLI returns an explicit error suggesting an option that works:
 `--definition` for the other revision if it defines the projection, or
-`--definition-revision` pointing to the working tree (or `HEAD`). For
-`bookmark run`, if neither revision defines the projection, it falls back to the
-working tree's definition automatically with a notice.
+`--definition-revision` pointing to the working tree (or `HEAD`). Without
+`--definition` or `--definition-revision`, `compare` and `bookmark run` fall
+back to the working tree's definition when neither revision defines the
+projection (as right after `adopt`, before the definition is committed), with a
+notice saying so. A definition either revision has is always read from that
+revision, so a committed definition explains comparisons in CI as before.
 
 Because the extractor program always comes from the definition revision,
 relative `extractor.command` paths and the process working directory resolve in
@@ -290,15 +293,18 @@ since stdout becomes extraction data and raw stderr is shown in local errors and
 the Inspector. Django `inputs.env` is rejected in favor of the per-invocation
 environment plus allowlist.
 
-Extractors have a 30-second default timeout (up to 300 seconds maximum), an 8
-MiB stdout limit, and a 64 KiB stderr limit. A built-in extractor that always
-runs a build can default to longer: `spring-di`, which runs a Gradle or Maven
-build and then the application, defaults to 180 seconds. A definition's
-`execution.timeoutMs` always takes precedence. Because the timeout covers the
-extractor and every tool it spawns, built-in extractors that invoke a build
-(.NET, Go) or run the TypeScript compiler on a large codebase typically need a
-higher `execution.timeoutMs`—and declaring a scope helps keep them fast by
-limiting what they read. If an extractor times out, the error names
+Extractors have an 8 MiB stdout limit, a 64 KiB stderr limit and a timeout (up
+to 300 seconds). A custom extractor gets 30 seconds by default. Each built-in
+extractor declares its own default in the extractor catalog: 30 seconds for one
+that reads files, and three to five minutes for one that runs a toolchain (a
+compiler, a build, a package manager or a cloud CLI), enough for a first run on
+a cold cache; [the extractor reference](../reference/extractors.md) lists each.
+`projections doctor` and `projections explore` show the timeout that applies,
+and a definition's `execution.timeoutMs` always takes precedence. Because the
+timeout covers the extractor and every tool it spawns, built-in extractors that
+invoke a build (.NET, Go) or run the TypeScript compiler on a large codebase
+typically need a higher `execution.timeoutMs`—and declaring a scope helps keep
+them fast by limiting what they read. If an extractor times out, the error names
 `execution.timeoutMs`.
 
 Executables are always spawned directly without a shell. Timeouts, aborts,

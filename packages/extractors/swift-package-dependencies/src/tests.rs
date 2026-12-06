@@ -42,6 +42,32 @@ fn dump_package_runs_swiftpm_for_each_package_and_needs_trust() {
 }
 
 #[test]
+fn a_relative_swift_is_from_the_root_package_for_every_package_it_dumps() {
+    let root = fixtures();
+    let definition =
+        json!({"id": "swift", "extractor": ID, "inputs": {"root": "harbor", "manifest": "dump-package", "swiftPath": "./bin/swift"}});
+    let runs: Arc<Mutex<Vec<String>>> = Arc::default();
+    let recorded = Arc::clone(&runs);
+    let cx = testing::trusted(&root, definition).with_tools(move |call| {
+        recorded.lock().unwrap().push(call.argv[0].clone());
+        let dump = if call.argv[3].ends_with("Telemetry") {
+            "harbor-packages-telemetry.dump.json"
+        } else {
+            "harbor.dump.json"
+        };
+        Ok(Output {
+            stdout: std::fs::read_to_string(fixtures().join(dump))?,
+            stderr: String::new(),
+        })
+    });
+    collect(&cx).unwrap();
+    let runs = runs.lock().unwrap();
+    assert_eq!(runs.len(), 2);
+    assert_eq!(runs[0], runs[1], "the same swift for every package");
+    assert!(runs[0].replace('\\', "/").ends_with("/harbor/./bin/swift"), "{runs:?}");
+}
+
+#[test]
 fn only_dump_package_needs_trust() {
     assert!(!requires_trust(&json!({})));
     assert!(!requires_trust(&json!({"manifestJsonPath": "dump.json"})));

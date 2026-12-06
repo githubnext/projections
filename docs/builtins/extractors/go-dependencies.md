@@ -11,6 +11,7 @@ removed, upgraded or downgraded.
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
 
 <!-- end generated: facts -->
@@ -73,6 +74,14 @@ which carries their upgrades; one added or removed shows on its own. Toggle
 {
   "extractor": "go-dependencies",
   "id": "go-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "replace",
+      "go",
+      "toolchain"
+    ]
+  },
   "renderer": "dependencies",
   "title": "Go dependencies"
 }

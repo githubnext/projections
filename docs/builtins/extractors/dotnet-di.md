@@ -15,6 +15,7 @@ or rewired, and whether any service lifetime changed.
   [`dependency-injection`](../renderers/dependency-injection.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/Program.cs`, `**/Startup.cs`
 
 <!-- end generated: facts -->

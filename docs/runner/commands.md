@@ -221,15 +221,15 @@ projections validate /tmp/services.extraction.json
 - `compare <BASE>[..<HEAD>]` extracts both revisions using one definition, runs
   the comparator, and prints the comparison. Passing a single revision compares
   it with the working tree; `<BASE>...<HEAD>` starts at their merge base; an
-  empty side defaults to `HEAD`, just like Git. Use `-p ID` for one projection
-  or `--all` for every projection defined in either revision. Choose which
-  revision's definition and component code apply to both sides with
-  `--definition base|head`, or pick another revision with
-  `--definition-revision REV` (such as `working-tree` to test uncommitted
-  projection code against real history). To compare saved extractions without
-  running extractors, pass
-  `--before-extraction FILE --after-extraction FILE [--comparator FILE]`. Add
-  `--png FILE` to render an image too.
+  empty side defaults to `HEAD`, as in Git. Use `-p ID` for one projection or
+  `--all` for every one either revision defines. `--definition base|head`
+  chooses which revision's definition and component code apply to both sides,
+  and `--definition-revision REV` picks another revision (`working-tree` tests
+  uncommitted projection code on real history). When neither revision defines
+  the projection (as right after `adopt`), the working tree's definition
+  applies, with a note. To compare saved extractions without extracting, pass
+  `--before-extraction FILE --after-extraction FILE [--comparator FILE]`.
+  `--png FILE` also renders an image.
 - `list` prints the validated definitions at `--revision` (working tree by
   default) along with `requiresTrust` and `rendererRequiresTrust`, without
   running any code. `defaults` indicates when the working tree has no authored

@@ -112,7 +112,9 @@ fn packages(root: &Path, descriptor: &Value, files: &[String], tracked: &[String
             definition["id"] = json!(id);
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
             definition["inputs"] = plan.inputs;
-            definition["execution"]["timeoutMs"] = json!(timeout(plan.sources));
+            if let Some(timeout) = timeout(plan.sources) {
+                definition["execution"]["timeoutMs"] = json!(timeout);
+            }
             let tsconfig = definition["inputs"]["tsconfig"].clone();
             // As `named::recount` counts it, before grouping, so an adopted package keeps its own proposal.
             let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
@@ -742,15 +744,17 @@ mod tests {
 
     #[test]
     fn a_larger_package_gets_longer() {
-        assert_eq!(timeout(0), 120_000);
-        assert_eq!(timeout(1234), 244_000);
-        assert_eq!(timeout(5000), 300_000);
+        // Within the extractor's default, a proposal leaves the timeout to it.
+        assert_eq!(timeout(0), None);
+        assert_eq!(timeout(600), None);
+        assert_eq!(timeout(1234), Some(244_000));
+        assert_eq!(timeout(5000), Some(300_000));
         let (root, files) = repository(&[
             ("package.json", r#"{"name": "app", "types": "./index.ts"}"#),
             ("tsconfig.json", "{}"),
             ("index.ts", ""),
         ]);
-        assert_eq!(proposals(root.path(), &files)[0]["definition"]["execution"]["timeoutMs"], 121_000);
+        assert!(proposals(root.path(), &files)[0]["definition"]["execution"]["timeoutMs"].is_null());
     }
 
     #[test]

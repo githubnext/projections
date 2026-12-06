@@ -716,6 +716,16 @@ fn an_action_bump_only_moves_versions() {
     let added = compared(&[("entities", "job:test", "added")]);
     assert!(!version_only(ACTIONS, &added, &before, &before));
     assert!(!version_only(ACTIONS, &compared(&[]), &before, &before));
+    // Ruby's patchlevel and Go's toolchain are versions too, in a version attribute; a name next to a version is not.
+    let root = |data: serde_json::Value| json!({"extraction": {"entities": [{"id": "root", "kind": "project", "data": data}]}});
+    let project = compared(&[("entities", "root", "modified")]);
+    let versions = |before: serde_json::Value, after: serde_json::Value| {
+        version_only(&["ruby", "toolchain", "name"], &project, &root(before), &root(after))
+    };
+    assert!(versions(json!({"ruby": "3.4.4p34"}), json!({"ruby": "3.4.13p195"})));
+    assert!(versions(json!({"toolchain": "go1.24.2"}), json!({"toolchain": "go1.25.0"})));
+    assert!(versions(json!({"toolchain": "go1.24rc1"}), json!({"toolchain": "go1.24beta2"})));
+    assert!(!versions(json!({"name": "argo1.2"}), json!({"name": "algo1.2"})));
 }
 
 /// A Node workspace's dependency graph, as workspace-dependencies extracts it: the workspace `web` (at
@@ -1300,4 +1310,53 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
             .len(),
         1
     );
+}
+
+#[test]
+fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let _git = repository(root);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let resolve = |given: &str| super::Window::resolve(&runner, root, given).ok().map(|window| window.start);
+    let range = |given: &str| super::Range {
+        last: 3,
+        since: Some(super::Window::resolve(&runner, root, given).unwrap()),
+        head: Some("a".repeat(40)),
+        commits: vec!["b".repeat(40)],
+    };
+    let head = "a".repeat(40);
+    let asks =
+        |range: &super::Range, last: Option<u16>, since: &str| super::range::asks_for(range, last, Some(since), Some(&head), resolve);
+    // A date, however it is written: by when it starts.
+    let dated = range("2026-11-01T00:00:00Z");
+    assert!(asks(&dated, None, "2026-11-01T00:00:00+00:00"));
+    assert!(asks(&dated, Some(3), "2026-11-01T00:00:00Z"));
+    assert!(!asks(&dated, None, "2026-11-02"));
+    assert!(!asks(&dated, Some(20), "2026-11-01T00:00:00Z"));
+    // A duration as written, however long ago the sweep resolved it.
+    let relative = range("30d");
+    assert!(asks(&relative, None, "30 days"));
+    assert!(!asks(&relative, None, "29d"));
+    // Not once HEAD has moved.
+    assert!(!super::range::asks_for(
+        &relative,
+        None,
+        Some("30d"),
+        Some(&"c".repeat(40)),
+        resolve
+    ));
+}
+
+#[test]
+fn a_candidate_no_definition_stands_for_is_still_tried_so_its_row_says_why() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let _git = repository(root);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let candidates = [json!({"id": "ghost", "adopted": null}), json!({"id": "kept", "adopted": "renamed"})];
+    let projections = super::projections(&runner, &candidates).unwrap();
+    assert!(projections.contains(&"ghost".to_owned()), "{projections:?}");
+    // One adopted under another ID that no definition has either is tried by its own.
+    assert!(projections.contains(&"kept".to_owned()), "{projections:?}");
 }

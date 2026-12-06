@@ -18,7 +18,8 @@
     "determinism",
     "inputs",
     "template",
-    "detects"
+    "detects",
+    "timeoutMs"
   ],
   "properties": {
     "format": {"type": "string", "const": "projections.extractor"},
@@ -47,6 +48,12 @@
       "description": "The file patterns that mean it may apply.",
       "type": "array",
       "items": {"type": "string"}
+    },
+    "timeoutMs": {
+      "description": "How long it may run, in milliseconds, when its definition sets no `execution.timeoutMs`.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 300000
     }
   }
 }

@@ -14,6 +14,7 @@ updated, replaced, destroyed, or moved—and what depends on them.
 - Drawn by default with: [`infrastructure`](../renderers/graph.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `*.tf`, `**/*.tf`
 
 <!-- end generated: facts -->

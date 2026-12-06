@@ -8,6 +8,7 @@ import {dependencyNouns} from './facts.js'
 import {isCollapseCard, isTransitiveSummary, summaryOwner} from './kinds.js'
 import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
+import {rootChanges} from './project-data.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
 export const dependencyControls: readonly RendererControl[] = [
@@ -147,6 +148,7 @@ export function DependencyGraph(props: RendererProps) {
       kindLine={kindLine}
       focus={focus}
       describeStatus={diff ? bumpStatus : versionStatus}
+      changedFields={rootChanges}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
       synthetic={id => id.startsWith('transitive')}

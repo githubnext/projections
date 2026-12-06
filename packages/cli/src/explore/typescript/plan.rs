@@ -405,9 +405,12 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     })
 }
 
-/// The time a proposal gets: two minutes, for a cold module cache, and a tenth of a second more for each source its
-/// tsconfig includes, in whole seconds up to the most a definition may set.
-pub(super) fn timeout(sources: usize) -> u64 {
+/// The time a proposal sets when its project needs longer than `typescript-public-api`'s default: two minutes, for a
+/// cold module cache, and a tenth of a second more for each source its tsconfig includes, in whole seconds up to the
+/// most a definition may set. `None` when the default is enough, so the proposal leaves it to the default.
+pub(super) fn timeout(sources: usize) -> Option<u64> {
     let milliseconds = 120_000 + 100 * u64::try_from(sources).unwrap_or(u64::MAX / 200);
-    milliseconds.div_ceil(1000).saturating_mul(1000).min(300_000)
+    let milliseconds = milliseconds.div_ceil(1000).saturating_mul(1000).min(300_000);
+    let default = crate::extractors::default_timeout_ms(super::EXTRACTOR).unwrap_or_default();
+    (milliseconds > default).then_some(milliseconds)
 }

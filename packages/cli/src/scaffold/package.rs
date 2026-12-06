@@ -19,6 +19,8 @@ pub const RENDERER_PACKAGES_VARIABLE: &str = "PROJECTIONS_RENDERER_PACKAGES";
 /// version as this CLI. Until npm publishing is approved, each GitHub release
 /// attaches its `npm pack` tarball, which renderers depend on by URL.
 pub const RENDERER_PACKAGE: &str = "@githubnext/projections-sdk";
+/// The renderer package's name before it was renamed [`RENDERER_PACKAGE`].
+pub const FORMER_RENDERER_PACKAGE: &str = "@githubnext/projections";
 /// Where GitHub releases' assets download from.
 const RELEASES: &str = "https://github.com/githubnext/projections/releases/download";
 /// Where `npm run tools -- install` packs `@githubnext/projections-sdk` in a source
@@ -44,6 +46,24 @@ pub(super) fn checkout_for(executable: &Path, cli_directory: &Path) -> Option<Pa
     }
     let manifest: Value = serde_json::from_str(&fs::read_to_string(root.join("packages").join("sdk").join("package.json")).ok()?).ok()?;
     (manifest["name"] == RENDERER_PACKAGE).then_some(root)
+}
+
+/// Why a development build of `version` can't give a custom renderer its `@githubnext/projections-sdk`: it runs
+/// outside the source checkout it was built from (`checkout` is `None`) and `PROJECTIONS_RENDERER_PACKAGES` names no
+/// pack (`packages` is false), so the only source left is a release of its version, which a development build's
+/// `<next>-dev.<commit>` never has. With the fix: pack the SDK in that checkout and point the variable at it. `None` for
+/// a release, or when the SDK has another source.
+pub fn unreleased_sdk(version: &str, checkout: Option<&Path>, packages: bool) -> Option<String> {
+    (version.contains("-dev.") && checkout.is_none() && !packages).then(|| {
+        format!(
+            "This projections is a development build ({version}) outside the source checkout it was built from, and no release has the {RENDERER_PACKAGE} a custom renderer needs for it: in that checkout run npm pack --workspace packages/sdk and set {RENDERER_PACKAGES_VARIABLE} to the directory holding the tarball, or use a released projections"
+        )
+    })
+}
+
+/// Whether this process has a pack directory for custom renderers' SDK ([`RENDERER_PACKAGES_VARIABLE`]).
+pub fn packages_directory_set() -> bool {
+    std::env::var_os(RENDERER_PACKAGES_VARIABLE).is_some_and(|directory| !directory.is_empty())
 }
 
 /// A `file:` specifier for `to` from the directory `from` (both absolute): relative
@@ -80,6 +100,17 @@ fn without_verbatim_prefix(path: &Path) -> PathBuf {
 /// `npm pack`'s file name for `@githubnext/projections-sdk` at `version`.
 fn tarball_name(version: &str) -> String {
     format!("{}-{version}.tgz", RENDERER_PACKAGE.trim_start_matches('@').replace('/', "-"))
+}
+
+/// What to install `@githubnext/projections-sdk` from to match a build of `version`: its release's tarball, or for a
+/// development build, whose version no release has, the tarball `npm pack --workspace packages/sdk` makes in the
+/// checkout it was built from.
+pub fn sdk_source(version: &str) -> String {
+    if version.contains("-dev.") {
+        "<the tarball npm pack --workspace packages/sdk makes in the checkout this projections was built from>".to_owned()
+    } else {
+        release_tarball(VERSION)
+    }
 }
 
 /// The URL of `@githubnext/projections-sdk`'s tarball attached to the release of
@@ -166,6 +197,41 @@ pub fn renderer_package_version(package: &Path) -> Option<String> {
     .then(|| version.to_owned())
 }
 
+/// Why the renderer package in `package` (shown as `shown`) still depends on
+/// [`FORMER_RENDERER_PACKAGE`], with the one-line fix that deletes each entry of
+/// it and installs the renamed package; `None` when it doesn't.
+/// Its subpaths are unchanged, so its imports need only the new name.
+fn former_package(package: &Path, shown: &str) -> Option<String> {
+    let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    // Every entry goes, or npm still fetches the former one: a renderer scaffolded from a local pack overrides it too.
+    let keys: Vec<String> = ["dependencies", "devDependencies", "overrides"]
+        .into_iter()
+        .filter(|field| manifest[field].get(FORMER_RENDERER_PACKAGE).is_some())
+        .map(|field| format!("\"{field}.{FORMER_RENDERER_PACKAGE}\""))
+        .collect();
+    (!keys.is_empty()).then(|| {
+        format!(
+            "{shown} depends on {FORMER_RENDERER_PACKAGE}, which was renamed {RENDERER_PACKAGE}: run npm pkg delete {} && npm install {} there, and replace {FORMER_RENDERER_PACKAGE}/ with {RENDERER_PACKAGE}/ in its imports",
+            keys.join(" "),
+            sdk_source(crate::VERSION)
+        )
+    })
+}
+
+/// Why the renderer package in `package` (shown as `shown`) depends on a release tarball no release has: one of a
+/// development build's version, which a development build outside its checkout wrote. `None` otherwise.
+fn unreleased_dependency(package: &Path, shown: &str) -> Option<String> {
+    let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    // Either field may hold it.
+    let specifier = ["dependencies", "devDependencies"]
+        .into_iter()
+        .filter_map(|field| manifest[field][RENDERER_PACKAGE].as_str())
+        .find(|specifier| specifier.starts_with(RELEASES) && specifier.contains("-dev."))?;
+    Some(format!(
+        "{shown} depends on {specifier}, which no release has, as a development build's version is never released, so npm install fails: depend on a tarball npm pack --workspace packages/sdk packs in the checkout that build came from, or on a release's"
+    ))
+}
+
 /// A version without a development build's suffix: `npm run tools -- install`
 /// packs `0.2.1-dev.<commit>` from a checkout whose CLI is `0.2.0`, and whose
 /// development build reports `0.2.1-dev.<commit>` too (see [`crate::version`]).
@@ -173,10 +239,15 @@ fn released(version: &str) -> &str {
     version.split_once("-dev.").map_or(version, |(release, _)| release)
 }
 
-/// Why the renderer package in `package` (shown as `shown`) needs updating,
-/// when its `@githubnext/projections-sdk` isn't this CLI's version: the two
-/// release together.
+/// Why the renderer package in `package` (shown as `shown`) needs updating:
+/// it still depends on the package's former name ([`former_package`]) or on a
+/// release that doesn't exist ([`unreleased_dependency`]), or its
+/// `@githubnext/projections-sdk` isn't this CLI's version, and the two release
+/// together.
 pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
+    if let Some(message) = former_package(package, shown).or_else(|| unreleased_dependency(package, shown)) {
+        return Some(message);
+    }
     let version = renderer_package_version(package)?;
     let sdk = released(&version);
     // `npm run tools -- install` packs the SDK as the next release's development version, even from a release's
@@ -186,7 +257,7 @@ pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
         format!(
             "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {}; they release together, so depend on {} and run npm install there (projections help init)",
             crate::VERSION,
-            release_tarball(VERSION)
+            sdk_source(crate::VERSION)
         )
     })
 }

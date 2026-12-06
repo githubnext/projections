@@ -494,7 +494,16 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     assert!(message.contains("--definition-revision working-tree"), "{message}");
     assert!(!message.contains("--definition head"), "{message}");
     let range = format!("{a}..{b}");
-    let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late"]);
+    // By default, compare falls back to the working tree's definition, as bookmarks do, and says so once.
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late"]);
+    assert!(ok, "{stdout}\n{stderr}");
+    let note = "Neither revision defines projection late, so both were extracted with the working tree's definition.";
+    assert_eq!(stdout.matches(note).count(), 1, "{stdout}");
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late", "--json"]);
+    assert!(ok, "{stderr}");
+    assert_eq!(first_document(&stdout)["notices"][0], note, "{stdout}");
+    // Naming a side insists on it.
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "late", "--definition", "base"]);
     assert!(
         !ok && stderr.contains("not defined at the base or the head revision")
             && stderr.contains("--definition-revision working-tree")
@@ -507,6 +516,49 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
         &["compare", &range, "-p", "late", "--definition-revision", "working-tree", "--json"],
     );
     assert!(ok, "{stderr}");
+
+    // A bare clone has no working tree to fall back to, so it keeps the usual diagnostic.
+    let clones = tempfile::tempdir().unwrap();
+    git(
+        clones.path(),
+        &["clone", "--quiet", "--bare", &repo.display().to_string(), "bare.git"],
+    );
+    let (ok, _, stderr) = run(&clones.path().join("bare.git"), path.path(), &["compare", &range, "-p", "late"]);
+    assert!(
+        !ok && stderr.contains("not defined at the base or the head revision") && !stderr.contains("Bare repository"),
+        "{stderr}"
+    );
+
+    // Once a compared revision defines it, that definition applies, as in CI: no fallback.
+    let c = commit(repo);
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &format!("{b}..{c}"), "-p", "late"]);
+    assert!(
+        !ok && stderr.contains("not defined at the base revision") && stderr.contains("--definition head"),
+        "{stderr}"
+    );
+}
+
+/// Definitions a revision has but that can't be read aren't taken for none, so
+/// compare reports them rather than falling back to the working tree's.
+#[test]
+#[cfg(unix)]
+fn compare_does_not_take_unreadable_definitions_for_absent_ones() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    std::os::unix::fs::symlink("elsewhere", repo.join(".projections")).unwrap();
+    let a = commit(repo);
+    fs::write(repo.join("more.txt"), "second").unwrap();
+    let b = commit(repo);
+    fs::remove_file(repo.join(".projections")).unwrap();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::write(
+        repo.join(".projections/late.json"),
+        serde_json::to_vec(&json!({"id":"late","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
+    )
+    .unwrap();
+    let (ok, _, stderr) = run(repo, path.path(), &["compare", &format!("{a}..{b}"), "-p", "late"]);
+    assert!(!ok && stderr.contains("Definition path must be a regular directory"), "{stderr}");
 }
 
 #[test]

@@ -341,6 +341,7 @@ fn compared(mut value: Value, comparison: Value) -> Cell {
     Cell {
         value,
         comparison: (changes > 0).then(|| Arc::new(comparison)),
+        reused: false,
     }
 }
 
@@ -368,7 +369,11 @@ fn failed(mut value: Value, failure: Value) -> Cell {
             value[field] = failure[field].clone();
         }
     }
-    Cell { value, comparison: None }
+    Cell {
+        value,
+        comparison: None,
+        reused: false,
+    }
 }
 
 /// Bytes of an extractor's stderr a failed cell keeps: the end, where the error usually is.

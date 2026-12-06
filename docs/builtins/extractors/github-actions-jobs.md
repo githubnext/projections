@@ -12,6 +12,7 @@ which matrix runs were added or removed.
 - Extraction schema: [`dag/v0`](../../reference/schemas/dag.md)
 - Drawn by default with: [`github-actions`](../renderers/github-actions.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `.github/workflows/*.yml`,
   `.github/workflows/*.yaml`
 

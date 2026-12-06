@@ -18,7 +18,7 @@ module.exports = async function documents({folder}) {
     return summary.source === 'artifact' && summary.items?.length ? summary : undefined
   })
   assert.ok(
-    artifact.items.some(item => item.id === 'workspace:@demo/auth'),
+    artifact.items.some(item => item.id === 'workspace:./packages/auth'),
     JSON.stringify(artifact.items),
   )
   assert.equal(artifact.executionAuthorized, false)

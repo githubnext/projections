@@ -11,6 +11,7 @@ adds or removes, which languages it touches, and how much of that diff is tests.
 - Extraction schema: [`metrics/v0`](../../reference/schemas/metrics.md)
 - Drawn by default with: [`code-statistics`](../renderers/code-statistics.md)
 - Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Never suggested by `projections explore`: add it yourself
 
 <!-- end generated: facts -->

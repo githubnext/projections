@@ -13,6 +13,7 @@ import {edgeChecks} from './edges.js'
 import {labelChecks} from './labels.js'
 import {craftChecks} from './craft.js'
 import {textChecks} from './text.js'
+import {sharingPresentations} from './presentations.js'
 
 /** The comparison modes a renderer declared, in preference order (the SDK's default when it declares none). */
 export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly ComparisonMode[] {
@@ -33,8 +34,13 @@ const run: Checks = {
   ...craftChecks,
 }
 
-/** Runs the checks in order against one subject. A failure to load or measure fails that check, not the run. */
-export async function runChecks(driver: CheckDriver, subject: StageSubject, options: CheckOptions = {}): Promise<CheckResult[]> {
+/**
+ * Runs the checks in order against one subject. A failure to load or measure fails that check, not the run. The checks
+ * share presentations (`sharingPresentations`): a presentation one check loaded and only read is measured once, and
+ * loaded again only when a check acts on it.
+ */
+export async function runChecks(stage: CheckDriver, subject: StageSubject, options: CheckOptions = {}): Promise<CheckResult[]> {
+  const driver = sharingPresentations(stage)
   const unknown = (options.checks ?? []).filter(id => !(allChecks as readonly string[]).includes(id))
   if (unknown.length) throw new Error(`No renderer check is named ${unknown.join(', ')}; the checks are ${allChecks.join(', ')}`)
   const results: CheckResult[] = []

@@ -37,7 +37,7 @@ pub use lines::{Lines, signalled};
 pub use titles::{history_note, merge_title};
 use titles::{number, subject_of, title};
 
-pub use range::{Range, adopt_changes, record, recorded};
+pub use range::{Adopting, Range, adopt_changes, record, recorded};
 use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
@@ -226,6 +226,8 @@ pub struct Cell {
     pub value: Value,
     /// The comparison, when the projection changed.
     pub comparison: Option<Arc<Value>>,
+    /// Whether it was reused from the latest sweep's kept results rather than swept.
+    pub reused: bool,
 }
 
 /// A sweep's results as text: per projection, best signal first, the changes

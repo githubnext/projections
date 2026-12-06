@@ -675,6 +675,87 @@ fn native_nuget_restores_a_windows_only_project_on_any_operating_system() {
     );
 }
 
+/// A Windows-only WPF project's public API is read on every operating system, its
+/// build retried with EnableWindowsTargeting where the SDK refuses it (NETSDK1100).
+#[test]
+fn native_dotnet_public_api_of_a_windows_only_project_on_any_operating_system() {
+    if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {
+        return;
+    }
+    let dotnet = tool("PROJECTIONS_DOTNET_EXECUTABLE", "dotnet");
+    publish_dotnet_helper(&dotnet);
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    let files = [
+        (
+            "Fixture.slnx",
+            "<Solution>\n  <Project Path=\"src/Lib/Lib.csproj\" />\n  <Project Path=\"src/Wpf/Wpf.csproj\" />\n</Solution>\n",
+        ),
+        (
+            "nuget.config",
+            "<configuration><packageSources><clear /><add key=\"proxy\" value=\"https://packagefeedproxy.microsoft.io/nuget/v3/index.json\" /></packageSources><auditSources><clear /></auditSources></configuration>\n",
+        ),
+        (
+            "src/Lib/Lib.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>\n",
+        ),
+        (
+            "src/Lib/Greeting.cs",
+            "namespace Lib;\n\npublic static class Greeting\n{\n    public static string Hello => \"Hello\";\n}\n",
+        ),
+        (
+            "src/Wpf/Wpf.csproj",
+            r#"<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Lib/Lib.csproj" /></ItemGroup>
+</Project>
+"#,
+        ),
+        (
+            "src/Wpf/MainWindow.xaml",
+            "<Window x:Class=\"Wpf.MainWindow\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"><Grid /></Window>\n",
+        ),
+        (
+            "src/Wpf/MainWindow.xaml.cs",
+            "namespace Wpf;\n\npublic partial class MainWindow : System.Windows.Window\n{\n    public MainWindow() => InitializeComponent();\n\n    public string Greeting => Lib.Greeting.Hello;\n}\n",
+        ),
+    ];
+    for (file, text) in files {
+        let file = root.join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    let mut values = std::collections::BTreeMap::new();
+    for name in ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD", "NUGET_PACKAGES"] {
+        if let Ok(value) = std::env::var(name) {
+            values.insert(name.to_owned(), value);
+        }
+    }
+    let runner = Runner::new(root.to_owned(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_variables(values);
+    let d = definition(
+        "dotnet-public-api",
+        json!({"project":"src/Wpf/Wpf.csproj","dotnet":dotnet}),
+        json!({"timeoutMs":300000,"network":true,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
+    );
+    let api = extractors::collect(root, &d, &runner).unwrap();
+    let signatures = items(&api, "entities")
+        .iter()
+        .filter_map(|node| node["data"]["signature"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(signatures.contains("MainWindow"), "{signatures}");
+    assert!(signatures.contains("Greeting"), "{signatures}");
+    let limitations = api["metadata"]["limitations"].as_array().cloned().unwrap_or_default();
+    assert!(
+        limitations
+            .iter()
+            .all(|limitation| !limitation.as_str().unwrap().starts_with("Skipped")),
+        "{limitations:?}"
+    );
+}
+
 /// The api-compatibility comparator's classification of every change between two
 /// real builds of a small library, with contract facts from the SDK's Roslyn.
 #[test]

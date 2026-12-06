@@ -90,11 +90,12 @@ fn oversized(cell: &Value) -> Option<Oversized> {
 
 /// A projection's most-changed swept changes, most first, at most `count`,
 /// passing over (and reporting) any whose picture would be too large to read
-/// (see `oversized`) for the next most-changed.
+/// (see `oversized`) for the next most-changed. A change that only moved
+/// versions (`versionOnly`) changed nothing it shows, so it is never one.
 pub fn highlights(projection: &str, changes: &[sweep::Change], cells: &[Value], count: usize) -> Highlights {
     let mut ranked: Vec<(usize, bool, Highlight, Option<Oversized>)> = cells
         .iter()
-        .filter(|cell| cell["projection"] == projection && cell["status"] == "changed")
+        .filter(|cell| cell["projection"] == projection && cell["status"] == "changed" && cell["versionOnly"] != true)
         .filter_map(|cell| {
             let (index, change) = changes
                 .iter()

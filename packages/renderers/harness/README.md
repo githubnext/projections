@@ -86,13 +86,14 @@ npm run test:browser -w @githubnext/projections-renderer-harness -- database/ --
 
 Projects: Chromium and WebKit, desktop and mobile. Every run starts its own
 Inspector on an OS-assigned loopback port. On Apple silicon, WebKit retries a
-test once, and the run still fails if a test needed that retry for anything but
-WebKit's WebAssembly tier-up crash (`webkit-wasm` in the testing package). The
-harness's own suites check that every scenario opens in the gallery without
-renderer errors (`browser/gallery.spec.ts`), that every scenario passes the
-built-in checks (`browser/checks.spec.ts`, Chromium desktop; known renderer
-issues are listed there with their cause and must keep failing until fixed),
-that hover and selection stay inside their unit for every scenario
+failed test once for its WebAssembly tier-up bug, and the job summary lists each
+test that passed only on that retry; a test that timed out first still fails the
+run (`webkit-wasm` in the testing package). The harness's own suites check that
+every scenario opens in the gallery without renderer errors
+(`browser/gallery.spec.ts`), that every scenario passes the built-in checks
+(`browser/checks.spec.ts`, Chromium desktop; known renderer issues are listed
+there with their cause and must keep failing until fixed), that hover and
+selection stay inside their unit for every scenario
 (`browser/affordances.spec.ts`), and that compact scenarios open in full without
 scrolling in a 1056 × 520 stage, the size of a carousel slide
 (`browser/short-stage.spec.ts`; add a scenario there when it should fit).

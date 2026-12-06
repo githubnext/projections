@@ -1,5 +1,5 @@
 import type {FieldLine} from '../diff/lines.js'
-import {wrapText} from '../wrap.js'
+import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */
@@ -18,7 +18,19 @@ export interface CardLines {
   /** Character advances at the card's type size: monospace and human text. */
   mono: number
   prose: number
+  /** Text cut short with an ellipsis, whole, for the card's tooltip (see `DiffCardText.cut`). */
+  cut: string[]
 }
+
+/** `text` on lines of `room` characters (see `wrapText`), noting it in the card's `cut` when a word too long is cut. */
+export function wrapIn(card: CardLines, text: string, room: number): string[] {
+  const lines = wrapText(text, room)
+  if (wrapCut(text, lines) && !card.cut.includes(text)) card.cut.push(text)
+  return lines
+}
+
+/** The `wrap` key of a line of a value wrapped onto more lines (see `DiffCardLine.wrap`), or nothing on one line. */
+const wrapKey = (key: string, count: number) => (count > 1 ? {wrap: key} : {})
 
 /** Starts a line `gap` below the usual line spacing and returns its baseline. */
 export function nextLine(card: CardLines, gap = 0): number {
@@ -33,15 +45,19 @@ const inlineChange = (before: string, after: string): DiffCardSpan[] => [
 ]
 
 /** A change too long for one line: the old value's lines, then the new value's after an arrow. */
-function changeLines(before: string, after: string, room: number): DiffCardSpan[][] {
+function changeLines(card: CardLines, before: string, after: string, room: number): DiffCardSpan[][] {
+  const beside = wrapText(`→ ${after}`, room)
+  // A new value whose first word doesn't fit beside the arrow starts on the line after it.
+  const now = beside[0] === '→ ' ? ['→ ', ...wrapText(after, room)] : beside
+  if (wrapCut(`→ ${after}`, now) && !card.cut.includes(after)) card.cut.push(after)
   return [
-    ...wrapText(before, room).map(part => [{text: part, tone: 'was' as const}]),
-    ...wrapText(`→ ${after}`, room).map((part, index): DiffCardSpan[] =>
+    ...wrapIn(card, before, room).map(part => [{text: part, tone: 'was' as const}]),
+    ...now.map((part, index): DiffCardSpan[] =>
       index === 0
         ? [
-            {text: '→ ', tone: 'arrow'},
-            {text: part.slice(2), tone: 'now'},
-          ]
+            {text: '→ ', tone: 'arrow' as const},
+            {text: part.slice(2), tone: 'now' as const},
+          ].filter(span => span.text)
         : [{text: part, tone: 'now'}],
     ),
   ]
@@ -67,18 +83,27 @@ export interface KindLine {
 export function writeKindLine(card: CardLines, kind: KindLine): void {
   const width = card.width - kind.indent - card.reserve
   const left = card.left + kind.indent
-  const kindLines = wrapText(kind.kind, Math.max(1, Math.floor(width / (kind.identifier ? card.mono : card.prose))))
+  const kindLines = wrapIn(card, kind.kind, Math.max(1, Math.floor(width / (kind.identifier ? card.mono : card.prose))))
   const last = kindLines.at(-1)!
+  // A kind cut short is the more important label: its note goes on a line of its own.
+  const kindCut = wrapCut(kind.kind, kindLines)
   const kindWidth = (text: string) => text.length * (kind.identifier ? card.mono : card.prose)
   // The kind line's last line, its note and a gap, then `extra` monospace characters at the right.
   const besideFits = (extra: number) => kindWidth(last) + kind.noteText.length * card.prose + (extra ? 8 + extra * card.mono : 0) <= width
   const detailBeside = kind.detail !== undefined && besideFits(kind.detail.length)
-  const noteBeside = detailBeside || besideFits(0)
+  const noteBeside = !kindCut && (detailBeside || besideFits(0))
   kindLines.forEach((part, index) => {
     const final = index === kindLines.length - 1
     const spans: DiffCardSpan[] = [{text: part}]
     if (final && kind.noteText && noteBeside) spans.push({text: kind.noteText, tone: 'note'})
-    card.lines.push({x: left, y: nextLine(card), className: 'node-kind', identifier: kind.identifier, spans})
+    card.lines.push({
+      x: left,
+      y: nextLine(card),
+      className: 'node-kind',
+      identifier: kind.identifier,
+      spans,
+      ...wrapKey('kind', kindLines.length),
+    })
   })
   if (kind.noteText && !noteBeside) {
     card.lines.push({x: left, y: nextLine(card), className: 'node-kind', identifier: false, spans: [{text: kind.note, tone: 'note'}]})
@@ -88,8 +113,9 @@ export function writeKindLine(card: CardLines, kind: KindLine): void {
 
 /** Writes a kind line's detail: beside the kind's last line, or on lines of its own under what is written so far. */
 export function writeDetail(card: CardLines, kind: KindLine, beside: boolean): void {
-  const detailLine = (spans: DiffCardSpan[], atEnd: boolean) =>
+  const detailLine = (spans: DiffCardSpan[], atEnd: boolean, wrap: {wrap?: string} = {}): void => {
     card.lines.push({
+      ...wrap,
       x: atEnd ? card.cardWidth - diffCardMetrics.textInset - card.reserve : card.left,
       y: atEnd ? card.y : nextLine(card),
       ...(beside ? {anchor: 'end' as const} : {}),
@@ -97,15 +123,19 @@ export function writeDetail(card: CardLines, kind: KindLine, beside: boolean): v
       identifier: true,
       spans,
     })
+  }
   const [before, after] = kind.details
   // A detail only one revision has is struck where it went away and marked new where it appeared.
   const tone = !kind.changed ? undefined : before === undefined ? 'now' : after === undefined ? 'was' : undefined
   const span = (text: string): DiffCardSpan => (tone ? {text, tone} : {text})
   if (kind.changed && !tone) {
     if (beside) detailLine(inlineChange(before!, after!), true)
-    else for (const spans of changeLines(before!, after!, card.room)) detailLine(spans, false)
+    else changeGroups(changeLines(card, before!, after!, card.room), 'detail', (spans, wrap) => detailLine(spans, false, wrap))
   } else if (beside) detailLine([span(kind.detail!)], true)
-  else for (const part of wrapText(kind.detail!, card.room)) detailLine([span(part)], false)
+  else {
+    const parts = wrapIn(card, kind.detail!, card.room)
+    for (const part of parts) detailLine([span(part)], false, wrapKey('detail', parts.length))
+  }
 }
 
 /** Lays out a card's field changes, at most `fieldLineLimit`, then how many more there are. */
@@ -122,8 +152,10 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
       })
       return
     }
-    wrapText(field.key, field.prose ? Math.floor(card.width / card.prose) : card.room).forEach((part, line) => {
+    const keyLines = wrapIn(card, field.key, field.prose ? Math.floor(card.width / card.prose) : card.room)
+    keyLines.forEach((part, line) => {
       card.lines.push({
+        ...wrapKey(`field-${index}`, keyLines.length),
         x: card.left,
         y: nextLine(card, line === 0 ? (index === 0 ? m.fieldsGap : m.fieldGap) : 0),
         className: 'node-field-key',
@@ -131,7 +163,7 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
         spans: [{text: part}],
       })
     })
-    writeFieldValue(card, field)
+    writeFieldValue(card, field, index)
   })
   if (fields.length > m.fieldLineLimit) {
     const more = fields.length - m.fieldLineLimit
@@ -175,11 +207,11 @@ function changedExcerpt(before: string, after: string, budget: number): [string,
  * A list's change as its members: each one lost (struck) then each one gained, on lines of their own, at most
  * `valueLineLimit` lines, then how many more there are.
  */
-function writeMembers(card: CardLines, {added, removed}: NonNullable<FieldLine['members']>): void {
+function writeMembers(card: CardLines, {added, removed}: NonNullable<FieldLine['members']>, field: number): void {
   const limit = diffCardMetrics.valueLineLimit
   const members = [...removed.map(text => ({text, tone: 'was' as const})), ...added.map(text => ({text, tone: 'now' as const}))]
   const lines = members.map(({text, tone}) =>
-    wrapText(text, Math.max(1, card.room - 2)).map((part, index): DiffCardSpan[] => [
+    wrapIn(card, text, Math.max(1, card.room - 2)).map((part, index): DiffCardSpan[] => [
       {text: index ? '  ' : tone === 'now' ? '+ ' : '− ', tone: 'arrow'},
       {text: part, tone},
     ]),
@@ -194,9 +226,18 @@ function writeMembers(card: CardLines, {added, removed}: NonNullable<FieldLine['
     used += member.length
     return true
   })
-  for (const spans of shown.flat()) {
-    card.lines.push({x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
-  }
+  shown.forEach((member, index) => {
+    for (const spans of member) {
+      card.lines.push({
+        ...wrapKey(`field-${field}-member-${index}`, member.length),
+        x: card.left,
+        y: nextLine(card),
+        className: 'node-field-value',
+        identifier: true,
+        spans,
+      })
+    }
+  })
   const more = members.length - shown.length
   if (more) {
     card.lines.push({
@@ -210,26 +251,41 @@ function writeMembers(card: CardLines, {added, removed}: NonNullable<FieldLine['
 }
 
 /** A field's change on one line where it fits, wrapped otherwise, and only the part that differs when even that is too long. */
-function writeFieldValue(card: CardLines, field: FieldLine): void {
+function writeFieldValue(card: CardLines, field: FieldLine, index: number): void {
   if (field.members) {
-    writeMembers(card, field.members)
+    writeMembers(card, field.members, index)
     return
   }
-  const value = (spans: DiffCardSpan[]) =>
-    card.lines.push({x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
+  const value = (spans: DiffCardSpan[], wrap: {wrap?: string} = {}): void => {
+    card.lines.push({...wrap, x: card.left, y: nextLine(card), className: 'node-field-value', identifier: true, spans})
+  }
   const limit = diffCardMetrics.valueLineLimit
   let [before, after] = [field.before, field.after]
   if (before.length + after.length + 3 <= card.room) {
     value(inlineChange(before, after))
     return
   }
-  let lines = changeLines(before, after, card.room)
+  const cut = card.cut.length
+  let lines = changeLines(card, before, after, card.room)
   // Each side gets half the lines, less the arrow before the new value; text that wraps early at its separators gets a
   // smaller excerpt until it fits.
   for (let budget = card.room * Math.floor(limit / 2) - 2; lines.length > limit && budget > 4; budget = Math.floor(budget * 0.75)) {
     ;[before, after] = changedExcerpt(field.before, field.after, budget)
-    lines = changeLines(before, after, card.room)
+    card.cut.length = cut
+    lines = changeLines(card, before, after, card.room)
+  }
+  // An excerpt shows part of each value: the tooltip has both whole, not the excerpts or what they cut.
+  if (before !== field.before || after !== field.after) {
+    card.cut.length = cut
+    for (const whole of [field.before, field.after]) if (!card.cut.includes(whole)) card.cut.push(whole)
   }
   if (before.length + after.length + 3 <= card.room) value(inlineChange(before, after))
-  else for (const spans of lines) value(spans)
+  else changeGroups(lines, `field-${index}`, value)
+}
+
+/** A change's lines (`changeLines`), each with the `wrap` key of its value: the old one's lines, then the new one's. */
+function changeGroups(lines: DiffCardSpan[][], key: string, write: (spans: DiffCardSpan[], wrap: {wrap?: string}) => void): void {
+  const side = (spans: DiffCardSpan[]) => (spans.at(-1)?.tone === 'was' ? 'was' : 'now')
+  const count = (name: string) => lines.filter(spans => side(spans) === name).length
+  for (const spans of lines) write(spans, wrapKey(`${key}-${side(spans)}`, count(side(spans))))
 }

@@ -183,6 +183,8 @@ export type ProbeCall =
   | 'craft'
   | 'growth'
   | 'paneMarks'
+  | 'textBreaks'
+  | 'kindLines'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -407,6 +409,25 @@ export interface OffPixelChild {
   after: number
 }
 
+/** A line break inside a word (probe call `textBreaks`). */
+export interface WordBreak {
+  /** The entity (or element) holding the text, described. */
+  element: string
+  /** The text either side of the break, the break marked `|`. */
+  text: string
+}
+
+/** A kind label cut at its start, or cut while its note shows (probe call `kindLines`). */
+export interface KindLineCut {
+  /** The entity holding the kind label, described. */
+  element: string
+  /** The kind label as drawn. */
+  kind: string
+  /** Where it is cut wrongly: at its start, or at its end while its note (`note`) still shows. */
+  cut: 'start' | 'before-note'
+  note?: string
+}
+
 /** A chip, bar or button whose text isn't centred on its capitals (probe call `labels`). */
 export interface OffCentreLabel {
   /** The chip, bar or button, described. */
@@ -543,6 +564,8 @@ export type CheckId =
   | 'pane-marks'
   | 'chip-density'
   | 'mixed-treatments'
+  | 'text-breaks'
+  | 'kind-lines'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

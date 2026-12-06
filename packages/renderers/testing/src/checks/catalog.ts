@@ -91,6 +91,8 @@ export const checkTitles: Record<CheckId, string> = {
   'frame-edges': 'Rounded edges drawn over what fills their corners',
   'label-centring': 'Labels centred on their capitals',
   'centred-pixels': 'Centred on whole pixels',
+  'text-breaks': 'Lines break between words',
+  'kind-lines': 'Kind labels cut at their end, after their note',
   'link-routes': 'Links routed around cards',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
@@ -163,6 +165,10 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A chip, bar or button's text is centred on its capitals: a capital E has as much room above it as below it, within half a pixel. A line of text centred by its line height sits a little high or low, by how its font's ascent, descent and cap height compare; the kit's `pk-label` trims the text's box to its capitals and baseline and pads it back to its line height, so whatever centres the box centres the capitals. Measured from the font's metrics on every HTML element up to 48px tall that paints a background (or edges above and below) under one line of its own text, by its main text (its largest font size); text in SVG is not checked. Checked at full width in the light theme.",
   'centred-pixels':
     "A painted box centred in a bar, chip or button (an icon, a pill, a mark) sits at equal, whole-pixel gaps either side: a half pixel either side, or a pixel more on one side, is drawn unevenly once snapped to device pixels. A box centres on whole pixels in whole, even room: the kit's `pk-label` gives a label a whole line box, and icons are even squares. Measured on every painted HTML box centred in its nearest painted ancestor at most 48px across that way (at equal gaps, or a pixel apart in a table cell), with at most 16px either side; a collapsed table rule counts half to each cell. Checked at full width in the diff (or the extraction).",
+  'text-breaks':
+    "A line of text breaks only between words, never inside one: after a space or one of `, . _ / - :` (after a run of them, so `::` stays whole), or before a capital that starts a word inside a camelCase name (`order|Service`, `HTTP|Server`); a word longer than the line is cut with an ellipsis instead, and the item's tooltip or details have it whole. Checked on each pair of lines of a value an SVG drawing wraps itself (marked data-projections-wrap, as the kit's cards mark theirs: `wrapText`), and on HTML identifiers (data-projections-identifier) as the browser wraps them (the kit's `BreakableText` puts a break opportunity at each place a line may break). Checked in the extraction or the diff at full and phone width, and at both ends of a progress mode.",
+  'kind-lines':
+    "A card's kind label (marked data-projections-kind, as the kit's cards mark theirs) is the more important of it and its note (data-projections-kind-note): when the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end, never its start (`…dency`). Checked where `text-breaks` is.",
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:

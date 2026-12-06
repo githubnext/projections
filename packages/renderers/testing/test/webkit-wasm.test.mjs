@@ -1,66 +1,72 @@
 import assert from 'node:assert/strict'
+import {mkdtempSync, readFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {test} from 'node:test'
-import WebKitWasmReporter, {webkitWasmFailure} from '../dist/playwright/webkit-wasm.js'
+import WebKitWasmReporter, {retryVerdict} from '../dist/playwright/webkit-wasm.js'
 
 const attempt = (status, ...messages) => ({status, errors: messages.map(message => ({message}))})
-const testCase = (title, outcome, ...results) => ({
-  titlePath: () => ['', 'webkit-desktop', 'diff.spec.ts', title],
-  outcome: () => outcome,
-  results,
-})
+/** A test in a `browser` project whose attempts were `results`, with Playwright's outcome for them. */
+function testIn(browser, title, ...results) {
+  const statuses = results.map(result => result.status)
+  const outcome = statuses.at(-1) !== 'passed' ? 'unexpected' : statuses.length > 1 ? 'flaky' : 'expected'
+  return {
+    titlePath: () => ['', `${browser}-desktop`, 'file-packing.spec.ts', title],
+    parent: {project: () => ({use: {defaultBrowserType: browser}})},
+    outcome: () => outcome,
+    results,
+  }
+}
+const inWebKit = (title, ...results) => testIn('webkit', title, ...results)
 
-/** Runs the reporter over `tests` after a run that ended `status`, returning its override and what it logged. */
-async function report(tests, status = 'passed') {
+/** Runs the reporter over `tests` after a run that ended `status`: its override, what it logged and its summary. */
+function report(tests, {status = 'passed', affected = true} = {}) {
   const lines = []
-  const reporter = new WebKitWasmReporter({log: line => lines.push(line)})
+  const summaryPath = join(mkdtempSync(join(tmpdir(), 'webkit-wasm-')), 'summary.md')
+  const reporter = new WebKitWasmReporter({affected, summaryPath, log: line => lines.push(line)})
   reporter.onBegin({}, {allTests: () => tests})
-  return {override: await reporter.onEnd({status}), lines}
+  return reporter.onEnd({status}).then(override => ({override, lines, summary: readFileSync(summaryPath, {flag: 'a+', encoding: 'utf8'})}))
 }
 
-const crashed = 'Error: page.evaluate: Target page, context or browser has been closed'
-const trapped =
-  "Error: page.evaluate: ComparisonError: The comparator file x.comparator.yaml is invalid: comparator trapped: Out of bounds memory access (evaluating 'compare(...write(request.input))')"
-const engine = 'Error: page.evaluate: ComparisonError: produced an invalid comparison: Engine worker failed: Wasm engine execution failed'
+// As #383 saw it: a wrong result, not a crash.
+const wrong = 'Error: expect(\u001b[31mreceived\u001b[39m).toBeCloseTo(expected)\n\nExpected: 0.5\nReceived: 0.0625'
+const timedOut = attempt('timedOut', 'Test timeout of 120000ms exceeded.')
 
-test("a failed attempt is WebKit's Wasm crash only when it failed with one of its symptoms", () => {
-  assert.equal(webkitWasmFailure(attempt('failed', crashed)), true)
-  assert.equal(webkitWasmFailure(attempt('failed', trapped)), true)
-  assert.equal(webkitWasmFailure(attempt('failed', engine)), true)
-  // The symptom can be in the call log of an assertion that was waiting when the page went away.
-  assert.equal(
-    webkitWasmFailure(attempt('failed', `expect(locator).toHaveAttribute(expected) failed\n\nCall log:\n  - ${crashed.slice(22)}`)),
-    true,
+test('in WebKit on Apple silicon, a test that fails and then passes on its retry is flaky-passed, whatever its error', () => {
+  assert.equal(retryVerdict(inWebKit('wrong', attempt('failed', wrong), attempt('passed')), true), 'flaky-passed')
+  assert.equal(retryVerdict(inWebKit('garbled', attempt('failed', 'invalid rules file:'), attempt('passed')), true), 'flaky-passed')
+  assert.equal(retryVerdict(inWebKit('steady', attempt('passed')), true), 'passed')
+})
+
+test('a timeout, a failed retry or a retry anywhere else is red', () => {
+  assert.equal(retryVerdict(inWebKit('hung', timedOut, attempt('passed')), true), 'red')
+  assert.equal(retryVerdict(inWebKit('interrupted', attempt('interrupted'), attempt('passed')), true), 'red')
+  assert.equal(retryVerdict(inWebKit('twice', attempt('failed', wrong), attempt('failed', wrong)), true), 'red')
+  // Not darwin on arm64: strict.
+  assert.equal(retryVerdict(inWebKit('linux', attempt('failed', wrong), attempt('passed')), false), 'red')
+  assert.equal(retryVerdict(testIn('chromium', 'chromium', attempt('failed', wrong), attempt('passed')), true), 'red')
+})
+
+test('the reporter lists accepted retries in the job summary and fails the run for any other', async () => {
+  const accepted = await report([inWebKit('wrong', attempt('failed', wrong), attempt('passed')), inWebKit('steady', attempt('passed'))])
+  assert.equal(accepted.override, undefined)
+  assert.match(
+    accepted.summary,
+    /webkit-desktop › file-packing\.spec\.ts › wrong: Error: expect\(received\)\.toBeCloseTo\(expected\)\n {4}\n {4}Expected: 0\.5/u,
   )
-  assert.equal(webkitWasmFailure(attempt('failed', 'expect(received).toBe(expected)')), false)
-  // An assertion that failed before the page went away is not explained by the crash.
-  assert.equal(webkitWasmFailure(attempt('failed', 'expect(received).toBe(expected)', crashed)), false)
-  assert.equal(webkitWasmFailure(attempt('failed')), false)
-  // A timeout closes the page too, but a hang is not this crash.
-  assert.equal(webkitWasmFailure(attempt('timedOut', 'Test timeout of 120000ms exceeded.', crashed)), false)
-})
+  assert.match(accepted.lines[0], /^Passed on a retry/u)
 
-test('a test that passed on its retry after the crash leaves the run as it was', async () => {
-  const {override, lines} = await report([
-    testCase('crashed', 'flaky', attempt('failed', crashed), attempt('passed')),
-    testCase('trapped', 'flaky', attempt('failed', trapped), attempt('passed')),
-    testCase('steady', 'expected', attempt('passed')),
+  const rejected = await report([
+    inWebKit('wrong', attempt('failed', wrong), attempt('passed')),
+    inWebKit('hung', timedOut, attempt('passed')),
   ])
-  assert.equal(override, undefined)
-  assert.deepEqual(lines, [])
-})
+  assert.deepEqual(rejected.override, {status: 'failed'})
+  assert.match(rejected.lines[1], /› hung: Test timeout of 120000ms exceeded\.$/mu)
+  assert.doesNotMatch(rejected.lines[1], /› wrong:/u)
 
-test('a test that passed on its retry after failing another way fails the run, by name', async () => {
-  const {override, lines} = await report([
-    testCase('crashed', 'flaky', attempt('failed', crashed), attempt('passed')),
-    testCase('assertion', 'flaky', attempt('failed', 'expect(received).toBe(expected)\n\nExpected: 2'), attempt('passed')),
-    testCase('hung', 'flaky', attempt('timedOut', 'Test timeout of 120000ms exceeded.', crashed), attempt('passed')),
-  ])
-  assert.deepEqual(override, {status: 'failed'})
-  assert.equal(lines.length, 1)
-  assert.match(lines[0], /webkit-desktop › diff\.spec\.ts › assertion: expect\(received\)\.toBe\(expected\)$/mu)
-  assert.match(lines[0], /webkit-desktop › diff\.spec\.ts › hung: Test timeout of 120000ms exceeded\.$/mu)
-  assert.doesNotMatch(lines[0], /› crashed:/u)
-  // A run that failed already keeps its own status.
-  const failed = await report([testCase('assertion', 'flaky', attempt('failed', 'nope'), attempt('passed'))], 'failed')
-  assert.equal(failed.override, undefined)
+  // Elsewhere no retry is accepted, and a run that failed already keeps its own status.
+  assert.deepEqual((await report([inWebKit('wrong', attempt('failed', wrong), attempt('passed'))], {affected: false})).override, {
+    status: 'failed',
+  })
+  assert.equal((await report([inWebKit('hung', timedOut, attempt('passed'))], {status: 'failed'})).override, undefined)
 })

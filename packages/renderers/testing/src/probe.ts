@@ -14,6 +14,8 @@ import {
   offCentreLabels,
   offPixelChildren,
   paneMarks,
+  wordBreaks,
+  kindLineCuts,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -83,6 +85,8 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   craft: () => craft(),
   growth: () => growingShifts(),
   paneMarks: () => paneMarks(),
+  textBreaks: () => wordBreaks(),
+  kindLines: () => kindLineCuts(),
 }
 
 declare global {

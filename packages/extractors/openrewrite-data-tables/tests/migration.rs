@@ -218,3 +218,31 @@ fn a_revision_without_the_tables_is_empty_and_a_wrong_table_fails_naming_it() {
     assert!(error.contains("no `concreteType` (or `Concrete type`) column"), "{error}");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn found_tables_come_from_the_newest_of_several_runs() {
+    let root = scratch("runs");
+    let runs = root.join("target/rewrite/datatables");
+    let table = |run: &str, concrete: &str| {
+        fs::create_dir_all(runs.join(run)).unwrap();
+        fs::write(
+            runs.join(run).join("org.openrewrite.java.table.TypeUses.csv"),
+            format!("sourceFile,code,concreteType\na/src/main/java/A.java,X,{concrete}\n"),
+        )
+        .unwrap();
+    };
+    table("2026-12-04_09-59-59-999", "org.junit.Assert");
+    table("2026-12-04_10-00-00-001", "org.junit.jupiter.api.Assertions");
+    table("2026-12-04_10-00-00", "org.junit.Before");
+    let extraction = extract_at(&root, json!({})).unwrap();
+    assert_eq!(
+        extraction["metadata"]["tables"][0]["path"],
+        "target/rewrite/datatables/2026-12-04_10-00-00-001/org.openrewrite.java.table.TypeUses.csv"
+    );
+    assert_eq!(ids(&extraction["entities"], "package"), ["package:org.junit.jupiter.api"]);
+    // Directories that aren't sibling runs are still ambiguous.
+    table("../../../tables", "org.junit.Test");
+    let error = extract_at(&root, json!({})).unwrap_err().to_string();
+    assert!(error.contains("more than one directory"), "{error}");
+    fs::remove_dir_all(root).unwrap();
+}

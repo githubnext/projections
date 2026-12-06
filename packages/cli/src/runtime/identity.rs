@@ -35,7 +35,9 @@ impl Runner {
 
     /// The working tree's current identity for projection `id`, which a result
     /// of it can be compared with to tell whether it is out of date:
-    /// `{"tree", "definitionDigest"}`. It runs nothing.
+    /// `{"tree", "definitionDigest"}`, and the scope's identity and the
+    /// declared build outputs (`{path, sha256}` each) where it has them. It
+    /// runs nothing.
     pub fn working_identity(&self, id: &str) -> Result<Value> {
         let revision = self.capture("working-tree")?;
         let definition = self.definition(&revision, id)?;
@@ -48,6 +50,10 @@ impl Runner {
             identity["scope"] = json!(scope);
             identity["scopedTree"] = json!(self.scoped_tree(&revision, &scope)?);
             identity["scopeVerified"] = json!(files_only || self.scope_verified(&definition, &digest)?);
+        }
+        // Build outputs aren't in the tree: rebuilding them leaves it as it was.
+        if !super::build_outputs::declared(&definition).is_empty() {
+            identity["buildOutputs"] = json!(super::build_outputs::current(&self.repository_root()?, &definition)?);
         }
         Ok(identity)
     }
@@ -217,6 +223,12 @@ impl Runner {
         let key = digest.clone();
         *self.current.lock().expect("revision lock") = working.repository.clone();
         let repository = self.repository_root()?;
+        // The full run's build outputs, copied in: they're in the scope, but not in Git.
+        let build_outputs = full["provenance"]["execution"]["buildOutputs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
         let placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -230,6 +242,7 @@ impl Runner {
             limitations: vec!["Extracted from the scope alone, to verify it.".into()],
             check: None,
             prepared: Vec::new(),
+            build_outputs,
             install_failed: false,
             _lease: None,
             _scratch: Vec::new(),

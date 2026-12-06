@@ -86,7 +86,8 @@
       "files": ["packages/extractors/tetragon-policies/tests/fixtures/credentials/after.expected.json"],
       "expect": {
         "renderers": ["runtime-policy"],
-        "suitesInclude": ["packages/renderers/harness"]
+        "suitesInclude": ["packages/renderers/harness"],
+        "harnessJobs": 4
       }
     },
     {

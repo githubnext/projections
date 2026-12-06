@@ -87,6 +87,16 @@ for (const budget of budgets) {
     let frames = 0
     page.on('frameattached', () => frames++)
     const large = await timedChecks(page, [`large/${name}`, `large/${name}-now`])
+    const slowest = large.results
+      .flatMap(([, found]) => found)
+      .toSorted((a, b) => b.durationMs - a.durationMs)
+      .slice(0, 5)
+      .map(result => `${result.id} ${seconds(result.durationMs)}`)
+      .join(', ')
+    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${process.env.CI ? 'CI' : 'a workstation'}'s budget); ${frames} renderer frames; slowest: ${slowest}`
+    info.annotations.push({type: 'timing', description: timing})
+    // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
+    console.log(timing)
     for (const [key, found] of large.results) {
       expect(
         found.map(result => result.id),
@@ -102,16 +112,6 @@ for (const budget of budgets) {
         `${key}: known issues that no longer fail; remove them`,
       ).toEqual([])
     }
-    const slowest = large.results
-      .flatMap(([, found]) => found)
-      .toSorted((a, b) => b.durationMs - a.durationMs)
-      .slice(0, 5)
-      .map(result => `${result.id} ${seconds(result.durationMs)}`)
-      .join(', ')
-    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${process.env.CI ? 'CI' : 'a workstation'}'s budget); ${frames} renderer frames; slowest: ${slowest}`
-    info.annotations.push({type: 'timing', description: timing})
-    // In the output of every run, passing or not, so CI's logs record how long each took.
-    console.log(timing)
     expect(large.elapsed, `The checks took ${timing}`).toBeLessThan(limit)
   })
 }

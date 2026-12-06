@@ -325,8 +325,8 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
     )?;
     // Each side by its file, not as the working tree or a revision this command never read.
     let after_file = args.after_extraction.as_deref().context("Missing after extraction")?;
-    let was = render::saved_side(&before_file.display().to_string(), &value["before"]);
-    let now = render::saved_side(&after_file.display().to_string(), &value["after"]);
+    let was = render::saved_side(&render::shown_path(before_file), &value["before"]);
+    let now = render::saved_side(&render::shown_path(after_file), &value["after"]);
     let mut notices = artifact::notices(&value);
     notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
     artifact::set_notices(&mut value, &notices);

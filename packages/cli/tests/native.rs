@@ -1111,6 +1111,57 @@ fn v2_show_compare_definition_source_and_comparators() {
         text.contains("Comparing raw-a.json (extractor output) with edited.json (extractor output)."),
         "{text}"
     );
+
+    // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
+    // the working tree was on, in the text and the JSON notice.
+    let saved = tempfile::tempdir().unwrap();
+    let (clean, dirty) = (saved.path().join("clean.json"), saved.path().join("dirty.json"));
+    let head = commit(repo);
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &["show", "-p", "svc", "--trust", "--output", clean.to_str().unwrap()],
+    );
+    assert!(ok, "{stderr}");
+    fs::write(repo.join("uncommitted.txt"), "a change\n").unwrap();
+    let (ok, _, stderr) = run(
+        repo,
+        path.path(),
+        &["show", "-p", "svc", "--trust", "--output", dirty.to_str().unwrap()],
+    );
+    assert!(ok, "{stderr}");
+    let (clean, dirty) = (clean.to_str().unwrap(), dirty.to_str().unwrap());
+    let sides = format!(
+        "{clean} (extracted from the working tree at {}) with {dirty} (extracted from uncommitted changes on {})",
+        &head[..12],
+        &head[..12]
+    );
+    let compare = |json: bool| {
+        let mut args = vec![
+            "compare",
+            "--before-extraction",
+            clean,
+            "--after-extraction",
+            dirty,
+            "--comparator",
+            "tools/order.comparator.yaml",
+        ];
+        if json {
+            args.push("--json");
+        }
+        run(repo, path.path(), &args)
+    };
+    let (ok, text, stderr) = compare(false);
+    assert!(ok && text.contains(&format!("Comparing {sides}.")), "{text}{stderr}");
+    let (ok, json, stderr) = compare(true);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&json).unwrap()["notices"][0],
+        json!(format!(
+            "Compared saved extractions: before is {}.",
+            sides.replacen(" with ", ", after is ", 1)
+        ))
+    );
 }
 
 fn renderer(repo: &Path, html: &str) {

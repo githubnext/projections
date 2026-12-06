@@ -111,6 +111,22 @@ pub fn extraction(document: &Value) -> String {
     out
 }
 
+/// The longest a [`shown_path`] is, in characters: two of them and their commits stay well inside a comparison
+/// notice's 4096.
+const SHOWN_PATH: usize = 240;
+
+/// `path` as given, or for a longer one its end after `…`, which keeps its file name: at most [`SHOWN_PATH`]
+/// characters.
+pub fn shown_path(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    let count = text.chars().count();
+    if count <= SHOWN_PATH {
+        return text;
+    }
+    let tail: String = text.chars().skip(count - (SHOWN_PATH - 1)).collect();
+    format!("…{tail}")
+}
+
 /// A side of a comparison read from a file (`compare --before-extraction`):
 /// the file as given, and the commit it was extracted from when the extraction
 /// records one, such as "before.json (extracted from commit 1a2b3c4d5e6f)".
@@ -261,4 +277,47 @@ pub fn batch(document: &Value) -> String {
         plural(results.len(), "projection", "projections")
     );
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_saved_side_is_its_file_and_the_commit_it_was_extracted_from() {
+        let commit = "1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b";
+        let saved = |revision: Value| json!({"provenance": {"revision": revision}});
+        assert_eq!(
+            saved_side("a.json", &saved(json!({"kind": "commit", "commit": commit}))),
+            "a.json (extracted from commit 1a2b3c4d5e6f)"
+        );
+        assert_eq!(
+            saved_side(
+                "clean.json",
+                &saved(json!({"kind": "working-tree", "commit": commit, "dirty": false}))
+            ),
+            "clean.json (extracted from the working tree at 1a2b3c4d5e6f)"
+        );
+        assert_eq!(
+            saved_side(
+                "dirty.json",
+                &saved(json!({"kind": "working-tree", "commit": commit, "dirty": true}))
+            ),
+            "dirty.json (extracted from uncommitted changes on 1a2b3c4d5e6f)"
+        );
+        assert_eq!(saved_side("bare.json", &json!({})), "bare.json");
+        let supplied = json!({"provenance": {"revision": {"kind": "working-tree", "commit": commit, "dirty": true},
+            "limitations": ["Supplied as extractor output in raw.json; no extractor ran, so the revision names only the definition's."]}});
+        assert_eq!(saved_side("raw.json", &supplied), "raw.json (extractor output)");
+    }
+
+    #[test]
+    fn a_long_path_is_shown_by_its_end() {
+        assert_eq!(shown_path(std::path::Path::new("saved/a.json")), "saved/a.json");
+        let long = format!("{}/before.json", "deep/".repeat(200));
+        let shown = shown_path(std::path::Path::new(&long));
+        assert_eq!(shown.chars().count(), SHOWN_PATH);
+        assert!(shown.starts_with('…') && shown.ends_with("/before.json"), "{shown}");
+    }
 }

@@ -100,7 +100,9 @@ impl Runner {
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
-        let extraction = self.run_request(definition, &argv, request, &placement)?;
+        let extraction = self
+            .run_request(definition, &argv, request, &placement)
+            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -114,8 +116,7 @@ impl Runner {
         if let Some(store) = &store {
             document = record_generations(store, &placement, document)?;
         }
-        if placement.fidelity != "stale"
-            && !placement.install_failed
+        if placement.cacheable()
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.

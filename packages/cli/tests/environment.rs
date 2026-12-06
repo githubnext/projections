@@ -164,6 +164,67 @@ fn prepare_runs_in_the_working_tree_on_demand_only_when_its_key_changes() {
 }
 
 #[test]
+fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
+    // The extractor reads a file only the prepare step writes: Git ignores it, so no revision has it.
+    let root = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let path = root.path();
+    git(path, &["init", "--template=", "--quiet"]);
+    fs::write(path.join(".gitignore"), "cargo-metadata.json\n").unwrap();
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/cargo-dependencies/tests/fixtures/cargo-metadata.json"),
+        path.join("metadata.source.json"),
+    )
+    .unwrap();
+    fs::create_dir_all(path.join(".projections")).unwrap();
+    fs::write(
+        path.join(".projections/cargo.json"),
+        serde_json::to_vec(&json!({"id":"cargo","renderer":"dependencies","extractor":"cargo-dependencies",
+            "inputs":{"metadataPath":"cargo-metadata.json"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        path.join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"metadata","run":["/bin/sh","-c","cp metadata.source.json cargo-metadata.json"],"key":["metadata.source.json"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let absent = commit(path);
+    // Then committed, as a placeholder the step replaces, which the extractor can't read.
+    fs::write(path.join(".gitignore"), "").unwrap();
+    fs::write(path.join("cargo-metadata.json"), "not generated yet").unwrap();
+    let placeholder = commit(path);
+    fs::write(path.join("README.md"), "later").unwrap();
+    commit(path);
+    let runner = |trust: bool| {
+        Runner::new(path.into(), trust)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_base(cache.path())
+            .with_workspace(Some(Strategy::Worktree))
+    };
+    let skipped = "the prepare step metadata in .projections/environment.json didn't run";
+    // Untrusted, the step doesn't run: an extraction is approximate, saying so, and a failure says so before the
+    // extractor's own words.
+    let document = runner(false).show("cargo", &absent, None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "approximate");
+    let limitations = document["provenance"]["limitations"].as_array().unwrap();
+    assert!(
+        limitations.iter().any(|limitation| limitation.as_str().unwrap().contains(skipped)),
+        "{limitations:?}"
+    );
+    let error = format!("{:#}", runner(false).show("cargo", &placeholder, None).unwrap_err());
+    assert!(error.contains(skipped) && error.contains("Rerun with --trust"), "{error}");
+    // Trusted, it runs and the extraction is exact.
+    let document = runner(true).show("cargo", &placeholder, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
+    assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
+    assert_eq!(document["extraction"]["entities"].as_array().unwrap().len(), 2);
+}
+
+#[test]
 fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() {
     let repository = Repository::new("echo installing; echo broken >&2; exit 3", true);
     let runner = repository.runner(true);

@@ -30,7 +30,15 @@
         "extractor": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
         "schema": {"description": "The domain schema its extractions use, such as `graph/v0`.", "type": "string"},
         "renderer": {"type": "string"},
-        "requiresTrust": {"type": "boolean"},
+        "requiresTrust": {
+          "description": "Whether it runs repository code, its extractor's or the environment's prepare steps (`prepares`), so only with `--trust`.",
+          "type": "boolean"
+        },
+        "prepares": {
+          "description": "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code, so it needs `--trust`, and without it extracts without what they prepare.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
         "timeoutMs": {
           "description": "How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default.",
           "type": "integer",

@@ -1,6 +1,6 @@
 // A graph card's text in diff mode, laid out whole (see `DiffCardText`).
 
-import {cardTextMetrics, cardWidthRange, contextLength} from '../card-text.js'
+import {cardTextMetrics, cardWidthRange} from '../card-text.js'
 import {cardIconRoom} from '../card-icons.js'
 import {svgStatusWidth} from '../svg-status.js'
 import {cardFooterHeight, cardHeight} from '../layout.js'
@@ -24,7 +24,6 @@ function kindLine(input: DiffCardInput): KindLine {
     identifier: input.kind?.identifier ?? false,
     note,
     noteText: note ? ` · ${note}` : '',
-    context: contextLength(input.kind),
     detail: changed && details[0] !== undefined && details[1] !== undefined ? `${details[0]} → ${details[1]}` : (details[1] ?? details[0]),
     details,
     changed,

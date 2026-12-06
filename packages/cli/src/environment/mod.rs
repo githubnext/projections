@@ -56,6 +56,22 @@ pub fn reads_files(definition: &Value) -> bool {
     definition["extractor"]["access"] == "files"
 }
 
+/// The upstream built-ins a definition's custom extractor builds on (`extractor.upstream`) that read a checkout, by
+/// name: they run the steps the definition selects, even when the command itself only reads files.
+pub fn checkout_upstreams(definition: &Value) -> Vec<(&str, &Value)> {
+    definition["extractor"]["upstream"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, entry)| {
+            entry["extractor"]
+                .as_str()
+                .is_none_or(|id| !crate::extractors::reads_files_only(id, &entry["inputs"]))
+        })
+        .map(|(name, entry)| (name.as_str(), entry))
+        .collect()
+}
+
 /// A validated environment file.
 #[derive(Clone, Debug)]
 pub struct Environment {

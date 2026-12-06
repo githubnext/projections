@@ -1,6 +1,6 @@
 //! Which of the environment's prepare steps each projection runs before reading another revision.
 
-use crate::environment::{Step, reads_files, selected};
+use crate::environment::{Step, checkout_upstreams, reads_files, selected};
 use serde_json::Value;
 
 /// The prepare steps `definition` runs, given those the working tree's environment declares (`steps`): none when it
@@ -16,24 +16,33 @@ pub(super) fn item(definition: &Value, steps: &[Step]) -> Option<Value> {
         return None;
     }
     let title = "Prepare steps";
-    if reads_files(definition) {
+    // A command that only reads files runs none itself; the upstream built-ins it builds on that read a checkout run
+    // the steps the definition selects.
+    let upstream: Vec<&str> = checkout_upstreams(definition).into_iter().map(|(name, _)| name).collect();
+    if reads_files(definition) && upstream.is_empty() {
         return Some(super::item(
             "pass",
             title,
             "None: its extractor only reads the revision's files (extractor.access: files)",
         ));
     }
+    let for_upstream = reads_files(definition).then(|| format!(", for the upstream {} it builds on", upstream.join(", ")));
+    let running = selected(&serde_json::json!({"execution": definition["execution"]}), steps);
     let names = |steps: &[&Step]| steps.iter().map(|step| step.id.as_str()).collect::<Vec<_>>().join(", ");
-    let running = selected(definition, steps);
     let Some(chosen) = definition["execution"]["prepare"].as_array() else {
         let all = names(&running);
-        return Some(match builtin {
-            Some(_) => super::item(
+        return Some(match (builtin, &for_upstream) {
+            (_, Some(upstream)) => super::item(
+                "warn",
+                title,
+                format!("All of them ({all}){upstream}, which reads a checkout; name the steps it needs in execution.prepare"),
+            ),
+            (Some(_), None) => super::item(
                 "pass",
                 title,
                 format!("All of them ({all}), before it reads another revision; execution.prepare names fewer"),
             ),
-            None => super::item(
+            (None, None) => super::item(
                 "warn",
                 title,
                 format!(
@@ -68,7 +77,7 @@ pub(super) fn item(definition: &Value, steps: &[Step]) -> Option<Value> {
         if running.is_empty() {
             "None, as execution.prepare says".to_owned()
         } else {
-            format!("{}, as execution.prepare says", names(&running))
+            format!("{}{}, as execution.prepare says", names(&running), for_upstream.unwrap_or_default())
         },
     ))
 }
@@ -119,6 +128,24 @@ mod tests {
                 .unwrap()
                 .1,
             "None, as execution.prepare says"
+        );
+        // A command that only reads files, built on an upstream that reads a checkout: the upstream runs the steps.
+        let upstream = json!({"extractor": {"command": ["node", "x.mjs"], "access": "files",
+            "upstream": {"crates": {"extractor": "cargo-dependencies"}}}});
+        let (status, message) = said(upstream.clone()).unwrap();
+        assert_eq!(status, "warn");
+        assert!(
+            message
+                .as_str()
+                .unwrap()
+                .contains("All of them (install, build), for the upstream crates"),
+            "{message}"
+        );
+        let mut chosen = upstream;
+        chosen["execution"] = json!({"prepare": ["install"]});
+        assert_eq!(
+            said(chosen).unwrap().1,
+            "install, for the upstream crates it builds on, as execution.prepare says"
         );
         // Without steps, a selection names steps that never run.
         let named = json!({"extractor": "typescript-public-api", "execution": {"prepare": ["build"]}});

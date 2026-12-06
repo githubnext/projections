@@ -393,6 +393,34 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
 }
 
 #[test]
+fn a_command_built_on_an_approximate_upstream_is_approximate_and_never_reused() {
+    // No environment: an upstream that reads a checkout borrows the working tree's dependencies, whose lockfile now
+    // differs from the commit's, so it is approximate.
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
+    probe["extractor"]["access"] = json!("files");
+    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
+    fs::write(path.join(".projections/probe.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    fs::write(path.join("package-lock.json"), r#"{"changed": true}"#).unwrap();
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
+    let limitations = document["provenance"]["limitations"].to_string();
+    assert!(
+        limitations.contains("an upstream extraction it builds on is approximate"),
+        "{limitations}"
+    );
+    // Not reused: the command runs again.
+    fs::remove_file(repository.requests.path().join("request.json")).unwrap();
+    runner.show("probe", &first, None).unwrap();
+    assert!(repository.requests.path().join("request.json").is_file());
+}
+
+#[test]
 fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() {
     let repository = Repository::new("echo installing; echo broken >&2; exit 3", true);
     let runner = repository.runner(true);

@@ -121,6 +121,7 @@ impl Runner {
             document = record_generations(store, &placement, document)?;
         }
         if placement.cacheable()
+            && !super::freshness::upstream_approximate(&upstream_runs)
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.

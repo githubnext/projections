@@ -129,14 +129,8 @@ impl Runner {
         // checkout depends on what is prepared or installed for it, as its own run does.
         if crate::environment::reads_files(definition) {
             let mut upstream = Vec::new();
-            for (name, entry) in definition["extractor"]["upstream"].as_object().into_iter().flatten() {
-                let Some(id) = entry["extractor"]
-                    .as_str()
-                    .filter(|id| !extractors::reads_files_only(id, &entry["inputs"]))
-                else {
-                    continue;
-                };
-                let built_in = json!({"extractor": id, "inputs": entry["inputs"], "execution": definition["execution"]});
+            for (name, entry) in crate::environment::checkout_upstreams(definition) {
+                let built_in = json!({"extractor": entry["extractor"], "inputs": entry["inputs"], "execution": definition["execution"]});
                 upstream.push(json!([name, self.dependencies(examined, program, &built_in, false)?]));
             }
             return Ok(if upstream.is_empty() {

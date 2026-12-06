@@ -159,10 +159,9 @@ fn factories<'a>(project_root: &Path, files: &'a [String]) -> Vec<(String, &'a s
         .filter(|file| file.ends_with(".cs"))
         .filter_map(|file| Some((read(&project_root.join(file.as_str()))?, file)))
         .flat_map(|(text, file)| {
-            let connection = super::super::efcore::factory_connection(&text);
-            super::super::efcore::factory_contexts(&text)
+            super::super::efcore::factories(&text)
                 .into_iter()
-                .map(move |name| (name, file.as_str(), connection.clone()))
+                .map(move |(name, connection)| (name, file.as_str(), connection))
         })
         .collect()
 }

@@ -420,9 +420,12 @@ as images change, and you can delete it anytime to start fresh.
   For each comparison, it walks through the changes in the comparator's
   order—listing each step in plain language (`Added entity …`,
   `Renamed relationship … to …`) along with any comparator summaries. Failed
-  projections show diagnostics and appear as workflow annotations. With
-  `comment: true`, that same summary (plus any snapshots) is posted and updated
-  as a single pull request comment.
+  projections show diagnostics and appear as workflow annotations. A comparison
+  whose subject the pull request adds or removes, such as a new workflow, reads
+  "added in this pull request (7 entities, 6 relationships)" rather than "13
+  changes: 13 added", and one whose subject exists at neither revision reads
+  "not at either revision". With `comment: true`, that same summary (plus any
+  snapshots) is posted and updated as a single pull request comment.
 - **Locally from the pull request:** run
   [`projections pr <number>`](https://github.com/githubnext/projections/blob/main/docs/runner/pull-requests.md) to reproduce a pull
   request's comparisons on your machine—from merge base to head using the base

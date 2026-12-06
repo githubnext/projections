@@ -1,4 +1,52 @@
-use std::{env, fs, path::Path};
+use std::{env, fs, path::Path, process::Command};
+
+#[allow(dead_code)]
+#[path = "src/version.rs"]
+mod version;
+
+/// Git's output in this crate's directory, trimmed; `None` when Git or the repository isn't there.
+fn git(args: &[&str]) -> Option<String> {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// Sets `PROJECTIONS_VERSION`, the version the executable reports (see `src/version.rs`): the release when the
+/// commit is tagged with it (or a release workflow runs for its tag), else `<next>-dev.<commit>`.
+fn reported_version() {
+    for variable in ["PROJECTIONS_NEXT_VERSION", "GITHUB_REF_TYPE", "GITHUB_REF_NAME"] {
+        println!("cargo:rerun-if-env-changed={variable}");
+    }
+    // Rebuild when HEAD moves or tags change: Cargo watches a directory recursively, so a commit that writes a loose
+    // branch ref over a packed one counts. Only paths that exist, since a missing one reruns every build.
+    for name in ["HEAD", "packed-refs", "refs/heads", "refs/tags"] {
+        if let Some(path) = git(&["rev-parse", "--path-format=absolute", "--git-path", name])
+            && Path::new(&path).exists()
+        {
+            println!("cargo:rerun-if-changed={path}");
+        }
+    }
+    let commit = git(&["rev-parse", "--short=7", "HEAD"]);
+    let mut tags: Vec<String> = git(&["tag", "--points-at", "HEAD"])
+        .map(|tags| tags.lines().map(str::to_owned).collect())
+        .unwrap_or_default();
+    if env::var("GITHUB_REF_TYPE").as_deref() == Ok("tag") {
+        tags.extend(env::var("GITHUB_REF_NAME").ok());
+    }
+    let tags: Vec<&str> = tags.iter().map(String::as_str).collect();
+    let next = env::var("PROJECTIONS_NEXT_VERSION").ok().filter(|next| !next.is_empty());
+    let reported =
+        version::reported(env!("CARGO_PKG_VERSION"), commit.as_deref(), &tags, next.as_deref()).unwrap_or_else(|error| panic!("{error}"));
+    let next = version::next_version(env!("CARGO_PKG_VERSION"), next.as_deref()).unwrap_or_else(|error| panic!("{error}"));
+    println!("cargo:rustc-env=PROJECTIONS_VERSION={reported}");
+    println!("cargo:rustc-env=PROJECTIONS_NEXT_RELEASE={next}");
+}
 
 fn copy(source: &Path, destination: &Path, names: &mut Vec<String>, prefix: &str) {
     fs::create_dir_all(destination).expect("Create native asset staging directory");
@@ -115,6 +163,7 @@ fn helpers(destination: &Path) -> String {
 }
 
 fn main() {
+    reported_version();
     let source = Path::new("../host/inspector/dist/client");
     println!("cargo:rerun-if-changed={}", source.display());
     let destination = std::path::PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory")).join("inspector-assets");

@@ -25,8 +25,9 @@ use std::{
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
 /// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?}`;
-/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, error?, reason?, stderr?, skipped?}`,
-/// `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
+/// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?, error?, reason?, stderr?, skipped?}`,
+/// `presence` saying whether the change added or removed what the projection describes, or it is absent on both sides
+/// ([`super::presence::of`]), `stderr` being the end of a failed extractor's stderr and `reason` why it failed, chosen from all of it. A cell
 /// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
 /// that need them. With `stop_on_timeouts`, a projection that timed out on
 /// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
@@ -289,6 +290,7 @@ impl Sweep<'_> {
                 if versions {
                     cell.value["versionOnly"] = json!(true);
                 }
+                super::presence::mark(&mut cell.value, &before, &after);
                 cell
             }
             Err(error) => failed(base, json!({"error": format!("{error:#}")})),

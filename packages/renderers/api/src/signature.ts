@@ -1,7 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {mergeOverloads} from './overload-merge.js'
 import {overloadsOf} from './overloads.js'
-import {cell, commonTable, tokenBudget, tokenize} from './tokens.js'
+import {tokenSteps, tokenize} from './tokens.js'
 
 export type Side = 'before' | 'after'
 
@@ -23,7 +23,8 @@ export interface Token {
  * additions that replace them. A signature of overloads is merged overload by
  * overload, each matched to its most alike (see `mergeOverloads`), so a change
  * to one of many marks only that one. Signatures (or overloads) too long to
- * compare cheaply are one removal and one addition.
+ * compare token by token are compared member by member, so a change to one
+ * property of a long type marks only that property.
  */
 export function signatureSegments(before: string, after: string): Segment[] {
   const segments: Segment[] = []
@@ -58,37 +59,14 @@ export function signatureSegments(before: string, after: string): Segment[] {
   return segments
 }
 
-/** Two texts merged by their longest common token subsequence, or as one removal and one addition past the budget. */
+/** Two texts merged by their longest common token subsequence, or, when long, member by member (`tokenSteps`). */
 function tokenSegments(before: string, after: string, push: (text: string, kind: Segment['kind']) => void): void {
   // The same text is the same, however long.
   if (before === after) {
     push(before, 'same')
     return
   }
-  const a = tokenize(before),
-    b = tokenize(after)
-  if (a.length * b.length > tokenBudget) {
-    push(before, 'removed')
-    push(after, 'added')
-    return
-  }
-  const width = b.length + 1
-  const table = commonTable(a, b, (x, y) => x === y)
-  let i = 0,
-    j = 0
-  for (let x = a[i], y = b[j]; x !== undefined || y !== undefined; x = a[i], y = b[j]) {
-    if (x !== undefined && x === y) {
-      push(x, 'same')
-      i++
-      j++
-    } else if (x !== undefined && (y === undefined || cell(table, (i + 1) * width + j) >= cell(table, i * width + j + 1))) {
-      push(x, 'removed')
-      i++
-    } else if (y !== undefined) {
-      push(y, 'added')
-      j++
-    }
-  }
+  for (const step of tokenSteps(tokenize(before), tokenize(after))) push(step.token, step.kind)
 }
 
 /** One revision's signature as runs, marking what the other revision lacks. */

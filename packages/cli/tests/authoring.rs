@@ -279,7 +279,7 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     fs::write(root.join(path), manifest.to_string()).unwrap();
     let expected = format!(
         ".github/projections/flags/renderer uses @githubnext/projections-sdk 9.9.9, but this projections is {}",
-        env!("CARGO_PKG_VERSION")
+        projections_cli::VERSION
     );
 
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "flags"]).stdout).unwrap();
@@ -806,6 +806,38 @@ fn explore_proposes_go_public_api_for_a_module_below_the_root() {
         serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api-golang-api.json")).unwrap()).unwrap();
     assert_eq!(written["inputs"]["module"], "samples/golang-api");
     assert_eq!(go(root)[0]["adopted"], "go-public-api-golang-api");
+}
+
+#[test]
+fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
+    let repo = repository(None);
+    let root = repo.path();
+    for (path, text) in [
+        ("go.mod", "module example.com/server\n\ngo 1.24\n"),
+        ("main.go", "package main\n\nfunc main() {}\n"),
+        ("sdk/go.mod", "module example.com/server/sdk\n\ngo 1.24\n"),
+        ("sdk/sdk.go", "package sdk\n"),
+        ("tools/go.mod", "module example.com/server/tools\n\ngo 1.24\n"),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let go = |root: &Path| -> Vec<String> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["extractor"] == "go-public-api")
+            .map(|item| item["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Nothing requires the modules below the root, and they have no tags.
+    assert_eq!(go(root), ["go-public-api"]);
+    git(root, &["tag", "sdk/v0.4.0"]);
+    assert_eq!(go(root), ["go-public-api-sdk", "go-public-api"]);
 }
 
 #[test]

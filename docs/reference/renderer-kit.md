@@ -401,7 +401,7 @@ cardLabelLines(label: string, room: number, max?: number): Array<string>
 ```
 
 A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
-other separators, or before a capital inside a camelCase name (see `wrapText`), onto at most `max` lines, the last
+other separators, or before a capital inside a camelCase name or an opening bracket (see `wrapText`), onto at most `max` lines, the last
 ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
 label is cut to one line.
 
@@ -1101,7 +1101,8 @@ interface DiffCardText
 A graph card's text in diff mode, laid out whole. The card is as wide as its
 longest line needs, up to the widest card (`cardWidthRange`); longer names,
 types, versions and field values wrap onto more lines (after `_ . / - , :`,
-a space, or before a capital inside a camelCase name; never inside a word,
+a space, or before a capital inside a camelCase name or a bracket opening
+arguments, an index or a generic; never inside a word,
 see `wrapText`) and the card grows to hold them; the union layout places the
 taller cards. Only a word longer than a whole line is cut, with an ellipsis,
 and the card's tooltip has it whole (`cut`). Positions are in card units from
@@ -3880,9 +3881,11 @@ textBreaks(text: string): Array<number>
 ```
 
 Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
-`, . _ / - :` (after a run of them, so `::` and `__` stay whole), and before a capital that starts a word inside a
-camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but `IClock` whole). Nowhere else: a line never breaks inside a word.
-The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+`, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
+a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
+`IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
+(`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
+bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
 
 ### `textPill`
 
@@ -4336,14 +4339,16 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText(__0: { "text": string }): Element | string
+BreakableText(__0: { "next"?: string | undefined; "text": string }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
-opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name (`textSegments`), and nowhere inside a
+opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name or a bracket opening arguments, an index or a generic (`textSegments`), and nowhere inside a
 word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
-that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may break after it.
+that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
+break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
+the same rules across runs.
 
 ### `CardChangeMarks`
 

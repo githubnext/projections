@@ -2,15 +2,28 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {selectParts} from '../src/commands/install.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
-import {devVersion, findEditor, pointAtTarball, tarballSpec, vsceTarget, withoutNpmConfig} from '../src/lib/install.ts'
+import {devVersion, findEditor, nextVersion, pointAtTarball, tarballSpec, vsceTarget, withoutNpmConfig} from '../src/lib/install.ts'
 
-test('devVersion: the base release, the commit, and a timestamp only for uncommitted changes', () => {
+// The next release is the default one unless a test names another, whatever the environment says.
+delete process.env.PROJECTIONS_NEXT_VERSION
+
+test('devVersion: the next release, the commit, and a timestamp only for uncommitted changes', () => {
   const now = new Date('2026-11-10T21:07:44.288Z')
-  assert.equal(devVersion('0.4.0', 'a1b2c3d', false, now), '0.4.0-dev.a1b2c3d')
-  assert.equal(devVersion('0.4.0', 'a1b2c3d', true, now), '0.4.0-dev.a1b2c3d.dirty.20261110210744')
+  assert.equal(devVersion('0.3.3', '57230f1', false, now), '0.3.4-dev.57230f1')
+  assert.equal(devVersion('0.4.0', 'a1b2c3d', true, now), '0.4.1-dev.a1b2c3d.dirty.20261110210744')
+  // A prerelease leads to its own release.
   assert.equal(devVersion('0.4.0-rc.1+build', 'a1b2c3d', false, now), '0.4.0-dev.a1b2c3d')
   // An all-digit hash would be a numeric identifier with a leading zero, which semver rejects.
-  assert.equal(devVersion('0.0.0', '0123456', false, now), '0.0.0-dev.g0123456')
+  assert.equal(devVersion('0.0.0', '0123456', false, now), '0.0.1-dev.g0123456')
+})
+
+test('nextVersion: the next patch, unless PROJECTIONS_NEXT_VERSION names the release', () => {
+  assert.equal(nextVersion('0.3.3'), '0.3.4')
+  assert.equal(nextVersion('0.3.3', '0.4.0'), '0.4.0')
+  assert.equal(nextVersion('0.3.3+build'), '0.3.4')
+  assert.throws(() => nextVersion('0.3.3', '0.4'), /MAJOR\.MINOR\.PATCH/u)
+  assert.throws(() => nextVersion('0.3.3', '0.4.0-rc.1'), /MAJOR\.MINOR\.PATCH/u)
+  assert.throws(() => nextVersion('0.3.3', '0.04.0'), /MAJOR\.MINOR\.PATCH/u)
 })
 
 test("vsceTarget: Node's names to vsce's, and none for unsupported platforms", () => {

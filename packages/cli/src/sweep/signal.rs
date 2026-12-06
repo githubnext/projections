@@ -5,7 +5,8 @@
 
 use serde_json::Value;
 
-/// Below this many judged changes (swept and not failed), a projection isn't judged.
+/// Below this many judged changes (swept, not failed, and with what it describes on both sides), a projection isn't
+/// judged.
 pub const JUDGED_FROM: usize = 4;
 
 /// A projection's signal across a sweep, best first.
@@ -14,7 +15,7 @@ pub enum Signal {
     /// Changed on a quarter of the changes or fewer: the structural ones.
     Rare,
     Steady,
-    /// Too few changes to judge.
+    /// Too few changes to judge, such as one whose subject is absent at most of them.
     Unknown,
     /// Failed on some changes, so not judged: what it showed on the rest may not be all it would show.
     Partial,
@@ -47,16 +48,38 @@ pub struct Tally {
     pub changed: usize,
     /// Changes where only versions moved (`versionOnly` cells): a bump, not a change in what it shows.
     pub versions: usize,
-    /// Changes it was extracted on both sides of, whether or not it changed.
+    /// Changes it was extracted on both sides of, with what it describes present on both, whether or not it changed.
     pub judged: usize,
     pub failed: usize,
+    /// Changes that added what it describes (`presence: "added"` cells): every item shows as added, which says nothing
+    /// about how often it changes, so they aren't judged.
+    pub added: usize,
+    /// Changes that removed what it describes (`presence: "removed"`), not judged either.
+    pub removed: usize,
+    /// Changes at whose revisions what it describes doesn't exist (`presence: "absent"`): nothing to compare.
+    pub absent: usize,
     pub signal: Signal,
 }
 
 impl Tally {
-    /// Changes it was swept on: judged or failed.
+    /// Changes it was swept on: judged, failed, or without what it describes on some side.
     pub fn swept(&self) -> usize {
-        self.judged + self.failed
+        self.judged + self.failed + self.outside()
+    }
+
+    /// Changes it was extracted on that added or removed what it describes, or lacked it on both sides: not judged.
+    pub fn outside(&self) -> usize {
+        self.added + self.removed + self.absent
+    }
+
+    /// Those changes in words, when there are any: `added on 1, absent on 9`.
+    pub fn presence_text(&self) -> Option<String> {
+        let parts: Vec<String> = [("added", self.added), ("removed", self.removed), ("absent", self.absent)]
+            .into_iter()
+            .filter(|(_, count)| *count > 0)
+            .map(|(word, count)| format!("{word} on {count}"))
+            .collect();
+        (!parts.is_empty()).then(|| parts.join(", "))
     }
 
     /// How many changes it failed on, of those it was swept on: `failed 13/20`.
@@ -68,14 +91,20 @@ impl Tally {
 /// The tally of `projection`'s cells.
 pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -> Tally {
     let (mut changed, mut versions, mut judged, mut failed) = (0, 0, 0, 0);
+    let (mut added, mut removed, mut absent) = (0, 0, 0);
     for cell in cells.into_iter().filter(|cell| cell["projection"] == projection) {
-        match cell["status"].as_str() {
-            Some("failed") => failed += 1,
-            Some("changed") if cell["versionOnly"] == true => {
+        match (cell["status"].as_str(), cell["presence"].as_str()) {
+            (Some("failed"), _) => failed += 1,
+            // A change that adds or removes what it describes changes every item; one without it on either side has
+            // nothing to compare. Neither says how often it changes.
+            (_, Some("added")) => added += 1,
+            (_, Some("removed")) => removed += 1,
+            (_, Some("absent")) => absent += 1,
+            (Some("changed"), _) if cell["versionOnly"] == true => {
                 versions += 1;
                 judged += 1;
             }
-            Some("changed") => {
+            (Some("changed"), _) => {
                 changed += 1;
                 judged += 1;
             }
@@ -83,7 +112,7 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
         }
     }
     // Any failure is said, never read as a projection that showed nothing.
-    let signal = if failed > 0 && judged == 0 {
+    let signal = if failed > 0 && judged + added + removed + absent == 0 {
         Signal::Failed
     } else if failed > 0 {
         Signal::Partial
@@ -103,6 +132,9 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -
         versions,
         judged,
         failed,
+        added,
+        removed,
+        absent,
         signal,
     }
 }
@@ -144,6 +176,10 @@ pub fn note(tally: &Tally) -> Option<String> {
             tally.judged
         )),
         Signal::Rare => Some("changes only on a few changes, likely the structural ones: worth a look".to_owned()),
+        Signal::Unknown if tally.outside() > 0 => Some(format!(
+            "what it describes isn't on both sides of most of these changes ({}), so it isn't judged: --last N sweeps more",
+            tally.presence_text().unwrap_or_default()
+        )),
         Signal::Steady | Signal::Unknown => None,
     }
 }

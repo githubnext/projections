@@ -16,15 +16,20 @@ const upper = /\p{Lu}/u
 const lowerOrDigit = /[\p{Ll}\p{N}]/u
 const lowerLetter = /\p{Ll}/u
 const space = /\s/u
+const opening = /[([<]/u
+const closing = /[)\]]/u
 
 /**
  * Whether a line break between `previous` and `current` (`next` after it) falls inside a word: between two letters or
  * digits, except before a capital that starts a word inside a camelCase name (`order|Service`, `HTTP|Server`, not
- * `I|Clock`); before
- * a separator rather than after it (`Foo|.Bar`); or between two separators (`:|:`). A break after a space or one of
- * `, . _ / - :`, before or after other punctuation, or after an ellipsis is fine.
+ * `I|Clock`); before a separator rather than after it (`Foo|.Bar`); between two separators (`:|:`); or inside a bracket,
+ * right after an opening `(`, `[` or `<` or right before a closing `)` or `]` (`categorize(|transactions)`). A break
+ * after a space or one of `, . _ / - :`, before a bracket that opens an argument list, index or generic
+ * (`categorize|(transactions)`), before or after other punctuation, or after an ellipsis is fine.
  */
 export function breaksWord(previous: string, current: string, next = '', beforePrevious = ''): boolean {
+  if (opening.test(previous) && !space.test(current)) return true
+  if (closing.test(current) && !space.test(previous)) return true
   if (separator.test(previous) && separator.test(current)) return true
   if (!word.test(previous)) return false
   if (separator.test(current)) return true

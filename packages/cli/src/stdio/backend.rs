@@ -28,7 +28,7 @@ impl Backend for Service {
     fn initialize(&self) -> Value {
         json!({
             "protocol": PROTOCOL,
-            "version": env!("CARGO_PKG_VERSION"),
+            "version": crate::VERSION,
             "repository": self.repository().to_string_lossy(),
             "trusted": self.trusted(),
             "explore": self.explore(),

@@ -360,9 +360,21 @@
         "shards": 3
       },
       "packages/renderers/harness": {
-        "description": "Every built-in renderer in the Inspector's stage. It runs for what it tests (renderers, kit, SDK and protocol, schemas, Engine) and the Inspector and host it draws in, not for the CLI's backend. Shards follow measured time (about 64, 72, 40 and 70 test-minutes per project); macOS runs WebKit, as Safari.",
+        "description": "Every built-in renderer in the Inspector's stage. It runs for what it tests (renderers, kit, SDK and protocol, schemas, Engine), the Inspector and host it draws in and the CLI's PNG snapshots, not the rest of the CLI. Shards follow measured time (about 64, 72, 40 and 70 test-minutes per project); macOS runs WebKit, as Safari.",
         "when": {
-          "reaches": "inspector"
+          "any": [
+            {
+              "reaches": "inspector"
+            },
+            {
+              "changes": [
+                "packages/cli/src/snapshot.rs",
+                "packages/cli/src/snapshot/**",
+                "packages/cli/src/browser/**",
+                "packages/cli/src/headless.*"
+              ]
+            }
+          ]
         },
         "shards": {
           "chromium-desktop": 3,

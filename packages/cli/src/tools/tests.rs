@@ -181,6 +181,55 @@ fn a_comparison_is_told_in_steps_with_its_compatibility_levels() {
     assert_eq!(structured["steps"][1]["changes"], json!(["c2"]));
     assert_eq!(structured["truncated"], true);
     assert_eq!(structured["pair"], "v1 → v2");
+    assert!(structured.get("presence").is_none());
+}
+
+#[test]
+fn a_comparison_that_adds_or_removes_the_subject_says_so_rather_than_counting_every_change() {
+    let side = |commit: &str, presence: Option<&str>, entities: Value| {
+        let mut extraction = json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": []});
+        if entities.as_array().is_some_and(Vec::is_empty) {
+            extraction["missingInputs"] = json!([".github/workflows/ci.yml"]);
+        }
+        if let Some(presence) = presence {
+            extraction["presence"] = json!(presence);
+        }
+        json!({"projection": {"id": "ci", "title": "CI"},
+            "provenance": {"revision": {"kind": "commit", "commit": commit}, "definitionDigest": "sha256:d"},
+            "extraction": extraction})
+    };
+    let jobs = json!([{"id": "job:build", "kind": "job", "label": "build"}, {"id": "job:test", "kind": "job", "label": "test"}]);
+    let added = |before: Value| {
+        json!({
+            "before": before,
+            "after": side("2222222222222222222222222222222222222222", Some("present"), jobs.clone()),
+            "comparator": {"id": "default"},
+            "comparison": {
+                "changes": [
+                    {"id": "c1", "collection": "entities", "status": "added", "before": [], "after": ["job:build"]},
+                    {"id": "c2", "collection": "entities", "status": "added", "before": [], "after": ["job:test"]},
+                ],
+                "steps": [{"changes": ["c1", "c2"]}],
+            },
+        })
+    };
+    let absent = side("1111111111111111111111111111111111111111", Some("absent"), json!([]));
+    let outcome = summarize_comparison(&added(absent), &[], ("v1", "v2", None), 10);
+    assert!(outcome.text.contains("Added in this change: 2 items.\n"), "{}", outcome.text);
+    assert!(!outcome.text.contains("2 changes in 1 step"), "{}", outcome.text);
+    assert_eq!(outcome.structured["presence"], "added");
+    assert_eq!(
+        crate::render::comparison(&added(side("1111111111111111111111111111111111111111", None, json!([]))), &[])
+            .lines()
+            .nth(3),
+        Some("Added in this change: 2 items."),
+        "an extraction that omits its presence is inferred absent, as before"
+    );
+    // Reported present wins: an empty extraction that lacks an auxiliary input counts its changes as before.
+    let empty = side("1111111111111111111111111111111111111111", Some("present"), json!([]));
+    let outcome = summarize_comparison(&added(empty), &[], ("v1", "v2", None), 10);
+    assert!(outcome.text.contains("2 changes in 1 step: 2 added."), "{}", outcome.text);
+    assert!(outcome.structured.get("presence").is_none());
 }
 
 #[test]
@@ -409,5 +458,33 @@ fn results_round_trip_with_their_image() {
     assert_eq!(
         (back.text.as_str(), back.image, back.error),
         ("Rendered", Some(vec![1, 2, 3]), false)
+    );
+}
+
+#[test]
+fn a_swept_projection_names_the_changes_that_added_or_removed_its_subject() {
+    let changes: Vec<Value> = (1..=4)
+        .map(|number| json!({"before": format!("b{number}"), "after": format!("a{number}"), "title": format!("Change {number}"), "number": number}))
+        .collect();
+    let presence = ["absent", "added", "unchanged", "removed"];
+    let cells: Vec<Value> = changes
+        .iter()
+        .zip(presence)
+        .map(|(change, presence)| {
+            let mut cell = json!({"projection": "ci", "before": change["before"], "after": change["after"],
+                "status": if presence == "absent" || presence == "unchanged" { "unchanged" } else { "changed" },
+                "changes": if presence == "added" || presence == "removed" { 40 } else { 0 }, "steps": 1});
+            if presence != "unchanged" {
+                cell["presence"] = json!(presence);
+            }
+            cell
+        })
+        .collect();
+    let sweep = json!({"id": "s", "status": "completed", "changes": changes, "cells": cells,
+        "projections": [{"projection": "ci", "status": "ready"}]});
+    let text = summarize_sweep(&sweep).text;
+    assert!(
+        text.contains("- ci: changed in 0 of 4; what it describes was added on #2 Change 2, removed on #4 Change 4, absent on 1"),
+        "{text}"
     );
 }

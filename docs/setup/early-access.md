@@ -18,10 +18,11 @@ CLI) and sets up three things:
 - It links `projections` into `~/.local/bin` (use `--bin-dir` to pick another
   folder) and warns you if that directory isn't on your `PATH`.
 - It packages the VS Code extension with that CLI bundled inside, stamped with a
-  fresh version for each build (`<version>-dev.<commit>`), and installs it via
-  `code --install-extension`. Pass `--editor code-insiders` for Insiders, or
-  `--editor none` to only write `dist/dogfood/projections-vscode.vsix`. Reload
-  VS Code afterward to pick up the new build.
+  fresh version for each build (`<next>-dev.<commit>`, which the CLI built from
+  that commit also reports), and installs it via `code --install-extension`.
+  Pass `--editor code-insiders` for Insiders, or `--editor none` to only write
+  `dist/dogfood/projections-vscode.vsix`. Reload VS Code afterward to pick up
+  the new build.
 - It packs `@githubnext/projections-sdk`, the package custom renderers depend
   on, into a stable path at `dist/dogfood/githubnext-projections-sdk.tgz`.
 

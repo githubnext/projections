@@ -12,7 +12,13 @@ the rule is automatic and needs no manual allowlist:
 
 - The Cargo workspace's `[workspace.package] version` in `Cargo.toml`, inherited
   by every crate in `packages/` via `version.workspace = true`. This is the
-  version `projections --version` prints and the version dist releases.
+  version dist releases, and the version `projections --version` prints when the
+  CLI is built from that release's commit (tagged `v<version>`). Built from any
+  other commit, the CLI prints `<next>-dev.<commit>`, such as
+  `0.3.4-dev.57230f1` after `0.3.3`: the next patch, or the release named by
+  `PROJECTIONS_NEXT_VERSION` at build time, and the seven-character commit.
+  `npm run tools -- install` packs the SDK and the VS Code extension under the
+  same version (adding `.dirty.<timestamp>` for uncommitted changes).
 - The `version` field of every npm workspace in `packages/` —
   `@githubnext/projections-sdk` (`packages/sdk`), the renderers along with their
   harness and testing workspaces, the host, the Inspector, the schemas, the

@@ -39,6 +39,7 @@ type Report<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>
 interface Failure {
   code: string
   message: string
+  hint?: string
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- Callers name the command's report type, as `JSON.parse(output) as T` would.
@@ -110,6 +111,12 @@ test('install --project stops at a renderer still on the former SDK name, before
     const {json, exit} = await runJson<Failure>(['install', '--only', 'npm', '--project', renderer, '--json'])
     assert.equal(exit, exitCodes.usage)
     assert.match(json.message, /depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u)
+    // The one-line fix and the import rewrite reach the person, in JSON and in text.
+    assert.match(json.hint ?? '', /npm pkg delete "?dependencies\.@githubnext\/projections"? --prefix /u)
+    assert.match(json.hint ?? '', /replace @githubnext\/projections\/ with @githubnext\/projections-sdk\//u)
+    const text = await run(['install', '--only', 'npm', '--project', renderer])
+    assert.equal(text.exit, exitCodes.usage)
+    assert.match(text.output, /npm pkg delete/u)
     assert.equal(readFileSync(join(renderer, 'package.json'), 'utf8'), manifest)
   } finally {
     rmSync(renderer, {recursive: true, force: true})

@@ -76,13 +76,13 @@ project file its recorded `projectPath` ends with, wherever it was restored.
 Each target framework (including its runtime identifier, if present) becomes a
 `target-framework`. Each resolved package becomes a `package` entity with its
 `version`, and each project reference becomes a `project-reference`. A
-framework's direct references become `direct-dependency` relationships, and
-package-to-package edges become `depends-on` relationships—all reflecting
-resolved versions rather than declared version ranges. A project reference is
-linked to the project at the path it names. Entity IDs combine the project's
-path, framework, and lower-cased package name without the version, so an upgrade
-appears as one modified package, and moving a project file shows its packages as
-removed and added.
+framework's direct references, packages and projects alike, become
+`direct-dependency` relationships, and package-to-package edges become
+`depends-on` relationships—all reflecting resolved versions rather than declared
+version ranges. A project reference is linked to the project at the path it
+names. Entity IDs combine the project's path, framework, and lower-cased package
+name without the version, so an upgrade appears as one modified package, and
+moving a project file shows its packages as removed and added.
 
 ## Options
 

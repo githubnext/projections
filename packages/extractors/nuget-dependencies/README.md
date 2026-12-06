@@ -54,11 +54,12 @@ package ID (NuGet IDs are case-insensitive). A project-reference links to the
 project file its `msbuildProject` (else `path`) names, relative to the
 referencing project, else to the only project with its name. The resolved
 version is package data, not part of the ID, so a version bump is one modified
-package. Edges preserve target membership, direct package dependencies and
-transitive dependencies using the resolved versions in `targets`, not
-version-range guesses. Restore paths, cache directories and absolute project
-paths are excluded. Imported assets must come from a successful, up-to-date
-restore.
+package. Edges preserve target membership, direct package dependencies, direct
+project references (the project-type entries of each framework's
+`projectFileDependencyGroups`) and transitive dependencies using the resolved
+versions in `targets`, not version-range guesses. Restore paths, cache
+directories and absolute project paths are excluded. Imported assets must come
+from a successful, up-to-date restore.
 
 NuGet v4 (SDK 10.0.300+) uses framework **aliases** as target/project-framework
 keys and adds each framework's normalized `framework` name. Aliases and RID

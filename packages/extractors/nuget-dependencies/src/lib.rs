@@ -421,6 +421,7 @@ fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Va
             edges.push(relationship("targets", &project_id, &framework_id));
             let resolved = object(resolved, &format!("target {target}"))?;
             let mut packages = BTreeMap::new();
+            let mut project_references = BTreeSet::new();
             for (identity, info) in resolved {
                 let (package_name, version) = identity
                     .rsplit_once('/')
@@ -443,6 +444,7 @@ fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Va
                 );
                 edges.push(relationship("resolved", &framework_id, &id));
                 if kind == "project" {
+                    project_references.insert(package_name.to_lowercase());
                     // The project it references, by its path; else by its name, when only one project has it.
                     // `path` can name a project.json beside the project file `msbuildProject` names.
                     let referenced = lib["msbuildProject"]
@@ -474,6 +476,17 @@ fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Va
                     .with_context(|| format!("Unresolved direct NuGet dependency {dependency}"))?;
                 edges.push(relationship("direct-dependency", &framework_id, to));
             }
+            // A framework's project references are direct dependencies too: its dependency group names them
+            // (`Domain >= 1.0.0`) beside its package references.
+            let empty = json!([]);
+            let group = model["projectFileDependencyGroups"].get(tfm).unwrap_or(&empty);
+            edges.extend(
+                array(group, "projectFileDependencyGroups")?
+                    .iter()
+                    .filter_map(|entry| Some(entry.as_str()?.split_whitespace().next()?.to_lowercase()))
+                    .filter(|name| project_references.contains(name))
+                    .map(|name| relationship("direct-dependency", &framework_id, &packages[&name])),
+            );
         }
     }
     let mut limitations = vec![

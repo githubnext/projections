@@ -597,3 +597,37 @@ fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths()
         assert_eq!(ids, expected, "{extraction}");
     }
 }
+
+#[test]
+fn a_target_framework_depends_directly_on_the_projects_it_references() {
+    let fixture = Fixture::new("project-references");
+    fixture.put("Web/Web.csproj", "<Project />");
+    let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    // Domain, which net8.0 references, references Shared in turn: Shared is no direct dependency.
+    assets["libraries"]["Shared/1.0.0"] =
+        json!({"type": "project", "path": "../Shared/Shared.csproj", "msbuildProject": "../Shared/Shared.csproj"});
+    for target in ["net8.0", "net8.0/linux-x64"] {
+        assets["targets"][target]["Domain/1.0.0"]["dependencies"]["Shared"] = json!("1.0.0");
+        assets["targets"][target]["Shared/1.0.0"] = json!({"type": "project"});
+    }
+    fixture.put("Web/obj/project.assets.json", &assets.to_string());
+    let inputs = json!({"assetsPaths": ["Web/obj/project.assets.json"]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let key = projections_extractor_sdk::key;
+    let mut direct: Vec<(String, String)> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|edge| edge["kind"] == "direct-dependency" && edge["to"].as_str().unwrap().contains("nuget-library:Web%2FWeb.csproj"))
+        .map(|edge| (edge["from"].as_str().unwrap().to_owned(), edge["to"].as_str().unwrap().to_owned()))
+        .filter(|(_, to)| !to.ends_with("example.client"))
+        .collect();
+    direct.sort();
+    let edge = |target: &str| {
+        (
+            key(&["nuget-target", "Web/Web.csproj", target]),
+            key(&["nuget-library", "Web/Web.csproj", target, "domain"]),
+        )
+    };
+    assert_eq!(direct, [edge("net8.0"), edge("net8.0/linux-x64")], "{extraction}");
+}

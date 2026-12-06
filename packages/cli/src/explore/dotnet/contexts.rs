@@ -594,7 +594,33 @@ mod tests {
         // Settings bound from user secrets and the command line, never the environment.
         let factory = |provider: &str, options: &str| {
             format!(
-                "public class SettingsFactory\n{{\n    public ShopSettings Settings {{ get; }} = new();\n    public SettingsFactory(string[] args)\n    {{\n        var config = new ConfigurationBuilder()\n            .AddUserSecrets(\"shop-api\")\n            .AddCommandLine(args)\n            .Build();\n        config.GetSection(\"Shop\").Bind(Settings);\n    }}\n}}\n\npublic class ShopDbFactory : IDesignTimeDbContextFactory<ShopDb>\n{{\n    public ShopDb CreateDbContext(string[] args)\n    {{\n        var settings = new SettingsFactory(args).Settings;\n        var connection = settings.{provider}?.ConnectionString;\n        if (string.IsNullOrWhiteSpace(connection)) throw new Exception(\"No {provider} connection string found.\");\n        return new(new DbContextOptionsBuilder<ShopDb>().{options}.Options);\n    }}\n}}\n"
+                concat!(
+                    "public class SettingsFactory\n",
+                    "{{\n",
+                    "    public ShopSettings Settings {{ get; }} = new();\n",
+                    "    public SettingsFactory(string[] args)\n",
+                    "    {{\n",
+                    "        var config = new ConfigurationBuilder()\n",
+                    "            .AddUserSecrets(\"shop-api\")\n",
+                    "            .AddCommandLine(args)\n",
+                    "            .Build();\n",
+                    "        config.GetSection(\"Shop\").Bind(Settings);\n",
+                    "    }}\n",
+                    "}}\n",
+                    "\n",
+                    "public class ShopDbFactory : IDesignTimeDbContextFactory<ShopDb>\n",
+                    "{{\n",
+                    "    public ShopDb CreateDbContext(string[] args)\n",
+                    "    {{\n",
+                    "        var settings = new SettingsFactory(args).Settings;\n",
+                    "        var connection = settings.{provider}?.ConnectionString;\n",
+                    "        if (string.IsNullOrWhiteSpace(connection)) throw new Exception(\"No {provider} connection string found.\");\n",
+                    "        return new(new DbContextOptionsBuilder<ShopDb>().{options}.Options);\n",
+                    "    }}\n",
+                    "}}\n",
+                ),
+                provider = provider,
+                options = options
             )
         };
         let mysql = factory("MySql", "UseMySql(connection, ServerVersion.AutoDetect(connection))");
@@ -631,13 +657,30 @@ mod tests {
         );
         assert_eq!(
             found["needs"],
-            json!([{"kind": "configuration", "message": "b/PostgresMigrations/Factories.cs creates ShopDb with a connection string it reads from settings.Postgres?.ConnectionString, which extraction doesn't set: set Shop:Postgres:ConnectionString in the user secrets shop-api (dotnet user-secrets set \"Shop:Postgres:ConnectionString\" \"<connection string>\" --id shop-api) and grant HOME (APPDATA on Windows), where they are read from, in execution.environment, or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite"}])
+            json!([{"kind": "configuration", "message": concat!(
+                "b/PostgresMigrations/Factories.cs creates ShopDb with a connection string it reads from settings.Postgres?.ConnectionString, ",
+                "which extraction doesn't set: ",
+                "set Shop:Postgres:ConnectionString in the user secrets shop-api (dotnet user-secrets set \"Shop:Postgres:ConnectionString\" \"<connection string>\" --id shop-api) and grant HOME (APPDATA on Windows), ",
+                "where they are read from, ",
+                "in execution.environment, ",
+                "or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite",
+            )}])
         );
         // Alone, the live-server factory is proposed, saying it needs one.
         let found = propose(&a_mysql);
         assert_eq!(
             found["needs"],
-            json!([{"kind": "configuration", "message": "a/MySqlMigrations/Factories.cs creates ShopDb with ServerVersion.AutoDetect, which connects to a live MySQL server with the connection string it reads from settings.MySql?.ConnectionString to ask its version, so it needs that server running, not just a connection string: run the server and set Shop:MySql:ConnectionString in the user secrets shop-api (dotnet user-secrets set \"Shop:MySql:ConnectionString\" \"<connection string>\" --id shop-api) and grant HOME (APPDATA on Windows), where they are read from, in execution.environment, pass a fixed ServerVersion instead of AutoDetect, or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite"}])
+            json!([{"kind": "configuration", "message": concat!(
+                "a/MySqlMigrations/Factories.cs creates ShopDb with ServerVersion.AutoDetect, ",
+                "which connects to a live MySQL server with the connection string it reads from settings.MySql?.ConnectionString to ask its version, ",
+                "so it needs that server running, ",
+                "not just a connection string: ",
+                "run the server and set Shop:MySql:ConnectionString in the user secrets shop-api (dotnet user-secrets set \"Shop:MySql:ConnectionString\" \"<connection string>\" --id shop-api) and grant HOME (APPDATA on Windows), ",
+                "where they are read from, ",
+                "in execution.environment, ",
+                "pass a fixed ServerVersion instead of AutoDetect, ",
+                "or add an IDesignTimeDbContextFactory<ShopDb> that uses SQLite",
+            )}])
         );
         // Read only from its command line, which extraction passes nothing: no setting to advise.
         let arguments = postgres.replace("            .AddUserSecrets(\"shop-api\")\n", "");

@@ -227,14 +227,20 @@ with a limitation listing the mismatched lockfiles.
 
 ### CI and the base side
 
-In CI, the Action extracts both the merge base and the head. The head runs in
-place on CI's checkout with zero copying. For the merge base, the Action first
-fetches that commit's `projections` artifact from its latest successful push run
-(in a separate step that holds the token and executes nothing) and hands it to
-the CLI via `--artifact`. The CLI verifies the artifact and reuses every
-extraction whose definition digest matches. Any missing projections run in a
-workspace using declared `prepare` steps (under `trust: true`), or borrow CI's
-checkout and get marked approximate if lockfiles differ.
+In CI, the Action projects only the commit the job checked out, by default: on a
+pull request, GitHub's merge commit. It extracts that commit in place on CI's
+checkout with zero copying, runs no Git command of its own and has no base side.
+
+With `compare: true`, a pull request run instead extracts both the merge base
+and the head. The checkout holds the merge commit, not the head, so the head is
+read from Git objects, or, for a toolchain extractor, in a temporary copy. For
+the merge base, the Action first fetches that commit's `projections` artifact
+from its latest successful push run (in a separate step that holds the token and
+executes nothing) and hands it to the CLI via `--artifact`. The CLI verifies the
+artifact and reuses every extraction whose definition digest matches. Any
+missing projections run in a workspace using declared `prepare` steps (under
+`trust: true`), or borrow CI's checkout and get marked approximate if lockfiles
+differ.
 
 ## Workspace strategies
 

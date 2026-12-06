@@ -1,5 +1,5 @@
 import {isChanged, type ComparisonModel, type IconName, type SummaryFactItem} from '@githubnext/projections-renderer-kit'
-import {isRootEntity, membershipKinds, sideOf} from './kinds.js'
+import {isIndirect, isRootEntity, membershipKinds, sideOf} from './kinds.js'
 import {withDeclaredRanges} from './ranges.js'
 import {compareVersions, shownVersionOf, versionBump, type VersionBump} from './versions.js'
 
@@ -11,7 +11,7 @@ const noun = (singular: string, plural: string) => ({singular, plural})
  * and each package's versions (or, without one, its declared ranges), each filtering to its packages: packages upgraded and downgraded by the part of the
  * version that moved, in the cards' words (`18 major upgrades`, `1 patch downgrade`), packages whose versions can't
  * be ordered or that changed otherwise, packages renamed, and the changed packages a workspace member or project
- * depends on directly, in either revision. Packages, workspace members and dependencies added, removed and modified
+ * depends on directly (not only indirectly, see `isIndirect`), in either revision. Packages, workspace members and dependencies added, removed and modified
  * are the bar's kind counts.
  */
 export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
@@ -25,7 +25,7 @@ export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
       ['before', row.before],
       ['after', row.after],
     ] as const) {
-      if (!relationship) continue
+      if (!relationship || isIndirect(relationship)) continue
       const from = model.entityRow[side].get(relationship.from),
         to = model.entityRow[side].get(relationship.to)
       if (from && to && roots.has(from) && !roots.has(to)) direct.add(to)

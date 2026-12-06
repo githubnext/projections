@@ -244,3 +244,54 @@ test('a kind a renderer counts by key keeps its counts in the bar, and filters t
     ['a', 'c-new'],
   )
 })
+
+test('a comparison that adds or removes what the projection describes says so once, not as every item changed', () => {
+  const missing = ['.github/workflows/ci.yml']
+  const absent = {...extraction([]), presence: 'absent', missingInputs: missing}
+  const present = {...after, presence: 'present'}
+  const added = after.entities
+    .map(item => change(`e-${item.id}`, 'added', 'entities', [], [item.id]))
+    .concat(after.relationships.map(item => change(`r-${item.id}`, 'added', 'relationships', [], [item.id])))
+  const adding = {
+    mode: 'comparison',
+    before: absent,
+    after: present,
+    comparison: {protocolVersion: 0, changes: added, steps: [{changes: added.map(item => item.id)}]},
+  }
+  // Every figure totals the side that has it, with no changes: the lead says the change added it.
+  assert.deepEqual(words(summaryFigures(adding)), [
+    ['workspaces', 2, 0, 0, 0],
+    ['external packages', 1, 0, 0, 0],
+    ['dependencies', 1, 0, 0, 0],
+    ['dev dependencies', 1, 0, 0, 0],
+  ])
+  const controller = probe({subject: adding})
+  assert.equal(controller.presence.change, 'added')
+  assert.equal(
+    figuresSentence(controller.summary, true, 'en-US', controller.presence),
+    'Added in this change · 2 workspaces · 1 external package · 1 dependency · 1 dev dependency',
+  )
+  const html = renderToStaticMarkup(createElement(SummaryBar, {projection: controller}))
+  assert.match(html, /data-summary-presence="added"[^>]*><span class="[^"]*pj:text-added[^"]*"[^>]*>Added in this change</u)
+  assert.doesNotMatch(html, /data-summary-delta=/u)
+  // Removed: the before side's totals.
+  const removed = added.map(item => ({...item, status: 'removed', before: item.after, after: []}))
+  const removing = {mode: 'comparison', before: present, after: absent, comparison: {protocolVersion: 0, changes: removed, steps: []}}
+  const gone = probe({subject: removing})
+  assert.deepEqual(
+    words(gone.summary).find(([noun]) => noun === 'workspaces'),
+    ['workspaces', 2, 0, 0, 0],
+  )
+  assert.match(figuresSentence(gone.summary, true, 'en-US', gone.presence), /^Removed in this change · /u)
+  assert.doesNotMatch(figuresSentence(gone.summary, true, 'en-US', gone.presence), /\u2212/u)
+  // Reported presence wins: a present, empty side that lacks an auxiliary input counts its changes as before.
+  const auxiliary = {...absent, presence: 'present'}
+  const growing = {...adding, before: auxiliary}
+  assert.equal(words(summaryFigures(growing))[0][2], 2)
+  assert.equal(probe({subject: growing}).presence.change, 'present')
+  // Omitted, presence is inferred as before: empty with missing inputs is absent.
+  const {presence: _presence, ...legacy} = absent
+  assert.equal(probe({subject: {...adding, before: legacy}}).presence.change, 'added')
+  // Present throughout: no lead.
+  assert.doesNotMatch(renderToStaticMarkup(createElement(SummaryBar, {projection: probe({})})), /data-summary-presence/u)
+})

@@ -6,10 +6,11 @@ description: A Rails application's config/routes.rb as its route table (api/v0)
 
 `rails-routes` describes the route table a Rails application's
 `config/routes.rb` declares: one `route` entity per route, a `mount` per mounted
-application and an `unresolved` entity for each declaration it can't expand
-without running the application. The [`api`](../../renderers/api/README.md)
-renderer lists them by path, each with its signature: the controller action or
-endpoint, the route's name, and any constraints, defaults and conditions.
+application, a `scope` per block that constrains the routes inside it, and an
+`unresolved` entity for each declaration it can't expand without running the
+application. The [`api`](../../renderers/api/README.md) renderer lists them by
+path, each with its signature: the controller action or endpoint, the route's
+name, and any constraints, defaults and conditions.
 
 ```json
 {
@@ -76,7 +77,8 @@ guessed:
   paths are relative to the mount).
 - Conditions (`if Rails.env.development?`) and constraint objects or lambdas
   aren't evaluated: the routes are listed with the condition or constraint as
-  written in their signature, `data.conditions` and `data.constraints`.
+  written in their signature, `data.conditions` and `data.constraints`, or, for
+  a block's constraints, its `scope`'s.
 - Errors Rails raises while drawing (a route without a controller, `match`
   without `via:`) are `unresolved` entities with that reason.
 
@@ -87,9 +89,17 @@ guessed:
   `web/`), so IDs order routes by path; its label is `GET /photos/:id`. Data:
   `signature`, `verbs` (`ANY` for `via: :all`), `path`, `pattern` (as
   `bin/rails routes` prints it, with `(.:format)`), `controller`, `action`,
-  `endpoint`, `name`, `constraints`, `defaults` and `conditions`.
+  `endpoint`, `name`, `constraints` (its own and its resource's), `defaults`,
+  `conditions` and `scope` (its constraining scope's ID, or `null`).
 - `mount`: identified by application and path (`mount:/sidekiq`); its label is
   the path. Data as a route's, with the application in `endpoint`.
+- `scope`: a `scope`, `namespace`, `controller` or `constraints` block that
+  gives the routes inside it constraints, identified by application and path
+  (`scope:/admin`; `scope:/admin #2` for the second declared at that path); its
+  label is the path. Data: `signature` (`constraints subdomain: "admin"`),
+  `path`, `constraints` (those it adds) and `scope` (the constrained scope it is
+  in, or `null`). They're recorded here rather than on each route, so changing
+  one modifies the scope alone, not the routes or scopes inside it.
 - `unresolved`: identified by application, file and first line of source. Data:
   `signature` (the reason), `text`, `reason`, `conditions`.
 

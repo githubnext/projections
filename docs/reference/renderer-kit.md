@@ -1847,6 +1847,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 |---|---|---|
 | `alignment` | `"alignment": "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How this layout placed its cards (see `GraphLayoutOptions.alignment`). |
 | `blocks` | `"blocks": Map<string, LayoutBlock>` | Sibling blocks by block ID: many cards that share every relationship, wrapped into a grid of lines in one place in their layer (see `GraphLayoutOptions.blocks`). Their relationships' routes are the block's: one from each source into the block's in face, one from its out face to each target, shared by every card in it. |
+| `columnPitch` | `"columnPitch"?: number` | The space from one column line to the next on the grid a top-to-bottom layout (or a left-to-right one whose cards share one height) snaps its cards to, or undefined for a layout that keeps ELK's placement (see `GraphLayoutOptions.columnPitch`). |
 | `groups` | `"groups": Map<string, Array<string>>` | Compound module boundaries and their direct members. |
 | `height` | `"height": number` | The height of the drawing, everything in it, its padding included. |
 | `junctions` | `"junctions": Array<Point>` | Join/split points of shared-prerequisite stages (see `GraphLayoutOptions.junctions`). |
@@ -1857,6 +1858,7 @@ A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Sh
 | `shared` | `"shared": Set<string>` | Edges routed through a junction. |
 | `sizes` | `"sizes": Map<string, { "height": number; "width": number }>` | Card and boundary sizes, keyed like `points`; a boundary is as large as it needs to enclose its members. |
 | `width` | `"width": number` | The width of the drawing, everything in it, its padding included. |
+| `wraps` | `"wraps": Map<string, LayoutWrap>` | Wide layers wrapped into rows, by wrap ID: a top-to-bottom layer of more than `wrapAcross` columns stands as a block of rows that many wide, in the layer's order, each row a layer of its own. Relationships into its cards come in from above it, between the rows' columns, and those out of them leave below it (see `GraphLayoutOptions.wraps`). |
 
 ### `GraphLayoutOptions`
 
@@ -1871,12 +1873,14 @@ How `layoutGraph` lays out a graph; every option has a default.
 | `alignment` | `"alignment"?: "BALANCED" \| "LEFTDOWN" \| "LEFTUP" \| "RIGHTDOWN" \| "RIGHTUP"` | How to place the cards (see `GraphLayout.alignment`); chosen when absent. A transition passes its union's, so every step places its cards alike, in one ELK run. |
 | `blocks` | `"blocks"?: ReadonlyMap<string, Array<string>>` | The blocks of a reference layout (`GraphLayout.blocks`, by block ID, their cards in order). Without it, a layout wraps every `blockMinimum` or more cards that share all their relationships (the same sources and targets, kinds and bundles) into a block; with it, only cards one of these held, two or more still alike, so a transition's steps keep their union's blocks. |
 | `boundaries` | `"boundaries"?: ReadonlySet<string>` | Compound boundaries that stay boundaries even when nothing is left in them (see `moduleGroups`): a transition passes its union's, so no boundary turns into a card between steps. |
+| `columnPitch` | `"columnPitch"?: number` | The column pitch of a reference layout (`GraphLayout.columnPitch`): the cards snap to columns this far apart, and count their spans by it, whatever their own breadths. A transition passes its union's, so a step whose cards are narrower or wider than the union's on the whole keeps its columns, and a wrapped layer's cards their places. |
 | `compound` | `"compound"?: Array<string> \| false \| true` | Group unambiguous containment-only entities into compound boundaries: `true` for `module`s (architecture), or the entity kinds that may become boundaries (infrastructure: modules, resource groups, parent resources). |
 | `hints` | `"hints"?: ReadonlyMap<string, Point>` | Where cards were in a reference layout. ELK then keeps that order within each layer (semi-interactive crossing minimization) and still minimizes the crossings of long edges. Transitions pass their union layout, so cards keep their relative places from step to step. |
 | `junctions` | `"junctions"?: false \| true` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). Ignored by `layering: 'depth'`. |
 | `layerGap` | `"layerGap"?: number` | Space between layers. Defaults to `layerGap`, grown (once) to fit the widest bundle of parallel runs that share one gap at full radius; pass a layout's own `layerGap` to lay another out with the same spacing, as a transition does for every layout it moves between. |
 | `layering` | `"layering"?: "balanced" \| "depth"` | Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run. Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers either way. |
 | `orientation` | `"orientation"?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
+| `wraps` | `"wraps"?: ReadonlyMap<string, LayoutWrap>` | The wraps of a reference layout (`GraphLayout.wraps`). Without it, a layout without hints wraps every top-to-bottom layer of more than `wrapAcross` columns into rows; with it, the cards one of these held keep their cells (with `hints`, which keep their rows), so a transition's steps keep their union's. |
 
 ### `GraphTransition`
 
@@ -2226,6 +2230,21 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 | `id` | `"id": string` | Unique among the nodes: the key of its place in `GraphLayout.points` and `sizes`. |
 | `kind` | `"kind": string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |
 | `width` | `"width"?: number \| undefined` | The card's width, when it is sized to its text (see `graphCardWidth`). |
+
+### `LayoutWrap`
+
+```ts
+interface LayoutWrap extends WrapCells
+```
+
+A layer wrapped into rows (see `GraphLayout.wraps`): the cell of each of its cards, by card ID (a sibling block's by
+block ID), and where the block starts. Each row is a layer of its own, its cards in the layer's order from the
+block's first column.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cells` | `"cells": ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
+| `start` | `"start": number` | The block's first column, counted from the grid's first (see `GraphLayout.columnPitch`): a card in column `c` of its row starts `start + c` columns along. |
 
 ### `leafChanges`
 
@@ -4194,6 +4213,42 @@ withSegments(points: Spline, segments: number): Spline
 ```
 
 A chain with exactly `segments` segments drawing the same curve.
+
+### `wrapAcross`
+
+```ts
+wrapAcross: 6
+```
+
+The most columns a row of a wrapped layer takes. Six is where a layer of alike cards already wraps into a block
+(`blockMinimum`), and keeps a row of the kit's widest graph cards (`cardWidthRange`), a column gap apart, about 1,600
+units wide. It is a count, not a width, so a card keeps its cell when the other revision's cards are a different width.
+
+### `WrapCell`
+
+```ts
+interface WrapCell
+```
+
+Where a card of a wrapped layer sits in its block: its row (the first is 0) and its column from the block's start.
+
+| Member | Signature | Description |
+|---|---|---|
+| `column` | `"column": number` | Its first column, counted from the block's first column. |
+| `row` | `"row": number` | Its row: 0 for the first, top to bottom. |
+
+### `WrapCells`
+
+```ts
+interface WrapCells
+```
+
+A wrapped layer's cells, before its block has a place on the grid.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cells` | `"cells": ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
+| `start` | `"start"?: number` | The block's first column on the grid, once it has one (see `LayoutWrap.start`). |
 
 ### `wrapCut`
 

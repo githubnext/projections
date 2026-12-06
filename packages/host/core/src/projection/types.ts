@@ -13,7 +13,7 @@ import type {
   RendererTheme,
   ScrollPosition,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SubjectPresence, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
 import type {PresentationSettings} from '@githubnext/projections-schemas'
 import type {RendererFrame} from '../frame.js'
 import type {ComparisonMode, Side} from '../modes.js'
@@ -328,6 +328,11 @@ export interface ProjectionController {
    * `summary` (from the after pane in two-pane modes), else the host's words for every kind (`summaryFigures`).
    */
   summary: readonly SummaryFigure[]
+  /**
+   * Where what the projection describes is (`viewPresence`): whether the comparison adds or removes it, or it is
+   * absent. The summary bar leads with it (`presenceLabel`) when it isn't present throughout.
+   */
+  presence: SubjectPresence
   /** The summary bar's filter (see `ProjectionOptions.summaryFilter`), or `null`. */
   summaryFilter: SummaryFilter | null
   /** Whether side by side draws the connector between the selected item's panes. */

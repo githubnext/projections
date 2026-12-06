@@ -223,7 +223,10 @@ adopt.
    `partial` (failed on some changes, so not judged) or `failed` (failed on
    every change); any failure is counted (`failed 13/20`). A
    cell marked `versionOnly` changed only version strings (a dependency or
-   action bump) and doesn't count as a change. On a busy repository, the last 20 changes may span only hours, leaving every
+   action bump) and doesn't count as a change. A cell with `presence`
+   (`added`, `removed` or `absent`) is a change that added or removed what the
+   projection describes, or lacked it on both sides: it isn't judged either,
+   and the row's `presence` counts them. On a busy repository, the last 20 changes may span only hours, leaving every
    projection `quiet`. Check the changes' dates and sweep again with
    `--since 30d` (a date or duration) to spread `--last N` changes evenly across
    that window.
@@ -271,8 +274,10 @@ adopt.
    `.github/workflows/`; the default is a step in the job that already
    installs the dependencies and builds (a single build, test and lint
    workflow's job, say), after those steps, so nothing installs twice, with
-   that job's checkout changed to `fetch-depth: 0` and
-   `persist-credentials: false`. A workflow of its own is the fallback.
+   that job's checkout changed to `persist-credentials: false`. A workflow
+   of its own is the fallback. The step projects only the commit the job
+   checked out; comparing pull requests (`compare: true`, with
+   `fetch-depth: 0`) is opt-in.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.

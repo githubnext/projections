@@ -125,6 +125,10 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
   [`cargo-dependencies`](cargo-dependencies.md) and
   [`nuget-dependencies`](nuget-dependencies.md) — the same dependency graph for
   Node, Rust and .NET.
+- [`bundler-dependencies`](bundler-dependencies.md),
+  [`go-dependencies`](go-dependencies.md) and
+  [`mix-dependencies`](mix-dependencies.md) draw the same graph for Ruby, Go and
+  Elixir lockfiles.
 - [`django-schema`](django-schema.md) — a Django project's models.
 
 ## How it works

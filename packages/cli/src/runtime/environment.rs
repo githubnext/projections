@@ -258,7 +258,19 @@ impl Runner {
                 "projections: prepared {step} in {:.1} s",
                 event["durationMs"].as_u64().unwrap_or(0) as f64 / 1000.0
             ),
-            Some("failed") => eprintln!("projections: preparing {step} failed"),
+            // Why, error first, so a failure is never just "failed"; the log has the rest.
+            Some("failed") => {
+                let said: Vec<&str> = event["said"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                let mut text = format!(
+                    "projections: preparing {step} failed: {}",
+                    event["error"].as_str().unwrap_or("it failed")
+                );
+                for line in said {
+                    text.push_str(&format!("\n  {line}"));
+                }
+                text.push_str(&format!("\n  (log: {})", event["log"].as_str().unwrap_or_default()));
+                eprintln!("{text}");
+            }
             _ => {}
         }
     }

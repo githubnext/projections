@@ -54,6 +54,18 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["kind", "number", "base", "head", "revision"],
+          "properties": {
+            "kind": {"type": "string", "const": "pull-request"},
+            "number": {"$ref": "#/$defs/id"},
+            "base": {"$ref": "#/$defs/commit"},
+            "head": {"$ref": "#/$defs/commit"},
+            "revision": {"$ref": "#/$defs/commit"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["kind", "ref", "revision"],
           "properties": {
             "kind": {"type": "string", "const": "push"},

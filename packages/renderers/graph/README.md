@@ -19,9 +19,10 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   node of its own, with a menu to inspect each dependency.
 - `dependencies` is a package dependency graph, left to right from the workspace
   members (`data.workspaceMember`, as `workspace-dependencies` and
-  `cargo-dependencies` write them), NuGet projects and target frameworks, or
-  Python projects (`python-dependencies`): what each one pulls in, directly and
-  transitively. It replaces the former list renderer
+  `cargo-dependencies` write them), NuGet projects and target frameworks, Python
+  projects (`python-dependencies`), or the `project` entities of
+  `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: what each
+  one pulls in, directly and transitively. It replaces the former list renderer
   (`@githubnext/projections-renderer-dependencies`), which only repeated the
   flat package list GitHub's dependency review already shows. See
   [Dependency graphs](#dependency-graphs).
@@ -224,6 +225,13 @@ the structure that explains a change and summarizes the rest:
   step that changes one of its declarations (`src/dependencies/ranges.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
+- **Indirect requirements:** a relationship from a root with `data.indirect`
+  (Go's `// indirect` requirements, which `go.mod` doesn't say what needs, or a
+  locked package nothing declared reaches) is drawn, but its package isn't a
+  direct dependency: it folds into the root's summary card like any transitive
+  package, an upgrade of it is churn the summary card carries, one added or
+  removed shows on its own, and it isn't counted among the changed direct
+  dependencies (`isIndirect` in `src/dependencies/kinds.ts`).
 - **Target frameworks:** when every NuGet project targets exactly one, the same
   row in both revisions, and neither changes by itself
   (`src/dependencies/fold.ts`), a project and its framework are one card: the

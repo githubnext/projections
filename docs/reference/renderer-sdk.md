@@ -927,6 +927,16 @@ step's motion (`stepProgress`, which waits out the step's reading lead): a
 removal fades out in the first phase and an addition fades in in the last
 (`stepPhases`).
 
+### `presenceLabel`
+
+```ts
+presenceLabel(presence: Pick<SubjectPresence, "before" | "change"> | undefined): string | undefined
+```
+
+A host's short words for where a view's subject is, naming no file, for a label or the lead of its summary bar:
+`Added in this change`, `Removed in this change`, `Not in either revision` (absent on both sides of a comparison) or
+`Not in this revision` (one extraction). Undefined while it is present throughout, or a side's presence is unknown.
+
 ### `Presentation`
 
 ```ts

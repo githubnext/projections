@@ -241,3 +241,22 @@ test('useTableProps changes each row in its own step: nothing while the host hol
   assert.match(at((last.start + last.end) / 2), /data-entity-id="r"[^>]*inert/u)
   assert.doesNotMatch(at(1), /data-entity-id="a"[^>]*inert/u)
 })
+
+test('a value a modified row gains, its column giving an empty string before, is one added pill', () => {
+  // As a renderer's column gives a field one version lacks: an empty string.
+  const login = [...columns, {id: 'login', label: 'Login method', value: item => item.login ?? ''}]
+  const gained = {
+    id: 'g',
+    before: {name: 'app id', owner: 'x'},
+    after: {name: 'app id', owner: 'x', login: 'instagram_login'},
+    status: 'modified',
+  }
+  const diff = renderToStaticMarkup(
+    createElement(DataTable, {label: 'Settings', columns: login, rows: [gained], comparing: true, diff: true, emphasis: () => 1}),
+  )
+  assert.doesNotMatch(diff, /<del/u, 'no empty was pill')
+  assert.match(
+    diff,
+    /<ins class="pk-change-pill" data-change="added"><span class="sr-only">now <\/span><span class="pk-label">instagram_login<\/span><\/ins>/u,
+  )
+})

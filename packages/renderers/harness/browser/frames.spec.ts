@@ -110,7 +110,8 @@ for (const {what, scenario, selector, options, css} of [
     scenario: 'code-statistics/gateway-table',
     selector: '.pk-table-scroll',
     options: {frame: 1},
-    css: '.pk .pk-table-frame::before { content: none !important } .pk .pk-table-head { border-top-color: var(--pk-table-line) !important }',
+    // The heading's end cells draw the frame's side edges round its corners (the frozen columns): without them too.
+    css: '.pk .pk-table-frame::before { content: none !important } .pk .pk-table-head { border-top-color: var(--pk-table-line) !important } .pk .pk-table-head > .pk-table-cell { box-shadow: none !important }',
   },
 ]) {
   test(`without its edge drawn over its contents, ${what}'s corners thin, and the check says so`, async ({page}, info) => {

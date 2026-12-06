@@ -5,7 +5,8 @@ import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
 
-const present = (value: ReactNode) => value !== undefined && value !== null && value !== false
+/** Whether a side has a value: an empty string, as a table column gives for a field one version lacks, has none. */
+const present = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
 /**
  * A value change as a held pane shows it: only its side's value, in its change's hue (modified when both sides have
@@ -20,7 +21,7 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
 /**
  * A value that changed: the old one struck through in a removed pill, then
  * the new one in an added pill, stacked (the default) or on one line with an
- * arrow. Assistive technology reads "was …, now …". A missing side shows
+ * arrow. Assistive technology reads "was …, now …". A missing (or empty) side shows
  * only the other pill. `code` marks the values as identifiers (a type, a
  * version), in the monospace font. `variant="text"` draws the same change as
  * text, with no pills: the old value struck through in the removed hue, an

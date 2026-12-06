@@ -1,0 +1,33 @@
+import {expect, test} from '@playwright/test'
+import {openStage} from '@githubnext/projections-renderer-testing/playwright'
+import type {EntityText} from '@githubnext/projections-renderer-testing'
+import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
+
+/**
+ * The probe behind `status-text` finds status words drawn out of view while their item is in view: a row whose status
+ * cell a box scrolls past its edge, or clips. A status in view, or an item whose name is cut too (wholly out of view, or at the edge), is none of it.
+ */
+test('the status-text probe finds status words a box scrolls or clips out of view', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
+  const stage = await openStage(page, harnessInspector(), {scenario: 'code-statistics/long-cell', comparisonMode: 'diff'})
+  await stage.measure('settle')
+  // The kit's table keeps its Change column in the frame, however long a cell.
+  expect((await stage.measure<EntityText[]>('statusText')).filter(text => text.outOfView)).toEqual([])
+  await stage.frame.locator('body').evaluate(body => {
+    const fixture = document.createElement('div')
+    const row = (id: string, width: number, indent = 0) =>
+      `<div data-entity-id="${id}" style="display:flex;width:${width}px;margin-left:${indent}px"><span style="flex:none;width:80px">name</span><span style="flex:none;width:${width - 160}px"></span><span class="pk-change-status" data-change-status="added">Added</span></div>`
+    fixture.innerHTML = `
+      <div style="width:300px;overflow-x:auto">${row('fixture-scrolled', 900)}</div>
+      <div style="width:300px;overflow:hidden">${row('fixture-clipped', 900)}</div>
+      <div style="width:300px;overflow-x:auto">${row('fixture-fits', 280)}</div>
+      <div style="width:300px;overflow:hidden">${row('fixture-edge', 200, 260)}</div>`
+    body.prepend(fixture)
+  })
+  const texts = new Map((await stage.measure<EntityText[]>('statusText')).map(text => [text.id, text]))
+  expect(texts.get('fixture-scrolled')?.outOfView).toEqual(['Added'])
+  expect(texts.get('fixture-clipped')?.outOfView).toEqual(['Added'])
+  expect(texts.get('fixture-fits')?.outOfView).toBeUndefined()
+  // An item at the edge, its name cut too (a card at a canvas's edge), is the reader's to scroll to.
+  expect(texts.get('fixture-edge')?.outOfView).toBeUndefined()
+})

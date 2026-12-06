@@ -68,6 +68,14 @@
       "after": "test/fixtures/scopes-after.json"
     },
     {
+      "id": "long-cell",
+      "title": "A table with a very long cell",
+      "description": "Routes as a table, one of them counting its middleware with every middleware spelled out in its unit: the long cell wraps within its column, and the Change column stays in the frame, so the added route says Added.",
+      "before": "test/fixtures/long-cell-before.json",
+      "after": "test/fixtures/long-cell-after.json",
+      "presentation": {"mode": "diff", "rendererOptions": {"chart": "table"}}
+    },
+    {
       "id": "gateway-single",
       "title": "Gateway: one revision",
       "description": "Language counts for a single revision, without a comparison.",

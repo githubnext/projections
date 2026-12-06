@@ -45,15 +45,70 @@ const statusMarks = '[data-change-status], .badge, .pk-status-text, .pk-status-t
  * element itself is never one, whatever its class: its text is its name; nor is a nested entity.
  */
 function statusTexts(element: Element): string[] {
-  return [...element.querySelectorAll(statusMarks)]
-    .filter(
-      part =>
-        !part.hasAttribute('data-entity-id') &&
-        part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
-        !hiddenWithin(part, element),
-    )
+  return statusParts(element)
     .map(part => paintOf(part).text)
     .filter(text => text !== '')
+}
+
+/** An entity element's status parts, outermost only and not its nested entities', that aren't for assistive technology. */
+function statusParts(element: Element): Element[] {
+  return [...element.querySelectorAll(statusMarks)].filter(
+    part =>
+      !part.hasAttribute('data-entity-id') &&
+      part.parentElement?.closest(`${statusMarks}, [data-entity-id]`) === element &&
+      !hiddenWithin(part, element),
+  )
+}
+
+/**
+ * How much of an element's box shows where it is, as a fraction: its box cut to every box around it that clips or
+ * scrolls its overflow (at that box's padding edge). The page's own scrolling is the reader's, so the viewport doesn't
+ * cut.
+ */
+function shown(element: Element): number {
+  const box = element.getBoundingClientRect()
+  let [left, top, right, bottom] = [box.left, box.top, box.right, box.bottom]
+  for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+    const style = getComputedStyle(node)
+    const outer = node.getBoundingClientRect()
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, outer.left + node.clientLeft)
+      right = Math.min(right, outer.left + node.clientLeft + node.clientWidth)
+    }
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, outer.top + node.clientTop)
+      bottom = Math.min(bottom, outer.top + node.clientTop + node.clientHeight)
+    }
+  }
+  const area = box.width * box.height
+  return area > 0 ? (Math.max(0, right - left) * Math.max(0, bottom - top)) / area : 0
+}
+
+/**
+ * The element that names an entity: its first descendant with text of its own outside its status parts and nested
+ * entities (a table row's heading, a card's title).
+ */
+function nameOf(element: Element, parts: readonly Element[]): Element | undefined {
+  return [...element.querySelectorAll('*')].find(
+    node =>
+      [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim() !== '') &&
+      node.closest('[data-entity-id]') === element &&
+      !parts.some(part => part.contains(node)),
+  )
+}
+
+/**
+ * An entity's status texts drawn out of view while its name is wholly in view: a row whose status column was pushed past
+ * the edge of the box that scrolls it. An item only partly in view (a card at a canvas's edge) is the reader's to scroll.
+ */
+function outOfViewStatus(element: Element): string[] {
+  const parts = statusParts(element)
+  const name = parts.length ? nameOf(element, parts) : undefined
+  if (!name || shown(name) < 0.99) return []
+  return parts.flatMap(part => {
+    const text = paintOf(part).text
+    return text !== '' && shown(part) < 0.01 ? [text] : []
+  })
 }
 
 /** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
@@ -146,7 +201,12 @@ export function entityTexts(root: Element = document.body): EntityText[] {
       node.getAttribute('aria-label'),
       node.getAttribute('title'),
     ])
-    return {id: element.getAttribute('data-entity-id') ?? '', text: [...labels.filter(Boolean), ...words].join(' ')}
+    const outOfView = outOfViewStatus(element)
+    return {
+      id: element.getAttribute('data-entity-id') ?? '',
+      text: [...labels.filter(Boolean), ...words].join(' '),
+      ...(outOfView.length ? {outOfView} : {}),
+    }
   })
 }
 

@@ -195,7 +195,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
                 root,
                 descriptor,
                 &files,
-                &listed,
+                &every,
                 &committed,
                 &authored,
                 pattern,

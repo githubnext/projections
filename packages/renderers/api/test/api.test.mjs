@@ -120,7 +120,7 @@ test('a value added to or removed from a long union marks that value, not the wh
   const added = signatureSegments(`status: ${union(values)}`, `status: ${union([...values.slice(0, 300), 'NEW', ...values.slice(300)])}`)
   assert.deepEqual(
     added.filter(segment => segment.kind !== 'same'),
-    [{text: '"NEW" | ', kind: 'added'}],
+    [{text: '| "NEW" ', kind: 'added'}],
   )
   // Changes far apart in a long union: compared value by value.
   const scattered = signatureSegments(
@@ -130,8 +130,8 @@ test('a value added to or removed from a long union marks that value, not the wh
   assert.deepEqual(
     scattered.filter(segment => segment.kind !== 'same'),
     [
-      {text: ' "NEW" |', kind: 'added'},
-      {text: ' "VALUE_500" |', kind: 'removed'},
+      {text: '| "NEW" ', kind: 'added'},
+      {text: '| "VALUE_500" ', kind: 'removed'},
     ],
   )
   assert.equal(signatureLayout(scattered), 'inline')
@@ -687,13 +687,15 @@ test('attributes follow the signature; a changed one marks its change in place, 
   assert.deepEqual(dataChanges(a, b), [])
   const row = rowsOf(render(props(await comparison(api([a]), api([b])), {diff: true})))['operation:get']
   // The signature is unchanged, so it reads plain; the changes are in the attributes.
-  assert.match(
-    row,
-    /<pre class="api-signature pk-label" data-projections-identifier=""><span class="api-part">get\(itemId\)<\/span> <span class="api-part">→<\/span> <span class="api-part">200: Item<\/span><\/pre>/u,
+  const signature = /<pre class="api-signature pk-label" data-projections-identifier="">(.*?)<\/pre>/u.exec(row)?.[1] ?? ''
+  assert.deepEqual(
+    [...signature.matchAll(/<span class="api-part">(.*?)<\/span><\/span>/gu)].map(match => plain(match[1])),
+    ['get(itemId)', '→', '200: Item'],
   )
+  assert.doesNotMatch(signature, /<(ins|del|mark)/u)
   assert.match(
     row,
-    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<ins data-change-hue="added">, items:write<\/ins>/u,
+    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<ins data-change-hue="added"><span class="pk-breakable">, <span class="pk-wbr"><\/span>items:<span class="pk-wbr"><\/span>write<\/span><\/ins>/u,
   )
   assert.match(row, /<ins class="api-attribute-change" data-change-hue="added">.*x-lifecycle/u)
   assert.match(row, /<del class="api-attribute-change" data-change-hue="removed">.*x-acme-permission/u)

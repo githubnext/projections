@@ -84,8 +84,8 @@ function commonSteps(a: readonly string[], b: readonly string[], step: (text: st
 
 /**
  * Two token lists merged by their longest common token subsequence. Past the budget of token pairs, they are compared
- * member by member (`membersOf`): the members that stayed the same are the same, and each run of changed members is
- * compared token by token. So a change to one property of a long type, or one member of a long union, marks only that.
+ * member by member (`membersOf`): the members they start and end with are the same, those between are merged by their
+ * longest common subsequence, and each run of changed members is compared token by token. So a change to one property of a long type, or one member of a long union, marks only that.
  * A run of changed members still past the budget keeps its common start and end, and the rest between is one removal
  * and one addition.
  */
@@ -117,13 +117,21 @@ export function tokenSteps(a: readonly string[], b: readonly string[]): TokenSte
     for (const token of x.slice(x.length - end)) step(token, 'same')
   }
   if (byToken(a, b)) return steps
-  const xs = membersOf(a),
-    ys = membersOf(b)
-  if (xs.length * ys.length > tokenBudget) {
+  const xs = membersOf(a).map(member => member.join('')),
+    ys = membersOf(b).map(member => member.join(''))
+  // The members both start and end with are the same, so only those between are compared: one value added to a union of
+  // thousands still marks only that value.
+  let start = 0
+  while (start < xs.length && start < ys.length && xs[start] === ys[start]) start++
+  let end = 0
+  while (end < xs.length - start && end < ys.length - start && xs[xs.length - 1 - end] === ys[ys.length - 1 - end]) end++
+  const middle = (members: readonly string[]) => members.slice(start, members.length - end)
+  if ((xs.length - start - end) * (ys.length - start - end) > tokenBudget) {
     trimmed(a, b)
     return steps
   }
-  work -= xs.length * ys.length
+  work -= (xs.length - start - end) * (ys.length - start - end)
+  for (const member of xs.slice(0, start)) for (const token of tokenize(member)) step(token, 'same')
   let removed: string[] = [],
     added: string[] = []
   const flush = () => {
@@ -132,8 +140,8 @@ export function tokenSteps(a: readonly string[], b: readonly string[]): TokenSte
     added = []
   }
   commonSteps(
-    xs.map(member => member.join('')),
-    ys.map(member => member.join('')),
+    middle(xs),
+    middle(ys),
     (member, kind) => {
       if (kind === 'same') {
         flush()
@@ -146,6 +154,7 @@ export function tokenSteps(a: readonly string[], b: readonly string[]): TokenSte
     },
   )
   flush()
+  for (const member of xs.slice(xs.length - end)) for (const token of tokenize(member)) step(token, 'same')
   return steps
 }
 

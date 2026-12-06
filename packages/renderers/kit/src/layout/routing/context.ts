@@ -5,7 +5,7 @@ import {sampleSpline, type Spline} from '../../splines.js'
 import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
 import {leaveByBundle} from './departures.js'
-import {clearance} from './clearance.js'
+import {clearance, routeClearance} from './clearance.js'
 
 export interface RouteBox {
   /** Centre. */
@@ -33,8 +33,6 @@ export interface RoutingInput {
   /** Whether the cards are on a grid of columns, so `polylines` go around every card (see `snapToGrid`). */
   grid?: boolean
 }
-
-import {routeClearance} from './clearance.js'
 
 export {routeClearance}
 

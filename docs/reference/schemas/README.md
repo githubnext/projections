@@ -19,6 +19,7 @@ domain schemas an extraction's `schema` field selects.
 | [CLI cache prune](cli-cache-prune.md) | `https://schemas.projections.githubnext.com/cli/cache-prune/v0.json` | The toolchain caches `projections cache prune --json` trimmed to their budgets. |
 | [CLI check](cli-check.md) | `https://schemas.projections.githubnext.com/cli/check/v0.json` | Projections verified end to end: extraction, comparison and renderer checks (`projections check --json`). |
 | [CLI doctor](cli-doctor.md) | `https://schemas.projections.githubnext.com/cli/doctor/v0.json` | What the checkout needs to run its projections, found without running anything (`projections doctor --json`). |
+| [CLI enforce](cli-enforce.md) | `https://schemas.projections.githubnext.com/cli/enforce/v0.json` | Structural verification of one revision: each selected projection's verification document. |
 | [CLI error](cli-error.md) | `https://schemas.projections.githubnext.com/cli/error/v0.json` | What a command run with `--json` or `--output` prints to stdout when it fails, besides its message on stderr. |
 | [CLI explore candidates](cli-explore.md) | `https://schemas.projections.githubnext.com/cli/explore/v0.json` | The built-in projections that apply to the repository (`projections explore --list --json`). |
 | [CLI extractor](cli-extractor.md) | `https://schemas.projections.githubnext.com/cli/extractor/v0.json` | One built-in extractor: its inputs, schema, renderer and definition template (`projections extractor view --json`). |

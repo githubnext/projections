@@ -201,6 +201,7 @@ missing contracts or an unrecognized ecosystem.
 | A declaration is removed | `breaking` (.NET: binary and source) | `removed` |
 | A declaration is renamed or moved (`declared`, `split` or `merge` correspondence) | `breaking`; code naming the old identity fails | `renamed` |
 | A declaration is added | `additive`, unless an ecosystem rule below says adding it breaks | `added` |
+| Only a declaration's attributes (`data.attributes`) change, such as the crate a Rust item is re-exported from | `compatible` | `attributes` |
 | A declaration changes and no rule explains it | `unknown` | `unclassified` |
 
 ## .NET: ApiCompat's default mode, reproduced

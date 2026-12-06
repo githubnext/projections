@@ -1,8 +1,8 @@
 use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser, Subcommand};
 use projections_cli::commands::{
-    self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Explore, Extractor, Init, List, Mcp, Prepare, PullRequest, Reported,
-    Serve, Show, Validate, View, Workspace, output,
+    self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Enforce, Explore, Extractor, Init, List, Mcp, Prepare, PullRequest,
+    Reported, Serve, Show, Validate, View, Workspace, output,
 };
 use projections_cli::{assets, diagnostics, help_text, scaffold};
 use std::{
@@ -21,6 +21,7 @@ Get started:
 Build a projection of your codebase:
   init        Scaffold a projection, or add a part to one, and the agent skill
   check       Verify projections end to end: extraction, comparison and renderer checks
+  enforce     Enforce projections' structural rules on one revision: rules files beside their definitions
   doctor      Show what this checkout needs to run its projections, running nothing
 
 Look at a codebase:
@@ -84,6 +85,8 @@ enum Commands {
     Init(Init),
     /// Verify projections end to end: extraction, comparison and renderer checks
     Check(Check),
+    /// Enforce projections' structural rules on one revision: rules files beside their definitions
+    Enforce(Enforce),
     /// Show what this checkout needs to run its projections, running nothing
     Doctor(Doctor),
     /// Run the environment's prepare steps: in the working tree, or in the workspace for a commit
@@ -194,6 +197,7 @@ fn wants_json(command: &Commands) -> bool {
         Commands::Show(args) => args.format.json || args.format.output.is_some(),
         Commands::Compare(args) => args.format.json || args.format.output.is_some(),
         Commands::Check(args) => args.json,
+        Commands::Enforce(args) => args.format.json || args.format.output.is_some(),
         Commands::Doctor(args) => args.json,
         Commands::Prepare(args) => args.json,
         Commands::Workspace(Workspace::List { json } | Workspace::Clean { json }) => *json,
@@ -288,6 +292,7 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
     match command {
         Commands::Init(args) => commands::init(directory, args),
         Commands::Check(args) => commands::check(directory, args).await,
+        Commands::Enforce(args) => commands::enforce(directory, args).await,
         Commands::Doctor(args) => commands::doctor(directory, args),
         Commands::Prepare(args) => commands::prepare(directory, args),
         Commands::Workspace(command) => commands::workspace(directory, command),

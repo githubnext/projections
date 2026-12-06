@@ -552,6 +552,16 @@ export interface CraftReport {
   tables: {table: string; repeated: number; cells: number; example: string}[]
   /** Status words in a unit that no kit band, status cell or chip holds (`data-projections-surface`), by unit and status element. */
   bands: {card: string; status: string}[]
+  /**
+   * Text in the wrong font: code (a path, a handler, a flag, an identifier, an expression or a version) in the UI font,
+   * or several plain words in the monospace font, by unit.
+   */
+  fonts: {
+    kind: 'code' | 'prose'
+    unit: string
+    text: string
+    shape?: 'path' | 'handler' | 'flag' | 'identifier' | 'expression' | 'version'
+  }[]
 }
 
 /** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
@@ -594,6 +604,7 @@ export type CheckId =
   | 'unchecked-surfaces'
   | 'chip-density'
   | 'mixed-treatments'
+  | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
 

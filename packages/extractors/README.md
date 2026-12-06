@@ -86,7 +86,10 @@ annotations of Java and Kotlin entity classes itself, without a JDK or a build
 `db/schema.rb` (or `db/structure.sql`, with sqlparser) and `config/routes.rb`
 themselves instead of booting the application, so every revision can be
 extracted without its gems ([Rails schema](rails-schema/README.md),
-[Rails routes](rails-routes/README.md)).
+[Rails routes](rails-routes/README.md)). `django-migrations` likewise reads a
+Django project's committed migrations itself, replaying their operations without
+Python, so it needs neither the project's environment nor trust
+([Django migrations](django-migrations/README.md)).
 
 The examined project's installed Node packages are resolved from the repository
 checkout, because materialized revisions omit ignored files such as

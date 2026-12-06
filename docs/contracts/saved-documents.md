@@ -93,6 +93,13 @@ saved document per projection at `projections/<id>.json`:
 }
 ```
 
+A projection with [structural rules](structural-rules.md) also has its
+verification document beside its extraction, at
+`projections/<id>.verification.json`, and its entry records it:
+`"verification": {"path": "projections/<id>.verification.json", "sha256": "<hex>", "enforcement": "pass"}`,
+or `{"enforcement": "fail", "diagnostics": [...]}` when its rules couldn't be
+enforced.
+
 For a push event, `subject` is
 `{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. A pull
 request run projects the commit the job checked out unless the Action's

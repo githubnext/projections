@@ -163,6 +163,6 @@ all-features = true
     #[test]
     fn strings_keep_escapes_and_commas() {
         assert_eq!(strings(r#"["a,b", 'c\d', "e\"f"]"#), ["a,b", "c\\d", "e\"f"].map(str::to_owned));
-        assert_eq!(uncommented(r#"x = "#1" # note"#), r#"x = "#1" "#);
+        assert_eq!(uncommented(r##"x = "#1" # note"##), r##"x = "#1" "##);
     }
 }

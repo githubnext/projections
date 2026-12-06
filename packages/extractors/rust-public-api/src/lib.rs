@@ -48,8 +48,8 @@ pub fn descriptor() -> Descriptor {
             "features": "Features to enable",
             "allFeatures": "Enable every feature",
             "noDefaultFeatures": "Disable default features",
-            "rustflags": "rustc flags for every crate built, such as [\"--cfg\", \"tokio_unstable\"]",
-            "rustdocflags": "rustdoc flags, such as [\"--cfg\", \"docsrs\"]",
+            "rustflags": "rustc flags for every crate built, such as a --cfg",
+            "rustdocflags": "rustdoc flags, such as a --cfg",
             "cargoPath": "Cargo executable",
             "rustdocJson": "Pre-generated rustdoc JSON file; otherwise runs cargo rustdoc"
         }),

@@ -47,7 +47,8 @@ function edgeWidths(style: CSSStyleDeclaration): {top: number; bottom: number; l
       : 0
   const edge = (side: string) => border(side) || spread || outline
   const widths = {top: edge('top'), bottom: edge('bottom'), left: edge('left')}
-  return widths.top > 0 && widths.bottom > 0 && widths.left > 0 ? widths : undefined
+  // Edged all round: its right edge too, though the gap before it isn't measured (an ellipsis may cut a line there).
+  return widths.top > 0 && widths.bottom > 0 && widths.left > 0 && edge('right') > 0 ? widths : undefined
 }
 
 /**

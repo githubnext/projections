@@ -308,11 +308,14 @@ fn constants_resolve_across_files_and_evaluate_as_the_languages_do() {
             @Column(name = "code_" + (1 + 2), length = WIDTH + 4) String code;
             @Column(name = "v" + 1 + 2) String version;
             @Column(name = "ratio_" + 1.5) String ratio;
+            @Column(name = "w" + (0x80000000 + -1)) String wrapped;
         }"#;
     let extraction = jpa(&[("billing/Tables.java", tables_java), ("billing/Payment.java", payment)]);
     assert_eq!(tables(&extraction), ["table:/payments"]);
     assert_eq!(column(&extraction, "table:/payments", "code_3")["length"], 20);
     column(&extraction, "table:/payments", "v12");
+    // An `int` sum wraps at 32 bits, as Java's does.
+    column(&extraction, "table:/payments", "w2147483647");
     // A floating-point operand isn't evaluated: the default name stays, and the argument is reported.
     column(&extraction, "table:/payments", "ratio");
     assert_eq!(

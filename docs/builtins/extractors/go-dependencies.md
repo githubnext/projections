@@ -37,9 +37,11 @@ module the build needs, marking those the module doesn't import itself
 The module is a `project` card named by its module path, carrying its `go` and
 `toolchain` versions, its `tool` packages and its exclusions. Each required
 module is a `package` with its `version`, and the `replace` that applies to it.
-A module path is the module's identity, and from v2 on it carries the major
-version, so a new major version is another module, as it is to Go, while an
-update within one is one modified package.
+The module's requirement of it (`depends-on`) carries the version it requires
+too, and `indirect` when go.mod marks it so. A module path is the module's
+identity, and from v2 on it carries the major version, so a new major version is
+another module, as it is to Go, while an update within one is one modified
+package.
 
 ## Options
 
@@ -57,14 +59,16 @@ update within one is one modified package.
 - **Upgrades and downgrades** as modified packages, which the
   [`dependencies`](../renderers/graph.md) renderer labels by the part of the
   version that moved and tallies in its summary bar, with how many direct
-  dependencies changed.
+  dependencies changed. Each also modifies the module's requirement of it, so a
+  change to indirect requirements alone still shows the module as changed.
 - **Replacements** added, removed or retargeted, as modified packages.
 - **The module's `go` and `toolchain` versions, tools and exclusions**, as a
   modified project.
 
 Indirect requirements fold into the module's summary card ("27 more packages"),
-which carries their upgrades; one added or removed shows on its own. Toggle
-**All packages** to expand them.
+which carries their upgrades, and the module's card holds them ("1 change
+below"); one added or removed shows on its own. Toggle **All packages** to
+expand them.
 
 ## Start from this definition
 

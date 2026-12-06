@@ -107,8 +107,9 @@ test('segments merge two signatures, removals before the additions that replace 
   )
   const huge = signatureSegments('a '.repeat(1000), 'b '.repeat(1000))
   assert.deepEqual(huge, [
-    {text: 'a '.repeat(1000), kind: 'removed'},
-    {text: 'b '.repeat(1000), kind: 'added'},
+    {text: 'a '.repeat(1000).trimEnd(), kind: 'removed'},
+    {text: 'b '.repeat(1000).trimEnd(), kind: 'added'},
+    {text: ' ', kind: 'same'},
   ])
 })
 
@@ -175,6 +176,38 @@ test('a signature of many overloads marks only the overload that changed, matche
       {text: 'b', kind: 'removed'},
       {text: 'c', kind: 'added'},
     ],
+  )
+})
+
+test('a long type compared past the token budget marks only the member that changed', () => {
+  const signature = side => fixture(`long-type-${side}`).entities.find(entity => entity.id === 'DeploymentConfig').data.signature
+  const was = signature('before'),
+    now = signature('after')
+  assert.ok(was.length > 2500, 'the fixture is long enough to pass the token budget')
+  const segments = signatureSegments(was, now)
+  assert.deepEqual(
+    segments.filter(segment => segment.kind !== 'same'),
+    [{text: ' | "auto"', kind: 'added'}],
+  )
+  assert.equal(signatureLayout(segments), 'inline')
+  // Changes far apart, in members at different depths: each is marked in place, the rest stays the same.
+  const twice = now.replace('retentionDays: number', 'retentionDays?: number').replace('name: string; region', 'id: string; region')
+  assert.deepEqual(
+    signatureSegments(was, twice).filter(segment => segment.kind !== 'same'),
+    [
+      {text: 'name', kind: 'removed'},
+      {text: 'id', kind: 'added'},
+      {text: ' | "auto"', kind: 'added'},
+      {text: '?', kind: 'added'},
+    ],
+  )
+  // A long union that loses one member.
+  const union = Array.from({length: 400}, (_, index) => `"event-${index}"`)
+  assert.deepEqual(
+    signatureSegments(`type Event = ${union.join(' | ')}`, `type Event = ${union.toSpliced(200, 1).join(' | ')}`).filter(
+      segment => segment.kind !== 'same',
+    ),
+    [{text: '| "event-200" ', kind: 'removed'}],
   )
 })
 

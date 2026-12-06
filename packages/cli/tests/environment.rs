@@ -992,3 +992,25 @@ fn a_node_extractor_that_reads_no_installed_dependencies_installs_nothing() {
         );
     }
 }
+
+#[test]
+fn a_cached_extraction_that_reads_no_installed_dependencies_survives_a_lockfile_edit() {
+    let repository = Repository::new(INSTALL, false);
+    let definition = repository.path().join(".projections/probe.json");
+    let mut probe: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    probe["execution"]["dependencies"] = json!("none");
+    fs::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
+    // The commit's own definition, so the definition revision's tree stays fixed.
+    let examined = commit(repository.path());
+    let cache = tempfile::tempdir().unwrap();
+    let cached = || repository.runner(true).with_cache_in(cache.path()).unwrap();
+
+    let runner = cached();
+    runner.show("probe", &examined, None).unwrap();
+    assert_eq!(runner.cache_hits(), 0);
+    // Only the working tree's lockfile changes: it isn't what the extraction depends on.
+    fs::write(repository.path().join("package-lock.json"), r#"{"lockfileVersion":3}"#).unwrap();
+    let runner = cached();
+    runner.show("probe", &examined, None).unwrap();
+    assert_eq!(runner.cache_hits(), 1);
+}

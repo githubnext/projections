@@ -339,8 +339,9 @@ itself, and `../` widens a nested project's scope beyond it):
 
 A few built-ins infer a default scope from their inputs: `github-actions-jobs`
 scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or
-`snapshot` it names, and `nuget-dependencies` to its `assetsPaths`. An explicit
-`execution.scope` always overrides the inferred one.
+`snapshot` it names, `jpa-schema` to the files and folders `sources` names (not
+globs) or its `snapshot`, and `nuget-dependencies` to its `assetsPaths`. An
+explicit `execution.scope` always overrides the inferred one.
 
 Scopes are enforced wherever the runner mediates reads, and trusted only when
 enforced or verified:

@@ -693,6 +693,14 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
         ),
         ("prisma-schema", snapshot.clone(), false, vec!["exports/state.json"]),
         (
+            "jpa-schema",
+            json!({"sources":["services/api/src/main/java"]}),
+            false,
+            vec!["services/api/src/main/java"],
+        ),
+        ("jpa-schema", json!({}), false, vec!["**/*.java", "**/*.kt"]),
+        ("jpa-schema", snapshot.clone(), false, vec!["exports/state.json"]),
+        (
             "rails-schema",
             json!({"schema":"web/db/schema.rb"}),
             false,

@@ -10,7 +10,7 @@ import {replacement} from './replacement.js'
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
- * are modules and packages that are only boundaries round them (see `boundaryNouns`).
+ * are modules, packages and AppHosts that are only boundaries round them (see `boundaryNouns`).
  */
 const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
   contains: false,

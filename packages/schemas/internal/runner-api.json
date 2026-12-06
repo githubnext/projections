@@ -53,7 +53,15 @@
                     ]
                   },
                   "kind": {"enum": ["merge", "commit", "pair"]},
-                  "date": {"type": "string"}
+                  "date": {"type": "string"},
+                  "author": {
+                    "type": "string",
+                    "description": "Who made it: a commit's author, or the author of the pull request a merge merged."
+                  },
+                  "bot": {
+                    "type": "boolean",
+                    "description": "A bot made it (Renovate, Dependabot, a release bot): it counts for less when ranking projections."
+                  }
                 }
               }
             }
@@ -83,7 +91,15 @@
                     ]
                   },
                   "kind": {"enum": ["merge", "commit", "pair"]},
-                  "date": {"type": "string"}
+                  "date": {"type": "string"},
+                  "author": {
+                    "type": "string",
+                    "description": "Who made it: a commit's author, or the author of the pull request a merge merged."
+                  },
+                  "bot": {
+                    "type": "boolean",
+                    "description": "A bot made it (Renovate, Dependabot, a release bot): it counts for less when ranking projections."
+                  }
                 }
               },
               "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
@@ -210,7 +226,15 @@
                         ]
                       },
                       "kind": {"enum": ["merge", "commit", "pair"]},
-                      "date": {"type": "string"}
+                      "date": {"type": "string"},
+                      "author": {
+                        "type": "string",
+                        "description": "Who made it: a commit's author, or the author of the pull request a merge merged."
+                      },
+                      "bot": {
+                        "type": "boolean",
+                        "description": "A bot made it (Renovate, Dependabot, a release bot): it counts for less when ranking projections."
+                      }
                     }
                   }
                 },
@@ -254,7 +278,11 @@
                       "stderr": {"type": "string", "description": "The end of a failed extractor's stderr."},
                       "versionOnly": {
                         "type": "boolean",
-                        "description": "Changed, but only version strings moved (a dependency or action bump)."
+                        "description": "Changed, but only the versions in the definition’s `presentation.versionAttributes` moved (a dependency or action bump). Never set on a cell with `presence`."
+                      },
+                      "bot": {
+                        "type": "boolean",
+                        "description": "The change is a bot's: it counts a quarter as much when ranking."
                       },
                       "presence": {
                         "enum": ["added", "removed", "absent"],

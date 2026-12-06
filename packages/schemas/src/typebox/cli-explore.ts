@@ -92,6 +92,10 @@ export const SweepChangeSchema = define(
     number: Nullable(Count, {description: 'The pull request number its message names, if any.'}),
     kind: Type.Enum(['merge', 'commit'], {description: 'A merge commit, or a first-parent commit.'}),
     date: Type.String({description: "The commit's date, ISO 8601."}),
+    author: Type.Optional(Type.String({description: "Who made it: a commit's author, or the author of the pull request a merge merged."})),
+    bot: Type.Boolean({
+      description: 'Whether a bot made it (Renovate, Dependabot, a release bot), so it counts a quarter as much when ranking.',
+    }),
   }),
 )
 
@@ -121,7 +125,10 @@ export const SweepProjectionSchema = define(
         }),
       ),
       changed: Type.Optional(annotated(Count, {description: 'Changes it showed a change on, besides version-only ones.'})),
-      versionOnly: Type.Optional(annotated(Count, {description: 'Changes where only version strings moved.'})),
+      bots: Type.Optional(annotated(Count, {description: 'Of the changes it changed on, those a bot made.'})),
+      versionOnly: Type.Optional(
+        annotated(Count, {description: "Changes where only the versions in its definition's `presentation.versionAttributes` moved."}),
+      ),
       failed: Type.Optional(annotated(Count, {description: 'Changes it failed on.'})),
       presence: Type.Optional(
         Closed(
@@ -171,15 +178,19 @@ export const SweepCellSchema = define(
       counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
       items: Type.Optional(annotated(Count, {description: "The items the comparison's picture draws: those of either side, each once."})),
       versionOnly: Type.Optional(
-        Type.Literal(true, {description: 'Changed, but only version strings moved (a dependency or action bump).'}),
+        Type.Literal(true, {
+          description:
+            "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages).",
+        }),
       ),
+      bot: Type.Optional(Type.Literal(true, {description: 'A bot made the change, so it counts a quarter as much when ranking.'})),
       presence: Type.Optional(
         Type.Enum(['added', 'removed', 'absent'], {
           description:
             "What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, " +
             "present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's " +
             "`presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is " +
-            "unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`.",
+            "unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`, whether or not a bot made it, and is never `versionOnly`.",
         }),
       ),
       error: Type.Optional(Type.String()),
@@ -228,6 +239,7 @@ export const CliSweepSchema = define(
     'projections.sweep',
     {
       changes: Type.Array(SweepChangeSchema),
+      botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       projections: Type.Array(SweepProjectionSchema),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
       cells: Type.Array(SweepCellSchema),
@@ -249,6 +261,7 @@ export const SweepStartLineSchema = define(
       format: Type.Literal('projections.sweep'),
       version: Type.Literal(0),
       changes: Type.Array(SweepChangeSchema),
+      botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
       notes: Type.Array(SweepNoteSchema),
     },

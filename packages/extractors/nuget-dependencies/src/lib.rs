@@ -2,6 +2,7 @@
 //! restored for it with the repository's own `dotnet`.
 
 use anyhow::{Context as _, Result, bail, ensure};
+use paths::{joined, labels, located, normalized};
 use projections_extractor_dotnet_support::Dotnet;
 use projections_extractor_sdk::{
     Context, Descriptor, Scratch, Trust, array, extraction, key, object, path, read_json, relationship, strings, text, unique_relationships,
@@ -9,10 +10,22 @@ use projections_extractor_sdk::{
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod paths;
+
 pub const ID: &str = "nuget-dependencies";
 
-/// Assets files as `(name, assets)` pairs, the name for errors.
-type Assets = Vec<(String, Value)>;
+/// One project's assets.
+struct Project {
+    /// The project file's path, relative to the project Projections examines: what identifies it, since several
+    /// projects can share a name (the same `AssemblyName` or file name in different directories).
+    path: String,
+    /// The project file its project references are relative to: its path, unless several imported assets files
+    /// are that project's, which are then identified by theirs.
+    file: String,
+    /// Where the assets came from, for errors: the assets file read, or the project restored.
+    source: String,
+    assets: Value,
+}
 
 /// The project files a restore covers by default: every one in the revision.
 const PROJECT_EXTENSIONS: [&str; 3] = [".csproj", ".fsproj", ".vbproj"];
@@ -75,21 +88,57 @@ pub fn collect(cx: &Context) -> Result<Value> {
 
 /// The declared assets files of the revision. One a checkout has on disk but Git
 /// ignores isn't part of the revision, so it is named rather than treated as missing.
-fn imported(cx: &Context, d: &Value) -> Result<Vec<(String, Value)>> {
-    let mut assets = vec![];
+/// Each is the project at the longest end of its recorded `projectPath` that is a
+/// file of the revision, so it has the identity a restore gives it, wherever it was
+/// restored; else, or when several assets files are that project's, its own path.
+fn imported(cx: &Context, d: &Value) -> Result<Vec<Project>> {
     let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")?;
     ensure!(!declared.is_empty(), "inputs.assetsPaths must name at least one assets file");
+    let mut read: Vec<(String, Value, Option<String>)> = vec![];
+    let mut files: Option<BTreeSet<&str>> = None;
     for filename in declared {
+        let filename = normalized(cx, &filename)?;
+        if read.iter().any(|(other, ..)| *other == filename) {
+            continue;
+        }
         // A revision without a declared assets file (before its project was added) has no packages there.
         if cx.subject_exists(&filename)? {
-            assets.push((filename.clone(), cx.read_json(&filename)?));
+            let model = cx.read_json(&filename)?;
+            let restore = &model["project"]["restore"];
+            let recorded = restore["projectPath"].as_str().or_else(|| restore["projectUniqueName"].as_str());
+            let path = match recorded {
+                Some(recorded) => {
+                    let files = match &files {
+                        Some(files) => files,
+                        None => files.insert(cx.files()?.iter().map(String::as_str).collect()),
+                    };
+                    located(recorded, files)
+                }
+                None => None,
+            };
+            read.push((filename, model, path));
         } else if ignored(cx, &filename) {
             bail!(
                 "{filename} is ignored by Git, so it isn't part of the revision. Omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust), or commit the assets"
             );
         }
     }
-    Ok(assets)
+    // Whichever order they are listed in, assets files of one project are each told apart by where they are.
+    let shared = |path: &String| read.iter().filter(|(.., other)| other.as_ref() == Some(path)).count() > 1;
+    let unique: Vec<bool> = read
+        .iter()
+        .map(|(.., path)| path.as_ref().is_some_and(|path| !shared(path)))
+        .collect();
+    Ok(read
+        .into_iter()
+        .zip(unique)
+        .map(|((source, assets, file), unique)| Project {
+            path: file.clone().filter(|_| unique).unwrap_or_else(|| source.clone()),
+            file: file.unwrap_or_else(|| source.clone()),
+            source,
+            assets,
+        })
+        .collect())
 }
 
 /// Whether a checkout has `relative` on disk although it isn't one of the revision's files.
@@ -113,7 +162,7 @@ fn ignored(cx: &Context, relative: &str) -> bool {
 /// docs sample's private feed, say), is Windows-only and still can't be restored
 /// here, or needs properties its build passes (a version, or the SDK it imports
 /// only when one is set), which fails or writes no assets.
-fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
+fn restored(cx: &Context, d: &Value) -> Result<(Vec<Project>, Vec<String>)> {
     cx.require_trust()?;
     let projects = match d["inputs"].get("projects") {
         Some(value) => {
@@ -121,7 +170,9 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
             let declared = strings(value, "inputs.projects")?;
             ensure!(!declared.is_empty(), "inputs.projects must name at least one project file");
             for project in declared {
-                if cx.subject_exists(&project)? {
+                // The project's identity, however it is spelled (`./src/App/App.csproj`).
+                let project = normalized(cx, &project)?;
+                if !present.contains(&project) && cx.subject_exists(&project)? {
                     present.push(project);
                 }
             }
@@ -205,7 +256,12 @@ fn restored(cx: &Context, d: &Value) -> Result<(Assets, Vec<String>)> {
             skipped.push(format!("Skipped {project} ({error}): restoring it failed."));
             continue;
         }
-        assets.push((project.clone(), model));
+        assets.push(Project {
+            path: project.clone(),
+            file: project.clone(),
+            source: project.clone(),
+            assets: model,
+        });
     }
     ensure!(
         !assets.is_empty() || skipped.is_empty(),
@@ -320,33 +376,48 @@ fn message(said: &str) -> String {
     projections_extractor_dotnet_support::without_credentials(said.trim_end())
 }
 
-/// The resolved graph of every assets file: `(name, assets)` pairs, named in
-/// errors. `skipped` are the limitations naming the projects a restore left out, with why.
-fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Result<Value> {
+/// The resolved graph of every project's assets. `skipped` are the limitations
+/// naming the projects a restore left out, with why.
+fn graph(projects: Vec<Project>, restore: bool, skipped: &[String]) -> Result<Value> {
     let (mut nodes, mut edges) = (vec![], vec![]);
-    let mut project_names = BTreeSet::new();
-    for (filename, model) in assets {
+    let mut names = vec![];
+    for Project { source, assets, .. } in &projects {
         ensure!(
-            model["version"] == 3 || model["version"] == 4,
+            assets["version"] == 3 || assets["version"] == 4,
             "Unsupported NuGet assets version {}; expected version 3 or 4",
-            model["version"]
+            assets["version"]
         );
-        for log in array(model.get("logs").unwrap_or(&json!([])), "assets.logs")? {
+        for log in array(assets.get("logs").unwrap_or(&json!([])), "assets.logs")? {
             ensure!(
                 object(log, "restore log")?.get("level") != Some(&json!("Error")),
-                "NuGet assets contain restore errors: {filename}"
+                "NuGet assets contain restore errors: {source}"
             );
         }
+        object(&assets["project"], "assets.project")?;
+        object(&assets["project"]["restore"], "assets.project.restore")?;
+        names.push(text(&assets["project"]["restore"]["projectName"], "restore.projectName")?);
+    }
+    let paths: Vec<&str> = projects.iter().map(|project| project.path.as_str()).collect();
+    let labels = labels(&names, &paths);
+    // A project reference names the project file relative to the referencing project's directory.
+    let by_path: BTreeMap<&str, String> = paths.iter().map(|path| (*path, key(&["nuget-project", path]))).collect();
+    let mut by_name: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for (name, path) in names.iter().zip(&paths) {
+        by_name.entry(name.to_lowercase()).or_default().push(path);
+    }
+    for (
+        (
+            Project {
+                path, file, assets: model, ..
+            },
+            name,
+        ),
+        label,
+    ) in projects.iter().zip(&names).zip(&labels)
+    {
         let project = &model["project"];
-        object(project, "assets.project")?;
-        object(&project["restore"], "assets.project.restore")?;
-        let name = text(&project["restore"]["projectName"], "restore.projectName")?;
-        ensure!(
-            project_names.insert(name.to_owned()),
-            "Ambiguous NuGet project name {name}; project names must be unique"
-        );
-        let project_id = key(&["nuget-project", name]);
-        nodes.push(json!({"id":project_id,"kind":"project","label":name,"confidence":"authoritative"}));
+        let project_id = key(&["nuget-project", path]);
+        nodes.push(json!({"id":project_id,"kind":"project","label":label,"data":{"name":name,"path":path},"confidence":"authoritative"}));
         let frameworks = object(&project["frameworks"], "project.frameworks")?;
         let libraries = object(&model["libraries"], "assets.libraries")?;
         for (target, resolved) in object(&model["targets"], "assets.targets")? {
@@ -361,11 +432,12 @@ fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Res
             } else {
                 tfm
             };
-            let framework_id = key(&["nuget-target", name, target]);
+            let framework_id = key(&["nuget-target", path, target]);
             nodes.push(json!({"id":framework_id,"kind":"target-framework","label":target,"data":{"framework":framework_name},"confidence":"authoritative"}));
             edges.push(relationship("targets", &project_id, &framework_id));
             let resolved = object(resolved, &format!("target {target}"))?;
             let mut packages = BTreeMap::new();
+            let mut project_references = BTreeSet::new();
             for (identity, info) in resolved {
                 let (package_name, version) = identity
                     .rsplit_once('/')
@@ -377,7 +449,7 @@ fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Res
                 let kind = text(info.get("type").unwrap_or(&lib["type"]), "library.type")?;
                 // NuGet package IDs are case-insensitive, and the version is data, so a
                 // version bump is one modified package.
-                let id = key(&["nuget-library", name, target, &package_name.to_lowercase()]);
+                let id = key(&["nuget-library", path, target, &package_name.to_lowercase()]);
                 ensure!(
                     packages.insert(package_name.to_lowercase(), id.clone()).is_none(),
                     "Ambiguous NuGet resolution for {package_name}"
@@ -387,6 +459,23 @@ fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Res
                     "data":{"version":version,"target":target,"type":kind},"confidence":"authoritative"}),
                 );
                 edges.push(relationship("resolved", &framework_id, &id));
+                if kind == "project" {
+                    project_references.insert(package_name.to_lowercase());
+                    // The project it references, by its path; else by its name, when only one project has it.
+                    // `path` can name a project.json beside the project file `msbuildProject` names.
+                    let referenced = lib["msbuildProject"]
+                        .as_str()
+                        .or_else(|| lib["path"].as_str())
+                        .and_then(|relative| joined(file, relative))
+                        .and_then(|referenced| by_path.get(referenced.as_str()).cloned())
+                        .or_else(|| match by_name.get(&package_name.to_lowercase()).map(Vec::as_slice) {
+                            Some([only]) => Some(by_path[only].clone()),
+                            _ => None,
+                        });
+                    if let Some(referenced) = referenced {
+                        edges.push(relationship("references-project", &id, &referenced));
+                    }
+                }
             }
             for (identity, info) in resolved {
                 let from = &packages[&identity.rsplit_once('/').unwrap().0.to_lowercase()];
@@ -403,16 +492,17 @@ fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Res
                     .with_context(|| format!("Unresolved direct NuGet dependency {dependency}"))?;
                 edges.push(relationship("direct-dependency", &framework_id, to));
             }
-        }
-    }
-    let projects: BTreeMap<_, _> = nodes
-        .iter()
-        .filter(|n| n["kind"] == "project")
-        .map(|n| (n["label"].as_str().unwrap().to_lowercase(), n["id"].as_str().unwrap().to_owned()))
-        .collect();
-    for node in nodes.iter().filter(|n| n["kind"] == "project-reference") {
-        if let Some(target) = projects.get(&node["label"].as_str().unwrap().to_lowercase()) {
-            edges.push(relationship("references-project", node["id"].as_str().unwrap(), target));
+            // A framework's project references are direct dependencies too: its dependency group names them
+            // (`Domain >= 1.0.0`) beside its package references.
+            let empty = json!([]);
+            let group = model["projectFileDependencyGroups"].get(tfm).unwrap_or(&empty);
+            edges.extend(
+                array(group, "projectFileDependencyGroups")?
+                    .iter()
+                    .filter_map(|entry| Some(entry.as_str()?.split_whitespace().next()?.to_lowercase()))
+                    .filter(|name| project_references.contains(name))
+                    .map(|name| relationship("direct-dependency", &framework_id, &packages[&name])),
+            );
         }
     }
     let mut limitations = vec![
@@ -422,7 +512,6 @@ fn graph(assets: Vec<(String, Value)>, restore: bool, skipped: &[String]) -> Res
             "Requires an existing successful restore; no restore is executed."
         }
         .to_owned(),
-        "Project names must be unique across the restored or supplied assets files.".to_owned(),
     ];
     limitations.extend(skipped.iter().cloned());
     Ok(extraction(

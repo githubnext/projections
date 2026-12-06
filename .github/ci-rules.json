@@ -360,7 +360,7 @@
         "shards": 3
       },
       "packages/renderers/harness": {
-        "description": "Every built-in renderer in the Inspector's stage. It runs for what it tests (renderers, kit, SDK and protocol, schemas, Engine), the Inspector and host it draws in and the CLI's PNG snapshots, not the rest of the CLI. Shards follow measured time (about 64, 72, 40 and 70 test-minutes per project); macOS runs WebKit, as Safari.",
+        "description": "Every built-in renderer in the Inspector's stage. It runs for what it tests (renderers, kit, SDK and protocol, schemas, Engine), the Inspector and host it draws in and the CLI's PNG snapshots, not the rest of the CLI. Shards follow measured time (about 64, 72, 40 and 70 test-minutes per project); the timed checks (performance) run alone. macOS runs WebKit, as Safari.",
         "when": {
           "any": [
             {
@@ -380,14 +380,16 @@
           "chromium-desktop": 3,
           "webkit-desktop": 4,
           "chromium-mobile": 2,
-          "webkit-mobile": 3
+          "webkit-mobile": 3,
+          "performance": 1
         },
         "macos": {
           "webkit-desktop": 2
         },
         "narrow": {
           "description": "A change to some built-in renderers alone leaves the other renderers' tests out (--grep-invert)",
-          "group": "harness-renderers"
+          "group": "harness-renderers",
+          "projects": {"performance": ["database", "graph"]}
         }
       },
       "packages/host/inspector": {

@@ -11,12 +11,14 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
 mod entries;
 mod generated;
 mod group;
 mod imports;
+mod install;
 mod plan;
 mod prepare;
 pub(super) mod tsconfig;
@@ -24,6 +26,7 @@ mod versions;
 
 use group::{Proposed, group};
 use imports::{placeholder_module, unbuilt, workspace_packages};
+pub(super) use install::{install_command, installed};
 use plan::{Package, plan, timeout};
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
@@ -31,17 +34,19 @@ pub(super) const EXTRACTOR: &str = "typescript-public-api";
 /// The proposals for `files` (paths relative to the project in the repository at `root`), which the descriptor's
 /// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too. The
 /// packages' proposals, those that can share one picture as one ([`group`]).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn candidates(
     root: &Path,
     descriptor: &Value,
     files: &[String],
     tracked: &[String],
+    committed: &Committed,
     authored: &[&Value],
     pattern: &str,
     count: usize,
 ) -> Vec<Value> {
     let project = crate::project::directory(root);
-    let (proposed, empty) = packages(root, descriptor, files, tracked, authored);
+    let (proposed, empty) = packages(root, descriptor, files, tracked, committed, authored);
     let mut found = group(descriptor, proposed);
     if found.is_empty() && empty == 0 {
         let basis = json!({
@@ -56,7 +61,7 @@ pub(super) fn candidates(
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
         let mut needs = vec![json!({"kind": "configuration", "message":
             "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"})];
-        needs.extend(installed(&project, ""));
+        needs.extend(installed(&project, "", committed));
         proposal["needs"] = json!(needs);
         found.push(proposal);
     }
@@ -65,7 +70,14 @@ pub(super) fn candidates(
 
 /// Each package's own proposal: one per package that declares its public API beside a tsconfig; and how many packages
 /// were left out because their entry points export nothing.
-fn packages(root: &Path, descriptor: &Value, files: &[String], tracked: &[String], authored: &[&Value]) -> (Vec<Proposed>, usize) {
+fn packages(
+    root: &Path,
+    descriptor: &Value,
+    files: &[String],
+    tracked: &[String],
+    committed: &Committed,
+    authored: &[&Value],
+) -> (Vec<Proposed>, usize) {
     let project = crate::project::directory(root);
     let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
@@ -124,7 +136,7 @@ fn packages(root: &Path, descriptor: &Value, files: &[String], tracked: &[String
             let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest, "project": directory});
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
-            needs.extend(installed(&project, directory));
+            needs.extend(installed(&project, directory, committed));
             needs.extend(unbuilt(&project, files, tracked, &workspace, directory, &value, tsconfig.as_str()));
             needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);
@@ -209,88 +221,6 @@ pub(super) fn package(project: &Path, directory: &str, package: &str) -> Option<
         .take_while(|ancestor| ancestor.starts_with(project))
         .find_map(|ancestor| json_text(&ancestor.join("node_modules").join(package).join("package.json")))
         .map(|text| serde_json::from_str(&text).unwrap_or(Value::Null))
-}
-
-/// Why the extractor can't load a compiler API in `directory` (project-relative), resolving packages from there as it
-/// does: the repository's own `typescript` must be TypeScript 5 or 6; TypeScript 7 (or only its native compiler's
-/// package) is the native compiler, which has no compiler API, and needs the TypeScript 6 API package, itself 5 or 6,
-/// beside it; and without either, nothing is installed. A version that can't be read is taken as one that works.
-pub(super) fn installed(project: &Path, directory: &str) -> Option<Value> {
-    let major = |manifest: &Value| {
-        manifest["version"]
-            .as_str()
-            .and_then(|version| version.split(['.', '-']).next()?.parse::<u32>().ok())
-    };
-    let works = |manifest: &Value| major(manifest).is_none_or(|major| (5..=6).contains(&major));
-    let typescript = package(project, directory, "typescript");
-    // The TypeScript 6 API package is a compiler API by itself.
-    let api = package(project, directory, "@typescript/typescript6").is_some_and(|manifest| works(&manifest));
-    match &typescript {
-        Some(manifest) if works(manifest) => None,
-        Some(manifest) if major(manifest).is_some_and(|major| major < 5) => Some(json!({"kind": "install", "message": format!(
-            "the repository's TypeScript is {}, and the extractor reads TypeScript 5 or 6's compiler API: upgrade it",
-            manifest["version"].as_str().unwrap_or_default())})),
-        _ if api => None,
-        Some(_) => Some(native(project, directory)),
-        None if ["@typescript/native-preview", "@typescript/native"]
-            .iter()
-            .any(|name| package(project, directory, name).is_some()) =>
-        {
-            Some(native(project, directory))
-        }
-        None => Some(json!({"kind": "install", "message":
-            format!("the repository's own TypeScript isn't installed: run {}", install_command(project, directory))})),
-    }
-}
-
-/// The need of a repository whose TypeScript in `directory` is TypeScript 7's native compiler.
-fn native(project: &Path, directory: &str) -> Value {
-    json!({"kind": "install", "message": format!(
-        "the repository's TypeScript is TypeScript 7's native compiler, which has no compiler API: add the TypeScript 6 API beside it, {}",
-        add_command(project, directory, "@typescript/typescript6"))})
-}
-
-/// The command that adds `package` as a development dependency with the repository's package manager.
-fn add_command(project: &Path, directory: &str, package: &str) -> String {
-    match install_command(project, directory) {
-        "bun install" => format!("bun add --dev {package}"),
-        "pnpm install" => format!("pnpm add --save-dev --workspace-root {package}"),
-        "yarn install" => format!("yarn add --dev {package}"),
-        _ => format!("npm install --save-dev {package}"),
-    }
-}
-
-/// The command that installs the dependencies of `directory` (project-relative) with the package manager the
-/// repository uses: the nearest lockfile's, else the nearest `packageManager` field's, else npm's.
-pub(super) fn install_command(project: &Path, directory: &str) -> &'static str {
-    const LOCKFILES: [(&str, &str); 6] = [
-        ("bun.lock", "bun install"),
-        ("bun.lockb", "bun install"),
-        ("pnpm-lock.yaml", "pnpm install"),
-        ("yarn.lock", "yarn install"),
-        ("package-lock.json", "npm ci"),
-        ("npm-shrinkwrap.json", "npm ci"),
-    ];
-    let start = project.join(directory);
-    let ancestors: Vec<&Path> = start.ancestors().take_while(|ancestor| ancestor.starts_with(project)).collect();
-    let locked = ancestors.iter().find_map(|ancestor| {
-        LOCKFILES
-            .iter()
-            .find(|(file, _)| ancestor.join(file).is_file())
-            .map(|(_, command)| *command)
-    });
-    let declared = || {
-        ancestors.iter().find_map(|ancestor| {
-            let manifest: Value = serde_json::from_str(&json_text(&ancestor.join("package.json"))?).ok()?;
-            let name = manifest["packageManager"].as_str()?.split('@').next()?;
-            ["bun", "pnpm", "yarn", "npm"]
-                .into_iter()
-                .zip(["bun install", "pnpm install", "yarn install", "npm install"])
-                .find(|(manager, _)| *manager == name)
-                .map(|(_, command)| command)
-        })
-    };
-    locked.or_else(declared).unwrap_or("npm install")
 }
 
 #[cfg(test)]

@@ -11,6 +11,10 @@
 //! digest and the revision's Git tree, each revision is materialized once for
 //! every projection, and at most [`DEFAULT_CONCURRENCY`] extractor processes
 //! run at once.
+//!
+//! Bot changes ([`bots`]) and changes that only move versions ([`versions`]) are swept like
+//! any other; they only count for less, or not at all, when projections are
+//! ranked ([`signal`]). Neither changes an extraction, a comparison or a picture.
 
 use crate::runtime::Runner;
 use anyhow::Result;
@@ -21,7 +25,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub mod bots;
 mod lines;
+mod log;
 pub mod presence;
 mod range;
 mod reason;
@@ -31,11 +37,12 @@ mod run;
 pub mod signal;
 mod timeouts;
 mod titles;
+mod versions;
 mod window;
 
 pub use lines::{Lines, signalled};
+use log::{LOG_FORMAT, parse_log};
 pub use titles::{history_note, merge_title};
-use titles::{number, subject_of, title};
 
 pub use range::{Adopting, Range, adopt_changes, record, recorded};
 use reason::context;
@@ -69,12 +76,20 @@ pub struct Change {
     /// `merge` (a merge commit) or `commit`.
     pub kind: &'static str,
     pub date: String,
+    /// Who made it: a commit's author, or the author of the pull request a merge merged.
+    pub author: Option<String>,
+    /// Whether a bot made it ([`bots`]), so it counts for less when projections are ranked.
+    pub bot: bool,
 }
 
 impl Change {
     pub fn json(&self) -> Value {
-        json!({"before": self.before, "after": self.after, "title": self.title,
-            "number": self.number, "kind": self.kind, "date": self.date})
+        let mut value = json!({"before": self.before, "after": self.after, "title": self.title,
+            "number": self.number, "kind": self.kind, "date": self.date, "bot": self.bot});
+        if let Some(author) = &self.author {
+            value["author"] = json!(author);
+        }
+        value
     }
 
     /// How a change reads: `#123`, else the short commit.
@@ -82,32 +97,6 @@ impl Change {
         self.number
             .map_or_else(|| self.after[..self.after.len().min(8)].to_owned(), |number| format!("#{number}"))
     }
-}
-
-/// Changes from `git log -z --format=LOG_FORMAT`: each commit compared with its first parent. A merge's title comes
-/// from its message, else from its merged branch's subject.
-pub(super) const LOG_FORMAT: &str = "--format=%H%x09%P%x09%cI%x09%s%x09%b";
-
-pub(super) fn parse_log(runner: &Runner, root: &Path, text: &str) -> Vec<Change> {
-    text.split('\0')
-        .filter_map(|record| {
-            let mut parts = record.trim_start_matches('\n').splitn(5, '\t');
-            let (commit, parents, date, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-            let body = parts.next().unwrap_or_default();
-            let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
-            let parent = parents.next()?;
-            let second = parents.next();
-            let merge = second.is_some();
-            Some(Change {
-                before: parent.to_owned(),
-                after: commit.to_owned(),
-                title: title(subject, body, merge, || second.and_then(|second| subject_of(runner, root, second))),
-                number: number(subject, merge),
-                kind: if merge { "merge" } else { "commit" },
-                date: date.to_owned(),
-            })
-        })
-        .collect()
 }
 
 /// The last `last` changes into `HEAD`: its last first-parent commits, each
@@ -249,6 +238,9 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value]) -> String {
         changes.len(),
         if changes.len() == 1 { "" } else { "s" }
     );
+    if let Some(note) = bots::note(changes.iter().filter(|change| change.bot).count(), changes.len()) {
+        text.push_str(&format!("  {note}\n"));
+    }
     let ranked = signal::ranked(rows, &cells.iter().collect::<Vec<_>>());
     for (row, tally) in &ranked {
         let id = row["projection"].as_str().unwrap_or_default();
@@ -311,12 +303,13 @@ fn row_text(text: &mut String, id: &str, tally: &signal::Tally, changes: &[Chang
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
             (cell["status"] == "changed" && cell["versionOnly"] != true && !presence::outside(cell)).then(|| {
                 format!(
-                    "{} ({} change{}, {} step{})",
+                    "{} ({} change{}, {} step{}{})",
                     change.label(),
                     cell["changes"],
                     if cell["changes"] == 1 { "" } else { "s" },
                     cell["steps"],
-                    if cell["steps"] == 1 { "" } else { "s" }
+                    if cell["steps"] == 1 { "" } else { "s" },
+                    if change.bot { ", bot update" } else { "" }
                 )
             })
         })

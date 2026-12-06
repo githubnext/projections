@@ -87,7 +87,10 @@ export function placeCards(
    * (`identifyAlignment`). A transition's steps take their union's order and alignment: one run each.
    */
   const aligned = async (reference: ReadonlyMap<string, Point> | undefined): Promise<Placement> => {
-    if (!elkEdges.length || elkEdges.length > alignedEdgeLimit || options.alignment === 'BALANCED') {
+    // A step whose relationships all run back in its union's order (see `breakCycles`) has none for ELK to align, but
+    // takes its union's alignment like any other step.
+    const alignmentGiven = options.alignment !== undefined
+    if ((!elkEdges.length && !alignmentGiven) || elkEdges.length > alignedEdgeLimit || options.alignment === 'BALANCED') {
       const plan = {order: reference ?? new Map<string, Point>(), alignment: 'BALANCED' as const, wraps: kept}
       return {result: await run(plan.order, false, 'BALANCED', false, kept), plan, alignment: 'BALANCED'}
     }

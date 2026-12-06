@@ -307,6 +307,17 @@ fn a_sweep_is_summarized_per_projection() {
 }
 
 #[test]
+fn a_sweep_summary_says_how_many_changes_bots_made() {
+    let changes: Vec<Value> = (1..=4)
+        .map(|number| json!({"before": format!("b{number}"), "after": format!("a{number}"), "number": number, "bot": number == 2}))
+        .collect();
+    let sweep = json!({"id": "s", "status": "completed", "changes": changes, "cells": [], "projections": []});
+    let outcome = summarize_sweep(&sweep);
+    assert!(outcome.text.contains("1 of 4 changes was a bot update "), "{}", outcome.text);
+    assert_eq!(outcome.structured["botChanges"], 1);
+}
+
+#[test]
 fn built_in_parts_are_described() {
     let extractor = describe_part(&json!({"part": "extractor", "id": "repository-map"})).unwrap();
     assert!(

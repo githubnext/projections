@@ -342,6 +342,18 @@ export const ArtifactProjectionSchema = Type.Union([
     path: ArtifactPath,
     sha256: ArtifactSha256,
     notices: Type.Optional(Notices),
+    verification: Type.Optional(
+      Type.Union(
+        [
+          Closed({path: ArtifactPath, sha256: ArtifactSha256, enforcement: Type.Enum(['pass', 'warn', 'fail'])}),
+          Closed({enforcement: Type.Literal('fail'), diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: 20})}),
+        ],
+        {
+          description:
+            "When the projection has structural rules: its verification document (`projections.verification`), what enforcing them found in this extraction, and its enforcement; or why they couldn't be enforced.",
+        },
+      ),
+    ),
   }),
   Closed({
     id: ProjectionId,

@@ -2,7 +2,8 @@
 import Type from 'typebox'
 import {CliErrorReportSchema, Count, DefinitionDiagnosticSchema, Document, Nullable, Passed} from './cli-common.js'
 import {Identifier} from './definition.js'
-import {Closed, define, Dictionary} from './support.js'
+import {annotated, Closed, define, Dictionary} from './support.js'
+import {VerificationSchema} from './verification.js'
 
 // Check ----------------------------------------------------------------------------------------------------------
 
@@ -99,6 +100,11 @@ export const CheckStepSchema = define(
     diagnostics: Type.Optional(Type.Array(ComparatorTestDiagnosticSchema, {description: 'Why the comparator test file is invalid.'})),
     written: Type.Optional(Type.Array(Type.String(), {description: 'The snapshots `--update` wrote.'})),
     coverage: Type.Optional(ComparatorCoverageSchema),
+    verification: Type.Optional(
+      annotated(VerificationSchema, {
+        description: "On a structural rules step: what enforcing the rules found in the working tree's extraction.",
+      }),
+    ),
   }),
 )
 

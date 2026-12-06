@@ -30,6 +30,7 @@ pub mod onboard;
 pub mod project;
 pub mod pull_request;
 pub mod python;
+pub mod record;
 pub mod reference;
 pub mod render;
 pub mod renderer_builds;
@@ -46,6 +47,7 @@ pub mod sweep;
 #[cfg(test)]
 mod test_support;
 pub mod tools;
+pub mod verification;
 pub mod version;
 pub mod view;
 pub mod workspace;

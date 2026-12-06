@@ -1014,6 +1014,46 @@ them. Reference:
 Examples of each kind:
 {{docs}}docs/guides/comparators.md
 
+## Structural rules
+
+When the person states a constraint on the system ("the UI never depends on the
+database", "every route is authenticated"), write it as a rule over one
+extraction, in `.github/projections/<id>.rules.yaml` beside the definition, and
+the projection step enforces it. Name the sets a rule constrains as selectors,
+keep shared data in tables, and prefer the fixed bodies a reviewer reads without
+CEL: `never` (no such relationship, `reach: direct` or `transitive`), `only`
+(every relationship in `scope` matches an `allow`ed form), `values` (`none-of`
+or `subset-of` in a list field), `no-cycles` and `same-value`; `must` with a CEL
+`expression` and `message` covers the rest. Select by `name` and `path`, not by
+IDs that encode extractor details.
+
+```yaml
+format: projections.rules
+version: 0
+selectors:
+  entities:
+    ui: {description: The UI packages., path: 'packages/ui/**'}
+rules:
+  - id: ui-never-reaches-db
+    description: The UI never depends on the database layer, directly or not.
+    enforcement: required # or advisory: reports without failing
+    never:
+      select: {from: ui, to: {name: '@acme/db'}, via: {kind: dependencies}}
+      reach: transitive
+```
+
+Write `<id>.rules.test.yaml` beside it (format `projections.rule-tests`): each
+case is one small extraction and, per rule, its `outcome` and every violation by
+its keys. Every rule needs a case where it fires and a conforming witness (an
+item it judges and doesn't report). `projections check -p <id> --no-render` runs
+the tests and the rules; `projections enforce -p <id>` explains each violation.
+Existing violations the person accepts become exceptions under the rule, each
+with a `reason` the person agrees to: `projections enforce -p <id> --record
+--add` appends them with empty reasons to fill in, and `--record` alone removes
+the ones that no longer apply. Never add an exception to make a failure go away
+without the person's say. Reference:
+{{docs}}docs/contracts/structural-rules.md
+
 ## Definition
 
 ```json

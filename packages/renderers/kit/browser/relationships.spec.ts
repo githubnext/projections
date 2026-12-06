@@ -71,6 +71,11 @@ for (const width of [1280, 390]) {
       for (const button of each) if (button instanceof HTMLElement) button.style.padding = '0 var(--projections-space-1)'
     })
     expect(await insets()).toEqual([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})])
+    // Lines set tighter than their font, their boxes overlapping, are still lines of their own.
+    await buttons.evaluateAll(each => {
+      for (const button of each) if (button instanceof HTMLElement) button.style.lineHeight = '0.8'
+    })
+    expect(await insets()).toEqual([expect.objectContaining({element: expect.stringContaining('--attach'), side: 'left'})])
     await buttons.evaluateAll(each => {
       for (const button of each) button.removeAttribute('style')
     })

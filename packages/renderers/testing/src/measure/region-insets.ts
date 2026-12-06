@@ -102,15 +102,19 @@ function ownText(region: Element): Text[] {
 }
 
 /**
- * How many lines boxes stand on: one where they overlap down the page, as runs of different fonts on one line do, whose
- * boxes start at different heights.
+ * How many lines boxes stand on: boxes whose middles lie within half a box's height of one another share a line, as
+ * runs of different fonts on one line do, though their boxes start at different heights. Boxes that merely overlap,
+ * lines set tighter than their font, stand on lines of their own.
  */
 function lineCount(boxes: readonly DOMRect[]): number {
   let lines = 0
-  let bottom = Number.NEGATIVE_INFINITY
-  for (const box of boxes.toSorted((a, b) => a.top - b.top)) {
-    if (box.top >= bottom - 1) lines += 1
-    bottom = Math.max(bottom, box.bottom)
+  let middle = Number.NEGATIVE_INFINITY
+  for (const box of boxes.toSorted((a, b) => a.top + a.bottom - b.top - b.bottom)) {
+    const at = (box.top + box.bottom) / 2
+    if (at - middle > box.height / 2) {
+      lines += 1
+      middle = at
+    }
   }
   return lines
 }

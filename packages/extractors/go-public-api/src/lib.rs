@@ -32,7 +32,7 @@ pub fn descriptor() -> Descriptor {
         // Go finds the user's module cache through HOME, or on Windows these. Type-checking a mid-size module with a
         // cold build cache takes longer than the default 30 s.
         template_execution: Some(
-            json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"], "timeoutMs": 120000}),
+            json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]}),
         ),
         detects: &["go.mod", "**/go.mod"],
     }

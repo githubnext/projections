@@ -54,6 +54,7 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
     } else if let Some(command) = extractor["command"].as_array() {
         items.push(command_extractor(&project, command));
     }
+    items.push(timeout(definition));
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     items.extend(toolchains::environment(definition, variable));
     items.extend(toolchains::rustup_toolchain(
@@ -79,6 +80,14 @@ fn projection(root: &Path, definition: &Value, catalog: &Value) -> Value {
     }
     let ok = items.iter().all(|item| item["status"] != "fail");
     json!({"id": id, "title": definition["title"].as_str().unwrap_or(id), "ok": ok, "items": items})
+}
+
+/// How long the extractor may run, and where that comes from.
+fn timeout(definition: &Value) -> Value {
+    let text = crate::runtime::timeout_text(crate::runtime::timeout_ms(definition));
+    let set = definition["execution"]["timeoutMs"].is_u64();
+    let source = ["by default; execution.timeoutMs changes it", "as execution.timeoutMs sets"][usize::from(set)];
+    item("pass", "Timeout", format!("The extractor may run {text}, {source}"))
 }
 
 /// Whether the built-in extractor exists, and whether it needs trust.

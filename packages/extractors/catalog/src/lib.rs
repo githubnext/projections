@@ -8,21 +8,28 @@ pub use projections_extractor_sdk::Trust;
 
 type Collect = fn(&Context) -> Result<Value>;
 
+/// How long an extractor that only reads files may run by default.
+pub const STATIC_TIMEOUT_MS: u64 = 30_000;
+
 /// One registered built-in extractor.
 pub struct Extractor {
     pub id: &'static str,
+    /// How long it may run when its definition sets no `execution.timeoutMs`.
+    pub timeout_ms: u64,
     pub descriptor: fn() -> Descriptor,
     pub requires_trust: fn(&Value) -> bool,
     pub collect: Collect,
 }
 
 /// Declares the registry once: each extractor crate supplies its `ID`,
-/// `descriptor`, `requires_trust` and `collect`.
+/// `descriptor`, `requires_trust` and `collect`, and the registry its default
+/// timeout.
 macro_rules! registry {
-    ($($module:ident),+ $(,)?) => {
+    ($($module:ident => $timeout:expr),+ $(,)?) => {
         /// Every built-in extractor, in published order.
         const EXTRACTORS: &[Extractor] = &[$(Extractor {
             id: $module::ID,
+            timeout_ms: $timeout,
             descriptor: $module::descriptor,
             requires_trust: $module::requires_trust,
             collect: $module::collect,
@@ -33,39 +40,42 @@ macro_rules! registry {
     };
 }
 
+// Default timeouts: extractors that read files get `STATIC_TIMEOUT_MS`. Those that run a toolchain (a compiler, a
+// build, a package manager or a cloud CLI) get three to five minutes, enough for a first run on a cold cache that
+// downloads dependencies and builds, with five for the slowest: .NET, Rust, Swift and Terraform builds or plans.
 registry!(
-    projections_extractor_workspace_dependencies,
-    projections_extractor_repository_map,
-    projections_extractor_typescript_public_api,
-    projections_extractor_rust_public_api,
-    projections_extractor_go_public_api,
-    projections_extractor_swift_public_api,
-    projections_extractor_cargo_dependencies,
-    projections_extractor_swift_package_dependencies,
-    projections_extractor_xcode_modules,
-    projections_extractor_nuget_dependencies,
-    projections_extractor_python_dependencies,
-    projections_extractor_terraform_infrastructure,
-    projections_extractor_terraform_modules,
-    projections_extractor_azure_what_if,
-    projections_extractor_github_actions_jobs,
-    projections_extractor_github_agentic_workflows,
-    projections_extractor_tetragon_policies,
-    projections_extractor_dotnet_public_api,
-    projections_extractor_dotnet_di,
-    projections_extractor_nestjs_di,
-    projections_extractor_spring_di,
-    projections_extractor_openrewrite_data_tables,
-    projections_extractor_efcore_schema,
-    projections_extractor_django_schema,
-    projections_extractor_code_statistics,
-    projections_extractor_prisma_schema,
-    projections_extractor_rails_schema,
-    projections_extractor_rails_routes,
-    projections_extractor_openapi_spec,
-    projections_extractor_renderer_scenarios,
-    projections_extractor_scip_file_references,
-    projections_extractor_command_output,
+    projections_extractor_workspace_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_repository_map => STATIC_TIMEOUT_MS,
+    projections_extractor_typescript_public_api => 180_000,
+    projections_extractor_rust_public_api => 300_000,
+    projections_extractor_go_public_api => 240_000,
+    projections_extractor_swift_public_api => 300_000,
+    projections_extractor_cargo_dependencies => 180_000,
+    projections_extractor_swift_package_dependencies => 180_000,
+    projections_extractor_xcode_modules => STATIC_TIMEOUT_MS,
+    projections_extractor_nuget_dependencies => 180_000,
+    projections_extractor_python_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_terraform_infrastructure => 300_000,
+    projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
+    projections_extractor_azure_what_if => 180_000,
+    projections_extractor_github_actions_jobs => STATIC_TIMEOUT_MS,
+    projections_extractor_github_agentic_workflows => STATIC_TIMEOUT_MS,
+    projections_extractor_tetragon_policies => 180_000,
+    projections_extractor_dotnet_public_api => 300_000,
+    projections_extractor_dotnet_di => 300_000,
+    projections_extractor_nestjs_di => 180_000,
+    projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
+    projections_extractor_openrewrite_data_tables => STATIC_TIMEOUT_MS,
+    projections_extractor_efcore_schema => 300_000,
+    projections_extractor_django_schema => 180_000,
+    projections_extractor_code_statistics => STATIC_TIMEOUT_MS,
+    projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_rails_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
+    projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
+    projections_extractor_scip_file_references => 180_000,
+    projections_extractor_command_output => 180_000,
 );
 
 fn template(descriptor: &Descriptor) -> Value {
@@ -93,7 +103,8 @@ pub fn catalog() -> Value {
                 "id":descriptor.id,"title":descriptor.title,"description":descriptor.description,
                 "schema":descriptor.schema,"renderer":descriptor.renderer,"trust":descriptor.trust.as_str(),
                 "access":descriptor.access.as_str(),"determinism":descriptor.determinism.as_str(),
-                "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects
+                "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects,
+                "timeoutMs":extractor.timeout_ms
             })
         })
         .collect();
@@ -173,12 +184,9 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no
-/// `execution.timeoutMs`, if it needs longer than the runner's default.
+/// `execution.timeoutMs`, as it declares in the registry.
 pub fn default_timeout_ms(id: &str) -> Option<u64> {
-    match id {
-        projections_extractor_spring_di::ID => Some(projections_extractor_spring_di::DEFAULT_TIMEOUT_MS),
-        _ => None,
-    }
+    find(id).map(|extractor| extractor.timeout_ms)
 }
 
 /// The input of the built-in extractor `id` that names one detected file, when
@@ -249,5 +257,30 @@ mod tests {
             }
         }
         assert_eq!(IDS.len(), EXTRACTORS.len());
+    }
+
+    #[test]
+    fn extractors_that_only_read_files_keep_the_static_timeout_and_toolchains_get_minutes() {
+        for extractor in EXTRACTORS {
+            let descriptor = (extractor.descriptor)();
+            let id = extractor.id;
+            assert!(extractor.timeout_ms <= 300_000, "{id} exceeds the longest execution.timeoutMs");
+            if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
+                assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
+            } else if descriptor.trust != Trust::None {
+                assert!((180_000..=300_000).contains(&extractor.timeout_ms), "{id}");
+            }
+            // A proposal relies on the default rather than writing a shorter timeout of its own.
+            if let Some(timeout) = descriptor
+                .template_execution
+                .as_ref()
+                .and_then(|execution| execution["timeoutMs"].as_u64())
+            {
+                assert!(timeout >= extractor.timeout_ms, "{id}'s template shortens its default");
+            }
+        }
+        assert_eq!(default_timeout_ms("dotnet-di"), Some(300_000));
+        assert_eq!(default_timeout_ms("github-actions-jobs"), Some(STATIC_TIMEOUT_MS));
+        assert_eq!(default_timeout_ms("no-such-extractor"), None);
     }
 }

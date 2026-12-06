@@ -753,12 +753,14 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
         .unwrap();
     let grants = json!(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]);
     assert_eq!(go["definition"]["execution"]["environment"], grants);
-    // Type-checking with a cold build cache outlasts the default 30 s.
-    assert_eq!(go["definition"]["execution"]["timeoutMs"], 120000);
+    // Type-checking with a cold build cache outlasts the static 30 s: the extractor's own default gives it longer, and
+    // explore shows it without writing it into the definition.
+    assert!(go["definition"]["execution"]["timeoutMs"].is_null(), "{go}");
+    assert_eq!(go["timeoutMs"], 240000);
     succeed(cli(root, &["adopt", "go-public-api", "--bookmarks", "0"]));
     let written: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api.json")).unwrap()).unwrap();
     assert_eq!(written["execution"]["environment"], grants);
-    assert_eq!(written["execution"]["timeoutMs"], 120000);
+    assert!(written["execution"]["timeoutMs"].is_null(), "{written}");
 
     // Initializing an existing definition with it keeps the definition's own execution settings.
     fs::write(

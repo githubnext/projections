@@ -30,7 +30,7 @@ pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
 pub use definitions::invalid_summary;
 pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code};
-pub use extract::{definition_scope, determinism, effective_scope};
+pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
 pub use process::{ProcessFailure, which, which_in};
 pub use revision::read_regular;
 

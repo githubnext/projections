@@ -15,6 +15,7 @@ and which keys or relationships move.
 - Drawn by default with: [`database`](../renderers/database.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.cs`
 
 <!-- end generated: facts -->

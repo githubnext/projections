@@ -13,6 +13,7 @@ and whether those changes break downstream callers.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.csproj`
 
 <!-- end generated: facts -->
